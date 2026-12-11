@@ -32,8 +32,6 @@ if TYPE_CHECKING:
             pass
 
     # Forward type imports for typing-only names to avoid runtime import cost
-    from calm.interface.config import InterfaceBuildConfig  # type: ignore
-    from calm.interface.results import StrainState  # type: ignore
 
 import numpy as np
 from calm.analysis.pareto import strain_size_pareto
@@ -843,6 +841,7 @@ class InterfaceCandidate:
         "_rotation_b", "_pair_identity", "_source_provenance", "_metrics",
         "_scientific_id", "_occurrence_id", "_origin", "_rank", "_score",
         "_is_pareto", "_pareto_rank", "_n_atoms_estimate", "_principal_strains",
+        "_strains_signed",
         "_miller_a", "_miller_b", "_k_a", "_k_b", "_pareto_key",
         "_d_cell", "_d_area", "_d_shape", "_d_size", "_rel_da", "_rel_db", "_d_gamma_deg",
         "_group_key", "_buildable", "_buildability_reason",
@@ -850,6 +849,7 @@ class InterfaceCandidate:
         "_sealed", "_occurrence_payload", "_identity_recipe",
         "_source_search_request_id",
         "_surface_a_identity", "_surface_b_identity",
+        "_surface_a_atoms", "_surface_b_atoms", "_slab_a_atoms", "_slab_b_atoms", "_group_prototype_value",
     )
 
     def __init__(self, *_: Any, **__: Any) -> None:
@@ -989,6 +989,19 @@ class InterfaceCandidate:
         result._sealed = False
         result._surface_a = surface_a.snapshot_copy()
         result._surface_b = surface_b.snapshot_copy()
+        source_a = surface_a.to_ase()
+        source_b = surface_b.to_ase()
+        matching_a = prototype.slab_a.atoms
+        matching_b = prototype.slab_b.atoms
+        source_a.info = deepcopy(source_a.info)
+        source_b.info = deepcopy(source_b.info)
+        matching_a.info = deepcopy(matching_a.info)
+        matching_b.info = deepcopy(matching_b.info)
+        result._surface_a_atoms = source_a.copy()
+        result._surface_b_atoms = source_b.copy()
+        result._slab_a_atoms = matching_a.copy()
+        result._slab_b_atoms = matching_b.copy()
+        result._group_prototype_value = deepcopy(prototype)
         result._surface_a_identity = surface_a.scientific_id
         result._surface_b_identity = surface_b.scientific_id
         result._map_a = n_a
@@ -1052,6 +1065,7 @@ class InterfaceCandidate:
         result._buildability_reason = None
         result._principal_strains = _principal_strains_from_prototype(prototype)
         result._principal_strains.setflags(write=False)
+        result._strains_signed = result._principal_strains
         result._sealed = False
         return result
 
@@ -1070,6 +1084,30 @@ class InterfaceCandidate:
         intrinsic_candidate_id: str | None = None,
     ) -> "InterfaceCandidate":
         raise TypeError("Candidate construction is search-owned; use search_interfaces().")
+
+    @property
+    def _source_atoms_a(self):
+        return self._surface_a_atoms.copy()
+
+    @property
+    def _source_atoms_b(self):
+        return self._surface_b_atoms.copy()
+
+    @property
+    def _matching_slab_a_atoms(self):
+        return self._slab_a_atoms.copy()
+
+    @property
+    def _matching_slab_b_atoms(self):
+        return self._slab_b_atoms.copy()
+
+    @property
+    def _matching_supercell_a(self):
+        return self._k_a
+
+    @property
+    def _matching_supercell_b(self):
+        return self._k_b
 
     @property
     def surface_a(self):
@@ -1207,6 +1245,25 @@ class InterfaceCandidate:
     def buildable(self) -> bool: return self._buildable
     @property
     def buildability_reason(self) -> str | None: return self._buildability_reason
+
+    def build(self, *, settings: Any = None, **controls: Any):
+        """Build this exact correspondence without repeating search or ranking."""
+
+        from calm.interface.pipeline import construct_candidate_interface
+        from calm.public.inputs.settings import BuildSettings
+
+        if not self.buildable:
+            raise ValueError(self.buildability_reason or "Candidate is not buildable.")
+        if settings is not None and controls:
+            raise TypeError("Use either settings or construction keyword controls, not both.")
+        if settings is not None and not isinstance(settings, BuildSettings):
+            raise TypeError("settings must be BuildSettings or None.")
+        requested = settings if settings is not None else BuildSettings(**controls)
+        return construct_candidate_interface(self, requested)
+
+    @property
+    def group_prototype(self) -> InterfacePrototype:
+        return deepcopy(self._group_prototype_value)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1753,112 +1810,352 @@ def _material_fingerprint_key(atoms: Any) -> dict[str, Any]:
         return hashlib.sha256(blob).hexdigest()
 
 
-@dataclass
+class _CallableArea(float):
+    """Float-valued area that preserves the transitional legacy ``area()`` call."""
+
+    def __call__(self) -> float:
+        return float(self)
+
+
+class _LiveCallableArea:
+    """Callable numeric area view for the mutable legacy Interface adapter."""
+
+    def __init__(self, interface: "Interface") -> None:
+        self._interface = interface
+
+    def _value(self) -> float:
+        cell = self._interface.atoms.cell.array
+        return float(np.linalg.norm(np.cross(cell[0], cell[1])))
+
+    def __call__(self) -> float:
+        return self._value()
+
+    def __float__(self) -> float:
+        return self._value()
+
+    def __repr__(self) -> str:
+        return repr(self._value())
+
+    def __eq__(self, other: Any) -> bool:
+        return self._value() == other
+
+    def __lt__(self, other: Any) -> bool:
+        return self._value() < other
+
+    def __gt__(self, other: Any) -> bool:
+        return self._value() > other
+
+
 class Interface:
-    """An atomistic interface model built from a prototype.
+    """Immutable atomistic interface state from one exact candidate recipe."""
 
-    Notes
-    -----
-    This is part of CALM's **public API** and is intentionally tolerant of
-    partially-populated instances. In particular:
+    __slots__ = (
+        "_candidate", "_atoms", "_settings", "_side_a_indices", "_side_b_indices",
+        "_strain_state", "_scientific_id", "_formula", "_area_A2", "_cell_columns",
+        "_lower_indices", "_upper_indices", "_slab_a", "_slab_b", "_legacy_atoms",
+        "_legacy_strain", "_legacy_build_config", "_prototype", "_legacy_prototype_uid",
+        "_legacy_strained_uid", "_sealed",
+    )
 
-    * Workflow wrappers and tests may construct lightweight/dummy ``Interface``
-      objects that only carry ``atoms`` and a small amount of metadata.
-    * Fully-built interfaces produced by :func:`calm.interface.pipeline.build_interface`
-      populate ``prototype``, ``strain_state``, and (optionally) ``build_config``.
+    def __init__(self, *_: Any, **__: Any) -> None:
+        raise TypeError("Interface values are created by InterfaceCandidate.build().")
 
-    The additional ``slab_*`` identifiers and Miller indices are provided for
-    convenience and backwards compatibility.
-    """
+    __match_args__ = ()
 
-    # Core identifiers
-    build_uid: str
-    prototype_uid: str
+    @classmethod
+    def _from_built(
+        cls,
+        *,
+        candidate: InterfaceCandidate,
+        atoms: Any,
+        settings: Any,
+        side_a_indices: Any,
+        side_b_indices: Any,
+        strain_state: Mapping[str, Any],
+        scientific_id: str,
+        slab_a: Any = None,
+        slab_b: Any = None,
+        legacy_strain: Any = None,
+        legacy_build_config: Any = None,
+        prototype: Any = None,
+        prototype_uid: str | None = None,
+        strained_uid: str | None = None,
+    ) -> "Interface":
+        from ase import Atoms as ASEAtoms
+        from calm.structure.validation import validate_atoms
 
-    # Primary payload
-    atoms: Atoms
+        if not isinstance(candidate, InterfaceCandidate):
+            raise TypeError("candidate must be an InterfaceCandidate.")
+        if not isinstance(atoms, ASEAtoms):
+            raise TypeError("Built interface geometry must be ASE Atoms.")
+        validate_atoms(atoms, expected_pbc=(True, True, True))
+        if len(atoms) != candidate.n_atoms_estimate:
+            raise ValueError(
+                f"Constructed atom count {len(atoms)} disagrees with candidate estimate "
+                f"{candidate.n_atoms_estimate}."
+            )
+        a_index = np.asarray(side_a_indices, dtype=np.int64).copy()
+        b_index = np.asarray(side_b_indices, dtype=np.int64).copy()
+        if (
+            a_index.ndim != 1
+            or b_index.ndim != 1
+            or len(set(a_index.tolist()) & set(b_index.tolist())) != 0
+            or sorted(np.concatenate((a_index, b_index)).tolist()) != list(range(len(atoms)))
+        ):
+            raise ValueError("Interface side indices must exhaustively partition its atoms.")
+        a_index.setflags(write=False)
+        b_index.setflags(write=False)
+        owned = atoms.copy()
+        owned.info = deepcopy(atoms.info)
+        owned.calc = None
+        for source, indices, map_2d, side_name in (
+            (candidate._slab_a_atoms, a_index, candidate._map_a, "A"),
+            (candidate._slab_b_atoms, b_index, candidate._map_b, "B"),
+        ):
+            expected_count = len(source) * abs(_determinant_2d(map_2d))
+            if len(indices) != expected_count:
+                raise ValueError(
+                    f"Constructed {side_name}-side count differs from exact recipe."
+                )
+            actual_composition = np.bincount(owned.numbers[indices], minlength=119)
+            source_composition = np.bincount(source.numbers, minlength=119)
+            if not np.array_equal(
+                actual_composition,
+                source_composition * abs(_determinant_2d(map_2d)),
+            ):
+                raise ValueError(
+                    f"Constructed {side_name}-side composition differs from exact recipe."
+                )
+        cross = np.cross(owned.cell.array[0], owned.cell.array[1])
+        area = float(np.linalg.norm(cross))
+        if not np.isfinite(area) or area <= 0.0:
+            raise ValueError("Interface in-plane area must be finite and positive.")
+        formula = owned.get_chemical_formula(mode="metal")
+        result = object.__new__(cls)
+        object.__setattr__(result, "_sealed", False)
+        object.__setattr__(result, "_candidate", candidate)
+        object.__setattr__(result, "_atoms", owned)
+        object.__setattr__(result, "_settings", settings)
+        object.__setattr__(result, "_side_a_indices", a_index)
+        object.__setattr__(result, "_side_b_indices", b_index)
+        object.__setattr__(result, "_lower_indices", a_index)
+        object.__setattr__(result, "_upper_indices", b_index)
+        object.__setattr__(result, "_slab_a", slab_a)
+        object.__setattr__(result, "_slab_b", slab_b)
+        legacy_owned = owned.copy()
+        legacy_owned.info = deepcopy(owned.info)
+        object.__setattr__(result, "_legacy_atoms", legacy_owned)
+        object.__setattr__(result, "_legacy_strain", legacy_strain)
+        object.__setattr__(result, "_legacy_build_config", legacy_build_config)
+        object.__setattr__(result, "_prototype", deepcopy(prototype))
+        object.__setattr__(result, "_legacy_prototype_uid", prototype_uid)
+        object.__setattr__(result, "_legacy_strained_uid", strained_uid)
+        frozen_strain = {}
+        for name, value in strain_state.items():
+            if isinstance(value, np.ndarray):
+                item = value.copy()
+                item.setflags(write=False)
+                frozen_strain[name] = item
+            else:
+                frozen_strain[name] = value
+        frozen_strain.setdefault("prototype_uid", candidate.prototype_group_key)
+        object.__setattr__(result, "_strain_state", frozen_strain)
+        object.__setattr__(result, "_scientific_id", str(scientific_id))
+        object.__setattr__(result, "_formula", str(formula))
+        object.__setattr__(result, "_area_A2", area)
+        cell_columns = owned.cell.array.T.copy()
+        cell_columns.setflags(write=False)
+        object.__setattr__(result, "_cell_columns", cell_columns)
+        object.__setattr__(result, "_sealed", True)
+        return result
 
-    # Optional, but commonly useful metadata (public API)
-    slab_a_uid: str | None = None
-    slab_b_uid: str | None = None
-    miller_a: tuple[int, int, int] | None = None
-    miller_b: tuple[int, int, int] | None = None
+    def __setattr__(self, name: str, value: Any) -> None:
+        if getattr(self, "_sealed", False):
+            raise AttributeError("Interface scientific snapshots are immutable.")
+        object.__setattr__(self, name, value)
 
-    # Optional workflow / provenance
-    strained_uid: str | None = None
-    strain_state: StrainState | None = None
-    build_config: InterfaceBuildConfig | None = None
-    prototype: InterfacePrototype | None = None
-
-    # Optional derived / internal fields
-    lower_indices: np.ndarray | None = None
-    upper_indices: np.ndarray | None = None
-    slab_a: Slab | None = None
-    slab_b: Slab | None = None
-
-    def __post_init__(self) -> None:
-        # Populate convenience fields from the attached prototype (if present).
-        proto = self.prototype
-        if proto is None:
-            return
-
-        if self.slab_a_uid is None:
-            self.slab_a_uid = getattr(proto, "slab_a_uid", None)
-        if self.slab_b_uid is None:
-            self.slab_b_uid = getattr(proto, "slab_b_uid", None)
-        if self.miller_a is None:
-            self.miller_a = getattr(proto, "miller_a", None)
-        if self.miller_b is None:
-            self.miller_b = getattr(proto, "miller_b", None)
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("Interface scientific snapshots are immutable.")
 
     @property
-    def uid(self) -> str:
-        return self.build_uid
-
+    def candidate(self): return self._candidate
+    @property
+    def build_uid(self) -> str: return self._scientific_id
+    @property
+    def strained_uid(self) -> str: return self._legacy_strained_uid or self._scientific_id
+    @property
+    def prototype_uid(self) -> str:
+        if self._candidate is None:
+            return self._legacy_prototype_uid
+        return self._candidate.prototype_group_key
+    @property
+    def slab_a_uid(self) -> str: return self._candidate.surface_a.scientific_id if self._candidate is not None else self._prototype.slab_a_uid
+    @property
+    def slab_b_uid(self) -> str: return self._candidate.surface_b.scientific_id if self._candidate is not None else self._prototype.slab_b_uid
+    @property
+    def miller_a(self) -> tuple[int, int, int]: return self._candidate.miller_a if self._candidate is not None else self._prototype.miller_a
+    @property
+    def miller_b(self) -> tuple[int, int, int]: return self._candidate.miller_b if self._candidate is not None else self._prototype.miller_b
+    @property
+    def atoms(self):
+        return self._legacy_atoms if self._prototype is not None else self.to_ase()
+    @property
+    def lower_indices(self) -> np.ndarray: return self.side_a_indices
+    @property
+    def upper_indices(self) -> np.ndarray: return self.side_b_indices
+    @property
+    def surface_a(self): return self._candidate.surface_a if self._candidate is not None else None
+    @property
+    def surface_b(self): return self._candidate.surface_b if self._candidate is not None else None
+    @property
+    def settings(self):
+        from calm.public.inputs.settings import BuildSettings
+        if self._settings is None:
+            raise AttributeError("Legacy interface state has no standalone BuildSettings snapshot.")
+        return BuildSettings(**self._settings.to_dict())
+    @property
+    def alpha(self) -> float: return float(self._settings.alpha) if self._settings is not None else float(self._legacy_strain.alpha)
+    @property
+    def gap(self) -> float: return float(self._settings.gap) if self._settings is not None else float(self._legacy_build_config.z_padding)
+    @property
+    def vacuum(self) -> float: return float(self._settings.vacuum) if self._settings is not None else float(self._legacy_build_config.vacuum_padding)
+    @property
+    def translation(self) -> tuple[float, float]: return tuple(float(x) for x in self._settings.translation) if self._settings is not None else tuple(self._legacy_build_config.translation_frac)
+    @property
+    def n_atoms(self) -> int: return len(self._atoms)
+    @property
+    def formula(self) -> str: return self._formula
+    @property
     def area(self) -> float:
-        """Return the in-plane interface area in Å²."""
-
-        if self.atoms is None:
-            raise ValueError("Interface.atoms is None; cannot compute area")
-
-        cell = self.atoms.cell.array
-        a1 = cell[0, :]
-        a2 = cell[1, :]
-        return float(np.linalg.norm(np.cross(a1, a2)))
-
+        if self._prototype is not None:
+            return _LiveCallableArea(self)
+        else:
+            area = self._area_A2
+        return _CallableArea(area)
     @property
     def area_A2(self) -> float:
-        return self.area()
+        if self._prototype is not None:
+            cell = self.atoms.cell.array
+            return float(np.linalg.norm(np.cross(cell[0], cell[1])))
+        return self._area_A2
+    @property
+    def cell(self) -> np.ndarray: return self._cell_columns.copy()
+    @property
+    def side_a_indices(self) -> np.ndarray: return self._side_a_indices.copy()
+    @property
+    def side_b_indices(self) -> np.ndarray: return self._side_b_indices.copy()
+    @property
+    def strain_state(self) -> dict[str, Any]:
+        if self._candidate is None:
+            return self._legacy_strain
+        return {key: (value.copy() if isinstance(value, np.ndarray) else value) for key, value in self._strain_state.items()}
+    @property
+    def stage(self) -> str: return "built"
+    @property
+    def history(self) -> tuple[dict[str, Any], ...]:
+        if self._candidate is None:
+            return ()
+        return ({"operation": "candidate.build", "candidate_id": self.candidate.scientific_id, "settings": self.settings.to_dict()},)
+    @property
+    def scientific_id(self) -> str: return self._scientific_id
+    @property
+    def uid(self) -> str: return self._scientific_id
+    @property
+    def slab_a(self): return self._slab_a
+    @property
+    def slab_b(self): return self._slab_b
+    @property
+    def prototype(self): return self._prototype if self._candidate is None else self.candidate.group_prototype
+    @property
+    def build_config(self): return self._legacy_build_config
+    def to_ase(self):
+        source = self._legacy_atoms if self._prototype is not None else self._atoms
+        atoms = source.copy()
+        atoms.info = deepcopy(source.info)
+        atoms.calc = None
+        return atoms
+
+    @classmethod
+    def _from_legacy_build(
+        cls,
+        *,
+        prototype,
+        prototype_uid,
+        strained_uid,
+        strain_state,
+        build_config,
+        atoms,
+        lower_indices,
+        upper_indices,
+    ):
+        result = object.__new__(cls)
+        object.__setattr__(result, "_sealed", False)
+        object.__setattr__(result, "_candidate", None)
+        try:
+            detached_atoms = atoms.copy()
+        except AttributeError:
+            detached_atoms = atoms
+        object.__setattr__(result, "_atoms", detached_atoms)
+        if hasattr(detached_atoms, "info"):
+            detached_atoms.info = deepcopy(detached_atoms.info)
+        object.__setattr__(result, "_legacy_atoms", detached_atoms)
+        object.__setattr__(result, "_settings", None)
+        object.__setattr__(result, "_legacy_strain", strain_state)
+        object.__setattr__(result, "_legacy_build_config", build_config)
+        object.__setattr__(result, "_prototype", deepcopy(prototype))
+        object.__setattr__(result, "_legacy_prototype_uid", prototype_uid)
+        object.__setattr__(result, "_legacy_strained_uid", strained_uid)
+        lower = np.asarray(lower_indices, dtype=np.int64).copy()
+        upper = np.asarray(upper_indices, dtype=np.int64).copy()
+        lower.setflags(write=False)
+        upper.setflags(write=False)
+        object.__setattr__(result, "_side_a_indices", lower)
+        object.__setattr__(result, "_side_b_indices", upper)
+        object.__setattr__(result, "_lower_indices", lower)
+        object.__setattr__(result, "_upper_indices", upper)
+        object.__setattr__(result, "_slab_a", result._prototype.slab_a)
+        object.__setattr__(result, "_slab_b", result._prototype.slab_b)
+        object.__setattr__(result, "_strain_state", strain_state)
+        object.__setattr__(result, "_scientific_id", atoms.info.get("calm:build_uid", "legacy-build"))
+        if hasattr(atoms, "get_chemical_formula"):
+            formula = atoms.get_chemical_formula(mode="metal")
+        else:
+            formula = ""
+        object.__setattr__(result, "_formula", formula)
+        if hasattr(atoms, "cell") and hasattr(atoms.cell, "array"):
+            area = float(np.linalg.norm(np.cross(atoms.cell.array[0], atoms.cell.array[1])))
+            cell = atoms.cell.array.T.copy()
+        else:
+            area = 0.0
+            cell = np.zeros((3, 3), dtype=float)
+        object.__setattr__(result, "_area_A2", area)
+        cell.setflags(write=False)
+        object.__setattr__(result, "_cell_columns", cell)
+        object.__setattr__(result, "_sealed", True)
+        return result
+
+    def __repr__(self) -> str:
+        lineage = self.candidate.scientific_id if self._candidate is not None else self._prototype.prototype_uid
+        return f"Interface(stage='built', formula={self.formula!r}, atoms={self.n_atoms}, area_A2={self.area_A2:.6g}, alpha={self.alpha:g}, candidate_id={lineage!r})"
+
+    __str__ = __repr__
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize to a JSON-friendly dict.
-
-        This method is intentionally robust to partially-populated instances.
-        """
-
-        out: dict[str, Any] = {
-            "uid": self.uid,
-            "prototype_uid": self.prototype_uid,
-            "build_uid": self.build_uid,
+        if self._candidate is None:
+            return {"uid": self.uid, "prototype_uid": self.prototype.prototype_uid, "build_uid": self.uid}
+        return {
+            "scientific_id": self.scientific_id,
+            "candidate_id": self.candidate.scientific_id,
+            "occurrence_id": self.candidate.occurrence_id,
+            "settings": self.settings.to_dict(),
+            "formula": self.formula,
+            "n_atoms": self.n_atoms,
+            "area_A2": self.area_A2,
+            "cell_columns_A": self.cell.tolist(),
+            "side_a_indices": self.side_a_indices.tolist(),
+            "side_b_indices": self.side_b_indices.tolist(),
+            "strain_state": {
+                key: value.tolist() if isinstance(value, np.ndarray) else value
+                for key, value in self.strain_state.items()
+            },
         }
-
-        if self.slab_a_uid is not None:
-            out["slab_a_uid"] = self.slab_a_uid
-        if self.slab_b_uid is not None:
-            out["slab_b_uid"] = self.slab_b_uid
-        if self.miller_a is not None:
-            out["miller_a"] = self.miller_a
-        if self.miller_b is not None:
-            out["miller_b"] = self.miller_b
-
-        if self.strained_uid is not None:
-            out["strained_uid"] = self.strained_uid
-
-        if self.strain_state is not None:
-            out["strain_state"] = self.strain_state.to_dict()
-        if self.build_config is not None:
-            out["build_config"] = self.build_config.to_dict()
-        if self.prototype is not None:
-            out["prototype"] = self.prototype.to_dict()
-
-        return out

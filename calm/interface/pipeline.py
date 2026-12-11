@@ -17,7 +17,7 @@ This module intentionally:
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
 
 # Ensure these names exist for the optional-dependency fallbacks so linters
 # do not report undefined-name when the except: blocks are analyzed statically.
@@ -88,6 +88,7 @@ except ModuleNotFoundError as _missing_matching:  # pragma: no cover
 from calm.interface.matching._types import PrimitiveMatchClass2D  # noqa: E402
 from calm.interface.model import (  # noqa: E402
     Interface,
+    InterfaceCandidate,
     InterfacePrototype,
     MatchSourceProvenance2D,
     PairIdentity2D,
@@ -111,6 +112,9 @@ from calm.interface.building._kernel import (  # noqa: E402
     build_interface_atoms,
     quantize_translation_frac,
 )
+from calm.interface.refinement.strain import compute_strain_2d  # noqa: E402
+if TYPE_CHECKING:
+    from calm.public.inputs.settings import BuildSettings
 
 
 def _slab_miller(slab: Any) -> tuple[int, int, int]:
@@ -586,6 +590,7 @@ def build_interface(
     t1, t2 = quantize_translation_frac(
         build.translation_frac, int(build.translation_round_decimals)
     )
+    build = replace(build, translation_frac=(t1, t2))
 
     b_uid = build_uid(
         strained_uid=strained,
@@ -681,16 +686,179 @@ def build_interface(
         )
     atoms.info.update(build_metadata)
 
-    return Interface(
+    return Interface._from_legacy_build(
+        prototype=prototype,
         prototype_uid=prototype.prototype_uid,
         strained_uid=strained,
-        build_uid=b_uid,
+        strain_state=strain,
+        build_config=build,
         atoms=atoms,
         lower_indices=lower_idx,
         upper_indices=upper_idx,
-        prototype=prototype,
-        strain_state=strain,
-        build_config=build,
+    )
+
+
+def construct_candidate_interface(
+    candidate: InterfaceCandidate,
+    settings: "BuildSettings",
+) -> Interface:
+    """Construct exactly one selected standalone candidate using its stored maps."""
+
+    from calm.public.inputs.settings import BuildSettings
+
+    if not isinstance(candidate, InterfaceCandidate):
+        raise TypeError("candidate must be an InterfaceCandidate.")
+    if not isinstance(settings, BuildSettings):
+        raise TypeError("settings must be a BuildSettings instance.")
+    settings.validate()
+    # Legacy partition names are explicit aliases for the two approved alpha
+    # endpoints. The effective scientific representation has one control only.
+    effective_alpha = float(settings.alpha)
+    if settings.strain_partition in {"a", "A", "side_a"}:
+        effective_alpha = 1.0
+    elif settings.strain_partition in {"b", "B", "side_b"}:
+        effective_alpha = 0.0
+    effective_translation = quantize_translation_frac(settings.translation, 8)
+    effective_settings = BuildSettings(
+        alpha=effective_alpha,
+        gap=float(settings.gap),
+        vacuum=float(settings.vacuum),
+        translation=effective_translation,
+    )
+    model, build = effective_settings.to_internal()
+    from types import SimpleNamespace
+
+    recipe_a = SimpleNamespace(N_tot=candidate._map_a, R_sup=candidate._rotation_a)
+    recipe_b = SimpleNamespace(N_tot=candidate._map_b, R_sup=candidate._rotation_b)
+    matching_slab_a = SimpleNamespace(atoms=candidate._matching_slab_a_atoms)
+    matching_slab_b = SimpleNamespace(atoms=candidate._matching_slab_b_atoms)
+    basis_a = _rotated_supercell_basis_3d(matching_slab_a, recipe_a)
+    basis_b = _rotated_supercell_basis_3d(matching_slab_b, recipe_b)
+    strain = compute_strain_2d(
+        basis_a,
+        basis_b,
+        alpha=float(model.alpha),
+        eps_spd=float(model.eps_spd),
+        check_common=bool(model.check_common),
+        common_tol=float(model.common_tol),
+    )
+    if model.partition == "both":
+        f_a, f_b = np.asarray(strain.F_A), np.asarray(strain.F_B)
+    elif model.partition == "A_only":
+        f_a, f_b = np.asarray(strain.F_tot), np.eye(3)
+    elif model.partition == "B_only":
+        f_a, f_b = np.eye(3), np.linalg.inv(np.asarray(strain.F_tot))
+    else:
+        raise ValueError(f"Unsupported strain partition {model.partition!r}.")
+    from calm.interface.building._kernel import build_interface_atoms
+
+    built = build_interface_atoms(
+        candidate._matching_slab_a_atoms,
+        candidate._matching_slab_b_atoms,
+        N_A3=_embed_2x2_in_3x3(candidate._map_a, dtype="int"),
+        N_B3=_embed_2x2_in_3x3(candidate._map_b, dtype="int"),
+        R_A3=_embed_2x2_in_3x3(candidate._rotation_a, dtype="float"),
+        R_B3=_embed_2x2_in_3x3(candidate._rotation_b, dtype="float"),
+        F_A=f_a,
+        F_B=f_b,
+        translation_frac=build.translation_frac,
+        z_padding=build.z_padding,
+        vacuum_padding=build.vacuum_padding,
+    )
+    strain_evidence = {
+        "alpha": float(model.alpha),
+        "partition": str(model.partition),
+        "strain_model_uid": strain_model_uid(model),
+        "F_tot": np.asarray(strain.F_tot, dtype=np.float64),
+        "F_A": np.asarray(f_a, dtype=np.float64),
+        "F_B": np.asarray(f_b, dtype=np.float64),
+        "E_A_rms": float(strain.E_A_rms if model.partition == "both" else _hencky_rms_2d(f_a)),
+        "E_B_rms": float(strain.E_B_rms if model.partition == "both" else _hencky_rms_2d(f_b)),
+    }
+    metadata = {
+        "schema": "calm.interface_construction.v1",
+        "candidate_id": candidate.scientific_id,
+        "occurrence_id": candidate.occurrence_id,
+        "settings": effective_settings.to_dict(),
+        "coupled_pair_key": candidate.pair_identity["primitive_pair_key"],
+        "supercell_a_N_tot": candidate._map_a,
+        "supercell_b_N_tot": candidate._map_b,
+        "rotation_a": candidate._rotation_a,
+        "rotation_b": candidate._rotation_b,
+        "strain": strain_evidence,
+        "deformation_accounting": (
+            None
+            if built.deformation_accounting is None
+            else {
+                "policy": built.deformation_accounting.policy,
+                "version": int(built.deformation_accounting.version),
+                "lower": {
+                    "F_construction_slab": built.deformation_accounting.lower.F_construction,
+                    "F_interface_slab": built.deformation_accounting.lower.F_interface,
+                    "F_total_slab": built.deformation_accounting.lower.F_total,
+                },
+                "upper": {
+                    "F_construction_slab": built.deformation_accounting.upper.F_construction,
+                    "F_interface_slab": built.deformation_accounting.upper.F_interface,
+                    "F_total_slab": built.deformation_accounting.upper.F_total,
+                },
+            }
+        ),
+    }
+    from calm.keys._canonical_v2 import (
+        CanonicalIdentityDomain,
+        canonical_identity_digest_v2,
+    )
+
+    canonical_translation = tuple(float(value) for value in build.translation_frac)
+    effective_settings = BuildSettings(
+        alpha=effective_alpha,
+        gap=float(build.z_padding),
+        vacuum=float(build.vacuum_padding),
+        translation=canonical_translation,
+    )
+    identity_payload = {
+        "candidate_id": candidate.scientific_id,
+        "surface_a_id": candidate.surface_a.scientific_id,
+        "surface_b_id": candidate.surface_b.scientific_id,
+        "settings": effective_settings.to_dict(),
+        "supercell_a": np.asarray(candidate._map_a, dtype=np.int64),
+        "supercell_b": np.asarray(candidate._map_b, dtype=np.int64),
+        "rotation_a": np.asarray(candidate._rotation_a, dtype=np.float64),
+        "rotation_b": np.asarray(candidate._rotation_b, dtype=np.float64),
+        "numbers": np.asarray(built.atoms.numbers, dtype=np.int64),
+        "positions_ASE_rows_A": np.asarray(built.atoms.positions, dtype=np.float64),
+        "cell_ASE_rows_A": np.asarray(built.atoms.cell.array, dtype=np.float64),
+        "pbc": np.asarray(built.atoms.pbc, dtype=np.bool_),
+        "side_a_indices": np.asarray(built.lower_indices, dtype=np.int64),
+        "side_b_indices": np.asarray(built.upper_indices, dtype=np.int64),
+        "F_tot": np.asarray(strain.F_tot, dtype=np.float64),
+        "F_A": np.asarray(f_a, dtype=np.float64),
+        "F_B": np.asarray(f_b, dtype=np.float64),
+        "deformation_accounting": metadata["deformation_accounting"],
+    }
+    identity_envelope = {
+        "schema": "calm.scientific_snapshot",
+        "version": 1,
+        "kind": "interface",
+        "payload": identity_payload,
+    }
+    interface_uid = "science:interface:v1:" + canonical_identity_digest_v2(
+        identity_envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+    )
+    atoms = built.atoms.copy()
+    metadata["settings"] = effective_settings.to_dict()
+    atoms.info["calm:interface_construction"] = metadata
+    return Interface._from_built(
+        candidate=candidate,
+        atoms=atoms,
+        settings=effective_settings,
+        side_a_indices=built.lower_indices,
+        side_b_indices=built.upper_indices,
+        strain_state={**strain_evidence, "prototype_uid": candidate.prototype_group_key},
+        scientific_id=interface_uid,
+        slab_a=SimpleNamespace(atoms=candidate._matching_slab_a_atoms),
+        slab_b=SimpleNamespace(atoms=candidate._matching_slab_b_atoms),
     )
 
 

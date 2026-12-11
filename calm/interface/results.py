@@ -1096,6 +1096,7 @@ class StrainState:
     # Optional extended diagnostics (kept opaque in Stage B)
     raw: Any = None
 
+
     def signature(self) -> dict[str, Any]:
         """Return a deterministic, JSON-serializable signature."""
 

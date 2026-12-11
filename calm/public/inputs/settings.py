@@ -322,6 +322,13 @@ class BuildSettings:
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
+    def __repr__(self) -> str:
+        return (
+            f"BuildSettings(alpha={float(self.alpha):g}, gap_A={float(self.gap):g}, "
+            f"vacuum_A={float(self.vacuum):g}, translation={tuple(self.translation)!r}, "
+            f"strain_partition={self.strain_partition!r})"
+        )
+
 
 @dataclass(frozen=True)
 class RegistrySettings:
