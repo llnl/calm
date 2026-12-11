@@ -18,6 +18,7 @@
     "benchmarks": "Repository-only benchmark and qualification workloads.",
     "calm": "Installable Python package.",
     "conda-recipe": "Local conda package recipe and package-build guidance.",
+    "design": "Maintainer-facing target architecture and public API design specifications.",
     "docs": "Active user and scientific documentation source.",
     "engineering": "Executable and machine-readable architecture, CI, documentation-build, and qualification infrastructure.",
     "environments": "Source-checkout conda environments and environment validation tooling.",
