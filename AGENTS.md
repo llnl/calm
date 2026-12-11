@@ -29,6 +29,12 @@ Read only the sources relevant to the assignment. Start with the applicable desi
 
 Avoid scanning `archive/`, generated sites, databases, saved projects, model weights, virtual environments or generated example/benchmark outputs unless needed for the assigned task. Missing future design files are not implemented contracts.
 
+## Bounded execution during the refactor
+
+- Treat approved designs and roadmap acceptance criteria as inputs, not new planning assignments. Run existing checks and capture baseline evidence directly with build; do not delegate routine execution or discovery. Read only the assigned milestone, fixture, and necessary source paths.
+- Start with a concrete action: run the specified command, capture the specified evidence, or make the authorized small edit. Write authorized outputs as soon as they are available; do not produce another plan or audit in place of the deliverable. Reuse valid evidence and existing tests.
+- Each assignment has one bounded deliverable and an explicit stop condition. If progress is blocked, report the exact failing command or missing decision; do not expand into an unrelated repository review. Follow global retry limits. Use plan only for a specific unresolved consequential decision and verify for consequential scientific or architectural work, with a focused handoff after evidence exists. Never substitute routine capture for required independent review.
+
 ## Scientific API and Python design
 
 - Target direction: standalone scientific objects and operations with optional project management. Scientific code must not require project labels, persisted IDs, database sessions or storage records. Study management should consume the scientific API.

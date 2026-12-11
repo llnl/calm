@@ -108,9 +108,9 @@ and review of that milestone; it is not just code completion.
 | ID | Work package | Dependencies | Observable result |
 | --- | --- | --- | --- |
 | M00 | Tagged baseline and design/compatibility review | Phase 6 approval | Frozen evidence and unresolved scientific questions with independent expectations |
-| M01 | Snapshot foundation and standalone surfaces | M00 geometry baseline | Validated bulk/surface snapshots; exact termination selection and detached ASE state |
-| M02 | Standalone matching and candidate selection | M01 | Complete bounded search, candidate identities/context, explicit collection/Pareto operations |
-| M03 | Standalone construction and first-interface vertical slice | M02 | W01–W04 scientific path, public geometry imports and direct ASE export, no project |
+| M01 | Snapshot foundation and standalone surfaces | M00 initial capture, B01/B02 and applicable Q01/Q06 | Validated bulk/surface snapshots; exact termination selection and detached ASE state |
+| M02 | Standalone matching and candidate selection | M01; B03-B05 and applicable Q01/Q06 | Complete bounded search, candidate identities/context, explicit collection/Pareto operations |
+| M03 | Standalone construction and first-interface vertical slice | M02; B06 and applicable Q01/Q06 | W01–W04 scientific path, public geometry imports and direct ASE export, no project |
 | M04 | Calculator boundary and bulk optimization | M01, M03 | Lazy provider initialization, supported direct/typed calculator parity, bulk evidence |
 | M05A | Strain partition and registry refinement | M03, M04; Q02–Q04 | W05; fixed geometry controls, explicit objectives, seeded trace and complete/partial states |
 | M05B | Structural relaxation and raw energy | M04, M05A | W06 terminal interface, convergence evidence, raw energy independent of references |
@@ -135,20 +135,24 @@ is recommended initially to reduce integration complexity.
 **Scope:** evidence and, if needed, a small read-only baseline capture harness
 and fixture tests. No changes to production `calm/`, target scientific methods,
 legacy defaults, or current public docs. Capture the *actual tagged release*,
-not merely the uploaded archive or an arbitrary current checkout. Review and
-record the approved version/compatibility decision; check Phase 1–5 contracts
-for contradictions. Check actual installed dependencies and obtain approval for
-any missing environment or calculator resources. Preserve user changes and
+not merely the uploaded archive or an arbitrary current checkout. Record the maintainer-approved version/compatibility decision. Treat the
+existing design specifications as inputs; investigate contradictions only when
+they affect the assigned case. Check actual installed dependencies and obtain
+approval for any missing environment or calculator resources. Preserve user changes and
 stashes. Keep capture outputs out of published docs and normal source trees.
 
 Deliver the baseline evidence manifest and the fixtures in section 4, or a
 precise blocked/partial report. Start with geometry, then bounded Cu/Ni EMT
 and legacy persistence evidence in separate authorized subassignments as
-needed. A complete geometry baseline and approved Q01 are required before
-M01; remaining evidence may be captured ahead of its consuming milestone,
-provided it still runs against the unchanged tag and is not regenerated from
-the target code. M00 is not complete for the release until every required
-capture and review is recorded. An unavailable backend is not a passing check.
+needed. Capture baseline families just ahead of their consuming milestones,
+always against the unchanged tag and never regenerated from target code.
+B01 and B02, with the applicable portions of Q01 and Q06, gate M01; B03-B05
+and their applicable gates must be complete before M02; B06 and its applicable
+gates must be complete before M03. If an earlier milestone affects another
+fixture's behavior, capture and qualify that fixture before the affected edit.
+M00 is not complete for release until every required capture and review is
+recorded. An unavailable backend is not a passing check. This staging changes
+the scheduling, not the scientific acceptance requirements.
 
 **Exit:** tagged SHA, source/dependency identities, baseline commands and
 results, independent fixture expectations, comparison rules, known baseline
@@ -827,36 +831,29 @@ work. Do not create CALM-specific duplicate agents or a new orchestration
 framework. Use short handoffs containing the approved scope, paths, acceptance
 IDs, relevant baseline evidence and explicit blockers. Only build delegates.
 
-Recommended first assignment after maintainer approval (run from the
-integration branch; the user should approve worktree/environment creation):
+Recommended first assignment after maintainer approval (ordinary build-agent
+prompt, not `/calm-design`; the detached tagged worktree must already exist):
 
 ```text
-/calm-design Execute the M00 geometry baseline preparation assignment in
- design/implementation-roadmap.md, sections 3 (M00), 4 and 5 (Q01, Q06).
- Confirm the approved release/compatibility policy and inspect the current
- branch and tagged v1.0.0 identity. Use a separate clean detached baseline
- worktree; ask before creating it if not already authorized. Do not edit
- production code, existing public API/tests or release metadata, install
- dependencies, download potentials, commit, push or modify user projects.
- Inspect supported environment, trace actual effective W01/W04 settings,
- inventory B01-B06 and run bounded geometry capture/independent checks using
- the approved environment and disposable outputs. Start with small cases;
- distinguish the full nine-pair workload from a reduced smoke check and run
- the full workload only when explicitly resourced. Use existing analytic
- reference tests; specify field-level expectations and tolerances before
- deriving target regression assertions. If an evidence harness or new fixture
- is necessary, propose its exact paths and scope first; no unapproved writes.
- Obtain independent review of the scientific expectations and report the
- tagged SHA, commands/results, artifacts, baseline defects, missing checks,
- Q01/Q06 status and the next bounded action. Do not begin M01.
+M00a: Execute the tagged v1.0.0 first-interface tutorial as an initial B01 smoke
+capture. Use ../calm-v1-baseline and the current Python environment. Confirm
+HEAD equals the peeled v1.0.0 tag, the tracked tree is clean, and calm imports
+from that worktree. Run examples/tutorials/first_interface.py once using a new
+external disposable work directory, with PYTHONPATH pointing to the baseline
+checkout. Save its log, exit status, commit and environment versions there;
+the tutorial outputs are authorized evidence writes. Stop after the run and
+report the evidence path, result and any blocker. Do not claim full B01 or M00
+qualification. No source edits, installs, additional cases, broad design
+review or delegation for this routine capture. Do not begin M01.
 ```
 
-This is a design/baseline assignment, not blanket authorization to refactor
-CALM. If the command template or existing permissions disallow an evidence
-write or execution, obtain explicit authorization or return the exact blocker.
-After the M00 geometry gate is approved, the next assignment will be
-`/calm-implement` for M01 only, with its approved fixture paths, tests and
-acceptance IDs. Do not launch a single agent assignment for M01–M09.
+The next bounded assignment completes the B01/B02 field-level captures and
+independent expectations needed for M01, using existing tests and the evidence
+already obtained. Scope subsequent work to one fixture family or independently
+testable part at a time. Scientific review is required at the relevant gate,
+not for each routine shell command. Before M01, record the approved release
+and compatibility policy and the applicable Q01/Q06 dispositions. Do not
+launch a single agent assignment for M01-M09.
 
 The present roadmap was drafted against the uploaded v1.0.0 source snapshot
 and Phase 1–5 patches, not a live tagged checkout. The actual baseline
