@@ -29,6 +29,10 @@ _SURFACE_SCHEMA = "calm.scientific_snapshot"
 _SURFACE_VERSION = 1
 
 
+class AmbiguousSelectionError(LookupError):
+    """Raised when the requested surface selectors match multiple slabs."""
+
+
 class Surface:
     """A realized, detached finite slab derived from one bulk ``Material``.
 
@@ -273,23 +277,170 @@ class Surface:
         atoms.calc = None
         return atoms
 
+    def __repr__(self) -> str:
+        return (
+            "Surface("
+            f"material={self.material.formula!r}, miller={self.miller!r}, "
+            f"termination_top={self.termination_top!r}, "
+            f"termination_bottom={self.termination_bottom!r}, "
+            f"termination_shift={self.termination_shift}, layers={self.layers}, "
+            f"atoms={self.n_atoms}, thickness_A={self.thickness:.6g}, "
+            f"vacuum_A={self.vacuum:.6g} (per-side={self.vacuum_per_side:.6g}), "
+            f"area_A2={self.area:.6g}, scientific_id={self.scientific_id!r})"
+        )
+
+    __str__ = __repr__
+
 
 class SurfaceCollection(Sequence[Surface]):
     """Small immutable ordered result sequence from surface generation."""
 
     __slots__ = ("_surfaces",)
 
-    def __init__(self, surfaces: Sequence[Surface]) -> None:
-        self._surfaces = tuple(surfaces)
+    def __init__(self, surfaces: Sequence[Surface] = ()) -> None:
+        values = tuple(surfaces)
+        if any(not isinstance(surface, Surface) for surface in values):
+            raise TypeError("SurfaceCollection contains only Surface instances.")
+        self._surfaces = values
 
     def __len__(self) -> int:
         return len(self._surfaces)
 
-    def __getitem__(self, index: int | slice) -> Surface | tuple[Surface, ...]:
-        return self._surfaces[index]
+    def __getitem__(self, index: int | slice) -> Surface | "SurfaceCollection":
+        if isinstance(index, bool) or not isinstance(index, (int, slice)):
+            raise TypeError("SurfaceCollection indices must be integers or slices.")
+        value = self._surfaces[index]
+        return SurfaceCollection(value) if isinstance(index, slice) else value
 
     def __iter__(self) -> Iterator[Surface]:
         return iter(self._surfaces)
+
+    def where(
+        self,
+        *,
+        material: Material | str | None = None,
+        miller: tuple[int, int, int] | None = None,
+        termination_top: str | None = None,
+        termination_bottom: str | None = None,
+        termination_shift: int | None = None,
+    ) -> "SurfaceCollection":
+        """Filter exact source surface descriptors; predicates combine by AND."""
+
+        if material is not None:
+            if isinstance(material, Material):
+                material_key = material.scientific_id
+            elif isinstance(material, str):
+                material_key = material.casefold()
+            else:
+                raise TypeError("material must be Material, str, or None.")
+        else:
+            material_key = None
+        if miller is not None:
+            if not isinstance(miller, tuple) or len(miller) != 3:
+                raise TypeError("miller must be a tuple of three exact integers.")
+            if any(
+                isinstance(value, (bool, np.bool_))
+                or not isinstance(value, Integral)
+                for value in miller
+            ):
+                raise TypeError("miller values must be exact integers.")
+            miller_key = tuple(int(value) for value in miller)
+        else:
+            miller_key = None
+        for name, value in (
+            ("termination_top", termination_top),
+            ("termination_bottom", termination_bottom),
+        ):
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"{name} must be a string or None.")
+        if termination_shift is not None:
+            shift_key = exact_integer("termination_shift", termination_shift)
+        else:
+            shift_key = None
+
+        selected = []
+        for surface in self._surfaces:
+            if material_key is not None:
+                if isinstance(material, Material):
+                    if surface.material.scientific_id != material_key:
+                        continue
+                elif surface.material.formula.casefold() != material_key:
+                    continue
+            if miller_key is not None and surface.miller != miller_key:
+                continue
+            if (
+                termination_top is not None
+                and surface.termination_top != termination_top
+            ):
+                continue
+            if (
+                termination_bottom is not None
+                and surface.termination_bottom != termination_bottom
+            ):
+                continue
+            if shift_key is not None and surface.termination_shift != shift_key:
+                continue
+            selected.append(surface)
+        return SurfaceCollection(selected)
+
+    def one(
+        self,
+        *,
+        termination_top: str | None = None,
+        termination_bottom: str | None = None,
+        termination_shift: int | None = None,
+    ) -> Surface:
+        """Return exactly one selected surface; never pick by enumeration order."""
+
+        filtered = self.where(
+            termination_top=termination_top,
+            termination_bottom=termination_bottom,
+            termination_shift=termination_shift,
+        )
+        criteria = {
+            key: value
+            for key, value in (
+                ("termination_top", termination_top),
+                ("termination_bottom", termination_bottom),
+                ("termination_shift", termination_shift),
+            )
+            if value is not None
+        }
+        if not filtered:
+            choices = "; ".join(_surface_choice(item) for item in self._surfaces)
+            raise LookupError(
+                f"No surface matched {criteria!r}. Available surfaces: "
+                f"{choices or '<none>'}."
+            )
+        if len(filtered) > 1:
+            choices = "; ".join(_surface_choice(item) for item in filtered)
+            raise AmbiguousSelectionError(
+                f"Surface selection {criteria!r} matched {len(filtered)} surfaces. "
+                f"Distinguish them by both-face identities or termination_shift. "
+                f"Matches: {choices}."
+            )
+        return filtered[0]
+
+    def __repr__(self) -> str:
+        if not self._surfaces:
+            return "SurfaceCollection(n=0, surfaces=[])"
+        rows = "; ".join(
+            f"{item.material.formula}{item.miller} "
+            f"top={item.termination_top!r}/bottom={item.termination_bottom!r} "
+            f"shift={item.termination_shift}"
+            for item in self._surfaces
+        )
+        return f"SurfaceCollection(n={len(self)}, surfaces=[{rows}])"
+
+    __str__ = __repr__
+
+
+def _surface_choice(surface: Surface) -> str:
+    return (
+        f"material={surface.material.formula}, miller={surface.miller}, "
+        f"top={surface.termination_top!r}, bottom={surface.termination_bottom!r}, "
+        f"shift={surface.termination_shift}"
+    )
 
 
 def generate_surfaces(

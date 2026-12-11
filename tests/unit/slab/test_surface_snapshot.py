@@ -216,3 +216,100 @@ def test_surface_owner_is_project_independent() -> None:
     assert isinstance(surface, Surface)
     assert surface.material.formula == "LiF"
     assert len(surface.to_ase()) == 8
+
+
+def test_surface_collection_read_only_sequence_slicing_and_filtering() -> None:
+    lif = generate_surfaces(
+        tutorial_structure("lif"), miller=(1, 0, 0), layers=4, vacuum=15.0
+    )
+    li2o = generate_surfaces(
+        tutorial_structure("li2o"), miller=(1, 0, 0), layers=4, vacuum=15.0
+    )
+    combined = SurfaceCollection((*lif, *li2o))
+
+    assert len(combined) == 3
+    assert combined[0] is lif[0]
+    assert combined[-1] is li2o[-1]
+    with pytest.raises(IndexError):
+        _ = combined[3]
+    with pytest.raises(TypeError):
+        _ = combined[True]
+    sliced = combined[1:]
+    assert isinstance(sliced, SurfaceCollection)
+    assert [item.scientific_id for item in sliced] == [
+        li2o[0].scientific_id,
+        li2o[1].scientific_id,
+    ]
+    assert len(combined.where(material="Li2O")) == 2
+    assert len(combined.where(material=li2o[0].material)) == 2
+    assert len(
+        combined.where(
+            material="Li2O",
+            miller=(1, 0, 0),
+            termination_bottom="O",
+            termination_shift=1,
+        )
+    ) == 1
+    assert len(combined.where(termination_top="not present")) == 0
+    with pytest.raises(TypeError):
+        combined.where(miller=(1.0, 0, 0))
+    with pytest.raises(TypeError):
+        combined.where(termination_shift=True)
+
+
+def test_surface_collection_one_requires_unique_exact_termination() -> None:
+    surfaces = generate_surfaces(
+        tutorial_structure("li2o"), miller=(1, 0, 0), layers=4, vacuum=15.0
+    )
+    with pytest.raises(LookupError, match="Available surfaces"):
+        surfaces.one(termination_top="missing")
+    with pytest.raises(LookupError, match="<none>"):
+        SurfaceCollection().one()
+    with pytest.raises(LookupError, match="matched"):
+        surfaces.one()
+    with pytest.raises(LookupError, match="matched 2 surfaces"):
+        SurfaceCollection((surfaces[0], surfaces[0])).one()
+    selected_shift_zero = surfaces.one(termination_shift=0)
+    selected_shift_one = surfaces.one(termination_bottom="O", termination_shift=1)
+    assert selected_shift_zero.termination_shift == 0
+    assert selected_shift_one.termination_shift == 1
+    with pytest.raises(TypeError):
+        surfaces.one(termination_shift=True)
+
+
+def test_material_surface_and_collection_representations_are_informative() -> None:
+    material = Material.from_ase(tutorial_structure("lif"))
+    surfaces = generate_surfaces(
+        material, miller=(1, 0, 0), layers=4, vacuum=15.0
+    )
+    material_repr = repr(material)
+    surface_repr = repr(surfaces[0])
+    collection_repr = repr(surfaces)
+    assert "LiF" in material_repr and "atoms=8" in material_repr
+    assert "miller=(1, 0, 0)" in surface_repr
+    assert "top='LiF'" in surface_repr and "bottom='LiF'" in surface_repr
+    assert "thickness_A=" in surface_repr and "vacuum_A=" in surface_repr
+    assert "n=1" in collection_repr and "LiF(1, 0, 0)" in collection_repr
+    assert "n=0" in repr(SurfaceCollection())
+
+
+def test_fixture_standalone_lif_li2o_bulk_to_surface_workflow() -> None:
+    generated = {
+        name: generate_surfaces(
+            Material.from_ase(tutorial_structure(name)),
+            miller=(1, 0, 0),
+            layers=4,
+            vacuum=15.0,
+        )
+        for name in ("lif", "li2o")
+    }
+    lif_top = generated["lif"].one(termination_top="LiF", termination_shift=0)
+    li2o_bottom_o = generated["li2o"].one(
+        termination_bottom="O", termination_shift=1
+    )
+    assert lif_top.material.formula == "LiF"
+    assert li2o_bottom_o.material.formula == "Li2O"
+    assert lif_top.termination_top == "LiF"
+    assert li2o_bottom_o.termination_bottom == "O"
+    assert not hasattr(lif_top, "project")
+    assert not hasattr(li2o_bottom_o, "project")

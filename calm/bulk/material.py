@@ -150,6 +150,18 @@ class Material:
 
         return self._formula
 
+    def __repr__(self) -> str:
+        atoms = self._source_atoms
+        cell_lengths = np.linalg.norm(np.asarray(atoms.cell.array), axis=1)
+        return (
+            f"Material(formula={self.formula!r}, atoms={len(atoms)}, "
+            f"cell_lengths_A={tuple(float(x) for x in cell_lengths)!r}, "
+            f"optimization={'present' if self.optimization is not None else 'None'}, "
+            f"scientific_id={self.scientific_id!r})"
+        )
+
+    __str__ = __repr__
+
     @property
     def scientific_id(self) -> str:
         """Full exact, versioned identity of this ordered material snapshot."""

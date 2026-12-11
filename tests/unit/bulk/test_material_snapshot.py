@@ -235,6 +235,15 @@ def test_material_owner_does_not_open_or_require_a_project() -> None:
     assert material.to_ase().pbc.all()
 
 
+def test_material_representation_shows_useful_bulk_state() -> None:
+    material = Material.from_ase(tutorial_structure("lif"))
+    rendered = repr(material)
+    assert "Material(" in rendered
+    assert "formula='LiF'" in rendered
+    assert "atoms=8" in rendered
+    assert "scientific_id='science:material:v1:" in rendered
+
+
 def test_identity_schema_uses_frozen_material_snapshot_envelope() -> None:
     material = Material.from_ase(tutorial_structure("lif"))
     assert material.scientific_id.startswith("science:material:v1:")
