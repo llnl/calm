@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from calm.interface.results import StrainState  # type: ignore
 
 import numpy as np
+from calm.analysis.pareto import strain_size_pareto
 
 from calm.interface.matching.zur_mcgill import zur_mcgill_diagnostic_metadata
 from calm.math2d.paired_lattice import determinantal_divisor_rank2
@@ -1244,10 +1245,14 @@ class InterfaceCandidate:
 
     def __repr__(self) -> str:
         return (
-            f"InterfaceCandidate(id={self.scientific_id!r}, rank={self.rank}, "
-            f"d_cell={self._metrics['d_cell']:.6g}, atoms={self.n_atoms_estimate}, "
-            f"pareto={self.is_pareto})"
+            f"InterfaceCandidate(A={self.miller_a}, {self.surface_a.termination_top!r}; "
+            f"B={self.miller_b}, {self.surface_b.termination_bottom!r}; "
+            f"strain_max={self.max_principal_strain:.4g}, atoms={self.n_atoms_estimate}, "
+            f"d_cell={self.d_cell:.4g}, score={self.score:.4g}, rank={self.rank}, "
+            f"pareto={self.is_pareto}, id={self.scientific_id.rsplit(':', 1)[-1][:10]!r})"
         )
+
+    __str__ = __repr__
 
 
 def _principal_strains_from_prototype(prototype: InterfacePrototype) -> np.ndarray:
@@ -1327,13 +1332,25 @@ def _validate_surface_slab_binding(surface: Any, slab: Any) -> None:
 class CandidateCollection(Sequence[InterfaceCandidate]):
     """Small ordered finite candidate sequence for initial matching results."""
 
-    __slots__ = ("_candidates", "_sealed")
+    __slots__ = ("_candidates", "_sealed", "_selection_evidence", "_search_evidence")
 
-    def __init__(self, candidates: Iterable[InterfaceCandidate] = ()) -> None:
+    def __init__(
+        self,
+        candidates: Iterable[InterfaceCandidate] = (),
+        *,
+        _selection_evidence: Mapping[str, Any] | None = None,
+        _search_evidence: Mapping[str, Any] | None = None,
+    ) -> None:
         values = tuple(candidates)
         if any(not isinstance(item, InterfaceCandidate) for item in values):
             raise TypeError("CandidateCollection accepts InterfaceCandidate values only.")
         self._candidates = values
+        self._selection_evidence = (
+            None if _selection_evidence is None else deepcopy(dict(_selection_evidence))
+        )
+        self._search_evidence = (
+            None if _search_evidence is None else deepcopy(dict(_search_evidence))
+        )
         self._sealed = True
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -1348,7 +1365,15 @@ class CandidateCollection(Sequence[InterfaceCandidate]):
     def __iter__(self) -> Iterator[InterfaceCandidate]: return iter(self._candidates)
     def __getitem__(self, index: int | slice):
         value = self._candidates[index]
-        return CandidateCollection(value) if isinstance(index, slice) else value
+        return (
+            CandidateCollection(
+                value,
+                _selection_evidence=self._selection_evidence,
+                _search_evidence=self._search_evidence,
+            )
+            if isinstance(index, slice)
+            else value
+        )
 
     def __contains__(self, value: object) -> bool:
         return any(item is value for item in self._candidates)
@@ -1358,8 +1383,248 @@ class CandidateCollection(Sequence[InterfaceCandidate]):
 
         return tuple(item for item in self._candidates if item.scientific_id == scientific_id)
 
+    def where(self, **filters: Any) -> "CandidateCollection":
+        """Select candidates by exact scalar values or inclusive numeric ranges."""
+
+        allowed = {
+            "score", "rank", "n_atoms_estimate", "max_principal_strain", "strain_norm",
+            "d_cell", "d_area", "d_shape", "d_size", "rel_da", "rel_db",
+            "d_gamma_deg", "buildable", "is_pareto", "scientific_id", "occurrence_id",
+            "prototype_group_key", "miller_a", "miller_b", "termination_top_a",
+            "termination_bottom_b",
+        }
+        unknown = set(filters) - allowed
+        if unknown:
+            raise ValueError(f"Unknown candidate filter(s): {', '.join(sorted(unknown))}.")
+        predicates = {name: _candidate_filter_predicate(name, value) for name, value in filters.items()}
+        selected = tuple(
+            candidate for candidate in self._candidates
+            if all(predicate(_candidate_filter_value(candidate, name)) for name, predicate in predicates.items())
+        )
+        return CandidateCollection(
+            selected,
+            _selection_evidence=self._selection_evidence,
+            _search_evidence=self._search_evidence,
+        )
+
+    def top(self, n: int = 1, *, by: str = "score") -> "CandidateCollection":
+        if isinstance(n, bool) or not isinstance(n, Integral) or int(n) < 0:
+            raise ValueError("n must be an exact nonnegative integer.")
+        allowed = {"score", "n_atoms_estimate", "max_principal_strain", "strain_norm", "d_cell", "d_area", "d_shape", "rank"}
+        if by not in allowed:
+            raise ValueError(f"Unsupported ranking metric {by!r}.")
+        if by in {"score", "rank"}:
+            origins = {candidate.origin.get("search_id") for candidate in self._candidates}
+            if len(origins) > 1:
+                raise ValueError(f"Ranking by {by!r} requires candidates from one search origin.")
+        values = []
+        for candidate in self._candidates:
+            value = getattr(candidate, by)
+            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(float(value)):
+                raise ValueError(f"Candidate has invalid ranking metric {by!r}.")
+            values.append(float(value))
+        indexes = sorted(range(len(self._candidates)), key=lambda index: (values[index], index))
+        return CandidateCollection(
+            (self._candidates[index] for index in indexes[: int(n)]),
+            _selection_evidence=self._selection_evidence,
+            _search_evidence=self._search_evidence,
+        )
+
+    def pareto(self, *, scope: Literal["search", "collection"]) -> "CandidateCollection":
+        if scope not in {"search", "collection"}:
+            raise ValueError("scope must be 'search' or 'collection'.")
+        if not self._candidates:
+            return CandidateCollection()
+        if scope == "search":
+            origins = {candidate.origin.get("search_id") for candidate in self._candidates}
+            if len(origins) != 1 or None in origins:
+                raise ValueError("Search-scope Pareto selection requires one search origin.")
+            origin = next(iter(origins))
+            search_evidence = self._search_evidence
+            if (
+                not search_evidence
+                or search_evidence.get("search_id") != origin
+                or len(search_evidence.get("witness", ()))
+                != search_evidence.get("population_size")
+                or canonical_identity_digest_v2(
+                    {
+                        "schema": "calm.matching_population_witness",
+                        "version": 1,
+                        "entries": list(search_evidence["witness"]),
+                    },
+                    domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+                ) != search_evidence.get("population_digest")
+            ):
+                raise ValueError("Authoritative search Pareto evidence is unavailable.")
+            admitted_ids = {
+                tuple(int(value) for value in row["primitive_pair_key"]): row
+                for row in search_evidence["witness"]
+            }
+            observed = {
+                tuple(int(value) for value in candidate.pair_identity["primitive_pair_key"]): candidate
+                for candidate in self._candidates
+            }
+            if any(key not in admitted_ids for key in observed):
+                raise ValueError("Candidate is not a member of its claimed search population.")
+            selected_keys = {
+                tuple(int(value) for value in row["primitive_pair_key"])
+                for row in search_evidence["witness"]
+                if bool(row["is_pareto"])
+            }
+            selection = {
+                "scope": "search", "population_id": origin,
+                "population_size": search_evidence["population_size"],
+                "policy": search_evidence["policy"],
+                "version": search_evidence["version"],
+            }
+            selected = tuple(
+                candidate for candidate in self._candidates
+                if tuple(int(value) for value in candidate.pair_identity["primitive_pair_key"])
+                in selected_keys
+            )
+        else:
+            result = strain_size_pareto(
+                self._candidates,
+                atom_count="n_atoms_estimate",
+                d_cell="d_cell",
+                ids="scientific_id",
+            )
+            selected = tuple(candidate for candidate, keep in zip(self._candidates, result.mask, strict=True) if keep)
+            selection = {
+                "scope": "collection",
+                "population_id": canonical_identity_digest_v2(
+                    tuple(candidate.occurrence_id for candidate in self._candidates),
+                    domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+                ),
+                "population_size": len(self._candidates),
+                "policy": result.policy,
+                "version": result.version,
+            }
+        return CandidateCollection(
+            selected,
+            _selection_evidence=selection,
+            _search_evidence=self._search_evidence,
+        )
+
+    def to_rows(self) -> list[dict[str, Any]]:
+        rows = []
+        for candidate in self._candidates:
+            row = {
+                "scientific_id": candidate.scientific_id,
+                "occurrence_id": candidate.occurrence_id,
+                "prototype_group_key": candidate.prototype_group_key,
+                "rank": candidate.rank,
+                "score": candidate.score,
+                "is_pareto": candidate.is_pareto,
+                "buildable": candidate.buildable,
+                "miller_a": tuple(candidate.miller_a),
+                "miller_b": tuple(candidate.miller_b),
+                "termination_top_a": candidate.surface_a.termination_top,
+                "termination_bottom_b": candidate.surface_b.termination_bottom,
+                **candidate.metrics,
+                "max_principal_strain": candidate.max_principal_strain,
+                "strain_norm": candidate.strain_norm,
+                "n_atoms_estimate": candidate.n_atoms_estimate,
+            }
+            if self._selection_evidence is not None:
+                row["selection_scope"] = self._selection_evidence["scope"]
+                row["selection_population_id"] = self._selection_evidence["population_id"]
+                row["selection_population_size"] = self._selection_evidence["population_size"]
+                row["selection_policy"] = self._selection_evidence["policy"]
+                row["selection_policy_version"] = self._selection_evidence["version"]
+            rows.append(row)
+        return rows
+
+    def write_table(self, path: str, *, overwrite: bool = False) -> None:
+        import csv
+        from pathlib import Path
+
+        destination = Path(path)
+        if destination.suffix.lower() != ".csv":
+            raise ValueError("Candidate table path must have a .csv extension.")
+        if destination.exists() and not overwrite:
+            raise FileExistsError(destination)
+        rows = self.to_rows()
+        fields = list(rows[0]) if rows else [
+            "scientific_id", "occurrence_id", "prototype_group_key", "rank", "score",
+            "is_pareto", "buildable", "miller_a", "miller_b", "termination_top_a",
+            "termination_bottom_b", "d_cell", "d_area", "d_shape", "d_size",
+            "rel_da", "rel_db", "d_gamma_deg", "max_principal_strain", "strain_norm",
+            "n_atoms_estimate", "selection_scope", "selection_population_id",
+            "selection_population_size", "selection_policy", "selection_policy_version",
+        ]
+        with destination.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({key: _csv_value(value) for key, value in row.items()})
+
     def __repr__(self) -> str:
-        return f"CandidateCollection(n={len(self)}, candidates={list(self._candidates[:5])!r})"
+        if not self._candidates:
+            return "CandidateCollection(n=0)"
+        scores = [candidate.score for candidate in self._candidates]
+        atoms = [candidate.n_atoms_estimate for candidate in self._candidates]
+        return (
+            f"CandidateCollection(n={len(self)}, score=[{min(scores):.4g}, {max(scores):.4g}], "
+            f"atoms=[{min(atoms)}, {max(atoms)}], pareto={sum(c.is_pareto for c in self._candidates)})"
+        )
+
+    __str__ = __repr__
+
+
+_CANDIDATE_NUMERIC_FILTERS = {
+    "score", "rank", "n_atoms_estimate", "max_principal_strain", "strain_norm",
+    "d_cell", "d_area", "d_shape", "d_size", "rel_da", "rel_db", "d_gamma_deg",
+}
+
+
+def _candidate_filter_value(candidate: InterfaceCandidate, name: str) -> Any:
+    if name == "termination_top_a":
+        return candidate.surface_a.termination_top
+    if name == "termination_bottom_b":
+        return candidate.surface_b.termination_bottom
+    return getattr(candidate, name)
+
+
+def _candidate_filter_predicate(name: str, expected: Any):
+    if name in _CANDIDATE_NUMERIC_FILTERS:
+        if isinstance(expected, tuple):
+            if len(expected) != 2:
+                raise ValueError(f"Numeric range for {name!r} must have two bounds.")
+            lower, upper = expected
+            for bound in (lower, upper):
+                if bound is not None and (
+                    isinstance(bound, bool)
+                    or not isinstance(bound, Real)
+                    or not math.isfinite(float(bound))
+                ):
+                    raise TypeError(f"Numeric bounds for {name!r} must be finite numbers or None.")
+            if lower is not None and upper is not None and lower > upper:
+                raise ValueError(f"Numeric range for {name!r} is inverted.")
+            return lambda value: (lower is None or value >= lower) and (upper is None or value <= upper)
+        if isinstance(expected, bool) or not isinstance(expected, Real) or not math.isfinite(float(expected)):
+            raise TypeError(f"Filter {name!r} requires a finite number or inclusive range.")
+        return lambda value: value == expected
+    if name in {"miller_a", "miller_b"}:
+        if not isinstance(expected, (tuple, list)) or len(expected) != 3 or any(
+            isinstance(value, bool) or not isinstance(value, Integral) for value in expected
+        ):
+            raise TypeError(f"{name} must be an exact Miller triple.")
+        selector = tuple(int(value) for value in expected)
+        return lambda value: tuple(value) == selector
+    if name in {"buildable", "is_pareto"} and not isinstance(expected, bool):
+        raise TypeError(f"Filter {name!r} requires bool.")
+    if name in {"scientific_id", "occurrence_id", "prototype_group_key", "termination_top_a", "termination_bottom_b"} and not isinstance(expected, str):
+        raise TypeError(f"Filter {name!r} requires str.")
+    return lambda value: value == expected
+
+
+def _csv_value(value: Any) -> Any:
+    if isinstance(value, tuple):
+        return ",".join(str(item) for item in value)
+    return value
+
+
 
 
 def _canonical_identity_value(value: Any) -> Any:

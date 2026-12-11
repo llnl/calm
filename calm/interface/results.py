@@ -634,7 +634,10 @@ class InterfaceSearchResult:
         )
         if str(search_request_id) != derived_request_id:
             raise ValueError("Search request ID does not match validated request inputs.")
-        self._candidates = CandidateCollection(candidates)
+        self._candidates = CandidateCollection(
+            candidates,
+            _search_evidence=getattr(candidates, "_search_evidence", None),
+        )
         if isinstance(n_accepted_correspondences, bool) or not isinstance(
             n_accepted_correspondences, Integral
         ) or int(n_accepted_correspondences) < 0:
@@ -767,7 +770,17 @@ class InterfaceSearchResult:
     @property
     def surface_b(self): return self._surface_b.snapshot_copy()
     @property
-    def candidates(self): return CandidateCollection(self._candidates)
+    def candidates(self):
+        return CandidateCollection(
+            self._candidates,
+            _selection_evidence=self._candidates._selection_evidence,
+            _search_evidence=self._candidates._search_evidence,
+        )
+
+    @property
+    def candidate_collection(self):
+        """Alias emphasizing the ordered collection projection."""
+        return self.candidates
     @property
     def settings(self): return SearchSettings.from_dict(self._settings.to_dict())
     @property
@@ -960,22 +973,40 @@ class InterfaceSearchResult:
 
     @property
     def pareto(self) -> CandidateCollection:
-        return CandidateCollection(c for c in self.candidates if c.is_pareto)
+        return self.candidates.pareto(scope="search")
 
     def pareto_members(self) -> CandidateCollection:
         """Return retained candidates marked on the original search front."""
 
         return self.pareto
 
+    def __repr__(self) -> str:
+        return self.summary()
+
+    __str__ = __repr__
+
     def __len__(self) -> int: return self.n_retained
     def __iter__(self): return iter(self.candidates)
     def __getitem__(self, index): return self.candidates[index]
 
+    def top(self, n: int = 1, *, by: str = "score") -> CandidateCollection:
+        return self.candidates.top(n, by=by)
+
+    def where(self, **filters: Any) -> CandidateCollection:
+        return self.candidates.where(**filters)
+
+    def to_rows(self) -> list[dict[str, Any]]:
+        return self.candidates.to_rows()
+
+    def write_table(self, path: str, *, overwrite: bool = False) -> None:
+        self.candidates.write_table(path, overwrite=overwrite)
+
     def summary(self) -> str:
         return (
-            f"InterfaceSearchResult(accepted={self.n_accepted_correspondences}, "
-            f"admitted={self.n_admitted}, retained={self.n_retained}, "
-            f"complete={self.complete}, truncated={self.truncated})"
+            f"InterfaceSearchResult(A={self._surface_a.miller}/{self._surface_a.termination_top!r}, "
+            f"B={self._surface_b.miller}/{self._surface_b.termination_bottom!r}; "
+            f"accepted={self.n_accepted_correspondences}, admitted={self.n_admitted}, "
+            f"retained={self.n_retained}, complete={self.complete}, truncated={self.truncated})"
         )
 
     def to_dict(self) -> dict[str, Any]:

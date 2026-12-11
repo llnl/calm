@@ -168,6 +168,17 @@ def search_interfaces(
     )
     for candidate in candidates:
         candidate._bind_search_id(search_id)
+    candidates = CandidateCollection(
+        candidates,
+        _search_evidence={
+            "search_id": search_id,
+            "witness": witness,
+            "population_digest": result.admitted_population_digest,
+            "population_size": admitted,
+            "policy": result.pareto_policy,
+            "version": result.pareto_policy_version,
+        },
+    )
     search_result = InterfaceSearchResult(
         surface_a=owned_surface_a,
         surface_b=owned_surface_b,
