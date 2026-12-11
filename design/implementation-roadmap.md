@@ -513,7 +513,7 @@ legacy value does not establish it as scientifically correct.
 | B02 | Nonorthogonal periodic cell and decorated/ambiguous termination fixtures in `tests/unit/slab/` | Fractional/Cartesian frames, handedness, atom accounting, primitive/conventional and slab maps, zero/ambiguous selectors | M01 |
 | B03 | Equal-square index-5 exact oracle, cumulative inventory through index 30; nonorthogonal/skew and anisotropic cells | Complete coupled classes, symmetry policy, finite bound, repeat witnesses, gates, exact maps, strain values | M02 |
 | B04 | Search with cap 0, 1, None and a cap sufficient for all admitted matches; empty search; deterministic ties | Enumeration vs retention counts, Pareto membership on full population, score context, order, repeated occurrences, no candidate substitution | M02–M03 |
-| B05 | W04 nine ordered LiF/Li2O low-index cases: package-owned unoptimized bulk states, (100)/(110)/(111), explicit faces, layers 3, vacuum 10 Å, strain 0.10, max index 50, max atoms 1000, cap 1,000,000 | Actual per-case inputs, complete admitted occurrence and coupled-key sets, all quantitative fields, local and aggregate Pareto; ordinary vs managed parity | M02, M03, M07A |
+| B05 | **Full release qualification:** W04 nine ordered LiF/Li2O low-index cases: package-owned unoptimized bulk states, (100)/(110)/(111), explicit faces, layers 3, vacuum 10 Å, strain 0.10, max index 50, max atoms 1000, cap 1,000,000 | Actual per-case inputs, complete admitted occurrence and coupled-key sets, all quantitative fields, local and aggregate Pareto; ordinary vs managed parity | M02, M03, M07A |
 | B06 | Exact selected candidates (including a buildable non-Pareto member) at alpha 0, 0.5, 1; nondefault gap/vacuum and nonzero periodic translation | Common cell/deformation, realized composition, exact atom membership and count, contact and boundary geometry; compare legacy endpoint modes | M03 |
 | B07 | Existing Cu/Ni EMT tutorial bulk optimization and declared W05 controls; deterministic test calculator and forced failure/nonconvergence | Calculator evidence, actual stopping conditions, bulk state, alpha scan points/objectives and geometry, seed/trace, registry bounds | M04–M05A |
 | B08 | W06 fixed-cell interface/cleaved sides and supported in-plane cell relaxation, compatible and incompatible references, arithmetic oracle | Actual input/output states, cell/force or optimizer residual, reference energies, area, multiplicity, three formula signs, units, failure | M05B–M05C |
@@ -532,6 +532,14 @@ obtain explicit selection before executing; no silent first-match fallback.
 A reduced-index run may serve as a rapid smoke fixture, but cannot replace the
 full nine-case workload. If a resource limit is reached, mark that evidence
 partial, not complete. The Phase 2/4 cap policy applies throughout.
+
+M02d's `tests/fixtures/material/m02d_reduced_b05.json` is reduced-cost
+qualification evidence only: the same six unoptimized surface families,
+explicit face selections, and nine ordered pairs are tested at
+`max_supercell_index=3`. It validates termination/geometry correspondence and
+the integrated matcher on this bounded population; it does not replace B05's
+`max_supercell_index=50` full release qualification or establish completeness
+outside the reduced search domain.
 
 ### 4.3 Regression artifact contract and comparison rules
 

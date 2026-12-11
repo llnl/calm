@@ -199,6 +199,8 @@ def search_interfaces(
 
 
 def _matching_slab(surface: Surface) -> Slab:
+    """Wrap the exact selected Surface snapshot as a matching Slab."""
+
     standardization = surface.material.standardization
     material_uid = material_uid_from_conv_atoms(
         surface.material.conventional_atoms(),
@@ -211,6 +213,8 @@ def _matching_slab(surface: Surface) -> Slab:
         miller=surface.miller,
         slab_spec_uid=slab_spec_uid(spec_payload),
     )
+    # Retain the sealed snapshot on the transient slab. Matching consumes the
+    # surface geometry directly; it must not regenerate a slab from its bulk.
     slab = Slab.from_materialized(
         atoms=surface.to_ase(),
         miller=surface.miller,
@@ -221,6 +225,7 @@ def _matching_slab(surface: Surface) -> Slab:
     slab.source_surface_scientific_id = surface.scientific_id
     slab.source_surface_identity_seal = surface.scientific_id
     slab.slab_equivalence_uid = equivalence_uid
+    slab.source_surface_snapshot = surface.snapshot_copy()
     return slab
 
 
