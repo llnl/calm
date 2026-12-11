@@ -57,6 +57,7 @@ class Surface:
         "_transforms",
         "_generation",
         "_scientific_id",
+        "_identity_payload",
         "_basis",
         "_normal",
         "_area",
@@ -65,10 +66,43 @@ class Surface:
         "_vacuum",
         "_vacuum_per_side",
         "_layers",
+        "_sealed",
     )
 
     def __init__(self, *_: Any, **__: Any) -> None:
         raise TypeError("Surface objects are created by generate_surfaces().")
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == "_sealed" and getattr(self, "_sealed", False):
+            raise AttributeError("Surface snapshot seal cannot be changed.")
+        if getattr(self, "_sealed", False):
+            raise AttributeError("Surface snapshots are immutable.")
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("Surface snapshots are immutable.")
+
+    def snapshot_copy(self) -> "Surface":
+        """Return a detached immutable snapshot sharing only the Material value."""
+
+        duplicate = object.__new__(type(self))
+        duplicate._sealed = False
+        for name in self.__slots__:
+            value = getattr(self, name)
+            if name == "_material":
+                copied = value
+            elif name == "_atoms":
+                copied = value.copy()
+                copied.info = deepcopy(value.info)
+                copied.calc = None
+            elif isinstance(value, np.ndarray):
+                copied = value.copy()
+                copied.setflags(write=False)
+            else:
+                copied = deepcopy(value)
+            setattr(duplicate, name, copied)
+        object.__setattr__(duplicate, "_sealed", True)
+        return duplicate
 
     @classmethod
     def _from_generated(
@@ -145,6 +179,7 @@ class Surface:
         )
 
         result = object.__new__(cls)
+        result._sealed = False
         owned_atoms = atoms.copy()
         owned_atoms.info = deepcopy(atoms.info)
         owned_atoms.calc = None
@@ -167,6 +202,7 @@ class Surface:
         result._transforms = deepcopy(transforms)
         result._generation = deepcopy(generation)
         result._scientific_id = f"science:surface:v1:{digest}"
+        result._identity_payload = deepcopy(identity_payload)
         result._basis = np.asarray(atoms.cell.array[:2, :2].T, dtype=np.float64).copy()
         result._normal = np.asarray(normal, dtype=np.float64).copy()
         result._area = area
@@ -175,6 +211,7 @@ class Surface:
         result._vacuum = float(vacuum_total)
         result._vacuum_per_side = float(effective_per_side)
         result._layers = int(layers)
+        result._sealed = True
         return result
 
     @property
@@ -200,6 +237,10 @@ class Surface:
     @property
     def termination_identity(self) -> dict[str, Any]:
         return deepcopy(self._termination_identity)
+
+    @property
+    def termination_identity_version(self) -> int:
+        return int(self._termination_identity["version"])
 
     @property
     def termination_top_identity(self) -> dict[str, Any]:

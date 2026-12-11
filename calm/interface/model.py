@@ -17,6 +17,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from copy import deepcopy
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from numbers import Integral, Real
 from typing import TYPE_CHECKING, Any, Literal, Mapping
@@ -37,6 +39,10 @@ import numpy as np
 
 from calm.interface.matching.zur_mcgill import zur_mcgill_diagnostic_metadata
 from calm.math2d.paired_lattice import determinantal_divisor_rank2
+from calm.keys._canonical_v2 import (
+    CanonicalIdentityDomain,
+    canonical_identity_digest_v2,
+)
 
 try:  # keep this module importable in lightweight/no-ASE environments
     from calm.slab.slab import Slab
@@ -707,6 +713,696 @@ class InterfacePrototype:
             # `fingerprint_hash()` returns a compact deterministic SHA256.
             out["fingerprint"] = self.fingerprint_hash(ndigits=nd)
         return out
+
+    def signature(self, *, ndigits: int = 10) -> str:
+        """Deterministic regression signature; not a mathematical invariant."""
+
+        nd = int(ndigits)
+        payload = {
+            "prototype_uid": self.prototype_uid,
+            "hnf_key_a": list(map(int, self.hnf_key_a)),
+            "hnf_key_b": list(map(int, self.hnf_key_b)),
+            "miller_a": list(map(int, self.miller_a)),
+            "miller_b": list(map(int, self.miller_b)),
+            "k_a": int(self.supercell_a.k),
+            "k_b": int(self.supercell_b.k),
+            "score": round(float(self.match_score), nd),
+            "d_cell": round(float(self.d_cell), nd),
+            "d_area": round(float(self.d_area), nd),
+            "d_shape": round(float(self.d_shape), nd),
+            "d_size": round(float(self.d_size), nd),
+            "rel_da": round(float(self.rel_da), nd),
+            "rel_db": round(float(self.rel_db), nd),
+            "d_gamma_deg": round(float(self.d_gamma_deg), nd),
+            "n_atoms_interface": int(self.n_atoms_interface),
+            "pair_identity": self.pair_identity.to_dict(),
+        }
+        blob = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(blob).hexdigest()
+
+    def fingerprint(self, *, ndigits: int = 10, rank: int | None = None) -> dict[str, Any]:
+        payload = {
+            "prototype_uid": str(self.prototype_uid),
+            "hnf_key_a": list(map(int, self.hnf_key_a)),
+            "hnf_key_b": list(map(int, self.hnf_key_b)),
+            "k_a": int(self.supercell_a.k),
+            "k_b": int(self.supercell_b.k),
+            "miller_a": list(map(int, self.miller_a)),
+            "miller_b": list(map(int, self.miller_b)),
+            "score": round(float(self.match_score), int(ndigits)),
+            "d_cell": round(float(self.d_cell), int(ndigits)),
+            "d_area": round(float(self.d_area), int(ndigits)),
+            "d_shape": round(float(self.d_shape), int(ndigits)),
+            "d_size": round(float(self.d_size), int(ndigits)),
+            "rel_da": round(float(self.rel_da), int(ndigits)),
+            "rel_db": round(float(self.rel_db), int(ndigits)),
+            "d_gamma_deg": round(float(self.d_gamma_deg), int(ndigits)),
+            "n_atoms_interface": int(self.n_atoms_interface),
+            "pair_identity": self.pair_identity.to_dict(),
+        }
+        if rank is not None:
+            payload["rank"] = int(rank)
+        return payload
+
+    def fingerprint_hash(self, *, ndigits: int = 10) -> str:
+        blob = json.dumps(
+            self.fingerprint(ndigits=ndigits, rank=None),
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(blob).hexdigest()
+
+
+def _validate_surface_identity_snapshot(surface: Any) -> None:
+    """Reject any mutated Surface state that no longer matches its exact ID."""
+
+    payload = surface._identity_payload
+    atoms = surface.to_ase()
+    expected_geometry = payload["structure"]
+    current_geometry = {
+        "atomic_numbers": np.asarray(atoms.numbers, dtype=np.int64),
+        "cell_ASE_rows_A": np.asarray(atoms.cell.array, dtype=np.float64),
+        "cartesian_positions_A": np.asarray(atoms.positions, dtype=np.float64),
+        "pbc": np.asarray(atoms.pbc, dtype=np.bool_),
+    }
+    for field_name, current in current_geometry.items():
+        if not np.array_equal(np.asarray(expected_geometry[field_name]), current):
+            raise ValueError(f"Surface {field_name} no longer matches its scientific ID.")
+    if tuple(int(value) for value in np.asarray(payload["miller"])) != tuple(surface.miller):
+        raise ValueError("Surface Miller state no longer matches its scientific ID.")
+    if payload["material_scientific_id"] != surface.material.scientific_id:
+        raise ValueError("Surface material no longer matches its scientific ID.")
+    expected_termination = payload["termination"]
+    if (
+        _identity_tree_for_validation(expected_termination["top"])
+        != _identity_tree_for_validation(surface.termination_top_identity)
+        or _identity_tree_for_validation(expected_termination["bottom"])
+        != _identity_tree_for_validation(surface.termination_bottom_identity)
+        or _identity_tree_for_validation(expected_termination["pair"])
+        != _identity_tree_for_validation(surface.termination_pair_identity)
+    ):
+        raise ValueError("Surface termination identities no longer match their scientific ID.")
+    envelope = {
+        "schema": "calm.scientific_snapshot",
+        "version": 1,
+        "kind": "surface",
+        "payload": payload,
+    }
+    expected = "science:surface:v1:" + canonical_identity_digest_v2(
+        envelope,
+        domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+    )
+    if expected != surface.scientific_id:
+        raise ValueError("Surface state was changed after its scientific identity was issued.")
+
+
+def _identity_tree_for_validation(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {str(key): _identity_tree_for_validation(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return tuple(_identity_tree_for_validation(item) for item in value)
+    if isinstance(value, np.ndarray):
+        return value
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+class InterfaceCandidate:
+    """Immutable scientific view of one exact coupled correspondence.
+
+    This object binds an ordered pair of actual surfaces and the exact coupled
+    primitive recipe. Search score, retained rank, and full-population Pareto
+    evidence are occurrence context and do not enter ``scientific_id``.
+    Construction remains deferred to M03.
+    """
+
+    __slots__ = (
+        "_surface_a", "_surface_b", "_map_a", "_map_b", "_rotation_a",
+        "_rotation_b", "_pair_identity", "_source_provenance", "_metrics",
+        "_scientific_id", "_occurrence_id", "_origin", "_rank", "_score",
+        "_is_pareto", "_pareto_rank", "_n_atoms_estimate", "_principal_strains",
+        "_miller_a", "_miller_b", "_k_a", "_k_b", "_pareto_key",
+        "_d_cell", "_d_area", "_d_shape", "_d_size", "_rel_da", "_rel_db", "_d_gamma_deg",
+        "_group_key", "_buildable", "_buildability_reason",
+        "_pareto_policy", "_pareto_version", "_pareto_scope", "_pareto_population_size",
+        "_sealed", "_occurrence_payload", "_identity_recipe",
+        "_source_search_request_id",
+        "_surface_a_identity", "_surface_b_identity",
+    )
+
+    def __init__(self, *_: Any, **__: Any) -> None:
+        raise TypeError("Candidates are created by standalone search_interfaces().")
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if getattr(self, "_sealed", False):
+            raise AttributeError("InterfaceCandidate is immutable.")
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("InterfaceCandidate is immutable.")
+
+    def _bind_population_context(
+        self,
+        *,
+        accepted_correspondences: int,
+        retained_count: int,
+        population_digest: str,
+    ) -> None:
+        if self._sealed:
+            raise AttributeError("Candidate origin is already sealed.")
+        self._origin["accepted_correspondences"] = int(accepted_correspondences)
+        self._origin["retained_count"] = int(retained_count)
+        self._origin["population_digest"] = str(population_digest)
+
+    def _bind_search_id(self, search_id: str) -> None:
+        if not isinstance(search_id, str) or not search_id.startswith("science:search:v1:"):
+            raise ValueError("Occurrence identity requires a completed search ID.")
+        occurrence = dict(self._occurrence_payload)
+        occurrence["search_id"] = search_id
+        envelope = {
+            "schema": "calm.scientific_snapshot",
+            "version": 1,
+            "kind": "occurrence",
+            "payload": occurrence,
+        }
+        self._occurrence_payload = occurrence
+        self._occurrence_id = "science:occurrence:v1:" + canonical_identity_digest_v2(
+            envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+        )
+        self._origin["search_id"] = search_id
+        self._source_search_request_id = str(occurrence["search_request_id"])
+        self._sealed = True
+
+    @classmethod
+    def _create_from_prototype(
+        cls,
+        prototype: InterfacePrototype,
+        *,
+        surface_a: Any,
+        surface_b: Any,
+        rank: int,
+        search_id: str,
+        ordinal: int,
+        settings: Mapping[str, Any],
+        occurrence_witness: Mapping[str, Any],
+        intrinsic_candidate_id: str | None = None,
+    ) -> "InterfaceCandidate":
+        if not isinstance(prototype, InterfacePrototype):
+            raise TypeError("prototype must be an InterfacePrototype.")
+        from calm.slab.surface import Surface
+
+        if not isinstance(surface_a, Surface) or not isinstance(surface_b, Surface):
+            raise TypeError("Candidate sources must be Surface snapshots.")
+        _validate_surface_identity_snapshot(surface_a)
+        _validate_surface_identity_snapshot(surface_b)
+        _validate_surface_slab_binding(surface_a, prototype.slab_a)
+        _validate_surface_slab_binding(surface_b, prototype.slab_b)
+        expected_witness = prototype.source_provenance.to_dict()
+        if _canonical_identity_value(occurrence_witness) != _canonical_identity_value(expected_witness):
+            raise ValueError("Candidate occurrence witness differs from prototype provenance.")
+        n_a = np.asarray(prototype.supercell_a.N_tot, dtype=np.int64).copy()
+        n_b = np.asarray(prototype.supercell_b.N_tot, dtype=np.int64).copy()
+        r_a = np.asarray(prototype.supercell_a.R_sup, dtype=np.float64).copy()
+        r_b = np.asarray(prototype.supercell_b.R_sup, dtype=np.float64).copy()
+        for array in (n_a, n_b, r_a, r_b):
+            array.setflags(write=False)
+        pair = prototype.pair_identity.to_dict()
+        source = deepcopy(prototype.source_provenance.to_dict())
+        intrinsic = {
+            "surface_a_scientific_id": surface_a.scientific_id,
+            "surface_b_scientific_id": surface_b.scientific_id,
+            "material_a_scientific_id": surface_a.material.scientific_id,
+            "material_b_scientific_id": surface_b.material.scientific_id,
+            "contact_roles": (
+                surface_a.termination_top_identity,
+                surface_b.termination_bottom_identity,
+            ),
+            "surface_a_miller": surface_a.miller,
+            "surface_b_miller": surface_b.miller,
+            "surface_a_transforms": _canonical_identity_value(surface_a.transforms),
+            "surface_b_transforms": _canonical_identity_value(surface_b.transforms),
+            "supercell_a": {"N_tot": n_a, "R_sup": r_a},
+            "supercell_b": {"N_tot": n_b, "R_sup": r_b},
+            "pair_identity": _canonical_identity_value(pair),
+            "identity_algorithm": "primitive_coupled_pair_v2",
+        }
+        envelope = {
+            "schema": "calm.scientific_snapshot",
+            "version": 1,
+            "kind": "candidate",
+            "payload": intrinsic,
+        }
+        calculated_candidate_id = "science:candidate:v1:" + canonical_identity_digest_v2(
+            envelope,
+            domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+        )
+        if intrinsic_candidate_id is not None and intrinsic_candidate_id != calculated_candidate_id:
+            raise ValueError("Candidate recipe changed between request and completed search.")
+        candidate_id = calculated_candidate_id
+        exact_rank = int(rank)
+        if exact_rank < 0 or int(ordinal) < 0:
+            raise ValueError("Candidate origin rank and ordinal must be nonnegative.")
+        if np.linalg.matrix_rank(n_a) != 2:
+            raise ValueError("Candidate A map must be full rank.")
+        if abs(_determinant_2d(n_a)) != int(prototype.supercell_a.k):
+            raise ValueError("Candidate A determinant disagrees with supercell index.")
+        if abs(_determinant_2d(n_b)) != int(prototype.supercell_b.k):
+            raise ValueError("Candidate B determinant disagrees with supercell index.")
+        stacked_maps = np.vstack((n_a, n_b))
+        if determinantal_divisor_rank2(stacked_maps) != 1:
+            raise ValueError("Candidate coupled supercell maps are not primitive.")
+        if not np.allclose(r_a.T @ r_a, np.eye(2), rtol=1e-10, atol=1e-10):
+            raise ValueError("Candidate A Cartesian gauge must be orthogonal.")
+        if not np.allclose(r_b.T @ r_b, np.eye(2), rtol=1e-10, atol=1e-10):
+            raise ValueError("Candidate B Cartesian gauge must be orthogonal.")
+        _validate_source_witness(source, stacked_maps)
+        occurrence = {
+            "search_request_id": search_id,
+            "candidate_id": candidate_id,
+            "ordinal": int(ordinal),
+            "origin_rank": exact_rank,
+            "source_witness": _canonical_identity_value(occurrence_witness),
+        }
+        result = object.__new__(cls)
+        result._sealed = False
+        result._surface_a = surface_a.snapshot_copy()
+        result._surface_b = surface_b.snapshot_copy()
+        result._surface_a_identity = surface_a.scientific_id
+        result._surface_b_identity = surface_b.scientific_id
+        result._map_a = n_a
+        result._map_b = n_b
+        result._rotation_a = r_a
+        result._rotation_b = r_b
+        result._pair_identity = deepcopy(pair)
+        result._source_provenance = source
+        result._metrics = {
+            "d_cell": float(prototype.d_cell),
+            "d_area": float(prototype.d_area),
+            "d_shape": float(prototype.d_shape),
+            "d_size": float(prototype.d_size),
+            "rel_da": float(prototype.rel_da),
+            "rel_db": float(prototype.rel_db),
+            "d_gamma_deg": float(prototype.d_gamma_deg),
+        }
+        result._d_cell = float(prototype.d_cell)
+        result._d_area = float(prototype.d_area)
+        result._d_shape = float(prototype.d_shape)
+        result._d_size = float(prototype.d_size)
+        result._rel_da = float(prototype.rel_da)
+        result._rel_db = float(prototype.rel_db)
+        result._d_gamma_deg = float(prototype.d_gamma_deg)
+        result._scientific_id = candidate_id
+        result._identity_recipe = _canonical_identity_value(intrinsic)
+        result._occurrence_id = ""
+        result._group_key = _prototype_group_key(prototype)
+        result._occurrence_payload = occurrence
+        result._source_search_request_id = ""
+        result._origin = {
+            "search_id": "",
+            "settings": deepcopy(dict(settings)),
+            "source_provenance": source,
+            "rank": exact_rank,
+            "ordinal": int(ordinal),
+            "score": float(prototype.match_score),
+            "is_pareto": bool(prototype.is_pareto),
+            "pareto_rank": prototype.pareto_rank,
+            "pareto_d_cell_key": prototype.pareto_d_cell_key,
+            "population_size": int(prototype.pareto_population_size),
+            "accepted_correspondences": 0,
+            "retained_count": 0,
+            "population_digest": "",
+        }
+        result._rank = int(rank)
+        result._score = float(prototype.match_score)
+        result._is_pareto = bool(prototype.is_pareto)
+        result._pareto_rank = prototype.pareto_rank
+        result._pareto_policy = prototype.pareto_policy
+        result._pareto_version = prototype.pareto_policy_version
+        result._pareto_scope = prototype.pareto_population_scope
+        result._pareto_population_size = int(prototype.pareto_population_size)
+        result._n_atoms_estimate = int(prototype.n_atoms_interface)
+        result._miller_a = tuple(int(value) for value in prototype.miller_a)
+        result._miller_b = tuple(int(value) for value in prototype.miller_b)
+        result._k_a = int(prototype.supercell_a.k)
+        result._k_b = int(prototype.supercell_b.k)
+        result._pareto_key = prototype.pareto_d_cell_key
+        result._buildable = True
+        result._buildability_reason = None
+        result._principal_strains = _principal_strains_from_prototype(prototype)
+        result._principal_strains.setflags(write=False)
+        result._sealed = False
+        return result
+
+    @classmethod
+    def from_prototype(
+        cls,
+        prototype: InterfacePrototype,
+        *,
+        surface_a: Any,
+        surface_b: Any,
+        rank: int,
+        ordinal: int,
+        search_request_id: str,
+        settings: Mapping[str, Any],
+        source_witness: Mapping[str, Any],
+        intrinsic_candidate_id: str | None = None,
+    ) -> "InterfaceCandidate":
+        raise TypeError("Candidate construction is search-owned; use search_interfaces().")
+
+    @property
+    def surface_a(self):
+        if self._surface_a.scientific_id != self._surface_a_identity:
+            raise RuntimeError("Candidate surface A snapshot was mutated.")
+        return self._surface_a.snapshot_copy()
+    @property
+    def surface_b(self):
+        if self._surface_b.scientific_id != self._surface_b_identity:
+            raise RuntimeError("Candidate surface B snapshot was mutated.")
+        return self._surface_b.snapshot_copy()
+    @property
+    def supercell_a(self) -> np.ndarray: return self._map_a.copy()
+    @property
+    def supercell_b(self) -> np.ndarray: return self._map_b.copy()
+    @property
+    def rotation_a(self) -> np.ndarray: return self._rotation_a.copy()
+    @property
+    def rotation_b(self) -> np.ndarray: return self._rotation_b.copy()
+    @property
+    def pair_identity(self) -> dict[str, Any]: return deepcopy(self._pair_identity)
+    @property
+    def correspondence(self) -> dict[str, Any]:
+        return {
+            "pair_identity": self.pair_identity,
+            "source_provenance": self.source_provenance,
+            "rotation_a": self.rotation_a,
+            "rotation_b": self.rotation_b,
+        }
+    @property
+    def source_provenance(self) -> dict[str, Any]: return deepcopy(self._source_provenance)
+    @property
+    def mismatch_metrics(self) -> dict[str, float]: return self.metrics
+    @property
+    def metrics(self) -> dict[str, float]: return dict(self._metrics)
+    @property
+    def principal_strains(self) -> np.ndarray: return self._principal_strains.copy()
+    @property
+    def max_principal_strain(self) -> float:
+        return float(np.max(np.abs(self._principal_strains)))
+    @property
+    def strain_norm(self) -> float: return float(np.linalg.norm(self._principal_strains))
+    @property
+    def d_cell(self) -> float: return self._d_cell
+    @property
+    def d_area(self) -> float: return self._d_area
+    @property
+    def d_shape(self) -> float: return self._d_shape
+    @property
+    def d_size(self) -> float: return self._d_size
+    @property
+    def rel_da(self) -> float: return self._rel_da
+    @property
+    def rel_db(self) -> float: return self._rel_db
+    @property
+    def d_gamma_deg(self) -> float: return self._d_gamma_deg
+    @property
+    def n_atoms_estimate(self) -> int: return self._n_atoms_estimate
+    @property
+    def scientific_id(self) -> str: return self._scientific_id
+    @property
+    def identity_recipe(self) -> dict[str, Any]:
+        return deepcopy(self._identity_recipe)
+    @property
+    def prototype_group_key(self) -> str: return self._group_key
+    @property
+    def source_search_request_id(self) -> str: return self._source_search_request_id
+    @property
+    def occurrence_id(self) -> str: return self._occurrence_id
+    @property
+    def occurrence_identity_valid(self) -> bool:
+        payload = deepcopy(self._occurrence_payload)
+        if payload.get("candidate_id") != self.scientific_id:
+            return False
+        if payload.get("search_id") != self.origin.get("search_id"):
+            return False
+        origin = self.origin
+        if (
+            payload.get("origin_rank") != origin.get("rank")
+            or payload.get("ordinal") != origin.get("ordinal")
+            or _canonical_identity_value(payload.get("source_witness"))
+            != _canonical_identity_value(origin.get("source_provenance"))
+            or origin.get("population_size") != self.pareto_population_size
+            or origin.get("score") != self.score
+            or origin.get("is_pareto") != self.is_pareto
+            or origin.get("pareto_rank") != self.pareto_rank
+            or origin.get("pareto_d_cell_key") != self.pareto_d_cell_key
+        ):
+            return False
+        try:
+            _validate_surface_identity_snapshot(self._surface_a)
+            _validate_surface_identity_snapshot(self._surface_b)
+        except (KeyError, TypeError, ValueError):
+            return False
+        envelope = {
+            "schema": "calm.scientific_snapshot",
+            "version": 1,
+            "kind": "occurrence",
+            "payload": _canonical_identity_value(payload),
+        }
+        expected = "science:occurrence:v1:" + canonical_identity_digest_v2(
+            envelope,
+            domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+        )
+        return expected == self.occurrence_id
+    @property
+    def origin(self) -> dict[str, Any]: return deepcopy(self._origin)
+    @property
+    def rank(self) -> int: return self._rank
+    @property
+    def score(self) -> float: return self._score
+    @property
+    def is_pareto(self) -> bool: return self._is_pareto
+    @property
+    def pareto_rank(self) -> int | None: return self._pareto_rank
+    @property
+    def pareto_policy(self) -> str | None: return self._pareto_policy
+    @property
+    def pareto_policy_version(self) -> int | None: return self._pareto_version
+    @property
+    def pareto_population_scope(self) -> str | None: return self._pareto_scope
+    @property
+    def pareto_population_size(self) -> int: return self._pareto_population_size
+    @property
+    def pareto_d_cell_key(self) -> int | None: return self._pareto_key
+    @property
+    def miller_a(self) -> tuple[int, int, int]: return self._miller_a
+    @property
+    def miller_b(self) -> tuple[int, int, int]: return self._miller_b
+    @property
+    def k_a(self) -> int: return self._k_a
+    @property
+    def k_b(self) -> int: return self._k_b
+    @property
+    def buildable(self) -> bool: return self._buildable
+    @property
+    def buildability_reason(self) -> str | None: return self._buildability_reason
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "scientific_id": self.scientific_id,
+            "prototype_group_key": self.prototype_group_key,
+            "occurrence_id": self.occurrence_id,
+            "rank": self.rank,
+            "score": self.score,
+            "is_pareto": self.is_pareto,
+            "pareto_rank": self.pareto_rank,
+            "n_atoms_estimate": self.n_atoms_estimate,
+            "max_principal_strain": self.max_principal_strain,
+            "strain_norm": self.strain_norm,
+            **self.metrics,
+            "supercell_a": self._map_a.tolist(),
+            "supercell_b": self._map_b.tolist(),
+            "pair_identity": self.pair_identity,
+            "source_provenance": self.source_provenance,
+            "miller_a": self.miller_a,
+            "miller_b": self.miller_b,
+            "k_a": self.k_a,
+            "k_b": self.k_b,
+            "pareto_d_cell_key": self.pareto_d_cell_key,
+            "pareto_policy": self.pareto_policy,
+            "pareto_policy_version": self.pareto_policy_version,
+            "pareto_population_scope": self.pareto_population_scope,
+            "pareto_population_size": self.pareto_population_size,
+            "correspondence": {
+                "rotation_a": self._rotation_a.tolist(),
+                "rotation_b": self._rotation_b.tolist(),
+                "source_provenance": self.source_provenance,
+            },
+            "buildable": self.buildable,
+            "buildability_reason": self.buildability_reason,
+        }
+
+    def __repr__(self) -> str:
+        return (
+            f"InterfaceCandidate(id={self.scientific_id!r}, rank={self.rank}, "
+            f"d_cell={self._metrics['d_cell']:.6g}, atoms={self.n_atoms_estimate}, "
+            f"pareto={self.is_pareto})"
+        )
+
+
+def _principal_strains_from_prototype(prototype: InterfacePrototype) -> np.ndarray:
+    """Derive signed ascending Hencky strains from the exact coupled Gram pair."""
+
+    from calm.math2d._core import sym2
+    from calm.math2d.spd2x2 import invsqrt_spd
+    from calm.math2d.sym2x2 import eigvals2_spd
+
+    gram_a = np.asarray(prototype.supercell_a.G_red, dtype=np.float64)
+    gram_b = np.asarray(prototype.supercell_b.G_red, dtype=np.float64)
+    scale = max(float(np.max(np.abs(gram_a))), float(np.max(np.abs(gram_b))))
+    if not math.isfinite(scale) or scale <= 0.0:
+        raise ValueError("Candidate Gram tensors must have positive finite scale.")
+    a = sym2(gram_a / scale)
+    b = sym2(gram_b / scale)
+    inverse_root = invsqrt_spd(a)
+    metric = sym2(inverse_root @ b @ inverse_root)
+    eigenvalues = eigvals2_spd(metric)
+    if np.any(eigenvalues <= 0.0) or not np.all(np.isfinite(eigenvalues)):
+        raise ValueError("Candidate relative metric must be positive definite.")
+    return np.asarray(0.5 * np.log(eigenvalues), dtype=np.float64)
+
+
+def _validate_source_witness(
+    source: Mapping[str, Any],
+    coupled_build_maps: np.ndarray,
+) -> None:
+    """Validate exact coupled/source reconstruction and repeat evidence."""
+
+    source_a = np.asarray(source["representative_source_N_A"], dtype=np.int64)
+    source_b = np.asarray(source["representative_source_N_B"], dtype=np.int64)
+    correspondence = np.asarray(
+        source["representative_correspondence_U_B"], dtype=np.int64
+    )
+    source_pair = np.asarray(
+        source["representative_source_pair_matrix"], dtype=np.int64
+    )
+    source_factor = np.asarray(
+        source["representative_source_right_factor"], dtype=np.int64
+    )
+    if source_pair.shape != (4, 2) or source_a.shape != (2, 2) or source_b.shape != (2, 2):
+        raise ValueError("Candidate source witness contains malformed matrix shapes.")
+    if abs(_determinant_2d(correspondence)) != 1:
+        raise ValueError("Candidate source correspondence witness is not unimodular.")
+    expected_source_pair = np.vstack((source_a, source_b @ correspondence))
+    if not np.array_equal(source_pair, expected_source_pair):
+        raise ValueError("Candidate source pair witness fails exact reconstruction.")
+    if not np.array_equal(coupled_build_maps @ source_factor, source_pair):
+        raise ValueError("Candidate coupled maps fail source-factor reconstruction.")
+    if abs(_determinant_2d(source_factor)) not in set(map(int, source["repeat_indices"])):
+        raise ValueError("Candidate source repeat witness omits the representative factor.")
+
+
+def _validate_surface_slab_binding(surface: Any, slab: Any) -> None:
+    """Prove that a Surface corresponds to the exact immutable matching slab."""
+
+    if surface.scientific_id != getattr(slab, "source_surface_scientific_id", None):
+        raise ValueError("Candidate source Surface identity does not match the searched slab.")
+    source_atoms = surface.to_ase()
+    slab_atoms = getattr(slab, "atoms", None)
+    if slab_atoms is None:
+        raise ValueError("Prototype source slab has no atomistic state.")
+    if not np.array_equal(source_atoms.numbers, slab_atoms.numbers):
+        raise ValueError("Candidate source species/order do not match the searched slab.")
+    if not np.array_equal(source_atoms.cell.array, slab_atoms.cell.array):
+        raise ValueError("Candidate source cell does not match the searched slab.")
+    if not np.array_equal(source_atoms.positions, slab_atoms.positions):
+        raise ValueError("Candidate source positions do not match the searched slab.")
+    if not np.array_equal(source_atoms.pbc, slab_atoms.pbc):
+        raise ValueError("Candidate source periodicity does not match the searched slab.")
+    slab_seal = getattr(slab, "source_surface_identity_seal", None)
+    if slab_seal is not None and slab_seal != surface.scientific_id:
+        raise ValueError("Searched slab source identity seal does not match Surface.")
+
+
+class CandidateCollection(Sequence[InterfaceCandidate]):
+    """Small ordered finite candidate sequence for initial matching results."""
+
+    __slots__ = ("_candidates", "_sealed")
+
+    def __init__(self, candidates: Iterable[InterfaceCandidate] = ()) -> None:
+        values = tuple(candidates)
+        if any(not isinstance(item, InterfaceCandidate) for item in values):
+            raise TypeError("CandidateCollection accepts InterfaceCandidate values only.")
+        self._candidates = values
+        self._sealed = True
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if getattr(self, "_sealed", False):
+            raise AttributeError("CandidateCollection is immutable.")
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("CandidateCollection is immutable.")
+
+    def __len__(self) -> int: return len(self._candidates)
+    def __iter__(self) -> Iterator[InterfaceCandidate]: return iter(self._candidates)
+    def __getitem__(self, index: int | slice):
+        value = self._candidates[index]
+        return CandidateCollection(value) if isinstance(index, slice) else value
+
+    def __contains__(self, value: object) -> bool:
+        return any(item is value for item in self._candidates)
+
+    def by_scientific_id(self, scientific_id: str) -> tuple[InterfaceCandidate, ...]:
+        """Return every matching intrinsic candidate without merging occurrences."""
+
+        return tuple(item for item in self._candidates if item.scientific_id == scientific_id)
+
+    def __repr__(self) -> str:
+        return f"CandidateCollection(n={len(self)}, candidates={list(self._candidates[:5])!r})"
+
+
+def _canonical_identity_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {str(key): _canonical_identity_value(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return tuple(_canonical_identity_value(item) for item in value)
+    if isinstance(value, np.ndarray):
+        return np.asarray(value)
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    raise TypeError(f"Unsupported candidate identity value: {type(value).__name__}.")
+
+
+def _prototype_group_key(prototype: InterfacePrototype) -> str:
+    """Return baseline coupled prototype equivalence evidence separately."""
+
+    from calm.keys.uid import prototype_uid_v3
+
+    identity = prototype.pair_identity
+    slab_a_uid = getattr(prototype.slab_a, "slab_equivalence_uid", None)
+    slab_b_uid = getattr(prototype.slab_b, "slab_equivalence_uid", None)
+    if not isinstance(slab_a_uid, str) or not slab_a_uid:
+        slab_a_uid = prototype.slab_a_uid
+    if not isinstance(slab_b_uid, str) or not slab_b_uid:
+        slab_b_uid = prototype.slab_b_uid
+    return prototype_uid_v3(
+        slab_uid_a=slab_a_uid,
+        slab_uid_b=slab_b_uid,
+        primitive_pair_key=identity.primitive_pair_key,
+        pair_key_version=identity.key_version,
+        pair_symmetry_policy=identity.pair_symmetry_policy,
+        correspondence_orientation=identity.correspondence_orientation,
+        material_exchange_identified=identity.material_exchange_identified,
+    )
+
+
+def _material_fingerprint_key(atoms: Any) -> dict[str, Any]:
+    from calm.bulk.fingerprinting import atoms_fingerprint_to_dict
+
+    return atoms_fingerprint_to_dict(atoms)[0]
 
     def signature(self, *, ndigits: int = 10) -> str:
         """Deterministic signature for evidence/regression.

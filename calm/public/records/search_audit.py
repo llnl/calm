@@ -252,14 +252,30 @@ def _normalized_payload(value: Any) -> dict[str, Any]:
     audit.validate()
     normalized = audit.to_dict(cumulative=False)
 
-    supplied_totals = payload.get("totals")
-    if supplied_totals is not None:
+    if "totals" in payload:
+        supplied_totals = payload["totals"]
         supplied = _as_mapping(supplied_totals, name="totals")
-        if supplied != normalized["totals"]:
+        expected_totals = normalized["totals"]
+        if not _same_integer_tree(supplied, expected_totals):
             raise ValueError(
                 "enumeration audit totals do not match the per-index rows."
             )
     return normalized
+
+
+def _same_integer_tree(supplied: Any, expected: Any) -> bool:
+    if isinstance(expected, Mapping):
+        return (
+            isinstance(supplied, Mapping)
+            and supplied.keys() == expected.keys()
+            and all(_same_integer_tree(supplied[key], expected[key]) for key in expected)
+        )
+    return (
+        isinstance(supplied, Integral)
+        and not isinstance(supplied, bool)
+        and type(expected) is int
+        and int(supplied) == expected
+    )
 
 
 def _cumulative_rows(rows: list[dict[str, int]]) -> list[dict[str, int]]:

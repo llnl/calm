@@ -54,6 +54,10 @@ from calm.keys.uid import (  # noqa: E402
     strain_model_uid,
     strained_uid as strained_uid_fn,
 )
+from calm.keys._canonical_v2 import (  # noqa: E402
+    CanonicalIdentityDomain,
+    canonical_identity_digest_v2,
+)
 
 try:  # keep this module importable in lightweight/no-ASE environments
     from calm.slab.slab import Slab
@@ -205,6 +209,44 @@ def find_prototypes(
         ranked,
         max_results=config.max_results,
     )
+    # Freeze a deterministic witness for the full admitted population before
+    # retention. Rank/score/front evidence are search-origin state, not intrinsic
+    # candidate identity.
+    population_witness = []
+    for index, prototype in enumerate(ranked):
+        population_witness.append(
+            {
+                "primitive_pair_key": [
+                    int(value) for value in prototype.pair_identity.primitive_pair_key
+                ],
+                "build_N_A": np.asarray(
+                    prototype.supercell_a.N_tot, dtype=np.int64
+                ).tolist(),
+                "build_N_B": np.asarray(
+                    prototype.supercell_b.N_tot, dtype=np.int64
+                ).tolist(),
+                "source_provenance": prototype.source_provenance.to_dict(),
+                "rank": index,
+                "score": float(prototype.match_score),
+                "d_cell": float(prototype.d_cell),
+                "d_area": float(prototype.d_area),
+                "d_shape": float(prototype.d_shape),
+                "d_size": float(prototype.d_size),
+                "n_atoms_interface": int(prototype.n_atoms_interface),
+                "is_pareto": bool(prototype.is_pareto),
+                "pareto_rank": prototype.pareto_rank,
+                "pareto_d_cell_key": prototype.pareto_d_cell_key,
+            }
+        )
+    witness_envelope = {
+        "schema": "calm.matching_population_witness",
+        "version": 1,
+        "entries": population_witness,
+    }
+    population_digest = canonical_identity_digest_v2(
+        witness_envelope,
+        domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+    )
 
     return PrototypeSearchResult(
         slab_a_uid=slab_a_uid,
@@ -219,6 +261,13 @@ def find_prototypes(
         pareto_population_scope=STRAIN_SIZE_PARETO_POPULATION_SCOPE,
         pareto_population_size=len(admitted_prototypes),
         pareto_front_uids=pareto_front_uids,
+        admitted_population_digest=population_digest,
+        retained_ranks=tuple(
+            int(authoritative_rank[tuple(item.pair_identity.primitive_pair_key)])
+            for item in retained
+        ),
+        n_admitted=len(admitted_prototypes),
+        admitted_population_witness=tuple(population_witness),
     )
 
 

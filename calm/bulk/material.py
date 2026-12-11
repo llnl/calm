@@ -51,10 +51,19 @@ class Material:
         "_scientific_id",
         "_formula",
         "_optimization",
+        "_sealed",
     )
 
     def __init__(self, *_: Any, **__: Any) -> None:
         raise TypeError("Use Material.from_ase(atoms) to create a validated snapshot.")
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if getattr(self, "_sealed", False):
+            raise AttributeError("Material snapshots are immutable.")
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("Material snapshots are immutable.")
 
     @classmethod
     def from_ase(cls, atoms: Atoms) -> "Material":
@@ -133,6 +142,7 @@ class Material:
         )
 
         result = object.__new__(cls)
+        result._sealed = False
         result._source_atoms = source
         result._conventional_atoms = conventional
         result._primitive_atoms = primitive
@@ -142,6 +152,7 @@ class Material:
         formula, _ = Formula(source.get_chemical_formula(mode="metal")).reduce()
         result._formula = str(formula)
         result._optimization = None
+        result._sealed = True
         return result
 
     @property

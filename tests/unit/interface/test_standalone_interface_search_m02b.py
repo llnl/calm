@@ -1,0 +1,600 @@
+"""M02b standalone search regression against the frozen M02a B01 fixture."""
+
+from __future__ import annotations
+
+import json
+from copy import deepcopy
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from calm.interface.model import CandidateCollection, InterfaceCandidate
+from calm.interface.search import IncompleteSearchError, search_interfaces
+from calm.public.inputs.settings import SearchSettings
+from calm.structure.tutorials import tutorial_structure
+from calm.slab.surface import generate_surfaces
+
+
+FIXTURE = (
+    Path(__file__).resolve().parents[2]
+    / "fixtures"
+    / "material"
+    / "m00a_b01_matching.json"
+)
+
+
+@pytest.fixture(scope="module")
+def surfaces():
+    a = generate_surfaces(
+        tutorial_structure("lif"), miller=(1, 0, 0), layers=4, vacuum=15.0
+    ).one(termination_top="LiF", termination_shift=0)
+    b = generate_surfaces(
+        tutorial_structure("li2o"), miller=(1, 0, 0), layers=4, vacuum=15.0
+    ).one(termination_bottom="O", termination_shift=1)
+    return a, b
+
+
+@pytest.fixture(scope="module")
+def result(surfaces):
+    settings = SearchSettings(
+        max_principal_strain=0.15,
+        max_atoms=1000,
+        max_supercell_index=12,
+        max_candidates=500,
+        mismatch_weight=0.5,
+        cond_max=1_000_000.0,
+    )
+    return search_interfaces(*surfaces, settings=settings)
+
+
+@pytest.fixture(scope="module")
+def zero_retention_result(surfaces):
+    return search_interfaces(*surfaces, settings=SearchSettings(max_candidates=0))
+
+
+@pytest.fixture
+def fresh_zero_retention_result(surfaces):
+    return search_interfaces(*surfaces, settings=SearchSettings(max_candidates=0))
+
+
+def test_b01_all_retained_candidates_and_audit_match_fixture(result):
+    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    rows = fixture["search"]["retained_candidates"]
+    assert len(result.candidates) == 60
+    assert result.n_accepted_correspondences == 1392
+    assert result.n_admitted == 60
+    assert result.n_retained == 60
+    assert result.complete and not result.truncated
+    assert result.audit["identity_reduction"]["admitted_descriptions"] == 1392
+    assert result.audit["identity_reduction"]["unique_final_pair_classes"] == 60
+    assert len(result.admitted_population_witness) == 60
+    assert result.admitted_population_witness == result.to_dict()["admitted_population_witness"]
+    assert result.verify_identity()
+    assert len(result.pareto) == 2
+    assert result.best is result[0]
+    assert result[0].principal_strains.shape == (2,)
+    assert result[0].buildable and result[0].buildability_reason is None
+    assert result[0].origin["accepted_correspondences"] == 1392
+    assert result[0].origin["retained_count"] == 60
+    assert result[0].origin["population_digest"] == result.admitted_population_digest
+
+    for candidate, expected in zip(result.candidates, rows, strict=True):
+        assert candidate.rank == expected["rank"]
+        assert candidate.pair_identity == expected["pair_identity"]
+        assert candidate.supercell_a.tolist() == expected["supercell_a_N_tot"]
+        assert candidate.supercell_b.tolist() == expected["supercell_b_N_tot"]
+        assert candidate.source_provenance == expected["source_provenance"]
+        assert candidate.occurrence_identity_valid
+        assert candidate.n_atoms_estimate == expected["n_atoms_estimate"]
+        assert candidate.is_pareto is expected["is_pareto"]
+        assert candidate.pareto_rank == expected["pareto_rank"]
+        assert candidate.pareto_d_cell_key == expected["pareto_d_cell_key"]
+        assert candidate.score == expected["match_score"]
+        assert candidate.d_cell == expected["d_cell"]
+        assert candidate.d_area == expected["d_area"]
+        assert candidate.d_shape == expected["d_shape"]
+        assert candidate.d_size == expected["d_size"]
+
+
+def test_candidate_recipe_correspondence_and_identity_are_ordered(result, surfaces):
+    a, b = surfaces
+    candidate = result[0]
+    assert candidate.surface_a.scientific_id == a.scientific_id
+    assert candidate.surface_b.scientific_id == b.scientific_id
+    assert candidate.surface_a is not a
+    assert candidate.surface_b is not b
+    assert candidate.supercell_a.shape == candidate.supercell_b.shape == (2, 2)
+    assert abs(round(np.linalg.det(candidate.supercell_a))) == candidate.k_a
+    assert abs(round(np.linalg.det(candidate.supercell_b))) == candidate.k_b
+    assert candidate.correspondence["source_provenance"] == candidate.source_provenance
+    assert candidate.scientific_id.startswith("science:candidate:v1:")
+    assert candidate.occurrence_id.startswith("science:occurrence:v1:")
+    assert result.scientific_id.startswith("science:search:v1:")
+    assert candidate.source_search_request_id == result.search_request_id
+    assert candidate.source_search_request_id.startswith("science:search_request:v1:")
+    assert a.scientific_id != b.scientific_id
+
+    with pytest.raises(AttributeError, match="immutable"):
+        candidate._rank = 14
+    exposed_map = candidate.supercell_a
+    exposed_map[0, 0] = -999
+    assert candidate.supercell_a[0, 0] != -999
+    with pytest.raises(AttributeError):
+        result.n_retained = -1
+    with pytest.raises(AttributeError):
+        del candidate._sealed
+    detached_audit = result.audit
+    detached_audit["implementation"] = "changed"
+    assert result.audit["implementation"] != "changed"
+    detached_witness = result.admitted_population_witness
+    detached_witness[0]["score"] = -1
+    assert result.admitted_population_witness[0]["score"] != -1
+    assert result.verify_identity()
+    with pytest.raises(AttributeError):
+        result.candidates._candidates = ()
+    with pytest.raises(AttributeError):
+        del result.candidates._sealed
+    detached_surface = candidate.surface_a
+    with pytest.raises(AttributeError):
+        detached_surface._scientific_id = "tampered"
+    with pytest.raises(AttributeError):
+        del detached_surface._sealed
+    exposed_settings = result.settings
+    exposed_settings.__dict__["max_candidates"] = 1
+    assert result.settings.max_candidates == 500
+    exposed_origin = candidate.origin
+    exposed_origin["accepted_correspondences"] = -2
+    assert candidate.origin["accepted_correspondences"] == 1392
+
+
+def test_candidate_collection_and_search_validation(surfaces):
+    a, b = surfaces
+    assert isinstance(search_interfaces(a, b, settings=SearchSettings(max_candidates=0)).candidates, CandidateCollection)
+    with pytest.raises(TypeError, match="two Surface"):
+        search_interfaces(object(), b)
+    with pytest.raises(TypeError, match="settings"):
+        search_interfaces(a, b, settings=object())
+    with pytest.raises(ValueError):
+        SearchSettings(max_candidates=-1).validate()
+    with pytest.raises(ValueError):
+        SearchSettings(max_principal_strain=0).validate()
+    with pytest.raises(TypeError):
+        SearchSettings(max_supercell_index=True).validate()
+
+
+def test_candidate_and_occurrence_ids_are_deterministic_and_role_ordered(surfaces):
+    a, b = surfaces
+    controls = SearchSettings(
+        max_principal_strain=0.15,
+        max_atoms=1000,
+        max_supercell_index=12,
+        max_candidates=500,
+        mismatch_weight=0.5,
+        cond_max=1_000_000.0,
+    )
+    repeated = search_interfaces(a, b, settings=controls)
+    assert repeated.scientific_id == search_interfaces(a, b, settings=controls).scientific_id
+    assert [c.scientific_id for c in repeated] == [c.scientific_id for c in search_interfaces(a,b,settings=controls)]
+    assert [c.occurrence_id for c in repeated] == [c.occurrence_id for c in search_interfaces(a,b,settings=controls)]
+
+    reversed_order = search_interfaces(b, a, settings=controls)
+    assert repeated.search_request_id != reversed_order.search_request_id
+    assert set(c.scientific_id for c in repeated).isdisjoint(
+        c.scientific_id for c in reversed_order
+    )
+    numeric_alias = SearchSettings(
+        max_principal_strain=0.15,
+        max_atoms=1000,
+        max_supercell_index=12,
+        max_candidates=500,
+        mismatch_weight=0,
+        cond_max=1_000_000,
+    )
+    numeric_canonical = SearchSettings(
+        max_principal_strain=0.15,
+        max_atoms=1000,
+        max_supercell_index=12,
+        max_candidates=500,
+        mismatch_weight=0.0,
+        cond_max=1_000_000.0,
+    )
+    assert search_interfaces(a, b, settings=numeric_alias).scientific_id == search_interfaces(
+        a, b, settings=numeric_canonical
+    ).scientific_id
+
+
+def test_grouping_identity_uses_canonical_material_and_effective_surface_controls():
+    source = tutorial_structure("lif")
+    reordered = source[[*range(len(source) - 1, -1, -1)]]
+    first = generate_surfaces(
+        source, miller=(1, 0, 0), layers=4, vacuum=15.0
+    ).one(termination_top="LiF", termination_shift=0)
+    second = generate_surfaces(
+        reordered, miller=(1, 0, 0), layers=4, vacuum=15.0
+    ).one(termination_top="LiF", termination_shift=0)
+    b = generate_surfaces(
+        tutorial_structure("li2o"), miller=(1, 0, 0), layers=4, vacuum=15.0
+    ).one(termination_bottom="O", termination_shift=1)
+    a_result = search_interfaces(
+        first,
+        b,
+        settings=SearchSettings(
+            max_principal_strain=0.15,
+            max_atoms=1000,
+            max_supercell_index=12,
+            max_candidates=500,
+        ),
+    )
+    reordered_result = search_interfaces(
+        second,
+        b,
+        settings=SearchSettings(
+            max_principal_strain=0.15,
+            max_atoms=1000,
+            max_supercell_index=12,
+            max_candidates=500,
+        ),
+    )
+    assert first.scientific_id != second.scientific_id
+    assert a_result[0].prototype_group_key == reordered_result[0].prototype_group_key
+
+
+def test_unbounded_finite_correspondence_request_fails_closed_with_diagnostics(surfaces):
+    with pytest.raises(IncompleteSearchError) as error:
+        search_interfaces(
+            *surfaces,
+            settings=SearchSettings(
+                max_principal_strain=1000.0,
+                max_supercell_index=1,
+                max_candidates=1,
+            ),
+        )
+    assert error.value.settings.max_supercell_index == 1
+    assert error.value.diagnostic
+
+
+def test_standalone_matching_does_not_require_project_api(result):
+    assert isinstance(result, object)
+    assert result.n_retained == len(result.candidates)
+    assert result.to_dict()["n_admitted"] == result.n_admitted
+    assert result.verify_identity()
+    assert all(candidate.occurrence_identity_valid for candidate in result)
+    original_count = result[0]._origin["accepted_correspondences"]
+    result[0]._origin["accepted_correspondences"] = -2
+    assert not result.verify_identity()
+    result[0]._origin["accepted_correspondences"] = original_count
+    assert result.verify_identity()
+    original_origin_size = result[0]._origin["population_size"]
+    result[0]._origin["population_size"] = -1
+    assert not result[0].occurrence_identity_valid
+    assert not result.verify_identity()
+    result[0]._origin["population_size"] = original_origin_size
+    assert result.verify_identity()
+    original_score = result[0]._origin["score"]
+    result[0]._origin["score"] = original_score + 1.0
+    assert not result[0].occurrence_identity_valid
+    assert not result.verify_identity()
+    result[0]._origin["score"] = original_score
+    assert result.verify_identity()
+    original_rank = result[0]._rank
+    object.__setattr__(result[0], "_rank", original_rank + 1)
+    assert not result.verify_identity()
+    object.__setattr__(result[0], "_rank", original_rank)
+    assert result.verify_identity()
+    assert all(isinstance(candidate, InterfaceCandidate) for candidate in result)
+
+
+def test_factory_context_is_search_owned_and_result_revalidates_mutable_evidence(result):
+    # There is no parallel factory/context protocol exposed: the supported
+    # constructor and handoff remain the public standalone search operation.
+    with pytest.raises(TypeError, match="search-owned"):
+        InterfaceCandidate.from_prototype(
+            None,
+            surface_a=result.surface_a,
+            surface_b=result.surface_b,
+            rank=0,
+            ordinal=0,
+            search_request_id=result.search_request_id,
+            settings=result.settings.to_dict(),
+            source_witness=result[0].source_provenance,
+        )
+
+    original_rank = result[0]._origin["rank"]
+    result[0]._origin["rank"] = original_rank + 10
+    assert not result[0].occurrence_identity_valid
+    assert not result.verify_identity()
+    result[0]._origin["rank"] = original_rank
+    assert result.verify_identity()
+
+    original_score = result._population_witness[0]["score"]
+    result._population_witness[0]["score"] = original_score + 1.0
+    assert not result.verify_identity()
+    result._population_witness[0]["score"] = original_score
+    assert result.verify_identity()
+
+    object.__setattr__(result._surface_a, "_sealed", False)
+    atoms = result._surface_a.to_ase()
+    atoms.pbc[:] = False
+    object.__setattr__(result._surface_a, "_atoms", atoms)
+    assert not result.verify_identity()
+
+
+def _rebuild_search_result(result, **overrides):
+    values = {
+        "surface_a": result.surface_a,
+        "surface_b": result.surface_b,
+        "settings": result.settings,
+        "candidates": CandidateCollection(),
+        "n_accepted_correspondences": result.n_accepted_correspondences,
+        "n_admitted": result.n_admitted,
+        "audit": result.audit,
+        "admitted_population_digest": result.admitted_population_digest,
+        "admitted_population_witness": result.admitted_population_witness,
+        "pareto_policy": result.pareto_policy,
+        "pareto_policy_version": result.pareto_policy_version,
+        "identity_payload": deepcopy(result._identity_payload),
+        "search_request_id": result.search_request_id,
+        "requested_settings": result.requested_settings,
+    }
+    values.update(overrides)
+    return type(result)(**values)
+
+
+def test_zero_retention_rejects_requested_settings_that_resolve_differently(
+    zero_retention_result,
+):
+    result = zero_retention_result
+    requested = SearchSettings(max_candidates=1)
+    with pytest.raises(ValueError, match="resolve to effective settings"):
+        _rebuild_search_result(result, requested_settings=requested)
+
+
+def test_zero_retention_derives_request_id_from_request_inputs(zero_retention_result):
+    result = zero_retention_result
+    payload = deepcopy(result._identity_payload)
+    payload["search_request_id"] = "science:search_request:v1:" + "f" * 64
+    with pytest.raises(ValueError, match="request ID does not match"):
+        _rebuild_search_result(
+            result,
+            search_request_id=payload["search_request_id"],
+            identity_payload=payload,
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (("pareto_policy", "unsupported_policy"), ("pareto_policy_version", 999)),
+)
+def test_zero_retention_rejects_unsupported_pareto_policy(
+    zero_retention_result, field, value
+):
+    with pytest.raises(ValueError, match="Unsupported standalone search Pareto"):
+        _rebuild_search_result(zero_retention_result, **{field: value})
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (("n_accepted_correspondences", -1), ("n_admitted", -1)),
+)
+def test_zero_retention_rejects_negative_population_counts(
+    zero_retention_result, field, value
+):
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        _rebuild_search_result(zero_retention_result, **{field: value})
+
+
+def test_zero_retention_checks_population_counts_against_enumeration_audit(
+    zero_retention_result,
+):
+    result = zero_retention_result
+    with pytest.raises(ValueError, match="audit counts disagree"):
+        _rebuild_search_result(
+            result,
+            n_accepted_correspondences=result.n_accepted_correspondences - 1,
+        )
+
+
+def test_zero_retention_checks_audit_index_bound_against_effective_settings(
+    zero_retention_result,
+):
+    from calm.interface.search import _derive_search_request_identity
+
+    result = zero_retention_result
+    settings = SearchSettings(max_supercell_index=13, max_candidates=0)
+    payload = deepcopy(result._identity_payload)
+    request_id, _ = _derive_search_request_identity(
+        result.surface_a, result.surface_b, settings
+    )
+    payload["search_request_id"] = request_id
+    payload["effective_settings"] = settings.to_dict()
+    with pytest.raises(ValueError, match="audit counts disagree"):
+        _rebuild_search_result(
+            result,
+            settings=settings,
+            requested_settings=settings,
+            search_request_id=request_id,
+            identity_payload=payload,
+        )
+
+
+def test_zero_retention_binds_retained_count_to_effective_cap(zero_retention_result):
+    from calm.interface.search import _derive_search_request_identity
+
+    result = zero_retention_result
+    settings = SearchSettings(max_supercell_index=12, max_candidates=1)
+    payload = deepcopy(result._identity_payload)
+    request_id, _ = _derive_search_request_identity(
+        result.surface_a, result.surface_b, settings
+    )
+    payload["search_request_id"] = request_id
+    payload["effective_settings"] = settings.to_dict()
+    with pytest.raises(ValueError, match="Completed search identity disagrees"):
+        _rebuild_search_result(
+            result,
+            settings=settings,
+            requested_settings=settings,
+            search_request_id=request_id,
+            identity_payload=payload,
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (("algorithm", "bogus"), ("pareto_policy_version", True), ("retained", False)),
+)
+def test_zero_retention_rejects_forged_search_identity_metadata(
+    zero_retention_result, field, value
+):
+    payload = deepcopy(zero_retention_result._identity_payload)
+    payload[field] = value
+    with pytest.raises(ValueError, match="Completed search identity disagrees"):
+        _rebuild_search_result(zero_retention_result, identity_payload=payload)
+
+
+def test_zero_retention_verifier_revalidates_semantics_after_private_mutation(
+    fresh_zero_retention_result,
+):
+    result = fresh_zero_retention_result
+    assert result.verify_identity()
+    object.__setattr__(result, "n_accepted_correspondences", -1)
+    assert not result.verify_identity()
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ("bad_audit", "bad_policy", "forged_request", "negative_count"),
+)
+def test_zero_retention_verifier_rejects_rehashed_contradictory_evidence(
+    fresh_zero_retention_result, mutation
+):
+    result = fresh_zero_retention_result
+    assert result.verify_identity()
+    if mutation == "bad_audit":
+        audit = deepcopy(result._audit_payload)
+        audit["identity_reduction"]["admitted_descriptions"] -= 1
+        audit_digest = _audit_digest(audit)
+        object.__setattr__(result, "_audit_payload", audit)
+        object.__setattr__(result, "_audit_identity_digest", audit_digest)
+        payload = deepcopy(result._identity_payload)
+        payload["enumeration_audit_digest"] = audit_digest
+        object.__setattr__(result, "_identity_payload", payload)
+        object.__setattr__(result, "_search_digest", _search_digest(payload))
+    elif mutation == "bad_policy":
+        object.__setattr__(result, "pareto_policy", "unsupported_policy")
+        payload = deepcopy(result._identity_payload)
+        payload["pareto_policy"] = "unsupported_policy"
+        object.__setattr__(result, "_identity_payload", payload)
+        object.__setattr__(result, "_search_digest", _search_digest(payload))
+    elif mutation == "forged_request":
+        forged = "science:search_request:v1:" + "f" * 64
+        object.__setattr__(result, "search_request_id", forged)
+        payload = deepcopy(result._identity_payload)
+        payload["search_request_id"] = forged
+        object.__setattr__(result, "_identity_payload", payload)
+        object.__setattr__(result, "_search_digest", _search_digest(payload))
+    elif mutation == "negative_count":
+        object.__setattr__(result, "n_accepted_correspondences", -1)
+    else:
+        raise AssertionError(mutation)
+    assert not result.verify_identity()
+
+
+def _audit_digest(payload):
+    from calm.keys._canonical_v2 import (
+        CanonicalIdentityDomain,
+        canonical_identity_digest_v2,
+    )
+    from calm.interface.results import _identity_tree
+
+    return canonical_identity_digest_v2(
+        _identity_tree(payload), domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE
+    )
+
+
+def _search_digest(payload):
+    from calm.keys._canonical_v2 import (
+        CanonicalIdentityDomain,
+        canonical_identity_digest_v2,
+    )
+    from calm.interface.results import _identity_tree
+
+    return canonical_identity_digest_v2(
+        {
+            "schema": "calm.scientific_snapshot",
+            "version": 1,
+            "kind": "search",
+            "payload": _identity_tree(payload),
+        },
+        domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+    )
+
+
+@pytest.mark.parametrize(
+    "field",
+    ("pareto_policy_version", "retained", "admitted", "accepted_descriptions"),
+)
+def test_zero_retention_verifier_rejects_noninteger_identity_counts(
+    fresh_zero_retention_result, field
+):
+    result = fresh_zero_retention_result
+    assert result.verify_identity()
+    payload = deepcopy(result._identity_payload)
+    payload[field] = (
+        True if field == "pareto_policy_version" else float(payload[field])
+    )
+    object.__setattr__(result, "_identity_payload", payload)
+    object.__setattr__(result, "_search_digest", _search_digest(payload))
+    if field == "pareto_policy_version":
+        object.__setattr__(result, "pareto_policy_version", True)
+    assert not result.verify_identity()
+
+
+def test_zero_retention_verifier_rejects_integral_float_audit_counts(
+    fresh_zero_retention_result,
+):
+    result = fresh_zero_retention_result
+    assert result.verify_identity()
+    audit = deepcopy(result._audit_payload)
+    first_total = audit["totals"]["pairs"]["candidates_admitted"]
+    audit["totals"]["pairs"]["candidates_admitted"] = float(first_total)
+    with pytest.raises(ValueError, match="totals do not match"):
+        _rebuild_search_result(result, audit=audit)
+
+
+def test_zero_retention_verifier_rejects_rehashed_null_audit_totals(
+    fresh_zero_retention_result,
+):
+    result = fresh_zero_retention_result
+    assert result.verify_identity()
+    audit = deepcopy(result._audit_payload)
+    audit["totals"] = None
+    audit_digest = _audit_digest(audit)
+    payload = deepcopy(result._identity_payload)
+    payload["enumeration_audit_digest"] = audit_digest
+    object.__setattr__(result, "_audit_payload", audit)
+    object.__setattr__(result, "_audit_identity_digest", audit_digest)
+    object.__setattr__(result, "_identity_payload", payload)
+    object.__setattr__(result, "_search_digest", _search_digest(payload))
+    assert not result.verify_identity()
+
+
+def test_zero_retention_verifier_rejects_boolean_effective_settings_payload(
+    fresh_zero_retention_result,
+):
+    result = fresh_zero_retention_result
+    assert result.verify_identity()
+    payload = deepcopy(result._identity_payload)
+    payload["effective_settings"]["max_candidates"] = False
+    object.__setattr__(result, "_identity_payload", payload)
+    object.__setattr__(result, "_search_digest", _search_digest(payload))
+    assert not result.verify_identity()
+
+
+def test_zero_retention_verifier_rejects_boolean_effective_cap(
+    fresh_zero_retention_result,
+):
+    result = fresh_zero_retention_result
+    assert result.verify_identity()
+    object.__setattr__(result._settings, "max_candidates", False)
+    assert not result.verify_identity()
