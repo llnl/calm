@@ -3,11 +3,13 @@
   "owned_files": {
     ".gitignore": "Generated-artifact and local-worktree exclusion policy.",
     ".gitlab-ci.yml": "GitLab CI entry point required at the repository root.",
+    "AGENTS.md": "Repository-specific development guidance for coding agents and maintainers.",
     "LICENSE": "Authoritative MIT license text distributed with source and package artifacts.",
     "MANIFEST.in": "Setuptools manifest for the minimal installation-source sdist.",
     "NOTICE": "Required U.S. Department of Energy and LLNL auspice and disclaimer notice.",
     "README.md": "Repository and distribution landing page.",
     "mkdocs.yml": "MkDocs site configuration.",
+    "opencode.json": "Portable project OpenCode commands and scoped Git approval defaults; no provider credentials or personal model routing.",
     "public_api.md": "Reviewed human-readable public API inventory.",
     "pyproject.toml": "Sole Python build, package-metadata, dependency, coverage, and primary Ruff authority.",
     "pytest.ini": "Pytest discovery, import-path, warning, and marker policy."

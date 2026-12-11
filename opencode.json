@@ -1,0 +1,38 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "share": "disabled",
+  "default_agent": "build",
+  "permission": {
+    "bash": {
+      "git *": "ask",
+      "git status *": "allow",
+      "git diff *": "allow",
+      "git log *": "allow",
+      "git show *": "allow",
+      "git rev-parse *": "allow",
+      "git branch --show-current": "allow"
+    }
+  },
+  "command": {
+    "calm-design": {
+      "description": "Develop a bounded CALM design specification without implementing it",
+      "agent": "build",
+      "template": "Design assignment: $ARGUMENTS\nRead the relevant target requirements and current scientific contracts. Work in design mode; do not change production code or public user docs. Develop representative user workflows, explicit scientific/architectural decisions, acceptance criteria and open questions appropriate to the requested scope. Edit only the authorized design material; if no edit scope is given, return a proposal. Use plan only for unresolved consequential decisions and verify for consequential design or scientific claims under the global policy. Keep the handoff concise."
+    },
+    "calm-implement": {
+      "description": "Implement one authorized and approved CALM milestone",
+      "agent": "build",
+      "template": "Implementation assignment: $ARGUMENTS\nIdentify the approved milestone, permitted changes, relevant acceptance criteria, and baseline tests. If approval or scope is missing, report the gap before editing. Make the smallest coherent change, keep scientific algorithms authoritative and independent of persistence where required, and preserve user changes. Follow the global delegation policy; obtain independent verification for consequential changes. Run targeted checks before affected broader checks. Report evidence and a proposed commit message; do not commit or push unless requested."
+    },
+    "calm-review": {
+      "description": "Review CALM changes against scientific and architectural contracts",
+      "agent": "build",
+      "template": "Review assignment: $ARGUMENTS\nDefault to the working-tree diff if no scope is supplied. Do not edit files. Review the relevant approved requirements, actual behavior, independent scientific expectations, usability and regression risks. Use verify for consequential changes; request approved targeted checks only. Report findings by severity with source locations, checks actually executed, blockers and disposition. Do not claim scientific or release qualification beyond the evidence."
+    },
+    "calm-ux": {
+      "description": "Evaluate a CALM user workflow for usability and composability",
+      "agent": "build",
+      "template": "User-experience review: $ARGUMENTS\nUse the first-interface workflow if no scope is supplied. Do not edit files. Walk through the workflow as a scientist unfamiliar with CALM. Distinguish currently supported behavior from target sketches. Identify required concepts, installation and configuration friction, object handoffs, candidate-selection fidelity, error recovery, inspectability and interoperability. Check relevant examples and tests; run only approved bounded smoke checks. Recommend concrete improvements and observable usability acceptance criteria without inventing results."
+    }
+  }
+}
