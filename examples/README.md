@@ -50,6 +50,23 @@ composed deformation gradients, principal Hencky strains, and the equivalent
 ASE row-cell update. The derivation is in [Frames, gauges, and deformation
 accounting](../docs/understand/coherent-matching.md).
 
+## Standalone first interface
+
+Generate two surfaces, select exact contact terminations, search coherent
+correspondences, and build selected candidates without a Project or database:
+
+```bash
+SPGLIB_OLD_ERROR_HANDLING=False python -m examples.standalone_first_interface \
+  --output first-interface.vasp
+```
+
+Install the scientific extras before running the script (for a source checkout,
+set `PYTHONPATH=.` as needed). It uses package-provided LiF/Li2O bulk structures, prints candidate maps
+and Pareto status, constructs ranks selected by ordinary Python iteration, and
+exports one detached ASE structure. Search controls bound principal strain,
+supercell index and atom count; build controls set alpha, initial contact gap,
+boundary vacuum and fractional B-side registry.
+
 ## Low-index redundancy audit
 
 After completing the low-index LiF/Li2O search workflow, audit its persisted

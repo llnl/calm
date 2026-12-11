@@ -1846,6 +1846,487 @@ class _LiveCallableArea:
         return self._value() > other
 
 
+def _interface_identity_envelope(
+    *,
+    candidate_id: str,
+    surface_a_id: str,
+    surface_b_id: str,
+    settings: Mapping[str, Any],
+    supercell_a: Any,
+    supercell_b: Any,
+    rotation_a: Any,
+    rotation_b: Any,
+    atoms: Any,
+    side_a_indices: Any,
+    side_b_indices: Any,
+    strain: Mapping[str, Any],
+    deformation_accounting: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Return the exact Interface v1 scientific identity envelope.
+
+    Owner payload fields (canonical encoder v2, ``SCIENTIFIC_IDENTITY``):
+
+    * ``candidate_id``, ``surface_a_id``, ``surface_b_id``: exact ordered source
+      identities (UTF-8 strings); occurrence/search rank is not identity-bearing.
+    * ``settings``: effective alpha (unitless), gap and vacuum (Å), and the
+      wrapped two-coordinate fractional B registry tuple.
+    * ``correspondence.supercell_a/b``: signed int64 (2,2) coupled integer maps;
+      ``rotation_a_cartesian/b_cartesian`` are float64 (3,3) Cartesian gauges.
+    * ``geometry.atomic_numbers``: int64 (N,), ``cartesian_positions_A``:
+      float64 (N,3, ASE Cartesian row positions), ``cell_ASE_rows_A``: float64
+      (3,3), and ``pbc``: bool (3,).
+    * ``membership.side_a_indices/side_b_indices``: exhaustive ordered int64
+      vectors, referring to A/lower and B/upper respectively.
+    * ``strain.model_id``: exact model identity; ``F_tot/F_A/F_B``: float64
+      (3,3) Cartesian maps; ``E_A_rms/E_B_rms``: dimensionless scalars.
+    * ``deformation_accounting.policy/version`` and ``lower/upper`` with
+      float64 (3,3) ``F_construction_slab``, ``F_interface_slab``, and
+      ``F_total_slab`` maps; lower is A and upper is B, or explicit None.
+    * ``stage`` and ``operation``: fixed strings ``built`` and
+      ``candidate.build``.
+
+    ASE snapshots support only the required ``numbers`` (int64, N,), ``positions``
+    (float64, N x 3, Å) arrays, no constraints, finite fully periodic geometry,
+    and ``Atoms.info`` keys ``calm:slab_deformation_accounting`` and
+    ``calm:interface_construction`` when present. The former must agree with the
+    explicit deformation field; both values must be finite JSON-like mappings.
+    ``Atoms.info`` values are not independently hashed: construction settings,
+    strain, correspondence and physical deformation are represented explicitly
+    above. Candidate occurrence/search evidence is provenance, not scientific
+    geometry identity.
+    Extra arrays/constraints/unknown info keys are rejected rather than dropped;
+    live calculators are never retained.
+    """
+    from ase import Atoms
+    from calm.structure.validation import validate_atoms
+    from calm.slab.oriented.cell_contract import (
+        SLAB_DEFORMATION_ACCOUNTING_POLICY,
+        SLAB_DEFORMATION_ACCOUNTING_VERSION,
+    )
+
+    if not isinstance(atoms, Atoms):
+        raise TypeError("Interface identity requires ASE Atoms.")
+    extra_arrays = sorted(set(atoms.arrays) - {"numbers", "positions"})
+    if extra_arrays:
+        raise ValueError(
+            "Interface v1 does not support ASE per-atom arrays: "
+            + ", ".join(extra_arrays)
+            + "."
+        )
+    if atoms.constraints:
+        names = ", ".join(type(item).__name__ for item in atoms.constraints)
+        raise ValueError(f"Interface v1 does not support ASE constraints: {names}.")
+    validate_atoms(atoms, expected_pbc=(True, True, True))
+    allowed_info = {
+        "calm:slab_deformation_accounting",
+        "calm:interface_construction",
+    }
+    unknown_info = set(atoms.info) - allowed_info
+    if unknown_info:
+        raise ValueError(
+            "Interface v1 does not support ASE Atoms.info keys: "
+            + ", ".join(sorted(str(key) for key in unknown_info))
+            + "."
+        )
+
+    def json_tree(value: Any, *, path: str = "Atoms.info") -> Any:
+        if value is None or type(value) in {bool, int, str}:
+            return value
+        if isinstance(value, np.bool_):
+            return bool(value)
+        if isinstance(value, np.integer):
+            return int(value)
+        if isinstance(value, (float, np.floating)):
+            if not np.isfinite(value):
+                raise ValueError(f"{path} must contain only finite values.")
+            return float(value)
+        if isinstance(value, np.ndarray):
+            if value.dtype.kind not in "biuf":
+                raise TypeError(f"{path} contains an unsupported array dtype.")
+            if value.dtype.kind in "fiu" and value.dtype.kind != "b":
+                numeric = value.astype(np.float64)
+                if not np.all(np.isfinite(numeric)):
+                    raise ValueError(f"{path} must contain only finite values.")
+            if value.dtype.kind == "b":
+                return value.astype(bool).tolist()
+            if value.dtype.kind in "iu":
+                return value.tolist()
+            if not np.all(np.isfinite(value)):
+                raise ValueError(f"{path} must contain only finite values.")
+            return json_tree(value.tolist(), path=path)
+        if isinstance(value, Mapping):
+            if any(not isinstance(key, str) for key in value):
+                raise TypeError(f"{path} mapping keys must be strings.")
+            return {key: json_tree(item, path=f"{path}.{key}") for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [json_tree(item, path=path) for item in value]
+        raise TypeError(f"{path} has unsupported value type {type(value).__name__}.")
+
+    normalized_info = {}
+    for info_key, info_value in atoms.info.items():
+        if not isinstance(info_value, Mapping):
+            raise TypeError(f"ASE Atoms.info[{info_key!r}] must be a mapping.")
+        normalized_info[info_key] = json_tree(
+            info_value, path=f"Atoms.info[{info_key!r}]"
+        )
+    def require_typed_array(
+        value: Any, *, name: str, shape: tuple[int, ...], kind: str, itemsize: int
+    ) -> None:
+        if isinstance(value, np.ndarray):
+            if value.shape != shape or value.dtype.kind != kind or value.dtype.itemsize != itemsize:
+                raise ValueError(
+                    f"{name} must have shape {shape} and dtype kind={kind}, itemsize={itemsize}."
+                )
+            if kind == "f" and not np.all(np.isfinite(value)):
+                raise ValueError(f"{name} must contain only finite values.")
+            return
+
+        def check_nested(value: Any, dimensions: tuple[int, ...]) -> None:
+            if not dimensions:
+                if kind == "f":
+                    valid = isinstance(value, (float, np.floating)) and not isinstance(value, (bool, np.bool_))
+                else:
+                    valid = isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.bool_))
+                if not valid:
+                    raise ValueError(f"{name} contains a scalar with the wrong exact type.")
+                if kind == "f" and not np.isfinite(value):
+                    raise ValueError(f"{name} must contain only finite values.")
+                if kind == "i" and not np.iinfo(np.int64).min <= value <= np.iinfo(np.int64).max:
+                    raise ValueError(f"{name} exceeds signed int64 range.")
+                return
+            if not isinstance(value, (list, tuple)) or len(value) != dimensions[0]:
+                raise ValueError(f"{name} must have shape {shape}.")
+            for child in value:
+                check_nested(child, dimensions[1:])
+
+        check_nested(value, shape)
+
+    def validate_accounting(value: Any, *, name: str) -> None:
+        if not isinstance(value, Mapping) or set(value) != {"policy", "version", "lower", "upper"}:
+            raise ValueError(f"{name} must have exactly policy, version, lower, and upper fields.")
+        if value["policy"] != SLAB_DEFORMATION_ACCOUNTING_POLICY:
+            raise ValueError(f"{name}.policy is unsupported.")
+        if type(value["version"]) is not int or value["version"] != SLAB_DEFORMATION_ACCOUNTING_VERSION:
+            raise ValueError(f"{name}.version is unsupported or not an exact non-boolean integer.")
+        for side in ("lower", "upper"):
+            side_value = value[side]
+            if not isinstance(side_value, Mapping) or set(side_value) != {
+                "F_construction_slab", "F_interface_slab", "F_total_slab"
+            }:
+                raise ValueError(f"{name}.{side} has unsupported deformation fields.")
+            for matrix_name, matrix in side_value.items():
+                require_typed_array(
+                    matrix,
+                    name=f"{name}.{side}.{matrix_name}",
+                    shape=(3, 3),
+                    kind="f",
+                    itemsize=8,
+                )
+
+    raw_construction = atoms.info.get("calm:interface_construction")
+    if raw_construction is not None:
+        for key in ("supercell_a_N_tot", "supercell_b_N_tot"):
+            require_typed_array(raw_construction.get(key), name=key, shape=(2, 2), kind="i", itemsize=8)
+        for key in ("rotation_a", "rotation_b"):
+            require_typed_array(raw_construction.get(key), name=key, shape=(2, 2), kind="f", itemsize=8)
+        raw_settings = raw_construction.get("settings")
+        if not isinstance(raw_settings, Mapping) or set(raw_settings) != {
+            "strain_partition", "alpha", "gap", "vacuum", "translation"
+        }:
+            raise ValueError("ASE construction metadata settings have unsupported fields.")
+        if raw_settings["strain_partition"] != "both":
+            raise ValueError("ASE construction metadata partition must use 'both'.")
+        for key in ("alpha", "gap", "vacuum"):
+            if not isinstance(raw_settings[key], (float, np.floating)) or isinstance(raw_settings[key], (bool, np.bool_)):
+                raise ValueError(f"ASE construction metadata settings.{key} must be a float.")
+        require_typed_array(
+            raw_settings["translation"],
+            name="settings.translation",
+            shape=(2,),
+            kind="f",
+            itemsize=8,
+        )
+        raw_strain = raw_construction.get("strain")
+        if not isinstance(raw_strain, Mapping) or set(raw_strain) != {
+            "alpha", "partition", "strain_model_uid", "F_tot", "F_A", "F_B",
+            "E_A_rms", "E_B_rms",
+        }:
+            raise ValueError("ASE construction metadata strain has unsupported fields.")
+        for key in ("F_tot", "F_A", "F_B"):
+            require_typed_array(raw_strain[key], name=f"strain.{key}", shape=(3, 3), kind="f", itemsize=8)
+        for key in ("alpha", "E_A_rms", "E_B_rms"):
+            if not isinstance(raw_strain[key], (float, np.floating)) or isinstance(raw_strain[key], (bool, np.bool_)):
+                raise ValueError(f"ASE construction metadata strain.{key} must be a float.")
+        if not isinstance(raw_strain["strain_model_uid"], str) or raw_strain["partition"] != "both":
+            raise ValueError("ASE construction metadata strain model or partition is invalid.")
+        if raw_construction.get("deformation_accounting") is not None:
+            validate_accounting(
+                raw_construction["deformation_accounting"],
+                name="Atoms.info.calm:interface_construction.deformation_accounting",
+            )
+    if "calm:slab_deformation_accounting" in atoms.info:
+        if deformation_accounting is None:
+            raise ValueError(
+                "ASE deformation metadata is present but Interface identity has no deformation state."
+            )
+        actual_accounting = normalized_info["calm:slab_deformation_accounting"]
+        expected_accounting = json_tree({
+            "policy": str(deformation_accounting["policy"]),
+            "version": int(deformation_accounting["version"]),
+            **{
+                side: {
+                    field: np.asarray(deformation_accounting[side][field], dtype=np.float64)
+                    for field in ("F_construction_slab", "F_interface_slab", "F_total_slab")
+                }
+                for side in ("lower", "upper")
+            },
+        })
+        validate_accounting(
+            atoms.info["calm:slab_deformation_accounting"],
+            name="Atoms.info.calm:slab_deformation_accounting",
+        )
+        if actual_accounting != expected_accounting:
+            raise ValueError("ASE deformation metadata disagrees with Interface identity state.")
+    if "calm:interface_construction" in atoms.info:
+        construction_info = normalized_info["calm:interface_construction"]
+        construction_fields = {
+            "schema",
+            "candidate_id",
+            "occurrence_id",
+            "settings",
+            "coupled_pair_key",
+            "supercell_a_N_tot",
+            "supercell_b_N_tot",
+            "rotation_a",
+            "rotation_b",
+            "strain",
+            "deformation_accounting",
+        }
+        if set(construction_info) != construction_fields:
+            missing = sorted(construction_fields - set(construction_info))
+            unknown = sorted(set(construction_info) - construction_fields)
+            raise ValueError(
+                "ASE construction metadata fields do not match Interface v1 policy; "
+                f"missing={missing}, unknown={unknown}."
+            )
+        if construction_info["schema"] != "calm.interface_construction.v1":
+            raise ValueError("ASE construction metadata schema is unsupported.")
+        expected_settings = {
+            "alpha": float(settings["alpha"]),
+            "gap": float(settings["gap"]),
+            "vacuum": float(settings["vacuum"]),
+            "translation": [float(value) for value in settings["translation"]],
+        }
+        expected_settings_keys = {"strain_partition", *expected_settings}
+        observed_settings = construction_info.get("settings")
+        if not isinstance(observed_settings, Mapping) or set(observed_settings) != expected_settings_keys:
+            raise ValueError("ASE construction metadata settings do not match the exact supported field set.")
+        if observed_settings.get("strain_partition") != "both":
+            raise ValueError("ASE construction metadata partition must use the effective 'both' alpha representation.")
+        for name, expected_value in expected_settings.items():
+            observed_value = observed_settings.get(name)
+            if name == "translation":
+                valid_value = (
+                    isinstance(observed_value, (tuple, list))
+                    and len(observed_value) == 2
+                    and all(type(value) is float for value in observed_value)
+                )
+            else:
+                valid_value = isinstance(observed_value, (float, np.floating)) and not isinstance(observed_value, (bool, np.bool_))
+            if not valid_value or observed_value != expected_value:
+                raise ValueError(
+                    f"ASE construction metadata field 'settings.{name}' disagrees with Interface identity state."
+                )
+        for key, expected_value in (
+            ("candidate_id", candidate_id),
+            ("supercell_a_N_tot", np.asarray(supercell_a, dtype=np.int64).tolist()),
+            ("supercell_b_N_tot", np.asarray(supercell_b, dtype=np.int64).tolist()),
+            ("rotation_a", np.asarray(rotation_a, dtype=np.float64)[:2, :2].tolist()),
+            ("rotation_b", np.asarray(rotation_b, dtype=np.float64)[:2, :2].tolist()),
+        ):
+            observed = construction_info.get(key)
+            if key.startswith("supercell_"):
+                raw = np.asarray(observed)
+                if raw.shape != (2, 2) or raw.dtype.kind != "i" or raw.dtype.itemsize != 8:
+                    raise ValueError(f"ASE construction metadata field {key!r} must be signed int64 2x2.")
+                observed = np.asarray(observed).tolist()
+            elif key.startswith("rotation_"):
+                raw = np.asarray(observed)
+                if raw.shape != (2, 2) or raw.dtype.kind != "f" or raw.dtype.itemsize != 8:
+                    raise ValueError(f"ASE construction metadata field {key!r} must be float64 2x2.")
+            if observed != expected_value:
+                raise ValueError(
+                    f"ASE construction metadata field {key!r} disagrees with Interface identity state."
+                )
+        expected_strain = {
+            "alpha": float(settings["alpha"]),
+            "partition": str(strain.get("partition", "both")),
+            "strain_model_uid": str(strain["strain_model_uid"]),
+            "F_tot": np.asarray(strain["F_tot"], dtype=np.float64).tolist(),
+            "F_A": np.asarray(strain["F_A"], dtype=np.float64).tolist(),
+            "F_B": np.asarray(strain["F_B"], dtype=np.float64).tolist(),
+            "E_A_rms": float(strain["E_A_rms"]),
+            "E_B_rms": float(strain["E_B_rms"]),
+        }
+        observed_strain = construction_info.get("strain")
+        expected_strain_fields = {
+            "alpha", "partition", "strain_model_uid", "F_tot", "F_A", "F_B",
+            "E_A_rms", "E_B_rms",
+        }
+        if not isinstance(observed_strain, Mapping) or set(observed_strain) != expected_strain_fields:
+            raise ValueError("ASE construction metadata strain fields do not match the Interface v1 schema.")
+        for strain_field, expected_value in expected_strain.items():
+            observed = observed_strain.get(strain_field)
+            if strain_field in {"F_tot", "F_A", "F_B"}:
+                raw = np.asarray(observed)
+                if raw.shape != (3, 3) or raw.dtype.kind != "f" or raw.dtype.itemsize != 8:
+                    raise ValueError(f"ASE construction strain matrix {strain_field!r} must be float64 3x3.")
+                observed = np.asarray(observed, dtype=np.float64).tolist()
+            elif strain_field == "strain_model_uid":
+                if not isinstance(observed, str):
+                    raise ValueError("ASE construction strain model ID must be a string.")
+            elif strain_field == "partition":
+                if observed != "both":
+                    raise ValueError("ASE construction strain partition must be 'both'.")
+            elif not isinstance(observed, (float, np.floating)) or isinstance(observed, (bool, np.bool_)):
+                raise ValueError(f"ASE construction strain scalar {strain_field!r} must be float64-compatible scalar.")
+            if observed != expected_value:
+                raise ValueError(
+                    f"ASE construction metadata strain field {strain_field!r} disagrees with Interface identity state."
+                )
+        expected_accounting = (
+            None
+            if deformation_accounting is None
+            else {
+                "policy": str(deformation_accounting["policy"]),
+                "version": int(deformation_accounting["version"]),
+                **{
+                    side: {
+                        field: np.asarray(deformation_accounting[side][field], dtype=np.float64).tolist()
+                        for field in ("F_construction_slab", "F_interface_slab", "F_total_slab")
+                    }
+                    for side in ("lower", "upper")
+                },
+            }
+        )
+        if construction_info.get("deformation_accounting") != expected_accounting:
+            raise ValueError("ASE construction deformation evidence disagrees with Interface identity state.")
+
+    def finite_array(name: str, value: Any, shape: tuple[int, ...]) -> np.ndarray:
+        result = np.asarray(value, dtype=np.float64)
+        if result.shape != shape or not np.all(np.isfinite(result)):
+            raise ValueError(f"Interface identity {name} must be finite with shape {shape}.")
+        return result
+
+    def exact_map(name: str, value: Any) -> np.ndarray:
+        raw = np.asarray(value)
+        if raw.shape != (2, 2) or raw.dtype.kind not in "iu":
+            raise TypeError(f"Interface identity {name} must be an exact integer 2x2 map.")
+        if raw.dtype.kind == "u" and np.any(raw > np.iinfo(np.int64).max):
+            raise ValueError(f"Interface identity {name} exceeds signed int64 range.")
+        if raw.dtype.kind == "i" and raw.dtype.itemsize > 8:
+            if np.any(raw < np.iinfo(np.int64).min) or np.any(raw > np.iinfo(np.int64).max):
+                raise ValueError(f"Interface identity {name} exceeds signed int64 range.")
+        return np.asarray(raw, dtype=np.int64)
+
+    if not all(isinstance(value, str) and value for value in (candidate_id, surface_a_id, surface_b_id)):
+        raise ValueError("Interface identity source IDs must be nonempty strings.")
+    settings_payload = {
+        "alpha": np.float64(settings["alpha"]),
+        "gap_A": np.float64(settings["gap"]),
+        "vacuum_A": np.float64(settings["vacuum"]),
+        "translation_fractional_B": tuple(np.float64(value) for value in settings["translation"]),
+    }
+    if len(settings_payload["translation_fractional_B"]) != 2:
+        raise ValueError("Interface identity translation must contain two fractions.")
+    finite_settings = (
+        settings_payload["alpha"],
+        settings_payload["gap_A"],
+        settings_payload["vacuum_A"],
+        *settings_payload["translation_fractional_B"],
+    )
+    if not np.all(np.isfinite(finite_settings)):
+        raise ValueError("Interface identity construction settings must be finite.")
+    if not 0.0 <= settings_payload["alpha"] <= 1.0:
+        raise ValueError("Interface identity alpha must be in [0, 1].")
+    if settings_payload["gap_A"] < 0.0 or settings_payload["vacuum_A"] < 0.0:
+        raise ValueError("Interface identity gap and vacuum must be nonnegative.")
+    if any(not 0.0 <= value < 1.0 for value in settings_payload["translation_fractional_B"]):
+        raise ValueError("Interface identity translation must be normalized to [0, 1).")
+    strain_payload = {
+        "model_id": str(strain["strain_model_uid"]),
+        "F_tot": finite_array("strain.F_tot", strain["F_tot"], (3, 3)),
+        "F_A": finite_array("strain.F_A", strain["F_A"], (3, 3)),
+        "F_B": finite_array("strain.F_B", strain["F_B"], (3, 3)),
+        "E_A_rms": np.float64(strain["E_A_rms"]),
+        "E_B_rms": np.float64(strain["E_B_rms"]),
+    }
+    if not np.all(np.isfinite((strain_payload["E_A_rms"], strain_payload["E_B_rms"]))):
+        raise ValueError("Interface identity strain diagnostics must be finite.")
+    if not strain_payload["model_id"]:
+        raise ValueError("Interface identity strain model ID must be nonempty.")
+    a_indices = np.asarray(side_a_indices)
+    b_indices = np.asarray(side_b_indices)
+    if a_indices.ndim != 1 or b_indices.ndim != 1 or a_indices.dtype.kind not in "iu" or b_indices.dtype.kind not in "iu":
+        raise TypeError("Interface identity side membership must be integer vectors.")
+    for name, value in (("side_a_indices", a_indices), ("side_b_indices", b_indices)):
+        if value.dtype.kind == "u" and np.any(value > np.iinfo(np.int64).max):
+            raise ValueError(f"Interface identity {name} exceeds signed int64 range.")
+        if value.dtype.kind == "i" and value.dtype.itemsize > 8:
+            if np.any(value < np.iinfo(np.int64).min) or np.any(value > np.iinfo(np.int64).max):
+                raise ValueError(f"Interface identity {name} exceeds signed int64 range.")
+    a_indices = np.asarray(a_indices, dtype=np.int64)
+    b_indices = np.asarray(b_indices, dtype=np.int64)
+    if (
+        len(set(a_indices.tolist()) & set(b_indices.tolist()))
+        or sorted(np.concatenate((a_indices, b_indices)).tolist()) != list(range(len(atoms)))
+    ):
+        raise ValueError("Interface identity side membership must exhaustively partition atoms.")
+    if deformation_accounting is not None:
+        validate_accounting(deformation_accounting, name="Interface deformation_accounting")
+    payload = {
+        "candidate_id": candidate_id,
+        "surface_a_id": surface_a_id,
+        "surface_b_id": surface_b_id,
+        "stage": "built",
+        "operation": "candidate.build",
+        "settings": settings_payload,
+        "correspondence": {
+            "supercell_a": exact_map("supercell_a", supercell_a),
+            "supercell_b": exact_map("supercell_b", supercell_b),
+            "rotation_a_cartesian": finite_array("rotation_a", rotation_a, (3, 3)),
+            "rotation_b_cartesian": finite_array("rotation_b", rotation_b, (3, 3)),
+        },
+        "geometry": {
+            "atomic_numbers": np.asarray(atoms.numbers, dtype=np.int64),
+            "cartesian_positions_A": finite_array("positions", atoms.positions, (len(atoms), 3)),
+            "cell_ASE_rows_A": finite_array("ASE cell", atoms.cell.array, (3, 3)),
+            "pbc": np.asarray(atoms.pbc, dtype=np.bool_),
+        },
+        "membership": {"side_a_indices": a_indices, "side_b_indices": b_indices},
+        "strain": strain_payload,
+        "deformation_accounting": (
+            None if deformation_accounting is None else {
+                "policy": str(deformation_accounting["policy"]),
+                "version": int(deformation_accounting["version"]),
+                **{
+                    side: {
+                        field: finite_array(f"{side}.{field}", deformation_accounting[side][field], (3, 3))
+                        for field in ("F_construction_slab", "F_interface_slab", "F_total_slab")
+                    }
+                    for side in ("lower", "upper")
+                },
+            }
+        ),
+    }
+    return {
+        "schema": "calm.scientific_snapshot",
+        "version": 1,
+        "kind": "interface",
+        "payload": payload,
+    }
+
+
 class Interface:
     """Immutable atomistic interface state from one exact candidate recipe."""
 
