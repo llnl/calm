@@ -1,0 +1,251 @@
+"""Storage-independent snapshots of periodic bulk material states."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any
+
+import numpy as np
+from ase import Atoms
+from ase.data import chemical_symbols
+from ase.formula import Formula
+
+from calm.bulk.bulk import Bulk
+from calm.bulk.provenance import get_bulk_canonicalization_transforms
+from calm.keys._canonical_v2 import (
+    CanonicalIdentityDomain,
+    canonical_identity_digest_v2,
+)
+from calm.structure.validation import validate_atoms
+
+
+_MATERIAL_SNAPSHOT_SCHEMA = "calm.scientific_snapshot"
+_MATERIAL_SNAPSHOT_VERSION = 1
+_SUPPORTED_DISPLAY_INFO = frozenset(
+    {
+        "calm_tutorial_name",
+        "calm_tutorial_role",
+        "calm_tutorial_system",
+    }
+)
+
+
+class Material:
+    """An immutable snapshot of one unoptimized periodic bulk geometry.
+
+    ``to_ase()`` returns the submitted geometry (ASE row-cell convention),
+    while ``conventional_atoms()`` and ``primitive_atoms()`` return detached
+    cells from the existing spglib-backed :class:`calm.bulk.bulk.Bulk`
+    standardization. Lengths are in angstrom. This first snapshot version
+    accepts only ASE's required ``numbers``/``positions`` arrays, no constraints,
+    and CALM's three tutorial display-info keys; unsupported state is rejected
+    rather than silently omitted. An attached calculator is not retained.
+    """
+
+    __slots__ = (
+        "_source_atoms",
+        "_conventional_atoms",
+        "_primitive_atoms",
+        "_standardization",
+        "_identity_payload",
+        "_scientific_id",
+        "_formula",
+        "_optimization",
+    )
+
+    def __init__(self, *_: Any, **__: Any) -> None:
+        raise TypeError("Use Material.from_ase(atoms) to create a validated snapshot.")
+
+    @classmethod
+    def from_ase(cls, atoms: Atoms) -> "Material":
+        """Validate and snapshot one fully periodic ASE bulk structure."""
+
+        if not isinstance(atoms, Atoms):
+            raise TypeError(f"atoms must be ase.Atoms, got {type(atoms).__name__}.")
+        extra_arrays = sorted(set(atoms.arrays) - {"numbers", "positions"})
+        if extra_arrays:
+            raise ValueError(
+                "Material v1 does not support ASE per-atom arrays: "
+                + ", ".join(extra_arrays)
+                + ". Remove them explicitly or use a future supported snapshot version."
+            )
+        if atoms.constraints:
+            names = ", ".join(type(item).__name__ for item in atoms.constraints)
+            raise ValueError(
+                "Material v1 does not support ASE constraints: "
+                f"{names}. Remove them explicitly or use a future supported snapshot version."
+            )
+        if not isinstance(atoms.info, dict):
+            raise TypeError("ASE Atoms.info must be a mapping.")
+        unsupported_info = sorted(
+            set(atoms.info) - _SUPPORTED_DISPLAY_INFO,
+            key=lambda item: str(item),
+        )
+        if unsupported_info:
+            raise ValueError(
+                "Material v1 does not support ASE Atoms.info keys: "
+                + ", ".join(str(key) for key in unsupported_info)
+                + ". Remove them explicitly or use a future supported snapshot version."
+            )
+        for key, value in atoms.info.items():
+            if not isinstance(value, str):
+                raise TypeError(f"ASE Atoms.info[{key!r}] must be a string.")
+        invalid_species = [
+            int(number)
+            for number in atoms.numbers
+            if int(number) <= 0 or int(number) >= len(chemical_symbols)
+        ]
+        if invalid_species:
+            raise ValueError(
+                "Material requires atomic numbers in ASE's supported element range "
+                f"1..{len(chemical_symbols) - 1}; got {invalid_species}."
+            )
+
+        validate_atoms(atoms, expected_pbc=(True, True, True))
+        source = atoms.copy()
+        source.calc = None
+        bulk = Bulk(source)
+        transforms = get_bulk_canonicalization_transforms(bulk.conv)
+        if transforms is None:
+            raise RuntimeError("Bulk standardization did not provide verified transforms.")
+
+        conventional = bulk.conv.copy()
+        primitive = bulk.prim.copy()
+        conventional.calc = None
+        primitive.calc = None
+        standardization = transforms.to_dict()
+
+        identity_payload = _material_identity_payload(
+            source,
+            conventional,
+            primitive,
+            standardization,
+        )
+        envelope = {
+            "schema": _MATERIAL_SNAPSHOT_SCHEMA,
+            "version": _MATERIAL_SNAPSHOT_VERSION,
+            "kind": "material",
+            "payload": identity_payload,
+        }
+        digest = canonical_identity_digest_v2(
+            envelope,
+            domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+        )
+
+        result = object.__new__(cls)
+        result._source_atoms = source
+        result._conventional_atoms = conventional
+        result._primitive_atoms = primitive
+        result._standardization = deepcopy(standardization)
+        result._identity_payload = identity_payload
+        result._scientific_id = f"science:material:v1:{digest}"
+        formula, _ = Formula(source.get_chemical_formula(mode="metal")).reduce()
+        result._formula = str(formula)
+        result._optimization = None
+        return result
+
+    @property
+    def formula(self) -> str:
+        """Reduced chemical formula of the submitted bulk geometry."""
+
+        return self._formula
+
+    @property
+    def scientific_id(self) -> str:
+        """Full exact, versioned identity of this ordered material snapshot."""
+
+        return self._scientific_id
+
+    @property
+    def optimization(self) -> None:
+        """Optimization evidence; ``None`` for an unoptimized input snapshot."""
+
+        return self._optimization
+
+    @property
+    def standardization(self) -> dict[str, Any]:
+        """Detached verified standardization controls and transformation record."""
+
+        return deepcopy(self._standardization)
+
+    def to_ase(self) -> Atoms:
+        """Return a detached ASE copy of the submitted bulk state."""
+
+        atoms = self._source_atoms.copy()
+        atoms.calc = None
+        return atoms
+
+    def conventional_atoms(self) -> Atoms:
+        """Return a detached standardized conventional ASE cell."""
+
+        atoms = self._conventional_atoms.copy()
+        atoms.calc = None
+        return atoms
+
+    def primitive_atoms(self) -> Atoms:
+        """Return a detached standardized primitive ASE cell."""
+
+        atoms = self._primitive_atoms.copy()
+        atoms.calc = None
+        return atoms
+
+
+def _material_identity_payload(
+    source: Atoms,
+    conventional: Atoms,
+    primitive: Atoms,
+    transforms: dict[str, Any],
+) -> dict[str, Any]:
+    """Return the frozen Material v1 identity payload with exact typed arrays."""
+
+    return {
+        "optimization": None,
+        "state": "unoptimized",
+        "structure": _identity_structure(source),
+        "standardization": {
+            "angle_tolerance_deg": np.float64(transforms["angle_tolerance"]),
+            "conventional_atomic_numbers": np.asarray(
+                conventional.numbers, dtype=np.int64
+            ),
+            "conventional_cell_ASE_rows_A": np.asarray(
+                conventional.cell.array, dtype=np.float64
+            ),
+            "conventional_cartesian_positions_A": np.asarray(
+                conventional.positions, dtype=np.float64
+            ),
+            "conventional_to_primitive_col": np.asarray(
+                transforms["conventional_to_primitive_col"], dtype=np.float64
+            ),
+            "no_idealize": bool(transforms["no_idealize"]),
+            "origin_shift_standardized_frac": np.asarray(
+                transforms["origin_shift_standardized_frac"], dtype=np.float64
+            ),
+            "primitive_atomic_numbers": np.asarray(
+                primitive.numbers, dtype=np.int64
+            ),
+            "primitive_cell_ASE_rows_A": np.asarray(
+                primitive.cell.array, dtype=np.float64
+            ),
+            "primitive_cartesian_positions_A": np.asarray(
+                primitive.positions, dtype=np.float64
+            ),
+            "rigid_rotation_standardized_cart": np.asarray(
+                transforms["rigid_rotation_standardized_cart"], dtype=np.float64
+            ),
+            "spglib_version": str(transforms["spglib_version"]),
+            "symprec_A": np.float64(transforms["symprec"]),
+            "transformation_matrix_input_from_standardized": np.asarray(
+                transforms["transformation_matrix_input_from_standardized"],
+                dtype=np.float64,
+            ),
+        },
+    }
+
+
+def _identity_structure(atoms: Atoms) -> dict[str, np.ndarray]:
+    return {
+        "atomic_numbers": np.asarray(atoms.numbers, dtype=np.int64),
+        "cell_ASE_rows_A": np.asarray(atoms.cell.array, dtype=np.float64),
+        "cartesian_positions_A": np.asarray(atoms.positions, dtype=np.float64),
+        "pbc": np.asarray(atoms.pbc, dtype=np.bool_),
+    }
