@@ -65,7 +65,12 @@ INPUT_GROUPS = (
     ),
     (
         "Matching, construction, and refinement settings",
-        ("SearchSettings", "StrainPartitionSettings", "BuildSettings", "RegistrySettings"),
+        (
+            "SearchSettings",
+            "StrainPartitionSettings",
+            "BuildSettings",
+            "RegistrySettings",
+        ),
     ),
     (
         "Relaxation and energy settings",
@@ -211,6 +216,8 @@ EXPORT_PURPOSES = {
     "BulkOptimizationSettings": "Control calculator-backed bulk relaxation and cell optimization.",
     "BulkOptimizationResult": "Report bulk optimization outcome, terminal geometry, and stopping evidence.",
     "optimize_bulk": "Optimize a periodic bulk with an ASE calculator or Potential.",
+    "StrainPartitionScan": "Store standalone strain-partition samples, objective values, and the selected interface state.",
+    "scan_strain_partition": "Evaluate raw potential-energy density across geodesic strain partitions of one interface.",
     "Potential": "Calculator or machine-learned interatomic-potential input.",
     "SearchSettings": "Control coherent-interface search bounds and candidate admission.",
     "StrainPartitionSettings": "Control strain-partition sampling and objective selection.",
@@ -412,6 +419,10 @@ INPUT_MEMBER_OVERRIDES = {
         "calculator", "final_energy_eV", "n_steps", "max_atomic_force_eV_per_A",
         "max_optimizer_residual", "termination_reason", "geometry_transition",
         "terminal_stress_eV_per_A3", "optimizer_reported_converged", "status",
+    ),
+    "StrainPartitionScan": (
+        "source_interface", "settings", "points", "best_point", "best_interface",
+        "calculator", "status", "objective", "samples",
     ),
 }
 
@@ -1164,6 +1175,38 @@ def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]
     )
     lines.extend(
         _render_member_list(bulk_result_class, _documented_members(bulk_result))
+    )
+    strain_scan = next(
+        row for row in payload["exports"] if row["name"] == "StrainPartitionScan"
+    )
+    strain_scan_class = _load_symbol(strain_scan["implementation"])
+    lines.extend(
+        (
+            "## Standalone strain-partition scan",
+            "",
+            "`calm.scan_strain_partition()` returns this standalone result. The",
+            "raw potential-energy-density objective is total interface energy divided",
+            "by the actual sampled cell area. Gamma requires explicit compatible",
+            "references and remains unavailable until its reference convention is",
+            "qualified. When input gap and vacuum differ, this standalone scan",
+            "preserves the input vacuum explicitly; legacy strain paths could use",
+            "the gap for vacuum. Raw-energy results may therefore differ from those",
+            "legacy paths even when the alpha and calculator are otherwise equal.",
+            "",
+            f"### `calm.{strain_scan['name']}` {{ #{strain_scan['name'].lower()} }}",
+            "",
+            _purpose(strain_scan),
+            "",
+        )
+    )
+    lines.extend(_render_member_list(strain_scan_class, _documented_members(strain_scan)))
+    lines.extend(
+        (
+            "",
+            "Each point carries its actual `interface`, `scientific_state`, total",
+            "energy in eV, sampled area in Å², and objective value in eV/Å².",
+            "",
+        )
     )
 
     lines.extend(_render_table_views(owners))

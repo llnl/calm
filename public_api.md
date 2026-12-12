@@ -3,7 +3,7 @@
 This file is the maintainer-facing inventory of CALM's stable supported user
 surface.
 
-CALM exposes one Project-centered public API: 37 canonical imports and 68
+CALM exposes one Project-centered public API: 39 canonical imports and 68
 `Project` operations. Supported imports originate from `calm`; implementation
 packages are internal and are not parallel user APIs. Project persistence uses
 schema `v2.0.0` with an exact-current, regeneration-only historical-project
@@ -32,6 +32,8 @@ surfaces.
 | calm.optimize_bulk | function | operations | Optimize a periodic bulk with an ASE calculator or Potential. |
 | calm.SearchSettings | class | settings | Control deterministic interface-superlattice search and admissibility. |
 | calm.StrainPartitionSettings | class | settings | Control authoritative strain-partition scanning and objective selection. |
+| calm.StrainPartitionScan | class | results | Store standalone strain-partition samples, objective values, and the selected interface state. |
+| calm.scan_strain_partition | function | operations | Evaluate raw potential-energy density across geodesic strain partitions of one interface. |
 | calm.BuildSettings | class | settings | Control atomistic interface construction from a persisted candidate. |
 | calm.RegistrySettings | class | settings | Control deterministic in-plane registry refinement. |
 | calm.RelaxSettings | class | settings | Control authoritative structural relaxation and convergence. |

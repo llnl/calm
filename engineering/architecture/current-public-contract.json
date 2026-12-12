@@ -167,6 +167,34 @@
       ]
     },
     {
+      "name": "StrainPartitionScan",
+      "import_path": "calm.StrainPartitionScan",
+      "kind": "class",
+      "implementation": "calm.interface.refinement.scan.StrainPartitionScan",
+      "group": "results",
+      "purpose": "Store ordered standalone strain-partition samples, including sampled states, failures, effective settings, and deterministic best-state selection.",
+      "members": [
+        "source_interface",
+        "settings",
+        "points",
+        "best_point",
+        "best_interface",
+        "calculator",
+        "status",
+        "objective",
+        "samples"
+      ]
+    },
+    {
+      "name": "scan_strain_partition",
+      "import_path": "calm.scan_strain_partition",
+      "kind": "function",
+      "implementation": "calm.interface.refinement.scan.scan_strain_partition",
+      "group": "operations",
+      "purpose": "Evaluate raw potential-energy density across geodesic strain partitions of one interface.",
+      "members": []
+    },
+    {
       "name": "BuildSettings",
       "import_path": "calm.BuildSettings",
       "kind": "class",

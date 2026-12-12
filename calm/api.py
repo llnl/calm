@@ -42,6 +42,14 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.public.inputs.settings",
         "StrainPartitionSettings",
     ),
+    "StrainPartitionScan": (
+        "calm.interface.refinement.scan",
+        "StrainPartitionScan",
+    ),
+    "scan_strain_partition": (
+        "calm.interface.refinement.scan",
+        "scan_strain_partition",
+    ),
     "BuildSettings": ("calm.public.inputs.settings", "BuildSettings"),
     "RegistrySettings": ("calm.public.inputs.settings", "RegistrySettings"),
     "RelaxSettings": ("calm.public.inputs.settings", "RelaxSettings"),

@@ -370,6 +370,27 @@ Report bulk optimization outcome, terminal geometry, and stopping evidence.
 
 **Key attributes:** `input_material`, `material`, `terminal_atoms`, `converged`, `settings`, `calculator`, `final_energy_eV`, `n_steps`, `max_atomic_force_eV_per_A`, `max_optimizer_residual`, `termination_reason`, `geometry_transition`, `terminal_stress_eV_per_A3`, `optimizer_reported_converged`, `status`
 
+## Standalone strain-partition scan
+
+`calm.scan_strain_partition()` returns this standalone result. The
+raw potential-energy-density objective is total interface energy divided
+by the actual sampled cell area. Gamma requires explicit compatible
+references and remains unavailable until its reference convention is
+qualified. When input gap and vacuum differ, this standalone scan
+preserves the input vacuum explicitly; legacy strain paths could use
+the gap for vacuum. Raw-energy results may therefore differ from those
+legacy paths even when the alpha and calculator are otherwise equal.
+
+### `calm.StrainPartitionScan` { #strainpartitionscan }
+
+Store standalone strain-partition samples, objective values, and the selected interface state.
+
+**Key attributes:** `source_interface`, `settings`, `points`, `best_point`, `best_interface`, `calculator`, `status`, `objective`, `samples`
+
+
+Each point carries its actual `interface`, `scientific_state`, total
+energy in eV, sampled area in Å², and objective value in eV/Å².
+
 ## Table views
 
 Collections and workflow results provide named views for rows, terminal
