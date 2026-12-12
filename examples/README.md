@@ -52,20 +52,18 @@ accounting](../docs/understand/coherent-matching.md).
 
 ## Standalone first interface
 
-Generate two surfaces, select exact contact terminations, search coherent
-correspondences, and build selected candidates without a Project or database:
+Generate two surfaces from ASE bulk structures, select their exact contact
+terminations, search coherent correspondences, build the first candidate, and
+export its geometry without a Project or database:
 
 ```bash
-SPGLIB_OLD_ERROR_HANDLING=False python -m examples.standalone_first_interface \
-  --output first-interface.vasp
+SPGLIB_OLD_ERROR_HANDLING=False python -m examples.standalone_first_interface
 ```
 
-Install the scientific extras before running the script (for a source checkout,
-set `PYTHONPATH=.` as needed). It uses package-provided LiF/Li2O bulk structures, prints candidate maps
-and Pareto status, constructs ranks selected by ordinary Python iteration, and
-exports one detached ASE structure. Search controls bound principal strain,
-supercell index and atom count; build controls set alpha, initial contact gap,
-boundary vacuum and fractional B-side registry.
+Install the scientific dependencies before running the script. It reproduces
+the B01 LiF(100)/Li2O(100) workflow using the package's example bulk structures;
+`generate_surfaces()` accepts ASE bulk structures directly. The output is
+written to `first-interface.vasp` in the current directory.
 
 ## Low-index redundancy audit
 
