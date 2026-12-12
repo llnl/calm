@@ -60,6 +60,22 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.interface.refinement.registry_search",
         "search_registry",
     ),
+    "RelaxationResult": (
+        "calm.interface.refinement.relaxation",
+        "RelaxationResult",
+    ),
+    "relax_interface": (
+        "calm.interface.refinement.relaxation",
+        "relax_interface",
+    ),
+    "EnergyResult": (
+        "calm.interface.refinement.relaxation",
+        "EnergyResult",
+    ),
+    "evaluate_energy": (
+        "calm.interface.refinement.relaxation",
+        "evaluate_energy",
+    ),
     "RelaxSettings": ("calm.public.inputs.settings", "RelaxSettings"),
     "EnergySettings": ("calm.public.inputs.settings", "EnergySettings"),
     "EnergyConvention": ("calm.public.inputs.settings", "EnergyConvention"),

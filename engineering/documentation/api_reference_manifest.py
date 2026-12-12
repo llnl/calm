@@ -77,6 +77,10 @@ INPUT_GROUPS = (
         ("RelaxSettings", "EnergySettings", "EnergyConvention", "ReferenceEnergySettings"),
     ),
     (
+        "Standalone relaxation and raw energy results",
+        ("RelaxationResult", "EnergyResult"),
+    ),
+    (
         "Dataset declarations",
         ("DatasetFeature", "DatasetTarget", "DatasetSplitSettings", "DatasetSettings"),
     ),
@@ -93,6 +97,10 @@ INPUT_GROUP_GUIDES = {
         ("Build and refine interfaces", "../../use/build-refine.md"),
     ),
     "Relaxation and energy settings": (
+        ("Relax and evaluate", "../../use/relax-evaluate.md"),
+        ("Energy and reference conventions", "../../understand/energetics.md"),
+    ),
+    "Standalone relaxation and raw energy results": (
         ("Relax and evaluate", "../../use/relax-evaluate.md"),
         ("Energy and reference conventions", "../../understand/energetics.md"),
     ),
@@ -218,6 +226,10 @@ EXPORT_PURPOSES = {
     "optimize_bulk": "Optimize a periodic bulk with an ASE calculator or Potential.",
     "StrainPartitionScan": "Store standalone strain-partition samples, objective values, and the selected interface state.",
     "scan_strain_partition": "Evaluate raw potential-energy density across geodesic strain partitions of one interface.",
+    "RelaxationResult": "Store terminal or converged interface geometry with optimizer evidence.",
+    "relax_interface": "Relax an interface with fixed-cell or supported in-plane cell controls.",
+    "EnergyResult": "Associate a raw total potential energy with one exact interface state.",
+    "evaluate_energy": "Evaluate raw total potential energy for one exact interface snapshot.",
     "Potential": "Calculator or machine-learned interatomic-potential input.",
     "SearchSettings": "Control coherent-interface search bounds and candidate admission.",
     "StrainPartitionSettings": "Control strain-partition sampling and objective selection.",
@@ -396,6 +408,15 @@ WORKFLOW_OBJECT_MEMBERS = {
     "ReproducibilityVerificationReport": (
         "manifest_path", "recorded_snapshot_id", "current_snapshot_id", "issues", "ok",
         "warnings", "errors", "raise_for_errors", "summary",
+    ),
+    "RelaxationResult": (
+        "input_interface", "interface", "terminal_interface", "converged",
+        "settings", "calculator_evidence", "n_steps", "max_force_eV_per_A",
+        "optimizer_residual_eV_per_A", "optimizer_reported_converged",
+        "termination_reason", "constraints", "status", "optimizer_protocol",
+    ),
+    "EnergyResult": (
+        "interface", "total_energy_eV", "settings", "calculator_evidence", "status",
     ),
 }
 
@@ -1026,11 +1047,26 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
             row = rows_by_name[name]
             obj = _load_symbol(row["implementation"])
             lines.extend((f"### `calm.{name}` {{ #{name.lower()} }}", "", _purpose(row), ""))
+            if name in {"RelaxationResult", "EnergyResult"}:
+                lines.append(
+                    "A relaxation result's `terminal_interface` is the actual returned "
+                    "geometry; `interface` is non-None only when converged. Calculator "
+                    "execution failures raise rather than masquerading as nonconvergence."
+                    if name == "RelaxationResult"
+                    else "This result is a raw total energy tied to its exact interface."
+                )
+                lines.append("")
             if name in {"Material", "Potential"}:
                 lines.append("Use the supported constructors and factories below.")
                 lines.append("")
                 lines.extend(_render_member_list(obj, _documented_members(row)))
             elif name == "BulkOptimizationSettings":
+                lines.extend((_signature_block(f"calm.{name}", obj), ""))
+                lines.extend(_render_member_list(obj, _documented_members(row)))
+            elif name == "RelaxationResult":
+                lines.extend((_signature_block(f"calm.{name}", obj), ""))
+                lines.extend(_render_member_list(obj, _documented_members(row)))
+            elif name == "EnergyResult":
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
             else:
@@ -1115,6 +1151,12 @@ def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]
     rows_by_name = {row["name"]: row for row in payload["workflow_objects"]}
     bulk_result = next(
         row for row in payload["exports"] if row["name"] == "BulkOptimizationResult"
+    )
+    relax_result = next(
+        row for row in payload["exports"] if row["name"] == "RelaxationResult"
+    )
+    energy_result = next(
+        row for row in payload["exports"] if row["name"] == "EnergyResult"
     )
     registry_result = next(
         row for row in payload["exports"] if row["name"] == "RegistrySearchResult"
@@ -1238,6 +1280,40 @@ def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]
         )
     )
     lines.extend(_render_member_list(registry_class, _documented_members(registry_result)))
+
+    for row, heading, text in (
+        (
+            relax_result,
+            "Standalone interface relaxation",
+            "`calm.relax_interface()` returns actual terminal geometry. A nonconverged",
+        ),
+        (
+            energy_result,
+            "Standalone raw interface energy",
+            "`calm.evaluate_energy()` reports one exact-state raw total energy in eV.",
+        ),
+    ):
+        cls = _load_symbol(row["implementation"])
+        lines.extend(
+            (
+                f"## {heading}",
+                "",
+                text,
+                (
+                    "Converged results have status 'completed'. Nonconverged results "
+                    "have status 'nonconverged', retain terminal diagnostics, and set "
+                    "`interface` to None. Execution errors are raised."
+                    if row["name"] == "RelaxationResult"
+                    else "It does not infer convergence or subtract references."
+                ),
+                "",
+                f"### `calm.{row['name']}` {{ #{row['name'].lower()} }}",
+                "",
+                _purpose(row),
+                "",
+            )
+        )
+        lines.extend(_render_member_list(cls, _documented_members(row)))
 
     lines.extend(_render_table_views(owners))
     return "\n".join(lines).rstrip() + "\n"

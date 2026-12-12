@@ -141,6 +141,13 @@ def scan_strain_partition(
             "Standalone strain scans require a candidate-built Interface with "
             "its exact crystallographic correspondence."
         )
+    if interface.stage != "built" or any(
+        row.get("operation") == "interface.relax" for row in interface.history
+    ):
+        raise ValueError(
+            "Strain-partition scans reconstruct candidate geometry and do not "
+            "accept relaxed or terminal interfaces."
+        )
     if settings is not None and controls:
         raise TypeError("Use either settings= or strain-partition controls, not both.")
     if settings is None:

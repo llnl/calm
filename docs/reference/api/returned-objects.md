@@ -416,6 +416,28 @@ Store standalone registry-search samples, objective evidence, effective seed, an
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str | Path, *, overwrite: bool = False) -> Path`
 
+## Standalone interface relaxation
+
+`calm.relax_interface()` returns actual terminal geometry. A nonconverged
+Converged results have status 'completed'. Nonconverged results have status 'nonconverged', retain terminal diagnostics, and set `interface` to None. Execution errors are raised.
+
+### `calm.RelaxationResult` { #relaxationresult }
+
+Store terminal or converged interface geometry with optimizer evidence.
+
+**Key attributes:** `input_interface`, `interface`, `terminal_interface`, `converged`, `settings`, `calculator_evidence`, `n_steps`, `max_force_eV_per_A`, `optimizer_residual_eV_per_A`, `optimizer_reported_converged`, `termination_reason`, `constraints`, `status`, `optimizer_protocol`
+
+## Standalone raw interface energy
+
+`calm.evaluate_energy()` reports one exact-state raw total energy in eV.
+It does not infer convergence or subtract references.
+
+### `calm.EnergyResult` { #energyresult }
+
+Associate a raw total potential energy with one exact interface state.
+
+**Key attributes:** `interface`, `total_energy_eV`, `settings`, `calculator_evidence`, `status`
+
 ## Table views
 
 Collections and workflow results provide named views for rows, terminal

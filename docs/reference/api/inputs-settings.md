@@ -28,6 +28,8 @@ appropriate; the reference only defines accepted inputs and defaults.
 | [`calm.EnergySettings`](#energysettings) | Control raw total-energy evaluation. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
 | [`calm.EnergyConvention`](#energyconvention) | Declare the formula and normalization for a derived interfacial quantity. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
 | [`calm.ReferenceEnergySettings`](#referenceenergysettings) | Supply explicit thermodynamic reference energies with named units. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
+| [`calm.RelaxationResult`](#relaxationresult) | Store terminal or converged interface geometry with optimizer evidence. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
+| [`calm.EnergyResult`](#energyresult) | Associate a raw total potential energy with one exact interface state. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
 | [`calm.DatasetFeature`](#datasetfeature) | Declare one named feature in a learning dataset. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
 | [`calm.DatasetTarget`](#datasettarget) | Declare one named supervised-learning target. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
 | [`calm.DatasetSplitSettings`](#datasetsplitsettings) | Configure group-preserving train, validation, and test assignment. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
@@ -317,6 +319,55 @@ calm.ReferenceEnergySettings(
 **Public operations**
 
 - `to_dict() -> dict[str, Any]`
+
+## Standalone relaxation and raw energy results
+
+**Related workflow:** [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md)
+
+### `calm.RelaxationResult` { #relaxationresult }
+
+Store terminal or converged interface geometry with optimizer evidence.
+
+A relaxation result's `terminal_interface` is the actual returned geometry; `interface` is non-None only when converged. Calculator execution failures raise rather than masquerading as nonconvergence.
+
+```python
+calm.RelaxationResult(
+    input_interface: Any,
+    interface: Any | None,
+    terminal_interface: Any,
+    converged: bool,
+    settings: RelaxSettings,
+    calculator_evidence: dict[str, Any],
+    n_steps: int,
+    max_force_eV_per_A: float,
+    optimizer_residual_eV_per_A: float,
+    optimizer_reported_converged: bool,
+    termination_reason: str,
+    constraints: dict[str, Any],
+    status: str,
+    optimizer_protocol: dict[str, Any],
+) -> None
+```
+
+**Key attributes:** `input_interface`, `interface`, `terminal_interface`, `converged`, `settings`, `calculator_evidence`, `n_steps`, `max_force_eV_per_A`, `optimizer_residual_eV_per_A`, `optimizer_reported_converged`, `termination_reason`, `constraints`, `status`, `optimizer_protocol`
+
+### `calm.EnergyResult` { #energyresult }
+
+Associate a raw total potential energy with one exact interface state.
+
+This result is a raw total energy tied to its exact interface.
+
+```python
+calm.EnergyResult(
+    interface: Any,
+    total_energy_eV: float,
+    settings: EnergySettings,
+    calculator_evidence: dict[str, Any],
+    status: str = 'completed',
+) -> None
+```
+
+**Key attributes:** `interface`, `total_energy_eV`, `settings`, `calculator_evidence`, `status`
 
 ## Dataset declarations
 

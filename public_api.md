@@ -3,7 +3,7 @@
 This file is the maintainer-facing inventory of CALM's stable supported user
 surface.
 
-CALM exposes one Project-centered public API: 41 canonical imports and 68
+CALM exposes one Project-centered public API: 45 canonical imports and 68
 `Project` operations. Supported imports originate from `calm`; implementation
 packages are internal and are not parallel user APIs. Project persistence uses
 schema `v2.0.0` with an exact-current, regeneration-only historical-project
@@ -38,6 +38,10 @@ surfaces.
 | calm.RegistrySettings | class | settings | Control deterministic in-plane registry refinement. |
 | calm.RegistrySearchResult | class | results | Store standalone registry-search samples, objective evidence, effective seed, and selected interface. |
 | calm.search_registry | function | operations | Search the periodic fractional registry of one interface. |
+| calm.RelaxationResult | class | results | Store terminal or converged interface geometry with optimizer evidence. |
+| calm.relax_interface | function | operations | Relax an interface with fixed-cell or supported in-plane cell controls. |
+| calm.EnergyResult | class | results | Associate a raw total potential energy with one exact interface state. |
+| calm.evaluate_energy | function | operations | Evaluate raw total potential energy for one exact interface snapshot. |
 | calm.RelaxSettings | class | settings | Control authoritative structural relaxation and convergence. |
 | calm.EnergySettings | class | settings | Control authoritative raw total-energy evaluation. |
 | calm.EnergyConvention | class | settings | Declare the formula and normalization for a derived interfacial quantity. |

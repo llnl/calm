@@ -282,6 +282,13 @@ def search_registry(
         raise TypeError("interface must be a calm Interface.")
     if interface.candidate is None:
         raise ValueError("Registry search requires a candidate-built Interface.")
+    if interface.stage != "built" or any(
+        row.get("operation") == "interface.relax" for row in interface.history
+    ):
+        raise ValueError(
+            "Registry search reconstructs candidate geometry and does not accept "
+            "relaxed or terminal interfaces."
+        )
     if settings is not None and controls:
         raise TypeError("Use either settings= or registry controls, not both.")
     if settings is None:

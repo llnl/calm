@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 from copy import deepcopy
+from types import MappingProxyType
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from numbers import Integral, Real
@@ -104,6 +105,27 @@ def _finite_matrix_2d(name: str, value: object) -> np.ndarray:
 
 def _determinant_2d(matrix: np.ndarray) -> int:
     return int(matrix[0, 0]) * int(matrix[1, 1]) - int(matrix[0, 1]) * int(matrix[1, 0])
+
+
+def _freeze_history_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType(
+            {
+                key: _freeze_history_value(item)
+                for key, item in deepcopy(dict(value)).items()
+            }
+        )
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_history_value(item) for item in value)
+    return value
+
+
+def _thaw_history_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw_history_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_thaw_history_value(item) for item in value]
+    return deepcopy(value)
 
 
 def _validate_physical_recipe_handedness(
@@ -1861,6 +1883,8 @@ def _interface_identity_envelope(
     side_b_indices: Any,
     strain: Mapping[str, Any],
     deformation_accounting: Mapping[str, Any] | None,
+    relaxation_deformation: Mapping[str, Any] | None = None,
+    relaxation_evidence: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Return the exact Interface v1 scientific identity envelope.
 
@@ -1920,6 +1944,8 @@ def _interface_identity_envelope(
     allowed_info = {
         "calm:slab_deformation_accounting",
         "calm:interface_construction",
+        "calm:interface_relaxation_deformation",
+        "calm:relaxation_calculator_uid",
     }
     unknown_info = set(atoms.info) - allowed_info
     if unknown_info:
@@ -1969,6 +1995,31 @@ def _interface_identity_envelope(
         normalized_info[info_key] = json_tree(
             info_value, path=f"Atoms.info[{info_key!r}]"
         )
+    if "calm:interface_relaxation_deformation" in normalized_info:
+        from calm.slab.oriented.cell_contract import (
+            INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY,
+            INTERFACE_RELAXATION_DEFORMATION_INFO_KEY,
+            canonical_interface_deformation_info,
+        )
+
+        canonical_relaxation_info = canonical_interface_deformation_info(
+            {
+                INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY: normalized_info.get(
+                    INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY
+                ),
+                INTERFACE_RELAXATION_DEFORMATION_INFO_KEY: normalized_info[
+                    INTERFACE_RELAXATION_DEFORMATION_INFO_KEY
+                ],
+            },
+            current_cell=atoms.cell.array,
+            require_source=True,
+        )
+        normalized_info["calm:interface_relaxation_deformation"] = (
+            canonical_relaxation_info[INTERFACE_RELAXATION_DEFORMATION_INFO_KEY]
+        )
+    relaxation_snapshot = normalized_info.get("calm:interface_relaxation_deformation")
+    if relaxation_snapshot is not None:
+        normalized_info["calm:interface_relaxation_deformation"] = relaxation_snapshot
     def require_typed_array(
         value: Any, *, name: str, shape: tuple[int, ...], kind: str, itemsize: int
     ) -> None:
@@ -2288,8 +2339,8 @@ def _interface_identity_envelope(
         "candidate_id": candidate_id,
         "surface_a_id": surface_a_id,
         "surface_b_id": surface_b_id,
-        "stage": "built",
-        "operation": "candidate.build",
+        "stage": "relaxed" if relaxation_deformation is not None else "built",
+        "operation": "interface.relax" if relaxation_deformation is not None else "candidate.build",
         "settings": settings_payload,
         "correspondence": {
             "supercell_a": exact_map("supercell_a", supercell_a),
@@ -2318,6 +2369,16 @@ def _interface_identity_envelope(
                 },
             }
         ),
+        **(
+            {"relaxation_deformation": dict(relaxation_deformation)}
+            if relaxation_deformation is not None
+            else {}
+        ),
+        **(
+            {"relaxation_evidence": dict(relaxation_evidence)}
+            if relaxation_evidence is not None
+            else {}
+        ),
     }
     return {
         "schema": "calm.scientific_snapshot",
@@ -2335,7 +2396,7 @@ class Interface:
         "_strain_state", "_scientific_id", "_formula", "_area_A2", "_cell_columns",
         "_lower_indices", "_upper_indices", "_slab_a", "_slab_b", "_legacy_atoms",
         "_legacy_strain", "_legacy_build_config", "_prototype", "_legacy_prototype_uid",
-        "_legacy_strained_uid", "_sealed",
+        "_legacy_strained_uid", "_stage", "_history", "_sealed",
     )
 
     def __init__(self, *_: Any, **__: Any) -> None:
@@ -2361,6 +2422,8 @@ class Interface:
         prototype: Any = None,
         prototype_uid: str | None = None,
         strained_uid: str | None = None,
+        stage: str = "built",
+        history: tuple[Mapping[str, Any], ...] = (),
     ) -> "Interface":
         from ase import Atoms as ASEAtoms
         from calm.structure.validation import validate_atoms
@@ -2421,8 +2484,21 @@ class Interface:
         object.__setattr__(result, "_side_b_indices", b_index)
         object.__setattr__(result, "_lower_indices", a_index)
         object.__setattr__(result, "_upper_indices", b_index)
-        object.__setattr__(result, "_slab_a", slab_a)
-        object.__setattr__(result, "_slab_b", slab_b)
+        def detached_slab(slab: Any) -> Any:
+            if slab is None:
+                return None
+            source_atoms = getattr(slab, "atoms", None)
+            if source_atoms is None:
+                return deepcopy(slab)
+            owned_slab = deepcopy(slab)
+            owned_atoms = source_atoms.copy()
+            owned_atoms.info = deepcopy(source_atoms.info)
+            owned_atoms.calc = None
+            owned_slab.atoms = owned_atoms
+            return owned_slab
+
+        object.__setattr__(result, "_slab_a", detached_slab(slab_a))
+        object.__setattr__(result, "_slab_b", detached_slab(slab_b))
         legacy_owned = owned.copy()
         legacy_owned.info = deepcopy(owned.info)
         object.__setattr__(result, "_legacy_atoms", legacy_owned)
@@ -2431,6 +2507,12 @@ class Interface:
         object.__setattr__(result, "_prototype", deepcopy(prototype))
         object.__setattr__(result, "_legacy_prototype_uid", prototype_uid)
         object.__setattr__(result, "_legacy_strained_uid", strained_uid)
+        object.__setattr__(result, "_stage", str(stage))
+        object.__setattr__(
+            result,
+            "_history",
+            tuple(_thaw_history_value(row) for row in history),
+        )
         frozen_strain = {}
         for name, value in strain_state.items():
             if isinstance(value, np.ndarray):
@@ -2531,20 +2613,27 @@ class Interface:
             return self._legacy_strain
         return {key: (value.copy() if isinstance(value, np.ndarray) else value) for key, value in self._strain_state.items()}
     @property
-    def stage(self) -> str: return "built"
+    def stage(self) -> str: return self._stage
     @property
     def history(self) -> tuple[dict[str, Any], ...]:
         if self._candidate is None:
             return ()
-        return ({"operation": "candidate.build", "candidate_id": self.candidate.scientific_id, "settings": self.settings.to_dict()},)
+        history = self._history or (
+            {
+                "operation": "candidate.build",
+                "candidate_id": self.candidate.scientific_id,
+                "settings": _thaw_history_value(self.settings.to_dict()),
+            },
+        )
+        return tuple(_freeze_history_value(row) for row in history)
     @property
     def scientific_id(self) -> str: return self._scientific_id
     @property
     def uid(self) -> str: return self._scientific_id
     @property
-    def slab_a(self): return self._slab_a
+    def slab_a(self): return deepcopy(self._slab_a)
     @property
-    def slab_b(self): return self._slab_b
+    def slab_b(self): return deepcopy(self._slab_b)
     @property
     def prototype(self): return self._prototype if self._candidate is None else self.candidate.group_prototype
     @property
@@ -2610,6 +2699,8 @@ class Interface:
             area = 0.0
             cell = np.zeros((3, 3), dtype=float)
         object.__setattr__(result, "_area_A2", area)
+        object.__setattr__(result, "_stage", "built")
+        object.__setattr__(result, "_history", ())
         cell.setflags(write=False)
         object.__setattr__(result, "_cell_columns", cell)
         object.__setattr__(result, "_sealed", True)
@@ -2617,7 +2708,8 @@ class Interface:
 
     def __repr__(self) -> str:
         lineage = self.candidate.scientific_id if self._candidate is not None else self._prototype.prototype_uid
-        return f"Interface(stage='built', formula={self.formula!r}, atoms={self.n_atoms}, area_A2={self.area_A2:.6g}, alpha={self.alpha:g}, candidate_id={lineage!r})"
+        stage = getattr(self, "_stage", "built")
+        return f"Interface(stage={stage!r}, formula={self.formula!r}, atoms={self.n_atoms}, area_A2={self.area_A2:.6g}, alpha={self.alpha:g}, candidate_id={lineage!r})"
 
     __str__ = __repr__
 

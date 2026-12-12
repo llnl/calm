@@ -269,6 +269,66 @@
       "members": []
     },
     {
+      "name": "RelaxationResult",
+      "import_path": "calm.RelaxationResult",
+      "kind": "class",
+      "implementation": "calm.interface.refinement.relaxation.RelaxationResult",
+      "group": "results",
+      "purpose": "Store terminal or converged interface geometry with optimizer evidence.",
+      "members": [
+        "input_interface",
+        "interface",
+        "terminal_interface",
+        "converged",
+        "settings",
+        "calculator_evidence",
+        "n_steps",
+        "max_force_eV_per_A",
+        "optimizer_residual_eV_per_A",
+        "optimizer_reported_converged",
+        "termination_reason",
+        "constraints",
+        "status",
+        "optimizer_protocol",
+        "stage",
+        "history",
+        "scientific_id"
+      ]
+    },
+    {
+      "name": "relax_interface",
+      "import_path": "calm.relax_interface",
+      "kind": "function",
+      "implementation": "calm.interface.refinement.relaxation.relax_interface",
+      "group": "operations",
+      "purpose": "Relax an interface with fixed-cell or supported in-plane cell controls.",
+      "members": []
+    },
+    {
+      "name": "EnergyResult",
+      "import_path": "calm.EnergyResult",
+      "kind": "class",
+      "implementation": "calm.interface.refinement.relaxation.EnergyResult",
+      "group": "results",
+      "purpose": "Associate a raw total potential energy with one exact interface state.",
+      "members": [
+        "interface",
+        "total_energy_eV",
+        "settings",
+        "calculator_evidence",
+        "status"
+      ]
+    },
+    {
+      "name": "evaluate_energy",
+      "import_path": "calm.evaluate_energy",
+      "kind": "function",
+      "implementation": "calm.interface.refinement.relaxation.evaluate_energy",
+      "group": "operations",
+      "purpose": "Evaluate raw total potential energy for one exact interface snapshot.",
+      "members": []
+    },
+    {
       "name": "RelaxSettings",
       "import_path": "calm.RelaxSettings",
       "kind": "class",

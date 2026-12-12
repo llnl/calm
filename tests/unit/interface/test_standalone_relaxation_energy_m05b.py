@@ -1,0 +1,382 @@
+"""Standalone interface relaxation/raw-energy evidence (M05B)."""
+
+from __future__ import annotations
+
+import warnings
+
+import numpy as np
+import pytest
+from ase.calculators.calculator import Calculator, all_changes
+from ase.calculators.emt import EMT
+from ase.filters import FrechetCellFilter
+from ase.optimize import BFGS
+
+from calm.bulk.material import Material
+from calm.bulk.optimization import optimize_bulk
+from calm.interface.search import search_interfaces
+from calm.public.inputs.settings import BuildSettings, SearchSettings
+from calm.slab.surface import generate_surfaces
+from calm.structure.tutorials import tutorial_structure
+
+
+class _EmtEvidence(Calculator):
+    implemented_properties = ["energy", "forces", "stress"]
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._emt = EMT()
+        self.calm_spec = {
+            "schema_version": 1,
+            "family": "ase",
+            "model": "EMT",
+            "version": None,
+            "source": None,
+            "device": None,
+            "dtype": None,
+            "options": {},
+        }
+
+    def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        working = self.atoms.copy()
+        working.calc = self._emt
+        self.results["energy"] = float(working.get_potential_energy())
+        self.results["forces"] = np.asarray(working.get_forces(), dtype=float)
+        self.results["stress"] = np.asarray(working.get_stress(), dtype=float)
+
+
+@pytest.fixture(scope="module")
+def candidate():
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="Set OLD_ERROR_HANDLING to false and catch the errors directly\\.",
+            category=DeprecationWarning,
+        )
+        materials = []
+        for name in ("cu", "ni"):
+            optimized = optimize_bulk(
+                Material.from_ase(tutorial_structure(name)),
+                calculator=_EmtEvidence(),
+                relax_cell=False,
+                steps=100,
+            )
+            assert optimized.converged and optimized.material is not None
+            materials.append(optimized.material)
+        surfaces = [
+            generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+            for material in materials
+        ]
+        result = search_interfaces(
+            *surfaces,
+            settings=SearchSettings(
+                max_principal_strain=0.05,
+                max_atoms=100,
+                max_supercell_index=2,
+                max_candidates=1,
+                surface_symmetry_mode="identity_only",
+            ),
+        )
+    assert result.best is not None
+    return result.best
+
+
+def _interface(candidate):
+    return candidate.build(
+        settings=BuildSettings(
+            alpha=0.4, gap=2.4, vacuum=9.0, translation=(0.2, 0.35)
+        )
+    )
+
+
+@pytest.mark.parametrize("relax_cell", [False, True])
+def test_relaxation_matches_independent_ase_and_preserves_lineage(candidate, relax_cell):
+    from calm.interface.refinement.relaxation import relax_interface
+
+    interface = _interface(candidate)
+    original = interface.to_ase()
+    original_id = interface.scientific_id
+    original_numbers = original.numbers.copy()
+    original_a = interface.side_a_indices
+    original_b = interface.side_b_indices
+
+    reference = original.copy()
+    reference.calc = EMT()
+    cell_factor = float(len(reference))
+    target = (
+        FrechetCellFilter(
+            reference,
+            mask=[True, True, False, False, False, True],
+            exp_cell_factor=cell_factor,
+        )
+        if relax_cell
+        else reference
+    )
+    optimizer = BFGS(target, logfile=None)
+    expected_reported = bool(optimizer.run(fmax=0.02, steps=35))
+    expected_energy = float(reference.get_potential_energy())
+    expected_forces = float(np.linalg.norm(reference.get_forces(), axis=1).max())
+    expected_residual = float(
+        np.linalg.norm(
+            target.get_forces() if relax_cell else reference.get_forces(), axis=1
+        ).max()
+    )
+    expected_cell = reference.cell.array.copy()
+    expected_positions = reference.positions.copy()
+
+    result = relax_interface(
+        interface,
+        calculator=_EmtEvidence(),
+        fmax=0.02,
+        steps=35,
+        relax_cell=relax_cell,
+    )
+
+    assert result.status == ("completed" if result.converged else "nonconverged")
+    assert result.optimizer_reported_converged is expected_reported
+    assert result.terminal_interface.candidate is interface.candidate
+    assert result.terminal_interface.candidate.scientific_id == interface.candidate.scientific_id
+    assert result.terminal_interface.scientific_id != interface.scientific_id
+    assert result.terminal_interface.stage == "relaxed"
+    assert result.terminal_interface.history[-1]["operation"] == "interface.relax"
+    assert result.terminal_interface.to_ase().info["calm:interface_relaxation_deformation"]
+    terminal = result.terminal_interface.to_ase()
+    np.testing.assert_array_equal(terminal.numbers, original_numbers)
+    np.testing.assert_array_equal(result.terminal_interface.side_a_indices, original_a)
+    np.testing.assert_array_equal(result.terminal_interface.side_b_indices, original_b)
+    assert result.terminal_interface.settings.gap == interface.gap
+    assert result.terminal_interface.settings.vacuum == interface.vacuum
+    assert result.terminal_interface.settings.translation == interface.translation
+    terminal.calc = EMT()
+    assert float(terminal.get_potential_energy()) == pytest.approx(expected_energy, abs=2e-12)
+    np.testing.assert_allclose(terminal.positions, expected_positions, atol=2e-10, rtol=0)
+    np.testing.assert_allclose(terminal.cell.array, expected_cell, atol=2e-10, rtol=0)
+    assert result.max_force_eV_per_A == pytest.approx(expected_forces, abs=2e-12)
+    assert result.optimizer_residual_eV_per_A == pytest.approx(
+        expected_residual, abs=2e-12
+    )
+    assert result.constraints["effective_fmax_eV_per_A"] == 0.02
+    assert result.constraints["effective_steps"] == 35
+    assert result.optimizer_protocol["optimizer"] == "ASE.BFGS"
+    assert result.optimizer_protocol["cell_filter"] == (
+        "ASE.FrechetCellFilter" if relax_cell else None
+    )
+    if relax_cell:
+        assert result.constraints["mask_voigt_xx_yy_zz_yz_xz_xy"] == (
+            True, True, False, False, False, True
+        )
+        np.testing.assert_allclose(terminal.cell.array[2], original.cell.array[2], atol=1e-10, rtol=0)
+        np.testing.assert_allclose(terminal.cell.array[:2, 2], original.cell.array[:2, 2], atol=1e-10, rtol=0)
+    else:
+        assert result.constraints["cell_fixed"] is True
+        np.testing.assert_array_equal(terminal.cell.array, original.cell.array)
+    np.testing.assert_array_equal(interface.to_ase().positions, original.positions)
+    np.testing.assert_array_equal(interface.to_ase().cell.array, original.cell.array)
+    assert interface.scientific_id == original_id
+    assert result.calculator_evidence["status"] == "identified"
+    with pytest.raises(TypeError):
+        result.constraints["geometry_transition"]["final_volume_A3"] = -1.0
+    assert (result.interface is result.terminal_interface) if result.converged else result.interface is None
+
+
+def test_raw_energy_matches_ase_on_unchanged_exact_interface(candidate):
+    from calm.interface.refinement.relaxation import evaluate_energy
+
+    interface = _interface(candidate)
+    atoms = interface.to_ase()
+    atoms.calc = EMT()
+    expected = float(atoms.get_potential_energy())
+    result = evaluate_energy(interface, calculator=EMT())
+    assert result.total_energy_eV == pytest.approx(expected, abs=2e-12)
+    assert result.interface is interface
+    assert result.settings.to_dict() == {"mode": "single_point"}
+    assert result.calculator_evidence["status"] == "identified"
+    assert not hasattr(result, "gamma_eV_per_A2")
+    with pytest.raises(TypeError):
+        result.calculator_evidence["calculator_uid"] = "tampered"
+    with pytest.raises(TypeError):
+        result.calculator_evidence["spec"]["model"] = "tampered"
+
+
+def test_borrowed_calculator_remains_caller_owned(candidate):
+    from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
+
+    class Borrowed(_EmtEvidence):
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    interface = _interface(candidate)
+    calculator = Borrowed()
+    relax_interface(interface, calculator=calculator, fmax=100.0, steps=2)
+    evaluate_energy(interface, calculator=calculator)
+    assert calculator.closed is False
+    assert interface.to_ase().calc is None
+
+
+def test_owned_potential_calculator_is_released(candidate, monkeypatch):
+    from calm.calculators.runtime import ResolvedCalculator
+    from calm.interface.refinement.relaxation import evaluate_energy
+    from calm.public.inputs.potentials import Potential
+
+    released = []
+    evidence = _interface(candidate).surface_a.material.optimization["calculator"]
+    runtime = _EmtEvidence()
+    monkeypatch.setattr(
+        "calm.calculators.runtime.create_calculator_from_potential",
+        lambda potential: ResolvedCalculator(
+            calculator=runtime,
+            ownership="owned",
+            evidence=evidence,
+            _release=lambda: released.append(True),
+        ),
+    )
+    result = evaluate_energy(
+        _interface(candidate), potential=Potential("test", "emulated")
+    )
+    assert result.status == "completed"
+    assert released == [True]
+
+
+def test_deliberate_nonconvergence_returns_terminal_only(candidate):
+    from calm.interface.refinement.relaxation import relax_interface
+
+    interface = _interface(candidate)
+    result = relax_interface(
+        interface,
+        calculator=_EmtEvidence(),
+        fmax=1e-12,
+        steps=1,
+        relax_cell=False,
+    )
+    assert result.status == "nonconverged"
+    assert result.converged is False
+    assert result.interface is None
+    assert result.terminal_interface is not None
+    assert result.n_steps == 1
+    assert result.optimizer_residual_eV_per_A > result.settings.fmax
+    assert result.termination_reason == "maximum_steps_reached"
+    assert result.terminal_interface.history[-1]["termination_reason"] == (
+        "maximum_steps_reached"
+    )
+
+
+def test_standalone_relaxation_and_energy_have_no_project_dependency(candidate):
+    from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
+
+    interface = _interface(candidate)
+    assert relax_interface(
+        interface, calculator=_EmtEvidence(), steps=2, fmax=100.0
+    ).status == "completed"
+    assert evaluate_energy(interface, calculator=EMT()).status == "completed"
+    assert not hasattr(interface, "project")
+
+
+def test_relaxed_interface_cannot_be_reconstructed_by_refinement(candidate):
+    from calm.interface.refinement.relaxation import relax_interface
+    from calm.interface.refinement.scan import scan_strain_partition
+    from calm.interface.refinement.registry_search import search_registry
+
+    relaxed = relax_interface(
+        _interface(candidate),
+        calculator=_EmtEvidence(),
+        fmax=100.0,
+        steps=2,
+    ).terminal_interface
+    assert relaxed.stage == "relaxed"
+    with pytest.raises(ValueError, match="do not accept relaxed"):
+        scan_strain_partition(
+            relaxed,
+            calculator=_EmtEvidence(),
+            target_metric="potential_energy_density_eV_per_A2",
+            alphas=(0.5,),
+        )
+    with pytest.raises(ValueError, match="does not accept relaxed"):
+        search_registry(relaxed, calculator=_EmtEvidence(), steps=1, seed=1)
+
+
+def test_second_relaxation_composes_cell_deformation_and_protects_history(candidate):
+    from calm.interface.refinement.relaxation import relax_interface
+
+    source = _interface(candidate)
+    first = relax_interface(
+        source,
+        calculator=_EmtEvidence(),
+        fmax=0.02,
+        steps=8,
+        relax_cell=True,
+    ).terminal_interface
+    first_info = first.to_ase().info["calm:interface_relaxation_deformation"]
+    second = relax_interface(
+        first,
+        calculator=_EmtEvidence(),
+        fmax=0.02,
+        steps=8,
+        relax_cell=True,
+    ).terminal_interface
+    second_info = second.to_ase().info["calm:interface_relaxation_deformation"]
+    assert second.history[-1]["input_interface_id"] == first.scientific_id
+    assert second.history[-1]["converged"] is second.to_ase().info[
+        "calm:relaxation_calculator_uid"
+    ]["converged"]
+    with pytest.raises(TypeError):
+        second.history[-1]["settings"]["steps"] = 1
+    assert second.history[-1]["settings"] == {
+        "fmax": 0.02,
+        "steps": 8,
+        "relax_cell": True,
+    }
+    assert second_info["composition_count"] == first_info["composition_count"] + 1
+    assert second.scientific_id != first.scientific_id
+    np.testing.assert_allclose(
+        second.to_ase().cell.array[2], first.to_ase().cell.array[2], atol=1e-10, rtol=0
+    )
+    history = second.history
+    with pytest.raises(TypeError):
+        history[-1]["input_interface_id"] = "tampered"
+    assert second.history[-1]["input_interface_id"] == first.scientific_id
+
+
+def test_relaxation_controls_change_identity_without_geometry_change(candidate):
+    from calm.interface.refinement.relaxation import relax_interface
+
+    source = _interface(candidate)
+    loose = relax_interface(
+        source,
+        calculator=_EmtEvidence(),
+        fmax=100.0,
+        steps=1,
+        relax_cell=False,
+    ).terminal_interface
+    stricter = relax_interface(
+        source,
+        calculator=_EmtEvidence(),
+        fmax=100.0,
+        steps=2,
+        relax_cell=False,
+    ).terminal_interface
+    np.testing.assert_array_equal(loose.to_ase().positions, stricter.to_ase().positions)
+    assert loose.scientific_id != stricter.scientific_id
+    assert loose.history[-1]["settings"]["steps"] == 1
+    assert stricter.history[-1]["settings"]["steps"] == 2
+
+
+def test_legacy_interface_string_representation_is_preserved():
+    from calm.interface.model import Interface
+
+    atoms = tutorial_structure("cu")
+    legacy = Interface._from_legacy_build(
+        prototype=type("Prototype", (), {"slab_a": None, "slab_b": None, "prototype_uid": "legacy"})(),
+        prototype_uid="legacy",
+        strained_uid="legacy",
+        strain_state=type("Strain", (), {"alpha": 0.5})(),
+        build_config=type(
+            "Build", (),
+            {"z_padding": 1.0, "vacuum_padding": 5.0, "translation_frac": (0.0, 0.0)},
+        )(),
+        atoms=atoms,
+        lower_indices=np.arange(len(atoms) // 2),
+        upper_indices=np.arange(len(atoms) // 2, len(atoms)),
+    )
+    assert "Interface(stage='built'" in repr(legacy)
