@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
@@ -51,6 +52,7 @@ class Material:
         "_scientific_id",
         "_formula",
         "_optimization",
+        "_state",
         "_sealed",
     )
 
@@ -152,7 +154,27 @@ class Material:
         formula, _ = Formula(source.get_chemical_formula(mode="metal")).reduce()
         result._formula = str(formula)
         result._optimization = None
+        result._state = "unoptimized"
         result._sealed = True
+        return result
+
+    @classmethod
+    def _from_ase(
+        cls,
+        atoms: Atoms,
+        *,
+        parent: "Material",
+        optimization: Mapping[str, Any],
+    ) -> "Material":
+        """Create an optimized geometry retaining its originating evidence."""
+        result = cls.from_ase(atoms)
+        optimized_atoms = atoms.copy()
+        optimized_atoms.calc = None
+        object.__setattr__(result, "_source_atoms", optimized_atoms)
+        evidence = deepcopy(dict(optimization))
+        evidence["input_material_scientific_id"] = parent.scientific_id
+        object.__setattr__(result, "_optimization", evidence)
+        object.__setattr__(result, "_state", "optimized_bulk")
         return result
 
     @property
@@ -180,10 +202,15 @@ class Material:
         return self._scientific_id
 
     @property
-    def optimization(self) -> None:
-        """Optimization evidence; ``None`` for an unoptimized input snapshot."""
+    def optimization(self) -> dict[str, Any] | None:
+        """Detached calculator/optimizer evidence, if this is an optimized state."""
 
-        return self._optimization
+        return None if self._optimization is None else deepcopy(self._optimization)
+
+    @property
+    def state(self) -> str:
+        """Bulk geometry state; does not independently prove convergence."""
+        return self._state
 
     @property
     def standardization(self) -> dict[str, Any]:

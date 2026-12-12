@@ -32,8 +32,11 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "Project": ("calm.public.project", "Project"),
     "open_project": ("calm.public.project", "open_project"),
     # User-authored workflow inputs.
-    "Material": ("calm.public.inputs.materials", "Material"),
+    "Material": ("calm.bulk.material", "Material"),
     "Potential": ("calm.public.inputs.potentials", "Potential"),
+    "BulkOptimizationSettings": ("calm.bulk.optimization", "BulkOptimizationSettings"),
+    "BulkOptimizationResult": ("calm.bulk.optimization", "BulkOptimizationResult"),
+    "optimize_bulk": ("calm.bulk.optimization", "optimize_bulk"),
     "SearchSettings": ("calm.public.inputs.settings", "SearchSettings"),
     "StrainPartitionSettings": (
         "calm.public.inputs.settings",
