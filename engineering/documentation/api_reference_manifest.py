@@ -59,7 +59,10 @@ PROJECT_GROUP_GUIDES = {
 }
 
 INPUT_GROUPS = (
-    ("Structure and calculator inputs", ("Material", "Potential")),
+    (
+        "Structure, calculator, and bulk optimization inputs",
+        ("Material", "Potential", "BulkOptimizationSettings"),
+    ),
     (
         "Matching, construction, and refinement settings",
         ("SearchSettings", "StrainPartitionSettings", "BuildSettings", "RegistrySettings"),
@@ -76,7 +79,7 @@ INPUT_GROUPS = (
 )
 
 INPUT_GROUP_GUIDES = {
-    "Structure and calculator inputs": (
+    "Structure, calculator, and bulk optimization inputs": (
         ("Materials", "../../use/materials.md"),
         ("Calculator support", "../calculator-support.md"),
     ),
@@ -204,7 +207,10 @@ EXPORT_PURPOSES = {
     "__version__": "Installed CALM version string.",
     "Project": "Project object returned by `calm.open_project()`.",
     "open_project": "Open an existing CALM project or create a new one.",
-    "Material": "Bulk-material input supplied by the user or returned by a project.",
+    "Material": "Immutable validated snapshot of one periodic bulk-material state.",
+    "BulkOptimizationSettings": "Control calculator-backed bulk relaxation and cell optimization.",
+    "BulkOptimizationResult": "Report bulk optimization outcome, terminal geometry, and stopping evidence.",
+    "optimize_bulk": "Optimize a periodic bulk with an ASE calculator or Potential.",
     "Potential": "Calculator or machine-learned interatomic-potential input.",
     "SearchSettings": "Control coherent-interface search bounds and candidate admission.",
     "StrainPartitionSettings": "Control strain-partition sampling and objective selection.",
@@ -385,10 +391,27 @@ WORKFLOW_OBJECT_MEMBERS = {
 }
 
 INPUT_MEMBER_OVERRIDES = {
-    "Material": ("from_file", "from_ase", "summary", "to_ase", "to_file", "characterize"),
+    "Material": (
+        "from_ase",
+        "formula",
+        "scientific_id",
+        "optimization",
+        "state",
+        "standardization",
+        "to_ase",
+        "conventional_atoms",
+        "primitive_atoms",
+        "single_point",
+    ),
     "Potential": (
         "grace", "mace", "from_ase", "available", "info", "calculator", "check",
         "validate", "supports", "unsupported_elements", "fingerprint",
+    ),
+    "BulkOptimizationResult": (
+        "input_material", "material", "terminal_atoms", "converged", "settings",
+        "calculator", "final_energy_eV", "n_steps", "max_atomic_force_eV_per_A",
+        "max_optimizer_residual", "termination_reason", "geometry_transition",
+        "terminal_stress_eV_per_A3", "optimizer_reported_converged", "status",
     ),
 }
 
@@ -953,13 +976,13 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
     lines = [
         "# Inputs and settings",
         "",
-        "These top-level objects describe structures, calculators, search bounds,",
+        "These top-level objects describe structures, calculators, bulk relaxation, search bounds,",
         "construction choices, relaxation, energies, datasets, and campaigns.",
         "Every import shown here comes from `calm`.",
         "{: .calm-lede }",
         "",
         "```python",
-        "from calm import Material, SearchSettings",
+        "from calm import Material, BulkOptimizationSettings, SearchSettings",
         "```",
         "",
         "The exact constructor signatures below come from the installed CALM source.",
@@ -993,6 +1016,9 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
             if name in {"Material", "Potential"}:
                 lines.append("Use the supported constructors and factories below.")
                 lines.append("")
+                lines.extend(_render_member_list(obj, _documented_members(row)))
+            elif name == "BulkOptimizationSettings":
+                lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
             else:
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
@@ -1074,6 +1100,9 @@ def _render_table_views(owners: list[dict[str, Any]]) -> list[str]:
 
 def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]]) -> str:
     rows_by_name = {row["name"]: row for row in payload["workflow_objects"]}
+    bulk_result = next(
+        row for row in payload["exports"] if row["name"] == "BulkOptimizationResult"
+    )
     lines = [
         "# Returned objects and collections",
         "",
@@ -1119,6 +1148,23 @@ def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]
                 )
             )
             lines.extend(_render_member_list(cls, _documented_members(row)))
+
+    bulk_result_class = _load_symbol(bulk_result["implementation"])
+    lines.extend(
+        (
+            "## Standalone bulk optimization",
+            "",
+            "`calm.optimize_bulk()` returns this result without requiring a project.",
+            "",
+            f"### `calm.{bulk_result['name']}` {{ #{bulk_result['name'].lower()} }}",
+            "",
+            _purpose(bulk_result),
+            "",
+        )
+    )
+    lines.extend(
+        _render_member_list(bulk_result_class, _documented_members(bulk_result))
+    )
 
     lines.extend(_render_table_views(owners))
     return "\n".join(lines).rstrip() + "\n"

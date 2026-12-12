@@ -3,7 +3,7 @@
 This file is the maintainer-facing inventory of CALM's stable supported user
 surface.
 
-CALM exposes one Project-centered public API: 34 canonical imports and 68
+CALM exposes one Project-centered public API: 37 canonical imports and 68
 `Project` operations. Supported imports originate from `calm`; implementation
 packages are internal and are not parallel user APIs. Project persistence uses
 schema `v2.0.0` with an exact-current, regeneration-only historical-project
@@ -25,8 +25,11 @@ surfaces.
 | calm.__version__ | constant | metadata | Installed CALM version. |
 | calm.Project | class | project | Persistent scientific workflow entry point and query surface. |
 | calm.open_project | function | project | Open or create a current-schema directory-backed CALM project. |
-| calm.Material | class | inputs | User-authored bulk-material input and project-returned material projection. |
+| calm.Material | class | inputs | Immutable validated snapshot of one periodic bulk-material state. |
 | calm.Potential | class | inputs | Typed calculator or machine-learned interatomic-potential input. |
+| calm.BulkOptimizationSettings | class | settings | Control calculator-backed bulk relaxation and cell optimization. |
+| calm.BulkOptimizationResult | class | results | Report bulk optimization outcome, terminal geometry, and stopping evidence. |
+| calm.optimize_bulk | function | operations | Optimize a periodic bulk with an ASE calculator or Potential. |
 | calm.SearchSettings | class | settings | Control deterministic interface-superlattice search and admissibility. |
 | calm.StrainPartitionSettings | class | settings | Control authoritative strain-partition scanning and objective selection. |
 | calm.BuildSettings | class | settings | Control atomistic interface construction from a persisted candidate. |

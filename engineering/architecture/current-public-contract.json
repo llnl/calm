@@ -34,26 +34,20 @@
       "name": "Material",
       "import_path": "calm.Material",
       "kind": "class",
-      "implementation": "calm.public.inputs.materials.Material",
+      "implementation": "calm.bulk.material.Material",
       "group": "inputs",
-      "purpose": "User-authored bulk-material input and project-returned material projection.",
+      "purpose": "Immutable validated snapshot of one periodic bulk-material state.",
       "members": [
-        "name",
-        "label",
-        "atoms",
-        "formula",
-        "state",
-        "metadata",
-        "id_short",
-        "spacegroup",
-        "uid_full",
-        "authority",
-        "from_file",
         "from_ase",
-        "summary",
+        "formula",
+        "scientific_id",
+        "optimization",
+        "state",
+        "standardization",
         "to_ase",
-        "to_file",
-        "characterize"
+        "conventional_atoms",
+        "primitive_atoms",
+        "single_point"
       ]
     },
     {
@@ -83,6 +77,55 @@
         "unsupported_elements",
         "fingerprint"
       ]
+    },
+    {
+      "name": "BulkOptimizationSettings",
+      "import_path": "calm.BulkOptimizationSettings",
+      "kind": "class",
+      "implementation": "calm.bulk.optimization.BulkOptimizationSettings",
+      "group": "settings",
+      "purpose": "Control calculator-backed bulk relaxation and cell optimization.",
+      "members": [
+        "fmax",
+        "steps",
+        "relax_cell",
+        "optimizer",
+        "to_dict"
+      ]
+    },
+    {
+      "name": "BulkOptimizationResult",
+      "import_path": "calm.BulkOptimizationResult",
+      "kind": "class",
+      "implementation": "calm.bulk.optimization.BulkOptimizationResult",
+      "group": "results",
+      "purpose": "Report bulk optimization outcome, terminal geometry, and stopping evidence.",
+      "members": [
+        "input_material",
+        "material",
+        "terminal_atoms",
+        "converged",
+        "settings",
+        "calculator",
+        "final_energy_eV",
+        "n_steps",
+        "max_atomic_force_eV_per_A",
+        "max_optimizer_residual",
+        "termination_reason",
+        "geometry_transition",
+        "terminal_stress_eV_per_A3",
+        "optimizer_reported_converged",
+        "status"
+      ]
+    },
+    {
+      "name": "optimize_bulk",
+      "import_path": "calm.optimize_bulk",
+      "kind": "function",
+      "implementation": "calm.bulk.optimization.optimize_bulk",
+      "group": "operations",
+      "purpose": "Optimize a periodic bulk with an ASE calculator or Potential.",
+      "members": []
     },
     {
       "name": "SearchSettings",
