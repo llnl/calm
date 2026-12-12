@@ -228,6 +228,47 @@
       ]
     },
     {
+      "name": "RegistrySearchResult",
+      "import_path": "calm.RegistrySearchResult",
+      "kind": "class",
+      "implementation": "calm.interface.refinement.registry_search.RegistrySearchResult",
+      "group": "results",
+      "purpose": "Store standalone registry-search samples, objective evidence, effective seed, and selected interface.",
+      "members": [
+        "source_interface",
+        "settings",
+        "requested_seed",
+        "effective_seed",
+        "seed_base_policy",
+        "declaration_id",
+        "operation_id",
+        "calculator",
+        "samples",
+        "best_point",
+        "best_interface",
+        "best_translation",
+        "status",
+        "n_accepted",
+        "trace",
+        "score_trace",
+        "proposal_trace",
+        "to_rows",
+        "write_table",
+        "objective",
+        "objective_units",
+        "protocol"
+      ]
+    },
+    {
+      "name": "search_registry",
+      "import_path": "calm.search_registry",
+      "kind": "function",
+      "implementation": "calm.interface.refinement.registry_search.search_registry",
+      "group": "operations",
+      "purpose": "Search the periodic fractional registry of one interface.",
+      "members": []
+    },
+    {
       "name": "RelaxSettings",
       "import_path": "calm.RelaxSettings",
       "kind": "class",

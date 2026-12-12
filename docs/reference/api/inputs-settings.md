@@ -210,7 +210,7 @@ calm.RegistrySettings(
 | --- | --- |
 | `steps` | Number of Monte Carlo proposal steps attempted on the periodic translation torus. Must be at least one. Default: ``500``. |
 | `translation_step` | Positive proposal scale in fractional lattice coordinates. ``None`` selects the default value ``0.08``. Default: ``None``. |
-| `seed` | Non-negative explicit PCG64 seed. ``None`` derives a stable target-specific seed from the selected run and interface. Default: ``None``. |
+| `seed` | Non-negative explicit PCG64 seed. ``None`` derives a stable target-specific seed from the canonical scientific registry-operation declaration. The requested seed is combined with that declaration by the versioned CALM seed helper. Default: ``None``. |
 
 **Public operations**
 

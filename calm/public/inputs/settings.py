@@ -346,7 +346,9 @@ class RegistrySettings:
             coordinates. ``None`` selects the operational value ``0.08``.
             Default: ``None``.
         seed: Non-negative explicit PCG64 seed. ``None`` derives a stable
-            target-specific seed from the run and interface identities.
+            target-specific seed from the canonical scientific registry-operation
+            declaration. The requested seed is combined with that declaration by
+            the versioned CALM seed helper.
             Default: ``None``.
     """
 

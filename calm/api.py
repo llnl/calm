@@ -52,6 +52,14 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     ),
     "BuildSettings": ("calm.public.inputs.settings", "BuildSettings"),
     "RegistrySettings": ("calm.public.inputs.settings", "RegistrySettings"),
+    "RegistrySearchResult": (
+        "calm.interface.refinement.registry_search",
+        "RegistrySearchResult",
+    ),
+    "search_registry": (
+        "calm.interface.refinement.registry_search",
+        "search_registry",
+    ),
     "RelaxSettings": ("calm.public.inputs.settings", "RelaxSettings"),
     "EnergySettings": ("calm.public.inputs.settings", "EnergySettings"),
     "EnergyConvention": ("calm.public.inputs.settings", "EnergyConvention"),

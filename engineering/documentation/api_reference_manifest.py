@@ -221,8 +221,10 @@ EXPORT_PURPOSES = {
     "Potential": "Calculator or machine-learned interatomic-potential input.",
     "SearchSettings": "Control coherent-interface search bounds and candidate admission.",
     "StrainPartitionSettings": "Control strain-partition sampling and objective selection.",
+    "RegistrySearchResult": "Store standalone registry-search samples, objective evidence, effective seed, and selected interface.",
     "BuildSettings": "Control atomistic interface construction from a selected candidate.",
     "RegistrySettings": "Control in-plane registry refinement.",
+    "search_registry": "Search the periodic fractional registry of one interface.",
     "RelaxSettings": "Control structural relaxation and convergence limits.",
     "EnergySettings": "Control raw total-energy evaluation.",
     "EnergyConvention": "Declare the formula and normalization for a derived interfacial quantity.",
@@ -1114,6 +1116,9 @@ def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]
     bulk_result = next(
         row for row in payload["exports"] if row["name"] == "BulkOptimizationResult"
     )
+    registry_result = next(
+        row for row in payload["exports"] if row["name"] == "RegistrySearchResult"
+    )
     lines = [
         "# Returned objects and collections",
         "",
@@ -1208,6 +1213,31 @@ def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]
             "",
         )
     )
+
+    registry_class = _load_symbol(registry_result["implementation"])
+    lines.extend(
+        (
+            "## Standalone registry search",
+            "",
+            "`calm.search_registry()` performs a finite translation-only search of",
+            "the periodic fractional registry. Its raw objective is unrelaxed total",
+            "potential energy divided by realized area (eV/Å²); it is not an",
+            "interfacial excess energy or a global optimum. The effective seed is",
+            "derived from a canonical scientific operation declaration with",
+            "requested/effective seed excluded, not a",
+            "project label or database record.",
+            "Each typed proposal trace record binds the raw PCG64 draw to the",
+            "canonical translation actually evaluated, its score/failure status,",
+            "and the resulting current and best states. `write_table()` accepts",
+            "a `.csv` path and applies the explicit overwrite rule.",
+            "",
+            f"### `calm.{registry_result['name']}` {{ #{registry_result['name'].lower()} }}",
+            "",
+            _purpose(registry_result),
+            "",
+        )
+    )
+    lines.extend(_render_member_list(registry_class, _documented_members(registry_result)))
 
     lines.extend(_render_table_views(owners))
     return "\n".join(lines).rstrip() + "\n"

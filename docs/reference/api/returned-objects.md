@@ -391,6 +391,31 @@ Store standalone strain-partition samples, objective values, and the selected in
 Each point carries its actual `interface`, `scientific_state`, total
 energy in eV, sampled area in Å², and objective value in eV/Å².
 
+## Standalone registry search
+
+`calm.search_registry()` performs a finite translation-only search of
+the periodic fractional registry. Its raw objective is unrelaxed total
+potential energy divided by realized area (eV/Å²); it is not an
+interfacial excess energy or a global optimum. The effective seed is
+derived from a canonical scientific operation declaration with
+requested/effective seed excluded, not a
+project label or database record.
+Each typed proposal trace record binds the raw PCG64 draw to the
+canonical translation actually evaluated, its score/failure status,
+and the resulting current and best states. `write_table()` accepts
+a `.csv` path and applies the explicit overwrite rule.
+
+### `calm.RegistrySearchResult` { #registrysearchresult }
+
+Store standalone registry-search samples, objective evidence, effective seed, and selected interface.
+
+**Key attributes:** `source_interface`, `settings`, `requested_seed`, `effective_seed`, `seed_base_policy`, `declaration_id`, `operation_id`, `calculator`, `samples`, `best_point`, `best_interface`, `best_translation`, `status`, `n_accepted`, `trace`, `score_trace`, `proposal_trace`, `objective`, `objective_units`, `protocol`
+
+**Public operations**
+
+- `to_rows() -> list[dict[str, Any]]`
+- `write_table(path: str | Path, *, overwrite: bool = False) -> Path`
+
 ## Table views
 
 Collections and workflow results provide named views for rows, terminal
