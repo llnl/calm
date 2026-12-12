@@ -263,6 +263,19 @@ and fixed/variable bulk cell controls are explicit.
 bounded actual ASE EMT and deterministic test-calculator checks. Verify geometry
 still works without optional providers and project imports.
 
+### M04b/M04c follow-up — optimized-cell surface limitation
+
+On perturbed Cu relaxed with ASE EMT and `FrechetCellFilter`, both
+`generate_surfaces(optimized_material, ...)` and a direct
+`enumerate_all_terminations(Bulk(optimized_material.to_ase()), ...)` comparison
+fail with “Unable to establish a finite stacking-translation order” at
+`max_order=96`. The optimized cell is slightly sheared; the direct and standalone
+paths receive identical optimized arrays and fail identically. This is an
+existing crystallographic representation/finite-order limitation, not an
+optimization adapter defect. Investigate the applicability and numerics of the
+stacking-translation order test in a future surface-science assignment; do not
+silently relax its tolerance or order bound in M04.
+
 ### M05A — Strain and registry (W05)
 
 **Source owners:** `calm/interface/refinement/`, existing followup services in

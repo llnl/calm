@@ -65,6 +65,21 @@ the B01 LiF(100)/Li2O(100) workflow using the package's example bulk structures;
 `generate_surfaces()` accepts ASE bulk structures directly. The output is
 written to `first-interface.vasp` in the current directory.
 
+## Standalone bulk optimization
+
+Run a calculator-backed bulk optimization without creating a Project:
+
+```bash
+PYTHONPATH=. SPGLIB_OLD_ERROR_HANDLING=False python examples/standalone_bulk_optimization.py
+```
+
+The script wraps tutorial ASE Cu as `calm.Material`, optimizes it with EMT, and
+reports convergence,
+energy and optimized lattice parameters, creates (100) surfaces from the
+converged `Material`, and writes
+the optimized bulk as `optimized-cu.extxyz` in the current directory. EMT is a
+demonstration calculator, not a general recommendation for physical Cu studies.
+
 ## Low-index redundancy audit
 
 After completing the low-index LiF/Li2O search workflow, audit its persisted
