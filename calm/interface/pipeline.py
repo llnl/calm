@@ -41,7 +41,10 @@ from calm.calculators.exceptions import (  # noqa: E402
     CalculatorError,
     CalculatorExecutionError,
 )
-from calm.calculators.identity import get_calculator_uid  # noqa: E402
+from calm.calculators.runtime import (  # noqa: E402
+    operation_calculator_identity,
+    resolve_calculator,
+)
 
 from calm.keys.uid import (  # noqa: E402
     build_uid,
@@ -93,6 +96,7 @@ from calm.interface.model import (  # noqa: E402
     MatchSourceProvenance2D,
     PairIdentity2D,
     SupercellRecipe2D,
+    _interface_identity_envelope,
 )
 
 from calm.interface.results import EnergyResult, PrototypeSearchResult, StrainState  # noqa: E402
@@ -817,38 +821,27 @@ def construct_candidate_interface(
         vacuum=float(build.vacuum_padding),
         translation=canonical_translation,
     )
-    identity_payload = {
-        "candidate_id": candidate.scientific_id,
-        "surface_a_id": candidate.surface_a.scientific_id,
-        "surface_b_id": candidate.surface_b.scientific_id,
-        "settings": effective_settings.to_dict(),
-        "supercell_a": np.asarray(candidate._map_a, dtype=np.int64),
-        "supercell_b": np.asarray(candidate._map_b, dtype=np.int64),
-        "rotation_a": np.asarray(candidate._rotation_a, dtype=np.float64),
-        "rotation_b": np.asarray(candidate._rotation_b, dtype=np.float64),
-        "numbers": np.asarray(built.atoms.numbers, dtype=np.int64),
-        "positions_ASE_rows_A": np.asarray(built.atoms.positions, dtype=np.float64),
-        "cell_ASE_rows_A": np.asarray(built.atoms.cell.array, dtype=np.float64),
-        "pbc": np.asarray(built.atoms.pbc, dtype=np.bool_),
-        "side_a_indices": np.asarray(built.lower_indices, dtype=np.int64),
-        "side_b_indices": np.asarray(built.upper_indices, dtype=np.int64),
-        "F_tot": np.asarray(strain.F_tot, dtype=np.float64),
-        "F_A": np.asarray(f_a, dtype=np.float64),
-        "F_B": np.asarray(f_b, dtype=np.float64),
-        "deformation_accounting": metadata["deformation_accounting"],
-    }
-    identity_envelope = {
-        "schema": "calm.scientific_snapshot",
-        "version": 1,
-        "kind": "interface",
-        "payload": identity_payload,
-    }
-    interface_uid = "science:interface:v1:" + canonical_identity_digest_v2(
-        identity_envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
-    )
     atoms = built.atoms.copy()
     metadata["settings"] = effective_settings.to_dict()
     atoms.info["calm:interface_construction"] = metadata
+    identity_envelope = _interface_identity_envelope(
+        candidate_id=candidate.scientific_id,
+        surface_a_id=candidate.surface_a.scientific_id,
+        surface_b_id=candidate.surface_b.scientific_id,
+        settings=effective_settings.to_dict(),
+        supercell_a=candidate._map_a,
+        supercell_b=candidate._map_b,
+        rotation_a=_embed_2x2_in_3x3(candidate._rotation_a, dtype="float"),
+        rotation_b=_embed_2x2_in_3x3(candidate._rotation_b, dtype="float"),
+        atoms=atoms,
+        side_a_indices=built.lower_indices,
+        side_b_indices=built.upper_indices,
+        strain=strain_evidence,
+        deformation_accounting=metadata["deformation_accounting"],
+    )
+    interface_uid = "science:interface:v1:" + canonical_identity_digest_v2(
+        identity_envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+    )
     return Interface._from_built(
         candidate=candidate,
         atoms=atoms,
@@ -864,8 +857,11 @@ def construct_candidate_interface(
 
 def compute_interfacial_energy(
     interface: Interface,
-    calc: Any,
+    calc: Any = None,
     config: EnergyConfig | None = None,
+    *,
+    calculator: Any = None,
+    potential: Any = None,
 ) -> EnergyResult:
     """Compute strained-bulk interface excess energy per interface area.
 
@@ -882,6 +878,10 @@ def compute_interfacial_energy(
     ASE calculator) and reduces brittleness from side effects.
     """
 
+    if calc is not None:
+        if calculator is not None or potential is not None:
+            raise TypeError("Use exactly one calculator or potential argument.")
+        calculator = calc
     if config is None:
         config = EnergyConfig()
 
@@ -890,9 +890,15 @@ def compute_interfacial_energy(
             "Interface has no atoms (build_interface must be called first)."
         )
 
+    if (potential is None) == (calculator is None):
+        raise ValueError("Provide exactly one calculator or potential.")
+    calculator_evidence = operation_calculator_identity(
+        calculator=calculator, potential=potential
+    )
+    calc_uid = calculator_evidence["calculator_uid"]
+
     # UIDs
     econf_uid = energy_config_uid(config)
-    calc_uid = get_calculator_uid(calc)
     e_uid = energy_uid(
         build_uid=interface.build_uid,
         calc_uid=calc_uid,
@@ -907,37 +913,62 @@ def compute_interfacial_energy(
 
     geom = prepare_interfacial_energy_geometry(interface, config)
 
-    def _potential_energy_eV(atoms: Any) -> float:
-        """Evaluate potential energy in eV for an ASE Atoms-like object.
+    def evaluate_with(calc: Any) -> tuple[float, float, float]:
+        def _potential_energy_eV(atoms: Any) -> float:
+            """Evaluate potential energy in eV for an ASE Atoms-like object.
 
-        Back-compat: ``calc`` is typically an ASE calculator. For improved
-        unit-testability, we also accept a callable ``calc(atoms) -> float`` as a
-        lightweight energy function, provided it does not look like an ASE calculator
-        (i.e., no ``calculate`` attribute) and exposes an explicit CALM UID or
-        mapping-valued settings for deterministic provenance.
-        """
-        try:
-            if callable(calc) and not hasattr(calc, "calculate"):
-                energy = float(calc(atoms))  # type: ignore[misc]
-            else:
-                atoms.calc = calc  # type: ignore[assignment]
-                energy = float(atoms.get_potential_energy())
-        except CalculatorError:
-            raise
-        except Exception as exc:
-            raise CalculatorExecutionError(
-                "Calculator failed during interfacial-energy evaluation: "
-                f"{type(exc).__name__}: {exc}"
-            ) from exc
-        if not np.isfinite(energy):
-            raise CalculatorExecutionError(
-                "Calculator returned a non-finite interfacial energy."
-            )
-        return energy
+            Back-compat: ``calc`` is typically an ASE calculator. Callable
+            calculators remain supported by the legacy interface runner.
+            """
+            try:
+                if callable(calc) and not hasattr(calc, "calculate"):
+                    energy = float(calc(atoms))  # type: ignore[misc]
+                else:
+                    working_atoms = atoms.copy()
+                    working_atoms.calc = calc  # type: ignore[assignment]
+                    energy = float(working_atoms.get_potential_energy())
+            except CalculatorError:
+                raise
+            except Exception as exc:
+                raise CalculatorExecutionError(
+                    "Calculator failed during interfacial-energy evaluation: "
+                    f"{type(exc).__name__}: {exc}"
+                ) from exc
+            if not np.isfinite(energy):
+                raise CalculatorExecutionError(
+                    "Calculator returned a non-finite interfacial energy."
+                )
+            return energy
 
-    bulk_A_reference_total_energy_eV = _potential_energy_eV(geom.bulk_A_strained)
-    bulk_B_reference_total_energy_eV = _potential_energy_eV(geom.bulk_B_strained)
-    interface_total_energy_eV = _potential_energy_eV(interface.atoms)
+        return (
+            _potential_energy_eV(geom.bulk_A_strained),
+            _potential_energy_eV(geom.bulk_B_strained),
+            _potential_energy_eV(interface.to_ase()),
+        )
+
+    if potential is not None:
+        with resolve_calculator(potential=potential) as scoped:
+            try:
+                (
+                    bulk_A_reference_total_energy_eV,
+                    bulk_B_reference_total_energy_eV,
+                    interface_total_energy_eV,
+                ) = evaluate_with(scoped.calculator)
+            finally:
+                geom.bulk_A_strained.calc = None
+                geom.bulk_B_strained.calc = None
+    else:
+        (
+            bulk_A_reference_total_energy_eV,
+            bulk_B_reference_total_energy_eV,
+            interface_total_energy_eV,
+        ) = evaluate_with(calculator)
+
+    e_uid = energy_uid(
+        build_uid=interface.build_uid,
+        calc_uid=calc_uid,
+        econf_uid=econf_uid,
+    )
 
     vals = compute_interfacial_energy_from_energies(
         E_int_eV=interface_total_energy_eV,

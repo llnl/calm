@@ -212,6 +212,66 @@ class Material:
         atoms.calc = None
         return atoms
 
+    def single_point(
+        self,
+        *,
+        calculator: Any = None,
+        potential: Any = None,
+        properties: tuple[str, ...] = ("energy", "forces"),
+    ) -> dict[str, Any]:
+        """Evaluate explicit properties with one synchronous calculator runtime.
+
+        Direct ASE calculators are borrowed. Potential specifications construct
+        a fresh provider runtime for this call. Evaluation uses a detached ASE
+        copy, never attaches mutable calculators to this immutable Material, and
+        returns available configuration/provenance plus the computed values.
+        Unknown calculator identity is reported as unknown rather than inferred
+        from a class name.
+        """
+        if (calculator is None) == (potential is None):
+            raise ValueError("Provide exactly one of calculator= or potential=.")
+        if potential is not None:
+            from calm.calculators.runtime import resolve_calculator
+
+            with resolve_calculator(potential=potential) as resolved:
+                return self._evaluate_calculator(resolved, properties)
+        from calm.calculators.runtime import resolve_calculator_instance
+
+        resolved = resolve_calculator_instance(calculator=calculator)
+        return self._evaluate_calculator(resolved, properties)
+
+    def _evaluate_calculator(self, resolved: Any, properties: tuple[str, ...]):
+        """Evaluate on detached working atoms under an existing runtime scope."""
+        from calm.calculators.exceptions import CalculatorExecutionError
+
+        if not isinstance(properties, tuple) or not properties:
+            raise TypeError("properties must be a nonempty tuple of ASE property names.")
+        supported = {"energy", "forces", "stress"}
+        if any(not isinstance(name, str) or name not in supported for name in properties):
+            raise ValueError(f"properties must be selected from {sorted(supported)}.")
+        if len(set(properties)) != len(properties):
+            raise ValueError("properties must not contain duplicates.")
+        atoms = self.to_ase()
+        atoms.calc = resolved.calculator
+        results = {}
+        for name in properties:
+            try:
+                results[name] = (
+                    float(atoms.get_potential_energy()) if name == "energy"
+                    else np.asarray(atoms.get_forces(), dtype=np.float64).copy() if name == "forces"
+                    else np.asarray(atoms.get_stress(), dtype=np.float64).copy()
+                )
+            except Exception as exc:
+                raise CalculatorExecutionError(
+                    f"Calculator failed while evaluating Material {name}: {type(exc).__name__}: {exc}"
+                ) from exc
+        return {
+            "material_scientific_id": self.scientific_id,
+            "calculator": deepcopy(resolved.evidence),
+            "properties": results,
+            "units": {name: {"energy": "eV", "forces": "eV/angstrom", "stress": "eV/angstrom^3"}[name] for name in properties},
+        }
+
 
 def _material_identity_payload(
     source: Atoms,

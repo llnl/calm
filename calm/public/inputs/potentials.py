@@ -7,8 +7,8 @@ initialization during API exploration.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Dict
+from dataclasses import dataclass
+from typing import Any, Mapping
 
 
 @dataclass(frozen=True)
@@ -27,10 +27,21 @@ class Potential:
     family: str
     model: str | None = None
     device: str = "cpu"
-    options: Dict[str, Any] = field(default_factory=dict)
-    _calculator: Any | None = field(default=None, repr=False, compare=False)
-    _external_calculator: bool = field(default=False, repr=False, compare=False)
+    options: Mapping[str, Any] | None = None
     quiet: bool = False
+
+    def __post_init__(self) -> None:
+        from calm.calculators.spec import CalculatorSpec
+
+        snapshot = CalculatorSpec(
+            family=self.family,
+            model=self.model or "unspecified",
+            device=self.device,
+            options={} if self.options is None else self.options,
+        )
+        # CalculatorSpec recursively freezes JSON-like mappings/sequences and
+        # validates finite values. Retain its private immutable tree here.
+        object.__setattr__(self, "options", snapshot.options)
 
     @property
     def name(self) -> str:
@@ -62,14 +73,9 @@ class Potential:
     def from_ase(
         cls, calculator: Any, *, name: str = "ase-calculator", quiet: bool = False
     ) -> "Potential":
-        if calculator is None:
-            raise TypeError("Potential.from_ase requires a live calculator.")
-        return cls(
-            "ase",
-            name,
-            _calculator=calculator,
-            _external_calculator=True,
-            quiet=quiet,
+        raise TypeError(
+            "Potential.from_ase is not supported: use calculator= with the live "
+            "ASE instance for one synchronous operation."
         )
 
     @classmethod
@@ -85,15 +91,7 @@ class Potential:
     def to_spec(self) -> dict[str, Any]:
         """Return the exact current CalculatorSpec mapping without importing backends."""
 
-        if self._external_calculator:
-            from calm.calculators.exceptions import CalculatorProvenanceError
-
-            raise CalculatorProvenanceError(
-                "Potential.from_ase(...) wraps a live calculator but does not "
-                "define a reconstructible CalculatorSpec. Use a provider-backed "
-                "Potential for persisted workflows or pass the live calculator "
-                "only to a non-persisted calculation."
-            )
+        from calm.calculators.spec import CalculatorSpec
 
         return {
             "schema_version": 1,
@@ -103,24 +101,24 @@ class Potential:
             "source": None,
             "device": self.device,
             "dtype": None,
-            "options": dict(self.options),
+            "options": (
+                CalculatorSpec(
+                    family=self.family,
+                    model=self.model or "unspecified",
+                    device=self.device,
+                    options=self.options,
+                ).options_dict()
+            ),
         }
 
     def calculator(self):
-        if self._calculator is not None:
-            return self._calculator
-
-        # Construction is lazy but exact: validate the complete public mapping,
-        # construct the requested calculator once, and cache only a successful
-        # result. Quiet mode changes presentation only; it does not select a
-        # fallback provider or retry with different settings.
+        # Each explicit request constructs an independent runtime. The immutable
+        # specification never owns or caches a mutable calculator instance.
         from calm.calculators.runtime import construct_calculator
         from calm.calculators.spec import CalculatorSpec
 
         spec_obj = CalculatorSpec.from_dict(self.to_spec())
-        calc = construct_calculator(spec_obj, quiet=self.quiet)
-        object.__setattr__(self, "_calculator", calc)
-        return calc
+        return construct_calculator(spec_obj, quiet=self.quiet)
 
     def check(
         self, structure: Any | None = None, *, elements: list[str] | None = None
@@ -165,12 +163,6 @@ class Potential:
         return ()
 
     def fingerprint(self) -> str:
-        if self._external_calculator:
-            from calm.calculators.identity import get_calculator_uid
-
-            uid = get_calculator_uid(self._calculator)
-            return uid.removeprefix("calc:")
-
         from calm.calculators.spec import CalculatorSpec
 
         return CalculatorSpec.from_dict(self.to_spec()).fingerprint()

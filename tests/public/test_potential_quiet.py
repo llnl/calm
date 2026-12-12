@@ -6,7 +6,6 @@ import importlib
 import pytest
 
 from calm.calculators.exceptions import CalculatorBuildError
-from calm.calculators.exceptions import CalculatorProvenanceError
 from calm.public.inputs.potentials import Potential
 
 
@@ -14,7 +13,7 @@ def test_potential_creation_does_not_import_calculators():
     # Creating a Potential should not import the heavy calculators package.
     # Ensure calm.calculators is not present after construction.
     sys.modules.pop("calm.calculators", None)
-    p = Potential.grace("GRACE-1L-OMAT", device="cpu", quiet=True)
+    Potential.grace("GRACE-1L-OMAT", device="cpu", quiet=True)
     assert "calm.calculators" not in sys.modules
 
 
@@ -32,6 +31,7 @@ def test_potential_calculator_uses_registry_with_quiet(monkeypatch):
     calc = p.calculator()
     assert calc == "FAKE_CALC"
     assert called.get("made") is True
+    assert not any(hasattr(value, "calculate") for value in vars(p).values())
 
 
 def test_validate_is_the_only_eager_validation_method(monkeypatch):
@@ -94,11 +94,8 @@ def test_external_ase_potential_has_live_identity_but_no_persisted_spec() -> Non
         (),
         {"parameters": {"cutoff": 4.5}},
     )()
-    potential = Potential.from_ase(calculator, name="external")
-
-    assert len(potential.fingerprint()) == 64
-    with pytest.raises(CalculatorProvenanceError, match="reconstructible"):
-        potential.to_spec()
+    with pytest.raises(TypeError, match="calculator="):
+        Potential.from_ase(calculator, name="external")
 
 
 def test_support_queries_preserve_provider_failures(

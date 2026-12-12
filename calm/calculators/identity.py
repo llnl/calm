@@ -19,14 +19,9 @@ def get_calculator_spec(calculator: Any) -> CalculatorSpec:
     since a runtime class name or hash cannot reconstruct an MLIP model.
     """
 
-    declared = getattr(calculator, "calm_spec", None)
-    if isinstance(declared, CalculatorSpec):
-        return declared
-    if isinstance(declared, Mapping):
-        return CalculatorSpec.from_dict(declared)
-    if declared is not None:
-        raise CalculatorFingerprintError("calm_spec must be a CalculatorSpec or mapping.")
-
+    # Built-in ASE configuration is authoritative even if an incidental
+    # ``calm_spec`` annotation is present. This keeps UID and configuration
+    # evidence aligned with the actual runtime parameters.
     models = {
         ("ase.calculators.emt", "EMT"): "EMT",
         ("ase.calculators.lj", "LennardJones"): "LJ",
@@ -37,6 +32,15 @@ def get_calculator_spec(calculator: Any) -> CalculatorSpec:
     parameters = getattr(calculator, "parameters", None)
     if model is not None and isinstance(parameters, Mapping):
         return CalculatorSpec(family="ase", model=model, options=dict(parameters))
+
+    declared = getattr(calculator, "calm_spec", None)
+    if isinstance(declared, CalculatorSpec):
+        return declared
+    if isinstance(declared, Mapping):
+        return CalculatorSpec.from_dict(declared)
+    if declared is not None:
+        raise CalculatorFingerprintError("calm_spec must be a CalculatorSpec or mapping.")
+
     raise CalculatorFingerprintError(
         "Cannot establish a CalculatorSpec for this live calculator before "
         "optimization. Use potential=... or declare calculator.calm_spec "
@@ -62,12 +66,52 @@ def get_calculator_uid(calculator: Any) -> str:
             return calculator
         return calculator_uid({"value": calculator})
 
+    model_names = {
+        ("ase.calculators.emt", "EMT"): "EMT",
+        ("ase.calculators.lj", "LennardJones"): "LJ",
+        ("ase.calculators.morse", "MorsePotential"): "Morse",
+    }
+    model = model_names.get((type(calculator).__module__, type(calculator).__qualname__))
+    parameters = getattr(calculator, "parameters", None)
+    if model is not None and isinstance(parameters, Mapping):
+        try:
+            return calculator_uid(
+                CalculatorSpec(family="ase", model=model, options=dict(parameters)).to_dict()
+            )
+        except Exception as exc:
+            raise CalculatorFingerprintError(
+                "Recognized ASE calculator parameters are not canonically serializable: "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+
+    # A standalone UID identifies the execution instance only; it does not
+    # supersede a reconstructible configuration for recognized/spec-bearing
+    # calculators. Keep the two pieces distinct in evidence.
     for attribute in ("calm_uid", "calculator_uid", "uid"):
         value = getattr(calculator, attribute, None)
         if isinstance(value, str) and value.strip():
-            if value.startswith("calc:"):
-                return value
-            return calculator_uid({"value": value})
+            return value if value.startswith("calc:") else calculator_uid({"value": value})
+
+    declared_spec = getattr(calculator, "calm_spec", None)
+    if declared_spec is not None:
+        spec = (
+            declared_spec
+            if isinstance(declared_spec, CalculatorSpec)
+            else CalculatorSpec.from_dict(declared_spec)
+            if isinstance(declared_spec, Mapping)
+            else None
+        )
+        if spec is None:
+            raise CalculatorFingerprintError(
+                "calm_spec must be a CalculatorSpec or mapping."
+            )
+        try:
+            return calculator_uid(spec.to_dict())
+        except Exception as exc:
+            raise CalculatorFingerprintError(
+                "Calculator calm_spec is not canonically serializable: "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
 
     payload: dict[str, Any] = {
         "type": f"{type(calculator).__module__}.{type(calculator).__qualname__}",
@@ -115,3 +159,63 @@ def get_calculator_uid(calculator: Any) -> str:
             "Live calculator settings are not canonically serializable: "
             f"{type(exc).__name__}: {exc}"
         ) from exc
+
+
+def calculator_identity_evidence(
+    calculator: Any, *, require_reconstructible: bool = False
+) -> dict[str, Any]:
+    """Describe recognized calculator identity without inventing certainty.
+
+    Built-in ASE calculators and live calculators with a valid ``calm_spec``
+    produce reconstructible CalculatorSpec evidence. Other calculators may
+    still execute a raw calculation, but their identity is explicitly unknown.
+    """
+
+    if calculator is None:
+        raise TypeError("A calculator instance is required.")
+    try:
+        spec = get_calculator_spec(calculator)
+    except CalculatorFingerprintError as exc:
+        if require_reconstructible:
+            raise
+        explicit_uid = None
+        for attribute in ("calm_uid", "calculator_uid", "uid"):
+            value = getattr(calculator, attribute, None)
+            if isinstance(value, str) and value.strip():
+                explicit_uid = (
+                    value if value.startswith("calc:") else calculator_uid({"value": value})
+                )
+                break
+        return {
+            "status": "unknown",
+            "calculator_uid": explicit_uid,
+            "spec": None,
+            "family": None,
+            "model": None,
+            "options": None,
+            "limitation": str(exc),
+        }
+    return {
+        "status": "identified",
+        "calculator_uid": calculator_uid(spec.to_dict()),
+        "spec": spec.to_dict(),
+        "family": spec.family,
+        "model": spec.model,
+        "options": spec.options_dict(),
+        "limitation": None,
+    }
+
+
+def resolved_spec_identity_evidence(spec: CalculatorSpec) -> dict[str, Any]:
+    """Create immutable provenance from the exact resolved provider spec."""
+    if not isinstance(spec, CalculatorSpec):
+        raise TypeError("spec must be a CalculatorSpec.")
+    return {
+        "status": "identified",
+        "calculator_uid": calculator_uid(spec.to_dict()),
+        "spec": spec.to_dict(),
+        "family": spec.family,
+        "model": spec.model,
+        "options": spec.options_dict(),
+        "limitation": None,
+    }

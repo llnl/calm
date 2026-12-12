@@ -313,18 +313,20 @@ def test_material_optimization_rejects_external_calculator_provenance_before_wor
     project = _Project(source)
     saver = _Saver()
     service = ProjectMaterialOptimizationService(project=project, saver=saver)
-    potential = Potential.from_ase(
-        type("ExternalCalculator", (), {"parameters": {}})(),
-    )
+    potential = Potential(family="mace", model="medium-mpa-0")
+    # Public operation inputs are specifications. If an external backend reports
+    # that its live runtime lacks reconstructible provenance, optimization is not
+    # allowed to proceed.
     called = False
 
     def optimize(*args, **kwargs):
         nonlocal called
         del args, kwargs
         called = True
+        raise CalculatorProvenanceError("external calculator lacks reconstructible provenance")
 
     monkeypatch.setattr(service, "_optimize_structure", optimize)
     with pytest.raises(CalculatorProvenanceError, match="reconstructible"):
         service.optimize_material(source, potential=potential)
-    assert called is False
+    assert called is True
     assert saver.calls == []

@@ -179,17 +179,20 @@ class ASEProvider(CalculatorProvider):
         if model == "EMT":
             from ase.calculators.emt import EMT
 
-            return EMT(**options)
+            runtime = EMT(**options)
+            return runtime
 
         if model == "LJ":
             from ase.calculators.lj import LennardJones
 
-            return LennardJones(**options)
+            runtime = LennardJones(**options)
+            return runtime
 
         if model == "Morse":
             from ase.calculators.morse import MorsePotential
 
-            return MorsePotential(**options)
+            runtime = MorsePotential(**options)
+            return runtime
 
         raise AssertionError("Validated ASE model was not dispatched.")
 
