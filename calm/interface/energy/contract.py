@@ -74,14 +74,15 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
             "surface_b_total_energy_eV",
         ),
         "requirements": (
-            "authoritative fixed-cell relaxed interface",
-            "explicit strain partition",
-            "source slabs with authoritative atomistic structures",
+            "corrected two-contact periodic bicrystal",
+            "exact fixed-cell target atom blocks",
+            "unrelaxed isolated side references with source-surface vacuum padding",
+            "same identified calculator as the target energy",
         ),
         "limitations": (
             "references are unrelaxed isolated surfaces",
-            "variable-cell relaxed interfaces require references rebuilt "
-            "from the final cell",
+            "vacuum padding is taken from each source surface snapshot, not either interface contact gap",
+            "equivalence of the two periodic junctions is not inferred",
         ),
     },
     "work_of_adhesion_relaxed_surfaces": {
@@ -92,15 +93,17 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
             "surface_b_total_energy_eV",
         ),
         "requirements": (
-            "authoritative fixed-cell calculator-relaxed interface",
-            "persisted atomistic interface structure",
+            "converged fixed-cell calculator-relaxed interface",
+            "exact terminal interface atom blocks",
             "independent fixed-cell relaxation of both cleaved slab blocks",
             "one calculator identity shared by interface and references",
+            "explicit two-contact normalization",
         ),
         "limitations": (
             "surface relaxations are local optimizations, not global minima",
             "variable-cell interface relaxation is not supported",
             "surface reconstruction that changes composition or cell is not supported",
+            "equivalence of the two periodic junctions is not inferred",
         ),
     },
 }

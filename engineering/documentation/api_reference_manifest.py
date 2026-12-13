@@ -81,8 +81,8 @@ INPUT_GROUPS = (
         ("RelaxationResult", "EnergyResult"),
     ),
     (
-        "Calculated strained-bulk references and excess",
-        ("StrainedBulkReference", "ReferenceEnergySet", "InterfacialEnergyResult"),
+        "Calculated thermodynamic references and excess",
+        ("StrainedBulkReference", "SurfaceReference", "ReferenceEnergySet", "InterfacialEnergyResult"),
     ),
     (
         "Dataset declarations",
@@ -108,7 +108,7 @@ INPUT_GROUP_GUIDES = {
         ("Relax and evaluate", "../../use/relax-evaluate.md"),
         ("Energy and reference conventions", "../../understand/energetics.md"),
     ),
-    "Calculated strained-bulk references and excess": (
+    "Calculated thermodynamic references and excess": (
         ("Energy and reference conventions", "../../understand/energetics.md"),
         ("Relax and evaluate", "../../use/relax-evaluate.md"),
     ),
@@ -238,6 +238,12 @@ EXPORT_PURPOSES = {
     "relax_interface": "Relax an interface with fixed-cell or supported in-plane cell controls.",
     "EnergyResult": "Associate a raw total potential energy with one exact interface state.",
     "evaluate_energy": "Evaluate raw total potential energy for one exact interface snapshot.",
+    "StrainedBulkReference": "Store a calculated strained-bulk reference with deformation and formula-unit evidence.",
+    "SurfaceReference": "Store an isolated surface-reference slab with effective vacuum and optional relaxation evidence.",
+    "ReferenceEnergySet": "Bind calculated bulk or isolated-surface references to one exact interface and convention.",
+    "evaluate_reference_energies": "Calculate the reference structures required by a supported interfacial energy convention.",
+    "InterfacialEnergyResult": "Report a convention-bound interfacial energy density and normalization.",
+    "derive_interfacial_energy": "Validate matching target and references, then calculate the selected interfacial quantity.",
     "Potential": "Calculator or machine-learned interatomic-potential input.",
     "SearchSettings": "Control coherent-interface search bounds and candidate admission.",
     "StrainPartitionSettings": "Control strain-partition sampling and objective selection.",
@@ -425,6 +431,18 @@ WORKFLOW_OBJECT_MEMBERS = {
     ),
     "EnergyResult": (
         "interface", "total_energy_eV", "settings", "calculator_evidence", "status",
+    ),
+    "StrainedBulkReference": ("atoms",),
+    "SurfaceReference": ("side", "total_energy_eV", "structure_fingerprint", "calculator_evidence", "vacuum_padding_A", "cell_height_A", "relaxation_settings", "convergence_evidence", "atoms"),
+    "ReferenceEnergySet": (
+        "interface", "target_interface_id", "convention", "references",
+        "calculator_evidence", "compatibility", "origin", "status",
+        "reference_a", "reference_b",
+    ),
+    "InterfacialEnergyResult": (
+        "energy", "references", "convention", "quantity", "numerator_eV",
+        "normalization_area_A2", "n_interfaces", "denominator_A2",
+        "value_eV_per_A2", "value_J_per_m2", "components",
     ),
 }
 
@@ -1071,10 +1089,11 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
             if name == "ReferenceEnergySet":
                 lines.extend(
                     (
-                        "`evaluate_reference_energies()` calculates only the two "
-                        "unrelaxed, scaled-position strained-bulk cells for "
-                        "`interface_excess_strained_bulk`. It does not construct "
-                        "surface references or support manual reference declarations.",
+                        "`evaluate_reference_energies()` constructs the reference geometry "
+                        "required by the selected supported convention. Surface separation "
+                        "uses the target's actual atom blocks and source-surface vacuum; "
+                        "relaxed adhesion additionally requires independent converged "
+                        "fixed-cell relaxations of both isolated slabs.",
                         "",
                     )
                 )
@@ -1098,6 +1117,9 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
             elif name == "EnergyResult":
+                lines.extend((_signature_block(f"calm.{name}", obj), ""))
+                lines.extend(_render_member_list(obj, _documented_members(row)))
+            elif name == "SurfaceReference":
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
             elif name in {

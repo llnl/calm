@@ -80,6 +80,10 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.interface.energy.standalone",
         "StrainedBulkReference",
     ),
+    "SurfaceReference": (
+        "calm.interface.energy.standalone",
+        "SurfaceReference",
+    ),
     "ReferenceEnergySet": (
         "calm.interface.energy.standalone",
         "ReferenceEnergySet",

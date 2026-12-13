@@ -9,11 +9,14 @@ packages are internal and are not parallel user APIs. Project persistence uses
 schema `v2.0.0` with an exact-current, regeneration-only historical-project
 policy.
 
-The standalone calculated-reference API currently supports only
-`interface_excess_strained_bulk`. It constructs unrelaxed scaled-position bulk
-references and requires explicit multiplicity and area source. Calculated
-surface-reference and manual-reference operations are not part of this
-standalone increment; managed project workflows retain separate contracts.
+The standalone calculated-reference API supports strained-bulk excess,
+unrelaxed work of separation, and relaxed work of adhesion. Surface references
+are separated from the exact target atom blocks and use each source surface's
+vacuum padding; adhesion additionally requires independently converged,
+fixed-cell relaxation of the interface and both isolated slabs. Every supported
+surface-work calculation requires explicit two-contact multiplicity and the
+authoritative interface area. Manual references and managed project workflows
+retain separate contracts.
 
 The reviewed inventory is stored in
 `engineering/architecture/current-public-contract.json` and verified by
@@ -48,11 +51,12 @@ surfaces.
 | calm.relax_interface | function | operations | Relax an interface with fixed-cell or supported in-plane cell controls. |
 | calm.EnergyResult | class | results | Associate a raw total potential energy with one exact interface state. |
 | calm.evaluate_energy | function | operations | Evaluate raw total potential energy for one exact interface snapshot. |
-| calm.StrainedBulkReference | class | results | Store one calculated strained-bulk reference with exact deformation and formula-unit evidence. |
-| calm.ReferenceEnergySet | class | results | Bind ordered calculated references to one exact interface and energy convention. |
-| calm.evaluate_reference_energies | function | operations | Calculate unrelaxed scaled-position strained-bulk references for one exact periodic interface. |
-| calm.InterfacialEnergyResult | class | results | Report convention-bound interface excess, normalization, and units. |
-| calm.derive_interfacial_energy | function | operations | Validate exact target/reference compatibility and derive strained-bulk excess. |
+| calm.StrainedBulkReference | class | results | Store a calculated strained-bulk reference with deformation and formula-unit evidence. |
+| calm.SurfaceReference | class | results | Store an isolated surface-reference slab with effective vacuum and optional relaxation evidence. |
+| calm.ReferenceEnergySet | class | results | Bind calculated bulk or isolated-surface references to one exact interface and convention. |
+| calm.evaluate_reference_energies | function | operations | Calculate the reference structures required by a supported interfacial energy convention. |
+| calm.InterfacialEnergyResult | class | results | Report a convention-bound interfacial energy density and normalization. |
+| calm.derive_interfacial_energy | function | operations | Validate matching target and references, then calculate the selected interfacial quantity. |
 | calm.RelaxSettings | class | settings | Control structural relaxation and convergence limits. |
 | calm.EnergySettings | class | settings | Control raw total-energy evaluation. |
 | calm.EnergyConvention | class | settings | Declare the formula and normalization for a derived interfacial quantity. |

@@ -30,9 +30,10 @@ appropriate; the reference only defines accepted inputs and defaults.
 | [`calm.ReferenceEnergySettings`](#referenceenergysettings) | Supply explicit thermodynamic reference energies with named units. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
 | [`calm.RelaxationResult`](#relaxationresult) | Store terminal or converged interface geometry with optimizer evidence. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
 | [`calm.EnergyResult`](#energyresult) | Associate a raw total potential energy with one exact interface state. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
-| [`calm.StrainedBulkReference`](#strainedbulkreference) | Store one calculated strained-bulk reference with exact deformation and formula-unit evidence. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
-| [`calm.ReferenceEnergySet`](#referenceenergyset) | Bind ordered calculated references to one exact interface and energy convention. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
-| [`calm.InterfacialEnergyResult`](#interfacialenergyresult) | Report convention-bound interface excess, normalization, and units. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
+| [`calm.StrainedBulkReference`](#strainedbulkreference) | Store a calculated strained-bulk reference with deformation and formula-unit evidence. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
+| [`calm.SurfaceReference`](#surfacereference) | Store an isolated surface-reference slab with effective vacuum and optional relaxation evidence. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
+| [`calm.ReferenceEnergySet`](#referenceenergyset) | Bind calculated bulk or isolated-surface references to one exact interface and convention. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
+| [`calm.InterfacialEnergyResult`](#interfacialenergyresult) | Report a convention-bound interfacial energy density and normalization. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
 | [`calm.DatasetFeature`](#datasetfeature) | Declare one named feature in a learning dataset. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
 | [`calm.DatasetTarget`](#datasettarget) | Declare one named supervised-learning target. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
 | [`calm.DatasetSplitSettings`](#datasetsplitsettings) | Configure group-preserving train, validation, and test assignment. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
@@ -372,27 +373,47 @@ calm.EnergyResult(
 
 **Key attributes:** `interface`, `total_energy_eV`, `settings`, `calculator_evidence`, `status`
 
-## Calculated strained-bulk references and excess
+## Calculated thermodynamic references and excess
 
 **Related workflow:** [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md)
 
 ### `calm.StrainedBulkReference` { #strainedbulkreference }
 
-Store one calculated strained-bulk reference with exact deformation and formula-unit evidence.
+Store a calculated strained-bulk reference with deformation and formula-unit evidence.
 
-**Stored values:** `side`, `total_energy_eV`, `energy_eV_per_formula_unit`, `n_formula_units`, `reference_formula_units`, `reduced_composition`, `deformation_gradient_conventional`, `deformation_evidence`, `structure_fingerprint`, `calculator_evidence`, `atoms`
+**Stored values:** `atoms`
+
+### `calm.SurfaceReference` { #surfacereference }
+
+Store an isolated surface-reference slab with effective vacuum and optional relaxation evidence.
+
+```python
+calm.SurfaceReference(
+    side: str,
+    total_energy_eV: float,
+    structure_fingerprint: str,
+    calculator_evidence: Mapping[str, Any],
+    vacuum_padding_A: float,
+    cell_height_A: float,
+    relaxation_settings: Mapping[str, Any] | None,
+    convergence_evidence: Mapping[str, Any] | None,
+    _atoms: Any,
+) -> None
+```
+
+**Key attributes:** `side`, `total_energy_eV`, `structure_fingerprint`, `calculator_evidence`, `vacuum_padding_A`, `cell_height_A`, `relaxation_settings`, `convergence_evidence`, `atoms`
 
 ### `calm.ReferenceEnergySet` { #referenceenergyset }
 
-Bind ordered calculated references to one exact interface and energy convention.
+Bind calculated bulk or isolated-surface references to one exact interface and convention.
 
-`evaluate_reference_energies()` calculates only the two unrelaxed, scaled-position strained-bulk cells for `interface_excess_strained_bulk`. It does not construct surface references or support manual reference declarations.
+`evaluate_reference_energies()` constructs the reference geometry required by the selected supported convention. Surface separation uses the target's actual atom blocks and source-surface vacuum; relaxed adhesion additionally requires independent converged fixed-cell relaxations of both isolated slabs.
 
 **Stored values:** `interface`, `target_interface_id`, `convention`, `references`, `calculator_evidence`, `compatibility`, `origin`, `status`, `reference_a`, `reference_b`
 
 ### `calm.InterfacialEnergyResult` { #interfacialenergyresult }
 
-Report convention-bound interface excess, normalization, and units.
+Report a convention-bound interfacial energy density and normalization.
 
 `derive_interfacial_energy()` validates a matching raw `EnergyResult` and calculated `ReferenceEnergySet`; it performs no calculator work.
 

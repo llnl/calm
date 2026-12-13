@@ -350,12 +350,31 @@
       ]
     },
     {
+      "name": "SurfaceReference",
+      "import_path": "calm.SurfaceReference",
+      "kind": "class",
+      "implementation": "calm.interface.energy.standalone.SurfaceReference",
+      "group": "results",
+      "purpose": "Store an isolated surface-reference slab, total energy, effective vacuum cell, and optional relaxation evidence.",
+      "members": [
+        "side",
+        "total_energy_eV",
+        "structure_fingerprint",
+        "calculator_evidence",
+        "vacuum_padding_A",
+        "cell_height_A",
+        "relaxation_settings",
+        "convergence_evidence",
+        "atoms"
+      ]
+    },
+    {
       "name": "ReferenceEnergySet",
       "import_path": "calm.ReferenceEnergySet",
       "kind": "class",
       "implementation": "calm.interface.energy.standalone.ReferenceEnergySet",
       "group": "results",
-      "purpose": "Bind ordered calculated references to one exact interface and energy convention.",
+      "purpose": "Bind calculated bulk or isolated-surface references to one exact interface and convention.",
       "members": [
         "interface",
         "target_interface_id",
@@ -375,7 +394,7 @@
       "kind": "function",
       "implementation": "calm.interface.energy.standalone.evaluate_reference_energies",
       "group": "operations",
-      "purpose": "Calculate unrelaxed scaled-position strained-bulk references for one exact periodic interface.",
+      "purpose": "Calculate strained-bulk or isolated-surface references required by a supported formula for one exact interface.",
       "members": []
     },
     {
@@ -405,7 +424,7 @@
       "kind": "function",
       "implementation": "calm.interface.energy.standalone.derive_interfacial_energy",
       "group": "operations",
-      "purpose": "Validate exact target/reference compatibility and derive strained-bulk excess.",
+      "purpose": "Validate compatible calculated references and derive the selected interfacial energy quantity.",
       "members": []
     },
     {
