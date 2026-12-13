@@ -226,8 +226,8 @@ UTILITY_GUIDES = {
 
 EXPORT_PURPOSES = {
     "__version__": "Installed CALM version string.",
-    "Project": "Project object returned by `calm.open_project()`.",
-    "open_project": "Open an existing CALM project or create a new one.",
+    "Project": "Legacy managed Project facade (not the snapshot facade returned by `calm.open_project()`).",
+    "open_project": "Open or create a content-addressed snapshot project for scientific objects.",
     "Material": "Immutable validated snapshot of one periodic bulk-material state.",
     "BulkOptimizationSettings": "Control calculator-backed bulk relaxation and cell optimization.",
     "BulkOptimizationResult": "Report bulk optimization outcome, terminal geometry, and stopping evidence.",

@@ -13,6 +13,8 @@ from ase.calculators.calculator import Calculator, all_changes
 pytest.importorskip("sqlalchemy")
 
 from calm.interface.refinement.scan import scan_strain_partition
+from calm.project.snapshot_project import open_snapshot_project
+from calm.public.errors import ProjectPersistenceError
 from calm.interface.refinement.registry_search import search_registry
 from calm.project.storage.codecs import (
     _normalize,
@@ -100,6 +102,22 @@ def test_raw_strain_scan_roundtrip_and_content_vector(tmp_path, request):
     output = subprocess.run([sys.executable, "-c", script, str(tmp_path / "strain.sqlite")],
                             capture_output=True, text=True, check=True)
     assert json.loads(output.stdout) == [point.interface.scientific_id for point in scan.points]
+
+
+def test_public_snapshot_project_roundtrip_scan_interface_material(tmp_path, request):
+    interface = request.getfixturevalue("cu_ni_interface")
+    project = open_snapshot_project(tmp_path / "public.calm")
+    project.save(interface, name="interface")
+    project.save(interface, name="interface-again")
+    loaded = project.load("interface")
+    assert loaded.scientific_id == interface.scientific_id
+    assert project.names() == ("interface", "interface-again")
+    assert project.lineage(interface).root_content_id
+    with pytest.raises(TypeError):
+        project.save(object(), name="bad")
+    project.close()
+    with pytest.raises(ProjectPersistenceError):
+        project.names()
 
 
 def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request):

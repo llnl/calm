@@ -19,7 +19,11 @@ This chapter shows how to:
 
 ## When to use it
 
-Use a project whenever later work must refer to an earlier CALM result. Surface generation refers to saved materials, interface searches refer to exact surfaces, and relaxation and energy calculations refer to saved interfaces. A project is therefore the normal boundary for a continuing study.
+Use a project whenever later work must refer to an earlier CALM result. The
+snapshot API stores explicit scientific snapshots and their retained dependency
+graph. The existing managed Project remains available through its existing
+construction path during the API transition; `calm.open_project()` opens the
+new snapshot project.
 
 A temporary in-memory workflow may be useful for experimentation, but it is not a substitute for a saved project when results must be reopened, compared, or audited.
 
@@ -28,16 +32,20 @@ A temporary in-memory workflow may be useful for experimentation, but it is not 
 Choose a project directory that belongs to the study and is not used as a general output folder. The tutorial programs place their projects beneath `examples/work/`; a research project can live wherever your study data are managed.
 
 ```python
-from pathlib import Path
+import calm
 
-from calm import open_project
-
-project_path = Path("interface-study.calm")
-project = open_project(project_path)
-print(project.summary())
+with calm.open_project("interface-study.calm") as project:
+    project.save(interface, name="cu-ni-interface")
+    restored = project.load("cu-ni-interface")
+    print(project.names())
+    print(project.lineage("cu-ni-interface").to_rows())
 ```
 
-Opening the same path later returns the same saved study. `open_project()` creates the project when the directory does not yet exist.
+Opening the same path later reopens saved snapshots. The directory contains the
+SQLite snapshot store; an incompatible legacy database is rejected without
+migration or modification. For legacy managed workflows, continue using their
+existing API; the top-level `calm.Project` export remains that legacy class
+until the separately scheduled API consolidation.
 
 ## Scientific decisions
 

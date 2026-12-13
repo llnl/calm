@@ -394,6 +394,22 @@ class SnapshotStore:
     def tables(self) -> tuple[str, ...]:
         return _TABLE_NAMES
 
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def contains_snapshot(self, content_id: str) -> bool:
+        """Return whether a snapshot exists without loading its dependency graph."""
+        self._ensure_open()
+        from sqlalchemy import select
+
+        with self._engine.connect() as connection:
+            return connection.execute(
+                select(self._tables["snapshots"].c.content_id).where(
+                    self._tables["snapshots"].c.content_id == content_id
+                )
+            ).first() is not None
+
     def close(self) -> None:
         if not self._closed:
             self._engine.dispose()

@@ -29,8 +29,10 @@ _OPTIONAL_DEP_INSTALL_HINTS: dict[str, str] = {
 _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "__version__": ("calm._version", "__version__"),
     # Project entry point.
+    # Project remains the legacy managed facade through M08. The new content
+    # snapshot API is entered via open_project and exposes its own runtime type.
     "Project": ("calm.public.project", "Project"),
-    "open_project": ("calm.public.project", "open_project"),
+    "open_project": ("calm.project.snapshot_project", "open_snapshot_project"),
     # User-authored workflow inputs.
     "Material": ("calm.bulk.material", "Material"),
     "Potential": ("calm.public.inputs.potentials", "Potential"),

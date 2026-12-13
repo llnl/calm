@@ -2130,9 +2130,9 @@ def encode_strain_partition_scan(
 ) -> StoredSnapshot:
     """Encode a scan and its ordered Interface/thermodynamic dependencies.
 
-    IDs are source Interface, sampled Interfaces, then (for each gamma sample)
-    its ReferenceEnergySet, raw EnergyResult, and derived result IDs.
-    Reference geometry and energetic state are shared through those nodes.
+    IDs are source Interface, sampled Interfaces, then for each sample with
+    reference evidence its ReferenceEnergySet and, when derived, raw/derived
+    energy IDs. Reference geometries remain separate graph nodes.
     """
     from calm.interface.refinement.scan import StrainPartitionScan
 
@@ -2157,28 +2157,15 @@ def encode_strain_partition_scan(
             edges.append(("sample_interface", index, interface_id))
         references_id = energy_id = derived_id = None
         if point.references is not None:
-            references_id, energy_id, derived_id = next(gamma_ids), next(gamma_ids), next(gamma_ids)
-            if any(content_id is None for content_id in (references_id, energy_id, derived_id)):
-                raise ValueError("Gamma strain sample is missing a required evidence content ID.")
-            raw_record = StoredSnapshot(
-                kind="strain_scan_raw_energy", codec_version=CODEC_VERSION,
-                scientific_id=None,
-            payload={
-                "total_energy_eV": point.total_energy_eV,
-                    "settings": _tree_encode(EnergySettings().to_dict()),
-                    "calculator_evidence": _identity_encode(point.references.calculator_evidence),
-                    "status": "completed",
-                },
-                dependencies=(("interface", 0, interface_id),),
-            )
-            if _normalize(raw_record)[2] != energy_id:
-                raise ValueError("Strain raw-energy content ID does not match its sample energy evidence.")
-            edges.extend((
-                ("sample_reference_set", index, references_id),
-                ("sample_raw_energy", index, energy_id),
-            ))
+            references_id = next(gamma_ids)
+            edges.append(("sample_reference_set", index, references_id))
+            if point.interfacial_energy is not None:
+                energy_id, derived_id = next(gamma_ids), next(gamma_ids)
+                if energy_id is None or derived_id is None:
+                    raise ValueError("Derived gamma sample is missing raw/derived energy IDs.")
+                edges.append(("sample_raw_energy", index, energy_id))
         if point.interfacial_energy is not None:
-            if derived_id is None:
+            if point.references is None:
                 raise ValueError("Derived gamma sample lacks its reference evidence IDs.")
             edges.append(("sample_interfacial_energy", index, derived_id))
         sample_rows.append({
@@ -2263,7 +2250,7 @@ def decode_strain_partition_scan(snapshot: StoredSnapshot, dependencies: tuple[A
         if bool(row["has_references"]) != (refs is not None) or bool(row["has_interfacial_energy"]) != (derived is not None):
             raise ValueError("Strain scan sample payload disagrees with its evidence edges.")
         if bool(row["has_interfacial_energy"]) != (raw is not None):
-            raise ValueError("Strain scan derived-energy edge closure is incomplete.")
+            raise ValueError("Strain scan raw-energy edge closure is incomplete.")
         if interface is None and row["status"] != "failed":
             raise ValueError("Completed strain sample lacks its sampled Interface dependency.")
         if refs is not None and refs.interface.scientific_id != interface.scientific_id:

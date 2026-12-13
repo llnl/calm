@@ -1,5 +1,35 @@
 # Project operations
 
+## Content-addressed scientific snapshots
+
+`calm.open_project(path)` opens the optional snapshot project API. It supports
+the explicit scientific snapshot codecs and writes each named object with its
+retained transitive input/evidence graph in one transaction. The class at
+`calm.Project` remains the legacy managed Project during the M08 transition;
+the object returned by `open_project()` is the snapshot-only facade. No legacy
+database is migrated or modified by this entry point.
+
+```python
+import calm
+
+with calm.open_project("study.calm") as snapshots:
+    snapshots.save(interface, name="cu-ni-interface")
+    reopened = snapshots.load("cu-ni-interface")
+    print(snapshots.names())
+    print(snapshots.lineage("cu-ni-interface").to_rows())
+```
+
+Supported object codecs cover Materials, Surfaces and their collections,
+InterfaceCandidates, CandidateCollections, completed InterfaceSearchResults,
+Interfaces, BulkOptimizationResults, RelaxationResults, EnergyResults,
+ReferenceEnergySets, InterfacialEnergyResults, StrainPartitionScans, and
+RegistrySearchResults. Search-result snapshots currently support completed
+searches only; incomplete/failed search outcomes do not have a result codec.
+Loading returns detached scientific objects and does not rerun calculations.
+The retained scientific evidence determines automatic dependency closure;
+objects lacking a required input state are rejected rather than reconstructed
+from an identity.
+
 Open or create a project with `calm.open_project(...)`. The returned
 `calm.Project` object is the entry point for saved workflows, queries,
 exports, and provenance inspection.
