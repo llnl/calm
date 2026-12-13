@@ -124,8 +124,14 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "DatasetSplitSettings",
     ),
     "DatasetSettings": ("calm.public.inputs.settings", "DatasetSettings"),
+    # Existing managed declaration classes remain stable through the transition.
+    # Snapshot declaration counterparts have explicit temporary names until M08.
     "CampaignCase": ("calm.public.inputs.campaigns", "CampaignCase"),
     "CampaignSettings": ("calm.public.inputs.campaigns", "CampaignSettings"),
+    "CampaignBuildSelection": ("calm.project.campaign_declarations", "CampaignBuildSelection"),
+    "Campaign": ("calm.project.campaign_declarations", "Campaign"),
+    "CampaignDeclarationCase": ("calm.project.campaign_declarations", "CampaignCase"),
+    "CampaignDeclarationSettings": ("calm.project.campaign_declarations", "CampaignSettings"),
     # Catchable public workflow failures.
     "CalmPublicAPIError": ("calm.public.errors", "CalmPublicAPIError"),
     "CalmDependencyError": ("calm.public.errors", "CalmDependencyError"),

@@ -683,6 +683,28 @@ class SnapshotStore:
         with self._engine.connect() as connection:
             return tuple(connection.execute(select(self._tables["names"].c.name).order_by(self._tables["names"].c.name)).scalars())
 
+    def bind_existing_snapshot_name(self, content_id: str, name: str) -> None:
+        """Atomically bind a new exact name to an existing immutable snapshot."""
+        self._ensure_open()
+        _validate_name(name)
+        from sqlalchemy import select
+
+        with self._engine.begin() as connection:
+            exists = connection.execute(
+                select(self._tables["snapshots"].c.content_id).where(
+                    self._tables["snapshots"].c.content_id == content_id
+                )
+            ).first()
+            if exists is None:
+                raise ProjectPersistenceError("Cannot name an unstored snapshot content ID.")
+            previous = connection.execute(
+                select(self._tables["names"].c.content_id).where(self._tables["names"].c.name == name)
+            ).first()
+            if previous is not None and previous.content_id != content_id:
+                raise ProjectPersistenceError(f"Name {name!r} is already bound to different snapshot content.")
+            if previous is None:
+                connection.execute(self._tables["names"].insert().values(name=name, content_id=content_id))
+
     def write_campaign_run(
         self,
         *,
