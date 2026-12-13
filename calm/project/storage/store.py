@@ -603,6 +603,7 @@ class SnapshotStore:
             _validate_name(name)
         t = self._tables
         ids: set[str] = set()
+        ordered_ids: list[str] = []
 
         def visit(content_id: str, active: set[str]) -> None:
             if content_id in active:
@@ -620,15 +621,20 @@ class SnapshotStore:
                 visit(dependency_id, active)
             active.remove(content_id)
             ids.add(content_id)
+            ordered_ids.append(content_id)
 
         visit(root_content_id, set())
         with self._engine.begin() as connection:
-            for content_id in ids:
+            # Insert the complete node set before its foreign-keyed edges.
+            for content_id in ordered_ids:
                 snapshot = normalized[content_id]
                 payload, dependencies, _ = _normalize(snapshot)
                 self._write_snapshot_row(
                     connection, t, content_id, snapshot, canonical_json(payload)
                 )
+            for content_id in ordered_ids:
+                snapshot = normalized[content_id]
+                _payload, dependencies, _ = _normalize(snapshot)
                 edge_table = t["snapshot_edges"]
                 existing_edges = connection.execute(
                     edge_table.select().where(edge_table.c.owner_id == content_id)

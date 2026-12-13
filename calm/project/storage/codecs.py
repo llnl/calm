@@ -12,6 +12,16 @@ from calm.bulk.material import Material
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
 from calm.serialization.json import json_native
 from calm.slab.surface import Surface, SurfaceCollection
+from calm.interface.model import (
+    CandidateCollection,
+    Interface,
+    InterfaceCandidate,
+    InterfacePrototype,
+    MatchSourceProvenance2D,
+    PairIdentity2D,
+    SupercellRecipe2D,
+    _interface_identity_envelope,
+)
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
 
 _MATERIAL_FIELDS = {"structure", "display_info", "standardization", "state", "optimization"}
@@ -26,6 +36,29 @@ _SURFACE_FIELDS = {
     "generation", "layers", "identity_payload",
 }
 _COLLECTION_FIELDS = {"member_count"}
+_CANDIDATE_FIELDS = {
+    "recipe", "origin", "occurrence", "rank", "scientific_id", "occurrence_id",
+    "search_request_id",
+}
+_CANDIDATE_COLLECTION_FIELDS = {"selection_evidence", "search_evidence", "member_count"}
+_SEARCH_FIELDS = {
+    "settings", "requested_settings", "n_accepted_correspondences", "n_admitted",
+    "audit", "admitted_population_digest", "population_witness", "pareto_policy",
+    "pareto_policy_version", "identity_payload", "search_request_id", "scientific_id",
+    "member_count",
+}
+_INTERFACE_FIELDS = {
+    "structure", "atoms_info", "settings", "side_a_indices", "side_b_indices", "strain_state",
+    "scientific_id", "stage", "history", "identity_envelope",
+}
+_CANDIDATE_KINDS = {"interface_candidate", "candidate_collection", "interface_search_result", "interface"}
+_SCIENTIFIC_KIND_PREFIX = {
+    "material": "material",
+    "surface": "surface",
+    "interface_candidate": "candidate",
+    "interface": "interface",
+    "interface_search_result": "search",
+}
 
 
 def _array(value: Any, *, dtype: str) -> dict[str, Any]:
@@ -432,11 +465,11 @@ def _validate_snapshot(snapshot: StoredSnapshot, *, kind: str, fields: set[str])
         raise TypeError("Expected a StoredSnapshot envelope.")
     if snapshot.kind != kind or snapshot.codec_version != CODEC_VERSION:
         raise ValueError(f"Unsupported {kind} snapshot kind or codec version.")
-    if kind == "surface_collection":
+    if kind in {"surface_collection", "candidate_collection"}:
         if snapshot.scientific_id is not None:
-            raise ValueError("SurfaceCollection must not carry a scientific state identity.")
+            raise ValueError(f"{kind} must not carry a scientific state identity.")
     elif snapshot.scientific_id is None or not snapshot.scientific_id.startswith(
-        f"science:{kind}:v1:"
+        f"science:{_SCIENTIFIC_KIND_PREFIX.get(kind, kind)}:v1:"
     ):
         raise ValueError(f"{kind} snapshot scientific identity has an incompatible namespace.")
     if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != fields:
@@ -489,6 +522,20 @@ def decode_snapshot(snapshot: StoredSnapshot, dependencies: tuple[Any, ...] = ()
         if snapshot.scientific_id is not None:
             raise ValueError("SurfaceCollection has no scientific state identity.")
         return decode_surface_collection(snapshot, dependencies)
+    if snapshot.kind == "interface_candidate":
+        if len(dependencies) != 2:
+            raise ValueError("InterfaceCandidate requires two ordered Surface dependencies.")
+        return decode_candidate(snapshot, dependencies)
+    if snapshot.kind == "candidate_collection":
+        return decode_candidate_collection(snapshot, dependencies)
+    if snapshot.kind == "interface":
+        if len(dependencies) != 1:
+            raise ValueError("Interface requires one candidate dependency.")
+        return decode_interface(snapshot, dependencies[0])
+    if snapshot.kind == "interface_search_result":
+        if len(dependencies) != 3:
+            raise ValueError("InterfaceSearchResult requires three ordered dependencies.")
+        raise ValueError("InterfaceSearchResult decoding requires its candidate occurrence graph; use decode_stored_record().")
     raise ValueError(f"No scientific snapshot codec is registered for {snapshot.kind!r}.")
 
 
@@ -514,7 +561,480 @@ def encode_snapshot(
         return encode_surface(value, material_content_id=dependency_content_ids[0])
     if isinstance(value, SurfaceCollection):
         return encode_surface_collection(value, member_content_ids=dependency_content_ids)
+    if isinstance(value, InterfaceCandidate):
+        if len(dependency_content_ids) != 2:
+            raise ValueError("InterfaceCandidate requires ordered Surface content IDs A then B.")
+        return encode_candidate(
+            value, surface_a_content_id=dependency_content_ids[0],
+            surface_b_content_id=dependency_content_ids[1],
+        )
+    if isinstance(value, CandidateCollection):
+        return encode_candidate_collection(value, member_content_ids=dependency_content_ids)
+    if isinstance(value, Interface):
+        if len(dependency_content_ids) != 3:
+            raise ValueError("Interface requires candidate and both source Surface content IDs.")
+        return encode_interface(
+            value, candidate_content_id=dependency_content_ids[0],
+            candidate_content_ids=dependency_content_ids,
+        )
+    from calm.interface.results import InterfaceSearchResult
+    if isinstance(value, InterfaceSearchResult):
+        if len(dependency_content_ids) != 3:
+            raise ValueError("InterfaceSearchResult requires surfaces A/B and candidate collection content IDs.")
+        return encode_search_result(
+            value,
+            surface_a_content_id=dependency_content_ids[0],
+            surface_b_content_id=dependency_content_ids[1],
+            candidate_collection_content_id=dependency_content_ids[2],
+        )
     raise TypeError(f"Unsupported scientific snapshot type {type(value).__name__}.")
+
+
+def encode_candidate(
+    candidate: InterfaceCandidate, *, surface_a_content_id: str, surface_b_content_id: str
+) -> StoredSnapshot:
+    """Encode one intrinsic recipe and its distinct search occurrence evidence."""
+    if not isinstance(candidate, InterfaceCandidate) or not candidate.occurrence_identity_valid:
+        raise ValueError("Candidate codec requires a validated sealed search occurrence.")
+    for content_id in (surface_a_content_id, surface_b_content_id):
+        if not isinstance(content_id, str) or not content_id.startswith("snapshot:v1:"):
+            raise ValueError("Candidate source Surface content ID is malformed.")
+    recipe = {
+        "supercell_a": _tree_encode(candidate.group_prototype.supercell_a.to_dict()),
+        "supercell_b": _tree_encode(candidate.group_prototype.supercell_b.to_dict()),
+        "rotation_a": _array(candidate.rotation_a, dtype="<f8"),
+        "rotation_b": _array(candidate.rotation_b, dtype="<f8"),
+        "pair_identity": _tree_encode(candidate.pair_identity),
+        "source_provenance": _tree_encode(candidate.source_provenance),
+        "identity_recipe": _tree_encode(candidate.identity_recipe),
+        "metrics": _tree_encode(candidate.metrics),
+        "prototype_group_key": candidate.prototype_group_key,
+        "n_atoms_estimate": candidate.n_atoms_estimate,
+        "principal_strains": _array(candidate.principal_strains, dtype="<f8"),
+        "miller_a": list(candidate.miller_a),
+        "miller_b": list(candidate.miller_b),
+        "k_a": candidate.k_a,
+        "k_b": candidate.k_b,
+        "buildable": candidate.buildable,
+        "buildability_reason": candidate.buildability_reason,
+        "pareto_policy": candidate.pareto_policy,
+        "pareto_policy_version": candidate.pareto_policy_version,
+        "pareto_population_scope": candidate.pareto_population_scope,
+        "pareto_population_size": candidate.pareto_population_size,
+    }
+    payload = {
+        "recipe": recipe,
+        "origin": _tree_encode(candidate.origin),
+        "occurrence": _tree_encode(candidate._occurrence_payload),
+        "rank": candidate.rank,
+        "scientific_id": candidate.scientific_id,
+        "occurrence_id": candidate.occurrence_id,
+        "search_request_id": candidate.source_search_request_id,
+    }
+    return StoredSnapshot(
+        kind="interface_candidate", codec_version=CODEC_VERSION,
+        scientific_id=candidate.scientific_id, payload=payload,
+        dependencies=(("surface_a", 0, surface_a_content_id), ("surface_b", 0, surface_b_content_id)),
+    )
+
+
+def decode_candidate(snapshot: StoredSnapshot, surfaces: tuple[Surface, Surface]) -> InterfaceCandidate:
+    _validate_snapshot(snapshot, kind="interface_candidate", fields=_CANDIDATE_FIELDS)
+    if len(snapshot.dependencies) != 2 or tuple((r, o) for r, o, _ in snapshot.dependencies) != (
+        ("surface_a", 0), ("surface_b", 0)
+    ):
+        raise ValueError("Candidate requires ordered surface_a and surface_b dependencies.")
+    if len(surfaces) != 2 or not all(isinstance(value, Surface) for value in surfaces):
+        raise ValueError("Candidate dependencies must be two Surface objects.")
+    from calm.interface.model import _validate_surface_identity_snapshot
+
+    _validate_surface_identity_snapshot(surfaces[0])
+    _validate_surface_identity_snapshot(surfaces[1])
+    recipe = snapshot.payload["recipe"]
+    if not isinstance(recipe, Mapping) or set(recipe) != {
+        "supercell_a", "supercell_b", "rotation_a", "rotation_b", "pair_identity",
+        "source_provenance", "identity_recipe", "metrics", "prototype_group_key",
+        "n_atoms_estimate", "principal_strains", "miller_a", "miller_b", "k_a", "k_b",
+        "buildable", "buildability_reason", "pareto_policy", "pareto_policy_version",
+        "pareto_population_scope", "pareto_population_size",
+    }:
+        raise ValueError("Candidate recipe payload fields are invalid.")
+    proto_recipe_a = SupercellRecipe2D.from_dict(_tree_decode(recipe["supercell_a"]))
+    proto_recipe_b = SupercellRecipe2D.from_dict(_tree_decode(recipe["supercell_b"]))
+    if not np.array_equal(proto_recipe_a.R_sup, _decode_array(recipe["rotation_a"], dtype="<f8", shape=(2, 2))):
+        raise ValueError("Candidate A rotation differs from its typed recipe.")
+    if not np.array_equal(proto_recipe_b.R_sup, _decode_array(recipe["rotation_b"], dtype="<f8", shape=(2, 2))):
+        raise ValueError("Candidate B rotation differs from its typed recipe.")
+    pair = _tree_decode(recipe["pair_identity"])
+    provenance = MatchSourceProvenance2D.from_dict(_tree_decode(recipe["source_provenance"]))
+    identity_recipe = _tree_decode(recipe["identity_recipe"])
+    source_a = surfaces[0]
+    source_b = surfaces[1]
+    if (
+        identity_recipe.get("surface_a_scientific_id") != source_a.scientific_id
+        or identity_recipe.get("surface_b_scientific_id") != source_b.scientific_id
+    ):
+        raise ValueError("Candidate surface dependencies disagree with intrinsic identity recipe.")
+    expected_recipe = {
+        "surface_a_scientific_id": source_a.scientific_id,
+        "surface_b_scientific_id": source_b.scientific_id,
+        "material_a_scientific_id": source_a.material.scientific_id,
+        "material_b_scientific_id": source_b.material.scientific_id,
+        "contact_roles": (
+            source_a.termination_top_identity,
+            source_b.termination_bottom_identity,
+        ),
+        "surface_a_miller": source_a.miller,
+        "surface_b_miller": source_b.miller,
+        "surface_a_transforms": _tree_encode(source_a.transforms),
+        "surface_b_transforms": _tree_encode(source_b.transforms),
+        "supercell_a": {"N_tot": proto_recipe_a.N_tot, "R_sup": proto_recipe_a.R_sup},
+        "supercell_b": {"N_tot": proto_recipe_b.N_tot, "R_sup": proto_recipe_b.R_sup},
+        "pair_identity": pair,
+        "identity_algorithm": "primitive_coupled_pair_v2",
+    }
+    if canonical_json(_tree_encode(identity_recipe)) != canonical_json(
+        _tree_encode(expected_recipe)
+    ):
+        raise ValueError("Candidate exact crystallographic identity recipe is inconsistent.")
+    settings = _tree_decode(snapshot.payload["origin"]).get("settings")
+    if not isinstance(settings, Mapping):
+        raise ValueError("Candidate origin must preserve search settings.")
+    origin = _tree_decode(snapshot.payload["origin"])
+    occurrence = _tree_decode(snapshot.payload["occurrence"])
+    if occurrence.get("candidate_id") != snapshot.scientific_id:
+        raise ValueError("Candidate occurrence references a different intrinsic candidate.")
+    if occurrence.get("search_id") != origin.get("search_id"):
+        raise ValueError("Candidate occurrence search identity is inconsistent.")
+    source_a = surfaces[0]
+    source_b = surfaces[1]
+    from calm.interface.search import _matching_slab
+    slab_a = _matching_slab(source_a)
+    slab_b = _matching_slab(source_b)
+    metrics = _tree_decode(recipe["metrics"])
+    pair_object = PairIdentity2D.from_dict(pair)
+    prototype = InterfacePrototype(
+        prototype_uid=recipe["prototype_group_key"],
+        slab_a_uid=slab_a.slab_equivalence_uid,
+        slab_b_uid=slab_b.slab_equivalence_uid,
+        miller_a=tuple(int(v) for v in recipe["miller_a"]),
+        miller_b=tuple(int(v) for v in recipe["miller_b"]),
+        supercell_a=proto_recipe_a,
+        supercell_b=proto_recipe_b,
+        match_score=float(origin["score"]),
+        d_size=float(metrics["d_size"]), d_cell=float(metrics["d_cell"]),
+        d_area=float(metrics["d_area"]), d_shape=float(metrics["d_shape"]),
+        rel_da=float(metrics["rel_da"]), rel_db=float(metrics["rel_db"]),
+        d_gamma_deg=float(metrics["d_gamma_deg"]),
+        n_atoms_interface=_exact_positive_int(recipe["n_atoms_estimate"], "n_atoms_estimate"),
+        slab_a=slab_a, slab_b=slab_b, pair_identity=pair_object,
+        source_provenance=provenance,
+        is_pareto=bool(origin["is_pareto"]), pareto_rank=origin["pareto_rank"],
+        pareto_policy=recipe["pareto_policy"],
+        pareto_policy_version=recipe["pareto_policy_version"],
+        pareto_population_scope=recipe["pareto_population_scope"],
+        pareto_population_size=recipe["pareto_population_size"],
+        pareto_d_cell_key=origin["pareto_d_cell_key"],
+    )
+    candidate = InterfaceCandidate._create_from_prototype(
+        prototype,
+        surface_a=source_a,
+        surface_b=source_b,
+        rank=_exact_nonnegative_int(origin["rank"], "rank"),
+        search_id=snapshot.payload["search_request_id"],
+        ordinal=_exact_nonnegative_int(origin["ordinal"], "ordinal"),
+        settings=settings,
+        occurrence_witness=_tree_decode(occurrence["source_witness"]),
+        intrinsic_candidate_id=snapshot.scientific_id,
+    )
+    candidate._bind_population_context(
+        accepted_correspondences=_exact_nonnegative_int(origin["accepted_correspondences"], "accepted_correspondences"),
+        retained_count=_exact_nonnegative_int(origin["retained_count"], "retained_count"),
+        population_digest=origin["population_digest"],
+    )
+    candidate._bind_search_id(origin["search_id"])
+    if candidate.occurrence_id != snapshot.payload["occurrence_id"]:
+        raise ValueError("Candidate occurrence identity does not match its provenance.")
+    if candidate.scientific_id != snapshot.scientific_id:
+        raise ValueError("Candidate scientific identity does not match its recipe.")
+    return candidate
+
+
+def encode_candidate_collection(
+    collection: CandidateCollection, *, member_content_ids: tuple[str, ...]
+) -> StoredSnapshot:
+    if not isinstance(collection, CandidateCollection) or len(collection) != len(member_content_ids):
+        raise ValueError("CandidateCollection content IDs must match its ordered members.")
+    if any(not isinstance(cid, str) or not cid.startswith("snapshot:v1:") for cid in member_content_ids):
+        raise ValueError("CandidateCollection has a malformed member content ID.")
+    collection_roles = (
+        ("candidate", i, cid) for i, cid in enumerate(member_content_ids)
+    )
+    return StoredSnapshot(
+        kind="candidate_collection", codec_version=CODEC_VERSION, scientific_id=None,
+        payload={
+            "selection_evidence": _tree_encode(collection._selection_evidence),
+            "search_evidence": _tree_encode(collection._search_evidence),
+            "member_count": len(collection),
+        },
+        dependencies=tuple(collection_roles),
+    )
+
+
+def decode_candidate_collection(
+    snapshot: StoredSnapshot, candidates: tuple[InterfaceCandidate, ...]
+) -> CandidateCollection:
+    _validate_snapshot(snapshot, kind="candidate_collection", fields=_CANDIDATE_COLLECTION_FIELDS)
+    count = _exact_nonnegative_int(snapshot.payload["member_count"], "member_count")
+    if len(candidates) != count or len(snapshot.dependencies) != count:
+        raise ValueError("CandidateCollection members do not match their ordered dependencies.")
+    if tuple((role, ordinal) for role, ordinal, _ in snapshot.dependencies) != tuple(
+        ("candidate", i) for i in range(count)
+    ):
+        raise ValueError("CandidateCollection dependency order is invalid.")
+    return CandidateCollection(
+        candidates,
+        _selection_evidence=_tree_decode(snapshot.payload["selection_evidence"]),
+        _search_evidence=(
+            None if snapshot.payload["search_evidence"] is None else
+            {**_tree_decode(snapshot.payload["search_evidence"]),
+             "witness": tuple(_tree_decode(snapshot.payload["search_evidence"])["witness"])}
+        ),
+    )
+
+
+def encode_interface(
+    interface: Interface, *, candidate_content_id: str,
+    candidate_content_ids: tuple[str, ...] | None = None,
+) -> StoredSnapshot:
+    if not isinstance(interface, Interface) or interface.candidate is None:
+        raise TypeError("Interface codec supports only candidate-built Interface states.")
+    if not isinstance(candidate_content_id, str) or not candidate_content_id.startswith("snapshot:v1:"):
+        raise ValueError("Interface candidate content ID is malformed.")
+    if candidate_content_ids is None or len(candidate_content_ids) != 3:
+        raise ValueError("Interface codec requires candidate, Surface A, and Surface B content IDs.")
+    if candidate_content_ids[0] != candidate_content_id:
+        raise ValueError("Interface dependency closure must start with its exact candidate recipe.")
+    atoms = interface.to_ase()
+    if atoms.info.get("calm:interface_construction", {}).get("schema") != "calm.interface_construction.v2":
+        raise ValueError("Legacy vacuum-containing Interface construction metadata is unsupported.")
+    rotation_a = np.eye(3)
+    rotation_b = np.eye(3)
+    rotation_a[:2, :2] = interface.candidate._rotation_a
+    rotation_b[:2, :2] = interface.candidate._rotation_b
+    identity_envelope = _interface_identity_envelope(
+        candidate_id=interface.candidate.scientific_id,
+        surface_a_id=interface.candidate.surface_a.scientific_id,
+        surface_b_id=interface.candidate.surface_b.scientific_id,
+        settings=interface.settings.to_dict(),
+        supercell_a=interface.candidate._map_a,
+        supercell_b=interface.candidate._map_b,
+        rotation_a=rotation_a, rotation_b=rotation_b,
+        atoms=atoms, side_a_indices=interface.side_a_indices,
+        side_b_indices=interface.side_b_indices, strain=interface.strain_state,
+        deformation_accounting=atoms.info.get("calm:slab_deformation_accounting"),
+        relaxation_deformation=atoms.info.get("calm:interface_relaxation_deformation"),
+        relaxation_evidence=atoms.info.get("calm:relaxation_calculator_uid"),
+    )
+    payload = {
+        "structure": _structure_encode(atoms),
+        "atoms_info": _tree_encode(atoms.info),
+        "settings": _tree_encode(interface.settings.to_dict()),
+        "side_a_indices": _array(interface.side_a_indices, dtype="<i8"),
+        "side_b_indices": _array(interface.side_b_indices, dtype="<i8"),
+        "strain_state": _tree_encode(interface.strain_state),
+        "scientific_id": interface.scientific_id,
+        "stage": interface.stage,
+        "history": _tree_encode(interface.history),
+        "identity_envelope": _tree_encode(identity_envelope),
+    }
+    dependencies = (
+        ("candidate", 0, candidate_content_ids[0]),
+        ("surface_a", 0, candidate_content_ids[1]),
+        ("surface_b", 0, candidate_content_ids[2]),
+    )
+    return StoredSnapshot(
+        kind="interface", codec_version=CODEC_VERSION, scientific_id=interface.scientific_id,
+        payload=payload,
+        dependencies=dependencies,
+    )
+
+
+def decode_interface(snapshot: StoredSnapshot, candidate: InterfaceCandidate) -> Interface:
+    if not isinstance(snapshot, StoredSnapshot) or snapshot.kind != "interface" or snapshot.codec_version != CODEC_VERSION:
+        raise ValueError("Unsupported Interface snapshot kind or codec version.")
+    if snapshot.scientific_id is None or not snapshot.scientific_id.startswith("science:interface:v1:"):
+        raise ValueError("Interface scientific identity has an incompatible namespace.")
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _INTERFACE_FIELDS:
+        raise ValueError("Interface payload fields do not match its versioned contract.")
+    if len(snapshot.dependencies) != 3 or tuple(
+        (role, ordinal) for role, ordinal, _ in snapshot.dependencies
+    ) != (("candidate", 0), ("surface_a", 0), ("surface_b", 0)):
+        raise ValueError("Interface candidate closure must contain ordered source Surfaces.")
+    if not isinstance(candidate, InterfaceCandidate):
+        raise TypeError("Interface dependency must be an InterfaceCandidate.")
+    atoms = _structure_decode(snapshot.payload["structure"], pbc=(True, True, True))
+    atoms.info = _tree_decode(snapshot.payload["atoms_info"])
+    from calm.public.inputs.settings import BuildSettings
+    settings = BuildSettings(**_tree_decode(snapshot.payload["settings"]))
+    a_shape = tuple(snapshot.payload["side_a_indices"].get("shape", ()))
+    b_shape = tuple(snapshot.payload["side_b_indices"].get("shape", ()))
+    if len(a_shape) != 1 or len(b_shape) != 1:
+        raise ValueError("Interface membership arrays must be rank-one vectors.")
+    a_indices = _decode_array(snapshot.payload["side_a_indices"], dtype="<i8", shape=a_shape)
+    b_indices = _decode_array(snapshot.payload["side_b_indices"], dtype="<i8", shape=b_shape)
+    strain = _tree_decode(snapshot.payload["strain_state"])
+    # Interface factory validates actual geometry, source composition, and membership.
+    from calm.interface.pipeline import _embed_2x2_in_3x3
+    metadata = atoms.info.get("calm:interface_construction", {})
+    envelope = _interface_identity_envelope(
+        candidate_id=candidate.scientific_id,
+        surface_a_id=candidate.surface_a.scientific_id,
+        surface_b_id=candidate.surface_b.scientific_id,
+        settings=settings.to_dict(), supercell_a=candidate._map_a,
+        supercell_b=candidate._map_b,
+        rotation_a=_embed_2x2_in_3x3(metadata.get("rotation_a"), dtype="float"),
+        rotation_b=_embed_2x2_in_3x3(metadata.get("rotation_b"), dtype="float"),
+        atoms=atoms, side_a_indices=a_indices, side_b_indices=b_indices,
+        strain=strain,
+        deformation_accounting=atoms.info.get("calm:slab_deformation_accounting"),
+        relaxation_deformation=atoms.info.get("calm:interface_relaxation_deformation"),
+        relaxation_evidence=atoms.info.get("calm:relaxation_calculator_uid"),
+    )
+    from calm.keys._canonical_v2 import CanonicalIdentityDomain, canonical_identity_digest_v2
+    expected_id = "science:interface:v1:" + canonical_identity_digest_v2(
+        envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+    )
+    if expected_id != snapshot.scientific_id or snapshot.payload["scientific_id"] != expected_id:
+        raise ValueError("Interface identity does not match its exact stored state.")
+    identity_payload = snapshot.payload.get("identity_envelope", {}).get("payload", {})
+    if (identity_payload.get("surface_a_id"), identity_payload.get("surface_b_id")) != (
+        candidate.surface_a.scientific_id, candidate.surface_b.scientific_id
+    ):
+        raise ValueError("Interface surface IDs disagree with candidate closure.")
+    return Interface._from_built(
+        candidate=candidate, atoms=atoms, settings=settings,
+        side_a_indices=a_indices, side_b_indices=b_indices,
+        strain_state=strain, scientific_id=expected_id, stage=snapshot.payload["stage"],
+        history=tuple(_tree_decode(snapshot.payload["history"])),
+    )
+
+
+def encode_search_result(
+    result: Any, *, surface_a_content_id: str, surface_b_content_id: str,
+    candidate_collection_content_id: str,
+) -> StoredSnapshot:
+    from calm.interface.results import InterfaceSearchResult
+    if not isinstance(result, InterfaceSearchResult) or not result.verify_identity():
+        raise ValueError("Search result codec requires a fully validated completed result.")
+    payload = {
+        "settings": result.settings.to_dict(),
+        "requested_settings": result.requested_settings.to_dict(),
+        "n_accepted_correspondences": result.n_accepted_correspondences,
+        "n_admitted": result.n_admitted,
+        "audit": _tree_encode(result.audit),
+        "admitted_population_digest": result.admitted_population_digest,
+        "population_witness": _tree_encode(result.admitted_population_witness),
+        "pareto_policy": result.pareto_policy,
+        "pareto_policy_version": result.pareto_policy_version,
+        "identity_payload": _tree_encode(result._identity_payload),
+        "search_request_id": result.search_request_id,
+        "scientific_id": result.scientific_id,
+        "member_count": result.n_retained,
+    }
+    return StoredSnapshot(
+        kind="interface_search_result", codec_version=CODEC_VERSION,
+        scientific_id=result.scientific_id, payload=payload,
+        dependencies=(
+            ("candidate_collection", 0, candidate_collection_content_id),
+            ("surface_a", 0, surface_a_content_id),
+            ("surface_b", 0, surface_b_content_id),
+        ),
+    )
+
+
+def decode_search_result(
+    snapshot: StoredSnapshot,
+    surface_a: Surface,
+    surface_b: Surface,
+    candidates: CandidateCollection,
+):
+    from calm.interface.results import InterfaceSearchResult
+    from calm.public.inputs.settings import SearchSettings
+
+    _validate_snapshot(snapshot, kind="interface_search_result", fields=_SEARCH_FIELDS)
+    if len(snapshot.dependencies) != 3 or tuple(
+        (role, ordinal) for role, ordinal, _ in snapshot.dependencies
+    ) != (("candidate_collection", 0), ("surface_a", 0), ("surface_b", 0)):
+        raise ValueError("Search result dependencies must be ordered surfaces A/B then candidate collection.")
+    payload = snapshot.payload
+    result = InterfaceSearchResult(
+        surface_a=surface_a,
+        surface_b=surface_b,
+        settings=SearchSettings.from_dict(_tree_decode(payload["settings"])),
+        requested_settings=SearchSettings.from_dict(_tree_decode(payload["requested_settings"])),
+        candidates=candidates,
+        n_accepted_correspondences=_exact_nonnegative_int(
+            payload["n_accepted_correspondences"], "n_accepted_correspondences"
+        ),
+        n_admitted=_exact_nonnegative_int(payload["n_admitted"], "n_admitted"),
+        audit=_tree_decode(payload["audit"]),
+        admitted_population_digest=payload["admitted_population_digest"],
+        admitted_population_witness=_tree_decode(payload["population_witness"]),
+        pareto_policy=payload["pareto_policy"],
+        pareto_policy_version=_exact_positive_int(payload["pareto_policy_version"], "pareto_policy_version"),
+        identity_payload=_tree_decode(payload["identity_payload"]),
+        search_request_id=payload["search_request_id"],
+    )
+    if result.scientific_id != snapshot.scientific_id or not result.verify_identity():
+        raise ValueError("Search result identity or population evidence is inconsistent.")
+    if result.n_retained != payload["member_count"]:
+        raise ValueError("Search result retained count differs from candidate dependency.")
+    return result
+
+
+def decode_candidate_graph(search_snapshot: StoredSnapshot, graph: Mapping[str, Any]) -> tuple[InterfaceCandidate, ...]:
+    """Decode all retained candidate occurrence snapshots for one search result."""
+    candidate_collection = next(
+        (dependency_id for role, _ordinal, dependency_id in search_snapshot.dependencies
+         if role == "candidate_collection"),
+        None,
+    )
+    if candidate_collection is None or candidate_collection not in graph:
+        raise ValueError("Search graph lacks its candidate collection snapshot.")
+    collection_record = graph[candidate_collection]
+    collection = StoredSnapshot(
+        kind=collection_record["kind"],
+        codec_version=collection_record["codec_version"],
+        scientific_id=collection_record["scientific_id"],
+        payload=collection_record["payload"],
+        dependencies=tuple(collection_record["dependencies"]),
+    )
+    if collection.kind != "candidate_collection":
+        raise ValueError("Search candidate dependency is not a CandidateCollection.")
+    values = []
+    for role, ordinal, content_id in collection.dependencies:
+        row = graph.get(content_id)
+        if role != "candidate" or not isinstance(row, Mapping) or row["kind"] != "interface_candidate":
+            raise ValueError("CandidateCollection references an invalid candidate occurrence.")
+        candidate_snapshot = StoredSnapshot(
+            kind=row["kind"], codec_version=row["codec_version"],
+            scientific_id=row["scientific_id"], payload=row["payload"],
+            dependencies=tuple(row["dependencies"]),
+        )
+        source_ids = {edge[0]: edge[2] for edge in candidate_snapshot.dependencies}
+        surface_a_value = decode_stored_record(
+            {"content_id": source_ids["surface_a"], "graph": graph}
+        )
+        surface_b_value = decode_stored_record(
+            {"content_id": source_ids["surface_b"], "graph": graph}
+        )
+        values.append(decode_candidate(candidate_snapshot, (surface_a_value, surface_b_value)))
+    if tuple(role for role, _ordinal, _cid in collection.dependencies) != ("candidate",) * len(values):
+        raise ValueError("CandidateCollection roles are invalid.")
+    if tuple(ordinal for _role, ordinal, _cid in collection.dependencies) != tuple(range(len(values))):
+        raise ValueError("CandidateCollection ordinals are invalid.")
+    return tuple(values)
 
 
 def decode_stored_record(record: Mapping[str, Any]) -> Any:
@@ -538,23 +1058,61 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
             dependencies=tuple(row["dependencies"]),
         )
         dependencies = tuple(decode_node(dep_id) for _role, _ordinal, dep_id in snapshot.dependencies)
-        if snapshot.kind == "surface_collection":
+        if snapshot.kind in {"surface_collection", "candidate_collection"}:
             if len(dependencies) != len(snapshot.dependencies):
                 raise ValueError("SurfaceCollection stored dependency count is invalid.")
             for (role, ordinal, dep_id), dep in zip(snapshot.dependencies, dependencies, strict=True):
                 if (
-                    role != "surface"
+                    role != ("surface" if snapshot.kind == "surface_collection" else "candidate")
                     or ordinal < 0
-                    or graph[dep_id]["kind"] != "surface"
+                    or graph[dep_id]["kind"] != ("surface" if snapshot.kind == "surface_collection" else "interface_candidate")
                     or dep.scientific_id != graph[dep_id]["scientific_id"]
                 ):
                     raise ValueError("SurfaceCollection references an invalid ordered member.")
-            declared_count = _exact_nonnegative_int(
-                snapshot.payload.get("member_count"), "member_count"
-            )
+            declared_count = _exact_nonnegative_int(snapshot.payload.get("member_count"), "member_count")
             if declared_count != len(dependencies):
-                raise ValueError("SurfaceCollection payload count differs from its dependencies.")
-            value = decode_surface_collection(snapshot, dependencies)
+                raise ValueError("Collection payload count differs from its dependencies.")
+            if snapshot.kind == "surface_collection":
+                value = decode_surface_collection(snapshot, dependencies)
+            else:
+                value = decode_candidate_collection(snapshot, dependencies)
+        elif snapshot.kind == "interface_search_result":
+            if len(snapshot.dependencies) != 3:
+                raise ValueError("InterfaceSearchResult must reference ordered surfaces A/B and candidate collection.")
+            edge_by_role = {role: content_id for role, _ordinal, content_id in snapshot.dependencies}
+            if set(edge_by_role) != {"candidate_collection", "surface_a", "surface_b"}:
+                raise ValueError("InterfaceSearchResult dependency roles are invalid.")
+            surface_a = decode_stored_record({"content_id": edge_by_role["surface_a"], "graph": graph})
+            surface_b = decode_stored_record({"content_id": edge_by_role["surface_b"], "graph": graph})
+            candidate_values = decode_candidate_graph(snapshot, graph)
+            collection_row = graph[edge_by_role["candidate_collection"]]
+            if collection_row["kind"] != "candidate_collection":
+                raise ValueError("Search result candidate dependency has the wrong snapshot kind.")
+            collection_snapshot = StoredSnapshot(
+                kind=collection_row["kind"], codec_version=collection_row["codec_version"],
+                scientific_id=collection_row["scientific_id"], payload=collection_row["payload"],
+                dependencies=tuple(collection_row["dependencies"]),
+            )
+            collection = decode_candidate_collection(collection_snapshot, candidate_values)
+            value = decode_search_result(snapshot, surface_a, surface_b, collection)
+        elif snapshot.kind == "interface":
+            if len(snapshot.dependencies) != 3 or tuple(
+                (role, ordinal) for role, ordinal, _ in snapshot.dependencies
+            ) != (("candidate", 0), ("surface_a", 0), ("surface_b", 0)):
+                raise ValueError("Interface candidate closure must begin with the exact recipe and ordered Surfaces.")
+            if graph[snapshot.dependencies[0][2]]["kind"] != "interface_candidate":
+                raise ValueError("Interface primary dependency is not an InterfaceCandidate.")
+            if tuple(graph[dep_id]["scientific_id"] for _role, _ordinal, dep_id in snapshot.dependencies[1:]) != (
+                graph[snapshot.dependencies[0][2]]["payload"]["recipe"]["identity_recipe"][
+                    "surface_a_scientific_id"
+                ],
+                graph[snapshot.dependencies[0][2]]["payload"]["recipe"]["identity_recipe"][
+                    "surface_b_scientific_id"
+                ],
+            ):
+                raise ValueError("Interface source Surface edges do not match candidate identity.")
+            candidate = dependencies[0]
+            value = decode_interface(snapshot, candidate)
         elif snapshot.kind == "material" and snapshot.payload.get("state") == "optimized_bulk":
             parent_id = snapshot.dependencies[0][2] if len(snapshot.dependencies) == 1 else None
             parent_row = graph.get(parent_id) if parent_id is not None else None
