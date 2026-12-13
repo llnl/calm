@@ -111,6 +111,20 @@ The supported strain objectives are:
 
 The chosen metric determines which sampled `alpha` is selected. Registry refinement then holds that strain allocation and both contact gaps fixed while exploring periodic in-plane translations.
 
+The standalone `scan_strain_partition()` also supports `gamma_eV_per_A2` when
+given an explicit `EnergyConvention(formula="interface_excess_strained_bulk",
+n_interfaces=2)`. It rebuilds each alpha on the same corrected periodic
+bicrystal recipe, retaining both contact gaps and fractional registry, evaluates
+the raw interface energy and matching unrelaxed scaled-position strained-bulk
+references, then selects by excess per area. This differs from the legacy
+managed gamma scan: it does not construct a vacuum-containing target and it uses
+the explicit two-contact denominator with each sample's actual interface area.
+The returned sample retains its reference set and derived energy; failed
+reference calculations are recorded as failed samples and excluded from
+selection. This is a computational convention for the modeled cell, not proof
+that the two periodic junctions are equivalent or independently validated
+physical interface energies.
+
 ## Inspect the result
 
 ```python

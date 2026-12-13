@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from math import isfinite
 from types import SimpleNamespace
@@ -1118,8 +1119,15 @@ def evaluate_reference_energies(
     convention.reference_capability().raise_for_calculated_references()
     if effective_settings.mode != "single_point":
         raise ValueError("Strained-bulk reference calculations require single_point energy mode.")
-    if (calculator is None) == (potential is None):
-        raise ValueError("Provide exactly one of calculator= or potential=.")
+    resolved_calculator = controls.pop("_resolved_calculator", None)
+    if resolved_calculator is None:
+        if (calculator is None) == (potential is None):
+            raise ValueError("Provide exactly one of calculator= or potential=.")
+        calculator_scope = resolve_calculator(calculator=calculator, potential=potential)
+    else:
+        if calculator is not None or potential is not None:
+            raise ValueError("A resolved calculator cannot be combined with calculator= or potential=.")
+        calculator_scope = nullcontext(resolved_calculator)
     if isinstance(target, RelaxationResult):
         if not target.converged or target.interface is None:
             raise ValueError("Strained-bulk references require a converged terminal interface.")
@@ -1220,7 +1228,7 @@ def evaluate_reference_energies(
             )
         )
 
-    with resolve_calculator(calculator=calculator, potential=potential) as resolved:
+    with calculator_scope as resolved:
         evidence = dict(resolved.evidence)
         if evidence.get("status") != "identified" or not isinstance(evidence.get("calculator_uid"), str):
             raise ValueError("Calculated references require identified calculator evidence.")

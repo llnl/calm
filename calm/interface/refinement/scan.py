@@ -18,7 +18,7 @@ from calm.public.inputs.settings import BuildSettings, StrainPartitionSettings
 
 @dataclass(frozen=True, slots=True)
 class StrainPartitionSample:
-    """One sampled interface and its raw-energy objective evidence."""
+    """One sampled interface and its raw-energy or reference-derived objective."""
 
     alpha: float
     interface: Any | None
@@ -29,6 +29,8 @@ class StrainPartitionSample:
     objective_units: str | None
     _scientific_state: Any = None
     failure: str | None = None
+    references: Any = None
+    interfacial_energy: Any = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "_scientific_state", _freeze(self._scientific_state))
@@ -49,6 +51,7 @@ class StrainPartitionScan:
     best_point: StrainPartitionSample | None
     calculator: dict[str, Any]
     status: str = "completed"
+    convention: Any = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "points", tuple(self.points))
@@ -121,12 +124,16 @@ def scan_strain_partition(
     settings: StrainPartitionSettings | None = None,
     **controls: Any,
 ) -> StrainPartitionScan:
-    """Evaluate raw potential-energy density over exact geodesic alpha states.
+    """Evaluate raw density or strained-bulk excess over exact alpha states.
 
     Each sample rebuilds the selected immutable candidate recipe, retaining the
-    input gap, periodic gap, and fractional registry. ``gamma_eV_per_A2`` is blocked
-    pending Q03's approved and independently qualified compatible reference
-    construction and multiplicity; it is never approximated from raw energy.
+    input gap, periodic gap, and fractional registry. The gamma objective is the
+    strained-bulk excess from compatible per-alpha references under an explicit
+    two-contact convention; it is not inferred from raw energy. Unlike the
+    legacy managed gamma scan, this standalone path samples periodic bicrystal
+    geometry with both input gaps retained and divides the formula excess by
+    ``2 * actual_interface_area``; the legacy vacuum target and baseline gamma
+    normalization are not reproduced.
     Both source bulks must carry converged, identified optimization evidence from
     the same calculator used by the scan. Failed alpha points are retained with
     available terminal state and diagnostics; they are excluded from selection.
@@ -156,9 +163,12 @@ def scan_strain_partition(
         raise TypeError("settings must be a StrainPartitionSettings instance.")
     settings.validate()
     metric = canonical_strain_metric(settings.resolve_metric())
-    if convention is not None:
-        if metric == "potential_energy_density_eV_per_A2":
+    if metric == "potential_energy_density_eV_per_A2":
+        if convention is not None:
             raise ValueError("A raw potential-energy-density scan rejects convention=.")
+    else:
+        if convention is None:
+            raise ValueError("gamma_eV_per_A2 requires an explicit EnergyConvention.")
         from calm.public.inputs.settings import EnergyConvention
 
         if not isinstance(convention, EnergyConvention):
@@ -169,17 +179,10 @@ def scan_strain_partition(
                 "Strain-partition gamma requires formula="
                 "'interface_excess_strained_bulk'."
             )
-        raise NotImplementedError(
-            "Q03 blocks gamma_eV_per_A2 scans: a compatible explicit reference "
-            "calculation, interface multiplicity, and Cu/Ni topology have not "
-            "been independently qualified."
-        )
-    if metric == "gamma_eV_per_A2":
-        raise NotImplementedError(
-            "Q03 blocks gamma_eV_per_A2 scans: the strained-bulk reference "
-            "geometry and interface multiplicity require an approved, qualified "
-            "EnergyConvention. Use potential_energy_density_eV_per_A2 instead."
-        )
+        if convention.area_source != "authoritative_interface_area":
+            raise ValueError("Standalone gamma scans require authoritative interface area.")
+        if convention.n_interfaces != 2:
+            raise ValueError("The corrected two-contact periodic bicrystal requires n_interfaces=2.")
     if (calculator is None) == (potential is None):
         raise ValueError("Provide exactly one of calculator= or potential=.")
 
@@ -216,6 +219,8 @@ def scan_strain_partition(
             sample = None
             energy = None
             area = None
+            references = None
+            interfacial_energy = None
             try:
                 sample_settings = BuildSettings(
                     alpha=alpha,
@@ -230,11 +235,35 @@ def scan_strain_partition(
                     raise ValueError("Sample interface area must be finite and positive.")
                 atoms.calc = resolved.calculator
                 energy = float(atoms.get_potential_energy())
-                objective = energy / area
                 if not isfinite(energy):
                     raise ValueError("Calculator returned non-finite interface energy.")
+                if metric == "potential_energy_density_eV_per_A2":
+                    objective = energy / area
+                else:
+                    from calm.interface.refinement.relaxation import EnergyResult
+                    from calm.public.inputs.settings import EnergySettings
+                    from calm.interface.energy.standalone import (
+                        derive_interfacial_energy,
+                        evaluate_reference_energies,
+                    )
+
+                    raw_energy = EnergyResult(
+                        interface=sample,
+                        total_energy_eV=energy,
+                        settings=EnergySettings(),
+                        calculator_evidence=dict(resolved.evidence),
+                    )
+                    references = evaluate_reference_energies(
+                        sample,
+                        convention=convention,
+                        _resolved_calculator=resolved,
+                    )
+                    interfacial_energy = derive_interfacial_energy(
+                        raw_energy, references, convention=convention
+                    )
+                    objective = interfacial_energy.value_eV_per_A2
                 if not isfinite(objective):
-                    raise ValueError("Raw energy-density objective is non-finite.")
+                    raise ValueError("Strain-partition objective is non-finite.")
             except Exception as exc:
                 samples.append(
                     StrainPartitionSample(
@@ -247,8 +276,10 @@ def scan_strain_partition(
                         objective_units=None,
                             _scientific_state=(
                             sample.strain_state if sample is not None else None
-                        ),
+                            ),
                         failure=f"{type(exc).__name__}: {exc}",
+                        references=references,
+                        interfacial_energy=interfacial_energy,
                     )
                 )
                 continue
@@ -260,8 +291,14 @@ def scan_strain_partition(
                     total_energy_eV=energy,
                     area_A2=area,
                     objective_value=objective,
-                    objective_units="eV/angstrom^2",
+                    objective_units=(
+                        "eV/angstrom^2"
+                        if metric == "potential_energy_density_eV_per_A2"
+                        else "eV/angstrom^2 interface excess per interface"
+                    ),
                     _scientific_state=sample.strain_state,
+                    references=references,
+                    interfacial_energy=interfacial_energy,
                 )
             )
         calculator_evidence = dict(resolved.evidence)
@@ -288,6 +325,7 @@ def scan_strain_partition(
         best_point=None if selected is None else selected["sample"],
         calculator=calculator_evidence,
         status="completed" if len(valid_samples) == len(samples) else "partial",
+        convention=convention,
     )
 
 

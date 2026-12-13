@@ -372,24 +372,28 @@ Report bulk optimization outcome, terminal geometry, and stopping evidence.
 
 ## Standalone strain-partition scan
 
-`calm.scan_strain_partition()` returns this standalone result. The
-raw potential-energy-density objective is total interface energy divided
-by the actual sampled cell area. Gamma requires explicit compatible
-references and remains unavailable until its reference convention is
-qualified. When input gap and vacuum differ, this standalone scan
-preserves the input vacuum explicitly; legacy strain paths could use
-the gap for vacuum. Raw-energy results may therefore differ from those
-legacy paths even when the alpha and calculator are otherwise equal.
+`calm.scan_strain_partition()` returns this standalone result. Its raw
+objective divides total energy by actual sampled area. The supported
+`gamma_eV_per_A2` objective requires an explicit
+`interface_excess_strained_bulk` convention with
+`area_source="authoritative_interface_area"` and `n_interfaces=2`.
+Each alpha uses
+compatible strained-bulk references for that sample's deformation;
+excess is divided by twice its actual area. Both contact gaps and the
+fractional registry are preserved. Each sample retains references and
+derived energy. Unlike the legacy managed scan, this uses corrected
+periodic geometry; contacts are not assumed equivalent.
 
 ### `calm.StrainPartitionScan` { #strainpartitionscan }
 
-Store standalone strain-partition samples, objective values, and the selected interface state.
+Store ordered raw-density or strained-bulk excess samples, references, failures, and selected interface state.
 
-**Key attributes:** `source_interface`, `settings`, `points`, `best_point`, `best_interface`, `calculator`, `status`, `objective`, `samples`
+**Key attributes:** `source_interface`, `settings`, `points`, `best_point`, `best_interface`, `calculator`, `status`, `convention`, `objective`, `samples`
 
 
 Each point carries its actual `interface`, `scientific_state`, total
-energy in eV, sampled area in Å², and objective value in eV/Å².
+energy in eV, sampled area in Å², and objective value. Gamma points
+also retain their reference set and derived interfacial energy.
 
 ## Standalone registry search
 

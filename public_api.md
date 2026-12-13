@@ -41,8 +41,8 @@ surfaces.
 | calm.optimize_bulk | function | operations | Optimize a periodic bulk with an ASE calculator or Potential. |
 | calm.SearchSettings | class | settings | Control coherent-interface search bounds and candidate admission. |
 | calm.StrainPartitionSettings | class | settings | Control strain-partition sampling and objective selection. |
-| calm.StrainPartitionScan | class | results | Store standalone strain-partition samples, objective values, and the selected interface state. |
-| calm.scan_strain_partition | function | operations | Evaluate raw potential-energy density across geodesic strain partitions of one interface. |
+| calm.StrainPartitionScan | class | results | Store ordered raw-density or strained-bulk excess samples, references, failures, and selected interface state. |
+| calm.scan_strain_partition | function | operations | Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions. |
 | calm.BuildSettings | class | settings | Control periodic bicrystal construction, including both normal contact gaps. |
 | calm.RegistrySettings | class | settings | Control in-plane registry refinement. |
 | calm.RegistrySearchResult | class | results | Store standalone registry-search samples, objective evidence, effective seed, and selected interface. |

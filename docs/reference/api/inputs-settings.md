@@ -421,6 +421,7 @@ calm.ManualReferenceEvidence(
     vacuum_padding_A: tuple[float, float] | None = None,
     interface_formula_units: tuple[int, int] | None = None,
     reference_formula_units: tuple[int, int] | None = None,
+    reference_geometry_fingerprints: tuple[str, str] | None = None,
     deformation_gradients: tuple[Any, Any] | None = None,
     source_formula_counts: tuple[Mapping[int, int], Mapping[int, int]] | None = None,
     interface_relaxation: Mapping[str, Any] | None = None,

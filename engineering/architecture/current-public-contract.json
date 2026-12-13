@@ -181,6 +181,7 @@
         "best_interface",
         "calculator",
         "status",
+        "convention",
         "objective",
         "samples"
       ]
@@ -191,7 +192,7 @@
       "kind": "function",
       "implementation": "calm.interface.refinement.scan.scan_strain_partition",
       "group": "operations",
-      "purpose": "Evaluate raw potential-energy density across geodesic strain partitions of one interface.",
+      "purpose": "Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.",
       "members": []
     },
     {
