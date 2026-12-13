@@ -103,7 +103,8 @@ def _store_interface(store, interface, name):
         material = surface.material
         material_id = None
         if material.state == "optimized_bulk":
-            parent_source = Material.from_ase(tutorial_structure("cu" if material.formula == "Cu" else "ni"))
+            parent_source = material.input_material
+            assert parent_source is not None
             parent_record = encode_material(parent_source)
             parent_id = store.write_snapshot(parent_record)
             optimized_record = encode_material(

@@ -32,12 +32,13 @@ _SUPPORTED_DISPLAY_INFO = frozenset(
 
 
 class Material:
-    """An immutable snapshot of one unoptimized periodic bulk geometry.
+    """An immutable snapshot of one periodic bulk geometry state.
 
     ``to_ase()`` returns the submitted geometry (ASE row-cell convention),
     while ``conventional_atoms()`` and ``primitive_atoms()`` return detached
     cells from the existing spglib-backed :class:`calm.bulk.bulk.Bulk`
-    standardization. Lengths are in angstrom. This first snapshot version
+    standardization. Lengths are in angstrom. Optimized states retain their
+    original immutable input Material. This snapshot version
     accepts only ASE's required ``numbers``/``positions`` arrays, no constraints,
     and CALM's three tutorial display-info keys; unsupported state is rejected
     rather than silently omitted. An attached calculator is not retained.
@@ -52,6 +53,7 @@ class Material:
         "_scientific_id",
         "_formula",
         "_optimization",
+        "_input_material",
         "_state",
         "_sealed",
     )
@@ -154,6 +156,7 @@ class Material:
         formula, _ = Formula(source.get_chemical_formula(mode="metal")).reduce()
         result._formula = str(formula)
         result._optimization = None
+        result._input_material = None
         result._state = "unoptimized"
         result._sealed = True
         return result
@@ -174,6 +177,7 @@ class Material:
         evidence = deepcopy(dict(optimization))
         evidence["input_material_scientific_id"] = parent.scientific_id
         object.__setattr__(result, "_optimization", evidence)
+        object.__setattr__(result, "_input_material", parent)
         object.__setattr__(result, "_state", "optimized_bulk")
         return result
 
@@ -206,6 +210,11 @@ class Material:
         """Detached calculator/optimizer evidence, if this is an optimized state."""
 
         return None if self._optimization is None else deepcopy(self._optimization)
+
+    @property
+    def input_material(self) -> "Material | None":
+        """Immutable original Material used to construct this optimized state."""
+        return self._input_material
 
     @property
     def state(self) -> str:

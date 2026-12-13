@@ -20,6 +20,8 @@ from calm.project.storage.codecs import (
     encode_material,
     encode_surface,
     encode_surface_collection,
+    encode_candidate,
+    encode_interface,
 )
 from calm.project.storage.store import StoredSnapshot, _normalize, open_snapshot_store
 from calm.slab.surface import SurfaceCollection, generate_surfaces
@@ -85,8 +87,51 @@ def test_material_round_trip_unoptimized_and_emt_evidence(material_pair):
     })
     assert restored.scientific_id == optimized.scientific_id
     assert restored.state == "optimized_bulk"
+    assert restored.input_material.scientific_id == source.scientific_id
     assert restored.optimization == optimized.optimization
     _assert_atoms_equal(restored.to_ase(), optimized.to_ase())
+
+
+def test_optimized_material_encoding_uses_retained_input(material_pair):
+    source, optimized = material_pair
+    encoded = encode_material(optimized)
+    assert encoded.dependencies[0][:2] == ("input_material", 0)
+    assert encoded.dependencies[0][2] == _normalize(encode_material(source))[2]
+    assert optimized.input_material.scientific_id == source.scientific_id
+    assert optimized.scientific_id == source.scientific_id
+    _assert_atoms_equal(optimized.to_ase(), source.to_ase())
+    atoms_input = optimize_bulk(source.to_ase(), calculator=EMT(), relax_cell=False, steps=50).material
+    assert atoms_input.input_material.scientific_id == source.scientific_id
+
+
+def test_surface_and_interface_encode_from_retained_optimized_bulk_dependencies():
+    materials = []
+    for element in ("cu", "ni"):
+        source = Material.from_ase(tutorial_structure(element))
+        optimized = optimize_bulk(source, calculator=EMT(), relax_cell=False, steps=50)
+        assert optimized.converged and optimized.material is not None
+        materials.append(optimized.material)
+    surfaces = [generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=7.0).one()
+                for material in materials]
+    assert all(surface.material.input_material is not None for surface in surfaces)
+    material_snapshots = tuple(encode_material(surface.material) for surface in surfaces)
+    material_ids = tuple(_normalize(record)[2] for record in material_snapshots)
+    surface_records = tuple(encode_surface(surface, material_content_id=content_id)
+                            for surface, content_id in zip(surfaces, material_ids, strict=True))
+    from calm.interface.search import search_interfaces
+    from calm.public.inputs.settings import BuildSettings, SearchSettings
+    candidate = search_interfaces(*surfaces, settings=SearchSettings(
+        max_principal_strain=.05, max_atoms=100, max_supercell_index=2,
+        max_candidates=1, surface_symmetry_mode="identity_only",
+    )).best
+    interface = candidate.build(settings=BuildSettings(gap=2.4, periodic_gap=2.4))
+    surface_ids = tuple(_normalize(record)[2] for record in surface_records)
+    candidate_record = encode_candidate(candidate, surface_a_content_id=surface_ids[0],
+                                        surface_b_content_id=surface_ids[1])
+    candidate_id = _normalize(candidate_record)[2]
+    interface_record = encode_interface(interface, candidate_content_id=candidate_id,
+                                        candidate_content_ids=(candidate_id, *surface_ids))
+    assert interface_record.scientific_id == interface.scientific_id
 
 
 def test_surface_and_collection_round_trip_store_dedup_and_detached_close(tmp_path, surfaces):

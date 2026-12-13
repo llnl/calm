@@ -335,6 +335,8 @@ def test_ase_input_calculator_attachment_is_preserved_on_success():
     }
     result = optimize_bulk(source, calculator=calculator, relax_cell=False)
     assert result.converged
+    assert result.material.input_material is result.input_material
+    assert result.material.input_material.scientific_id == result.input_material.scientific_id
     assert isinstance(source.calc, EMT)
 
 

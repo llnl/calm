@@ -301,8 +301,19 @@ def encode_material(
     }
     dependencies: tuple[tuple[str, int, str], ...] = ()
     if material.state == "optimized_bulk":
-        if not isinstance(input_material, Material) or input_material_content_id is None:
-            raise ValueError("Optimized Material encoding requires its input Material content ID.")
+        retained_input = material.input_material
+        if retained_input is None:
+            raise ValueError(
+                "Optimized Material lacks its original input Material dependency; "
+                "it cannot be reconstructed from scientific ID alone."
+            )
+        if input_material is not None and input_material.scientific_id != retained_input.scientific_id:
+            raise ValueError("Provided input Material differs from the retained optimization dependency.")
+        input_material = retained_input
+        if input_material_content_id is None:
+            input_material_content_id = _normalize(encode_material(input_material))[2]
+        elif not isinstance(input_material_content_id, str) or not input_material_content_id.startswith("snapshot:v1:"):
+            raise ValueError("Optimized Material input content ID is malformed.")
         if input_material.scientific_id != material.optimization["input_material_scientific_id"]:
             raise ValueError("Input Material does not match optimized Material provenance.")
         if set(material.optimization) != _OPTIMIZATION_EVIDENCE_FIELDS:
@@ -376,6 +387,8 @@ def decode_material(snapshot: StoredSnapshot, parent: Material | None = None) ->
         if not isinstance(parent, Material) or parent.scientific_id != optimization["input_material_scientific_id"]:
             raise ValueError("Optimized Material dependency does not match its input scientific identity.")
         material = Material._from_ase(atoms, parent=parent, optimization=optimization)
+        if material.input_material is not parent:
+            raise ValueError("Optimized Material did not retain its decoded input dependency.")
     else:
         raise ValueError(f"Unsupported Material state {state!r}.")
     if material.scientific_id != snapshot.scientific_id:

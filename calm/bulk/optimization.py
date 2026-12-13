@@ -122,8 +122,8 @@ def optimize_bulk(
 
     Optimization runs on a detached working copy; neither caller geometry nor an
     ASE calculator attached to an Atoms input is changed. Converged output is a
-    new immutable Material carrying calculator,
-    optimization and deformation-independent geometry evidence. A finite but
+    new immutable Material carrying its actual input Material dependency,
+    calculator and optimization evidence. A finite but
     unconverged terminal structure is returned separately; it is never marked as
     an optimized Material. Providers and optimizers are existing ASE/CALM paths.
     """

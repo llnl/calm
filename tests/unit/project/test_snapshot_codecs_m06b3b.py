@@ -68,8 +68,8 @@ def _write_interface(store, interface):
     for surface in (interface.candidate.surface_a, interface.candidate.surface_b):
         material = surface.material
         if material.state == "optimized_bulk":
-            parent_atoms = tutorial_structure("cu" if material.formula == "Cu" else "ni")
-            parent = Material.from_ase(parent_atoms)
+            parent = material.input_material
+            assert parent is not None
             parent_id = store.write_snapshot(encode_material(parent))
             material_id = store.write_snapshot(encode_material(
                 material, input_material=parent, input_material_content_id=parent_id
@@ -119,7 +119,8 @@ def _interface_closure(store, interface):
     for surface in (interface.candidate.surface_a, interface.candidate.surface_b):
         material = surface.material
         if material.state == "optimized_bulk":
-            parent = Material.from_ase(tutorial_structure("cu" if material.formula == "Cu" else "ni"))
+            parent = material.input_material
+            assert parent is not None
             parent_id = store.write_snapshot(encode_material(parent))
             material_id = store.write_snapshot(encode_material(
                 material, input_material=parent, input_material_content_id=parent_id
