@@ -86,6 +86,13 @@ _DERIVED_ENERGY_FIELDS = {
     "n_interfaces", "denominator_A2", "value_eV_per_A2", "value_J_per_m2",
     "components",
 }
+_STRAIN_SCAN_FIELDS = {"settings", "calculator", "status", "convention", "samples", "best_index"}
+_REGISTRY_RESULT_FIELDS = {
+    "settings", "requested_seed", "effective_seed", "seed_base_policy",
+    "declaration_id", "operation_id", "calculator", "status", "n_accepted",
+    "score_trace", "proposal_trace", "protocol", "samples", "best_index",
+    "objective", "objective_units",
+}
 _REFERENCE_FIELDS = {
     "side", "kind", "total_energy_eV", "energy_eV_per_formula_unit",
     "n_formula_units", "reference_formula_units", "reduced_composition",
@@ -579,7 +586,7 @@ def _validate_snapshot(snapshot: StoredSnapshot, *, kind: str, fields: set[str])
         raise TypeError("Expected a StoredSnapshot envelope.")
     if snapshot.kind != kind or snapshot.codec_version != CODEC_VERSION:
         raise ValueError(f"Unsupported {kind} snapshot kind or codec version.")
-    if kind in {"surface_collection", "candidate_collection"}:
+    if kind in {"surface_collection", "candidate_collection", "strain_partition_scan", "registry_search_result"}:
         if snapshot.scientific_id is not None:
             raise ValueError(f"{kind} must not carry a scientific state identity.")
     elif snapshot.scientific_id is None or not snapshot.scientific_id.startswith(
@@ -675,6 +682,10 @@ def decode_snapshot(snapshot: StoredSnapshot, dependencies: tuple[Any, ...] = ()
         if len(dependencies) != 2:
             raise ValueError("InterfacialEnergyResult requires raw EnergyResult and reference-set dependencies.")
         return decode_interfacial_energy_result(snapshot, dependencies[0], dependencies[1])
+    if snapshot.kind == "strain_partition_scan":
+        return decode_strain_partition_scan(snapshot, dependencies)
+    if snapshot.kind == "registry_search_result":
+        return decode_registry_search_result(snapshot, dependencies)
     raise ValueError(f"No scientific snapshot codec is registered for {snapshot.kind!r}.")
 
 
@@ -745,6 +756,12 @@ def encode_snapshot(
             value, energy_content_id=dependency_content_ids[0],
             reference_content_id=dependency_content_ids[1],
         )
+    from calm.interface.refinement.scan import StrainPartitionScan
+    if isinstance(value, StrainPartitionScan):
+        return encode_strain_partition_scan(value, dependency_content_ids=dependency_content_ids)
+    from calm.interface.refinement.registry_search import RegistrySearchResult
+    if isinstance(value, RegistrySearchResult):
+        return encode_registry_search_result(value, dependency_content_ids=dependency_content_ids)
     from calm.interface.results import InterfaceSearchResult
     if isinstance(value, InterfaceSearchResult):
         if len(dependency_content_ids) != 3:
@@ -1390,7 +1407,7 @@ def encode_energy_result(result: EnergyResult, *, interface_content_id: str) -> 
 
 
 def decode_energy_result(snapshot: StoredSnapshot, interface: Interface) -> EnergyResult:
-    if snapshot.kind != "energy_result" or snapshot.codec_version != CODEC_VERSION:
+    if snapshot.kind not in {"energy_result", "strain_scan_raw_energy"} or snapshot.codec_version != CODEC_VERSION:
         raise ValueError("Unsupported EnergyResult snapshot kind or version.")
     if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _ENERGY_RESULT_FIELDS:
         raise ValueError("EnergyResult payload fields are invalid.")
@@ -2095,6 +2112,364 @@ def decode_candidate_graph(search_snapshot: StoredSnapshot, graph: Mapping[str, 
     return tuple(values)
 
 
+def encode_strain_partition_scan(
+    scan: Any, *, dependency_content_ids: tuple[str | None, ...]
+) -> StoredSnapshot:
+    """Encode a scan and its ordered Interface/thermodynamic dependencies.
+
+    IDs are source Interface, sampled Interfaces, then (for each gamma sample)
+    its ReferenceEnergySet, raw EnergyResult, and derived result IDs.
+    Reference geometry and energetic state are shared through those nodes.
+    """
+    from calm.interface.refinement.scan import StrainPartitionScan
+
+    if not isinstance(scan, StrainPartitionScan):
+        raise TypeError("encode_strain_partition_scan requires StrainPartitionScan.")
+    if len(dependency_content_ids) < 1 + len(scan.points):
+        raise ValueError("Strain scan dependency IDs omit source or sampled Interfaces.")
+    ids = iter(dependency_content_ids)
+    source_id = next(ids)
+    if source_id is None or scan.source_interface.candidate is None:
+        raise ValueError("Strain scan requires its candidate-built source Interface snapshot.")
+    sample_ids = tuple(next(ids) for _ in scan.points)
+    edges = [("source_interface", 0, source_id)]
+    sample_rows = []
+    gamma_ids = iter(ids)
+    for index, (point, interface_id) in enumerate(zip(scan.points, sample_ids, strict=True)):
+        if (point.interface is None) != (interface_id is None):
+            raise ValueError("Strain sample Interface dependency does not match sample state.")
+        if point.interface is not None and point.interface.candidate is None:
+            raise ValueError("Strain sample Interface must retain its candidate correspondence.")
+        if point.interface is not None:
+            edges.append(("sample_interface", index, interface_id))
+        references_id = energy_id = derived_id = None
+        if point.references is not None:
+            references_id, energy_id, derived_id = next(gamma_ids), next(gamma_ids), next(gamma_ids)
+            if any(content_id is None for content_id in (references_id, energy_id, derived_id)):
+                raise ValueError("Gamma strain sample is missing a required evidence content ID.")
+            raw_record = StoredSnapshot(
+                kind="strain_scan_raw_energy", codec_version=CODEC_VERSION,
+                scientific_id=None,
+            payload={
+                "total_energy_eV": point.total_energy_eV,
+                    "settings": _tree_encode(EnergySettings().to_dict()),
+                    "calculator_evidence": _identity_encode(point.references.calculator_evidence),
+                    "status": "completed",
+                },
+                dependencies=(("interface", 0, interface_id),),
+            )
+            if _normalize(raw_record)[2] != energy_id:
+                raise ValueError("Strain raw-energy content ID does not match its sample energy evidence.")
+            edges.extend((
+                ("sample_reference_set", index, references_id),
+                ("sample_raw_energy", index, energy_id),
+            ))
+        if point.interfacial_energy is not None:
+            if derived_id is None:
+                raise ValueError("Derived gamma sample lacks its reference evidence IDs.")
+            edges.append(("sample_interfacial_energy", index, derived_id))
+        sample_rows.append({
+            "alpha": point.alpha, "status": point.status,
+            "total_energy_eV": point.total_energy_eV, "area_A2": point.area_A2,
+            "objective_value": point.objective_value, "objective_units": point.objective_units,
+            "scientific_state": _identity_encode(point.scientific_state),
+            "failure": point.failure, "has_references": point.references is not None,
+            "has_interfacial_energy": point.interfacial_energy is not None,
+        })
+    try:
+        next(gamma_ids)
+    except StopIteration:
+        pass
+    else:
+        raise ValueError("Strain scan dependency ID list contains unused entries.")
+    best_index = None if scan.best_point is None else next(
+        (i for i, point in enumerate(scan.points) if point is scan.best_point), None
+    )
+    if scan.best_point is not None and best_index is None:
+        raise ValueError("Strain scan best point is not one of its ordered samples.")
+    return StoredSnapshot(
+        kind="strain_partition_scan", codec_version=CODEC_VERSION, scientific_id=None,
+        payload={
+            "settings": _tree_encode(scan.settings.to_dict()),
+            "calculator": _identity_encode(scan.calculator), "status": scan.status,
+            "convention": None if scan.convention is None else _tree_encode(scan.convention.to_dict()),
+            "samples": sample_rows, "best_index": best_index,
+        }, dependencies=tuple([edges[0], *sorted(edges[1:], key=lambda edge: (edge[0], edge[1]))]),
+    )
+
+
+def decode_strain_partition_scan(snapshot: StoredSnapshot, dependencies: tuple[Any, ...]) -> Any:
+    from calm.interface.refinement.scan import StrainPartitionSample, StrainPartitionScan
+    from calm.public.inputs.settings import StrainPartitionSettings
+
+    _validate_snapshot(snapshot, kind="strain_partition_scan", fields=_STRAIN_SCAN_FIELDS)
+    edges = snapshot.dependencies
+    if len(dependencies) != len(edges):
+        raise ValueError("Strain scan dependency values do not match its edge manifest.")
+    by_edge = {(role, ordinal): value for (role, ordinal, _), value in zip(edges, dependencies, strict=True)}
+    if snapshot.scientific_id is not None or ("source_interface", 0) not in by_edge:
+        raise ValueError("Strain scan requires one source Interface and no scientific snapshot ID.")
+    if len({(role, ordinal) for role, ordinal, _ in edges}) != len(edges):
+        raise ValueError("Strain scan dependency edge roles are duplicated.")
+    source = by_edge.get(("source_interface", 0))
+    if source is None or not hasattr(source, "scientific_id"):
+        raise ValueError("Strain scan source dependency is not an Interface.")
+    payload = snapshot.payload
+    settings_data = _tree_decode(payload["settings"])
+    settings = StrainPartitionSettings(**settings_data)
+    settings.validate()
+    convention_data = None if payload["convention"] is None else _tree_decode(payload["convention"])
+    convention = None if convention_data is None else EnergyConvention(
+        formula=convention_data["formula"], n_interfaces=convention_data["n_interfaces"],
+        area_source=convention_data["area_source"],
+    )
+    rows = payload["samples"]
+    if not isinstance(rows, list) or len(rows) != len(settings.resolve_alphas()):
+        raise ValueError("Strain scan samples do not match the resolved alpha grid.")
+    if not isinstance(payload["calculator"], Mapping) or payload["calculator"].get("status") != "identified":
+        raise ValueError("Strain scan calculator evidence is not identified.")
+    if settings.resolve_metric() == "gamma_eV_per_A2":
+        if convention is None or convention.formula != "interface_excess_strained_bulk":
+            raise ValueError("Gamma strain scan requires its explicit strained-bulk convention.")
+    elif convention is not None:
+        raise ValueError("Raw energy-density scan cannot carry an EnergyConvention.")
+    points = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping) or set(row) != {
+            "alpha", "status", "total_energy_eV", "area_A2", "objective_value",
+            "objective_units", "scientific_state", "failure", "has_references",
+            "has_interfacial_energy",
+        }:
+            raise ValueError("Strain scan sample payload fields are invalid.")
+        if _finite_number(row["alpha"], "sample alpha") != settings.resolve_alphas()[index]:
+            raise ValueError("Strain scan sample alpha order differs from canonical settings.")
+        interface = by_edge.get(("sample_interface", index))
+        refs = by_edge.get(("sample_reference_set", index))
+        derived = by_edge.get(("sample_interfacial_energy", index))
+        raw = by_edge.get(("sample_raw_energy", index))
+        if bool(row["has_references"]) != (refs is not None) or bool(row["has_interfacial_energy"]) != (derived is not None):
+            raise ValueError("Strain scan sample payload disagrees with its evidence edges.")
+        if bool(row["has_interfacial_energy"]) != (raw is not None):
+            raise ValueError("Strain scan derived-energy edge closure is incomplete.")
+        if interface is None and row["status"] != "failed":
+            raise ValueError("Completed strain sample lacks its sampled Interface dependency.")
+        if refs is not None and refs.interface.scientific_id != interface.scientific_id:
+            raise ValueError("Strain sample evidence is not bound to its exact sampled Interface.")
+        if derived is not None and (derived.energy.interface.scientific_id != interface.scientific_id or derived.references.target_interface_id != interface.scientific_id):
+            raise ValueError("Derived strain energy is not bound to its exact sampled Interface.")
+        if settings.resolve_metric() == "gamma_eV_per_A2" and row["status"] == "completed" and derived is None:
+            raise ValueError("Completed gamma sample lacks its derived thermodynamic result.")
+        if row["status"] == "failed" and not isinstance(row["failure"], str):
+            raise ValueError("Failed strain sample must retain a failure diagnostic.")
+        points.append(StrainPartitionSample(
+            alpha=_finite_number(row["alpha"], "sample alpha"), interface=interface,
+            status=row["status"], total_energy_eV=None if row["total_energy_eV"] is None else _finite_number(row["total_energy_eV"], "sample energy"),
+            area_A2=None if row["area_A2"] is None else _finite_number(row["area_A2"], "sample area"),
+            objective_value=None if row["objective_value"] is None else _finite_number(row["objective_value"], "sample objective"),
+            objective_units=row["objective_units"], _scientific_state=_identity_decode(row["scientific_state"]),
+            failure=row["failure"], references=refs, interfacial_energy=derived,
+        ))
+    best_index = payload["best_index"]
+    if best_index is not None and (isinstance(best_index, bool) or not isinstance(best_index, int) or not 0 <= best_index < len(points)):
+        raise ValueError("Strain scan best-sample index is invalid.")
+    valid = [point for point in points if point.status == "completed"]
+    selected = None if best_index is None else points[best_index]
+    if (selected is not None and (selected.status != "completed" or selected.objective_value is None)):
+        raise ValueError("Strain scan best sample is not a valid completed objective.")
+    if len(valid) == len(points) and payload["status"] != "completed":
+        raise ValueError("Strain scan status conflicts with complete sample outcomes.")
+    if len(valid) < len(points) and payload["status"] not in {"partial", "failed"}:
+        raise ValueError("Strain scan status conflicts with failed sample outcomes.")
+    expected_best = min(valid, key=lambda point: point.objective_value, default=None)
+    if selected is not expected_best:
+        raise ValueError("Strain scan best-sample selection is inconsistent with objectives.")
+    return StrainPartitionScan(
+        source_interface=source, settings=settings,
+        points=tuple(points), best_point=selected,
+        calculator=_identity_decode(payload["calculator"]), status=payload["status"], convention=convention,
+    )
+
+
+def _registry_float(value: Any) -> Any:
+    if value == "positive_infinity":
+        return float("inf")
+    if value == "negative_infinity":
+        return float("-inf")
+    if value == "not_a_number":
+        return float("nan")
+    return value
+
+
+def encode_registry_search_result(result: Any, *, dependency_content_ids: tuple[str | None, ...]) -> StoredSnapshot:
+    from calm.interface.refinement.registry_search import RegistrySearchResult
+
+    if not isinstance(result, RegistrySearchResult) or len(dependency_content_ids) != 1 + len(result.samples):
+        raise ValueError("Registry result codec requires source plus one ID per ordered sample.")
+    if dependency_content_ids[0] is None:
+        raise ValueError("Registry result requires its source Interface snapshot.")
+    source_id, *sample_ids = dependency_content_ids
+    edges = [("source_interface", 0, source_id)]
+    rows = []
+    sample_ids = tuple(sample_ids)
+    for index, (sample, content_id) in enumerate(zip(result.samples, sample_ids, strict=True)):
+        if (sample.interface is None) != (content_id is None):
+            raise ValueError("Registry sample Interface dependency does not match sample state.")
+        if content_id is not None:
+            if sample.interface.candidate is None:
+                raise ValueError("Registry sample Interface must retain candidate correspondence.")
+            edges.append(("sample_interface", index, content_id))
+        rows.append({
+            "translation": sample.translation, "status": sample.status,
+            "objective_value": sample.objective_value, "objective_units": sample.objective_units,
+            "total_energy_eV": sample.total_energy_eV, "area_A2": sample.area_A2,
+            "failure": sample.failure,
+        })
+    best_index = None if result.best_point is None else next(
+        (i for i, sample in enumerate(result.samples) if sample is result.best_point), None
+    )
+    if result.best_point is not None and best_index is None:
+        raise ValueError("Registry best point is not one of its ordered samples.")
+    sample_edge_ids = {ordinal: content_id for role, ordinal, content_id in edges if role == "sample_interface"}
+    for record in result.proposal_trace:
+        if record.step >= len(result.samples) or record.sample is not result.samples[record.step]:
+            raise ValueError("Registry proposal record does not associate with its ordered evaluated sample.")
+        if record.sample.interface is not None and sample_edge_ids.get(record.step) is None:
+            raise ValueError("Registry proposal trace sample lacks its Interface dependency.")
+    return StoredSnapshot(
+        kind="registry_search_result", codec_version=CODEC_VERSION, scientific_id=None,
+        payload={
+            "settings": _tree_encode(result.settings.to_dict()),
+            "requested_seed": result.requested_seed, "effective_seed": result.effective_seed,
+            "seed_base_policy": result.seed_base_policy, "declaration_id": result.declaration_id,
+            "operation_id": result.operation_id, "calculator": _identity_encode(result.calculator),
+            "status": result.status, "n_accepted": result.n_accepted,
+            "score_trace": _identity_encode(result.score_trace),
+            "proposal_trace": [record.to_dict() for record in result.proposal_trace],
+            "protocol": result.protocol, "samples": rows, "best_index": best_index,
+            "objective": result.objective, "objective_units": result.objective_units,
+        }, dependencies=tuple([edges[0], *sorted(edges[1:], key=lambda edge: (edge[0], edge[1]))]),
+    )
+
+
+def decode_registry_search_result(snapshot: StoredSnapshot, dependencies: tuple[Any, ...]) -> Any:
+    from calm.interface.refinement.registry_search import RegistrySample, RegistrySearchResult, RegistryTraceRecord
+    from calm.interface.refinement.registry import RegistryProposalRecord
+    from calm.public.inputs.settings import RegistrySettings
+
+    _validate_snapshot(snapshot, kind="registry_search_result", fields=_REGISTRY_RESULT_FIELDS)
+    if len(dependencies) != len(snapshot.dependencies):
+        raise ValueError("Registry dependency values do not match edge manifest.")
+    by_edge = {(role, ordinal): value for (role, ordinal, _), value in zip(snapshot.dependencies, dependencies, strict=True)}
+    payload = snapshot.payload
+    settings = RegistrySettings(**_tree_decode(payload["settings"]))
+    settings.validate()
+    rows = payload["samples"]
+    if snapshot.scientific_id is not None or ("source_interface", 0) not in by_edge:
+        raise ValueError("Registry result must begin with its source Interface dependency.")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Registry result must retain its initial sampled state.")
+    if not isinstance(payload["calculator"], Mapping) or payload["calculator"].get("status") != "identified":
+        raise ValueError("Registry calculator evidence is not identified.")
+    if payload["objective"] != "unrelaxed_total_energy_density_eV_per_A2" or payload["objective_units"] != "eV/angstrom^2":
+        raise ValueError("Registry objective identity or units are unsupported.")
+    samples = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping) or set(row) != {
+            "translation", "status", "objective_value", "objective_units",
+            "total_energy_eV", "area_A2", "failure",
+        }:
+            raise ValueError("Registry sample payload fields are invalid.")
+        interface = by_edge.get(("sample_interface", index))
+        sample_has_interface = any(role == "sample_interface" and ordinal == index for role, ordinal, _ in snapshot.dependencies)
+        if sample_has_interface != (interface is not None):
+            raise ValueError("Registry sample Interface presence disagrees with its dependency edge.")
+        if interface is None and row["status"] != "failed":
+            raise ValueError("Completed registry sample lacks its sampled Interface dependency.")
+        if row["status"] == "failed" and not isinstance(row["failure"], str):
+            raise ValueError("Failed registry sample must retain a failure diagnostic.")
+        samples.append(RegistrySample(
+            translation=tuple(_finite_number(x, "registry translation") for x in row["translation"]),
+            interface=by_edge.get(("sample_interface", index)), status=row["status"],
+            objective_value=None if row["objective_value"] is None else _finite_number(row["objective_value"], "registry objective"),
+            objective_units=row["objective_units"],
+            total_energy_eV=None if row["total_energy_eV"] is None else _finite_number(row["total_energy_eV"], "registry energy"),
+            area_A2=_finite_number(row["area_A2"], "registry area"), failure=row["failure"],
+        ))
+    proposal_trace = []
+    for row in payload["proposal_trace"]:
+        if not isinstance(row, Mapping):
+            raise ValueError("Registry proposal trace entry must be a mapping.")
+        p = {key: _registry_float(value) for key, value in row.items() if key not in {
+            "raw_proposed_translation", "evaluated_translation", "evaluated_score", "evaluation_status",
+            "raw_current_translation", "realized_current_translation", "realized_best_translation", "realized_state_translation",
+        }}
+        p["translation_increment"] = None if p["translation_increment"] is None else tuple(p["translation_increment"])
+        for key in ("proposed_translation", "current_translation", "best_translation"):
+            p[key] = tuple(p[key])
+        proposal = RegistryProposalRecord(**p)
+        sample_index = proposal.step
+        if sample_index >= len(samples):
+            raise ValueError("Registry proposal trace references a missing sample.")
+        sample = samples[sample_index]
+        if proposal.step != len(proposal_trace) + 1 or tuple(row["evaluated_translation"]) != sample.translation:
+            raise ValueError("Registry proposal sequence does not match its evaluated sample.")
+        if row["evaluation_status"] != sample.status:
+            raise ValueError("Registry proposal outcome differs from its sample record.")
+        proposal_trace.append(RegistryTraceRecord(
+            proposal=proposal,
+            evaluated_translation=tuple(row["evaluated_translation"]),
+            evaluated_score=_registry_float(row["evaluated_score"]),
+            evaluation_status=row["evaluation_status"],
+            current_translation=tuple(row["realized_current_translation"]),
+            raw_current_translation=tuple(row["raw_current_translation"]),
+            best_translation=tuple(row["realized_best_translation"]), sample=sample,
+            state_translation=tuple(row["realized_state_translation"]),
+        ))
+    score_trace = _identity_decode(payload["score_trace"])
+    if len(score_trace) != len(proposal_trace):
+        raise ValueError("Registry score trace length differs from proposal trace.")
+    for index, (score_row, record) in enumerate(zip(score_trace, proposal_trace, strict=True), start=1):
+        if len(score_row) != 3 or score_row[0] != index:
+            raise ValueError("Registry score trace step ordering is invalid.")
+        if not np.isclose(float(score_row[1]), float(record.current_score), rtol=0, atol=0, equal_nan=True):
+            raise ValueError("Registry score trace current score disagrees with proposal record.")
+        if not np.isclose(float(score_row[2]), float(record.best_score), rtol=0, atol=0, equal_nan=True):
+            raise ValueError("Registry score trace best score disagrees with proposal record.")
+    best_index = payload["best_index"]
+    if best_index is not None and (isinstance(best_index, bool) or not isinstance(best_index, int) or not 0 <= best_index < len(samples)):
+        raise ValueError("Registry best-sample index is invalid.")
+    best = None if best_index is None else samples[best_index]
+    valid = [sample for sample in samples if sample.objective_value is not None]
+    if best is not None and (best.objective_value is None or best.status != "completed"):
+        raise ValueError("Registry best sample is not a completed evaluation.")
+    if best is None and valid:
+        raise ValueError("Registry result omits best selection despite valid evaluations.")
+    status = payload["status"]
+    if status not in {"completed", "partial", "failed"}:
+        raise ValueError("Registry result status is unsupported.")
+    if status == "completed" and len(valid) != len(samples) or status == "partial" and len(valid) == len(samples) or status == "failed" and valid:
+        raise ValueError("Registry result status conflicts with sample outcomes.")
+    if status == "failed" and (len(samples) != 1 or proposal_trace):
+        raise ValueError("Failed registry result must contain only its failed initial evaluation.")
+    if len(proposal_trace) != max(0, len(samples) - 1) and status != "failed":
+        raise ValueError("Registry proposal trace does not align with initial and proposal samples.")
+    expected_best = min(valid, key=lambda sample: sample.objective_value, default=None)
+    if best is not expected_best:
+        raise ValueError("Registry best-sample selection is inconsistent with objective values.")
+    if sum(record.accepted for record in proposal_trace) != payload["n_accepted"]:
+        raise ValueError("Registry acceptance count differs from proposal trace.")
+    return RegistrySearchResult(
+        source_interface=by_edge[("source_interface", 0)], settings=settings,
+        requested_seed=payload["requested_seed"], effective_seed=payload["effective_seed"],
+        seed_base_policy=payload["seed_base_policy"], declaration_id=payload["declaration_id"],
+        operation_id=payload["operation_id"], calculator=_identity_decode(payload["calculator"]),
+        samples=tuple(samples), best_point=best, status=status,
+        n_accepted=_exact_nonnegative_int(payload["n_accepted"], "n_accepted"),
+        score_trace=tuple(tuple(_registry_float(x) for x in row) for row in score_trace),
+        proposal_trace=tuple(proposal_trace), protocol=payload["protocol"],
+    )
+
+
 def decode_stored_record(record: Mapping[str, Any]) -> Any:
     """Decode a validated M06A record graph using this explicit codec dispatch."""
     graph = record.get("graph")
@@ -2199,6 +2574,10 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
             if len(snapshot.dependencies) != 1 or snapshot.dependencies[0][:2] != ("interface", 0):
                 raise ValueError("EnergyResult target Interface dependency is invalid.")
             value = decode_energy_result(snapshot, dependencies[0])
+        elif snapshot.kind == "strain_scan_raw_energy":
+            if len(snapshot.dependencies) != 1 or snapshot.dependencies[0][:2] != ("interface", 0):
+                raise ValueError("Strain-sample raw EnergyResult requires one Interface dependency.")
+            value = decode_energy_result(snapshot, dependencies[0])
         elif snapshot.kind == "energetic_reference":
             value = decode_reference_snapshot(snapshot)
         elif snapshot.kind == "reference_energy_set":
@@ -2213,12 +2592,43 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
                 for _role, _ordinal, dep_id in snapshot.dependencies[1:]
             )
             value = decode_reference_energy_set(snapshot, dependencies[0], ordered_references)
+        elif snapshot.kind == "strain_scan_reference_set":
+            if len(snapshot.dependencies) != 3 or tuple(
+                (role, ordinal) for role, ordinal, _ in snapshot.dependencies
+            ) != (("interface", 0), ("reference_a", 0), ("reference_b", 0)):
+                raise ValueError("Strain sample ReferenceEnergySet dependency roles are invalid.")
+            if any(graph[dep_id]["kind"] != "energetic_reference" for _role, _ordinal, dep_id in snapshot.dependencies[1:]):
+                raise ValueError("Strain sample reference dependency is not geometry node.")
+            ref_geometry = tuple(
+                decode_reference_snapshot(_snapshot_from_row(graph[dep_id]))
+                for _role, _ordinal, dep_id in snapshot.dependencies[1:]
+            )
+            reference_node = StoredSnapshot(
+                kind="reference_energy_set", codec_version=snapshot.codec_version,
+                scientific_id=None, payload=snapshot.payload,
+                dependencies=tuple(("interface" if role == "interface" else "reference_a" if ordinal == 0 else "reference_b", ordinal, dep_id)
+                                   for role, ordinal, dep_id in snapshot.dependencies),
+            )
+            value = decode_reference_energy_set(reference_node, dependencies[0], ref_geometry)
         elif snapshot.kind == "interfacial_energy_result":
             if len(snapshot.dependencies) != 2 or tuple(
                 (role, ordinal) for role, ordinal, _ in snapshot.dependencies
             ) != (("energy", 0), ("references", 0)):
                 raise ValueError("InterfacialEnergyResult dependencies are invalid.")
             value = decode_interfacial_energy_result(snapshot, dependencies[0], dependencies[1])
+        elif snapshot.kind == "strain_partition_scan":
+            edge_values = []
+            for role, ordinal, dep_id in snapshot.dependencies:
+                if role == "sample_raw_energy":
+                    row_energy = graph.get(dep_id)
+                    if not isinstance(row_energy, Mapping) or row_energy.get("kind") != "strain_scan_raw_energy":
+                        raise ValueError("Strain scan raw-energy edge points to the wrong snapshot kind.")
+                    edge_values.append(decode_node(dep_id))
+                else:
+                    edge_values.append(decode_node(dep_id))
+            value = decode_strain_partition_scan(snapshot, tuple(edge_values))
+        elif snapshot.kind == "registry_search_result":
+            value = decode_registry_search_result(snapshot, dependencies)
         elif snapshot.kind == "material" and snapshot.payload.get("state") == "optimized_bulk":
             parent_id = snapshot.dependencies[0][2] if len(snapshot.dependencies) == 1 else None
             parent_row = graph.get(parent_id) if parent_id is not None else None
