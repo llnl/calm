@@ -96,7 +96,6 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
             strain_partition="both",
             alpha=0.5,
             gap=1.5,
-            vacuum=15.0,
             translation=(0.0, 0.0),
         ),
         name_prefix=INTERFACE_PREFIX,

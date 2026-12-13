@@ -1,7 +1,7 @@
 # Build and refine interfaces
 
 <p class="calm-lede">
-Construct atomistic interfaces from selected coherent candidates, control gap, vacuum, strain allocation, and in-plane registry, and preserve each derived structure for inspection and downstream calculations.
+Construct fully periodic bicrystal interfaces from selected coherent candidates, control both contact gaps, strain allocation, and in-plane registry, and preserve each derived structure for inspection and downstream calculations.
 </p>
 
 ## Outcome
@@ -47,9 +47,12 @@ For `strain_partition="both"`, `alpha=0` leaves side A unstrained, `alpha=1` lea
 
 `gap` is the initial separation between the selected contact faces. Too small a gap can create severe overlap; too large a gap can start the model outside the attractive region of the calculator. CALM does not infer an equilibrium separation during construction.
 
-### Choose boundary vacuum
+### Set both periodic contacts
 
-`vacuum` separates periodic images along the interface normal. Adequacy depends on slab thickness, calculator range, electrostatics, and the later reference calculation.
+The standalone `Interface` is a fully periodic A/B bicrystal without external vacuum. `gap` sets A-top/B-bottom separation. `periodic_gap` sets B-top/A-bottom separation across the cell boundary and defaults to `gap`. These junctions may be inequivalent. `vacuum` remains a control for isolated `Surface` generation; it is not an `Interface` build option.
+
+!!! warning "Managed-project compatibility"
+    The retained `Project.build_interfaces()` workflow still calls the legacy workspace builder. For compatibility, its `periodic_gap` value is currently forwarded to that builder's boundary-vacuum parameter; it does not yet produce the standalone two-contact bicrystal geometry. Do not interpret managed project build output as using standalone contact semantics until that workflow is migrated.
 
 ### Choose or refine registry
 
@@ -69,7 +72,7 @@ interfaces = project.build_interfaces(
         strain_partition="both",
         alpha=0.5,
         gap=1.5,
-        vacuum=15.0,
+        periodic_gap=1.5,
         translation=(0.0, 0.0),
     ),
     name_prefix="lif-li2o-interface",
@@ -106,7 +109,7 @@ The supported strain objectives are:
 - `gamma_eV_per_A2`; and
 - `potential_energy_density_eV_per_A2`.
 
-The chosen metric determines which sampled `alpha` is selected. Registry refinement then holds that strain allocation, gap, and vacuum fixed while exploring periodic in-plane translations.
+The chosen metric determines which sampled `alpha` is selected. Registry refinement then holds that strain allocation and both contact gaps fixed while exploring periodic in-plane translations.
 
 ## Inspect the result
 
@@ -146,7 +149,7 @@ Use this for visualization or diagnostics, not as an untracked substitute for th
 
 ## Interpretation
 
-Construction turns a lattice candidate into a finite atomistic model with explicit contact faces, coherent deformation, gap, vacuum, and registry.
+Construction turns a lattice candidate into a fully periodic bicrystal with explicit contact faces, coherent deformation, both contact gaps, and registry. The assembled interface does not retain isolated-surface vacuum.
 
 Strain refinement compares only the sampled allocations under the selected calculator-backed objective. Registry refinement compares only the explored translations under its fixed protocol. A selected point is the best among evaluated choices, not proof of a global minimum.
 

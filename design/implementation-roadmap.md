@@ -214,6 +214,11 @@ counts. Profile shared slab memory at realistic candidate counts.
 
 ### M03 — Build exact candidates and activate geometry API (W01–W04)
 
+The approved standalone convention is a fully periodic two-contact bicrystal:
+retain vacuum on isolated surfaces only, and specify `gap` and `periodic_gap`
+for the two distinct normal junctions. Historical vacuum-bearing build
+fixtures document the former algorithm and must not be silently rewritten.
+
 **Source owners:** `calm/interface/building/`, `calm/interface/model.py` (target),
 `calm/interface/refinement/contract.py`, current `calm/public/workflows/interface_build.py`.
 Reuse the build kernel and coupled recipe; remove the mandatory search lookup
@@ -527,7 +532,7 @@ legacy value does not establish it as scientifically correct.
 | B03 | Equal-square index-5 exact oracle, cumulative inventory through index 30; nonorthogonal/skew and anisotropic cells | Complete coupled classes, symmetry policy, finite bound, repeat witnesses, gates, exact maps, strain values | M02 |
 | B04 | Search with cap 0, 1, None and a cap sufficient for all admitted matches; empty search; deterministic ties | Enumeration vs retention counts, Pareto membership on full population, score context, order, repeated occurrences, no candidate substitution | M02–M03 |
 | B05 | **Full release qualification:** W04 nine ordered LiF/Li2O low-index cases: package-owned unoptimized bulk states, (100)/(110)/(111), explicit faces, layers 3, vacuum 10 Å, strain 0.10, max index 50, max atoms 1000, cap 1,000,000 | Actual per-case inputs, complete admitted occurrence and coupled-key sets, all quantitative fields, local and aggregate Pareto; ordinary vs managed parity | M02, M03, M07A |
-| B06 | Exact selected candidates (including a buildable non-Pareto member) at alpha 0, 0.5, 1; nondefault gap/vacuum and nonzero periodic translation | Common cell/deformation, realized composition, exact atom membership and count, contact and boundary geometry; compare legacy endpoint modes | M03 |
+| B06 | Exact selected candidates (including a buildable non-Pareto member) at alpha 0, 0.5, 1; nondefault unequal periodic contact gaps and nonzero registry | Common cell/deformation, realized composition, exact atom membership and count, both contacts and periodic cell length; preserve historical vacuum fixtures as legacy evidence | M03 |
 | B07 | Existing Cu/Ni EMT tutorial bulk optimization and declared W05 controls; deterministic test calculator and forced failure/nonconvergence | Calculator evidence, actual stopping conditions, bulk state, alpha scan points/objectives and geometry, seed/trace, registry bounds | M04–M05A |
 | B08 | W06 fixed-cell interface/cleaved sides and supported in-plane cell relaxation, compatible and incompatible references, arithmetic oracle | Actual input/output states, cell/force or optimizer residual, reference energies, area, multiplicity, three formula signs, units, failure | M05B–M05C |
 | B09 | Disposable v1 project, supported structure/result types, reopen/resume/failure tests | Original v1 bytes and schema, scientific content/lineage, rejection of old schema by target without mutation; fresh target round-trip uses its own codec fixtures | M06 |

@@ -77,7 +77,7 @@ def main() -> None:
         return
 
     # --8<-- [start:tutorial-build-workflow]
-    bsettings = BuildSettings(strain_partition="both", alpha=0.5, gap=1.5, vacuum=15.0)
+    bsettings = BuildSettings(strain_partition="both", alpha=0.5, gap=1.5)
 
     interfaces = project.build_interfaces(
         persisted,

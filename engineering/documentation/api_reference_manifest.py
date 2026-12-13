@@ -234,7 +234,7 @@ EXPORT_PURPOSES = {
     "SearchSettings": "Control coherent-interface search bounds and candidate admission.",
     "StrainPartitionSettings": "Control strain-partition sampling and objective selection.",
     "RegistrySearchResult": "Store standalone registry-search samples, objective evidence, effective seed, and selected interface.",
-    "BuildSettings": "Control atomistic interface construction from a selected candidate.",
+    "BuildSettings": "Control periodic bicrystal construction, including both normal contact gaps.",
     "RegistrySettings": "Control in-plane registry refinement.",
     "search_registry": "Search the periodic fractional registry of one interface.",
     "RelaxSettings": "Control structural relaxation and convergence limits.",
@@ -436,6 +436,10 @@ INPUT_MEMBER_OVERRIDES = {
     "Potential": (
         "grace", "mace", "from_ase", "available", "info", "calculator", "check",
         "validate", "supports", "unsupported_elements", "fingerprint",
+    ),
+    "BuildSettings": (
+        "strain_partition", "alpha", "gap", "periodic_gap", "translation",
+        "validate", "to_internal", "to_dict",
     ),
     "BulkOptimizationResult": (
         "input_material", "material", "terminal_atoms", "converged", "settings",

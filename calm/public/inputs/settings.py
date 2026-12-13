@@ -254,7 +254,7 @@ class BuildSettings:
 
     Construction applies the selected coherent in-plane target metric, preserves
     the ordered contacting faces, translates side B on the periodic in-plane
-    torus, and writes a vertical boundary-vacuum vector.
+    torus, and sets both normal contact separations in the periodic bicrystal.
 
     Attributes:
         strain_partition: Which side receives coherent matching strain. Accepted
@@ -264,8 +264,9 @@ class BuildSettings:
             ``0`` leaves side A unstrained, ``1`` leaves side B unstrained, and
             ``0.5`` selects the geometric midpoint. Default: ``0.5``.
         gap: Initial solid--solid separation along the interface normal, in
-            angstrom. Default: ``1.5``.
-        vacuum: Periodic boundary-vacuum thickness, in angstrom. Default: ``15.0``.
+            angstrom, between A top and B bottom. Default: ``1.5``.
+        periodic_gap: Separation between B top and A bottom across the periodic
+            boundary, in angstrom. Defaults to ``gap``.
         translation: Fractional in-plane translation ``(u, v)`` of side B in the
             matched interface lattice. Values are interpreted periodically.
             Default: ``(0.0, 0.0)``.
@@ -274,8 +275,12 @@ class BuildSettings:
     strain_partition: str = "both"
     alpha: float = 0.5
     gap: float = 1.5
-    vacuum: float = 15.0
+    periodic_gap: float | None = None
     translation: tuple[float, float] = (0.0, 0.0)
+
+    def __post_init__(self) -> None:
+        if self.periodic_gap is None:
+            object.__setattr__(self, "periodic_gap", float(self.gap))
 
     def validate(self) -> None:
         allowed = {"both", "a", "b", "A", "B", "side_a", "side_b"}
@@ -289,9 +294,11 @@ class BuildSettings:
         gap = float(self.gap)
         if not isfinite(gap) or gap < 0.0:
             raise ValueError("BuildSettings.gap must be finite and non-negative.")
-        vacuum = float(self.vacuum)
-        if not isfinite(vacuum) or vacuum < 0.0:
-            raise ValueError("BuildSettings.vacuum must be finite and non-negative.")
+        periodic_gap = float(self.periodic_gap)
+        if not isfinite(periodic_gap) or periodic_gap < 0.0:
+            raise ValueError(
+                "BuildSettings.periodic_gap must be finite and non-negative."
+            )
         translation = tuple(float(value) for value in self.translation)
         if len(translation) != 2 or not all(isfinite(value) for value in translation):
             raise ValueError(
@@ -314,7 +321,8 @@ class BuildSettings:
             StrainModel(partition=internal_part, alpha=float(self.alpha)),
             InterfaceBuildConfig(
                 z_padding=float(self.gap),
-                vacuum_padding=float(self.vacuum),
+                vacuum_padding=None,
+                periodic_gap=float(self.periodic_gap),
                 translation_frac=tuple(float(x) for x in self.translation),
             ),
         )
@@ -325,7 +333,7 @@ class BuildSettings:
     def __repr__(self) -> str:
         return (
             f"BuildSettings(alpha={float(self.alpha):g}, gap_A={float(self.gap):g}, "
-            f"vacuum_A={float(self.vacuum):g}, translation={tuple(self.translation)!r}, "
+            f"periodic_gap_A={float(self.periodic_gap):g}, translation={tuple(self.translation)!r}, "
             f"strain_partition={self.strain_partition!r})"
         )
 

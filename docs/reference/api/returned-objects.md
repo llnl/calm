@@ -796,7 +796,7 @@ Concise identifier and size summary for saved interfaces.
 
 Interface construction controls with realized atom count and cell area; the source prototype area remains explicit.
 
-- Fields: `id_short`, `label`, `stage`, `search_name`, `candidate_id`, `strain_alpha`, `registry_shift_frac_a`, `gap_A`, `vacuum_A`, `n_atoms`, `area_A2`, `prototype_area_A2`
+- Fields: `id_short`, `label`, `stage`, `search_name`, `candidate_id`, `strain_alpha`, `registry_shift_frac_a`, `gap_A`, `periodic_gap_A`, `n_atoms`, `area_A2`, `prototype_area_A2`
 - Aliases: none
 - Additional declared columns: no
 
@@ -820,7 +820,7 @@ Interface identifiers, lineage, artifact metadata.
 
 Complete normalized public interface row.
 
-- Fields: `id_short`, `label`, `stage`, `search_name`, `candidate_id`, `n_atoms`, `area_A2`, `strain_alpha`, `registry_shift_frac_a`, `gap_A`, `vacuum_A`, `prototype_area_A2`, `uid_full`, `prototype_uid_full`, `candidate_uid`, `search_id`, `run_uid_full`, `run_id_short`, `source_interface_uid`, `source_followup_uid`, `source_run_uid`, `project_interface_uid`, `project_interface_id`, `slab_a_uid_full`, `slab_b_uid_full`, `artifact_refs`, `created_at`, `structure_id`, `kind`
+- Fields: `id_short`, `label`, `stage`, `search_name`, `candidate_id`, `n_atoms`, `area_A2`, `strain_alpha`, `registry_shift_frac_a`, `gap_A`, `periodic_gap_A`, `prototype_area_A2`, `uid_full`, `prototype_uid_full`, `candidate_uid`, `search_id`, `run_uid_full`, `run_id_short`, `source_interface_uid`, `source_followup_uid`, `source_run_uid`, `project_interface_uid`, `project_interface_id`, `slab_a_uid_full`, `slab_b_uid_full`, `artifact_refs`, `created_at`, `structure_id`, `kind`
 - Aliases: `full`
 - Additional declared columns: yes
 
@@ -893,7 +893,7 @@ Complete reference-energy result view.
 
 Reader-facing registry-search outcome per target.
 
-- Fields: `prototype_id`, `registry_shift_frac_a`, `gap_A`, `vacuum_A`, `score`, `n_steps`, `n_accepted`
+- Fields: `prototype_id`, `registry_shift_frac_a`, `gap_A`, `periodic_gap_A`, `score`, `n_steps`, `n_accepted`
 - Aliases: none
 - Additional declared columns: no
 

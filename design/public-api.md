@@ -296,8 +296,14 @@ membership is never a buildability criterion.
 | --- | --- | --- |
 | `alpha: float` | 0.5 | [0,1]; 0 leaves A unstrained, 1 leaves B unstrained |
 | `gap: float` | 1.5 | Nonnegative initial normal separation, angstrom |
-| `vacuum: float` | 15.0 | Nonnegative boundary vacuum, angstrom |
+| `periodic_gap: float` | value of `gap` | Nonnegative B-top/A-bottom separation across the periodic boundary, angstrom |
 | `translation: tuple[float,float]` | (0.0,0.0) | Side B fractional periodic translation, normalized modulo one |
+
+Standalone `Interface` construction is a fully periodic bicrystal with two
+contact separations and no external boundary vacuum. Vacuum remains a
+surface-generation control for isolated `Surface` objects. The removed
+`vacuum` build keyword is not an alias for `periodic_gap`; existing calls must
+select the second contact separation explicitly.
 
 Use one effective alpha representation; `alpha=0` and `alpha=1` cover the
 single-side partitions. The baseline `strain_partition="a"/"b"` controls
@@ -314,7 +320,7 @@ and relaxed states. Its core properties are:
 | --- | --- |
 | `candidate`, `surface_a`, `surface_b` | Source candidate and its ordered surfaces |
 | `settings` | Effective `BuildSettings` for the realized construction/refinement coordinates |
-| `alpha`, `gap`, `vacuum`, `translation` | Read-only access to those coordinates, **not** remeasured relaxed values |
+| `alpha`, `gap`, `periodic_gap`, `translation` | Read-only access to those coordinates, **not** remeasured relaxed values |
 | `n_atoms`, `formula`, `area` | Realized `int`, `str`, and in-plane area in angstrom squared |
 | `cell` | Real `(3,3)` mathematical column cell; `to_ase().cell` is row-oriented |
 | `side_a_indices`, `side_b_indices` | Independent/protected 1-D integer arrays, exhaustive disjoint atom partition |

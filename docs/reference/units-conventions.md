@@ -14,7 +14,7 @@ CALM uses the following primary units unless a public field states otherwise.
 
 | Quantity | Unit or convention |
 | --- | --- |
-| Cartesian length, slab thickness, gap, vacuum, and cell-vector magnitude | Å |
+| Cartesian length, slab thickness, contact gaps, isolated-surface vacuum, and cell-vector magnitude | Å |
 | Area | Å² |
 | Volume | Å³ |
 | Total energy | eV |

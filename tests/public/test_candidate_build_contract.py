@@ -43,8 +43,8 @@ def _best_lif_li2o_candidate():
     return result.best
 
 
-def test_build_kernel_vacuum_changes_interface_cell() -> None:
-    """The retained scientific kernel honors out-of-plane vacuum padding."""
+def test_legacy_build_kernel_vacuum_changes_interface_cell() -> None:
+    """Explicit legacy managed kernel vacuum remains operational."""
     pytest.importorskip("ase")
     pytest.importorskip("spglib")
 

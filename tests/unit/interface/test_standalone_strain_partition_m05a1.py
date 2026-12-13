@@ -86,7 +86,7 @@ def test_scan_strain_partition_preserves_geometry_and_source(candidate):
 
     initial = candidate.build(
         settings=BuildSettings(
-            alpha=0.5, gap=2.7, vacuum=9.0, translation=(0.25, 0.4)
+            alpha=0.5, gap=2.7, periodic_gap=9.0, translation=(0.25, 0.4)
         )
     )
     original_atoms = initial.to_ase()
@@ -116,8 +116,9 @@ def test_scan_strain_partition_preserves_geometry_and_source(candidate):
         )
         assert point.objective_units == "eV/angstrom^2"
         assert point.interface.settings.gap == 2.7
-        assert point.interface.settings.vacuum == 9.0
+        assert point.interface.settings.periodic_gap == 9.0
         assert point.interface.settings.translation == (0.25, 0.4)
+        assert point.interface.periodic_gap == initial.periodic_gap
         assert point.scientific_state["alpha"] == point.alpha
         deformation = point.scientific_state["F_A"]
         assert not deformation.flags.writeable
@@ -149,10 +150,13 @@ def test_scan_strain_partition_preserves_geometry_and_source(candidate):
         measured_gap = float(np.min(side_b @ normal) - np.max(side_a @ normal))
         assert measured_gap == pytest.approx(2.7, abs=1e-10)
         normal_period = abs(float(atoms.cell.array[2] @ normal))
-        measured_vacuum = normal_period - (
+        measured_periodic_gap = normal_period - (
             float(np.max(side_b @ normal)) - float(np.min(side_a @ normal))
         )
-        assert measured_vacuum == pytest.approx(9.0, abs=1e-10)
+        assert measured_periodic_gap == pytest.approx(9.0, abs=1e-10)
+        assert measured_periodic_gap == pytest.approx(
+            point.interface.periodic_gap, abs=1e-10
+        )
         assert np.linalg.norm(atoms.cell.array[2]) == pytest.approx(
             np.linalg.norm(original_cell[2]), abs=1e-10
         )
@@ -182,7 +186,7 @@ def test_scan_strain_partition_preserves_geometry_and_source(candidate):
             settings=BuildSettings(
                 alpha=point.alpha,
                 gap=2.7,
-                vacuum=9.0,
+                periodic_gap=9.0,
                 translation=(0.0, 0.0),
             )
         )

@@ -83,7 +83,9 @@ class ProjectInterfaceBuildService:
             alpha=settings.alpha,
             translation_frac=settings.translation,
             z_padding=settings.gap,
-            vacuum=settings.vacuum,
+            # Workspace retains the legacy keyword name for the second normal
+            # interval. The standalone builder does not accept that keyword.
+            vacuum=settings.periodic_gap,
         )
         internal = SimpleNamespace(
             atoms=built.atoms,

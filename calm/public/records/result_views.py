@@ -82,7 +82,7 @@ REGISTRY_SEARCH_SUMMARY_COLUMNS = (
     "prototype_id",
     "registry_shift_frac_a",
     "gap_A",
-    "vacuum_A",
+    "periodic_gap_A",
     "score",
     "n_steps",
     "n_accepted",
@@ -522,6 +522,6 @@ def registry_search_rows(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, An
     for value in rows:
         row = dict(value)
         row["gap_A"] = row.get("z_padding")
-        row["vacuum_A"] = row.get("vacuum")
+        row["periodic_gap_A"] = row.get("periodic_gap")
         normalized.append(row)
     return normalized

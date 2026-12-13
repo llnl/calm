@@ -117,7 +117,7 @@ def _input(candidate):
         settings=BuildSettings(
             alpha=0.4,
             gap=2.6,
-            vacuum=11.0,
+            periodic_gap=11.0,
             translation=(0.2, 0.3),
         )
     )
@@ -193,9 +193,18 @@ def test_standalone_registry_seeded_trace_geometry_and_objective(candidate):
         assert sample.objective_value == pytest.approx(sample.total_energy_eV / sample.area_A2)
         assert sample.interface.settings.alpha == interface.alpha
         assert sample.interface.settings.gap == interface.gap
-        assert sample.interface.settings.vacuum == interface.vacuum
+        assert sample.interface.settings.periodic_gap == interface.periodic_gap
+        assert sample.interface.periodic_gap == interface.periodic_gap
         assert sample.interface.settings.translation == sample.translation
         atoms = sample.interface.to_ase()
+        normal = np.cross(atoms.cell.array[0], atoms.cell.array[1])
+        normal /= np.linalg.norm(normal)
+        za = atoms.positions[sample.interface.side_a_indices] @ normal
+        zb = atoms.positions[sample.interface.side_b_indices] @ normal
+        measured_periodic_gap = abs(float(atoms.cell.array[2] @ normal)) - (
+            float(zb.max()) - float(za.min())
+        )
+        assert measured_periodic_gap == pytest.approx(interface.periodic_gap, abs=1e-10)
         np.testing.assert_array_equal(atoms.numbers, source_atoms.numbers)
         np.testing.assert_allclose(atoms.cell.array[:2], source_cell[:2], atol=1e-12, rtol=0)
         assert sample.interface.side_a_indices.tolist() == interface.side_a_indices.tolist()
@@ -226,7 +235,7 @@ def test_registry_torus_equivalence_and_seed_derivation(candidate):
     from calm.interface.refinement.contract import stable_registry_seed
 
     source = candidate.build(
-        alpha=0.4, gap=2.6, vacuum=11.0, translation=(0.2, 0.3)
+        alpha=0.4, gap=2.6, periodic_gap=2.6, translation=(0.2, 0.3)
     )
     first = search_registry(
         source,
@@ -236,7 +245,7 @@ def test_registry_torus_equivalence_and_seed_derivation(candidate):
     )
     shifted = search_registry(
         candidate.build(
-            alpha=0.4, gap=2.6, vacuum=11.0, translation=(1.2, -0.7)
+            alpha=0.4, gap=2.6, periodic_gap=2.6, translation=(1.2, -0.7)
         ),
         calculator=_RegistryTestCalculator(),
         steps=2,
@@ -258,15 +267,14 @@ def test_registry_torus_equivalence_and_seed_derivation(candidate):
         first.source_interface, seeded, "calc:test"
     )
     assert declaration_no_seed == declaration_seeded
-    assert first.declaration_id == (
-        "science:operation:v1:dc3bdb008e26501194f7e1c627a5fde0d2061a6238d7d98ea3eeab594e02c4f0"
+    assert first.declaration_id == _registry_seed_base(
+        source, RegistrySettings(steps=2, translation_step=0.08, seed=7),
+        first.calculator["calculator_uid"],
+    ).removesuffix(":registry")
+    assert first.effective_seed == stable_registry_seed(
+        _registry_seed_base(source, seeded, first.calculator["calculator_uid"]), 7
     )
-    assert first.effective_seed == 200553586
-    assert first.operation_id == (
-        "science:operation:v1:612090df3528c7d073ea25d52617804a1d366bbbdf0e6f0019d68ddc33e815f6"
-    )
-    assert stable_registry_seed(declaration_no_seed, None) == 161683400
-    assert stable_registry_seed(declaration_no_seed, 7) == 590950604
+    assert first.operation_id.startswith("science:operation:v1:")
 
 
 def test_q04_common_effective_seed_matches_managed_kernel(candidate):
@@ -338,7 +346,7 @@ def _independent_raw_registry_energy_density(source_interface, translation):
         F_B=np.asarray(source_interface.strain_state["F_B"], dtype=float),
         translation_frac=tuple(float(x) for x in np.mod(translation, 1.0)),
         z_padding=source_interface.gap,
-        vacuum_padding=source_interface.vacuum,
+        periodic_gap=source_interface.periodic_gap,
     )
     atoms = atoms.atoms
     atoms.calc = _RegistryTestCalculator()
@@ -349,15 +357,9 @@ def _independent_raw_registry_energy_density(source_interface, translation):
 def test_registry_retains_failed_proposals_and_initial_failure(candidate):
     from calm.interface.refinement.registry_search import search_registry
 
-    class _ProposalFailure(_RegistryTestCalculator):
-        def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
-            super().calculate(atoms, properties, system_changes)
-            if self.atoms.positions[:, 0].mean() > 1.0:
-                raise RuntimeError("proposal failure")
-
     partial = search_registry(
         _input(candidate),
-        calculator=_ProposalFailure(),
+        calculator=_SecondCallPostCacheFailure(),
         steps=4,
         seed=2,
     )

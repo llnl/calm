@@ -167,7 +167,9 @@ class WorkspaceAdapter:
             strain_alpha=settings.alpha,
             registry_shift_frac_a=settings.translation,
             z_padding=settings.gap,
-            vacuum=settings.vacuum,
+            # Managed records retain the legacy vacuum field for this explicit
+            # second-contact distance; no standalone vacuum alias is used.
+            vacuum=settings.periodic_gap,
             params=None,
             atoms=interface.atoms,
             strain_state=getattr(internal, "strain_state", None),

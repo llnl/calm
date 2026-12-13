@@ -72,7 +72,7 @@ python -m pytest -q tests/examples/test_greenfield_tutorials.py
 
 The bulk optimizations use `relax_cell=True` so the tutorial surfaces are generated from material structures optimized by the same calculator later used for the interface and references. The names `Cu-EMT` and `Ni-EMT` distinguish these optimized materials from the imported tutorial structures.
 
-The program then generates (100) surfaces, runs a bounded search, and builds one initial interface with equal strain sharing, a 1.8 Å gap, and 12 Å of vacuum.
+The program then generates (100) isolated surfaces with 12 Å of surface vacuum, runs a bounded search, and builds a fully periodic bicrystal with equal strain sharing and both normal contact gaps set to 1.8 Å. Source-surface vacuum is not retained in the assembled interface.
 
 ### 2. Refine strain partition and registry
 

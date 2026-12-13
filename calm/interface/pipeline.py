@@ -600,9 +600,8 @@ def build_interface(
         strained_uid=strained,
         translation_frac=(t1, t2),
         z_padding=float(build.z_padding),
-        vacuum_padding=(
-            None if build.vacuum_padding is None else float(build.vacuum_padding)
-        ),
+        vacuum_padding=(None if build.vacuum_padding is None else float(build.vacuum_padding)),
+        periodic_gap=(None if build.periodic_gap is None else float(build.periodic_gap)),
         round_decimals=int(build.translation_round_decimals),
     )
 
@@ -618,6 +617,17 @@ def build_interface(
     R_A3 = _embed_2x2_in_3x3(prototype.supercell_a.R_sup, dtype="float")
     R_B3 = _embed_2x2_in_3x3(prototype.supercell_b.R_sup, dtype="float")
 
+    contact_controls = (
+        {"vacuum_padding": float(build.vacuum_padding)}
+        if build.periodic_gap is None and build.vacuum_padding is not None
+        else {
+            "periodic_gap": (
+                float(build.periodic_gap)
+                if build.periodic_gap is not None
+                else float(build.z_padding)
+            )
+        }
+    )
     built_structure = build_interface_atoms(
         slab_A_atoms=slab_A.atoms,
         slab_B_atoms=slab_B.atoms,
@@ -629,9 +639,7 @@ def build_interface(
         F_B=np.asarray(strain.F_B, dtype=float),
         translation_frac=(t1, t2),
         z_padding=float(build.z_padding),
-        vacuum_padding=(
-            None if build.vacuum_padding is None else float(build.vacuum_padding)
-        ),
+        **contact_controls,
     )
 
     atoms = built_structure.atoms
@@ -646,7 +654,13 @@ def build_interface(
         "calm:build_uid": b_uid,
         "calm:translation_frac": (float(t1), float(t2)),
         "calm:z_padding": float(build.z_padding),
-        "calm:vacuum_padding": (
+        "calm:normal_contact_convention": (
+            "legacy_external_vacuum"
+            if built_structure.legacy_external_vacuum
+            else "periodic_bicrystal_two_contacts"
+        ),
+        "calm:periodic_gap": float(built_structure.periodic_gap),
+        "calm:legacy_vacuum_padding": (
             None if build.vacuum_padding is None else float(build.vacuum_padding)
         ),
     }
@@ -726,7 +740,7 @@ def construct_candidate_interface(
     effective_settings = BuildSettings(
         alpha=effective_alpha,
         gap=float(settings.gap),
-        vacuum=float(settings.vacuum),
+        periodic_gap=float(settings.periodic_gap),
         translation=effective_translation,
     )
     model, build = effective_settings.to_internal()
@@ -767,6 +781,7 @@ def construct_candidate_interface(
         F_B=f_b,
         translation_frac=build.translation_frac,
         z_padding=build.z_padding,
+        periodic_gap=build.periodic_gap,
         vacuum_padding=build.vacuum_padding,
     )
     strain_evidence = {
@@ -780,7 +795,12 @@ def construct_candidate_interface(
         "E_B_rms": float(strain.E_B_rms if model.partition == "both" else _hencky_rms_2d(f_b)),
     }
     metadata = {
-        "schema": "calm.interface_construction.v1",
+        "schema": "calm.interface_construction.v2",
+        "normal_contact_convention": (
+            "legacy_external_vacuum"
+            if built.legacy_external_vacuum
+            else "periodic_bicrystal_two_contacts"
+        ),
         "candidate_id": candidate.scientific_id,
         "occurrence_id": candidate.occurrence_id,
         "settings": effective_settings.to_dict(),
@@ -818,7 +838,11 @@ def construct_candidate_interface(
     effective_settings = BuildSettings(
         alpha=effective_alpha,
         gap=float(build.z_padding),
-        vacuum=float(build.vacuum_padding),
+        periodic_gap=(
+            float(build.periodic_gap)
+            if build.periodic_gap is not None
+            else float(build.z_padding)
+        ),
         translation=canonical_translation,
     )
     atoms = built.atoms.copy()

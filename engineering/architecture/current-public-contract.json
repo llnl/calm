@@ -200,12 +200,12 @@
       "kind": "class",
       "implementation": "calm.public.inputs.settings.BuildSettings",
       "group": "settings",
-      "purpose": "Control atomistic interface construction from a persisted candidate.",
+      "purpose": "Control periodic bicrystal construction with two normal contact gaps.",
       "members": [
         "strain_partition",
         "alpha",
         "gap",
-        "vacuum",
+        "periodic_gap",
         "translation",
         "validate",
         "to_dict"
@@ -1040,7 +1040,7 @@
         "termination_surface_symmetry",
         "termination_surface_symmetry_status",
         "formula",
-        "vacuum",
+        "periodic_gap",
         "thickness",
         "layers",
         "project_slab_uid_full",

@@ -102,8 +102,8 @@ These bounds are deliberately permissive enough for a first run. They are not re
 The build settings make each geometric choice explicit:
 
 - `strain_partition="both"` and `alpha=0.5` share the coherent deformation equally;
-- `gap=1.5` Å sets the initial separation between the contact faces;
-- `vacuum=15.0` Å separates periodic images normal to the interface;
+- `gap=1.5` Å sets the A-top/B-bottom contact separation and `periodic_gap` defaults to the same value for B-top/A-bottom;
+- isolated-surface vacuum is not retained in the bicrystal;
 - `translation=(0.0, 0.0)` uses the unshifted in-plane registry.
 
 `build_interfaces(..., top=1)` constructs the first selected candidate and saves it under the prefix `first-interface`. The returned collection contains in-memory interface models for geometry export. The tutorial separately queries `project.interface("first-interface_0000")` when it needs the saved label and workflow stage.

@@ -94,7 +94,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
             strain_partition="both",
             alpha=0.5,
             gap=1.8,
-            vacuum=12.0,
+            periodic_gap=1.8,
             translation=(0.0, 0.0),
         ),
         name_prefix="cu-ni-interface",

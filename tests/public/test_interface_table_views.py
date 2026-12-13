@@ -134,7 +134,7 @@ def _in_memory_model() -> InterfaceModel:
         build_settings=BuildSettings(
             alpha=0.5,
             gap=1.5,
-            vacuum=15.0,
+            periodic_gap=15.0,
             translation=(0.0, 0.25),
         ),
     )
@@ -340,7 +340,7 @@ def test_in_memory_and_reopened_interfaces_share_view_schemas() -> None:
         "strain_alpha": 0.5,
         "registry_shift_frac_a": [0.0, 0.25],
         "gap_A": 1.5,
-        "vacuum_A": 15.0,
+        "periodic_gap_A": 15.0,
         "n_atoms": 12,
         "area_A2": 20.0,
         "prototype_area_A2": 24.5,
@@ -392,4 +392,4 @@ def test_interface_provenance_contains_lineage_not_construction_controls() -> No
     assert row["authority"] == "authoritative"
     assert "strain_alpha" not in row
     assert "registry_shift_frac_a" not in row
-    assert "vacuum_A" not in row
+    assert "periodic_gap_A" not in row

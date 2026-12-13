@@ -1892,7 +1892,7 @@ def _interface_identity_envelope(
 
     * ``candidate_id``, ``surface_a_id``, ``surface_b_id``: exact ordered source
       identities (UTF-8 strings); occurrence/search rank is not identity-bearing.
-    * ``settings``: effective alpha (unitless), gap and vacuum (Å), and the
+    * ``settings``: effective alpha (unitless), both contact gaps (Å), and the
       wrapped two-coordinate fractional B registry tuple.
     * ``correspondence.supercell_a/b``: signed int64 (2,2) coupled integer maps;
       ``rotation_a_cartesian/b_cartesian`` are float64 (3,3) Cartesian gauges.
@@ -2081,13 +2081,19 @@ def _interface_identity_envelope(
         for key in ("rotation_a", "rotation_b"):
             require_typed_array(raw_construction.get(key), name=key, shape=(2, 2), kind="f", itemsize=8)
         raw_settings = raw_construction.get("settings")
-        if not isinstance(raw_settings, Mapping) or set(raw_settings) != {
+        legacy_settings = isinstance(raw_settings, Mapping) and set(raw_settings) == {
             "strain_partition", "alpha", "gap", "vacuum", "translation"
-        }:
+        }
+        if not isinstance(raw_settings, Mapping) or (
+            not legacy_settings
+            and set(raw_settings)
+            != {"strain_partition", "alpha", "gap", "periodic_gap", "translation"}
+        ):
             raise ValueError("ASE construction metadata settings have unsupported fields.")
         if raw_settings["strain_partition"] != "both":
             raise ValueError("ASE construction metadata partition must use 'both'.")
-        for key in ("alpha", "gap", "vacuum"):
+        contact_key = "vacuum" if legacy_settings else "periodic_gap"
+        for key in ("alpha", "gap", contact_key):
             if not isinstance(raw_settings[key], (float, np.floating)) or isinstance(raw_settings[key], (bool, np.bool_)):
                 raise ValueError(f"ASE construction metadata settings.{key} must be a float.")
         require_typed_array(
@@ -2140,6 +2146,7 @@ def _interface_identity_envelope(
             raise ValueError("ASE deformation metadata disagrees with Interface identity state.")
     if "calm:interface_construction" in atoms.info:
         construction_info = normalized_info["calm:interface_construction"]
+        schema_version = construction_info.get("schema")
         construction_fields = {
             "schema",
             "candidate_id",
@@ -2153,6 +2160,8 @@ def _interface_identity_envelope(
             "strain",
             "deformation_accounting",
         }
+        if schema_version == "calm.interface_construction.v2":
+            construction_fields.add("normal_contact_convention")
         if set(construction_info) != construction_fields:
             missing = sorted(construction_fields - set(construction_info))
             unknown = sorted(set(construction_info) - construction_fields)
@@ -2160,12 +2169,47 @@ def _interface_identity_envelope(
                 "ASE construction metadata fields do not match Interface v1 policy; "
                 f"missing={missing}, unknown={unknown}."
             )
-        if construction_info["schema"] != "calm.interface_construction.v1":
+        if construction_info["schema"] not in {
+            "calm.interface_construction.v1",
+            "calm.interface_construction.v2",
+        }:
             raise ValueError("ASE construction metadata schema is unsupported.")
+        if (
+            construction_info["schema"] == "calm.interface_construction.v1"
+            and "periodic_gap" in settings
+        ):
+            raise ValueError(
+                "Interface construction v1 uses legacy vacuum settings; periodic_gap requires schema v2."
+            )
+        contact_convention = construction_info.get(
+            "normal_contact_convention",
+            "legacy_external_vacuum" if schema_version == "calm.interface_construction.v1" else "periodic_bicrystal_two_contacts",
+        )
+        if contact_convention not in {
+            "periodic_bicrystal_two_contacts",
+            "legacy_external_vacuum",
+        }:
+            raise ValueError("ASE construction normal-contact convention is unsupported.")
+        if (
+            construction_info["schema"] == "calm.interface_construction.v2"
+            and contact_convention != "periodic_bicrystal_two_contacts"
+        ):
+            raise ValueError(
+                "Interface construction v2 requires the two-contact periodic convention."
+            )
+        if (
+            construction_info["schema"] == "calm.interface_construction.v1"
+            and "periodic_gap" in settings
+        ):
+            raise ValueError(
+                "Interface construction v1 uses legacy vacuum settings; periodic_gap requires schema v2."
+            )
         expected_settings = {
             "alpha": float(settings["alpha"]),
             "gap": float(settings["gap"]),
-            "vacuum": float(settings["vacuum"]),
+            ("vacuum" if "periodic_gap" not in settings else "periodic_gap"): float(
+                settings.get("periodic_gap", settings.get("vacuum", settings["gap"]))
+            ),
             "translation": [float(value) for value in settings["translation"]],
         }
         expected_settings_keys = {"strain_partition", *expected_settings}
@@ -2184,9 +2228,16 @@ def _interface_identity_envelope(
                 )
             else:
                 valid_value = isinstance(observed_value, (float, np.floating)) and not isinstance(observed_value, (bool, np.bool_))
-            if not valid_value or observed_value != expected_value:
+        if not valid_value or observed_value != expected_value:
+            raise ValueError(
+                f"ASE construction metadata field 'settings.{name}' disagrees with Interface identity state."
+            )
+        if construction_info["schema"] == "calm.interface_construction.v2":
+            if set(observed_settings) != {
+                "strain_partition", "alpha", "gap", "periodic_gap", "translation"
+            }:
                 raise ValueError(
-                    f"ASE construction metadata field 'settings.{name}' disagrees with Interface identity state."
+                    "Interface construction v2 settings must use periodic_gap and cannot use vacuum."
                 )
         for key, expected_value in (
             ("candidate_id", candidate_id),
@@ -2282,10 +2333,14 @@ def _interface_identity_envelope(
 
     if not all(isinstance(value, str) and value for value in (candidate_id, surface_a_id, surface_b_id)):
         raise ValueError("Interface identity source IDs must be nonempty strings.")
+    legacy_vacuum_identity = "periodic_gap" not in settings
+    periodic_gap_value = settings.get(
+        "periodic_gap", settings.get("vacuum", settings.get("gap"))
+    )
     settings_payload = {
         "alpha": np.float64(settings["alpha"]),
         "gap_A": np.float64(settings["gap"]),
-        "vacuum_A": np.float64(settings["vacuum"]),
+        ("vacuum_A" if legacy_vacuum_identity else "periodic_gap_A"): np.float64(periodic_gap_value),
         "translation_fractional_B": tuple(np.float64(value) for value in settings["translation"]),
     }
     if len(settings_payload["translation_fractional_B"]) != 2:
@@ -2293,15 +2348,19 @@ def _interface_identity_envelope(
     finite_settings = (
         settings_payload["alpha"],
         settings_payload["gap_A"],
-        settings_payload["vacuum_A"],
+        settings_payload[
+            "vacuum_A" if legacy_vacuum_identity else "periodic_gap_A"
+        ],
         *settings_payload["translation_fractional_B"],
     )
     if not np.all(np.isfinite(finite_settings)):
         raise ValueError("Interface identity construction settings must be finite.")
     if not 0.0 <= settings_payload["alpha"] <= 1.0:
         raise ValueError("Interface identity alpha must be in [0, 1].")
-    if settings_payload["gap_A"] < 0.0 or settings_payload["vacuum_A"] < 0.0:
-        raise ValueError("Interface identity gap and vacuum must be nonnegative.")
+    if settings_payload["gap_A"] < 0.0 or settings_payload[
+        "vacuum_A" if legacy_vacuum_identity else "periodic_gap_A"
+    ] < 0.0:
+        raise ValueError("Interface identity contact gaps must be nonnegative.")
     if any(not 0.0 <= value < 1.0 for value in settings_payload["translation_fractional_B"]):
         raise ValueError("Interface identity translation must be normalized to [0, 1).")
     strain_payload = {
@@ -2581,7 +2640,7 @@ class Interface:
     @property
     def gap(self) -> float: return float(self._settings.gap) if self._settings is not None else float(self._legacy_build_config.z_padding)
     @property
-    def vacuum(self) -> float: return float(self._settings.vacuum) if self._settings is not None else float(self._legacy_build_config.vacuum_padding)
+    def periodic_gap(self) -> float: return float(self._settings.periodic_gap) if self._settings is not None else float(self._legacy_build_config.periodic_gap if self._legacy_build_config.periodic_gap is not None else self._legacy_build_config.z_padding)
     @property
     def translation(self) -> tuple[float, float]: return tuple(float(x) for x in self._settings.translation) if self._settings is not None else tuple(self._legacy_build_config.translation_frac)
     @property

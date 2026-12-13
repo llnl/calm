@@ -193,6 +193,10 @@ def _authoritative_interface_row(
     row["translation_x"] = float(shift[0])
     row["translation_y"] = float(shift[1])
     row["gap"] = float(item.z_padding)
+    if getattr(item, "vacuum", None) is not None:
+        # Legacy managed interface record field. Surface this as the historical
+        # second normal interval, not as standalone Surface vacuum semantics.
+        row["periodic_gap"] = float(item.vacuum)
 
     if candidate is not None:
         for key, value in candidate.items():

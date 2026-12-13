@@ -47,7 +47,7 @@ def main() -> None:
     interface = search.candidates[0].build(
         alpha=0.5,
         gap=1.5,
-        vacuum=15.0,
+        periodic_gap=1.5,
         translation=(0.0, 0.0),
     )
     print(interface)

@@ -51,13 +51,45 @@ def test_m00a_selected_candidate_build_matches_frozen_geometry(candidates):
     assert candidate.supercell_a.tolist() == expected["supercell_a_N_tot"]
     assert candidate.supercell_b.tolist() == expected["supercell_b_N_tot"]
 
-    built = candidate.build(**expected["settings"])
+    settings = dict(expected["settings"])
+    # Frozen M00a records the historical external-vacuum geometry. Keep the
+    # record unchanged and construct an equivalent new bicrystal fixture using
+    # its former outer-vacuum length as the second contact distance.
+    settings["periodic_gap"] = settings.pop("vacuum")
+    built = candidate.build(**settings)
     atoms = built.to_ase()
     assert built.n_atoms == expected["n_atoms"] == 88
     assert atoms.numbers.tolist() == expected["numbers"]
     assert atoms.pbc.tolist() == expected["pbc"] == [True, True, True]
-    np.testing.assert_allclose(atoms.cell.array, expected["cell_ASE_rows_A"], atol=1e-12, rtol=0)
-    np.testing.assert_allclose(atoms.positions, expected["cartesian_positions_A"], atol=1e-12, rtol=0)
+    np.testing.assert_allclose(atoms.cell.array[:2], expected["cell_ASE_rows_A"][:2], atol=1e-12, rtol=0)
+    normal = np.cross(atoms.cell.array[0], atoms.cell.array[1])
+    normal /= np.linalg.norm(normal)
+    actual_fractional_z = atoms.positions @ normal
+    baseline_fractional_z = (
+        np.asarray(expected["cartesian_positions_A"], dtype=float) @ normal
+    )
+    a_indices = np.asarray(expected["side_a_indices"], dtype=int)
+    b_indices = np.asarray(expected["side_b_indices"], dtype=int)
+    actual_extent_a = np.ptp(actual_fractional_z[a_indices])
+    actual_extent_b = np.ptp(actual_fractional_z[b_indices])
+    baseline_extent_a = np.ptp(baseline_fractional_z[a_indices])
+    baseline_extent_b = np.ptp(baseline_fractional_z[b_indices])
+    assert actual_extent_a == pytest.approx(baseline_extent_a, abs=1e-12)
+    assert actual_extent_b == pytest.approx(baseline_extent_b, abs=1e-12)
+    in_plane_fractional = atoms.positions @ np.linalg.inv(atoms.cell.array)
+    expected_fractional = (
+        np.asarray(expected["cartesian_positions_A"], dtype=float)
+        @ np.linalg.inv(np.asarray(expected["cell_ASE_rows_A"], dtype=float))
+    )
+    np.testing.assert_allclose(
+        np.mod(in_plane_fractional[:, :2], 1.0),
+        np.mod(expected_fractional[:, :2], 1.0),
+        atol=1e-12,
+        rtol=0,
+    )
+    assert atoms.cell.lengths()[2] == pytest.approx(
+        sum(np.ptp(atoms.positions[index, 2]) for index in (built.side_a_indices, built.side_b_indices)) + settings["gap"] + settings["periodic_gap"]
+    )
     assert built.area_A2 == pytest.approx(expected["area_A2"], abs=1e-12)
     assert built.formula == expected["formula"]
     assert built.side_a_indices.tolist() == expected["side_a_indices"]
@@ -111,22 +143,22 @@ def test_explicit_non_pareto_candidate_builds_its_exact_maps(candidates):
     candidate = candidates[2]
     assert not candidate.is_pareto
     maps = (candidate.supercell_a.copy(), candidate.supercell_b.copy())
-    built = candidate.build(alpha=0.5, gap=2.0, vacuum=18.0)
+    built = candidate.build(alpha=0.5, gap=2.0, periodic_gap=18.0)
     metadata = built.to_ase().info["calm:interface_construction"]
     np.testing.assert_array_equal(metadata["supercell_a_N_tot"], maps[0])
     np.testing.assert_array_equal(metadata["supercell_b_N_tot"], maps[1])
     assert built.candidate is candidate
 
 
-def test_common_cell_gap_vacuum_and_periodic_translation(candidates):
+def test_common_cell_contact_gaps_and_periodic_translation(candidates):
     candidate = candidates[0]
-    baseline = candidate.build(gap=1.5, vacuum=15.0)
-    more_vacuum = candidate.build(gap=1.5, vacuum=20.0)
-    more_gap = candidate.build(gap=2.5, vacuum=15.0)
+    baseline = candidate.build(gap=1.5)
+    unequal = candidate.build(gap=1.5, periodic_gap=2.5)
+    more_gap = candidate.build(gap=2.5)
     translated = candidate.build(translation=(1.25, -0.25))
     base_atoms = baseline.to_ase()
-    assert more_vacuum.to_ase().cell.lengths()[2] - base_atoms.cell.lengths()[2] == pytest.approx(5.0)
-    assert more_gap.to_ase().cell.lengths()[2] - base_atoms.cell.lengths()[2] == pytest.approx(1.0)
+    assert unequal.to_ase().cell.lengths()[2] - base_atoms.cell.lengths()[2] == pytest.approx(1.0)
+    assert more_gap.to_ase().cell.lengths()[2] - base_atoms.cell.lengths()[2] == pytest.approx(2.0)
     np.testing.assert_allclose(translated.to_ase().cell.array, base_atoms.cell.array, atol=1e-12)
     assert translated.translation == pytest.approx((0.25, 0.75))
     assert baseline.stage == "built"
@@ -137,7 +169,9 @@ def test_common_cell_gap_vacuum_and_periodic_translation(candidates):
     ]
     observed_gap = built_atoms.positions[baseline.side_b_indices, 2].min() - built_atoms.positions[baseline.side_a_indices, 2].max()
     assert observed_gap == pytest.approx(1.5, abs=1e-10)
-    assert built_atoms.cell.lengths()[2] - sum(heights) - observed_gap == pytest.approx(15.0, abs=1e-10)
+    assert built_atoms.cell.lengths()[2] - sum(heights) - observed_gap == pytest.approx(1.5, abs=1e-10)
+    assert unequal.periodic_gap == pytest.approx(2.5)
+    assert np.all(built_atoms.pbc)
     translation = candidate.build(translation=(0.125, 0.25))
     delta = translation.to_ase().positions[translation.side_b_indices] - baseline.to_ase().positions[baseline.side_b_indices]
     fractional_delta = delta[:, :2] @ np.linalg.inv(base_atoms.cell.array[:2, :2])

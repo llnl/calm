@@ -84,7 +84,7 @@ def candidate():
 def _interface(candidate):
     return candidate.build(
         settings=BuildSettings(
-            alpha=0.4, gap=2.4, vacuum=9.0, translation=(0.2, 0.35)
+            alpha=0.4, gap=2.4, periodic_gap=9.0, translation=(0.2, 0.35)
         )
     )
 
@@ -145,7 +145,7 @@ def test_relaxation_matches_independent_ase_and_preserves_lineage(candidate, rel
     np.testing.assert_array_equal(result.terminal_interface.side_a_indices, original_a)
     np.testing.assert_array_equal(result.terminal_interface.side_b_indices, original_b)
     assert result.terminal_interface.settings.gap == interface.gap
-    assert result.terminal_interface.settings.vacuum == interface.vacuum
+    assert result.terminal_interface.settings.periodic_gap == interface.periodic_gap
     assert result.terminal_interface.settings.translation == interface.translation
     terminal.calc = EMT()
     assert float(terminal.get_potential_energy()) == pytest.approx(expected_energy, abs=2e-12)
@@ -177,6 +177,7 @@ def test_relaxation_matches_independent_ase_and_preserves_lineage(candidate, rel
     with pytest.raises(TypeError):
         result.constraints["geometry_transition"]["final_volume_A3"] = -1.0
     assert (result.interface is result.terminal_interface) if result.converged else result.interface is None
+    assert result.terminal_interface.settings.periodic_gap == interface.periodic_gap
 
 
 def test_raw_energy_matches_ase_on_unchanged_exact_interface(candidate):
@@ -196,6 +197,58 @@ def test_raw_energy_matches_ase_on_unchanged_exact_interface(candidate):
         result.calculator_evidence["calculator_uid"] = "tampered"
     with pytest.raises(TypeError):
         result.calculator_evidence["spec"]["model"] = "tampered"
+
+
+def test_periodic_bicrystal_has_two_measured_contacts_no_external_vacuum(candidate):
+    interface = _interface(candidate)
+    atoms = interface.to_ase()
+    normal = np.cross(atoms.cell.array[0], atoms.cell.array[1])
+    normal /= np.linalg.norm(normal)
+    z_a = atoms.positions[interface.side_a_indices] @ normal
+    z_b = atoms.positions[interface.side_b_indices] @ normal
+    h_a = float(z_a.max() - z_a.min())
+    h_b = float(z_b.max() - z_b.min())
+    cell_normal_length = abs(float(atoms.cell.array[2] @ normal))
+    internal_gap = float(z_b.min() - z_a.max())
+    periodic_gap = cell_normal_length - (float(z_b.max()) - float(z_a.min()))
+    assert internal_gap == pytest.approx(interface.gap, abs=1e-10)
+    assert periodic_gap == pytest.approx(interface.periodic_gap, abs=1e-10)
+    assert cell_normal_length == pytest.approx(
+        h_a + h_b + interface.gap + interface.periodic_gap, abs=1e-10
+    )
+    assert atoms.pbc.tolist() == [True, True, True]
+    assert candidate.surface_a.vacuum > 0.0
+    assert candidate.surface_b.vacuum > 0.0
+
+
+@pytest.mark.parametrize("periodic_gap", [0.0, 1e-10])
+def test_zero_and_near_zero_periodic_gap_preserve_exact_contact_geometry(
+    candidate, periodic_gap
+):
+    interface = candidate.build(
+        settings=BuildSettings(gap=1.5, periodic_gap=periodic_gap)
+    )
+    atoms = interface.to_ase()
+    normal = np.cross(atoms.cell.array[0], atoms.cell.array[1])
+    normal /= np.linalg.norm(normal)
+    za = atoms.positions[interface.side_a_indices] @ normal
+    zb = atoms.positions[interface.side_b_indices] @ normal
+    expected_a_extent = float(
+        np.ptp(candidate._matching_slab_a_atoms.positions @ normal)
+    )
+    expected_b_extent = float(
+        np.ptp(candidate._matching_slab_b_atoms.positions @ normal)
+    )
+    assert float(za.max() - za.min()) == pytest.approx(expected_a_extent, abs=1e-10)
+    assert float(zb.max() - zb.min()) == pytest.approx(expected_b_extent, abs=1e-10)
+    assert float(zb.min() - za.max()) == pytest.approx(1.5, abs=1e-11)
+    pbc_length = abs(float(atoms.cell.array[2] @ normal))
+    observed_periodic_gap = pbc_length - float(zb.max() - za.min())
+    assert observed_periodic_gap == pytest.approx(periodic_gap, abs=1e-11)
+    assert pbc_length == pytest.approx(
+        expected_a_extent + expected_b_extent + 1.5 + periodic_gap,
+        abs=1e-10,
+    )
 
 
 def test_borrowed_calculator_remains_caller_owned(candidate):
@@ -360,6 +413,12 @@ def test_relaxation_controls_change_identity_without_geometry_change(candidate):
     assert loose.scientific_id != stricter.scientific_id
     assert loose.history[-1]["settings"]["steps"] == 1
     assert stricter.history[-1]["settings"]["steps"] == 2
+
+
+def test_interface_identity_changes_when_only_periodic_contact_gap_changes(candidate):
+    first = candidate.build(gap=2.4, periodic_gap=2.4)
+    second = candidate.build(gap=2.4, periodic_gap=2.7)
+    assert first.scientific_id != second.scientific_id
 
 
 def test_legacy_interface_string_representation_is_preserved():

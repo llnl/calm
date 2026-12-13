@@ -39,7 +39,7 @@ INTERFACE_CONSTRUCTION_COLUMNS = (
     "strain_alpha",
     "registry_shift_frac_a",
     "gap_A",
-    "vacuum_A",
+    "periodic_gap_A",
     "n_atoms",
     "area_A2",
     "prototype_area_A2",
@@ -335,9 +335,9 @@ def _build_context(item: Any) -> dict[str, Any]:
     gap = row.get("gap")
     if gap is not None:
         result["gap_A"] = float(gap)
-    vacuum = row.get("vacuum")
-    if vacuum is not None:
-        result["vacuum_A"] = float(vacuum)
+    periodic_gap = row.get("periodic_gap")
+    if periodic_gap is not None:
+        result["periodic_gap_A"] = float(periodic_gap)
     translation = row.get("translation")
     if isinstance(translation, (list, tuple)) and len(translation) == 2:
         tx, ty = float(translation[0]), float(translation[1])
@@ -372,6 +372,7 @@ def normalize_interface_public_row(item: Any) -> dict[str, Any]:
         row.setdefault(key, value)
 
     spec = row.get("spec") if isinstance(row.get("spec"), Mapping) else {}
+    build_settings = getattr(item, "build_settings", None)
     raw_shift = row.get("registry_shift_frac_a")
     if raw_shift is None:
         raw_shift = spec.get("registry_shift_frac_a")
@@ -406,13 +407,15 @@ def normalize_interface_public_row(item: Any) -> dict[str, Any]:
     if gap is not None:
         row["gap_A"] = float(gap)
 
-    vacuum = row.get("vacuum_A")
-    if vacuum is None:
-        vacuum = row.get("vacuum")
-    if vacuum is None:
-        vacuum = spec.get("vacuum")
-    if vacuum is not None:
-        row["vacuum_A"] = float(vacuum)
+    periodic_gap = row.get("periodic_gap_A")
+    if periodic_gap is None:
+        periodic_gap = row.get("periodic_gap")
+    if periodic_gap is None:
+        periodic_gap = spec.get("periodic_gap")
+    if periodic_gap is None and build_settings is not None:
+        periodic_gap = getattr(build_settings, "periodic_gap", None)
+    if periodic_gap is not None:
+        row["periodic_gap_A"] = float(periodic_gap)
 
     project_uid = getattr(item, "project_interface_uid", None)
     project_id = getattr(item, "project_interface_id", None)

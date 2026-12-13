@@ -393,6 +393,7 @@ def build_uid(
     translation_frac: Sequence[float],
     z_padding: float,
     vacuum_padding: float | None = None,
+    periodic_gap: float | None = None,
     round_decimals: int = 8,
 ) -> str:
     if len(translation_frac) != 2:
@@ -400,9 +401,12 @@ def build_uid(
     t1 = round(wrap01(float(translation_frac[0])), int(round_decimals))
     t2 = round(wrap01(float(translation_frac[1])), int(round_decimals))
     zp = round(float(z_padding), int(round_decimals))
+    if vacuum_padding is not None and periodic_gap is not None:
+        raise TypeError("Use either legacy vacuum_padding or periodic_gap, not both.")
     vp = (
-        None
-        if vacuum_padding is None
+        round(float(periodic_gap), int(round_decimals))
+        if periodic_gap is not None
+        else None if vacuum_padding is None
         else round(float(vacuum_padding), int(round_decimals))
     )
     # Avoid -0.0
@@ -415,7 +419,9 @@ def build_uid(
     if vp is not None and abs(vp) < 10 ** (-int(round_decimals)):
         vp = 0.0
     suffix = f"build:{strained_uid}:t={t1},{t2}:zp={zp}"
-    if vp is not None:
+    if periodic_gap is not None:
+        suffix += f":periodic_gap={vp}"
+    elif vp is not None:
         suffix += f":vac={vp}"
     return suffix
 

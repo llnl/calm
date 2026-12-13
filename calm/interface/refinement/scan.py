@@ -220,7 +220,7 @@ def scan_strain_partition(
                 sample_settings = BuildSettings(
                     alpha=alpha,
                     gap=original_settings.gap,
-                    vacuum=original_settings.vacuum,
+                    periodic_gap=original_settings.periodic_gap,
                     translation=original_settings.translation,
                 )
                 sample = interface.candidate.build(settings=sample_settings)

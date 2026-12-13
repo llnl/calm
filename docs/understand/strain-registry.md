@@ -141,7 +141,7 @@ Control the number of steps, translation scale, temperature or acceptance policy
 
 ### Initial gap and slab geometry
 
-Registry cannot repair a severely overlapping or chemically unintended starting interface. Contact terminations, gap, vacuum, and slab thickness should be defensible before refinement begins.
+Registry cannot repair a severely overlapping or chemically unintended starting interface. Contact terminations, both normal contact gaps, and slab thickness should be defensible before refinement begins. Surface-generation vacuum is not part of the assembled periodic bicrystal.
 
 ## Assumptions and limitations
 

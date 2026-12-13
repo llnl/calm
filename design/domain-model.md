@@ -383,7 +383,7 @@ Minimum scientific state:
   constraints. Side membership is exhaustive, disjoint, within bounds and
   aligned with atom ordering; operations preserving composition preserve this
   mapping. Do not infer side solely from element or z coordinate after relaxation.
-- Construction settings: alpha, common in-plane cell, gap and boundary vacuum,
+- Construction settings: alpha, common in-plane cell, both periodic contact gaps,
   fractional registry, and effective settings. Gap/vacuum/registry values are
   construction or refinement coordinates, not guaranteed measurements of the
   final relaxed geometry.
@@ -401,8 +401,10 @@ unstretched in-plane. Intermediate states follow the existing SPD geodesic
 partition. The common in-plane cell must be consistent with both side maps
 and actual realized geometry at construction. Registry uses common-cell
 fractional coordinates on a 2D torus, with canonical representative in [0,1).
-Retain the baseline periodic boundary conventions (including boundary vacuum
-for the supported slab geometry). The interface area is the norm of the cross
+The standalone interface is a fully periodic bicrystal without external
+boundary vacuum. It has distinct A-top/B-bottom and B-top/A-bottom contact
+separations; do not assume those junctions are crystallographically equivalent.
+Isolated `Surface` snapshots retain their own vacuum. The interface area is the norm of the cross
 product of its actual first two cell vectors, in angstrom squared. Do not
 substitute a prototype area for realized area silently. Exact interface
 multiplicity is supplied by the chosen energy convention, not inferred from

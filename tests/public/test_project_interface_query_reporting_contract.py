@@ -71,7 +71,7 @@ def _interface_model(candidate, current_atoms_payload_factory) -> InterfaceModel
         prototype_uid=candidate.project_prototype_uid,
         area_A2=42.5,
     )
-    settings = BuildSettings(gap=2.25, vacuum=17.5, translation=(0.25, 0.75))
+    settings = BuildSettings(gap=2.25, periodic_gap=2.5, translation=(0.25, 0.75))
     return InterfaceModel(
         internal,
         candidate=candidate.to_dict(),
@@ -133,7 +133,7 @@ def test_persisted_interface_is_projected_from_authoritative_records(
     assert row["n_atoms_estimate"] == 96
     assert row["area_A2"] == pytest.approx(42.5)
     assert row["gap"] == pytest.approx(2.25)
-    assert row["vacuum"] == pytest.approx(17.5)
+    assert row["periodic_gap_A"] == pytest.approx(2.5)
     assert row["translation_x"] == pytest.approx(0.25)
     assert row["translation_y"] == pytest.approx(0.75)
     assert row["has_atoms"] is True

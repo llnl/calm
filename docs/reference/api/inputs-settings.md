@@ -22,7 +22,7 @@ appropriate; the reference only defines accepted inputs and defaults.
 | [`calm.BulkOptimizationSettings`](#bulkoptimizationsettings) | Control calculator-backed bulk relaxation and cell optimization. | [Materials](../../use/materials.md); [Calculator support](../calculator-support.md) |
 | [`calm.SearchSettings`](#searchsettings) | Control coherent-interface search bounds and candidate admission. | [Searches and candidates](../../use/searches.md); [Build and refine interfaces](../../use/build-refine.md) |
 | [`calm.StrainPartitionSettings`](#strainpartitionsettings) | Control strain-partition sampling and objective selection. | [Searches and candidates](../../use/searches.md); [Build and refine interfaces](../../use/build-refine.md) |
-| [`calm.BuildSettings`](#buildsettings) | Control atomistic interface construction from a selected candidate. | [Searches and candidates](../../use/searches.md); [Build and refine interfaces](../../use/build-refine.md) |
+| [`calm.BuildSettings`](#buildsettings) | Control periodic bicrystal construction, including both normal contact gaps. | [Searches and candidates](../../use/searches.md); [Build and refine interfaces](../../use/build-refine.md) |
 | [`calm.RegistrySettings`](#registrysettings) | Control in-plane registry refinement. | [Searches and candidates](../../use/searches.md); [Build and refine interfaces](../../use/build-refine.md) |
 | [`calm.RelaxSettings`](#relaxsettings) | Control structural relaxation and convergence limits. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
 | [`calm.EnergySettings`](#energysettings) | Control raw total-energy evaluation. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) |
@@ -167,14 +167,14 @@ calm.StrainPartitionSettings(
 
 ### `calm.BuildSettings` { #buildsettings }
 
-Control atomistic interface construction from a selected candidate.
+Control periodic bicrystal construction, including both normal contact gaps.
 
 ```python
 calm.BuildSettings(
     strain_partition: str = 'both',
     alpha: float = 0.5,
     gap: float = 1.5,
-    vacuum: float = 15.0,
+    periodic_gap: float | None = None,
     translation: tuple[float, float] = (0.0, 0.0),
 ) -> None
 ```
@@ -185,8 +185,8 @@ calm.BuildSettings(
 | --- | --- |
 | `strain_partition` | Which side receives coherent matching strain. Accepted values are ``"both"``, ``"a"``, and ``"b"``; documented case aliases normalize to the same policies. Default: ``"both"``. |
 | `alpha` | Geodesic interpolation coordinate for ``strain_partition="both"``. ``0`` leaves side A unstrained, ``1`` leaves side B unstrained, and ``0.5`` selects the geometric midpoint. Default: ``0.5``. |
-| `gap` | Initial solid--solid separation along the interface normal, in angstrom. Default: ``1.5``. |
-| `vacuum` | Periodic boundary-vacuum thickness, in angstrom. Default: ``15.0``. |
+| `gap` | Initial solid--solid separation along the interface normal, in angstrom, between A top and B bottom. Default: ``1.5``. |
+| `periodic_gap` | Separation between B top and A bottom across the periodic boundary, in angstrom. Defaults to ``gap``. |
 | `translation` | Fractional in-plane translation ``(u, v)`` of side B in the matched interface lattice. Values are interpreted periodically. Default: ``(0.0, 0.0)``. |
 
 **Public operations**

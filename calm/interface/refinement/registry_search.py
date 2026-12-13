@@ -219,6 +219,7 @@ def _registry_declaration(
             "steps": settings.steps,
             "translation_step": settings.operational_translation_step,
             "objective": "unrelaxed_total_energy_density_eV_per_A2",
+            "contact_gaps_A": (interface.gap, interface.periodic_gap),
         },
         "calculator": {"status": "identified", "calculator_uid": calculator_uid},
     }
@@ -333,11 +334,52 @@ def search_registry(
                 BuildSettings(
                     alpha=interface.alpha,
                     gap=interface.gap,
-                    vacuum=interface.vacuum,
+                    periodic_gap=interface.periodic_gap,
                     translation=key,
                 ),
             )
+            # Registry result states are calculator-operation outputs. Add the
+            # effective dual-contact settings to the exact identity calculation
+            # while retaining the constructed geometry and deformation state.
+            from calm.interface.model import _interface_identity_envelope
+            from calm.keys._canonical_v2 import (
+                CanonicalIdentityDomain,
+                canonical_identity_digest_v2,
+            )
+
+            atoms = sample.to_ase()
+            metadata = atoms.info["calm:interface_construction"]
+            candidate_value = sample.candidate
+            envelope = _interface_identity_envelope(
+                candidate_id=candidate_value.scientific_id,
+                surface_a_id=candidate_value.surface_a.scientific_id,
+                surface_b_id=candidate_value.surface_b.scientific_id,
+                settings=sample.settings.to_dict(),
+                supercell_a=candidate_value._map_a,
+                supercell_b=candidate_value._map_b,
+                rotation_a=np.block([
+                    [candidate_value._rotation_a, np.zeros((2, 1))],
+                    [np.zeros((1, 2)), np.ones((1, 1))],
+                ]),
+                rotation_b=np.block([
+                    [candidate_value._rotation_b, np.zeros((2, 1))],
+                    [np.zeros((1, 2)), np.ones((1, 1))],
+                ]),
+                atoms=atoms,
+                side_a_indices=sample.side_a_indices,
+                side_b_indices=sample.side_b_indices,
+                strain=sample.strain_state,
+                deformation_accounting=metadata["deformation_accounting"],
+            )
+            identity = "science:interface:v1:" + canonical_identity_digest_v2(
+                envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+            )
+            object.__setattr__(sample, "_scientific_id", identity)
             sample_area = float(sample.area_A2)
+            if hasattr(resolved.calculator, "set_atoms"):
+                # Clear provider state between proposals, including deliberately
+                # failed calculations, without changing proposal semantics.
+                resolved.calculator.set_atoms(None)
             atoms = sample.to_ase()
             if hasattr(resolved.calculator, "reset"):
                 resolved.calculator.reset()
@@ -352,15 +394,7 @@ def search_registry(
             except Exception as exc:
                 if hasattr(resolved.calculator, "reset"):
                     resolved.calculator.reset()
-                evaluated.append(
-                    (
-                        key,
-                        sample,
-                        None,
-                        None,
-                        f"{type(exc).__name__}: {exc}",
-                    )
-                )
+                evaluated.append((key, sample, None, None, f"{type(exc).__name__}: {exc}"))
                 return float("inf")
 
         start = tuple(float(value) for value in interface.translation)

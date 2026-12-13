@@ -175,7 +175,7 @@ Calculated references provide a reproducible supported workflow when available. 
 - A relaxation is a local optimization from one starting structure; it does not prove global stability.
 - Energy differences are meaningful only for compatible calculator identities, settings, compositions, cells, and scientific protocols.
 - Two interfaces in one periodic cell may interact or be inequivalent; a normalized result can then be an average rather than an isolated interface property.
-- Finite slabs, lateral cells, and vacuum must be converged for the quantity of interest.
+- Finite isolated-surface slabs, lateral cells, and their vacuum must be converged for the quantity of interest. A constructed standalone interface is instead a fully periodic bicrystal with two specified contact junctions.
 - The current reference workflows do not supply general chemical-potential reservoirs for nonstoichiometric interfaces.
 - Vibrational, configurational, electronic-entropy, pressure, and finite-temperature free-energy contributions are absent unless modeled separately.
 - Relaxed surface references are local fixed-cell minima, not guaranteed equilibrium surfaces.

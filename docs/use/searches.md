@@ -18,7 +18,7 @@ Use this workflow after selecting one exact surface for side A and one exact sur
 - atom-count or candidate limits; or
 - the geometric ranking weight.
 
-Do not rerun matching merely to change the initial interface gap, vacuum, or registry; those are construction choices.
+Do not rerun matching merely to change either interface contact gap or the in-plane registry; these are construction choices. Isolated-surface vacuum remains part of surface generation and is not retained in the bicrystal.
 
 ## Prerequisites
 

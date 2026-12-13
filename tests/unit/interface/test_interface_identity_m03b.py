@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import warnings
 
 import numpy as np
 import pytest
@@ -159,6 +160,72 @@ def test_interface_identity_envelope_rejects_contradictory_metadata():
     }
     with pytest.raises(ValueError, match="settings"):
         _build_envelope_with_atoms(nontrivial, atom_state)
+
+
+def test_construction_v2_requires_periodic_two_contact_convention(candidate=None):
+    if candidate is None:
+        from calm.interface.search import search_interfaces
+        from calm.public.inputs.settings import SearchSettings
+        from calm.slab.surface import generate_surfaces
+        from calm.structure.tutorials import tutorial_structure
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            surfaces = [
+                generate_surfaces(tutorial_structure(element), miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+                for element in ("cu", "ni")
+            ]
+        candidate = search_interfaces(
+            *surfaces,
+            settings=SearchSettings(
+                max_principal_strain=0.05,
+                max_atoms=100,
+                max_supercell_index=2,
+                max_candidates=1,
+                surface_symmetry_mode="identity_only",
+            ),
+        ).best
+    interface = candidate.build()
+    atoms = interface.to_ase()
+    construction = atoms.info["calm:interface_construction"]
+    assert construction["schema"] == "calm.interface_construction.v2"
+    assert construction["normal_contact_convention"] == "periodic_bicrystal_two_contacts"
+
+    contradictory = atoms.copy()
+    contradictory.info = dict(atoms.info)
+    contradictory.info["calm:interface_construction"] = dict(construction)
+    contradictory.info["calm:interface_construction"][
+        "normal_contact_convention"
+    ] = "legacy_external_vacuum"
+    if "calm:slab_deformation_accounting" in contradictory.info:
+        # This test targets the construction protocol mismatch only.
+        envelope = _public_envelope(candidate, interface)
+        contradictory.info.pop("calm:slab_deformation_accounting", None)
+        contradictory.info["calm:interface_construction"][
+            "deformation_accounting"
+        ] = None
+    with pytest.raises(ValueError, match="requires the two-contact"):
+        _build_envelope_with_atoms(envelope, contradictory)
+
+    downgraded = atoms.copy()
+    downgraded.info = dict(atoms.info)
+    downgraded_metadata = dict(construction)
+    downgraded_metadata["schema"] = "calm.interface_construction.v1"
+    downgraded_metadata.pop("normal_contact_convention")
+    downgraded_settings = dict(downgraded_metadata["settings"])
+    downgraded_settings["vacuum"] = downgraded_settings.pop("periodic_gap")
+    downgraded_metadata["settings"] = downgraded_settings
+    downgraded.info["calm:interface_construction"] = downgraded_metadata
+    if "calm:slab_deformation_accounting" in downgraded.info:
+        downgraded.info.pop("calm:slab_deformation_accounting", None)
+        downgraded.info["calm:interface_construction"]["deformation_accounting"] = (
+            None
+        )
+        downgraded.info["calm:interface_construction"][
+            "supercell_b_N_tot"
+        ] = np.asarray(construction["supercell_b_N_tot"], dtype=np.int64)
+    with pytest.raises(ValueError, match="v1 uses legacy vacuum"):
+        _build_envelope_with_atoms(envelope, downgraded)
 
 
 def test_public_candidate_interface_uses_documented_identity_contract(candidates=None):
@@ -327,11 +394,21 @@ def test_interface_identity_rejects_unsupported_ase_state():
 
 def _build_envelope_with_atoms(envelope, atoms):
     payload = envelope["payload"]
+    settings = payload["settings"]
+    public_settings = {
+        "alpha": settings["alpha"],
+        "gap": settings["gap_A"],
+        "translation": settings["translation_fractional_B"],
+    }
+    if "periodic_gap_A" in settings:
+        public_settings["periodic_gap"] = settings["periodic_gap_A"]
+    else:
+        public_settings["vacuum"] = settings["vacuum_A"]
     return _interface_identity_envelope(
             candidate_id=payload["candidate_id"],
             surface_a_id=payload["surface_a_id"],
             surface_b_id=payload["surface_b_id"],
-            settings={"alpha": 0.5, "gap": 1.5, "vacuum": 15.0, "translation": (0.0, 0.0)},
+            settings=public_settings,
             supercell_a=np.eye(2, dtype=np.int64),
             supercell_b=np.eye(2, dtype=np.int64),
             rotation_a=np.eye(3), rotation_b=np.eye(3), atoms=atoms,

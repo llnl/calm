@@ -142,7 +142,7 @@ BUILD_SETTINGS = BuildSettings(
     strain_partition="both",
     alpha=0.5,
     gap=1.5,
-    vacuum=15.0,
+    periodic_gap=1.5,
     translation=(0.0, 0.0),
 )
 
@@ -627,7 +627,6 @@ def build_selected_interfaces(
         print(f"\nBuilding {len(selected)} script-selected candidates for {name}")
 
         for row in targets:
-            uid = candidate_uid(row)
             if not (
                 row.get("project_prototype_uid")
                 or row.get("project_prototype_id")
