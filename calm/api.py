@@ -88,9 +88,17 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.interface.energy.standalone",
         "ReferenceEnergySet",
     ),
+    "ManualReferenceEvidence": (
+        "calm.interface.energy.standalone",
+        "ManualReferenceEvidence",
+    ),
     "evaluate_reference_energies": (
         "calm.interface.energy.standalone",
         "evaluate_reference_energies",
+    ),
+    "manual_reference_energies": (
+        "calm.interface.energy.standalone",
+        "manual_reference_energies",
     ),
     "InterfacialEnergyResult": (
         "calm.interface.energy.standalone",

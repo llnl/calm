@@ -82,7 +82,7 @@ INPUT_GROUPS = (
     ),
     (
         "Calculated thermodynamic references and excess",
-        ("StrainedBulkReference", "SurfaceReference", "ReferenceEnergySet", "InterfacialEnergyResult"),
+        ("StrainedBulkReference", "SurfaceReference", "ReferenceEnergySet", "ManualReferenceEvidence", "InterfacialEnergyResult"),
     ),
     (
         "Dataset declarations",
@@ -242,6 +242,7 @@ EXPORT_PURPOSES = {
     "SurfaceReference": "Store an isolated surface-reference slab with effective vacuum and optional relaxation evidence.",
     "ReferenceEnergySet": "Bind calculated bulk or isolated-surface references to one exact interface and convention.",
     "evaluate_reference_energies": "Calculate the reference structures required by a supported interfacial energy convention.",
+    "manual_reference_energies": "Bind declared reference energies to compatible typed calculated geometry and convergence evidence.",
     "InterfacialEnergyResult": "Report a convention-bound interfacial energy density and normalization.",
     "derive_interfacial_energy": "Validate matching target and references, then calculate the selected interfacial quantity.",
     "Potential": "Calculator or machine-learned interatomic-potential input.",
@@ -434,6 +435,13 @@ WORKFLOW_OBJECT_MEMBERS = {
     ),
     "StrainedBulkReference": ("atoms",),
     "SurfaceReference": ("side", "total_energy_eV", "structure_fingerprint", "calculator_evidence", "vacuum_padding_A", "cell_height_A", "relaxation_settings", "convergence_evidence", "atoms"),
+    "ManualReferenceEvidence": (
+        "target_interface_id", "target_structure_fingerprint", "normal_contact_convention",
+        "area_A2", "calculator_uid", "calculator_status", "reference_kind",
+        "reference_atoms", "vacuum_padding_A", "interface_formula_units",
+        "reference_formula_units", "deformation_gradients", "source_formula_counts",
+        "interface_relaxation", "surface_relaxations",
+    ),
     "ReferenceEnergySet": (
         "interface", "target_interface_id", "convention", "references",
         "calculator_evidence", "compatibility", "origin", "status",
@@ -476,6 +484,12 @@ INPUT_MEMBER_OVERRIDES = {
     "StrainPartitionScan": (
         "source_interface", "settings", "points", "best_point", "best_interface",
         "calculator", "status", "objective", "samples",
+    ),
+    "ReferenceEnergySettings": (
+        "bulk_a_eV_per_formula_unit", "bulk_b_eV_per_formula_unit",
+        "n_formula_units_a", "n_formula_units_b", "surface_a_total_energy_eV",
+        "surface_b_total_energy_eV", "metadata", "reference_evidence",
+        "validate_for", "to_dict",
     ),
 }
 
@@ -1110,6 +1124,9 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
                 lines.append("Use the supported constructors and factories below.")
                 lines.append("")
                 lines.extend(_render_member_list(obj, _documented_members(row)))
+            elif name == "ReferenceEnergySettings":
+                lines.extend((_signature_block(f"calm.{name}", obj), ""))
+                lines.extend(_render_member_list(obj, _documented_members(row)))
             elif name == "BulkOptimizationSettings":
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
@@ -1120,6 +1137,9 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
             elif name == "SurfaceReference":
+                lines.extend((_signature_block(f"calm.{name}", obj), ""))
+                lines.extend(_render_member_list(obj, _documented_members(row)))
+            elif name == "ManualReferenceEvidence":
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
             elif name in {

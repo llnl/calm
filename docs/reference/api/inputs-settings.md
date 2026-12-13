@@ -33,6 +33,7 @@ appropriate; the reference only defines accepted inputs and defaults.
 | [`calm.StrainedBulkReference`](#strainedbulkreference) | Store a calculated strained-bulk reference with deformation and formula-unit evidence. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
 | [`calm.SurfaceReference`](#surfacereference) | Store an isolated surface-reference slab with effective vacuum and optional relaxation evidence. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
 | [`calm.ReferenceEnergySet`](#referenceenergyset) | Bind calculated bulk or isolated-surface references to one exact interface and convention. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
+| [`calm.ManualReferenceEvidence`](#manualreferenceevidence) | Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
 | [`calm.InterfacialEnergyResult`](#interfacialenergyresult) | Report a convention-bound interfacial energy density and normalization. | [Energy and reference conventions](../../understand/energetics.md); [Relax and evaluate](../../use/relax-evaluate.md) |
 | [`calm.DatasetFeature`](#datasetfeature) | Declare one named feature in a learning dataset. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
 | [`calm.DatasetTarget`](#datasettarget) | Declare one named supervised-learning target. | [Datasets and campaigns](../../use/datasets-campaigns.md) |
@@ -305,23 +306,15 @@ calm.ReferenceEnergySettings(
     surface_a_total_energy_eV: float | None = None,
     surface_b_total_energy_eV: float | None = None,
     metadata: Mapping[str, Any] = <factory>,
+    reference_evidence: Any = None,
 ) -> None
 ```
 
-**Fields**
-
-| Field | Meaning |
-| --- | --- |
-| `bulk_a_eV_per_formula_unit` | Strained-bulk A energy per formula unit, in eV. Required only by ``interface_excess_strained_bulk``. Default: ``None``. |
-| `bulk_b_eV_per_formula_unit` | Strained-bulk B energy per formula unit, in eV. Required only by ``interface_excess_strained_bulk``. Default: ``None``. |
-| `n_formula_units_a` | Positive number of bulk-A formula units represented in the interface cell. Default: ``None``. |
-| `n_formula_units_b` | Positive number of bulk-B formula units represented in the interface cell. Default: ``None``. |
-| `surface_a_total_energy_eV` | Total energy of the selected isolated surface-A reference, in eV. Used by separation and adhesion conventions. Default: ``None``. |
-| `surface_b_total_energy_eV` | Total energy of the selected isolated surface-B reference, in eV. Used by separation and adhesion conventions. Default: ``None``. |
-| `metadata` | Additional JSON-compatible provenance for manual references. Default: an empty mapping. |
+**Key attributes:** `bulk_a_eV_per_formula_unit`, `bulk_b_eV_per_formula_unit`, `n_formula_units_a`, `n_formula_units_b`, `surface_a_total_energy_eV`, `surface_b_total_energy_eV`, `metadata`, `reference_evidence`
 
 **Public operations**
 
+- `validate_for(convention: EnergyConvention, *, require_typed_evidence: bool = False) -> None`
 - `to_dict() -> dict[str, Any]`
 
 ## Standalone relaxation and raw energy results
@@ -410,6 +403,32 @@ Bind calculated bulk or isolated-surface references to one exact interface and c
 `evaluate_reference_energies()` constructs the reference geometry required by the selected supported convention. Surface separation uses the target's actual atom blocks and source-surface vacuum; relaxed adhesion additionally requires independent converged fixed-cell relaxations of both isolated slabs.
 
 **Stored values:** `interface`, `target_interface_id`, `convention`, `references`, `calculator_evidence`, `compatibility`, `origin`, `status`, `reference_a`, `reference_b`
+
+### `calm.ManualReferenceEvidence` { #manualreferenceevidence }
+
+Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies.
+
+```python
+calm.ManualReferenceEvidence(
+    target_interface_id: str,
+    target_structure_fingerprint: str,
+    normal_contact_convention: str,
+    area_A2: float,
+    calculator_uid: str,
+    calculator_status: str,
+    reference_kind: str,
+    reference_atoms: tuple[Any, Any],
+    vacuum_padding_A: tuple[float, float] | None = None,
+    interface_formula_units: tuple[int, int] | None = None,
+    reference_formula_units: tuple[int, int] | None = None,
+    deformation_gradients: tuple[Any, Any] | None = None,
+    source_formula_counts: tuple[Mapping[int, int], Mapping[int, int]] | None = None,
+    interface_relaxation: Mapping[str, Any] | None = None,
+    surface_relaxations: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None,
+) -> None
+```
+
+**Key attributes:** `target_interface_id`, `target_structure_fingerprint`, `normal_contact_convention`, `area_A2`, `calculator_uid`, `calculator_status`, `reference_kind`, `reference_atoms`, `vacuum_padding_A`, `interface_formula_units`, `reference_formula_units`, `deformation_gradients`, `source_formula_counts`, `interface_relaxation`, `surface_relaxations`
 
 ### `calm.InterfacialEnergyResult` { #interfacialenergyresult }
 

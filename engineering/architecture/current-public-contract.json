@@ -389,12 +389,46 @@
       ]
     },
     {
+      "name": "ManualReferenceEvidence",
+      "import_path": "calm.ManualReferenceEvidence",
+      "kind": "class",
+      "implementation": "calm.interface.energy.standalone.ManualReferenceEvidence",
+      "group": "results",
+      "purpose": "Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies.",
+      "members": [
+        "target_interface_id",
+        "target_structure_fingerprint",
+        "normal_contact_convention",
+        "area_A2",
+        "calculator_uid",
+        "calculator_status",
+        "reference_kind",
+        "reference_atoms",
+        "vacuum_padding_A",
+        "interface_formula_units",
+        "reference_formula_units",
+        "deformation_gradients",
+        "source_formula_counts",
+        "interface_relaxation",
+        "surface_relaxations"
+      ]
+    },
+    {
       "name": "evaluate_reference_energies",
       "import_path": "calm.evaluate_reference_energies",
       "kind": "function",
       "implementation": "calm.interface.energy.standalone.evaluate_reference_energies",
       "group": "operations",
       "purpose": "Calculate strained-bulk or isolated-surface references required by a supported formula for one exact interface.",
+      "members": []
+    },
+    {
+      "name": "manual_reference_energies",
+      "import_path": "calm.manual_reference_energies",
+      "kind": "function",
+      "implementation": "calm.interface.energy.standalone.manual_reference_energies",
+      "group": "operations",
+      "purpose": "Bind explicit manual reference energies to compatible typed calculated geometry and convergence evidence.",
       "members": []
     },
     {
@@ -488,6 +522,7 @@
         "surface_a_total_energy_eV",
         "surface_b_total_energy_eV",
         "metadata",
+        "reference_evidence",
         "validate_for",
         "to_dict"
       ]

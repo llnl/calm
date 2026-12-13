@@ -651,6 +651,9 @@ class ReferenceEnergySettings:
             ``None``.
         metadata: Additional JSON-compatible provenance for manual references.
             Default: an empty mapping.
+        reference_evidence: Typed exact-target reference structures, calculator
+            identity and applicable convergence evidence for standalone manual
+            references. Default: ``None``.
     """
 
     bulk_a_eV_per_formula_unit: float | None = None
@@ -660,6 +663,7 @@ class ReferenceEnergySettings:
     surface_a_total_energy_eV: float | None = None
     surface_b_total_energy_eV: float | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    reference_evidence: Any = field(default=None, repr=False, compare=False)
 
     @staticmethod
     def _finite(value: Any, *, name: str) -> float:
@@ -677,10 +681,20 @@ class ReferenceEnergySettings:
             raise ValueError(f"{name} must be a positive integer.")
         return count
 
-    def validate_for(self, convention: EnergyConvention) -> None:
+    def validate_for(
+        self,
+        convention: EnergyConvention,
+        *,
+        require_typed_evidence: bool = False,
+    ) -> None:
         convention.validate()
         if not isinstance(self.metadata, Mapping):
             raise TypeError("ReferenceEnergySettings.metadata must be a mapping.")
+        if require_typed_evidence and self.reference_evidence is None:
+            raise ValueError(
+                "Standalone manual references require typed reference_evidence; "
+                "free-text metadata is not scientific evidence."
+            )
         bulk_fields = (
             self.bulk_a_eV_per_formula_unit,
             self.bulk_b_eV_per_formula_unit,

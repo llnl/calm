@@ -54,7 +54,9 @@ surfaces.
 | calm.StrainedBulkReference | class | results | Store a calculated strained-bulk reference with deformation and formula-unit evidence. |
 | calm.SurfaceReference | class | results | Store an isolated surface-reference slab with effective vacuum and optional relaxation evidence. |
 | calm.ReferenceEnergySet | class | results | Bind calculated bulk or isolated-surface references to one exact interface and convention. |
+| calm.ManualReferenceEvidence | class | results | Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies. |
 | calm.evaluate_reference_energies | function | operations | Calculate the reference structures required by a supported interfacial energy convention. |
+| calm.manual_reference_energies | function | operations | Bind declared reference energies to compatible typed calculated geometry and convergence evidence. |
 | calm.InterfacialEnergyResult | class | results | Report a convention-bound interfacial energy density and normalization. |
 | calm.derive_interfacial_energy | function | operations | Validate matching target and references, then calculate the selected interfacial quantity. |
 | calm.RelaxSettings | class | settings | Control structural relaxation and convergence limits. |
