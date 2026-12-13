@@ -9,6 +9,7 @@ from calm.serialization.json import canonical_json
 from ase import Atoms
 
 from calm.bulk.material import Material
+from calm.bulk.optimization import BulkOptimizationResult, BulkOptimizationSettings
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
 from calm.serialization.json import json_native
 from calm.slab.surface import Surface, SurfaceCollection
@@ -22,6 +23,7 @@ from calm.interface.model import (
     SupercellRecipe2D,
     _interface_identity_envelope,
 )
+from calm.interface.refinement.relaxation import RelaxationResult
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
 
 _MATERIAL_FIELDS = {"structure", "display_info", "standardization", "state", "optimization"}
@@ -51,6 +53,18 @@ _INTERFACE_FIELDS = {
     "structure", "atoms_info", "settings", "side_a_indices", "side_b_indices", "strain_state",
     "scientific_id", "stage", "history", "identity_envelope",
 }
+_BULK_RESULT_FIELDS = {
+    "converged", "settings", "calculator", "final_energy_eV", "n_steps",
+    "max_atomic_force_eV_per_A", "max_optimizer_residual", "termination_reason",
+    "geometry_transition", "terminal_stress_eV_per_A3", "optimizer_reported_converged",
+    "terminal_structure",
+}
+_RELAX_RESULT_FIELDS = {
+    "converged", "settings", "calculator_evidence", "n_steps",
+    "max_force_eV_per_A", "optimizer_residual_eV_per_A",
+    "optimizer_reported_converged", "termination_reason", "constraints",
+    "status", "optimizer_protocol",
+}
 _CANDIDATE_KINDS = {"interface_candidate", "candidate_collection", "interface_search_result", "interface"}
 _SCIENTIFIC_KIND_PREFIX = {
     "material": "material",
@@ -58,6 +72,8 @@ _SCIENTIFIC_KIND_PREFIX = {
     "interface_candidate": "candidate",
     "interface": "interface",
     "interface_search_result": "search",
+    "bulk_optimization_result": "bulk_optimization_result",
+    "relaxation_result": "relaxation_result",
 }
 
 
@@ -119,6 +135,46 @@ def _tree_decode(value: Any) -> Any:
         return {key: _tree_decode(item) for key, item in value.items()}
     if isinstance(value, list):
         return [_tree_decode(item) for item in value]
+    return value
+
+
+def _identity_encode(value: Any) -> Any:
+    """Transport canonical identity distinctions through strict JSON."""
+    if isinstance(value, np.ndarray):
+        return {"__calm_identity_array_v1__": _array(value, dtype=value.dtype.str)}
+    if isinstance(value, np.generic):
+        return {
+            "__calm_identity_scalar_v1__": {
+                "dtype": value.dtype.str,
+                "value": _tree_encode(value.item()),
+            }
+        }
+    if isinstance(value, Mapping):
+        return {key: _identity_encode(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return {"__calm_identity_tuple_v1__": [_identity_encode(item) for item in value]}
+    if isinstance(value, list):
+        return [_identity_encode(item) for item in value]
+    return json_native(value)
+
+
+def _identity_decode(value: Any) -> Any:
+    if isinstance(value, dict):
+        if set(value) == {"__calm_identity_array_v1__"}:
+            entry = value["__calm_identity_array_v1__"]
+            return _decode_array(
+                entry, dtype=entry["dtype"], shape=tuple(entry["shape"])
+            )
+        if set(value) == {"__calm_identity_scalar_v1__"}:
+            entry = value["__calm_identity_scalar_v1__"]
+            dtype = np.dtype(entry["dtype"])
+            scalar = np.asarray(entry["value"], dtype=dtype).item()
+            return dtype.type(scalar)
+        if set(value) == {"__calm_identity_tuple_v1__"}:
+            return tuple(_identity_decode(item) for item in value["__calm_identity_tuple_v1__"])
+        return {key: _identity_decode(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_identity_decode(item) for item in value]
     return value
 
 
@@ -536,6 +592,16 @@ def decode_snapshot(snapshot: StoredSnapshot, dependencies: tuple[Any, ...] = ()
         if len(dependencies) != 3:
             raise ValueError("InterfaceSearchResult requires three ordered dependencies.")
         raise ValueError("InterfaceSearchResult decoding requires its candidate occurrence graph; use decode_stored_record().")
+    if snapshot.kind == "bulk_optimization_result":
+        if len(dependencies) not in {1, 2}:
+            raise ValueError("BulkOptimizationResult requires input Material and optional output Material dependencies.")
+        return decode_bulk_optimization_result(
+            snapshot, dependencies[0], dependencies[1] if len(dependencies) == 2 else None
+        )
+    if snapshot.kind == "relaxation_result":
+        if len(dependencies) != 2:
+            raise ValueError("RelaxationResult requires input and terminal Interface dependencies.")
+        return decode_relaxation_result(snapshot, dependencies[0], dependencies[1])
     raise ValueError(f"No scientific snapshot codec is registered for {snapshot.kind!r}.")
 
 
@@ -576,6 +642,20 @@ def encode_snapshot(
         return encode_interface(
             value, candidate_content_id=dependency_content_ids[0],
             candidate_content_ids=dependency_content_ids,
+        )
+    if isinstance(value, BulkOptimizationResult):
+        if len(dependency_content_ids) not in {1, 2}:
+            raise ValueError("BulkOptimizationResult needs input and optionally optimized Material content IDs.")
+        return encode_bulk_optimization_result(
+            value, input_material_content_id=dependency_content_ids[0],
+            output_material_content_id=(dependency_content_ids[1] if value.material is not None else None),
+        )
+    if isinstance(value, RelaxationResult):
+        if len(dependency_content_ids) != 2:
+            raise ValueError("RelaxationResult requires input and terminal Interface content IDs.")
+        return encode_relaxation_result(
+            value, input_interface_content_id=dependency_content_ids[0],
+            terminal_interface_content_id=dependency_content_ids[1],
         )
     from calm.interface.results import InterfaceSearchResult
     if isinstance(value, InterfaceSearchResult):
@@ -838,7 +918,7 @@ def encode_interface(
     )
     payload = {
         "structure": _structure_encode(atoms),
-        "atoms_info": _tree_encode(atoms.info),
+        "atoms_info": _identity_encode(atoms.info),
         "settings": _tree_encode(interface.settings.to_dict()),
         "side_a_indices": _array(interface.side_a_indices, dtype="<i8"),
         "side_b_indices": _array(interface.side_b_indices, dtype="<i8"),
@@ -846,7 +926,7 @@ def encode_interface(
         "scientific_id": interface.scientific_id,
         "stage": interface.stage,
         "history": _tree_encode(interface.history),
-        "identity_envelope": _tree_encode(identity_envelope),
+        "identity_envelope": _identity_encode(identity_envelope),
     }
     dependencies = (
         ("candidate", 0, candidate_content_ids[0]),
@@ -874,7 +954,7 @@ def decode_interface(snapshot: StoredSnapshot, candidate: InterfaceCandidate) ->
     if not isinstance(candidate, InterfaceCandidate):
         raise TypeError("Interface dependency must be an InterfaceCandidate.")
     atoms = _structure_decode(snapshot.payload["structure"], pbc=(True, True, True))
-    atoms.info = _tree_decode(snapshot.payload["atoms_info"])
+    atoms.info = _identity_decode(snapshot.payload["atoms_info"])
     from calm.public.inputs.settings import BuildSettings
     settings = BuildSettings(**_tree_decode(snapshot.payload["settings"]))
     a_shape = tuple(snapshot.payload["side_a_indices"].get("shape", ()))
@@ -886,15 +966,14 @@ def decode_interface(snapshot: StoredSnapshot, candidate: InterfaceCandidate) ->
     strain = _tree_decode(snapshot.payload["strain_state"])
     # Interface factory validates actual geometry, source composition, and membership.
     from calm.interface.pipeline import _embed_2x2_in_3x3
-    metadata = atoms.info.get("calm:interface_construction", {})
     envelope = _interface_identity_envelope(
         candidate_id=candidate.scientific_id,
         surface_a_id=candidate.surface_a.scientific_id,
         surface_b_id=candidate.surface_b.scientific_id,
         settings=settings.to_dict(), supercell_a=candidate._map_a,
         supercell_b=candidate._map_b,
-        rotation_a=_embed_2x2_in_3x3(metadata.get("rotation_a"), dtype="float"),
-        rotation_b=_embed_2x2_in_3x3(metadata.get("rotation_b"), dtype="float"),
+        rotation_a=_embed_2x2_in_3x3(candidate._rotation_a, dtype="float"),
+        rotation_b=_embed_2x2_in_3x3(candidate._rotation_b, dtype="float"),
         atoms=atoms, side_a_indices=a_indices, side_b_indices=b_indices,
         strain=strain,
         deformation_accounting=atoms.info.get("calm:slab_deformation_accounting"),
@@ -907,16 +986,24 @@ def decode_interface(snapshot: StoredSnapshot, candidate: InterfaceCandidate) ->
     )
     if expected_id != snapshot.scientific_id or snapshot.payload["scientific_id"] != expected_id:
         raise ValueError("Interface identity does not match its exact stored state.")
-    identity_payload = snapshot.payload.get("identity_envelope", {}).get("payload", {})
+    identity_payload = _identity_decode(snapshot.payload.get("identity_envelope", {})).get("payload", {})
     if (identity_payload.get("surface_a_id"), identity_payload.get("surface_b_id")) != (
         candidate.surface_a.scientific_id, candidate.surface_b.scientific_id
     ):
         raise ValueError("Interface surface IDs disagree with candidate closure.")
+    history = tuple(_tree_decode(snapshot.payload["history"]))
+    if snapshot.payload["stage"] not in {"built", "relaxed"}:
+        raise ValueError("Interface snapshot has an unsupported stage.")
+    if snapshot.payload["stage"] == "relaxed":
+        if not history or history[-1].get("operation") != "interface.relax":
+            raise ValueError("Relaxed Interface requires its terminal relaxation history entry.")
+        if history[-1].get("input_interface_id") is None:
+            raise ValueError("Relaxed Interface history lacks its input scientific identity.")
     return Interface._from_built(
         candidate=candidate, atoms=atoms, settings=settings,
         side_a_indices=a_indices, side_b_indices=b_indices,
         strain_state=strain, scientific_id=expected_id, stage=snapshot.payload["stage"],
-        history=tuple(_tree_decode(snapshot.payload["history"])),
+        history=history,
     )
 
 
@@ -937,7 +1024,7 @@ def encode_search_result(
         "population_witness": _tree_encode(result.admitted_population_witness),
         "pareto_policy": result.pareto_policy,
         "pareto_policy_version": result.pareto_policy_version,
-        "identity_payload": _tree_encode(result._identity_payload),
+        "identity_payload": _identity_encode(result._identity_payload),
         "search_request_id": result.search_request_id,
         "scientific_id": result.scientific_id,
         "member_count": result.n_retained,
@@ -951,6 +1038,250 @@ def encode_search_result(
             ("surface_b", 0, surface_b_content_id),
         ),
     )
+
+
+def encode_bulk_optimization_result(
+    result: BulkOptimizationResult,
+    *,
+    input_material_content_id: str,
+    output_material_content_id: str | None = None,
+) -> StoredSnapshot:
+    """Encode converged or nonconverged bulk optimization evidence."""
+    if not isinstance(result, BulkOptimizationResult):
+        raise TypeError("encode_bulk_optimization_result requires BulkOptimizationResult.")
+    if result.converged != (result.material is not None):
+        raise ValueError("Bulk result convergence and optimized Material output disagree.")
+    if result.terminal_atoms is None:
+        raise ValueError("Bulk result requires its exact terminal geometry.")
+    if result.material is not None and output_material_content_id is None:
+        raise ValueError("Converged bulk result requires optimized Material content ID.")
+    if result.material is None and output_material_content_id is not None:
+        raise ValueError("Nonconverged bulk result cannot reference optimized Material content.")
+    terminal = result.terminal_atoms
+    if terminal.constraints:
+        raise ValueError("Bulk terminal Atoms constraints are unsupported by codec v1.")
+    if set(terminal.arrays) - {"numbers", "positions"}:
+        raise ValueError("Bulk terminal per-atom arrays are unsupported by codec v1.")
+    payload = {
+        "converged": result.converged,
+        "settings": _tree_encode(result.settings.to_dict()),
+        "calculator": _tree_encode(result.calculator),
+        "final_energy_eV": float(result.final_energy_eV),
+        "n_steps": int(result.n_steps),
+        "max_atomic_force_eV_per_A": float(result.max_atomic_force_eV_per_A),
+        "max_optimizer_residual": float(result.max_optimizer_residual),
+        "termination_reason": result.termination_reason,
+        "geometry_transition": _tree_encode(result.geometry_transition),
+        "terminal_stress_eV_per_A3": None if result.terminal_stress_eV_per_A3 is None else _array(
+            result.terminal_stress_eV_per_A3, dtype="<f8"
+        ),
+        "optimizer_reported_converged": result.optimizer_reported_converged,
+        "terminal_structure": _structure_encode(terminal),
+    }
+    dependencies = [("input_material", 0, input_material_content_id)]
+    if result.material is not None:
+        dependencies.append(("optimized_material", 0, output_material_content_id))
+    return StoredSnapshot(
+        kind="bulk_optimization_result", codec_version=CODEC_VERSION,
+        scientific_id=None, payload=payload, dependencies=tuple(dependencies),
+    )
+
+
+def decode_bulk_optimization_result(
+    snapshot: StoredSnapshot, input_material: Material,
+    output_material: Material | None,
+) -> BulkOptimizationResult:
+    if not isinstance(snapshot, StoredSnapshot) or snapshot.kind != "bulk_optimization_result" or snapshot.codec_version != CODEC_VERSION:
+        raise ValueError("Unsupported BulkOptimizationResult snapshot kind or version.")
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _BULK_RESULT_FIELDS:
+        raise ValueError("BulkOptimizationResult payload fields are invalid.")
+    converged = snapshot.payload["converged"]
+    if type(converged) is not bool:
+        raise ValueError("Bulk result converged flag must be boolean.")
+    deps = tuple((role, ordinal) for role, ordinal, _ in snapshot.dependencies)
+    expected = (("input_material", 0),) + ((("optimized_material", 0),) if converged else ())
+    if deps != expected or converged != (output_material is not None):
+        raise ValueError("Bulk result input/output dependency graph is inconsistent with convergence.")
+    if input_material.state == "optimized_bulk":
+        raise ValueError("BulkOptimizationResult input dependency must be the original unoptimized state.")
+    if output_material is not None and output_material.state != "optimized_bulk":
+        raise ValueError("Converged bulk output dependency is not optimized.")
+    settings_payload = _tree_decode(snapshot.payload["settings"])
+    expected_settings = {
+        "fmax", "steps", "relax_cell", "optimizer", "cell_filter", "cell_factor_mode"
+    }
+    if not isinstance(settings_payload, Mapping) or set(settings_payload) != expected_settings:
+        raise ValueError("BulkOptimizationResult settings fields are invalid.")
+    if settings_payload["cell_filter"] != ("FrechetCellFilter" if settings_payload["relax_cell"] else None) or settings_payload[
+        "cell_factor_mode"
+    ] != ("n_atoms" if settings_payload["relax_cell"] else None):
+        raise ValueError("BulkOptimizationResult cell settings are inconsistent.")
+    settings = BulkOptimizationSettings(
+        fmax=settings_payload["fmax"], steps=settings_payload["steps"],
+        relax_cell=settings_payload["relax_cell"], optimizer=settings_payload["optimizer"],
+    )
+    terminal_atoms = _structure_decode(snapshot.payload["terminal_structure"], pbc=(True, True, True))
+    output_identity = None if output_material is None else output_material.scientific_id
+    result = BulkOptimizationResult(
+        input_material=input_material,
+        material=output_material,
+        terminal_atoms=terminal_atoms,
+        converged=converged,
+        settings=settings,
+        calculator=_tree_decode(snapshot.payload["calculator"]),
+        final_energy_eV=_finite_number(snapshot.payload["final_energy_eV"], "final_energy_eV"),
+        n_steps=_exact_nonnegative_int(snapshot.payload["n_steps"], "n_steps"),
+        max_atomic_force_eV_per_A=_finite_number(snapshot.payload["max_atomic_force_eV_per_A"], "max_atomic_force_eV_per_A"),
+        max_optimizer_residual=_finite_number(snapshot.payload["max_optimizer_residual"], "max_optimizer_residual"),
+        termination_reason=snapshot.payload["termination_reason"],
+        geometry_transition=_tree_decode(snapshot.payload["geometry_transition"]),
+        terminal_stress_eV_per_A3=(None if snapshot.payload["terminal_stress_eV_per_A3"] is None else _decode_array(snapshot.payload["terminal_stress_eV_per_A3"], dtype="<f8", shape=(3, 3))),
+        optimizer_reported_converged=snapshot.payload["optimizer_reported_converged"],
+    )
+    if result.converged != (result.material is not None):
+        raise ValueError("Reconstructed bulk result violates convergence invariants.")
+    from calm.project.domain.contracts.relaxation import validate_relaxed_structure_transition
+
+    validated_transition = validate_relaxed_structure_transition(
+        initial_positions=input_material.to_ase().positions,
+        final_positions=result.terminal_atoms.positions,
+        initial_cell=input_material.to_ase().cell.array,
+        final_cell=result.terminal_atoms.cell.array,
+        initial_numbers=input_material.to_ase().numbers,
+        final_numbers=result.terminal_atoms.numbers,
+        initial_pbc=input_material.to_ase().pbc,
+        final_pbc=result.terminal_atoms.pbc,
+        cell_mode="full" if settings.relax_cell else "fixed",
+    )
+    if canonical_json(_tree_encode(validated_transition)) != canonical_json(
+        _tree_encode(result.geometry_transition)
+    ):
+        raise ValueError("Bulk result geometry transition diagnostics do not match its states.")
+    if result.n_steps > settings.steps:
+        raise ValueError("Bulk result step count exceeds its effective settings.")
+    if output_material is not None and (
+        output_material.state != "optimized_bulk"
+        or output_material.optimization.get("input_material_scientific_id") != input_material.scientific_id
+    ):
+        raise ValueError("Optimized Material output does not preserve input lineage.")
+    if output_material is not None and output_material.scientific_id != output_identity:
+        raise ValueError("Optimized Material scientific identity changed during reconstruction.")
+    return result
+
+
+def encode_relaxation_result(
+    result: RelaxationResult,
+    *,
+    input_interface_content_id: str,
+    terminal_interface_content_id: str,
+) -> StoredSnapshot:
+    """Encode interface relaxation diagnostics and exact terminal interface."""
+    if not isinstance(result, RelaxationResult):
+        raise TypeError("encode_relaxation_result requires RelaxationResult.")
+    if result.converged != (result.interface is not None):
+        raise ValueError("Relaxation convergence and output Interface disagree.")
+    if result.terminal_interface.history[-1].get("input_interface_id") != result.input_interface.scientific_id:
+        raise ValueError("Relaxation terminal history does not preserve its input Interface.")
+    return StoredSnapshot(
+        kind="relaxation_result", codec_version=CODEC_VERSION, scientific_id=None,
+        payload={
+            "converged": result.converged,
+            "settings": _tree_encode(result.settings.to_dict()),
+            "calculator_evidence": _tree_encode(result.calculator_evidence),
+            "n_steps": result.n_steps,
+            "max_force_eV_per_A": result.max_force_eV_per_A,
+            "optimizer_residual_eV_per_A": result.optimizer_residual_eV_per_A,
+            "optimizer_reported_converged": result.optimizer_reported_converged,
+            "termination_reason": result.termination_reason,
+            "constraints": _tree_encode(result.constraints),
+            "status": result.status,
+            "optimizer_protocol": _tree_encode(result.optimizer_protocol),
+        },
+        dependencies=(
+            ("input_interface", 0, input_interface_content_id),
+            ("terminal_interface", 0, terminal_interface_content_id),
+        ),
+    )
+
+
+def decode_relaxation_result(
+    snapshot: StoredSnapshot,
+    input_interface: Interface,
+    terminal_interface: Interface,
+) -> RelaxationResult:
+    if not isinstance(snapshot, StoredSnapshot) or snapshot.kind != "relaxation_result" or snapshot.codec_version != CODEC_VERSION:
+        raise ValueError("Unsupported RelaxationResult snapshot kind or version.")
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _RELAX_RESULT_FIELDS:
+        raise ValueError("RelaxationResult payload fields are invalid.")
+    if tuple((role, ordinal) for role, ordinal, _ in snapshot.dependencies) != (
+        ("input_interface", 0), ("terminal_interface", 0)
+    ):
+        raise ValueError("RelaxationResult dependency roles or ordering are invalid.")
+    converged = snapshot.payload["converged"]
+    if type(converged) is not bool or converged != (snapshot.payload["status"] == "completed"):
+        raise ValueError("RelaxationResult convergence and status disagree.")
+    if converged != (snapshot.payload["status"] == "completed"):
+        raise ValueError("RelaxationResult status is inconsistent.")
+    if terminal_interface.stage != "relaxed":
+        raise ValueError("RelaxationResult terminal dependency is not relaxed.")
+    if terminal_interface.history[-1].get("input_interface_id") != input_interface.scientific_id:
+        raise ValueError("RelaxationResult terminal history does not reference its input interface.")
+    from calm.public.inputs.settings import RelaxSettings
+
+    settings = RelaxSettings(**_tree_decode(snapshot.payload["settings"]))
+    result = RelaxationResult(
+        input_interface=input_interface,
+        interface=terminal_interface if converged else None,
+        terminal_interface=terminal_interface,
+        converged=converged,
+        settings=settings,
+        calculator_evidence=_tree_decode(snapshot.payload["calculator_evidence"]),
+        n_steps=_exact_nonnegative_int(snapshot.payload["n_steps"], "n_steps"),
+        max_force_eV_per_A=_finite_number(snapshot.payload["max_force_eV_per_A"], "max_force_eV_per_A"),
+        optimizer_residual_eV_per_A=_finite_number(snapshot.payload["optimizer_residual_eV_per_A"], "optimizer_residual_eV_per_A"),
+        optimizer_reported_converged=snapshot.payload["optimizer_reported_converged"],
+        termination_reason=snapshot.payload["termination_reason"],
+        constraints=_tree_decode(snapshot.payload["constraints"]),
+        status=snapshot.payload["status"],
+        optimizer_protocol=_tree_decode(snapshot.payload["optimizer_protocol"]),
+    )
+    if result.n_steps > settings.steps:
+        raise ValueError("RelaxationResult step count exceeds its effective settings.")
+    terminal_evidence = terminal_interface.to_ase().info.get("calm:relaxation_calculator_uid", {})
+    if (
+        terminal_evidence.get("input_interface_id") != input_interface.scientific_id
+        or terminal_evidence.get("converged") is not result.converged
+        or terminal_evidence.get("n_steps") != result.n_steps
+        or terminal_evidence.get("calculator_uid") != result.calculator_evidence.get("calculator_uid")
+        or terminal_evidence.get("termination_reason") != result.termination_reason
+    ):
+        raise ValueError("RelaxationResult diagnostics disagree with terminal Interface evidence.")
+    from calm.project.domain.contracts.relaxation import validate_relaxed_structure_transition
+
+    input_atoms = input_interface.to_ase()
+    terminal_atoms = terminal_interface.to_ase()
+    transition = validate_relaxed_structure_transition(
+        initial_positions=input_atoms.positions,
+        final_positions=terminal_atoms.positions,
+        initial_cell=input_atoms.cell.array,
+        final_cell=terminal_atoms.cell.array,
+        initial_numbers=input_atoms.numbers,
+        final_numbers=terminal_atoms.numbers,
+        initial_pbc=input_atoms.pbc,
+        final_pbc=terminal_atoms.pbc,
+        cell_mode="interface_in_plane" if settings.relax_cell else "fixed",
+    )
+    if canonical_json(_tree_encode(transition)) != canonical_json(
+        _tree_encode(result.constraints.get("geometry_transition"))
+    ):
+        raise ValueError("RelaxationResult geometry transition diagnostics are inconsistent.")
+    expected_reason = (
+        {"converged", "residual_satisfied_after_optimizer_stop"}
+        if converged else {"maximum_steps_reached", "optimizer_stopped_without_convergence"}
+    )
+    if result.termination_reason not in expected_reason:
+        raise ValueError("RelaxationResult termination reason is inconsistent with convergence.")
+    return result
 
 
 def decode_search_result(
@@ -983,7 +1314,7 @@ def decode_search_result(
         admitted_population_witness=_tree_decode(payload["population_witness"]),
         pareto_policy=payload["pareto_policy"],
         pareto_policy_version=_exact_positive_int(payload["pareto_policy_version"], "pareto_policy_version"),
-        identity_payload=_tree_decode(payload["identity_payload"]),
+        identity_payload=_identity_decode(payload["identity_payload"]),
         search_request_id=payload["search_request_id"],
     )
     if result.scientific_id != snapshot.scientific_id or not result.verify_identity():
@@ -1113,6 +1444,30 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
                 raise ValueError("Interface source Surface edges do not match candidate identity.")
             candidate = dependencies[0]
             value = decode_interface(snapshot, candidate)
+        elif snapshot.kind == "bulk_optimization_result":
+            if len(snapshot.dependencies) not in {1, 2}:
+                raise ValueError("BulkOptimizationResult dependency count is inconsistent.")
+            expected_roles = (("input_material", 0),) + (
+                (("optimized_material", 0),)
+                if bool(snapshot.payload.get("converged")) else ()
+            )
+            if tuple((role, ordinal) for role, ordinal, _ in snapshot.dependencies) != expected_roles:
+                raise ValueError("BulkOptimizationResult dependency roles disagree with convergence evidence.")
+            if graph[snapshot.dependencies[0][2]]["kind"] != "material":
+                raise ValueError("BulkOptimizationResult input dependency must be Material.")
+            input_material = dependencies[0]
+            output_material = None
+            if len(snapshot.dependencies) == 2:
+                if graph[snapshot.dependencies[1][2]]["kind"] != "material":
+                    raise ValueError("BulkOptimizationResult output dependency must be Material.")
+                output_material = dependencies[1]
+            value = decode_bulk_optimization_result(snapshot, input_material, output_material)
+        elif snapshot.kind == "relaxation_result":
+            if len(snapshot.dependencies) != 2 or tuple(
+                (role, ordinal) for role, ordinal, _ in snapshot.dependencies
+            ) != (("input_interface", 0), ("terminal_interface", 0)):
+                raise ValueError("RelaxationResult dependency roles are invalid.")
+            value = decode_relaxation_result(snapshot, dependencies[0], dependencies[1])
         elif snapshot.kind == "material" and snapshot.payload.get("state") == "optimized_bulk":
             parent_id = snapshot.dependencies[0][2] if len(snapshot.dependencies) == 1 else None
             parent_row = graph.get(parent_id) if parent_id is not None else None
