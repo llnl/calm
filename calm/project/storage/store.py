@@ -583,7 +583,76 @@ class SnapshotStore:
                     memo[node_id] = result
                     return result
 
-                return validate_node(content_id)
+                record = validate_node(content_id)
+                record["graph"] = memo
+                return record
+
+    def write_snapshot_graph(
+        self, snapshots: tuple[StoredSnapshot, ...], *, root_content_id: str, name: str | None = None
+    ) -> str:
+        """Atomically write a complete pre-encoded dependency closure and root name."""
+        self._ensure_open()
+        from sqlalchemy import select
+
+        if not snapshots:
+            raise ValueError("Snapshot graph must contain at least its root snapshot.")
+        normalized = { _normalize(item)[2]: item for item in snapshots }
+        if root_content_id not in normalized:
+            raise ValueError("Root content ID is missing from snapshot graph.")
+        if name is not None:
+            _validate_name(name)
+        t = self._tables
+        ids: set[str] = set()
+
+        def visit(content_id: str, active: set[str]) -> None:
+            if content_id in active:
+                raise ProjectPersistenceError("Snapshot dependency graph contains a cycle.")
+            if content_id in ids:
+                return
+            snapshot = normalized.get(content_id)
+            if snapshot is None:
+                raise ProjectPersistenceError(f"Snapshot dependency {content_id!r} is not in the supplied graph.")
+            active.add(content_id)
+            _, dependencies, computed = _normalize(snapshot)
+            if computed != content_id:
+                raise ProjectPersistenceError("Snapshot graph content ID is inconsistent.")
+            for _role, _ordinal, dependency_id in dependencies:
+                visit(dependency_id, active)
+            active.remove(content_id)
+            ids.add(content_id)
+
+        visit(root_content_id, set())
+        with self._engine.begin() as connection:
+            for content_id in ids:
+                snapshot = normalized[content_id]
+                payload, dependencies, _ = _normalize(snapshot)
+                self._write_snapshot_row(
+                    connection, t, content_id, snapshot, canonical_json(payload)
+                )
+                edge_table = t["snapshot_edges"]
+                existing_edges = connection.execute(
+                    edge_table.select().where(edge_table.c.owner_id == content_id)
+                ).all()
+                actual = {(edge.role, edge.ordinal): edge.dependency_id for edge in existing_edges}
+                expected = {(role, ordinal): dependency for role, ordinal, dependency in dependencies}
+                if actual and actual != expected:
+                    raise ProjectPersistenceError("Existing stored edges conflict with snapshot graph.")
+                for role, ordinal, dependency_id in dependencies:
+                    if not actual:
+                        connection.execute(edge_table.insert().values(
+                            owner_id=content_id, role=role, ordinal=ordinal,
+                            dependency_id=dependency_id,
+                        ))
+            if name is not None:
+                existing = connection.execute(
+                    select(t["names"].c.content_id)
+                    .where(t["names"].c.name == name)
+                ).first()
+                if existing is not None and existing.content_id != root_content_id:
+                    raise ProjectPersistenceError(f"Name {name!r} is already bound to different snapshot content.")
+                if existing is None:
+                    connection.execute(t["names"].insert().values(name=name, content_id=root_content_id))
+        return root_content_id
 
     def names(self) -> tuple[str, ...]:
         self._ensure_open()
