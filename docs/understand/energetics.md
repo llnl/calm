@@ -126,6 +126,19 @@ CALM reports energy densities in eV/Å² and, where provided, J/m² using
 
 ## How CALM uses it
 
+The standalone `evaluate_reference_energies()` and
+`derive_interfacial_energy()` path currently supports only
+`interface_excess_strained_bulk`. It creates unrelaxed, scaled-position
+strained-bulk cells from the target interface's exact deformation state, then
+binds their energies to a raw energy for that same interface and calculator.
+For the supported two-contact periodic bicrystal, the reported excess is the
+mean excess energy of the two periodic junctions; the calculation does not
+assume that the junctions are equivalent or report either junction separately.
+This standalone path does not construct separated-surface references or accept
+manual reference declarations. It does not infer that the two periodic contacts
+are symmetry-equivalent; multiplicity remains the explicit convention supplied
+by the caller. The managed `Project` reference workflows remain separate.
+
 `Project.relax_interfaces()` saves the starting model, settings, calculator identity, terminal structure, status, and convergence diagnostics.
 
 `Project.evaluate_energies()` can save raw total energies alone or combine them with an `EnergyConvention` and compatible references. The supported formulas are:

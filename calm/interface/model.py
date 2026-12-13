@@ -2197,13 +2197,6 @@ def _interface_identity_envelope(
             raise ValueError(
                 "Interface construction v2 requires the two-contact periodic convention."
             )
-        if (
-            construction_info["schema"] == "calm.interface_construction.v1"
-            and "periodic_gap" in settings
-        ):
-            raise ValueError(
-                "Interface construction v1 uses legacy vacuum settings; periodic_gap requires schema v2."
-            )
         expected_settings = {
             "alpha": float(settings["alpha"]),
             "gap": float(settings["gap"]),
@@ -2228,10 +2221,10 @@ def _interface_identity_envelope(
                 )
             else:
                 valid_value = isinstance(observed_value, (float, np.floating)) and not isinstance(observed_value, (bool, np.bool_))
-        if not valid_value or observed_value != expected_value:
-            raise ValueError(
-                f"ASE construction metadata field 'settings.{name}' disagrees with Interface identity state."
-            )
+            if not valid_value or observed_value != expected_value:
+                raise ValueError(
+                    f"ASE construction metadata field 'settings.{name}' disagrees with Interface identity state."
+                )
         if construction_info["schema"] == "calm.interface_construction.v2":
             if set(observed_settings) != {
                 "strain_partition", "alpha", "gap", "periodic_gap", "translation"

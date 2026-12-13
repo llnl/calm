@@ -329,6 +329,86 @@
       "members": []
     },
     {
+      "name": "StrainedBulkReference",
+      "import_path": "calm.StrainedBulkReference",
+      "kind": "class",
+      "implementation": "calm.interface.energy.standalone.StrainedBulkReference",
+      "group": "results",
+      "purpose": "Store one calculated strained-bulk reference with exact deformation and formula-unit evidence.",
+      "members": [
+        "side",
+        "total_energy_eV",
+        "energy_eV_per_formula_unit",
+        "n_formula_units",
+        "reference_formula_units",
+        "reduced_composition",
+        "deformation_gradient_conventional",
+        "deformation_evidence",
+        "structure_fingerprint",
+        "calculator_evidence",
+        "atoms"
+      ]
+    },
+    {
+      "name": "ReferenceEnergySet",
+      "import_path": "calm.ReferenceEnergySet",
+      "kind": "class",
+      "implementation": "calm.interface.energy.standalone.ReferenceEnergySet",
+      "group": "results",
+      "purpose": "Bind ordered calculated references to one exact interface and energy convention.",
+      "members": [
+        "interface",
+        "target_interface_id",
+        "convention",
+        "references",
+        "calculator_evidence",
+        "compatibility",
+        "origin",
+        "status",
+        "reference_a",
+        "reference_b"
+      ]
+    },
+    {
+      "name": "evaluate_reference_energies",
+      "import_path": "calm.evaluate_reference_energies",
+      "kind": "function",
+      "implementation": "calm.interface.energy.standalone.evaluate_reference_energies",
+      "group": "operations",
+      "purpose": "Calculate unrelaxed scaled-position strained-bulk references for one exact periodic interface.",
+      "members": []
+    },
+    {
+      "name": "InterfacialEnergyResult",
+      "import_path": "calm.InterfacialEnergyResult",
+      "kind": "class",
+      "implementation": "calm.interface.energy.standalone.InterfacialEnergyResult",
+      "group": "results",
+      "purpose": "Report convention-bound interface excess, normalization, and units.",
+      "members": [
+        "energy",
+        "references",
+        "convention",
+        "quantity",
+        "numerator_eV",
+        "normalization_area_A2",
+        "n_interfaces",
+        "denominator_A2",
+        "value_eV_per_A2",
+        "value_J_per_m2",
+        "components"
+      ]
+    },
+    {
+      "name": "derive_interfacial_energy",
+      "import_path": "calm.derive_interfacial_energy",
+      "kind": "function",
+      "implementation": "calm.interface.energy.standalone.derive_interfacial_energy",
+      "group": "operations",
+      "purpose": "Validate exact target/reference compatibility and derive strained-bulk excess.",
+      "members": []
+    },
+    {
       "name": "RelaxSettings",
       "import_path": "calm.RelaxSettings",
       "kind": "class",

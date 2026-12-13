@@ -1,0 +1,687 @@
+"""Standalone strained-bulk references and excess-energy derivation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite
+from types import SimpleNamespace
+from typing import Any, Mapping
+
+import numpy as np
+
+from calm.keys._canonical_v2 import (
+    CanonicalIdentityDomain,
+    canonical_identity_digest_v2,
+)
+from calm.calculators.runtime import resolve_calculator
+from calm.interface.energy.contract import (
+    INTERFACE_EXCESS_STRAINED_BULK_FORMULA,
+    derive_thermodynamic_quantity,
+)
+from calm.public.inputs.settings import EnergyConvention, EnergySettings
+
+
+def _freeze(value: Any) -> Any:
+    from collections.abc import Mapping as MappingABC
+    from types import MappingProxyType
+
+    if isinstance(value, MappingABC):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+def _reduced_composition(numbers: Any) -> dict[int, int]:
+    values, counts = np.unique(np.asarray(numbers, dtype=np.int64), return_counts=True)
+    if len(values) == 0:
+        raise ValueError("Reference composition cannot be empty.")
+    divisor = int(np.gcd.reduce(counts))
+    return {int(number): int(count // divisor) for number, count in zip(values, counts, strict=True)}
+
+
+def _formula_units(numbers: Any, formula: Mapping[int, int], *, name: str) -> int:
+    values, counts = np.unique(np.asarray(numbers, dtype=np.int64), return_counts=True)
+    observed = {int(number): int(count) for number, count in zip(values, counts, strict=True)}
+    if set(observed) != set(formula):
+        raise ValueError(f"{name} composition is not an integer multiple of its reduced bulk formula.")
+    factors = set()
+    for number, coefficient in formula.items():
+        amount = observed[number]
+        if amount % coefficient:
+            raise ValueError(f"{name} composition is not an integer multiple of its reduced bulk formula.")
+        factors.add(amount // coefficient)
+    if len(factors) != 1 or not factors or next(iter(factors)) < 1:
+        raise ValueError(f"{name} composition is not an integer multiple of its reduced bulk formula.")
+    return next(iter(factors))
+
+
+def _structure_fingerprint(atoms: Any) -> str:
+    """Canonical exact-geometry fingerprint for standalone reference evidence."""
+    return canonical_identity_digest_v2(
+        {
+            "schema": "calm.scientific_snapshot",
+            "version": 1,
+            "kind": "atoms_geometry",
+            "payload": {
+                "numbers": np.asarray(atoms.numbers, dtype=np.int64),
+                "positions_A": np.asarray(atoms.positions, dtype=np.float64),
+                "cell_rows_A": np.asarray(atoms.cell.array, dtype=np.float64),
+                "pbc": np.asarray(atoms.pbc, dtype=np.bool_),
+            },
+        },
+        domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+    )
+
+
+def _finite_positive_area(interface: Any, convention: EnergyConvention) -> float:
+    if convention.area_source != "authoritative_interface_area":
+        raise ValueError(
+            "Standalone strained-bulk references currently support only authoritative_interface_area normalization."
+        )
+    area = float(interface.area_A2)
+    if not isfinite(area) or area <= 0.0:
+        raise ValueError("Reference normalization area must be finite and positive.")
+    return area
+
+
+def _total_deformation_for_side(interface: Any, side: str) -> tuple[np.ndarray, dict[str, Any]]:
+    """Compose construction/matching and cumulative relaxation deformation."""
+    from calm.slab.oriented.cell_contract import (
+        INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY,
+        INTERFACE_RELAXATION_DEFORMATION_INFO_KEY,
+        validate_interface_deformation_provenance,
+    )
+
+    atoms = interface.to_ase()
+    info = validate_interface_deformation_provenance(atoms, require_source=True)
+    accounting = info[INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY]
+    side_key = {"a": "lower", "b": "upper"}[side]
+    source = accounting[side_key]
+    total = np.asarray(source["F_total_slab"], dtype=np.float64)
+    relaxation = info.get(INTERFACE_RELAXATION_DEFORMATION_INFO_KEY)
+    if relaxation is not None:
+        total = np.asarray(
+            relaxation[side_key]["F_total_post_relaxation_slab"], dtype=np.float64
+        )
+    _validate_geometry_matches_recipe(
+        interface,
+        side,
+        total,
+    )
+    if total.shape != (3, 3) or not np.isfinite(total).all() or np.linalg.det(total) <= 0:
+        raise ValueError(f"Side {side.upper()} reference deformation must be finite and orientation-preserving.")
+    return total, {
+        "policy": accounting["policy"],
+        "version": accounting["version"],
+        "state": "post_relaxation" if relaxation is not None else "pre_relaxation",
+        "F_construction_slab": source["F_construction_slab"],
+        "F_interface_slab": source["F_interface_slab"],
+        "F_total_slab": total.tolist(),
+        "relaxation": None if relaxation is None else dict(relaxation),
+    }
+
+
+def _validate_geometry_matches_recipe(
+    interface: Any, side: str, total_deformation: np.ndarray
+) -> None:
+    """Ensure the accumulated deformation reproduces the terminal target cell."""
+
+    candidate = interface.candidate
+    source = (
+        candidate._matching_slab_a_atoms if side == "a"
+        else candidate._matching_slab_b_atoms
+    )
+    mapping = candidate._map_a if side == "a" else candidate._map_b
+    rotation = candidate._rotation_a if side == "a" else candidate._rotation_b
+    from calm.interface.pipeline import _rotated_supercell_basis_3d
+
+    source_basis = _rotated_supercell_basis_3d(
+        SimpleNamespace(atoms=source),
+        SimpleNamespace(N_tot=mapping, R_sup=rotation),
+    )
+    total = np.asarray(total_deformation, dtype=float)
+    expected_basis = (total @ source_basis)[:, :2]
+    target_cell_columns = interface.cell
+    observed_basis = target_cell_columns[:, :2]
+    scale = max(1.0, float(np.linalg.norm(expected_basis)), float(np.linalg.norm(observed_basis)))
+    if not np.allclose(expected_basis, observed_basis, atol=1e-10 * scale, rtol=0.0):
+        raise ValueError(
+            f"Target side {side.upper()} accumulated deformation does not reproduce the target in-plane cell."
+        )
+
+
+def _reference_atoms(interface: Any, side: str) -> tuple[Any, np.ndarray, dict[str, Any]]:
+    """Return a detached conventional bulk cell under exact target deformation."""
+    from calm.slab.oriented.cell_contract import slab_to_conventional_map
+
+    candidate = interface.candidate
+    surface = candidate.surface_a if side == "a" else candidate.surface_b
+    slab_atoms = candidate._matching_slab_a_atoms if side == "a" else candidate._matching_slab_b_atoms
+    gauge_2d = candidate._rotation_a if side == "a" else candidate._rotation_b
+    gauge = np.eye(3, dtype=np.float64)
+    gauge[:2, :2] = gauge_2d
+    total_slab, provenance = _total_deformation_for_side(interface, side)
+    transform = slab_to_conventional_map(
+        slab_atoms, gauge_rotation=gauge, name=f"Reference side {side.upper()} source slab"
+    )
+    if transform is None:
+        transform = slab_to_conventional_map(
+            surface.to_ase(),
+            gauge_rotation=gauge,
+            name=f"Reference side {side.upper()} source Surface",
+        )
+    if transform is None:
+        raise ValueError(
+            f"Calculated strained-bulk side {side.upper()} requires exact slab-to-conventional transform provenance."
+        )
+    total_conventional = transform @ total_slab @ transform.T
+    if not np.isfinite(total_conventional).all() or np.linalg.det(total_conventional) <= 0:
+        raise ValueError(f"Side {side.upper()} mapped deformation is invalid.")
+    bulk = surface.material.conventional_atoms()
+    original_cell_columns = np.asarray(bulk.cell.array, dtype=np.float64).T.copy()
+    scaled = np.asarray(bulk.get_scaled_positions(wrap=False), dtype=np.float64).copy()
+    # ASE uses row vectors. set_cell(scale_atoms=True) implements the approved
+    # unrelaxed scaled-position strained-bulk reference convention.
+    strained = bulk.copy()
+    strained.set_cell((total_conventional @ original_cell_columns).T, scale_atoms=True)
+    np.testing.assert_allclose(
+        strained.get_scaled_positions(wrap=False), scaled, atol=1e-12, rtol=0
+    )
+
+    provenance["construction_metadata"] = {
+        key: interface.to_ase().info.get("calm:interface_construction", {}).get(key)
+        for key in ("schema", "normal_contact_convention", "settings")
+    }
+    strained.calc = None
+    provenance.update(
+        {
+            "F_total_reference_conventional": total_conventional.tolist(),
+        "source_material_scientific_id": surface.material.scientific_id,
+        "source_bulk_formula": _reduced_composition(surface.material.conventional_atoms().numbers),
+            "source_surface_scientific_id": surface.scientific_id,
+            "reference_mode": "unrelaxed_scaled_positions",
+        }
+    )
+    return strained, total_conventional, provenance
+
+
+@dataclass(frozen=True, slots=True)
+class StrainedBulkReference:
+    """One exact calculated bulk-reference snapshot."""
+
+    side: str
+    total_energy_eV: float
+    energy_eV_per_formula_unit: float
+    n_formula_units: int
+    reference_formula_units: int
+    reduced_composition: Mapping[int, int]
+    deformation_gradient_conventional: tuple[tuple[float, ...], ...]
+    deformation_evidence: Mapping[str, Any]
+    structure_fingerprint: str
+    calculator_evidence: Mapping[str, Any]
+    _atoms: Any
+
+    def __post_init__(self) -> None:
+        if self.side not in {"a", "b"}:
+            raise ValueError("A strained-bulk reference side must be 'a' or 'b'.")
+        if not isfinite(float(self.total_energy_eV)) or not isfinite(float(self.energy_eV_per_formula_unit)):
+            raise ValueError("Strained-bulk reference energies must be finite.")
+        if self.n_formula_units < 1 or self.reference_formula_units < 1:
+            raise ValueError("Strained-bulk formula-unit counts must be positive.")
+        if not isinstance(self.structure_fingerprint, str) or len(self.structure_fingerprint) != 64:
+            raise ValueError("Strained-bulk reference requires its exact geometry fingerprint.")
+        object.__setattr__(self, "reduced_composition", _freeze(self.reduced_composition))
+        object.__setattr__(self, "deformation_evidence", _freeze(self.deformation_evidence))
+        object.__setattr__(self, "calculator_evidence", _freeze(self.calculator_evidence))
+        stored = self._atoms.copy()
+        stored.calc = None
+        object.__setattr__(self, "_atoms", stored)
+
+    @property
+    def atoms(self) -> Any:
+        """Return a detached mutable ASE copy of the calculated reference geometry."""
+        out = self._atoms.copy()
+        out.calc = None
+        return out
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceEnergySet:
+    """A compatible, calculator-backed pair of strained-bulk references."""
+
+    interface: Any
+    target_interface_id: str
+    convention: EnergyConvention
+    references: tuple[StrainedBulkReference, StrainedBulkReference]
+    calculator_evidence: Mapping[str, Any]
+    compatibility: Mapping[str, Any]
+    origin: str = "calculated_strained_bulk"
+    status: str = "completed"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "references", tuple(self.references))
+        object.__setattr__(self, "calculator_evidence", _freeze(self.calculator_evidence))
+        object.__setattr__(self, "compatibility", _freeze(self.compatibility))
+        if len(self.references) != 2 or tuple(item.side for item in self.references) != ("a", "b"):
+            raise ValueError("Strained-bulk references must be ordered as sides A then B.")
+        calc_uid = self.calculator_evidence.get("calculator_uid")
+        if self.calculator_evidence.get("status") != "identified" or not calc_uid:
+            raise ValueError("Calculated reference set requires identified calculator evidence.")
+        if any(
+            item.calculator_evidence.get("calculator_uid") != calc_uid
+            or item.structure_fingerprint != _structure_fingerprint(item._atoms)
+            for item in self.references
+        ):
+            raise ValueError("Reference pair has inconsistent calculator or geometry evidence.")
+
+    @property
+    def reference_a(self) -> StrainedBulkReference:
+        return self.references[0]
+
+    @property
+    def reference_b(self) -> StrainedBulkReference:
+        return self.references[1]
+
+
+@dataclass(frozen=True, slots=True)
+class InterfacialEnergyResult:
+    """Derived interfacial excess quantity tied to exact raw and reference states."""
+
+    energy: Any
+    references: ReferenceEnergySet
+    convention: EnergyConvention
+    quantity: str
+    numerator_eV: float
+    normalization_area_A2: float
+    n_interfaces: int
+    denominator_A2: float
+    value_eV_per_A2: float
+    value_J_per_m2: float
+    components: Mapping[str, float]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "components", _freeze(self.components))
+
+
+def evaluate_reference_energies(
+    target: Any,
+    *,
+    convention: EnergyConvention,
+    potential: Any = None,
+    calculator: Any = None,
+    surface_relaxation: Any = None,
+    settings: EnergySettings | None = None,
+    **controls: Any,
+) -> ReferenceEnergySet:
+    """Calculate exact strained-bulk A/B references for one periodic interface.
+
+    This implementation supports only ``interface_excess_strained_bulk``.
+    Surface references, manual declarations, and project persistence remain
+    separate workflows.
+    """
+    from calm.interface.model import Interface
+    from calm.interface.refinement.relaxation import RelaxationResult
+    from calm.calculators.exceptions import CalculatorExecutionError
+
+    if surface_relaxation is not None:
+        raise ValueError("surface_relaxation is not applicable to strained-bulk references.")
+    if settings is not None and controls:
+        raise TypeError("Use either settings= or energy controls, not both.")
+    effective_settings = EnergySettings(mode="single_point") if settings is None else settings
+    if not isinstance(effective_settings, EnergySettings):
+        raise TypeError("settings must be EnergySettings.")
+    effective_settings.validate()
+    if convention is None or not isinstance(convention, EnergyConvention):
+        raise TypeError("convention must be an EnergyConvention.")
+    convention.validate()
+    if convention.formula != INTERFACE_EXCESS_STRAINED_BULK_FORMULA:
+        raise ValueError("Standalone calculated references currently support only interface_excess_strained_bulk.")
+    convention.reference_capability().raise_for_calculated_references()
+    if effective_settings.mode != "single_point":
+        raise ValueError("Strained-bulk reference calculations require single_point energy mode.")
+    if (calculator is None) == (potential is None):
+        raise ValueError("Provide exactly one of calculator= or potential=.")
+    if isinstance(target, RelaxationResult):
+        if not target.converged or target.interface is None:
+            raise ValueError("Strained-bulk references require a converged terminal interface.")
+        interface = target.interface
+        history = target.terminal_interface.history[-1]
+        for key in ("max_force_eV_per_A", "optimizer_residual_eV_per_A"):
+            residual = float(history.get(key, float("nan")))
+            if not isfinite(residual):
+                raise ValueError(f"Relaxation terminal evidence lacks finite {key}.")
+        if (
+            float(history["max_force_eV_per_A"]) > target.settings.fmax
+            or float(history["optimizer_residual_eV_per_A"]) > target.settings.fmax
+        ):
+            raise ValueError("Strained-bulk excess requires interface convergence at its effective force tolerance.")
+    elif isinstance(target, Interface):
+        interface = target
+    else:
+        raise TypeError("target must be Interface or RelaxationResult.")
+    if interface.candidate is None:
+        raise TypeError("Target interface must be a standalone candidate-built snapshot.")
+    if interface.stage != "built" and not isinstance(target, RelaxationResult):
+        raise ValueError("A non-built interface requires its converged RelaxationResult evidence.")
+    construction = interface.to_ase().info.get("calm:interface_construction", {})
+    if (
+        construction.get("schema") != "calm.interface_construction.v2"
+        or construction.get("normal_contact_convention")
+        != "periodic_bicrystal_two_contacts"
+    ):
+        raise ValueError("Strained-bulk excess requires a corrected two-contact periodic bicrystal.")
+    if convention.n_interfaces != 2:
+        raise ValueError(
+            "The periodic_bicrystal_two_contacts strained-bulk pathway requires n_interfaces=2."
+        )
+    target_state_id = interface.scientific_id
+    if isinstance(target, RelaxationResult):
+        history = target.terminal_interface.history[-1]
+        recorded_source = target.terminal_interface.history[-1].get("input_interface_id")
+        recorded_settings = target.terminal_interface.history[-1].get("settings")
+        if recorded_source != target.input_interface.scientific_id:
+            raise ValueError("Relaxation result parent identity is inconsistent.")
+        if recorded_settings != target.settings.to_dict():
+            raise ValueError("Relaxation result effective controls do not match its interface history.")
+        evidence = target.calculator_evidence
+        if (
+            evidence.get("status") != "identified"
+            or evidence.get("calculator_uid") != history.get("calculator_uid")
+            or history.get("converged") is not True
+            or target.status != "completed"
+        ):
+            raise ValueError("Relaxation result lacks complete matching calculator/convergence evidence.")
+    target_atoms = interface.to_ase()
+    if not np.array_equal(target_atoms.pbc, np.asarray([True, True, True])):
+        raise ValueError("Strained-bulk excess target must remain fully periodic.")
+    prepared = []
+    for side in ("a", "b"):
+        atoms, deformation, provenance = _reference_atoms(interface, side)
+        candidate = interface.candidate
+        source_material = candidate.surface_a.material if side == "a" else candidate.surface_b.material
+        formula = _reduced_composition(source_material.conventional_atoms().numbers)
+        count = _formula_units(
+            interface.to_ase().numbers[
+                interface.side_a_indices if side == "a" else interface.side_b_indices
+            ],
+            formula,
+            name=f"Interface side {side.upper()}",
+        )
+        reference_count = _formula_units(
+            atoms.numbers, formula, name=f"Strained bulk {side.upper()} reference"
+        )
+        prepared.append(
+            (
+                side,
+                atoms,
+                formula,
+                count,
+                reference_count,
+                deformation,
+                provenance,
+                source_material.optimization,
+            )
+        )
+
+    with resolve_calculator(calculator=calculator, potential=potential) as resolved:
+        evidence = dict(resolved.evidence)
+        if evidence.get("status") != "identified" or not isinstance(evidence.get("calculator_uid"), str):
+            raise ValueError("Calculated references require identified calculator evidence.")
+        source_ids = set()
+        optimized_sides = []
+        for surface in (interface.surface_a, interface.surface_b):
+            optimization = surface.material.optimization
+            optimized_sides.append(
+                surface.material.state == "optimized_bulk" and optimization is not None
+            )
+            if surface.material.state == "optimized_bulk" and optimization is not None:
+                source_calc = optimization.get("calculator", {})
+                uid = source_calc.get("calculator_uid")
+                if source_calc.get("status") != "identified" or not isinstance(uid, str) or not uid:
+                    raise ValueError("Optimized source material lacks identified calculator evidence.")
+                source_ids.add(uid)
+        if any(optimized_sides) and (
+            not all(optimized_sides) or len(source_ids) != 1
+        ):
+            raise ValueError("Both optimized source materials must carry one common calculator identity.")
+        if source_ids and source_ids != {evidence["calculator_uid"]}:
+            raise ValueError("Reference calculator must match both optimized source-bulk calculators.")
+        # Work only on detached ASE copies; calculations cannot attach runtime
+        # state to the source Interface, Surface, Material, or reference result.
+        evaluated = []
+        for side, atoms, formula, count, reference_count, deformation, provenance, _source_opt in prepared:
+            atoms = atoms.copy()
+            atoms.calc = resolved.calculator
+            try:
+                total = float(atoms.get_potential_energy())
+            except Exception as exc:
+                raise CalculatorExecutionError(
+                    f"Strained-bulk side {side.upper()} evaluation failed: {type(exc).__name__}: {exc}"
+                ) from exc
+            if not isfinite(total):
+                raise CalculatorExecutionError(f"Strained-bulk side {side.upper()} energy is non-finite.")
+            evaluated.append(
+                StrainedBulkReference(
+                    side=side,
+                    total_energy_eV=total,
+                    energy_eV_per_formula_unit=total / reference_count,
+                    n_formula_units=count,
+                    reference_formula_units=reference_count,
+                    reduced_composition=formula,
+                    deformation_gradient_conventional=tuple(
+                        tuple(float(value) for value in row) for row in deformation
+                    ),
+                    deformation_evidence=provenance,
+                    structure_fingerprint=_structure_fingerprint(atoms),
+                    calculator_evidence=evidence,
+                    _atoms=atoms,
+                )
+            )
+    deformation_state = {
+        side: {
+            "gradient": [list(row) for row in deformation],
+            "evidence": provenance,
+            "target_side_numbers": target_atoms.numbers[
+                interface.side_a_indices if side == "a" else interface.side_b_indices
+            ].tolist(),
+        }
+        for side, _atoms, _formula, _count, _reference_count, deformation, provenance, _source_opt in prepared
+    }
+    compatibility = {
+        "target_interface_id": target_state_id,
+        "normal_contact_convention": construction["normal_contact_convention"],
+        "interface_compositions": {
+            side: formula for side, _atoms, formula, *_rest in prepared
+        },
+        "source_bulk_formulas": {
+            side: provenance["source_bulk_formula"]
+            for side, _atoms, _formula, _count, _ref_count, _deformation, provenance, _optimization in prepared
+        },
+        "interface_formula_units": {
+            side: count for side, _atoms, _formula, count, *_rest in prepared
+        },
+        "reference_formula_units": {
+            side: reference_count
+            for side, _atoms, _formula, _count, reference_count, *_rest in prepared
+        },
+        "deformation": deformation_state,
+        "area_source": convention.area_source,
+        "normalization_area_A2": _finite_positive_area(interface, convention),
+        "n_interfaces": int(convention.n_interfaces),
+        "calculator_uid": evidence["calculator_uid"],
+        "reference_mode": "unrelaxed_scaled_positions",
+        "source_materials": {
+            side: {
+                "scientific_id": (
+                    interface.surface_a.material.scientific_id
+                    if side == "a" else interface.surface_b.material.scientific_id
+                ),
+                "optimized_total_energy_eV": (
+                    interface.surface_a.material.optimization.get("final_energy_eV")
+                    if side == "a" and interface.surface_a.material.optimization is not None
+                    else interface.surface_b.material.optimization.get("final_energy_eV")
+                    if side == "b" and interface.surface_b.material.optimization is not None
+                    else None
+                ),
+                "optimization_calculator_uid": (
+                    (interface.surface_a.material.optimization or {}).get("calculator", {}).get("calculator_uid")
+                    if side == "a"
+                    else (interface.surface_b.material.optimization or {}).get("calculator", {}).get("calculator_uid")
+                ),
+                "optimization_converged": (
+                    bool((interface.surface_a.material.optimization or {}).get("convergence_certificate", {}).get("converged"))
+                    if side == "a"
+                    else bool((interface.surface_b.material.optimization or {}).get("convergence_certificate", {}).get("converged"))
+                ),
+            }
+            for side in ("a", "b")
+        },
+    }
+    return ReferenceEnergySet(
+        interface=interface,
+        target_interface_id=target_state_id,
+        convention=convention,
+        references=tuple(evaluated),
+        calculator_evidence=evidence,
+        compatibility=compatibility,
+    )
+
+
+def derive_interfacial_energy(
+    energy: Any,
+    references: ReferenceEnergySet,
+    *,
+    convention: EnergyConvention,
+) -> InterfacialEnergyResult:
+    """Validate compatible exact-state evidence and derive excess density."""
+    from calm.interface.refinement.relaxation import EnergyResult
+
+    if not isinstance(energy, EnergyResult):
+        raise TypeError("energy must be an EnergyResult.")
+    if not isinstance(references, ReferenceEnergySet):
+        raise TypeError("references must be a calculated ReferenceEnergySet.")
+    if not isinstance(convention, EnergyConvention):
+        raise TypeError("convention must be an EnergyConvention.")
+    convention.validate()
+    if convention.formula != INTERFACE_EXCESS_STRAINED_BULK_FORMULA:
+        raise ValueError("This standalone reference set supports only strained-bulk excess.")
+    if energy.interface.scientific_id != references.target_interface_id:
+        raise ValueError("Raw energy and reference set target different exact interface states.")
+    if references.convention.to_dict() != convention.to_dict():
+        raise ValueError("Reference set convention does not match requested convention.")
+    if references.interface.scientific_id != references.target_interface_id:
+        raise ValueError("Reference set exact-target binding is inconsistent.")
+    energy_uid = energy.calculator_evidence.get("calculator_uid")
+    reference_uid = references.calculator_evidence.get("calculator_uid")
+    if (
+        energy.calculator_evidence.get("status") != "identified"
+        or references.calculator_evidence.get("status") != "identified"
+        or not energy_uid
+        or energy_uid != reference_uid
+    ):
+        raise ValueError("Raw target energy and references require the same identified calculator.")
+    if not isfinite(float(energy.total_energy_eV)) or energy.status != "completed":
+        raise ValueError("Raw target energy result is incomplete or non-finite.")
+    if references.status != "completed" or references.origin != "calculated_strained_bulk":
+        raise ValueError("References are incomplete or have an unsupported origin.")
+    if references.compatibility.get("normal_contact_convention") != "periodic_bicrystal_two_contacts":
+        raise ValueError("Interfacial excess requires references for the corrected periodic bicrystal.")
+    ref_a, ref_b = references.references
+    if ref_a.side != "a" or ref_b.side != "b":
+        raise ValueError("Reference sides must be ordered A then B.")
+    candidate = energy.interface.candidate
+    target_construction = energy.interface.to_ase().info.get(
+        "calm:interface_construction", {}
+    )
+    if (
+        target_construction.get("schema") != "calm.interface_construction.v2"
+        or target_construction.get("normal_contact_convention")
+        != "periodic_bicrystal_two_contacts"
+    ):
+        raise ValueError("Interfacial excess target is not a corrected two-contact periodic bicrystal.")
+    if convention.n_interfaces != 2:
+        raise ValueError(
+            "The periodic_bicrystal_two_contacts strained-bulk pathway requires n_interfaces=2."
+        )
+    expected_formulas = tuple(
+        _reduced_composition(surface.material.conventional_atoms().numbers)
+        for surface in (candidate.surface_a, candidate.surface_b)
+    )
+    for reference, formula, side_indices in zip(
+        (ref_a, ref_b), expected_formulas,
+        (energy.interface.side_a_indices, energy.interface.side_b_indices), strict=True
+    ):
+        if dict(reference.reduced_composition) != formula:
+            raise ValueError(f"Reference side {reference.side.upper()} composition is incompatible with target.")
+        expected_count = _formula_units(
+            energy.interface.to_ase().numbers[side_indices], formula,
+            name=f"Target interface side {reference.side.upper()}"
+        )
+        if reference.n_formula_units != expected_count:
+            raise ValueError(f"Reference side {reference.side.upper()} formula-unit count is incompatible with target.")
+        if reference.reference_formula_units < 1:
+            raise ValueError(f"Reference side {reference.side.upper()} has invalid reference-cell formula-unit count.")
+        deformation_record = references.compatibility["deformation"][reference.side]
+        if not np.allclose(
+            np.asarray(deformation_record["gradient"], dtype=float),
+            np.asarray(reference.deformation_gradient_conventional, dtype=float),
+            atol=1e-12,
+            rtol=1e-12,
+        ):
+            raise ValueError(f"Reference side {reference.side.upper()} deformation binding is inconsistent.")
+        reference_atoms = reference.atoms
+        if _structure_fingerprint(reference_atoms) != reference.structure_fingerprint:
+            raise ValueError(f"Reference side {reference.side.upper()} structure evidence changed.")
+        if _formula_units(reference_atoms.numbers, formula, name=f"Reference side {reference.side.upper()}") != reference.reference_formula_units:
+            raise ValueError(f"Reference side {reference.side.upper()} formula-unit evidence is inconsistent.")
+        if dict(references.compatibility["source_bulk_formulas"][reference.side]) != formula:
+            raise ValueError(f"Reference side {reference.side.upper()} source-bulk formula evidence is inconsistent.")
+    # A raw target energy must be evaluated on precisely this immutable state;
+    # when source bulk energies are known, ensure that their own calculator run
+    # used the identical evaluator as the derived reference set.
+    raw_convention = energy.interface.to_ase().info.get("calm:interface_construction", {})
+    if raw_convention.get("normal_contact_convention") != references.compatibility["normal_contact_convention"]:
+        raise ValueError("Target contact convention differs from calculated reference convention.")
+    area = energy.interface.area_A2
+    requested_area = _finite_positive_area(energy.interface, convention)
+    if requested_area != references.compatibility["normalization_area_A2"]:
+        raise ValueError("Reference normalization area differs from the target energy convention.")
+    if convention.n_interfaces != references.compatibility["n_interfaces"]:
+        raise ValueError("Interface multiplicity differs from the compatible reference convention.")
+    area = requested_area
+    quantity, value, components = derive_thermodynamic_quantity(
+        interface_total_energy_eV=energy.total_energy_eV,
+        area_A2=area,
+        convention=convention.to_dict(),
+        references={
+            "bulk_a_eV_per_formula_unit": ref_a.energy_eV_per_formula_unit,
+            "bulk_b_eV_per_formula_unit": ref_b.energy_eV_per_formula_unit,
+            "n_formula_units_a": ref_a.n_formula_units,
+            "n_formula_units_b": ref_b.n_formula_units,
+        },
+    )
+    from calm.interface.energy.contract import EV_PER_A2_TO_J_PER_M2
+
+    return InterfacialEnergyResult(
+        energy=energy,
+        references=references,
+        convention=convention,
+        quantity=quantity,
+        numerator_eV=float(components["excess_energy_eV"]),
+        normalization_area_A2=float(area),
+        n_interfaces=int(convention.n_interfaces),
+        denominator_A2=float(area * convention.n_interfaces),
+        value_eV_per_A2=float(value),
+        value_J_per_m2=float(value * EV_PER_A2_TO_J_PER_M2),
+        components=components,
+    )
+
+
+__all__ = [
+    "InterfacialEnergyResult",
+    "ReferenceEnergySet",
+    "StrainedBulkReference",
+    "derive_interfacial_energy",
+    "evaluate_reference_energies",
+]

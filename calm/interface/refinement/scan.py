@@ -124,7 +124,7 @@ def scan_strain_partition(
     """Evaluate raw potential-energy density over exact geodesic alpha states.
 
     Each sample rebuilds the selected immutable candidate recipe, retaining the
-    input gap, vacuum, and fractional registry. ``gamma_eV_per_A2`` is blocked
+    input gap, periodic gap, and fractional registry. ``gamma_eV_per_A2`` is blocked
     pending Q03's approved and independently qualified compatible reference
     construction and multiplicity; it is never approximated from raw energy.
     Both source bulks must carry converged, identified optimization evidence from

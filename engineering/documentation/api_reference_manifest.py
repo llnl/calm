@@ -81,6 +81,10 @@ INPUT_GROUPS = (
         ("RelaxationResult", "EnergyResult"),
     ),
     (
+        "Calculated strained-bulk references and excess",
+        ("StrainedBulkReference", "ReferenceEnergySet", "InterfacialEnergyResult"),
+    ),
+    (
         "Dataset declarations",
         ("DatasetFeature", "DatasetTarget", "DatasetSplitSettings", "DatasetSettings"),
     ),
@@ -103,6 +107,10 @@ INPUT_GROUP_GUIDES = {
     "Standalone relaxation and raw energy results": (
         ("Relax and evaluate", "../../use/relax-evaluate.md"),
         ("Energy and reference conventions", "../../understand/energetics.md"),
+    ),
+    "Calculated strained-bulk references and excess": (
+        ("Energy and reference conventions", "../../understand/energetics.md"),
+        ("Relax and evaluate", "../../use/relax-evaluate.md"),
     ),
     "Dataset declarations": (
         ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
@@ -1060,6 +1068,25 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
                     else "This result is a raw total energy tied to its exact interface."
                 )
                 lines.append("")
+            if name == "ReferenceEnergySet":
+                lines.extend(
+                    (
+                        "`evaluate_reference_energies()` calculates only the two "
+                        "unrelaxed, scaled-position strained-bulk cells for "
+                        "`interface_excess_strained_bulk`. It does not construct "
+                        "surface references or support manual reference declarations.",
+                        "",
+                    )
+                )
+            if name == "InterfacialEnergyResult":
+                lines.extend(
+                    (
+                        "`derive_interfacial_energy()` validates a matching raw "
+                        "`EnergyResult` and calculated `ReferenceEnergySet`; it performs "
+                        "no calculator work.",
+                        "",
+                    )
+                )
             if name in {"Material", "Potential"}:
                 lines.append("Use the supported constructors and factories below.")
                 lines.append("")
@@ -1073,6 +1100,18 @@ def render_inputs_settings(payload: dict[str, Any]) -> str:
             elif name == "EnergyResult":
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_member_list(obj, _documented_members(row)))
+            elif name in {
+                "StrainedBulkReference",
+                "ReferenceEnergySet",
+                "InterfacialEnergyResult",
+            }:
+                lines.extend(
+                    (
+                        "**Stored values:** "
+                        + ", ".join(f"`{member}`" for member in _documented_members(row)),
+                        "",
+                    )
+                )
             else:
                 lines.extend((_signature_block(f"calm.{name}", obj), ""))
                 lines.extend(_render_setting_fields(obj))

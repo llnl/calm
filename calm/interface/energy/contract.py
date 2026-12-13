@@ -57,11 +57,13 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
         ),
         "requirements": (
             "authoritative interface with exact deformation accounting",
-            "explicit strain partition",
-            "integer bulk formula-unit count on each interface side",
+            "corrected fully periodic two-contact bicrystal",
+            "explicit positive interface multiplicity and area policy",
+            "integer formula-unit count for each constituent independently",
         ),
         "limitations": (
             "non-stoichiometric reservoir conventions are not supported",
+            "equivalence of the two periodic junctions is not inferred",
         ),
     },
     "work_of_separation_unrelaxed_surfaces": {

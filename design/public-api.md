@@ -698,8 +698,11 @@ Return `InterfacialEnergyResult` with `energy`, `references`, `convention`,
 `n_interfaces * normalization_area_A2`; multiply eV/angstrom squared by
 16.02176634 to get J/m^2, preserving baseline signs. No hidden factor of two.
 Scientific qualification of multiplicity and reference cleavage for the
-existing Cu/Ni tutorial remains open; W06 is a declared one-contact example,
-not evidence that the baseline two-interface normalization has been validated.
+periodic Cu/Ni bicrystal remains model- and termination-specific; this
+implementation requires the caller to explicitly declare multiplicity and does
+not infer that the two junctions are equivalent. The Cu/Ni EMT example
+qualifies only the corrected standalone strained-bulk construction pathway,
+not physical accuracy for arbitrary real interfaces.
 
 ## 9. Optional project API (W07)
 

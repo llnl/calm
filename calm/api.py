@@ -76,6 +76,26 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.interface.refinement.relaxation",
         "evaluate_energy",
     ),
+    "StrainedBulkReference": (
+        "calm.interface.energy.standalone",
+        "StrainedBulkReference",
+    ),
+    "ReferenceEnergySet": (
+        "calm.interface.energy.standalone",
+        "ReferenceEnergySet",
+    ),
+    "evaluate_reference_energies": (
+        "calm.interface.energy.standalone",
+        "evaluate_reference_energies",
+    ),
+    "InterfacialEnergyResult": (
+        "calm.interface.energy.standalone",
+        "InterfacialEnergyResult",
+    ),
+    "derive_interfacial_energy": (
+        "calm.interface.energy.standalone",
+        "derive_interfacial_energy",
+    ),
     "RelaxSettings": ("calm.public.inputs.settings", "RelaxSettings"),
     "EnergySettings": ("calm.public.inputs.settings", "EnergySettings"),
     "EnergyConvention": ("calm.public.inputs.settings", "EnergyConvention"),

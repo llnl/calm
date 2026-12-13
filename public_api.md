@@ -3,11 +3,17 @@
 This file is the maintainer-facing inventory of CALM's stable supported user
 surface.
 
-CALM exposes one Project-centered public API: 45 canonical imports and 68
+CALM exposes one Project-centered public API: 50 canonical imports and 68
 `Project` operations. Supported imports originate from `calm`; implementation
 packages are internal and are not parallel user APIs. Project persistence uses
 schema `v2.0.0` with an exact-current, regeneration-only historical-project
 policy.
+
+The standalone calculated-reference API currently supports only
+`interface_excess_strained_bulk`. It constructs unrelaxed scaled-position bulk
+references and requires explicit multiplicity and area source. Calculated
+surface-reference and manual-reference operations are not part of this
+standalone increment; managed project workflows retain separate contracts.
 
 The reviewed inventory is stored in
 `engineering/architecture/current-public-contract.json` and verified by
@@ -22,51 +28,56 @@ surfaces.
 <!-- public-api-table:begin -->
 | Import path | Kind | Group | Purpose |
 | --- | --- | --- | --- |
-| calm.__version__ | constant | metadata | Installed CALM version. |
-| calm.Project | class | project | Persistent scientific workflow entry point and query surface. |
-| calm.open_project | function | project | Open or create a current-schema directory-backed CALM project. |
+| calm.__version__ | constant | metadata | Installed CALM version string. |
+| calm.Project | class | project | Project object returned by `calm.open_project()`. |
+| calm.open_project | function | project | Open an existing CALM project or create a new one. |
 | calm.Material | class | inputs | Immutable validated snapshot of one periodic bulk-material state. |
-| calm.Potential | class | inputs | Typed calculator or machine-learned interatomic-potential input. |
+| calm.Potential | class | inputs | Calculator or machine-learned interatomic-potential input. |
 | calm.BulkOptimizationSettings | class | settings | Control calculator-backed bulk relaxation and cell optimization. |
 | calm.BulkOptimizationResult | class | results | Report bulk optimization outcome, terminal geometry, and stopping evidence. |
 | calm.optimize_bulk | function | operations | Optimize a periodic bulk with an ASE calculator or Potential. |
-| calm.SearchSettings | class | settings | Control deterministic interface-superlattice search and admissibility. |
-| calm.StrainPartitionSettings | class | settings | Control authoritative strain-partition scanning and objective selection. |
+| calm.SearchSettings | class | settings | Control coherent-interface search bounds and candidate admission. |
+| calm.StrainPartitionSettings | class | settings | Control strain-partition sampling and objective selection. |
 | calm.StrainPartitionScan | class | results | Store standalone strain-partition samples, objective values, and the selected interface state. |
 | calm.scan_strain_partition | function | operations | Evaluate raw potential-energy density across geodesic strain partitions of one interface. |
-| calm.BuildSettings | class | settings | Control atomistic interface construction from a persisted candidate. |
-| calm.RegistrySettings | class | settings | Control deterministic in-plane registry refinement. |
+| calm.BuildSettings | class | settings | Control periodic bicrystal construction, including both normal contact gaps. |
+| calm.RegistrySettings | class | settings | Control in-plane registry refinement. |
 | calm.RegistrySearchResult | class | results | Store standalone registry-search samples, objective evidence, effective seed, and selected interface. |
 | calm.search_registry | function | operations | Search the periodic fractional registry of one interface. |
 | calm.RelaxationResult | class | results | Store terminal or converged interface geometry with optimizer evidence. |
 | calm.relax_interface | function | operations | Relax an interface with fixed-cell or supported in-plane cell controls. |
 | calm.EnergyResult | class | results | Associate a raw total potential energy with one exact interface state. |
 | calm.evaluate_energy | function | operations | Evaluate raw total potential energy for one exact interface snapshot. |
-| calm.RelaxSettings | class | settings | Control authoritative structural relaxation and convergence. |
-| calm.EnergySettings | class | settings | Control authoritative raw total-energy evaluation. |
+| calm.StrainedBulkReference | class | results | Store one calculated strained-bulk reference with exact deformation and formula-unit evidence. |
+| calm.ReferenceEnergySet | class | results | Bind ordered calculated references to one exact interface and energy convention. |
+| calm.evaluate_reference_energies | function | operations | Calculate unrelaxed scaled-position strained-bulk references for one exact periodic interface. |
+| calm.InterfacialEnergyResult | class | results | Report convention-bound interface excess, normalization, and units. |
+| calm.derive_interfacial_energy | function | operations | Validate exact target/reference compatibility and derive strained-bulk excess. |
+| calm.RelaxSettings | class | settings | Control structural relaxation and convergence limits. |
+| calm.EnergySettings | class | settings | Control raw total-energy evaluation. |
 | calm.EnergyConvention | class | settings | Declare the formula and normalization for a derived interfacial quantity. |
 | calm.ReferenceEnergySettings | class | settings | Supply explicit thermodynamic reference energies with named units. |
-| calm.DatasetFeature | class | settings | Declare one named machine-learning feature from a joined dataset row. |
-| calm.DatasetTarget | class | settings | Declare one named supervised-learning target from a joined dataset row. |
-| calm.DatasetSplitSettings | class | settings | Configure deterministic group-preserving train/validation/test assignment. |
-| calm.DatasetSettings | class | settings | Configure authoritative dataset schema, validation, splitting, and export behavior. |
-| calm.CampaignCase | class | settings | Declare one named system and workflow case in a synchronous campaign. |
-| calm.CampaignSettings | class | settings | Configure the stages and shared controls for a synchronous campaign. |
+| calm.DatasetFeature | class | settings | Declare one named feature in a learning dataset. |
+| calm.DatasetTarget | class | settings | Declare one named supervised-learning target. |
+| calm.DatasetSplitSettings | class | settings | Configure group-preserving train, validation, and test assignment. |
+| calm.DatasetSettings | class | settings | Configure dataset schema, validation, splitting, and export behavior. |
+| calm.CampaignCase | class | settings | Declare one named system and workflow case in a campaign. |
+| calm.CampaignSettings | class | settings | Configure campaign stages and shared workflow controls. |
 | calm.CalmPublicAPIError | class | errors | Base exception for errors intentionally exposed by the CALM public API. |
 | calm.CalmDependencyError | class | errors | Report a missing optional dependency required by a requested operation. |
 | calm.CalmNoCandidatesError | class | errors | Report that a workflow requiring candidates produced none. |
 | calm.AmbiguousProjectQueryError | class | errors | Report a project query that requires further disambiguation. |
 | calm.SearchIdentityConflictError | class | errors | Report reuse of a search name with incompatible scientific inputs. |
-| calm.DatasetIdentityConflictError | class | errors | Report reuse of a dataset name with incompatible identity-bearing inputs. |
-| calm.CampaignIdentityConflictError | class | errors | Report reuse of a campaign name with incompatible identity-bearing inputs. |
-| calm.ProjectPersistenceError | class | errors | Report that a directory-backed project cannot be opened or persisted safely. |
+| calm.DatasetIdentityConflictError | class | errors | Report reuse of a dataset name with incompatible scientifically defining inputs. |
+| calm.CampaignIdentityConflictError | class | errors | Report reuse of a campaign name with incompatible scientifically defining inputs. |
+| calm.ProjectPersistenceError | class | errors | Report that a project cannot be opened or saved safely. |
 | calm.ProjectReproducibilityError | class | errors | Report failure to create or verify a project reproducibility manifest. |
-| calm.DatasetValidationError | class | errors | Report authoritative dataset validation failure. |
+| calm.DatasetValidationError | class | errors | Report dataset validation failure. |
 | calm.UnsupportedReferenceWorkflowError | class | errors | Report a thermodynamic reference workflow that CALM does not implement. |
-| calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
+| calm.tutorial_structure | function | utilities | Load one package-owned structure used by the CALM tutorials. |
 | calm.load_structure | function | utilities | Load an atomistic structure from a supported file. |
 | calm.write_structure | function | utilities | Write an atomistic structure to a supported file. |
-| calm.write_json | function | utilities | Write canonical JSON output. |
+| calm.write_json | function | utilities | Write JSON data to a file. |
 <!-- public-api-table:end -->
 
 ## Project operations

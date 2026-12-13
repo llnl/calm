@@ -16,7 +16,6 @@ from calm.project.domain.contracts.relaxation import (
 )
 from calm.public.inputs.settings import EnergySettings, RelaxSettings
 from calm.slab.oriented.cell_contract import (
-    INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY,
     record_interface_relaxation_deformation,
     validate_interface_deformation_provenance,
 )
@@ -83,6 +82,10 @@ class EnergyResult:
     status: str = "completed"
 
     def __post_init__(self) -> None:
+        if not np.isfinite(float(self.total_energy_eV)):
+            raise ValueError("EnergyResult total_energy_eV must be finite.")
+        if self.status != "completed":
+            raise ValueError("EnergyResult status must be completed.")
         object.__setattr__(self, "calculator_evidence", _freeze_evidence(self.calculator_evidence))
 
     def __repr__(self) -> str:
@@ -232,6 +235,12 @@ def relax_interface(
         if expected and expected != {uid}:
             raise ValueError("Relaxation calculator is incompatible with optimized source bulks.")
         atoms = interface.to_ase()
+        from calm.slab.oriented.cell_contract import INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY
+
+        if INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY not in atoms.info:
+            raise ValueError(
+                "Interface relaxation requires authoritative construction deformation accounting."
+            )
         original = atoms.copy()
         initial_provenance = validate_interface_deformation_provenance(atoms)
         source_deformation = initial_provenance.get(
