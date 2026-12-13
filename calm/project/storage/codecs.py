@@ -10,7 +10,7 @@ from ase import Atoms
 
 from calm.bulk.material import Material
 from calm.bulk.optimization import BulkOptimizationResult, BulkOptimizationSettings
-from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
+from calm.project.storage.store import CODEC_VERSION, StoredSnapshot, _normalize
 from calm.serialization.json import json_native
 from calm.slab.surface import Surface, SurfaceCollection
 from calm.interface.model import (
@@ -24,6 +24,17 @@ from calm.interface.model import (
     _interface_identity_envelope,
 )
 from calm.interface.refinement.relaxation import RelaxationResult
+from calm.interface.refinement.relaxation import EnergyResult
+from calm.interface.energy.standalone import (
+    InterfacialEnergyResult,
+    ManualReferenceEvidence,
+    ReferenceEnergySet,
+    StrainedBulkReference,
+    SurfaceReference,
+    _structure_fingerprint,
+    derive_interfacial_energy,
+)
+from calm.public.inputs.settings import EnergyConvention, EnergySettings
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
 
 _MATERIAL_FIELDS = {"structure", "display_info", "standardization", "state", "optimization"}
@@ -65,6 +76,33 @@ _RELAX_RESULT_FIELDS = {
     "optimizer_reported_converged", "termination_reason", "constraints",
     "status", "optimizer_protocol",
 }
+_ENERGY_RESULT_FIELDS = {"total_energy_eV", "settings", "calculator_evidence", "status"}
+_REFERENCE_SET_FIELDS = {
+    "target_interface_id", "convention", "reference_kind", "origin", "status",
+    "references", "calculator_evidence", "compatibility", "manual_evidence",
+}
+_DERIVED_ENERGY_FIELDS = {
+    "convention", "quantity", "numerator_eV", "normalization_area_A2",
+    "n_interfaces", "denominator_A2", "value_eV_per_A2", "value_J_per_m2",
+    "components",
+}
+_REFERENCE_FIELDS = {
+    "side", "kind", "total_energy_eV", "energy_eV_per_formula_unit",
+    "n_formula_units", "reference_formula_units", "reduced_composition",
+    "deformation_gradient_conventional", "deformation_evidence", "structure",
+    "structure_fingerprint", "calculator_evidence", "vacuum_padding_A",
+    "cell_height_A", "relaxation_settings", "convergence_evidence",
+}
+
+
+def _snapshot_from_row(row: Mapping[str, Any]) -> StoredSnapshot:
+    if not isinstance(row, Mapping):
+        raise ValueError("Snapshot dependency row is malformed.")
+    return StoredSnapshot(
+        kind=row["kind"], codec_version=row["codec_version"],
+        scientific_id=row["scientific_id"], payload=row["payload"],
+        dependencies=tuple(row["dependencies"]),
+    )
 _CANDIDATE_KINDS = {"interface_candidate", "candidate_collection", "interface_search_result", "interface"}
 _SCIENTIFIC_KIND_PREFIX = {
     "material": "material",
@@ -150,6 +188,15 @@ def _identity_encode(value: Any) -> Any:
             }
         }
     if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            if any(isinstance(key, bool) or not isinstance(key, (int, np.integer)) for key in value):
+                raise TypeError("Identity mappings support only string or exact integer keys.")
+            return {
+                "__calm_identity_int_map_v1__": [
+                    [_identity_encode(int(key)), _identity_encode(item)]
+                    for key, item in sorted(value.items(), key=lambda pair: int(pair[0]))
+                ]
+            }
         return {key: _identity_encode(item) for key, item in value.items()}
     if isinstance(value, tuple):
         return {"__calm_identity_tuple_v1__": [_identity_encode(item) for item in value]}
@@ -160,6 +207,17 @@ def _identity_encode(value: Any) -> Any:
 
 def _identity_decode(value: Any) -> Any:
     if isinstance(value, dict):
+        if set(value) == {"__calm_identity_int_map_v1__"}:
+            pairs = value["__calm_identity_int_map_v1__"]
+            if not isinstance(pairs, list):
+                raise ValueError("Typed integer-key mapping must contain ordered pairs.")
+            output = {}
+            for key_value, item_value in pairs:
+                key = _identity_decode(key_value)
+                if isinstance(key, bool) or not isinstance(key, int) or key in output:
+                    raise ValueError("Typed integer-key mapping has invalid or duplicate keys.")
+                output[key] = _identity_decode(item_value)
+            return output
         if set(value) == {"__calm_identity_array_v1__"}:
             entry = value["__calm_identity_array_v1__"]
             return _decode_array(
@@ -602,6 +660,21 @@ def decode_snapshot(snapshot: StoredSnapshot, dependencies: tuple[Any, ...] = ()
         if len(dependencies) != 2:
             raise ValueError("RelaxationResult requires input and terminal Interface dependencies.")
         return decode_relaxation_result(snapshot, dependencies[0], dependencies[1])
+    if snapshot.kind == "energy_result":
+        if len(dependencies) != 1:
+            raise ValueError("EnergyResult requires one exact Interface dependency.")
+        return decode_energy_result(snapshot, dependencies[0])
+    if snapshot.kind == "reference_energy_set":
+        if len(dependencies) != 3:
+            raise ValueError("ReferenceEnergySet requires target and ordered reference snapshots.")
+        return decode_reference_energy_set(
+            snapshot, dependencies[0],
+            tuple(decode_reference_snapshot(row) for row in dependencies[1:]),
+        )
+    if snapshot.kind == "interfacial_energy_result":
+        if len(dependencies) != 2:
+            raise ValueError("InterfacialEnergyResult requires raw EnergyResult and reference-set dependencies.")
+        return decode_interfacial_energy_result(snapshot, dependencies[0], dependencies[1])
     raise ValueError(f"No scientific snapshot codec is registered for {snapshot.kind!r}.")
 
 
@@ -656,6 +729,21 @@ def encode_snapshot(
         return encode_relaxation_result(
             value, input_interface_content_id=dependency_content_ids[0],
             terminal_interface_content_id=dependency_content_ids[1],
+        )
+    if isinstance(value, EnergyResult):
+        if len(dependency_content_ids) != 1:
+            raise ValueError("EnergyResult requires its exact target Interface content ID.")
+        return encode_energy_result(value, interface_content_id=dependency_content_ids[0])
+    if isinstance(value, ReferenceEnergySet):
+        if len(dependency_content_ids) != 3:
+            raise ValueError("ReferenceEnergySet requires target and ordered A/B reference snapshot content IDs.")
+        return encode_reference_energy_set(value, dependency_content_ids=dependency_content_ids)
+    if isinstance(value, InterfacialEnergyResult):
+        if len(dependency_content_ids) != 2:
+            raise ValueError("InterfacialEnergyResult requires raw-energy and reference-set content IDs.")
+        return encode_interfacial_energy_result(
+            value, energy_content_id=dependency_content_ids[0],
+            reference_content_id=dependency_content_ids[1],
         )
     from calm.interface.results import InterfaceSearchResult
     if isinstance(value, InterfaceSearchResult):
@@ -1284,6 +1372,645 @@ def decode_relaxation_result(
     return result
 
 
+def encode_energy_result(result: EnergyResult, *, interface_content_id: str) -> StoredSnapshot:
+    if not isinstance(result, EnergyResult) or result.status != "completed":
+        raise ValueError("EnergyResult codec requires a completed raw-energy result.")
+    if result.interface.candidate is None or result.interface.stage not in {"built", "relaxed"}:
+        raise ValueError("EnergyResult requires an exact candidate-built or relaxed Interface.")
+    return StoredSnapshot(
+        kind="energy_result", codec_version=CODEC_VERSION, scientific_id=None,
+        payload={
+            "total_energy_eV": float(result.total_energy_eV),
+            "settings": _tree_encode(result.settings.to_dict()),
+            "calculator_evidence": _identity_encode(result.calculator_evidence),
+            "status": result.status,
+        },
+        dependencies=(("interface", 0, interface_content_id),),
+    )
+
+
+def decode_energy_result(snapshot: StoredSnapshot, interface: Interface) -> EnergyResult:
+    if snapshot.kind != "energy_result" or snapshot.codec_version != CODEC_VERSION:
+        raise ValueError("Unsupported EnergyResult snapshot kind or version.")
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _ENERGY_RESULT_FIELDS:
+        raise ValueError("EnergyResult payload fields are invalid.")
+    if snapshot.scientific_id is not None or snapshot.dependencies[0][:2] != ("interface", 0):
+        raise ValueError("EnergyResult identity or target Interface dependency is invalid.")
+    if not isinstance(interface, Interface) or interface.candidate is None:
+        raise ValueError("EnergyResult target must be an exact standalone Interface.")
+    settings = EnergySettings(**_tree_decode(snapshot.payload["settings"]))
+    settings.validate()
+    evidence = _identity_decode(snapshot.payload["calculator_evidence"])
+    if evidence.get("status") != "identified" or not evidence.get("calculator_uid"):
+        raise ValueError("EnergyResult calculator identity evidence is invalid.")
+    result = EnergyResult(
+        interface=interface,
+        total_energy_eV=_finite_number(snapshot.payload["total_energy_eV"], "total_energy_eV"),
+        settings=settings,
+        calculator_evidence=evidence,
+        status=snapshot.payload["status"],
+    )
+    if result.interface.scientific_id != interface.scientific_id:
+        raise ValueError("EnergyResult exact target Interface identity changed during decode.")
+    return result
+
+
+def _reference_geometry(reference: Any) -> dict[str, Any]:
+    atoms = reference.atoms
+    if atoms.constraints or set(atoms.arrays) - {"numbers", "positions"}:
+        raise ValueError("Energetic reference contains unsupported ASE state.")
+    return {
+        "structure": _structure_encode(atoms),
+        "structure_fingerprint": reference.structure_fingerprint,
+    }
+
+
+def _reference_entry(reference: Any) -> dict[str, Any]:
+    geometry = _reference_geometry(reference)
+    if isinstance(reference, StrainedBulkReference):
+        return {
+            "kind": "strained_bulk", "side": reference.side,
+            "total_energy_eV": reference.total_energy_eV,
+            "energy_eV_per_formula_unit": reference.energy_eV_per_formula_unit,
+            "n_formula_units": reference.n_formula_units,
+            "reference_formula_units": reference.reference_formula_units,
+            "reduced_composition": _identity_encode(reference.reduced_composition),
+            "deformation_gradient_conventional": _array(
+                reference.deformation_gradient_conventional, dtype="<f8"
+            ),
+            "deformation_evidence": _identity_encode(reference.deformation_evidence),
+            **geometry,
+            "calculator_evidence": _identity_encode(reference.calculator_evidence),
+            "vacuum_padding_A": None,
+            "cell_height_A": None,
+            "relaxation_settings": None,
+            "convergence_evidence": None,
+        }
+    if isinstance(reference, SurfaceReference):
+        return {
+            "kind": "surface", "side": reference.side,
+            "total_energy_eV": reference.total_energy_eV,
+            "energy_eV_per_formula_unit": None,
+            "n_formula_units": None,
+            "reference_formula_units": None,
+            "reduced_composition": None,
+            "deformation_gradient_conventional": None,
+            "deformation_evidence": None,
+            "vacuum_padding_A": reference.vacuum_padding_A,
+            "cell_height_A": reference.cell_height_A,
+            "relaxation_settings": _tree_encode(reference.relaxation_settings),
+            "convergence_evidence": _identity_encode(reference.convergence_evidence),
+            **geometry,
+            "calculator_evidence": _identity_encode(reference.calculator_evidence),
+        }
+    raise TypeError(f"Unsupported energetic reference value {type(reference).__name__}.")
+
+
+def _decode_reference_entry(row: Mapping[str, Any]) -> Any:
+    if not isinstance(row, Mapping) or set(row) != _REFERENCE_FIELDS or row.get("kind") not in {"strained_bulk", "surface"}:
+        raise ValueError("Energetic reference kind is unsupported.")
+    atoms = _structure_decode(row["structure"])
+    fingerprint = row["structure_fingerprint"]
+    if _structure_fingerprint(atoms) != fingerprint:
+        raise ValueError("Energetic reference geometry fingerprint is inconsistent.")
+    calculator_evidence = _identity_decode(row["calculator_evidence"])
+    if row["kind"] == "strained_bulk":
+        gradient = _decode_array(row["deformation_gradient_conventional"], dtype="<f8", shape=(3, 3))
+        return StrainedBulkReference(
+            side=row["side"], total_energy_eV=_finite_number(row["total_energy_eV"], "reference energy"),
+            energy_eV_per_formula_unit=_finite_number(row["energy_eV_per_formula_unit"], "energy per formula unit"),
+            n_formula_units=_exact_positive_int(row["n_formula_units"], "n_formula_units"),
+            reference_formula_units=_exact_positive_int(row["reference_formula_units"], "reference_formula_units"),
+        reduced_composition=_identity_decode(row["reduced_composition"]),
+            deformation_gradient_conventional=tuple(tuple(float(v) for v in line) for line in gradient),
+            deformation_evidence=_identity_decode(row["deformation_evidence"]),
+            structure_fingerprint=fingerprint, calculator_evidence=calculator_evidence,
+            _atoms=atoms,
+        )
+    if any(row[key] is not None for key in (
+        "energy_eV_per_formula_unit", "n_formula_units", "reference_formula_units",
+        "reduced_composition", "deformation_gradient_conventional", "deformation_evidence",
+    )):
+        raise ValueError("Surface reference contains fields belonging to strained-bulk reference state.")
+    return SurfaceReference(
+        side=row["side"], total_energy_eV=_finite_number(row["total_energy_eV"], "surface reference energy"),
+        structure_fingerprint=fingerprint, calculator_evidence=calculator_evidence,
+        vacuum_padding_A=_finite_number(row["vacuum_padding_A"], "vacuum_padding_A"),
+        cell_height_A=_finite_number(row["cell_height_A"], "cell_height_A"),
+        relaxation_settings=_tree_decode(row["relaxation_settings"]),
+        convergence_evidence=_identity_decode(row["convergence_evidence"]), _atoms=atoms,
+    )
+
+
+def encode_reference_snapshots(references: ReferenceEnergySet) -> tuple[StoredSnapshot, StoredSnapshot]:
+    """Encode ordered reference geometries as shared content-addressed nodes."""
+    return tuple(
+        StoredSnapshot(
+            kind="energetic_reference", codec_version=CODEC_VERSION,
+            scientific_id=None, payload=_reference_geometry_payload(reference), dependencies=(),
+        )
+        for reference in references.references
+    )
+
+
+def encode_reference_set_graph(
+    references: ReferenceEnergySet, *, target_interface: StoredSnapshot
+) -> tuple[StoredSnapshot, ...]:
+    """Return target, ordered A/B geometry nodes and result snapshot as one closure."""
+    if target_interface.kind != "interface" or target_interface.scientific_id != references.target_interface_id:
+        raise ValueError("Reference graph target snapshot does not match ReferenceEnergySet target.")
+    reference_nodes = encode_reference_snapshots(references)
+    reference_ids = tuple(_normalize(node)[2] for node in reference_nodes)
+    result_node = encode_reference_energy_set(
+        references, dependency_content_ids=(_normalize(target_interface)[2], *reference_ids)
+    )
+    return (target_interface, *reference_nodes, result_node)
+
+
+def _reference_content_id(reference: Any) -> str:
+    row = StoredSnapshot(
+        kind="energetic_reference", codec_version=CODEC_VERSION,
+        scientific_id=None, payload=_reference_geometry_payload(reference), dependencies=(),
+    )
+    return _normalize(row)[2]
+
+
+def _reference_summary(reference: Any) -> dict[str, Any]:
+    entry = _reference_entry(reference)
+    entry.pop("structure")
+    entry.pop("structure_fingerprint")
+    return entry
+
+
+def _decode_reference_geometry(
+    summary: Mapping[str, Any], geometry_node: Any
+) -> Any:
+    if not isinstance(geometry_node, tuple) or len(geometry_node) != 3:
+        raise ValueError("Energetic reference geometry dependency is malformed.")
+    kind, atoms, fingerprint = geometry_node
+    if kind != summary.get("kind") or _structure_fingerprint(atoms) != fingerprint:
+        raise ValueError("Reference geometry dependency kind or fingerprint is inconsistent.")
+    payload = dict(summary)
+    payload["structure"] = _structure_encode(atoms)
+    payload["structure_fingerprint"] = fingerprint
+    return _decode_reference_entry(payload)
+
+
+def _reference_geometry_payload(reference: Any) -> dict[str, Any]:
+    encoded = _reference_entry(reference)
+    return {
+        "kind": encoded["kind"],
+        "structure": encoded["structure"],
+        "structure_fingerprint": encoded["structure_fingerprint"],
+    }
+
+
+def decode_reference_snapshot(snapshot: StoredSnapshot) -> Any:
+    if snapshot.kind != "energetic_reference" or snapshot.codec_version != CODEC_VERSION:
+        raise ValueError("Unsupported energetic reference snapshot kind or version.")
+    if snapshot.scientific_id is not None:
+        raise ValueError("Energetic reference state does not declare independent scientific identity.")
+    if snapshot.dependencies:
+        raise ValueError("Energetic reference snapshot must be self-contained.")
+    payload = snapshot.payload
+    if not isinstance(payload, Mapping) or set(payload) != {
+        "kind", "structure", "structure_fingerprint"
+    }:
+        raise ValueError("Energetic reference payload fields are invalid.")
+    atoms = _structure_decode(payload["structure"])
+    fingerprint = payload["structure_fingerprint"]
+    if _structure_fingerprint(atoms) != fingerprint:
+        raise ValueError("Energetic reference geometry fingerprint is inconsistent.")
+    return (payload["kind"], atoms, fingerprint)
+
+
+def _encode_manual_evidence(evidence: ManualReferenceEvidence) -> dict[str, Any]:
+    return {
+        "target_interface_id": evidence.target_interface_id,
+        "target_structure_fingerprint": evidence.target_structure_fingerprint,
+        "normal_contact_convention": evidence.normal_contact_convention,
+        "area_A2": evidence.area_A2,
+        "calculator_uid": evidence.calculator_uid,
+        "calculator_status": evidence.calculator_status,
+        "reference_kind": evidence.reference_kind,
+        "reference_atoms": tuple(_structure_encode(atoms) for atoms in evidence.reference_atoms),
+        "vacuum_padding_A": evidence.vacuum_padding_A,
+        "interface_formula_units": evidence.interface_formula_units,
+        "reference_formula_units": evidence.reference_formula_units,
+        "reference_geometry_fingerprints": evidence.reference_geometry_fingerprints,
+        "deformation_gradients": _tree_encode(evidence.deformation_gradients),
+        "source_formula_counts": _identity_encode(evidence.source_formula_counts),
+        "interface_relaxation": _identity_encode(evidence.interface_relaxation),
+        "surface_relaxations": _identity_encode(evidence.surface_relaxations),
+    }
+
+
+def _decode_manual_evidence(payload: Mapping[str, Any]) -> ManualReferenceEvidence:
+    fields = {
+        "target_interface_id", "target_structure_fingerprint", "normal_contact_convention",
+        "area_A2", "calculator_uid", "calculator_status", "reference_kind", "reference_atoms",
+        "vacuum_padding_A", "interface_formula_units", "reference_formula_units",
+        "reference_geometry_fingerprints", "deformation_gradients", "source_formula_counts",
+        "interface_relaxation", "surface_relaxations",
+    }
+    if not isinstance(payload, Mapping) or set(payload) != fields:
+        raise ValueError("Manual reference typed evidence fields are invalid.")
+    return ManualReferenceEvidence(
+        target_interface_id=payload["target_interface_id"],
+        target_structure_fingerprint=payload["target_structure_fingerprint"],
+        normal_contact_convention=payload["normal_contact_convention"],
+        area_A2=_finite_number(payload["area_A2"], "manual evidence area"),
+        calculator_uid=payload["calculator_uid"],
+        calculator_status=payload["calculator_status"],
+        reference_kind=payload["reference_kind"],
+        reference_atoms=tuple(_structure_decode(item) for item in payload["reference_atoms"]),
+        vacuum_padding_A=payload["vacuum_padding_A"],
+        interface_formula_units=payload["interface_formula_units"],
+        reference_formula_units=payload["reference_formula_units"],
+        reference_geometry_fingerprints=payload["reference_geometry_fingerprints"],
+        deformation_gradients=_tree_decode(payload["deformation_gradients"]),
+        source_formula_counts=_identity_decode(payload["source_formula_counts"]),
+        interface_relaxation=_identity_decode(payload["interface_relaxation"]),
+        surface_relaxations=_identity_decode(payload["surface_relaxations"]),
+    )
+
+
+def encode_reference_energy_set(
+    references: ReferenceEnergySet, *, dependency_content_ids: tuple[str, ...]
+) -> StoredSnapshot:
+    if not isinstance(references, ReferenceEnergySet):
+        raise TypeError("encode_reference_energy_set requires ReferenceEnergySet.")
+    if not dependency_content_ids:
+        raise ValueError("ReferenceEnergySet requires its target Interface dependency.")
+    target_dependency_id = dependency_content_ids[0]
+    if references.target_interface_id != getattr(references.interface, "scientific_id", None):
+        raise ValueError("ReferenceEnergySet target Interface identity is inconsistent.")
+    if len(references.references) != 2 or tuple(
+        item.side for item in references.references
+    ) != ("a", "b"):
+        raise ValueError("ReferenceEnergySet must preserve exactly ordered A/B constituents.")
+    if any(not isinstance(item, (StrainedBulkReference, SurfaceReference)) for item in references.references):
+        raise ValueError("ReferenceEnergySet contains an unsupported reference state.")
+    entries = tuple(_reference_summary(reference) for reference in references.references)
+    dependency_content_ids = tuple(dependency_content_ids)
+    expected_dependency_count = 1 + len(entries)
+    if len(dependency_content_ids) != expected_dependency_count:
+        raise ValueError("ReferenceEnergySet requires one target and two ordered reference content IDs.")
+    expected_reference_ids = tuple(_reference_content_id(reference) for reference in references.references)
+    if dependency_content_ids[1:] != expected_reference_ids:
+        raise ValueError("Reference dependency IDs do not match the encoded A/B reference states.")
+    manual_evidence = None
+    if references.origin == "manual_reference_settings":
+        manual_evidence = _manual_evidence_from_reference_set(references)
+    kind = "strained_bulk" if all(isinstance(ref, StrainedBulkReference) for ref in references.references) else "surface"
+    return StoredSnapshot(
+        kind="reference_energy_set", codec_version=CODEC_VERSION, scientific_id=None,
+        payload={
+            "target_interface_id": references.target_interface_id,
+            "convention": references.convention.to_dict(),
+            "reference_kind": kind,
+            "origin": references.origin,
+            "status": references.status,
+            "references": entries,
+            "calculator_evidence": _identity_encode(references.calculator_evidence),
+            "compatibility": _identity_encode(references.compatibility),
+            "manual_evidence": manual_evidence,
+        },
+        dependencies=(
+            ("interface", 0, target_dependency_id),
+            ("reference_a", 0, dependency_content_ids[1]),
+            ("reference_b", 0, dependency_content_ids[2]),
+        ),
+    )
+
+
+def _manual_evidence_from_reference_set(
+    references: ReferenceEnergySet,
+) -> dict[str, Any]:
+    original = references._manual_evidence
+    if not isinstance(original, tuple) or len(original) != 2 or not isinstance(
+        original[0], ManualReferenceEvidence
+    ):
+        raise ValueError("Manual reference set lacks its original typed evidence.")
+    return {
+        "typed_evidence": _encode_manual_evidence(original[0]),
+        "declared_settings": _identity_encode(original[1]),
+    }
+
+
+def decode_reference_energy_set(
+    snapshot: StoredSnapshot,
+    target: Interface | RelaxationResult,
+    references: tuple[Any, ...] = (),
+) -> ReferenceEnergySet:
+    if snapshot.kind != "reference_energy_set" or snapshot.codec_version != CODEC_VERSION:
+        raise ValueError("Unsupported ReferenceEnergySet snapshot kind or version.")
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _REFERENCE_SET_FIELDS:
+        raise ValueError("ReferenceEnergySet payload fields are invalid.")
+    if tuple((role, ordinal) for role, ordinal, _ in snapshot.dependencies) != (
+        ("interface", 0), ("reference_a", 0), ("reference_b", 0)
+    ):
+        raise ValueError("ReferenceEnergySet requires ordered target and reference dependencies.")
+    if len(references) != 2:
+        raise ValueError("ReferenceEnergySet requires its two ordered energetic-reference dependencies.")
+    interface = target.interface if isinstance(target, RelaxationResult) else target
+    if not isinstance(interface, Interface):
+        raise TypeError("Reference target dependency must be an Interface or RelaxationResult.")
+    if interface.scientific_id != snapshot.payload["target_interface_id"]:
+        raise ValueError("Reference set target Interface identity is inconsistent.")
+    if snapshot.payload["status"] != "completed":
+        raise ValueError("Incomplete ReferenceEnergySet state is not supported by codec v1.")
+    kind = snapshot.payload["reference_kind"]
+    expected_kinds = {
+        "strained_bulk": StrainedBulkReference,
+        "surface": SurfaceReference,
+    }
+    if kind not in expected_kinds:
+        raise ValueError("Reference set has an unsupported reference kind.")
+    convention_payload = _tree_decode(snapshot.payload["convention"])
+    if not isinstance(convention_payload, Mapping) or set(convention_payload) != {
+        "formula", "quantity", "n_interfaces", "area_source"
+    }:
+        raise ValueError("Reference EnergyConvention fields are invalid.")
+    convention = EnergyConvention(
+        formula=convention_payload["formula"],
+        n_interfaces=convention_payload["n_interfaces"],
+        area_source=convention_payload["area_source"],
+    )
+    if len(references) != 2:
+        raise ValueError("ReferenceEnergySet geometry dependency count is invalid.")
+    reference_values = []
+    for entry, geometry_node in zip(snapshot.payload["references"], references, strict=True):
+        geometry_reference = _decode_reference_geometry(entry, geometry_node)
+        if canonical_json(_reference_summary(geometry_reference)) != canonical_json(entry):
+            raise ValueError("ReferenceEnergySet metadata does not match its geometry dependency.")
+        reference_values.append(geometry_reference)
+    reference_values = tuple(reference_values)
+    if len(reference_values) != 2 or tuple(ref.side for ref in reference_values) != ("a", "b"):
+        raise ValueError("Reference set must preserve ordered A/B reference states.")
+    if any(not isinstance(item, expected_kinds[kind]) for item in reference_values):
+        raise ValueError("Reference states do not match the declared reference kind.")
+    compatibility = _identity_decode(snapshot.payload["compatibility"])
+    origin = snapshot.payload["origin"]
+    manual_payload = snapshot.payload["manual_evidence"]
+    result = ReferenceEnergySet(
+        interface=target,
+        target_interface_id=snapshot.payload["target_interface_id"],
+        convention=convention,
+        references=reference_values,
+        calculator_evidence=_identity_decode(snapshot.payload["calculator_evidence"]),
+        compatibility=compatibility,
+        origin=origin,
+        status=snapshot.payload["status"],
+        _manual_evidence=(
+            (
+                _decode_manual_evidence(manual_payload["typed_evidence"]),
+                _identity_decode(manual_payload["declared_settings"]),
+            )
+            if origin == "manual_reference_settings"
+            and isinstance(manual_payload, Mapping)
+            and set(manual_payload) == {"typed_evidence", "declared_settings"}
+            else None
+        ),
+    )
+    if origin == "manual_reference_settings":
+        if not isinstance(manual_payload, Mapping):
+            raise ValueError("Manual references require their typed external geometry evidence.")
+        if set(manual_payload) != {"typed_evidence", "declared_settings"}:
+            raise ValueError("Manual evidence payload fields are invalid.")
+        evidence, declared_settings = result._manual_evidence
+        if compatibility.get("manual_reference_evidence", {}).get(
+            "independent_energy_verification"
+        ) is not False:
+            raise ValueError("Manual reference evidence must retain unverified-energy status.")
+        _validate_manual_reference_set(result, interface)
+    elif origin in {"calculated_strained_bulk", "calculated_isolated_surfaces"}:
+        if manual_payload is not None:
+            raise ValueError("Calculated ReferenceEnergySet cannot carry manual evidence.")
+    else:
+        raise ValueError(f"Unsupported ReferenceEnergySet origin {origin!r}.")
+    if kind == "strained_bulk" and convention.formula != "interface_excess_strained_bulk":
+        raise ValueError("Strained-bulk reference kind conflicts with EnergyConvention.")
+    if kind == "surface" and not convention.formula.startswith("work_of_"):
+        raise ValueError("Surface reference kind conflicts with EnergyConvention.")
+    _validate_reference_set_binding(result, interface)
+    return result
+
+
+def encode_interfacial_energy_result(
+    result: InterfacialEnergyResult,
+    *,
+    energy_content_id: str,
+    reference_content_id: str,
+) -> StoredSnapshot:
+    if not isinstance(result, InterfacialEnergyResult):
+        raise TypeError("encode_interfacial_energy_result requires InterfacialEnergyResult.")
+    if result.references.target_interface_id != result.energy.interface.scientific_id:
+        raise ValueError("Derived energy raw result and reference target Interface differ.")
+    if result.references.interface.scientific_id != result.energy.interface.scientific_id:
+        raise ValueError("Derived energy reference target geometry differs from raw energy target.")
+    if result.convention.to_dict() != result.references.convention.to_dict():
+        raise ValueError("Derived energy convention differs from its reference set.")
+    return StoredSnapshot(
+        kind="interfacial_energy_result", codec_version=CODEC_VERSION,
+        scientific_id=None,
+        payload={
+            "convention": result.convention.to_dict(),
+            "quantity": result.quantity,
+            "numerator_eV": result.numerator_eV,
+            "normalization_area_A2": result.normalization_area_A2,
+            "n_interfaces": result.n_interfaces,
+            "denominator_A2": result.denominator_A2,
+            "value_eV_per_A2": result.value_eV_per_A2,
+            "value_J_per_m2": result.value_J_per_m2,
+            "components": _identity_encode(result.components),
+        },
+        dependencies=(
+            ("energy", 0, energy_content_id),
+            ("references", 0, reference_content_id),
+        ),
+    )
+
+
+def decode_interfacial_energy_result(
+    snapshot: StoredSnapshot,
+    energy: EnergyResult,
+    references: ReferenceEnergySet,
+) -> InterfacialEnergyResult:
+    if snapshot.kind != "interfacial_energy_result" or snapshot.codec_version != CODEC_VERSION:
+        raise ValueError("Unsupported InterfacialEnergyResult snapshot kind or version.")
+    if snapshot.scientific_id is not None or not isinstance(snapshot.payload, Mapping) or set(
+        snapshot.payload
+    ) != _DERIVED_ENERGY_FIELDS:
+        raise ValueError("InterfacialEnergyResult payload fields or identity are invalid.")
+    if tuple((role, ordinal) for role, ordinal, _ in snapshot.dependencies) != (
+        ("energy", 0), ("references", 0)
+    ):
+        raise ValueError("InterfacialEnergyResult dependencies are invalid.")
+    if not isinstance(energy, EnergyResult) or not isinstance(references, ReferenceEnergySet):
+        raise TypeError("InterfacialEnergyResult dependencies have invalid scientific types.")
+    if snapshot.dependencies[0][2] == snapshot.dependencies[1][2]:
+        raise ValueError("InterfacialEnergyResult cannot use one node for raw energy and references.")
+    if energy.interface.scientific_id != references.target_interface_id:
+        raise ValueError("Derived energy raw-energy and reference targets differ.")
+    convention_payload = _tree_decode(snapshot.payload["convention"])
+    if not isinstance(convention_payload, Mapping) or set(convention_payload) != {
+        "formula", "quantity", "n_interfaces", "area_source"
+    }:
+        raise ValueError("Derived EnergyConvention fields are invalid.")
+    convention = EnergyConvention(
+        formula=convention_payload["formula"],
+        n_interfaces=convention_payload["n_interfaces"],
+        area_source=convention_payload["area_source"],
+    )
+    # The existing owner validator and calculator-free thermodynamic kernel
+    # recompute exact quantities and reject inconsistent evidence.
+    expected = derive_interfacial_energy(energy, references, convention=convention)
+    for name in (
+        "quantity", "numerator_eV", "normalization_area_A2", "n_interfaces",
+        "denominator_A2", "value_eV_per_A2", "value_J_per_m2",
+    ):
+        observed = snapshot.payload[name]
+        actual = getattr(expected, name)
+        if isinstance(actual, str) or isinstance(actual, int):
+            if type(observed) is not type(actual) or observed != actual:
+                raise ValueError(f"Derived energy field {name!r} is inconsistent with validated inputs.")
+        elif not np.isclose(_finite_number(observed, name), float(actual), rtol=1e-13, atol=1e-14):
+            raise ValueError(f"Derived energy field {name!r} is inconsistent with validated inputs.")
+    if canonical_json(_identity_decode(snapshot.payload["components"])) != canonical_json(
+        _identity_decode(_identity_encode(expected.components))
+    ):
+        raise ValueError("Derived energy components are inconsistent with validated inputs.")
+    # Preserve the exact encoded derived values after verifying them against
+    # the authoritative calculator-free derivation kernel.
+    return InterfacialEnergyResult(
+        energy=energy,
+        references=references,
+        convention=convention,
+        quantity=snapshot.payload["quantity"],
+        numerator_eV=_finite_number(snapshot.payload["numerator_eV"], "numerator_eV"),
+        normalization_area_A2=_finite_number(snapshot.payload["normalization_area_A2"], "normalization_area_A2"),
+        n_interfaces=_exact_positive_int(snapshot.payload["n_interfaces"], "n_interfaces"),
+        denominator_A2=_finite_number(snapshot.payload["denominator_A2"], "denominator_A2"),
+        value_eV_per_A2=_finite_number(snapshot.payload["value_eV_per_A2"], "value_eV_per_A2"),
+        value_J_per_m2=_finite_number(snapshot.payload["value_J_per_m2"], "value_J_per_m2"),
+        components=_identity_decode(snapshot.payload["components"]),
+    )
+
+
+def _validate_reference_set_binding(reference_set: ReferenceEnergySet, interface: Interface) -> None:
+    """Validate shared exact-target, convention, calculator and normalization bindings."""
+    compatibility = reference_set.compatibility
+    construction = interface.to_ase().info.get("calm:interface_construction", {})
+    if construction.get("schema") != "calm.interface_construction.v2":
+        raise ValueError("ReferenceEnergySet target is not corrected periodic Interface state.")
+    reference_set.convention.validate()
+    if reference_set.convention.area_source != "authoritative_interface_area":
+        raise ValueError("Energetic codec supports only actual Interface area normalization.")
+    if reference_set.convention.n_interfaces != 2:
+        raise ValueError("Energetic codec requires two-contact normalization.")
+    if compatibility.get("target_interface_id") != interface.scientific_id:
+        raise ValueError("Reference compatibility target scientific identity is inconsistent.")
+    if compatibility.get("normalization_area_A2") != interface.area_A2:
+        raise ValueError("Reference normalization area differs from exact target Interface.")
+    if compatibility.get("n_interfaces") != reference_set.convention.n_interfaces:
+        raise ValueError("Reference interface multiplicity differs from its convention.")
+    if compatibility.get("area_source") != reference_set.convention.area_source:
+        raise ValueError("Reference area source differs from its convention.")
+    if reference_set.origin == "manual_reference_settings":
+        if compatibility.get("manual_reference_evidence", {}).get(
+            "independent_energy_verification"
+        ) is not False:
+            raise ValueError("Manual reference status must remain unverified.")
+        return
+    if reference_set.origin == "manual_reference_settings":
+        evidence = reference_set._manual_evidence
+        if not isinstance(evidence, tuple) or len(evidence) != 2 or not isinstance(
+            evidence[0], ManualReferenceEvidence
+        ) or evidence[0].target_interface_id != interface.scientific_id:
+            raise ValueError("Manual typed evidence is not bound to its exact target Interface.")
+        if evidence[0].target_structure_fingerprint != _structure_fingerprint(interface.to_ase()):
+            raise ValueError("Manual typed evidence target geometry fingerprint is inconsistent.")
+        from calm.interface.energy.standalone import manual_reference_energies
+        from calm.public.inputs.settings import ReferenceEnergySettings
+        rebuilt = manual_reference_energies(
+            EnergyResult(
+                interface=interface, total_energy_eV=0.0, settings=EnergySettings(),
+                calculator_evidence=dict(reference_set.calculator_evidence),
+            ),
+            convention=reference_set.convention,
+            settings=ReferenceEnergySettings(**evidence[1], reference_evidence=evidence[0]),
+        )
+        if canonical_json(tuple(_reference_entry(item) for item in rebuilt.references)) != canonical_json(
+            tuple(_reference_entry(item) for item in reference_set.references)
+        ):
+            raise ValueError("Manual reference geometry or values differ from the original typed declaration.")
+        return
+    if reference_set.origin == "calculated_strained_bulk":
+        energy = EnergyResult(
+            interface=interface,
+            total_energy_eV=0.0,
+            settings=EnergySettings(),
+            calculator_evidence=dict(reference_set.calculator_evidence),
+        )
+        # The scientific derivation owns target, convention, area, composition,
+        # deformation and reference geometry compatibility validation. Its
+        # zero target is only a validation probe; no derived result is retained.
+        derive_interfacial_energy(energy, reference_set, convention=reference_set.convention)
+    elif reference_set.origin == "calculated_isolated_surfaces":
+        energy = EnergyResult(
+            interface=interface, total_energy_eV=0.0, settings=EnergySettings(),
+            calculator_evidence=dict(reference_set.calculator_evidence),
+        )
+        from calm.interface.energy.standalone import _derive_surface_energy
+
+        _derive_surface_energy(
+            energy, reference_set, reference_set.convention
+        )
+
+
+def _validate_manual_reference_set(
+    reference_set: ReferenceEnergySet, interface: Interface
+) -> None:
+    from calm.interface.refinement.relaxation import EnergyResult
+    from calm.interface.energy.standalone import manual_reference_energies
+    from calm.public.inputs.settings import ReferenceEnergySettings
+
+    evidence, declared_settings = reference_set._manual_evidence
+    compatibility_evidence = reference_set.compatibility["manual_reference_evidence"]
+    if reference_set.convention.formula == "interface_excess_strained_bulk":
+        settings = ReferenceEnergySettings(
+            bulk_a_eV_per_formula_unit=declared_settings["bulk_a_eV_per_formula_unit"],
+            bulk_b_eV_per_formula_unit=declared_settings["bulk_b_eV_per_formula_unit"],
+            n_formula_units_a=declared_settings["n_formula_units_a"],
+            n_formula_units_b=declared_settings["n_formula_units_b"],
+            metadata=compatibility_evidence.get("declared_metadata", {}),
+            reference_evidence=evidence,
+        )
+    else:
+        settings = ReferenceEnergySettings(
+            surface_a_total_energy_eV=declared_settings["surface_a_total_energy_eV"],
+            surface_b_total_energy_eV=declared_settings["surface_b_total_energy_eV"],
+            metadata=compatibility_evidence.get("declared_metadata", {}),
+            reference_evidence=evidence,
+        )
+    raw = EnergyResult(
+        interface=interface,
+        total_energy_eV=0.0,
+        settings=EnergySettings(),
+        calculator_evidence=dict(reference_set.calculator_evidence),
+    )
+    rebuilt = manual_reference_energies(
+        raw, convention=reference_set.convention, settings=settings
+    )
+    if canonical_json(_identity_encode(rebuilt.compatibility)) != canonical_json(
+        _identity_encode(reference_set.compatibility)
+    ):
+        raise ValueError("Manual ReferenceEnergySet compatibility evidence is inconsistent.")
+
+
+
+
 def decode_search_result(
     snapshot: StoredSnapshot,
     surface_a: Surface,
@@ -1468,6 +2195,30 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
             ) != (("input_interface", 0), ("terminal_interface", 0)):
                 raise ValueError("RelaxationResult dependency roles are invalid.")
             value = decode_relaxation_result(snapshot, dependencies[0], dependencies[1])
+        elif snapshot.kind == "energy_result":
+            if len(snapshot.dependencies) != 1 or snapshot.dependencies[0][:2] != ("interface", 0):
+                raise ValueError("EnergyResult target Interface dependency is invalid.")
+            value = decode_energy_result(snapshot, dependencies[0])
+        elif snapshot.kind == "energetic_reference":
+            value = decode_reference_snapshot(snapshot)
+        elif snapshot.kind == "reference_energy_set":
+            if len(snapshot.dependencies) != 3 or tuple(
+                (role, ordinal) for role, ordinal, _ in snapshot.dependencies
+            ) != (("interface", 0), ("reference_a", 0), ("reference_b", 0)):
+                raise ValueError("ReferenceEnergySet target/reference dependencies are invalid.")
+            if any(graph[dep_id]["kind"] != "energetic_reference" for _role, _ordinal, dep_id in snapshot.dependencies[1:]):
+                raise ValueError("ReferenceEnergySet constituent dependency is not an energetic reference.")
+            ordered_references = tuple(
+                decode_reference_snapshot(_snapshot_from_row(graph[dep_id]))
+                for _role, _ordinal, dep_id in snapshot.dependencies[1:]
+            )
+            value = decode_reference_energy_set(snapshot, dependencies[0], ordered_references)
+        elif snapshot.kind == "interfacial_energy_result":
+            if len(snapshot.dependencies) != 2 or tuple(
+                (role, ordinal) for role, ordinal, _ in snapshot.dependencies
+            ) != (("energy", 0), ("references", 0)):
+                raise ValueError("InterfacialEnergyResult dependencies are invalid.")
+            value = decode_interfacial_energy_result(snapshot, dependencies[0], dependencies[1])
         elif snapshot.kind == "material" and snapshot.payload.get("state") == "optimized_bulk":
             parent_id = snapshot.dependencies[0][2] if len(snapshot.dependencies) == 1 else None
             parent_row = graph.get(parent_id) if parent_id is not None else None

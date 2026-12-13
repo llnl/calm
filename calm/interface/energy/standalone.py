@@ -309,6 +309,7 @@ class ReferenceEnergySet:
     compatibility: Mapping[str, Any]
     origin: str = "calculated_strained_bulk"
     status: str = "completed"
+    _manual_evidence: Any = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "references", tuple(self.references))
@@ -1071,6 +1072,10 @@ def manual_reference_energies(
         calculator_evidence={"status": "identified", "calculator_uid": uid},
         compatibility=compatibility,
         origin="manual_reference_settings",
+        _manual_evidence=(
+            evidence,
+            settings.to_dict(),
+        ),
     )
 
 def evaluate_reference_energies(
