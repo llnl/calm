@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import json
 import uuid
 import fcntl
 from pathlib import Path
@@ -251,10 +250,12 @@ class SnapshotProject:
         self._store.close()
 
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
-        """Execute only search/build declarations with whole-stage checkpoints."""
+        """Execute the implemented search, build, and relaxation stages."""
         self._ensure_open()
-        if any(stage not in {"search", "build"} for stage in campaign.settings.stages):
-            raise NotImplementedError("M07A2 executes search/build only; campaign contains an unimplemented stage.")
+        if any(stage not in {"search", "build", "relax"} for stage in campaign.settings.stages):
+            raise NotImplementedError("Campaign contains a stage not implemented in the managed relaxation milestone.")
+        if resume and "relax" in campaign.settings.stages:
+            raise ValueError("resume=True is temporarily unsupported for campaigns containing relaxation until calculator-aware compatibility is implemented.")
         with _campaign_lock(self.path / ".campaign.lock"):
             history = self._store.campaign_runs(campaign.declaration_id)
             if history and history[-1]["status"] == "running" and not resume:
@@ -350,6 +351,17 @@ class SnapshotProject:
                         outcomes.append(CampaignStageOutcome(stage, "not_run", failure={"reason": "an earlier stage failed"}))
                         continue
                     try:
+                        if stage == "relax":
+                            self._execute_relaxation_stage(
+                                campaign, case, effective, case_index, run_id,
+                                outcomes, build_inputs, failures,
+                            )
+                            if outcomes[-1].status != "completed":
+                                case_failure = outcomes[-1].failure or {"reason": "relaxation did not converge"}
+                                halted = True
+                            else:
+                                build_inputs = tuple(result.interface for result in outcomes[-1].results)
+                            continue
                         if stage == "search":
                             from calm.interface.search import search_interfaces
                             search_value = search_interfaces(case.surface_a, case.surface_b, settings=effective.search_settings)
@@ -380,6 +392,9 @@ class SnapshotProject:
                                 diagnostics={"selected_occurrence_ids": [candidate.occurrence_id for candidate in selected],
                                              "outputs": list(output_ids)})
                             outcomes.append(outcome)
+                            # The build output Interfaces, not candidate recipes,
+                            # are the inputs to a following relaxation stage.
+                            build_inputs = built
                     except (KeyboardInterrupt, SystemExit):
                         self._write_simple_checkpoint(run_id, case_index, stage, campaign.declaration_id,
                             "interrupted", {"type": "KeyboardInterrupt", "message": "interrupted during stage"})
@@ -423,6 +438,55 @@ class SnapshotProject:
                                         ended_at=datetime.now(timezone.utc).isoformat())
         report = CampaignReport(campaign.name, run_id, attempt, status, tuple(case_reports), reused_any)
         return report, (failures[0] if failures and campaign.settings.on_error == "raise" else None)
+
+    def _execute_relaxation_stage(self, campaign: Any, case: Any, effective: Any,
+                                  case_index: int, run_id: str, outcomes: list[Any],
+                                  build_inputs: tuple[Any, ...],
+                                  failures: list[Exception]) -> None:
+        """Run and checkpoint one managed fixed/in-plane relaxation stage."""
+        from calm.interface.refinement.relaxation import relax_interface
+        from calm.project.campaign_declarations import CampaignStageOutcome
+
+        targets = tuple(case.initial_interfaces) or tuple(
+            interface for earlier in outcomes if earlier.stage == "build" for interface in earlier.results
+        ) or build_inputs
+        if not targets:
+            raise ValueError("relax stage requires explicitly supplied or built Interfaces")
+        relaxation_potential = case.potential if case.potential is not None else effective.potential
+        if relaxation_potential is None:
+            raise ValueError(f"Case {case.name} relaxation requires a Potential specification.")
+        relaxation_results = tuple(relax_interface(
+            interface, potential=relaxation_potential, settings=effective.relax_settings,
+        ) for interface in targets)
+        result_content_ids = self._persist_campaign_results(relaxation_results)
+        converged = all(result.converged and result.interface is not None for result in relaxation_results)
+        status = "completed" if converged else "failed"
+        diagnostics = {
+            "type": "NonconvergedRelaxation" if not converged else "RelaxationStage",
+            "message": None if converged else "One or more interface relaxations did not converge.",
+            "relax_settings": effective.relax_settings.to_dict(),
+            "potential_spec": relaxation_potential.to_spec(),
+            "calculator_uids": [result.calculator_evidence.get("calculator_uid")
+                                 for result in relaxation_results],
+            "input_interface_ids": [interface.scientific_id for interface in targets],
+            "result_content_ids": list(result_content_ids),
+            "converged": [result.converged for result in relaxation_results],
+        }
+        self._write_stage_checkpoint(
+            run_id, case_index, "relax", campaign.declaration_id,
+            input_id=self._stored_content_id(targets[0]), outputs=result_content_ids,
+            status=status, diagnostics=diagnostics,
+        )
+        failure = None if converged else {
+            "type": "NonconvergedRelaxation",
+            "message": "One or more interface relaxations did not converge.",
+        }
+        outcomes.append(CampaignStageOutcome(
+            stage="relax", status="completed" if converged else "failed",
+            inputs=targets, results=relaxation_results, failure=failure,
+        ))
+        if not converged:
+            failures.append(RuntimeError(failure["message"]))
 
     def _write_simple_checkpoint(self, run_id: str, case_index: int, stage: str,
                                  declaration_id: str, status: str, diagnostics: Mapping[str, Any]) -> None:
@@ -545,17 +609,29 @@ class SnapshotProject:
         cases = []
         for index, case in enumerate(campaign.cases):
             outcomes = []
-            for row in grouped.get(index, ()):
+            seen_stages = set()
+            case_rows = grouped.get(index, ())
+            for row in case_rows:
+                if row["stage"] in seen_stages:
+                    continue
+                seen_stages.add(row["stage"])
                 results = ()
-                output_id = row["output_content_id"]
-                if output_id:
-                    if row["stage"] == "build":
-                        output_ids = json.loads(row["diagnostics"]).get("output_ids", [output_id])
-                        results = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in output_ids[1:])
-                    else:
-                        results = (codecs.decode_stored_record(self._store.read_snapshot(output_id)),)
+                stage_rows = [item for item in case_rows if item["stage"] == row["stage"]]
+                if row["stage"] == "build":
+                    output_ids = row["diagnostics"].get("outputs", [])
+                    results = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in output_ids)
+                    if not results:
+                        results = tuple(codecs.decode_stored_record(self._store.read_snapshot(item["output_content_id"]))
+                                        for item in stage_rows if item["output_content_id"] is not None)
+                else:
+                    results = tuple(codecs.decode_stored_record(self._store.read_snapshot(item["output_content_id"]))
+                                    for item in stage_rows if item["output_content_id"] is not None)
+                inputs = tuple(result.input_interface for result in results
+                               if type(result).__name__ == "RelaxationResult")
                 failure = row["diagnostics"] if row["status"] in {"failed", "skipped"} else None
-                outcomes.append(CampaignStageOutcome(row["stage"], row["status"], results=results, failure=failure))
+                stage_status = "failed" if any(item["status"] == "failed" for item in stage_rows) else row["status"]
+                outcomes.append(CampaignStageOutcome(row["stage"], stage_status,
+                    inputs=inputs, results=results, failure=failure))
             status = "failed" if any(item.status == "failed" for item in outcomes) else "skipped" if any(item.status == "skipped" for item in outcomes) else "completed"
             cases.append(CampaignCaseResult(case, status, tuple(outcomes), campaign.effective_settings[index]))
         return CampaignReport(campaign.name, run["run_id"], run["attempt"], run["status"], tuple(cases))

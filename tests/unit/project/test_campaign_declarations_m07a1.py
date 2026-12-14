@@ -160,6 +160,105 @@ def test_campaign_search_build_execution_and_build_only_from_initial_search(tmp_
         assert len(search_campaign.reports()) == 2
 
 
+def test_managed_relaxation_explicit_input_parity_persistence_and_resume_guard(tmp_path):
+    from calm.interface.refinement.relaxation import relax_interface
+    from calm.public.inputs.settings import RelaxSettings
+    from calm.bulk.material import Material
+    from calm.bulk.optimization import optimize_bulk
+    from calm.interface.search import search_interfaces
+    from calm.public.inputs.settings import BuildSettings
+    from calm.slab.surface import generate_surfaces
+    from calm.structure.tutorials import tutorial_structure
+
+    potential = Potential("ase", "EMT", device=None, options={"asap_cutoff": False})
+    materials = tuple(
+        optimize_bulk(Material.from_ase(tutorial_structure(name)), calculator=potential.calculator(),
+                      relax_cell=False, steps=100).material
+        for name in ("cu", "ni")
+    )
+    assert all(material is not None for material in materials)
+    surfaces = tuple(generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+                     for material in materials)
+    search = search_interfaces(*surfaces, max_principal_strain=.05, max_atoms=100,
+        max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only")
+    interface = search.best.build(settings=BuildSettings(alpha=.4, gap=2.4,
+                                                         periodic_gap=9.0, translation=(.2, .35)))
+    settings = RelaxSettings(fmax=.02, steps=35, relax_cell=False)
+    standalone = relax_interface(interface, potential=potential, settings=settings)
+    case = CampaignCase(name="explicit-relax", surface_a=interface.surface_a,
+                        surface_b=interface.surface_b, initial_interfaces=(interface,))
+    declaration_settings = CampaignSettings(stages=("relax",), relax_settings=settings,
+                                            potential=potential)
+    with calm.open_project(tmp_path / "relax-explicit.calm") as project:
+        campaign = project.create_campaign(name="explicit-relax", cases=(case,), settings=declaration_settings)
+        report = campaign.run()
+        assert report.status == ("completed" if standalone.converged else "failed")
+        managed = report.cases[0].stages[0].results[0]
+        assert type(managed).__name__ == "RelaxationResult"
+        assert managed.converged is standalone.converged
+        assert managed.status == standalone.status
+        assert managed.input_interface.scientific_id == standalone.input_interface.scientific_id
+        assert managed.terminal_interface.scientific_id == standalone.terminal_interface.scientific_id
+        assert managed.n_steps == standalone.n_steps
+        assert managed.max_force_eV_per_A == pytest.approx(standalone.max_force_eV_per_A, abs=1e-12)
+        assert managed.calculator_evidence["calculator_uid"] == standalone.calculator_evidence["calculator_uid"]
+
+        persisted = campaign.reports()[0].cases[0].stages[0]
+        restored = persisted.results[0]
+        assert restored.status == managed.status
+        assert restored.terminal_interface.scientific_id == managed.terminal_interface.scientific_id
+        assert restored.calculator_evidence["calculator_uid"] == managed.calculator_evidence["calculator_uid"]
+        attempt_count = len(project._store.campaign_runs(campaign.declaration_id))
+        with pytest.raises(ValueError, match="resume=True is temporarily unsupported"):
+            campaign.run(resume=True)
+        assert len(project._store.campaign_runs(campaign.declaration_id)) == attempt_count
+
+
+def test_managed_relaxation_after_search_build_and_nonconvergence_evidence(tmp_path, surfaces):
+    from calm.public.inputs.settings import BuildSettings, RelaxSettings
+
+    a, b = surfaces
+    potential = Potential("ase", "EMT", options={"asap_cutoff": False})
+    case = CampaignCase(name="built-relax", surface_a=a, surface_b=b)
+    settings = CampaignSettings(
+        stages=("search", "build", "relax"),
+        search_settings=SearchSettings(max_principal_strain=.1, max_atoms=100,
+            max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only"),
+        build_selection=CampaignBuildSelection("top", n=1),
+        build_settings=BuildSettings(gap=2.4, periodic_gap=2.4),
+        relax_settings=RelaxSettings(fmax=.02, steps=35, relax_cell=False),
+        potential=potential,
+    )
+    with calm.open_project(tmp_path / "relax-built.calm") as project:
+        campaign = project.create_campaign(name="built-relax", cases=(case,), settings=settings)
+        report = campaign.run()
+        assert report.status in {"completed", "failed"}
+        assert tuple(stage.stage for stage in report.cases[0].stages) == ("search", "build", "relax")
+        relaxed = report.cases[0].stages[-1]
+        assert len(relaxed.results) == 1
+        assert type(relaxed.results[0]).__name__ == "RelaxationResult"
+
+        nonconverged_settings = CampaignSettings(
+            stages=("relax",), potential=potential,
+            relax_settings=RelaxSettings(fmax=1e-14, steps=1, relax_cell=False),
+        )
+        source = report.cases[0].stages[1].results[0]
+        explicit = CampaignCase(name="limited-relax", surface_a=a, surface_b=b,
+                                initial_interfaces=(source,))
+        limited = project.create_campaign(name="limited-relax", cases=(explicit,), settings=nonconverged_settings)
+        failed = limited.run()
+        assert failed.status == "failed"
+        outcome = failed.cases[0].stages[0]
+        assert outcome.status == "failed"
+        evidence = outcome.results[0]
+        assert evidence.status == "nonconverged"
+        assert evidence.converged is False and evidence.interface is None
+        assert evidence.terminal_interface is not None
+        restored = limited.reports()[0].cases[0].stages[0].results[0]
+        assert restored.status == "nonconverged"
+        assert restored.terminal_interface.scientific_id == evidence.terminal_interface.scientific_id
+
+
 def test_campaign_failure_policies_empty_selection_and_unsupported_stage(surfaces):
     a, b = surfaces
     selection = CampaignBuildSelection("top", n=1)
