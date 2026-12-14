@@ -130,6 +130,7 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "CampaignSettings": ("calm.public.inputs.campaigns", "CampaignSettings"),
     "CampaignBuildSelection": ("calm.project.campaign_declarations", "CampaignBuildSelection"),
     "Campaign": ("calm.project.campaign_declarations", "Campaign"),
+    "CampaignReport": ("calm.project.campaign_declarations", "CampaignReport"),
     "CampaignDeclarationCase": ("calm.project.campaign_declarations", "CampaignCase"),
     "CampaignDeclarationSettings": ("calm.project.campaign_declarations", "CampaignSettings"),
     # Catchable public workflow failures.

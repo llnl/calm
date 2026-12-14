@@ -15,6 +15,7 @@ from calm import CampaignBuildSelection, CampaignDeclarationCase as CampaignCase
 from calm.public.inputs.potentials import Potential
 from calm.public.inputs.settings import BuildSettings, SearchSettings
 from calm.public.errors import ProjectPersistenceError
+from calm.project.snapshot_project import SnapshotProject
 
 
 @pytest.fixture(scope="module")
@@ -56,6 +57,7 @@ def test_campaign_declaration_direct_and_exact_name_resolution_dedup_roundtrip(t
     case_a = CampaignCase(name="pair-1", surface_a=a, surface_b=b, dimensions={"batch": "x"})
     case_b = CampaignCase(name="pair-2", surface_a=a, surface_b=b)
     with calm.open_project(path) as project:
+        assert isinstance(project, SnapshotProject)
         project.save(a, name="a")
         project.save(b, name="b")
         named = CampaignCase(name="named", surface_a="a", surface_b="b")
@@ -118,3 +120,118 @@ def test_creation_and_loading_do_not_initialize_potential_or_execute_calculation
         restored = project.load("lazy")
         assert restored.cases[0].potential.to_spec()["model"] == "EMT"
     assert called == []
+
+
+def test_campaign_search_build_execution_and_build_only_from_initial_search(tmp_path, surfaces):
+    from calm.interface.search import search_interfaces
+    from calm.public.inputs.settings import BuildSettings
+
+    a, b = surfaces
+    search = search_interfaces(a, b, max_principal_strain=.1, max_atoms=100,
+                               max_supercell_index=2, max_candidates=4,
+                               surface_symmetry_mode="identity_only")
+    selection_modes = (
+        CampaignBuildSelection("pareto_top", n=1),
+        CampaignBuildSelection("top", n=1, by="score"),
+        CampaignBuildSelection("explicit", occurrence_ids=(search.candidates[0].occurrence_id,)),
+    )
+    with calm.open_project(tmp_path / "execute.calm") as project:
+        project.save(a, name="a")
+        project.save(b, name="b")
+        for index, selection in enumerate(selection_modes):
+            case = CampaignCase(name=f"build-{index}", surface_a=a, surface_b=b,
+                                initial_search=search)
+            settings = CampaignSettings(stages=("build",), build_selection=selection,
+                                        build_settings=BuildSettings(gap=2.4, periodic_gap=2.4))
+            # Build-only declarations consume the exact explicitly supplied search.
+            campaign = project.create_campaign(name=f"build-{index}", cases=(case,), settings=settings)
+            report = campaign.run()
+            assert report.status == "completed"
+            assert len(report.cases[0].stages[-1].results) == 1
+
+        search_case = CampaignCase(name="search", surface_a=a, surface_b=b)
+        search_campaign = project.create_campaign(name="search-only", cases=(search_case,),
+            settings=CampaignSettings(stages=("search",), search_settings=SearchSettings(
+                max_principal_strain=.1, max_atoms=100, max_supercell_index=2,
+                max_candidates=4, surface_symmetry_mode="identity_only")))
+        result = search_campaign.run()
+        assert result.cases[0].stages[0].results[0].scientific_id == search.scientific_id
+        assert search_campaign.run().attempt == 2
+        assert len(search_campaign.reports()) == 2
+
+
+def test_campaign_failure_policies_empty_selection_and_unsupported_stage(surfaces):
+    a, b = surfaces
+    selection = CampaignBuildSelection("top", n=1)
+    case = CampaignCase(name="failed-build", surface_a=a, surface_b=b)
+    build = CampaignSettings(stages=("search", "build"), build_selection=selection,
+                             search_settings=SearchSettings(max_candidates=0, max_atoms=100,
+                                 max_supercell_index=2, surface_symmetry_mode="identity_only"))
+    with calm.open_project(__import__("tempfile").mkdtemp() + "/fail.calm") as project:
+        campaign = project.create_campaign(name="empty", cases=(case,), settings=build)
+        failed = campaign.run()
+        assert failed.status == "failed"
+        assert failed.cases[0].stages[0].status == "completed"
+        assert failed.cases[0].stages[1].status == "failed"
+        with pytest.raises(ValueError):
+            project.create_campaign(name="unsupported-stage", cases=(case,),
+                settings=CampaignSettings(stages=("search", "relax"), potential=Potential("ase", "EMT"))).run()
+
+
+def test_campaign_failure_handling_raise_record_skip_and_resume_reuses_search(tmp_path, surfaces, monkeypatch):
+    import calm.interface.search as search_module
+    a, b = surfaces
+    case = CampaignCase(name="case", surface_a=a, surface_b=b)
+    settings = CampaignSettings(stages=("search",), search_settings=SearchSettings(
+        max_atoms=100, max_supercell_index=2, max_candidates=4,
+        surface_symmetry_mode="identity_only"), on_error="record")
+    with calm.open_project(tmp_path / "failures.calm") as project:
+        campaign = project.create_campaign(name="recover", cases=(case,), settings=settings)
+        original = search_module.search_interfaces
+        calls = []
+        def fail_once(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("injected search failure")
+            return original(*args, **kwargs)
+        monkeypatch.setattr(search_module, "search_interfaces", fail_once)
+        failed = campaign.run()
+        assert failed.status == "failed"
+        assert campaign.reports()[0].cases[0].stages[0].status == "failed"
+        resumed = campaign.run(resume=True)
+        assert resumed.status == "completed" and resumed.attempt == 2
+        assert len(calls) == 2
+        assert campaign.reports()[0].status == "failed"
+        assert campaign.reports()[1].status == "completed"
+
+
+def test_search_stage_failure_policies_and_interruption_resume(tmp_path, surfaces, monkeypatch):
+    import calm.interface.search as search_module
+    original = search_module.search_interfaces
+    a, b = surfaces
+    case = CampaignCase(name="case", surface_a=a, surface_b=b)
+    settings = CampaignSettings(stages=("search",), search_settings=SearchSettings(
+        max_atoms=100, max_supercell_index=2, max_candidates=4,
+        surface_symmetry_mode="identity_only"), on_error="skip")
+    project = calm.open_project(tmp_path / "skip.calm")
+    campaign = project.create_campaign(name="skip", cases=(case,), settings=settings)
+    monkeypatch.setattr(search_module, "search_interfaces", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("skip me")))
+    skipped = campaign.run()
+    assert skipped.status == "skipped" and skipped.cases[0].status == "skipped"
+    project.close()
+
+    interrupted_project = calm.open_project(tmp_path / "interrupted.calm")
+    campaign = interrupted_project.create_campaign(name="interrupt", cases=(case,),
+        settings=CampaignSettings(stages=("search",), search_settings=settings.search_settings, on_error="record"))
+    count = []
+    def fail_once(*args, **kwargs):
+        count.append(1)
+        if len(count) == 1:
+            raise RuntimeError("injected interrupted-state retry")
+        return original(*args, **kwargs)
+    monkeypatch.setattr(search_module, "search_interfaces", fail_once)
+    failed = campaign.run()
+    assert failed.status == "failed"
+    report = campaign.run(resume=True)
+    assert report.status == "completed" and report.attempt == 2
+    interrupted_project.close()

@@ -746,6 +746,92 @@ class SnapshotStore:
         except Exception as exc:
             raise ProjectPersistenceError(f"Could not insert campaign run row: {exc}") from exc
 
+    def campaign_runs(self, campaign_id: str) -> tuple[dict[str, Any], ...]:
+        """Return attempts for one declaration in ascending attempt order."""
+        self._ensure_open()
+        from sqlalchemy import select
+        table = self._tables["campaign_runs"]
+        with self._engine.connect() as connection:
+            rows = connection.execute(select(table).where(table.c.campaign_id == campaign_id)
+                                      .order_by(table.c.attempt)).all()
+        return tuple(dict(row._mapping) for row in rows)
+
+    def campaign_checkpoints(self, run_id: str) -> tuple[dict[str, Any], ...]:
+        """Return the committed checkpoint rows for one attempt in stable order."""
+        self._ensure_open()
+        from sqlalchemy import select
+        table = self._tables["campaign_checkpoints"]
+        with self._engine.connect() as connection:
+            rows = connection.execute(select(table).where(table.c.run_id == run_id)
+                                      .order_by(table.c.case_ordinal, table.c.stage, table.c.item_ordinal)).all()
+        values = []
+        for row in rows:
+            result = dict(row._mapping)
+            result["diagnostics"] = json.loads(result["diagnostics"])
+            values.append(result)
+        return tuple(values)
+
+    def campaign_checkpoints_by_stage(self, run_id: str, case_ordinal: int, stage: str) -> tuple[dict[str, Any], ...]:
+        self._ensure_open()
+        from sqlalchemy import select
+        table = self._tables["campaign_checkpoints"]
+        with self._engine.connect() as connection:
+            rows = connection.execute(select(table).where(
+                table.c.run_id == run_id,
+                table.c.case_ordinal == case_ordinal,
+                table.c.stage == stage,
+            ).order_by(table.c.item_ordinal)).all()
+        result = []
+        for row in rows:
+            value = dict(row._mapping)
+            value["diagnostics"] = json.loads(value["diagnostics"])
+            result.append(value)
+        return tuple(result)
+
+    def write_campaign_stage_checkpoint(
+        self, *, run_id: str, case_ordinal: int, stage: str,
+        checkpoints: tuple[dict[str, Any], ...],
+    ) -> None:
+        """Insert an ordered stage checkpoint batch in one transaction."""
+        self._ensure_open()
+        from sqlalchemy import select
+        for row in checkpoints:
+            if row.get("run_id") != run_id or row.get("case_ordinal") != case_ordinal or row.get("stage") != stage:
+                raise ValueError("Stage checkpoint batch contains an inconsistent scope.")
+        table = self._tables["campaign_checkpoints"]
+        try:
+            with self._engine.begin() as connection:
+                exists = connection.execute(select(table.c.run_id).where(
+                    table.c.run_id == run_id, table.c.case_ordinal == case_ordinal,
+                    table.c.stage == stage,
+                )).first()
+                if exists:
+                    raise ProjectPersistenceError("Campaign stage checkpoint is already immutable.")
+                for row in checkpoints:
+                    connection.execute(table.insert().values(
+                        run_id=run_id, case_ordinal=case_ordinal, stage=stage,
+                        item_ordinal=row["item_ordinal"], status=row["status"],
+                        input_declaration_id=row.get("input_declaration_id"),
+                        input_content_id=row.get("input_content_id"),
+                        output_content_id=row.get("output_content_id"),
+                        diagnostics=canonical_json(_finite_json(row.get("diagnostics", {}))),
+                    ))
+        except ProjectPersistenceError:
+            raise
+        except Exception as exc:
+            raise ProjectPersistenceError(f"Could not insert campaign stage checkpoint: {exc}") from exc
+
+    def finish_campaign_run(self, *, run_id: str, status: str, ended_at: str) -> None:
+        self._ensure_open()
+        from sqlalchemy import update
+        table = self._tables["campaign_runs"]
+        with self._engine.begin() as connection:
+            result = connection.execute(update(table).where(table.c.run_id == run_id).values(
+                status=status, ended_at=ended_at,
+            ))
+            if result.rowcount != 1:
+                raise KeyError(run_id)
+
     def write_campaign_checkpoint(
         self,
         *,

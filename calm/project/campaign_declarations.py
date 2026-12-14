@@ -41,9 +41,9 @@ class CampaignBuildSelection:
                 raise ValueError(f"Unsupported candidate ranking metric {self.by!r}.")
         elif self.n is not None or self.by != "score" or not self.occurrence_ids:
             raise ValueError("Explicit build selection requires occurrence IDs, n=None, and default by='score'.")
-        elif len(set(self.occurrence_ids)) != len(self.occurrence_ids) or any(
+        if self.mode == "explicit" and (len(set(self.occurrence_ids)) != len(self.occurrence_ids) or any(
             not isinstance(item, str) or not item for item in self.occurrence_ids
-        ):
+        )):
             raise ValueError("Explicit occurrence IDs must be nonempty and unique.")
 
     def to_dict(self) -> dict[str, Any]:
@@ -291,6 +291,7 @@ class Campaign:
     initial_searches: tuple[Any | None, ...] = ()
     initial_interfaces: tuple[tuple[Any, ...], ...] = ()
     initial_relaxations: tuple[tuple[Any, ...], ...] = ()
+    _project: Any = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "cases", tuple(self.cases))
@@ -303,6 +304,69 @@ class Campaign:
         if len(self.cases) != len(self.effective_settings):
             raise ValueError("Campaign effective settings must align with ordered cases.")
 
+    def run(self, *, resume: bool = False):
+        """Execute this declared search/build campaign synchronously."""
+        project = getattr(self, "_project", None)
+        if project is None:
+            raise RuntimeError("Campaign.run requires the open Project from which this campaign was loaded or created.")
+        return project._run_campaign(self, resume=resume)
+
+    def reports(self):
+        """Return detached reports for persisted attempts of this declaration."""
+        project = getattr(self, "_project", None)
+        if project is None:
+            raise RuntimeError("Campaign.reports requires an open Project.")
+        return project._campaign_reports(self)
+
+
+@dataclass(frozen=True)
+class CampaignStageOutcome:
+    stage: str
+    status: str
+    inputs: tuple[Any, ...] = ()
+    results: tuple[Any, ...] = ()
+    failure: Mapping[str, Any] | None = None
+    reused: bool = False
+
+
+@dataclass(frozen=True)
+class CampaignCaseResult:
+    case: CampaignCase
+    status: str
+    stages: tuple[CampaignStageOutcome, ...]
+    resolved_settings: CampaignSettings
+    reused: bool = False
+
+
+@dataclass(frozen=True)
+class CampaignReport:
+    campaign_name: str
+    run_id: str
+    attempt: int
+    status: str
+    cases: tuple[CampaignCaseResult, ...]
+    reused: bool = False
+    _project: Any = field(default=None, repr=False, compare=False)
+
+    @property
+    def failures(self) -> tuple[CampaignCaseResult, ...]:
+        return tuple(item for item in self.cases if item.status in {"failed", "skipped"})
+
+    def to_rows(self) -> tuple[dict[str, Any], ...]:
+        rows = []
+        for case in self.cases:
+            row: dict[str, Any] = {"case_name": case.case.name, "status": case.status,
+                                   "reused": case.reused}
+            row["failure_type"] = None if not case.stages or case.stages[-1].failure is None else case.stages[-1].failure.get("type")
+            row["failure_message"] = None if not case.stages or case.stages[-1].failure is None else case.stages[-1].failure.get("message")
+            for stage in ("search", "build", "refine", "relax", "energy", "thermodynamic", "dataset"):
+                row[f"{stage}_n_completed"] = None
+            for result in case.stages:
+                row[f"{result.stage}_n_completed"] = len(result.results) if result.status == "completed" else 0
+            rows.append(row)
+        return tuple(rows)
+
 
 __all__ = ["Campaign", "CampaignBuildSelection", "CampaignCase", "CampaignSettings",
+           "CampaignCaseResult", "CampaignReport", "CampaignStageOutcome",
            "declaration_payload", "effective_settings_for_case"]

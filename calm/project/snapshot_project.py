@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import json
+import uuid
+import fcntl
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +62,7 @@ class SnapshotProject:
         try:
             record = self._store.read_snapshot(name)
             if record["kind"] == "campaign_declaration":
-                return self._decode_campaign(record)
+                return self._attach_campaign(self._decode_campaign(record))
             return codecs.decode_stored_record(record)
         except KeyError:
             raise
@@ -83,7 +88,9 @@ class SnapshotProject:
         """Create and persist an immutable declaration without executing stages."""
         from calm.project.campaign_api import create_campaign_declaration
 
-        return create_campaign_declaration(self, name=name, cases=cases, settings=settings)
+        campaign = create_campaign_declaration(self, name=name, cases=cases, settings=settings)
+        object.__setattr__(campaign, "_project", self)
+        return campaign
 
     def _create_campaign_snapshot_declaration(self, *, name: str, cases: Any, settings: Any):
         self._ensure_open()
@@ -201,8 +208,9 @@ class SnapshotProject:
         content_id = _normalize(declaration)[2]
         nodes[content_id] = declaration
         self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=content_id, name=name)
-        return Campaign(name, tuple(resolved), settings, effective, content_id,
-                        tuple(searches), tuple(initial_interfaces), tuple(initial_relaxations))
+        campaign = Campaign(name, tuple(resolved), settings, effective, content_id,
+                            tuple(searches), tuple(initial_interfaces), tuple(initial_relaxations))
+        return self._attach_campaign(campaign)
 
     def _decode_campaign(self, record: Mapping[str, Any]):
         from calm.project.campaign_declarations import Campaign
@@ -235,11 +243,322 @@ class SnapshotProject:
             interfaces_by_case.append(states)
             relaxations_by_case.append(relaxations)
             effective.append(_campaign_settings_from_payload(row["effective_settings"]))
-        return Campaign(record["payload"]["name"], tuple(cases), settings, tuple(effective), record["content_id"],
-                        tuple(searches), tuple(interfaces_by_case), tuple(relaxations_by_case))
+        campaign = Campaign(record["payload"]["name"], tuple(cases), settings, tuple(effective), record["content_id"],
+                            tuple(searches), tuple(interfaces_by_case), tuple(relaxations_by_case))
+        return self._attach_campaign(campaign)
 
     def close(self) -> None:
         self._store.close()
+
+    def _run_campaign(self, campaign: Any, *, resume: bool = False):
+        """Execute only search/build declarations with whole-stage checkpoints."""
+        self._ensure_open()
+        if any(stage not in {"search", "build"} for stage in campaign.settings.stages):
+            raise NotImplementedError("M07A2 executes search/build only; campaign contains an unimplemented stage.")
+        with _campaign_lock(self.path / ".campaign.lock"):
+            history = self._store.campaign_runs(campaign.declaration_id)
+            if history and history[-1]["status"] == "running" and not resume:
+                raise ValueError("Previous campaign attempt was interrupted; call run(resume=True) to recover committed checkpoints.")
+            source_run = None
+            source_checkpoints: tuple[dict[str, Any], ...] = ()
+            if resume:
+                if not history or history[-1]["status"] not in {"running", "interrupted", "failed", "partial"}:
+                    raise ValueError("resume=True requires the latest attempt to be failed, partial, or interrupted.")
+                source_run = history[-1]
+                source_checkpoints = self._store.campaign_checkpoints(source_run["run_id"])
+            attempt = (history[-1]["attempt"] + 1) if history else 1
+            run_id = f"campaign-run:{uuid.uuid4().hex}"
+            self._store.write_campaign_run(run_id=run_id, campaign_id=campaign.declaration_id,
+                attempt=attempt, started_at=datetime.now(timezone.utc).isoformat(), status="running")
+            self._active_run_id = run_id
+            try:
+                report, raised = self._execute_campaign_attempt(
+                    campaign, run_id, attempt, source_run, source_checkpoints, resume=resume,
+                )
+                if raised is not None:
+                    raise raised
+                if report.status == "interrupted":
+                    return report
+                return report
+            finally:
+                self._active_run_id = None
+
+    def _execute_campaign_attempt(self, campaign: Any, run_id: str, attempt: int,
+                                  source_run: Mapping[str, Any] | None,
+                                  source_checkpoints: tuple[dict[str, Any], ...], *, resume: bool):
+        from calm.project.campaign_declarations import CampaignCaseResult, CampaignStageOutcome, CampaignReport
+
+        source_by_case_stage = {(row["case_ordinal"], row["stage"]): row for row in source_checkpoints}
+        case_reports: list[Any] = []
+        failures: list[Exception] = []
+        case_failed = False
+        case_succeeded = False
+        reused_any = False
+        run_status = "completed"
+        for case_index, (case, effective) in enumerate(zip(campaign.cases, campaign.effective_settings, strict=True)):
+                outcomes: list[Any] = []
+                search_value = case.initial_search
+                build_inputs: tuple[Any, ...] = ()
+                case_failure = None
+                halted = False
+                for stage in campaign.settings.stages:
+                    previous = source_by_case_stage.get((case_index, stage))
+                    interrupted_prior = resume and previous is not None and previous["status"] in {"interrupted", "failed"}
+                    if interrupted_prior:
+                        previous = None
+                    if previous is not None and previous["status"] == "completed":
+                        previous_rows = self._store.campaign_checkpoints_by_stage(source_run["run_id"], case_index, stage)
+                        source_search = None
+                        input_cid = None
+                        if stage == "build" and previous_rows:
+                            search_id = previous_rows[0]["input_content_id"]
+                            if search_id is None:
+                                raise ProjectPersistenceError("Build resume checkpoint lacks its source search content ID.")
+                            source_search = codecs.decode_stored_record(self._store.read_snapshot(search_id))
+                            search_value = source_search
+                        if stage == "build" and previous_rows:
+                            outputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid))
+                                            for cid in previous_rows[0]["diagnostics"].get("outputs", []))
+                        else:
+                            outputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(row["output_content_id"]))
+                                            for row in previous_rows if row["output_content_id"] is not None)
+                        if stage == "search":
+                            if len(outputs) != 1:
+                                raise ProjectPersistenceError("Successful search checkpoint does not contain exactly one result.")
+                            search_value = outputs[0]
+                        elif stage == "build":
+                            if source_search is None:
+                                raise ProjectPersistenceError("Build checkpoint is missing its source search dependency.")
+                            build_inputs = tuple(self._selection_for_search(
+                                source_search, effective.build_selection, effective.build_settings
+                            ))
+                            input_cid = previous_rows[0]["input_content_id"]
+                        else:
+                            input_cid = None
+                        outcome = CampaignStageOutcome(stage, "completed", results=outputs, reused=True)
+                        outputs_ids = tuple(self._stored_content_id(value) for value in outputs)
+                        self._write_stage_checkpoint(run_id, case_index, stage, campaign.declaration_id,
+                            input_id=input_cid, outputs=outputs_ids, status="completed",
+                            diagnostics={"reused_from_run": source_run["run_id"],
+                                         **({"outputs": list(outputs_ids)} if stage == "build" else {})})
+                        reused_any = True
+                        outcomes.append(outcome)
+                        continue
+                    if halted:
+                        self._write_simple_checkpoint(run_id, case_index, stage, campaign.declaration_id,
+                            "not_run", {"reason": "an earlier stage failed"})
+                        outcomes.append(CampaignStageOutcome(stage, "not_run", failure={"reason": "an earlier stage failed"}))
+                        continue
+                    try:
+                        if stage == "search":
+                            from calm.interface.search import search_interfaces
+                            search_value = search_interfaces(case.surface_a, case.surface_b, settings=effective.search_settings)
+                            output_ids = self._persist_campaign_results((search_value,))
+                            outcome = CampaignStageOutcome(stage, "completed", inputs=(case.surface_a, case.surface_b),
+                                                           results=(search_value,))
+                            self._write_stage_checkpoint(run_id, case_index, stage, campaign.declaration_id,
+                                input_id=None, outputs=output_ids, status="completed", diagnostics={
+                                    "n_admitted": search_value.n_admitted, "n_retained": search_value.n_retained,
+                                    "scientific_id": search_value.scientific_id,
+                                })
+                            outcomes.append(outcome)
+                        else:
+                            search_source = search_value or case.initial_search
+                            if search_source is None:
+                                raise ValueError("build stage has no completed or explicitly supplied search.")
+                            selected = self._selection_for_search(
+                                search_source, effective.build_selection, effective.build_settings
+                            )
+                            if not selected:
+                                raise ValueError("build selection contains no candidates.")
+                            build_inputs = tuple(selected)
+                            built = tuple(candidate.build(settings=effective.build_settings) for candidate in selected)
+                            output_ids = self._persist_campaign_results(built)
+                            outcome = CampaignStageOutcome(stage, "completed", inputs=tuple(selected), results=built)
+                            self._write_stage_checkpoint(run_id, case_index, stage, campaign.declaration_id,
+                                input_id=self._stored_content_id(search_source), outputs=output_ids, status="completed",
+                                diagnostics={"selected_occurrence_ids": [candidate.occurrence_id for candidate in selected],
+                                             "outputs": list(output_ids)})
+                            outcomes.append(outcome)
+                    except (KeyboardInterrupt, SystemExit):
+                        self._write_simple_checkpoint(run_id, case_index, stage, campaign.declaration_id,
+                            "interrupted", {"type": "KeyboardInterrupt", "message": "interrupted during stage"})
+                        self._store.finish_campaign_run(run_id=run_id, status="interrupted",
+                                                        ended_at=datetime.now(timezone.utc).isoformat())
+                        raise
+                    except (TypeError, ValueError, LookupError, RuntimeError) as exc:
+                        failure = {"type": type(exc).__name__, "message": str(exc)}
+                        failures.append(exc)
+                        case_failure = failure
+                        halted = True
+                        outcome = CampaignStageOutcome(stage, "failed", inputs=build_inputs, failure=failure)
+                        outcomes.append(outcome)
+                        self._write_simple_checkpoint(run_id, case_index, stage, campaign.declaration_id,
+                                                      "failed", failure)
+                        if campaign.settings.on_error == "skip":
+                            break
+                        if campaign.settings.on_error == "raise":
+                            break
+                state = "skipped" if case_failure is not None and campaign.settings.on_error == "skip" else "failed" if case_failure else "completed"
+                case_failed |= state == "failed"
+                case_succeeded |= state == "completed"
+                case_reports.append(CampaignCaseResult(case, state, tuple(outcomes), effective,
+                                                       reused=any(outcome.reused for outcome in outcomes)))
+                if case_failure and campaign.settings.on_error == "raise":
+                    for remaining in range(case_index + 1, len(campaign.cases)):
+                        pending = campaign.cases[remaining]
+                        pending_outcomes = []
+                        for pending_stage in campaign.settings.stages:
+                            self._write_simple_checkpoint(run_id, remaining, pending_stage,
+                                campaign.declaration_id, "not_run", {"reason": "previous case failed"})
+                            pending_outcomes.append(CampaignStageOutcome(pending_stage, "not_run",
+                                failure={"reason": "previous case failed"}))
+                        case_reports.append(CampaignCaseResult(pending, "not_run", tuple(pending_outcomes),
+                                                               campaign.effective_settings[remaining]))
+                    break
+        status = (run_status if run_status == "interrupted" else "failed" if case_failed and not case_succeeded else "partial" if case_failed
+                  else "skipped" if case_reports and all(item.status == "skipped" for item in case_reports)
+                  else "completed")
+        self._store.finish_campaign_run(run_id=run_id, status=status,
+                                        ended_at=datetime.now(timezone.utc).isoformat())
+        report = CampaignReport(campaign.name, run_id, attempt, status, tuple(case_reports), reused_any)
+        return report, (failures[0] if failures and campaign.settings.on_error == "raise" else None)
+
+    def _write_simple_checkpoint(self, run_id: str, case_index: int, stage: str,
+                                 declaration_id: str, status: str, diagnostics: Mapping[str, Any]) -> None:
+        if status == "failed" and diagnostics.get("type") == "KeyboardInterrupt":
+            status = "interrupted"
+        self._store.write_campaign_checkpoint(run_id=run_id, case_ordinal=case_index, stage=stage,
+            item_ordinal=0, status=status, diagnostics=diagnostics,
+            input_declaration_id=declaration_id)
+
+    def _select_campaign_candidates(self, search: Any, selection: Any) -> tuple[Any, ...]:
+        if selection.mode == "explicit":
+            indexed = {candidate.occurrence_id: candidate for candidate in search.candidates}
+            if any(identifier not in indexed for identifier in selection.occurrence_ids):
+                raise ValueError("Explicit build selection contains an absent candidate occurrence.")
+            return tuple(indexed[identifier] for identifier in selection.occurrence_ids)
+        collection = search.candidates
+        if selection.mode == "pareto_top":
+            collection = collection.pareto(scope="search")
+        return tuple(collection.top(selection.n, by=selection.by))
+
+    def _persist_campaign_results(self, results: tuple[Any, ...]) -> tuple[str, ...]:
+        ids = []
+        for result in results:
+            nodes, root = self._closure(result)
+            self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=root)
+            ids.append(root)
+        return tuple(ids)
+
+    def _selection_for_search(self, search: Any, selection: Any, build_settings: Any):
+        if selection.mode == "explicit":
+            selected = {candidate.occurrence_id: candidate for candidate in search.candidates}
+            missing = [item for item in selection.occurrence_ids if item not in selected]
+            if missing:
+                raise ValueError(f"Explicit candidate occurrence IDs are absent: {missing!r}.")
+            return tuple(selected[item] for item in selection.occurrence_ids)
+        candidates = search.candidates
+        if selection.mode == "pareto_top":
+            candidates = candidates.pareto(scope="search")
+        return tuple(candidates.top(selection.n, by=selection.by))
+
+    def _stored_content_id(self, value: Any) -> str | None:
+        try:
+            return self._closure(value)[1]
+        except (TypeError, ValueError):
+            return None
+
+    def _write_stage_checkpoint(self, run_id: str, case_index: int, stage: str,
+                                declaration_id: str, *, input_id: str | None,
+                                outputs: tuple[str | None, ...], status: str, diagnostics: Mapping[str, Any]) -> None:
+        rows = tuple({"run_id": run_id, "case_ordinal": case_index, "stage": stage,
+            "item_ordinal": ordinal, "status": status,
+            "input_declaration_id": declaration_id, "input_content_id": input_id,
+            "output_content_id": output_id, "diagnostics": diagnostics}
+            for ordinal, output_id in enumerate(outputs)) or ({
+                "run_id": run_id, "case_ordinal": case_index, "stage": stage, "item_ordinal": 0,
+                "status": status, "input_declaration_id": declaration_id,
+                "input_content_id": input_id, "output_content_id": None, "diagnostics": diagnostics,
+            },)
+        self._store.write_campaign_stage_checkpoint(run_id=run_id, case_ordinal=case_index,
+            stage=stage, checkpoints=rows)
+
+    def _restore_campaign_stage(self, checkpoint: Mapping[str, Any], campaign: Any, case: Any,
+                                source_run_id: str):
+        from calm.project.campaign_declarations import CampaignStageOutcome
+        if checkpoint["input_declaration_id"] != campaign.declaration_id:
+            raise ValueError("Resume checkpoint declaration identity does not match current campaign.")
+        rows = self._store.campaign_checkpoints_by_stage(
+            source_run_id, checkpoint["case_ordinal"], checkpoint["stage"]
+        )
+        search = None
+        if checkpoint["stage"] == "build" and rows:
+            search_id = rows[0]["input_content_id"]
+            if search_id is None:
+                raise ProjectPersistenceError("Build checkpoint is missing retained source search.")
+            search = codecs.decode_stored_record(self._store.read_snapshot(search_id))
+            if type(search).__name__ != "InterfaceSearchResult":
+                raise ProjectPersistenceError("Build checkpoint source is not an InterfaceSearchResult.")
+        if checkpoint["stage"] == "build" and rows:
+            output_ids = rows[0]["diagnostics"].get("outputs", [])
+            materialized = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in output_ids)
+        else:
+            materialized = tuple(
+                codecs.decode_stored_record(self._store.read_snapshot(row["output_content_id"]))
+                for row in rows if row["output_content_id"] is not None
+            )
+        inputs = ()
+        if checkpoint["stage"] == "search":
+            inputs = (case.surface_a, case.surface_b)
+        elif checkpoint["stage"] == "build":
+            source_search = search if checkpoint["stage"] == "build" and rows else next(
+                (item for item in materialized if type(item).__name__ == "InterfaceSearchResult"), None)
+            if source_search is None:
+                source_search = case.initial_search
+            if source_search is not None:
+                effective = campaign.effective_settings[checkpoint["case_ordinal"]]
+                inputs = tuple(self._selection_for_search(source_search,
+                    effective.build_selection, effective.build_settings))
+        return CampaignStageOutcome(
+            checkpoint["stage"], "completed", inputs=inputs, results=materialized, reused=True
+        )
+
+    def _campaign_reports(self, campaign: Any):
+        reports = []
+        for run in self._store.campaign_runs(campaign.declaration_id):
+            report = self._report_from_run(campaign, run)
+            object.__setattr__(report, "_project", self)
+            reports.append(report)
+        return tuple(reports)
+
+    def _attach_campaign(self, campaign: Any):
+        object.__setattr__(campaign, "_project", self)
+        return campaign
+
+    def _report_from_run(self, campaign: Any, run: Mapping[str, Any]):
+        from calm.project.campaign_declarations import CampaignCaseResult, CampaignReport, CampaignStageOutcome
+        rows = self._store.campaign_checkpoints(run["run_id"])
+        grouped = {}
+        for row in rows:
+            grouped.setdefault(row["case_ordinal"], []).append(row)
+        cases = []
+        for index, case in enumerate(campaign.cases):
+            outcomes = []
+            for row in grouped.get(index, ()):
+                results = ()
+                output_id = row["output_content_id"]
+                if output_id:
+                    if row["stage"] == "build":
+                        output_ids = json.loads(row["diagnostics"]).get("output_ids", [output_id])
+                        results = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in output_ids[1:])
+                    else:
+                        results = (codecs.decode_stored_record(self._store.read_snapshot(output_id)),)
+                failure = row["diagnostics"] if row["status"] in {"failed", "skipped"} else None
+                outcomes.append(CampaignStageOutcome(row["stage"], row["status"], results=results, failure=failure))
+            status = "failed" if any(item.status == "failed" for item in outcomes) else "skipped" if any(item.status == "skipped" for item in outcomes) else "completed"
+            cases.append(CampaignCaseResult(case, status, tuple(outcomes), campaign.effective_settings[index]))
+        return CampaignReport(campaign.name, run["run_id"], run["attempt"], run["status"], tuple(cases))
 
     def __enter__(self) -> "SnapshotProject":
         self._ensure_open()
@@ -376,10 +695,15 @@ def open_snapshot_project(path: str | Path) -> SnapshotProject:
     if directory.exists() and not directory.is_dir():
         raise ProjectPersistenceError("Snapshot project path must be a directory.")
     directory.mkdir(parents=True, exist_ok=True)
-    if any(child.name != "calm.sqlite" for child in directory.iterdir()):
+    existing = {child.name for child in directory.iterdir()}
+    allowed = {"calm.sqlite", ".campaign.lock"}
+    if existing - allowed:
         raise ProjectPersistenceError("Snapshot project directory must be empty or contain only calm.sqlite.")
+    database = directory / "calm.sqlite"
+    if ".campaign.lock" in existing and not database.exists():
+        raise ProjectPersistenceError("Campaign lock exists but snapshot database is missing; refusing to initialize this directory.")
     try:
-        return SnapshotProject(open_snapshot_store(directory / "calm.sqlite"), directory)
+        return SnapshotProject(open_snapshot_store(database), directory)
     except Exception as exc:
         if isinstance(exc, ProjectPersistenceError):
             raise
@@ -417,6 +741,21 @@ def _campaign_settings_from_payload(payload: Mapping[str, Any]):
         data["potential"] = Potential(family=potential["family"], model=potential.get("model"),
                                        device=potential.get("device") or "cpu", options=potential.get("options"))
     return CampaignSettings(**data)
+
+
+@contextmanager
+def _campaign_lock(path: Path):
+    """Acquire the persistent local-project exclusive campaign advisory lock."""
+    path.touch(exist_ok=True)
+    with path.open("r+") as stream:
+        try:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ProjectPersistenceError(f"Another campaign attempt holds the project lock: {exc}") from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
 def _campaign_declaration_record(project: SnapshotProject, campaign: Any) -> tuple[dict[str, StoredSnapshot], str]:
