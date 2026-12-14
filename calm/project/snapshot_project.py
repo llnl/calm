@@ -250,12 +250,12 @@ class SnapshotProject:
         self._store.close()
 
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
-        """Execute the implemented search, build, and relaxation stages."""
+        """Execute the implemented search, build, refinement, and relaxation stages."""
         self._ensure_open()
-        if any(stage not in {"search", "build", "relax"} for stage in campaign.settings.stages):
-            raise NotImplementedError("Campaign contains a stage not implemented in the managed relaxation milestone.")
-        if resume and "relax" in campaign.settings.stages:
-            raise ValueError("resume=True is temporarily unsupported for campaigns containing relaxation until calculator-aware compatibility is implemented.")
+        if any(stage not in {"search", "build", "refine", "relax"} for stage in campaign.settings.stages):
+            raise NotImplementedError("Campaign contains a stage not implemented in the managed refinement milestone.")
+        if resume and any(stage in campaign.settings.stages for stage in ("refine", "relax")):
+            raise ValueError("resume=True is temporarily unsupported for campaigns containing refinement or relaxation until calculator-aware compatibility is implemented.")
         with _campaign_lock(self.path / ".campaign.lock"):
             history = self._store.campaign_runs(campaign.declaration_id)
             if history and history[-1]["status"] == "running" and not resume:
@@ -351,6 +351,17 @@ class SnapshotProject:
                         outcomes.append(CampaignStageOutcome(stage, "not_run", failure={"reason": "an earlier stage failed"}))
                         continue
                     try:
+                        if stage == "refine":
+                            self._execute_refinement_stage(
+                                campaign, case, effective, case_index, run_id,
+                                outcomes, build_inputs, failures,
+                            )
+                            if outcomes[-1].status != "completed":
+                                case_failure = outcomes[-1].failure or {"reason": "refinement did not complete"}
+                                halted = True
+                            else:
+                                build_inputs = tuple(outcomes[-1].inputs)
+                            continue
                         if stage == "relax":
                             self._execute_relaxation_stage(
                                 campaign, case, effective, case_index, run_id,
@@ -447,9 +458,13 @@ class SnapshotProject:
         from calm.interface.refinement.relaxation import relax_interface
         from calm.project.campaign_declarations import CampaignStageOutcome
 
-        targets = tuple(case.initial_interfaces) or tuple(
-            interface for earlier in outcomes if earlier.stage == "build" for interface in earlier.results
-        ) or build_inputs
+        targets = next((tuple(outcome.inputs) for outcome in reversed(outcomes)
+                        if outcome.stage == "refine" and outcome.status == "completed"), ())
+        if not targets:
+            targets = next((tuple(outcome.results) for outcome in reversed(outcomes)
+                            if outcome.stage == "build" and outcome.status == "completed"), ())
+        if not targets:
+            targets = tuple(case.initial_interfaces) or build_inputs
         if not targets:
             raise ValueError("relax stage requires explicitly supplied or built Interfaces")
         relaxation_potential = case.potential if case.potential is not None else effective.potential
@@ -486,6 +501,108 @@ class SnapshotProject:
             inputs=targets, results=relaxation_results, failure=failure,
         ))
         if not converged:
+            failures.append(RuntimeError(failure["message"]))
+
+    def _execute_refinement_stage(self, campaign: Any, case: Any, effective: Any,
+                                  case_index: int, run_id: str, outcomes: list[Any],
+                                  build_inputs: tuple[Any, ...],
+                                  failures: list[Exception]) -> None:
+        """Run the declared strain scan, then registry search, retaining each result."""
+        from calm.interface.refinement.registry_search import search_registry
+        from calm.interface.refinement.scan import scan_strain_partition
+        from calm.project.campaign_declarations import CampaignStageOutcome
+
+        targets = tuple(case.initial_interfaces) or build_inputs
+        if not targets:
+            raise ValueError("refine stage requires explicitly supplied or built Interfaces")
+        potential = case.potential if case.potential is not None else effective.potential
+        if potential is None:
+            raise ValueError(f"Case {case.name} refinement requires a Potential specification.")
+
+        results = []
+        terminal_interfaces = []
+        failures_by_item = []
+        for source in targets:
+            current = source
+            if effective.strain_settings is not None:
+                try:
+                    scan = scan_strain_partition(
+                        current, potential=potential, settings=effective.strain_settings,
+                        convention=effective.strain_convention,
+                    )
+                except (TypeError, ValueError, LookupError, RuntimeError) as exc:
+                    failures_by_item.append({
+                        "type": type(exc).__name__, "message": str(exc),
+                        "operation": "scan_strain_partition",
+                        "input_interface_id": source.scientific_id,
+                    })
+                    break
+                results.append(scan)
+                if scan.status != "completed" or scan.best_interface is None:
+                    failures_by_item.append({
+                        "type": "IncompleteStrainPartitionScan",
+                        "message": f"Strain scan status={scan.status!r} has no completed best state.",
+                        "input_interface_id": source.scientific_id,
+                    })
+                    break
+                current = scan.best_interface
+            if effective.registry_settings is not None:
+                try:
+                    registry = search_registry(
+                        current, potential=potential, settings=effective.registry_settings,
+                    )
+                except (TypeError, ValueError, LookupError, RuntimeError) as exc:
+                    failures_by_item.append({
+                        "type": type(exc).__name__, "message": str(exc),
+                        "operation": "search_registry",
+                        "input_interface_id": current.scientific_id,
+                    })
+                    break
+                results.append(registry)
+                if registry.status != "completed" or registry.best_interface is None:
+                    failures_by_item.append({
+                        "type": "IncompleteRegistrySearch",
+                        "message": f"Registry search status={registry.status!r} has no completed best state.",
+                        "input_interface_id": source.scientific_id,
+                    })
+                    break
+                current = registry.best_interface
+            terminal_interfaces.append(current)
+            if failures_by_item:
+                break
+
+        completed = not failures_by_item and len(terminal_interfaces) == len(targets)
+        output_ids = self._persist_campaign_results(tuple(results))
+        failure = None if completed else {
+            "type": "IncompleteRefinement",
+            "message": "One or more refinement operations did not produce a completed best state.",
+            "items": failures_by_item,
+        }
+        self._write_stage_checkpoint(
+            run_id, case_index, "refine", campaign.declaration_id,
+            input_id=self._stored_content_id(targets[0]), outputs=output_ids,
+            status="completed" if completed else "failed",
+            diagnostics={
+                "potential_spec": potential.to_spec(),
+                "strain_settings": (None if effective.strain_settings is None
+                                    else effective.strain_settings.to_dict()),
+                "registry_settings": (None if effective.registry_settings is None
+                                      else effective.registry_settings.to_dict()),
+                "strain_convention": (None if effective.strain_convention is None
+                                      else effective.strain_convention.to_dict()),
+                "input_interface_ids": [item.scientific_id for item in targets],
+                "result_types": [type(item).__name__ for item in results],
+                "operation_statuses": [item.status for item in results],
+                "best_interface_ids": [item.scientific_id for item in terminal_interfaces],
+                "result_content_ids": list(output_ids),
+                "failure": failure,
+            },
+        )
+        outcomes.append(CampaignStageOutcome(
+            stage="refine", status="completed" if completed else "failed",
+            inputs=tuple(terminal_interfaces), results=tuple(results), failure=failure,
+        ))
+        if not completed:
             failures.append(RuntimeError(failure["message"]))
 
     def _write_simple_checkpoint(self, run_id: str, case_index: int, stage: str,

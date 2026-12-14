@@ -259,6 +259,165 @@ def test_managed_relaxation_after_search_build_and_nonconvergence_evidence(tmp_p
         assert restored.terminal_interface.scientific_id == evidence.terminal_interface.scientific_id
 
 
+def test_managed_refinement_parity_sequential_relaxation_and_persistence(tmp_path):
+    from calm.bulk.material import Material
+    from calm.bulk.optimization import optimize_bulk
+    from calm.interface.refinement.registry_search import search_registry
+    from calm.interface.refinement.scan import scan_strain_partition
+    from calm.interface.search import search_interfaces
+    from calm.public.inputs.settings import (
+        BuildSettings, EnergyConvention, RegistrySettings, RelaxSettings,
+        StrainPartitionSettings,
+    )
+    from calm.slab.surface import generate_surfaces
+    from calm.structure.tutorials import tutorial_structure
+
+    # Construct optimized Cu/Ni sources with the exact ASE EMT spec used by
+    # managed operations (ASE EMT's default asap_cutoff option is explicit).
+    potential = Potential("ase", "EMT", device=None, options={"asap_cutoff": False})
+    materials = tuple(
+        optimize_bulk(Material.from_ase(tutorial_structure(element)),
+                      calculator=potential.calculator(), relax_cell=False, steps=100).material
+        for element in ("cu", "ni")
+    )
+    surfaces = tuple(generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+                     for material in materials)
+    interface_search = search_interfaces(*surfaces, max_principal_strain=.05, max_atoms=100,
+        max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only")
+    initial = interface_search.best.build(settings=BuildSettings(
+        alpha=.4, gap=2.6, periodic_gap=5.0, translation=(.2, .3)))
+    convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
+    raw_settings = StrainPartitionSettings("potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0))
+    gamma_settings = StrainPartitionSettings("gamma_eV_per_A2", alphas=(0.0, .5, 1.0))
+    registry_settings = RegistrySettings(steps=5, translation_step=.04, seed=41)
+
+    expected_raw = scan_strain_partition(initial, potential=potential, settings=raw_settings)
+    expected_gamma = scan_strain_partition(initial, potential=potential, settings=gamma_settings,
+                                           convention=convention)
+    expected_registry = search_registry(initial, potential=potential, settings=registry_settings)
+    assert expected_raw.status == expected_gamma.status == expected_registry.status == "completed"
+    assert all(point.references is not None for point in expected_gamma.points)
+    expected_scan_then_registry = search_registry(expected_raw.best_interface,
+        potential=potential, settings=registry_settings)
+
+    with calm.open_project(tmp_path / "refinement.calm") as project:
+        def run_refinement(name, **controls):
+            case = CampaignCase(name=name, surface_a=surfaces[0], surface_b=surfaces[1],
+                                initial_interfaces=(initial,))
+            settings = CampaignSettings(stages=("refine",), potential=potential, **controls)
+            return project.create_campaign(name=name, cases=(case,), settings=settings)
+
+        raw_campaign = run_refinement("raw-refine", strain_settings=raw_settings)
+        raw_report = raw_campaign.run()
+        raw_managed = raw_report.cases[0].stages[0].results[0]
+        assert type(raw_managed).__name__ == "StrainPartitionScan"
+        assert [point.interface.scientific_id for point in raw_managed.points] == [
+            point.interface.scientific_id for point in expected_raw.points]
+        assert [point.objective_value for point in raw_managed.points] == pytest.approx(
+            [point.objective_value for point in expected_raw.points], abs=1e-12)
+        assert raw_managed.best_interface.scientific_id == expected_raw.best_interface.scientific_id
+
+        gamma_campaign = run_refinement("gamma-refine", strain_settings=gamma_settings,
+                                        strain_convention=convention)
+        gamma_report = gamma_campaign.run()
+        gamma_managed = gamma_report.cases[0].stages[0].results[0]
+        assert gamma_managed.status == "completed"
+        assert [point.objective_value for point in gamma_managed.points] == pytest.approx(
+            [point.objective_value for point in expected_gamma.points], abs=1e-12)
+        assert [point.references.target_interface_id for point in gamma_managed.points] == [
+            point.references.target_interface_id for point in expected_gamma.points]
+
+        registry_campaign = run_refinement("registry-refine", registry_settings=registry_settings)
+        registry_report = registry_campaign.run()
+        registry_managed = registry_report.cases[0].stages[0].results[0]
+        assert registry_managed.operation_id == expected_registry.operation_id
+        assert registry_managed.best_interface.scientific_id == expected_registry.best_interface.scientific_id
+        assert registry_managed.best_point.objective_value == pytest.approx(
+            expected_registry.best_point.objective_value, abs=1e-12)
+        assert [record.to_dict() for record in registry_managed.proposal_trace] == [
+            record.to_dict() for record in expected_registry.proposal_trace]
+
+        sequential = run_refinement("sequential-refine", strain_settings=raw_settings,
+                                    registry_settings=registry_settings)
+        seq_report = sequential.run()
+        scan_managed, registry_seq_managed = seq_report.cases[0].stages[0].results
+        assert scan_managed.best_interface.scientific_id == expected_raw.best_interface.scientific_id
+        assert registry_seq_managed.source_interface.scientific_id == expected_raw.best_interface.scientific_id
+        assert registry_seq_managed.best_interface.scientific_id == expected_scan_then_registry.best_interface.scientific_id
+        assert [record.to_dict() for record in registry_seq_managed.proposal_trace] == [
+            record.to_dict() for record in expected_scan_then_registry.proposal_trace]
+
+        persisted_results = sequential.reports()[0].cases[0].stages[0].results
+        assert [type(item).__name__ for item in persisted_results] == [
+            "StrainPartitionScan", "RegistrySearchResult"]
+        assert persisted_results[0].best_interface.scientific_id == scan_managed.best_interface.scientific_id
+        assert [record.to_dict() for record in persisted_results[1].proposal_trace] == [
+            record.to_dict() for record in registry_seq_managed.proposal_trace]
+
+        relax_case = CampaignCase(name="refine-relax", surface_a=surfaces[0], surface_b=surfaces[1],
+                                  initial_interfaces=(initial,))
+        refine_relax = project.create_campaign(name="refine-relax", cases=(relax_case,), settings=
+            CampaignSettings(stages=("refine", "relax"), potential=potential,
+                strain_settings=raw_settings, relax_settings=RelaxSettings(fmax=.05, steps=10)))
+        chained = refine_relax.run()
+        assert chained.cases[0].stages[0].status == "completed"
+        assert chained.cases[0].stages[1].inputs[0].scientific_id == expected_raw.best_interface.scientific_id
+
+
+def test_managed_partial_refinement_retains_evidence_and_halts_dependents(tmp_path, monkeypatch):
+    from calm.bulk.material import Material
+    from calm.bulk.optimization import optimize_bulk
+    from calm.interface.refinement import scan as scan_module
+    from calm.interface.refinement.scan import scan_strain_partition
+    from calm.interface.search import search_interfaces
+    from calm.public.inputs.settings import RegistrySettings, RelaxSettings, StrainPartitionSettings
+    from calm.slab.surface import generate_surfaces
+    from calm.structure.tutorials import tutorial_structure
+
+    potential = Potential("ase", "EMT", device=None, options={"asap_cutoff": False})
+    materials = tuple(optimize_bulk(Material.from_ase(tutorial_structure(element)),
+        calculator=potential.calculator(), relax_cell=False, steps=100).material for element in ("cu", "ni"))
+    surfaces = tuple(generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+                     for material in materials)
+    search = search_interfaces(*surfaces, max_principal_strain=.05, max_atoms=100,
+        max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only")
+    interface = search.best.build()
+    complete = scan_strain_partition(interface, potential=potential,
+        settings=StrainPartitionSettings("potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0)))
+    # Preserve valid samples while adding failure evidence in the middle alpha.
+    from dataclasses import replace as dataclass_replace
+    from calm.interface.refinement.scan import StrainPartitionSample
+    points = (complete.points[0], StrainPartitionSample(
+        alpha=.5, interface=complete.points[1].interface, status="failed",
+        total_energy_eV=None, area_A2=complete.points[1].area_A2,
+        objective_value=None, objective_units=None,
+        _scientific_state=complete.points[1].scientific_state,
+        failure="injected midpoint failure"), complete.points[2])
+    partial = dataclass_replace(complete, points=points, best_point=complete.points[0], status="partial")
+    monkeypatch.setattr(scan_module, "scan_strain_partition", lambda *_args, **_kwargs: partial)
+    case = CampaignCase(name="partial-refine", surface_a=surfaces[0], surface_b=surfaces[1],
+                        initial_interfaces=(interface,))
+    settings = CampaignSettings(stages=("refine", "relax"), potential=potential,
+        strain_settings=complete.settings, registry_settings=RegistrySettings(steps=2, seed=5),
+        relax_settings=RelaxSettings(steps=2))
+    with calm.open_project(tmp_path / "partial-refine.calm") as project:
+        campaign = project.create_campaign(name="partial-refine", cases=(case,), settings=settings)
+        report = campaign.run()
+        refinement, relaxation = report.cases[0].stages
+        assert refinement.status == "failed"
+        assert len(refinement.results) == 1
+        assert refinement.results[0].status == "partial"
+        assert refinement.results[0].best_interface is not None
+        assert relaxation.status == "not_run"
+        restored = campaign.reports()[0].cases[0].stages[0].results[0]
+        assert restored.status == "partial"
+        assert restored.best_interface.scientific_id == complete.best_interface.scientific_id
+        attempts_before = len(project._store.campaign_runs(campaign.declaration_id))
+        with pytest.raises(ValueError, match="refinement or relaxation"):
+            campaign.run(resume=True)
+        assert len(project._store.campaign_runs(campaign.declaration_id)) == attempts_before
+
+
 def test_campaign_failure_policies_empty_selection_and_unsupported_stage(surfaces):
     a, b = surfaces
     selection = CampaignBuildSelection("top", n=1)
