@@ -121,6 +121,8 @@ class CampaignCase:
             raise ValueError("Case gamma strain settings require strain_convention.")
         if self.energy_convention is None and self.reference_settings is not None:
             raise ValueError("reference_settings requires energy_convention.")
+        if self.initial_interfaces and self.initial_search is not None and self.build_selection is not None:
+            raise ValueError("A case cannot combine explicit initial_interfaces with initial_search build inputs.")
         if self.build_selection is not None and self.build_settings is None:
             # Selection may be declared at case level while construction uses
             # campaign-wide BuildSettings; None is an inherit marker.
@@ -327,6 +329,7 @@ class CampaignStageOutcome:
     results: tuple[Any, ...] = ()
     failure: Mapping[str, Any] | None = None
     reused: bool = False
+    source_run_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -336,6 +339,7 @@ class CampaignCaseResult:
     stages: tuple[CampaignStageOutcome, ...]
     resolved_settings: CampaignSettings
     reused: bool = False
+    source_run_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -346,6 +350,7 @@ class CampaignReport:
     status: str
     cases: tuple[CampaignCaseResult, ...]
     reused: bool = False
+    source_run_ids: tuple[str, ...] = ()
     _project: Any = field(default=None, repr=False, compare=False)
 
     @property

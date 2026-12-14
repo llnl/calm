@@ -149,6 +149,12 @@ def test_campaign_search_build_execution_and_build_only_from_initial_search(tmp_
             assert report.status == "completed"
             assert len(report.cases[0].stages[-1].results) == 1
 
+        ambiguous = CampaignCase(name="ambiguous", surface_a=a, surface_b=b,
+                                 initial_search=search,
+                                 initial_interfaces=(report.cases[0].stages[-1].results[0],))
+        with pytest.raises(ValueError, match="cannot combine initial_interfaces and build stage"):
+            project.create_campaign(name="ambiguous", cases=(ambiguous,), settings=settings)
+
         search_case = CampaignCase(name="search", surface_a=a, surface_b=b)
         search_campaign = project.create_campaign(name="search-only", cases=(search_case,),
             settings=CampaignSettings(stages=("search",), search_settings=SearchSettings(
@@ -209,7 +215,7 @@ def test_managed_relaxation_explicit_input_parity_persistence_and_resume_guard(t
         assert restored.terminal_interface.scientific_id == managed.terminal_interface.scientific_id
         assert restored.calculator_evidence["calculator_uid"] == managed.calculator_evidence["calculator_uid"]
         attempt_count = len(project._store.campaign_runs(campaign.declaration_id))
-        with pytest.raises(ValueError, match="resume=True is temporarily unsupported"):
+        with pytest.raises(ValueError, match="latest attempt"):
             campaign.run(resume=True)
         assert len(project._store.campaign_runs(campaign.declaration_id)) == attempt_count
 
@@ -413,9 +419,524 @@ def test_managed_partial_refinement_retains_evidence_and_halts_dependents(tmp_pa
         assert restored.status == "partial"
         assert restored.best_interface.scientific_id == complete.best_interface.scientific_id
         attempts_before = len(project._store.campaign_runs(campaign.declaration_id))
-        with pytest.raises(ValueError, match="refinement or relaxation"):
-            campaign.run(resume=True)
-        assert len(project._store.campaign_runs(campaign.declaration_id)) == attempts_before
+        resumed = campaign.run(resume=True)
+        assert resumed.attempt == attempts_before + 1
+        assert resumed.cases[0].stages[0].status == "failed"
+
+
+def test_resume_reexecutes_refinement_after_downstream_relaxation_failure(tmp_path, monkeypatch):
+    from calm.interface.refinement import relaxation as relaxation_module
+    from calm.interface.refinement import registry_search as registry_module
+    from calm.interface.refinement import scan as scan_module
+    from calm.public.inputs.settings import RegistrySettings, RelaxSettings, StrainPartitionSettings
+    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
+
+    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    interface = candidate.build()
+    stage_settings = StrainPartitionSettings(
+        "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0))
+    case = CampaignCase(name="retry-refinement", surface_a=interface.surface_a,
+                        surface_b=interface.surface_b, initial_interfaces=(interface,))
+    registry_settings = RegistrySettings(steps=4, translation_step=.04, seed=19)
+    settings = CampaignSettings(stages=("refine", "relax"), potential=potential,
+        strain_settings=stage_settings, registry_settings=registry_settings,
+        relax_settings=RelaxSettings(fmax=.05, steps=10),
+        on_error="record")
+    calls = {"scan": 0, "registry": 0, "relax": 0}
+    original_scan = scan_module.scan_strain_partition
+    original_registry = registry_module.search_registry
+    original_relax = relaxation_module.relax_interface
+
+    def counted_scan(*args, **kwargs):
+        calls["scan"] += 1
+        return original_scan(*args, **kwargs)
+
+    def fail_relax_once(*args, **kwargs):
+        calls["relax"] += 1
+        if calls["relax"] == 1:
+            raise RuntimeError("injected downstream failure")
+        return original_relax(*args, **kwargs)
+
+    def counted_registry(*args, **kwargs):
+        calls["registry"] += 1
+        return original_registry(*args, **kwargs)
+
+    monkeypatch.setattr(scan_module, "scan_strain_partition", counted_scan)
+    monkeypatch.setattr(registry_module, "search_registry", counted_registry)
+    monkeypatch.setattr(relaxation_module, "relax_interface", fail_relax_once)
+    with calm.open_project(tmp_path / "resume-refine.calm") as project:
+        campaign = project.create_campaign(name="resume-refine", cases=(case,), settings=settings)
+        first = campaign.run()
+        assert first.status == "failed"
+        assert first.cases[0].stages[0].status == "completed"
+        assert first.cases[0].stages[1].status == "failed"
+        assert calls == {"scan": 1, "registry": 1, "relax": 1}
+        row = project._store.campaign_checkpoints_by_stage(first.run_id, 0, "refine")[0]
+        prior = {key: row[key] for key in row}
+        inputs = (interface,)
+        # Check the validator against the complete ordered stage results.
+        decoded_outputs = tuple(
+            __import__("calm.project.storage.codecs", fromlist=["decode_stored_record"]).decode_stored_record(
+                project._store.read_snapshot(item["output_content_id"]))
+            for item in project._store.campaign_checkpoints_by_stage(first.run_id, 0, "refine")
+        )
+        reason = project._calculator_checkpoint_ineligibility("refine", prior, decoded_outputs,
+            campaign.effective_settings[0], campaign.cases[0], inputs)
+        assert "resource compatibility evidence" in reason
+
+        resumed = campaign.run(resume=True)
+        assert resumed.status in {"completed", "failed"}
+        assert resumed.reused is False
+        assert resumed.cases[0].stages[0].reused is False
+        assert calls["scan"] == 2
+        assert calls["registry"] == 2
+        assert calls["relax"] == 2
+        assert resumed.cases[0].stages[0].results[0].best_interface.scientific_id == \
+            first.cases[0].stages[0].results[0].best_interface.scientific_id
+        assert resumed.cases[0].stages[0].results[1].requested_seed == 19
+        checkpoint = project._store.campaign_checkpoints_by_stage(resumed.run_id, 0, "refine")[0]
+        assert "reused_from_run" not in checkpoint["diagnostics"]
+        assert "resource compatibility evidence" in checkpoint["diagnostics"]["resume_ineligible_reason"]
+
+
+def _with_changed_raw_scan_minimum(scan):
+    """Inject changed energy evidence without violating the scan codec contract."""
+    from dataclasses import replace
+
+    assert scan.status == "completed"
+    assert scan.objective == "potential_energy_density_eV_per_A2"
+    alternative = next(point for point in scan.points
+                       if point.status == "completed" and point.interface.scientific_id
+                       != scan.best_interface.scientific_id)
+    # Model changed provider energy at one calculated geometry. Keep the raw
+    # energy and E/A objective consistent, and select the actual new minimum.
+    energy = (scan.best_point.objective_value - 1.0) * alternative.area_A2
+    changed = replace(alternative, total_energy_eV=energy,
+                      objective_value=energy / alternative.area_A2)
+    points = tuple(changed if point is alternative else point for point in scan.points)
+    best = min(points, key=lambda point: point.objective_value)
+    assert best is changed
+    return replace(scan, points=points, best_point=best)
+
+
+def test_resume_recomputes_changed_refinement_and_relaxes_new_terminal(tmp_path, monkeypatch):
+    from calm.interface.refinement import relaxation as relaxation_module
+    from calm.interface.refinement import scan as scan_module
+    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
+
+    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    interface = candidate.build()
+    scan_settings = StrainPartitionSettings(
+        "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0))
+    campaign_settings = CampaignSettings(stages=("refine", "relax"), potential=potential,
+        strain_settings=scan_settings, relax_settings=RelaxSettings(fmax=.05, steps=10),
+        on_error="record")
+    case = CampaignCase(name="changed-refinement", surface_a=interface.surface_a,
+                        surface_b=interface.surface_b, initial_interfaces=(interface,))
+    original_scan = scan_module.scan_strain_partition
+    original_relax = relaxation_module.relax_interface
+    scans = []
+    relaxed_ids = []
+
+    def changed_scan(*args, **kwargs):
+        result = original_scan(*args, **kwargs)
+        scans.append(result)
+        if len(scans) == 2:
+            return _with_changed_raw_scan_minimum(result)
+        return result
+
+    def count_relax(value, **kwargs):
+        relaxed_ids.append(value.scientific_id)
+        if len(relaxed_ids) == 1:
+            raise RuntimeError("retry after completed refinement")
+        return original_relax(value, **kwargs)
+
+    monkeypatch.setattr(scan_module, "scan_strain_partition", changed_scan)
+    monkeypatch.setattr(relaxation_module, "relax_interface", count_relax)
+    with calm.open_project(tmp_path / "changed-refinement.calm") as project:
+        campaign = project.create_campaign(name="changed-refinement", cases=(case,), settings=campaign_settings)
+        original_report = campaign.run()
+        original_terminal = original_report.cases[0].stages[0].results[0].best_interface
+        assert original_report.cases[0].stages[1].status == "failed"
+        resumed = campaign.run(resume=True)
+        new_scan = resumed.cases[0].stages[0].results[0]
+        assert new_scan.best_interface.scientific_id != original_terminal.scientific_id
+        assert resumed.cases[0].stages[1].status in {"completed", "failed"}
+        assert relaxed_ids[-1] == new_scan.best_interface.scientific_id
+        assert len(relaxed_ids) == 2
+
+
+def test_failed_refinement_retry_does_not_reuse_or_run_relaxation(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from calm.interface.refinement import relaxation as relaxation_module
+    from calm.interface.refinement import scan as scan_module
+    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
+
+    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    interface = candidate.build()
+    scan_settings = StrainPartitionSettings(
+        "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0))
+    case = CampaignCase(name="partial-resume", surface_a=interface.surface_a,
+                        surface_b=interface.surface_b, initial_interfaces=(interface,))
+    completed = scan_module.scan_strain_partition(interface, potential=potential, settings=scan_settings)
+    failed_point = next(point for point in completed.points if point is not completed.best_point)
+    partial = replace(completed, status="partial", points=tuple(
+        replace(point, status="failed", total_energy_eV=None, objective_value=None,
+                objective_units=None, failure="injected sample failure")
+        if point is failed_point else point for point in completed.points
+    ))
+    scan_calls, relax_calls = [], []
+    monkeypatch.setattr(scan_module, "scan_strain_partition",
+                        lambda *_a, **_k: (scan_calls.append(1) or partial))
+    monkeypatch.setattr(relaxation_module, "relax_interface",
+                        lambda *_a, **_k: (relax_calls.append(1) or None))
+    settings = CampaignSettings(stages=("refine", "relax"), potential=potential,
+        strain_settings=scan_settings, relax_settings=RelaxSettings(steps=2), on_error="record")
+    with calm.open_project(tmp_path / "partial-resume.calm") as project:
+        campaign = project.create_campaign(name="partial-resume", cases=(case,), settings=settings)
+        first = campaign.run()
+        assert [outcome.status for outcome in first.cases[0].stages] == ["failed", "not_run"]
+        resumed = campaign.run(resume=True)
+        assert [outcome.status for outcome in resumed.cases[0].stages] == ["failed", "not_run"]
+        assert resumed.reused is False
+        assert len(scan_calls) == 2 and relax_calls == []
+
+
+def _report_evidence(project, report):
+    """Compare complete ordered scientific content, not object identity or labels."""
+    def content_ids(values):
+        ids = tuple(project._stored_content_id(value) for value in values)
+        assert None not in ids
+        return ids
+
+    return (
+        report.run_id, report.attempt, report.status, report.reused, report.source_run_ids,
+        tuple((case.case.name, case.status, case.reused, case.source_run_id,
+               tuple((stage.stage, stage.status, stage.reused, stage.source_run_id,
+                      content_ids(stage.inputs), content_ids(stage.results), stage.failure)
+                     for stage in case.stages)) for case in report.cases),
+    )
+
+
+@pytest.mark.parametrize("retry_outcome", ["changed", "failed"])
+def test_resume_with_completed_downstream_checkpoint(tmp_path, monkeypatch, retry_outcome):
+    from copy import deepcopy
+
+    from calm.interface.refinement import relaxation as relaxation_module
+    from calm.interface.refinement import scan as scan_module
+    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
+
+    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    interface = candidate.build()
+    cases = tuple(CampaignCase(name=name, surface_a=interface.surface_a,
+                              surface_b=interface.surface_b, initial_interfaces=(interface,))
+                  for name in ("completed-first", "failed-second"))
+    settings = CampaignSettings(
+        stages=("refine", "relax"), potential=potential, on_error="record",
+        strain_settings=StrainPartitionSettings(
+            "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0)),
+        relax_settings=RelaxSettings(fmax=.05, steps=100),
+    )
+    original_scan = scan_module.scan_strain_partition
+    original_relax = relaxation_module.relax_interface
+    scan_calls = []
+    relax_calls = []
+
+    def controlled_scan(source, **kwargs):
+        scan_calls.append(source.scientific_id)
+        call = len(scan_calls)
+        if call == 2:
+            raise RuntimeError("injected failure in second case of first attempt")
+        if call == 3 and retry_outcome == "failed":
+            raise RuntimeError("injected failure in first case during resume")
+        result = original_scan(source, **kwargs)
+        if call == 3 and retry_outcome == "changed":
+            # Inject a different valid raw-energy minimum to test coordinator
+            # propagation, not a change in the scientific ranking algorithm.
+            return _with_changed_raw_scan_minimum(result)
+        return result
+
+    def counted_relax(source, **kwargs):
+        relax_calls.append(source.scientific_id)
+        return original_relax(source, **kwargs)
+
+    monkeypatch.setattr(scan_module, "scan_strain_partition", controlled_scan)
+    monkeypatch.setattr(relaxation_module, "relax_interface", counted_relax)
+    path = tmp_path / "completed-downstream.calm"
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(name="study", cases=cases, settings=settings)
+        first = campaign.run()
+        assert first.status == "partial"
+        old_refine, old_relax = first.cases[0].stages
+        assert old_refine.status == old_relax.status == "completed"
+        assert old_relax.results[0].converged
+        assert first.cases[1].status == "failed"
+        old_terminal_id = old_refine.results[0].best_interface.scientific_id
+        assert relax_calls == [old_terminal_id]
+        prior_rows = deepcopy(project._store.campaign_checkpoints(first.run_id))
+        prior_run = deepcopy(project._store.campaign_runs(campaign.declaration_id)[0])
+        prior_relax_rows = project._store.campaign_checkpoints_by_stage(first.run_id, 0, "relax")
+        assert prior_relax_rows and all(row["status"] == "completed" and row["output_content_id"]
+                                        for row in prior_relax_rows)
+        prior_report = _report_evidence(project, first)
+        assert _report_evidence(project, campaign.reports()[0]) == prior_report
+
+        resumed = campaign.run(resume=True)
+        assert resumed.attempt == 2 and resumed.run_id != first.run_id
+        assert len(scan_calls) == 4
+        refinement, relaxation = resumed.cases[0].stages
+        assert not refinement.reused and not relaxation.reused
+        assert refinement.source_run_id is None and relaxation.source_run_id is None
+        assert refinement.inputs[0].scientific_id == interface.scientific_id
+        if retry_outcome == "changed":
+            assert refinement.status == relaxation.status == "completed"
+            new_terminal = refinement.results[0].best_interface
+            assert new_terminal.scientific_id != old_terminal_id
+            assert relaxation.inputs[0].scientific_id == new_terminal.scientific_id
+            assert relaxation.results[0].input_interface.scientific_id == new_terminal.scientific_id
+            assert relax_calls[1] == new_terminal.scientific_id and len(relax_calls) == 3
+            current_rows = project._store.campaign_checkpoints_by_stage(resumed.run_id, 0, "relax")
+            assert current_rows[0]["input_content_id"] == project._stored_content_id(new_terminal)
+            assert current_rows[0]["output_content_id"] != prior_relax_rows[0]["output_content_id"]
+        else:
+            assert refinement.status == "failed" and relaxation.status == "not_run"
+            assert relaxation.inputs == relaxation.results == ()
+            # Only the second case can relax during this attempt.
+            assert len(relax_calls) == 2
+            current_rows = project._store.campaign_checkpoints_by_stage(resumed.run_id, 0, "relax")
+            assert all(row["status"] == "not_run" and row["output_content_id"] is None
+                       for row in current_rows)
+        assert all("reused_from_run" not in row["diagnostics"] for row in current_rows)
+        assert project._store.campaign_checkpoints(first.run_id) == prior_rows
+        assert project._store.campaign_runs(campaign.declaration_id)[0] == prior_run
+        resumed_report = _report_evidence(project, resumed)
+        assert _report_evidence(project, campaign.reports()[0]) == prior_report
+        assert _report_evidence(project, campaign.reports()[1]) == resumed_report
+
+    with calm.open_project(path) as project:
+        previous, current = project.load("study").reports()
+        assert _report_evidence(project, previous) == prior_report
+        assert _report_evidence(project, current) == resumed_report
+        assert project._store.campaign_checkpoints(first.run_id) == prior_rows
+        assert project._store.campaign_runs(campaign.declaration_id)[0] == prior_run
+
+
+def test_resume_reexecutes_completed_relaxation_in_interrupted_multicase_run(tmp_path, monkeypatch, surfaces):
+    from calm.interface.refinement import relaxation as relaxation_module
+    from calm.public.inputs.settings import RelaxSettings
+    potential = Potential("ase", "EMT", options={"asap_cutoff": False})
+    candidate, potential = __import__("tests.unit.interface.test_standalone_strain_partition_m05a1",
+        fromlist=["potential_candidate"]).potential_candidate.__wrapped__()
+    first_interface = candidate.build()
+    second_interface = first_interface.candidate.build(settings=calm.BuildSettings(translation=(.25, .35)))
+    cases = (
+        CampaignCase(name="first-relax", surface_a=first_interface.surface_a,
+                     surface_b=first_interface.surface_b, initial_interfaces=(first_interface,)),
+        CampaignCase(name="second-relax", surface_a=second_interface.surface_a,
+                     surface_b=second_interface.surface_b, initial_interfaces=(second_interface,)),
+    )
+    settings = CampaignSettings(stages=("relax",), potential=potential,
+        relax_settings=RelaxSettings(fmax=.05, steps=10), on_error="record")
+    original = relaxation_module.relax_interface
+    calls = []
+
+    def interrupt_second_once(interface, **kwargs):
+        calls.append(interface.scientific_id)
+        if interface.scientific_id == second_interface.scientific_id and calls.count(interface.scientific_id) == 1:
+            raise KeyboardInterrupt()
+        return original(interface, **kwargs)
+
+    monkeypatch.setattr(relaxation_module, "relax_interface", interrupt_second_once)
+    with calm.open_project(tmp_path / "resume-relax.calm") as project:
+        campaign = project.create_campaign(name="resume-relax", cases=cases, settings=settings)
+        with pytest.raises(KeyboardInterrupt):
+            campaign.run()
+        before = project._store.campaign_runs(campaign.declaration_id)
+        assert before[-1]["status"] == "interrupted"
+        first_checkpoint = project._store.campaign_checkpoints_by_stage(before[-1]["run_id"], 0, "relax")[0]
+        assert first_checkpoint["status"] == "completed"
+        first_relax_result = __import__("calm.project.storage.codecs", fromlist=["decode_stored_record"]).decode_stored_record(
+            project._store.read_snapshot(first_checkpoint["output_content_id"]))
+        reason = project._calculator_checkpoint_ineligibility(
+            "relax", first_checkpoint, (first_relax_result,), campaign.effective_settings[0],
+            campaign.cases[0], (first_interface,))
+        assert "resource compatibility evidence" in reason
+        assert calls.count(first_interface.scientific_id) == 1
+
+        resumed = campaign.run(resume=True)
+        assert resumed.status in {"completed", "partial"}
+        assert resumed.reused is False
+        assert resumed.cases[0].stages[0].reused is False
+        assert calls.count(first_interface.scientific_id) == 2
+        assert calls.count(second_interface.scientific_id) == 2
+        rerun = project._store.campaign_checkpoints_by_stage(resumed.run_id, 0, "relax")[0]
+        assert "reused_from_run" not in rerun["diagnostics"]
+        assert "resource compatibility evidence" in rerun["diagnostics"]["resume_ineligible_reason"]
+
+
+def test_resume_reexecutes_nonconverged_relaxation_and_reexecutes_unknown_compatibility(tmp_path, monkeypatch):
+    from calm.interface.refinement import relaxation as relaxation_module
+    from calm.interface.refinement import scan as scan_module
+    from calm.public.inputs.settings import RelaxSettings
+    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
+
+    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    interface = candidate.build()
+    case = CampaignCase(name="retry-nonconverged", surface_a=interface.surface_a,
+                        surface_b=interface.surface_b, initial_interfaces=(interface,))
+    settings = CampaignSettings(stages=("relax",), potential=potential,
+        relax_settings=RelaxSettings(fmax=1e-14, steps=1), on_error="record")
+    original = relaxation_module.relax_interface
+    calls = []
+    retry_calls = []
+    scan_calls = []
+    original_scan = scan_module.scan_strain_partition
+
+    def count_relax(*args, **kwargs):
+        calls.append(1)
+        retry_calls.append(1)
+        return original(*args, **kwargs)
+
+    def count_scan(*args, **kwargs):
+        scan_calls.append(1)
+        return original_scan(*args, **kwargs)
+
+    monkeypatch.setattr(relaxation_module, "relax_interface", count_relax)
+    monkeypatch.setattr(scan_module, "scan_strain_partition", count_scan)
+    with calm.open_project(tmp_path / "retry-nonconverged.calm") as project:
+        campaign = project.create_campaign(name="retry-nonconverged", cases=(case,), settings=settings)
+        first = campaign.run()
+        assert first.status == "failed"
+        assert first.cases[0].stages[0].results[0].converged is False
+        second = campaign.run(resume=True)
+        assert second.status == "failed"
+        assert second.reused is False
+        assert len(calls) == 2
+        diagnostic = project._store.campaign_checkpoints_by_stage(second.run_id, 0, "relax")[0]["diagnostics"]
+        assert "unsuccessful" in diagnostic["resume_ineligible_reason"]
+
+        # Compatibility alone is deliberately made unavailable for the eligibility
+        # probe; scientific runtime resolution remains usable during reexecution.
+        successful = project.create_campaign(name="unknown-resource-retry", cases=(case,),
+            settings=CampaignSettings(stages=("refine", "relax"), potential=potential,
+                strain_settings=__import__("calm.public.inputs.settings", fromlist=["StrainPartitionSettings"]).StrainPartitionSettings(
+                    "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0)),
+                relax_settings=RelaxSettings(fmax=.05, steps=10), on_error="record"))
+        successful_relax_calls = []
+        def fail_relax_once(*args, **kwargs):
+            successful_relax_calls.append(1)
+            retry_calls.append(1)
+            if len(successful_relax_calls) == 1:
+                raise RuntimeError("force failed attempt before compatibility retry")
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(relaxation_module, "relax_interface", fail_relax_once)
+        initial = successful.run()
+        assert initial.status == "failed"
+        monkeypatch.setattr(relaxation_module, "relax_interface", count_relax)
+        calls_before = len(retry_calls)
+        scan_calls_before = len(scan_calls)
+        reexecuted = successful.run(resume=True)
+        assert reexecuted.status == "completed"
+        assert reexecuted.reused is False
+        assert len(retry_calls) == calls_before + 1
+        assert len(scan_calls) == scan_calls_before + 1
+        diagnostic = project._store.campaign_checkpoints_by_stage(reexecuted.run_id, 0, "refine")[0]["diagnostics"]
+        assert "calculator provider does not expose" in diagnostic["resume_ineligible_reason"]
+
+
+@pytest.mark.parametrize("build_settings", [
+    BuildSettings(gap=2.4, periodic_gap=2.4),
+    BuildSettings(strain_partition="a", alpha=.3, gap=2.4, periodic_gap=2.4,
+                  translation=(1.25, -.5)),
+], ids=["canonical", "normalized"])
+def test_persisted_report_retains_reused_status_and_source_attempt(tmp_path, surfaces, monkeypatch,
+                                                                   build_settings):
+    from calm.interface.model import InterfaceCandidate
+
+    case = CampaignCase(name="reuse-provenance", surface_a=surfaces[0], surface_b=surfaces[1])
+    second_case = CampaignCase(name="retry-case", surface_a=surfaces[0], surface_b=surfaces[1])
+    settings = CampaignSettings(stages=("search", "build"),
+        search_settings=SearchSettings(max_principal_strain=.1, max_atoms=100,
+            max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only"),
+        build_selection=CampaignBuildSelection("top", n=1),
+        build_settings=build_settings, on_error="record")
+    original = InterfaceCandidate.build
+    calls = []
+
+    def fail_once(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise ValueError("one-time build failure")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(InterfaceCandidate, "build", fail_once)
+    project_path = tmp_path / "reuse-provenance.calm"
+    with calm.open_project(project_path) as project:
+        campaign = project.create_campaign(name="reuse-provenance", cases=(case, second_case), settings=settings)
+        first = campaign.run()
+        assert first.status == "partial"
+        assert first.cases[0].stages[1].status == "completed"
+        assert first.cases[1].stages[1].status == "failed"
+        second = campaign.run(resume=True)
+        assert second.status == "completed"
+        assert len(calls) == 3  # Only the failed build is executed again.
+        assert second.reused is True
+        immediate = second
+        assert immediate.reused is True
+        assert immediate.cases[0].stages[1].reused is True
+        assert immediate.cases[1].stages[1].reused is False
+        assert immediate.cases[1].stages[1].source_run_id is None
+        immediate_evidence = _report_evidence(project, immediate)
+        assert _report_evidence(project, campaign.reports()[-1]) == immediate_evidence
+        reused_outcome = next(stage for stage in immediate.cases[0].stages if stage.reused)
+        assert reused_outcome.source_run_id == first.run_id
+        assert immediate.source_run_ids == (first.run_id,)
+    with calm.open_project(project_path) as reopened:
+        persisted = reopened.load("reuse-provenance").reports()[-1]
+        assert _report_evidence(reopened, persisted) == immediate_evidence
+        assert persisted.reused is True
+        reused_outcome = next(stage for stage in persisted.cases[0].stages if stage.reused)
+        assert reused_outcome.source_run_id == first.run_id
+        assert persisted.source_run_ids == (first.run_id,)
+
+
+def test_geometry_only_resume_does_not_initialize_calculator(tmp_path, surfaces, monkeypatch):
+    from calm.interface.model import InterfaceCandidate
+    from calm.interface.search import search_interfaces
+    from calm.public.inputs.potentials import Potential as PotentialSpec
+    from calm.public.inputs.settings import BuildSettings
+
+    search = search_interfaces(*surfaces, max_principal_strain=.1, max_atoms=100,
+        max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only")
+    case = CampaignCase(name="geometry-only", surface_a=surfaces[0], surface_b=surfaces[1],
+                        initial_search=search)
+    settings = CampaignSettings(stages=("build",), build_selection=CampaignBuildSelection("top", n=1),
+        build_settings=BuildSettings(gap=2.4, periodic_gap=2.4))
+    original = InterfaceCandidate.build
+    attempts = []
+
+    def fail_build_once(self, *args, **kwargs):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise ValueError("injected build failure")
+        return original(self, *args, **kwargs)
+
+    def forbidden_calculator(*_args, **_kwargs):
+        raise AssertionError("geometry-only resume initialized a calculator")
+
+    monkeypatch.setattr(InterfaceCandidate, "build", fail_build_once)
+    monkeypatch.setattr(PotentialSpec, "calculator", forbidden_calculator)
+    with calm.open_project(tmp_path / "geometry-resume.calm") as project:
+        campaign = project.create_campaign(name="geometry-resume", cases=(case,), settings=settings)
+        assert campaign.run().status == "failed"
+        resumed = campaign.run(resume=True)
+        assert resumed.status == "completed"
+        assert len(attempts) == 2
 
 
 def test_campaign_failure_policies_empty_selection_and_unsupported_stage(surfaces):

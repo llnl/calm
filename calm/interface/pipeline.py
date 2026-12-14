@@ -716,16 +716,10 @@ def build_interface(
     )
 
 
-def construct_candidate_interface(
-    candidate: InterfaceCandidate,
-    settings: "BuildSettings",
-) -> Interface:
-    """Construct exactly one selected standalone candidate using its stored maps."""
-
+def _effective_candidate_build_settings(settings: "BuildSettings") -> "BuildSettings":
+    """Resolve construction controls exactly as the standalone builder does."""
     from calm.public.inputs.settings import BuildSettings
 
-    if not isinstance(candidate, InterfaceCandidate):
-        raise TypeError("candidate must be an InterfaceCandidate.")
     if not isinstance(settings, BuildSettings):
         raise TypeError("settings must be a BuildSettings instance.")
     settings.validate()
@@ -736,13 +730,22 @@ def construct_candidate_interface(
         effective_alpha = 1.0
     elif settings.strain_partition in {"b", "B", "side_b"}:
         effective_alpha = 0.0
-    effective_translation = quantize_translation_frac(settings.translation, 8)
-    effective_settings = BuildSettings(
+    return BuildSettings(
         alpha=effective_alpha,
         gap=float(settings.gap),
         periodic_gap=float(settings.periodic_gap),
-        translation=effective_translation,
+        translation=quantize_translation_frac(settings.translation, 8),
     )
+
+
+def construct_candidate_interface(
+    candidate: InterfaceCandidate,
+    settings: "BuildSettings",
+) -> Interface:
+    """Construct exactly one selected standalone candidate using its stored maps."""
+    if not isinstance(candidate, InterfaceCandidate):
+        raise TypeError("candidate must be an InterfaceCandidate.")
+    effective_settings = _effective_candidate_build_settings(settings)
     model, build = effective_settings.to_internal()
     from types import SimpleNamespace
 
@@ -834,17 +837,6 @@ def construct_candidate_interface(
         canonical_identity_digest_v2,
     )
 
-    canonical_translation = tuple(float(value) for value in build.translation_frac)
-    effective_settings = BuildSettings(
-        alpha=effective_alpha,
-        gap=float(build.z_padding),
-        periodic_gap=(
-            float(build.periodic_gap)
-            if build.periodic_gap is not None
-            else float(build.z_padding)
-        ),
-        translation=canonical_translation,
-    )
     atoms = built.atoms.copy()
     metadata["settings"] = effective_settings.to_dict()
     atoms.info["calm:interface_construction"] = metadata
