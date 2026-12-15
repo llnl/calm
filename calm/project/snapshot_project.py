@@ -1309,6 +1309,15 @@ def open_snapshot_project(path: str | Path) -> SnapshotProject:
         raise ProjectPersistenceError(f"Could not open snapshot project: {exc}") from exc
 
 
+def open_existing_snapshot_project(path: str | Path) -> SnapshotProject:
+    """Open an initialized snapshot project for reading without creating files."""
+    directory = Path(path).expanduser().resolve()
+    database = directory / "calm.sqlite"
+    if not database.is_file():
+        raise FileNotFoundError(f"CALM snapshot database not found: {database}")
+    return SnapshotProject(open_snapshot_store(database, read_only=True), directory)
+
+
 def _allows_unknown_initial_dataset_raw(settings: Any) -> bool:
     dataset = settings.dataset_settings
     return ("dataset" in settings.stages and settings.dataset_source == "explicit"

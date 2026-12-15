@@ -203,7 +203,7 @@ def _create_tables(metadata: Any) -> dict[str, Any]:
 class SnapshotStore:
     """Transactional six-table snapshot store; no scientific codecs are implied."""
 
-    def __init__(self, path: str | Path, *, busy_timeout_ms: int = 5000):
+    def __init__(self, path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False):
         try:
             from sqlalchemy import create_engine, event
         except ImportError as exc:
@@ -215,14 +215,18 @@ class SnapshotStore:
         self.path = Path(path).resolve()
         if busy_timeout_ms < 0:
             raise ValueError("busy_timeout_ms must be nonnegative.")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if not read_only:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
         existing_nonempty = self.path.exists() and self.path.stat().st_size > 0
         initialized = self._validate_existing_readonly(existing_nonempty)
+        if read_only and not initialized:
+            raise SnapshotSchemaError(f"No initialized snapshot database at {self.path}.")
         self._tables = _create_tables(None)
         self._metadata = self._tables["schema_info"].metadata
-        self._engine = create_engine(
-            _sqlite_url(self.path), connect_args={"timeout": busy_timeout_ms / 1000.0}
-        )
+        url = _sqlite_url(self.path)
+        if read_only:
+            url = f"sqlite:///{self.path.as_uri()}?mode=ro&uri=true"
+        self._engine = create_engine(url, connect_args={"timeout": busy_timeout_ms / 1000.0})
         event.listen(self._engine, "connect", self._enable_foreign_keys)
         try:
             if not initialized:
@@ -259,7 +263,7 @@ class SnapshotStore:
             # journaling state into the original database on open.
             connection = sqlite3.connect(":memory:")
             try:
-                source = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True)
+                source = sqlite3.connect(f"{self.path.as_uri()}?mode=ro", uri=True)
                 try:
                     source.backup(connection)
                 finally:
@@ -898,6 +902,6 @@ _REQUIRED_COLUMNS = {
 }
 
 
-def open_snapshot_store(path: str | Path, *, busy_timeout_ms: int = 5000) -> SnapshotStore:
+def open_snapshot_store(path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False) -> SnapshotStore:
     """Open or initialize a snapshot store without touching incompatible files."""
-    return SnapshotStore(path, busy_timeout_ms=busy_timeout_ms)
+    return SnapshotStore(path, busy_timeout_ms=busy_timeout_ms, read_only=read_only)

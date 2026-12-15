@@ -2,8 +2,8 @@
 """Plot completed LiF/Li2O refinement/relaxation results during a live run.
 
 This helper is deliberately read-only with respect to the CALM project. It
-combines candidate-specific refinement CSV files with authoritative completed
-relaxation records exposed by CALM's public API. It never launches a calculator
+joins the candidate table to exact named refinement, relaxation and raw
+energy snapshots. It never launches a calculator
 or a workflow and writes its outputs to a separate ``partial-plots`` directory.
 
 Run once::
@@ -26,7 +26,7 @@ import re
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
-from math import ceil, isclose, isfinite
+from math import ceil, isfinite
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -37,7 +37,17 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
-from calm import open_project
+from calm import EnergyResult, RegistrySearchResult, RelaxationResult, StrainPartitionScan
+from calm.project.snapshot_project import open_existing_snapshot_project
+
+if __package__:
+    from ._low_index_manuscript import (
+        energy_summary, load_search, registry_tables, relaxation_table, stage_name, strain_table,
+    )
+else:
+    from _low_index_manuscript import (
+        energy_summary, load_search, registry_tables, relaxation_table, stage_name, strain_table,
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -50,12 +60,6 @@ PROJECT_DIR = WORK_DIR / "lif-li2o-low-index-grace.calm"
 RESULTS_DIR = WORK_DIR / "outputs-grace-eps020" / "refine-relax"
 CANDIDATE_TABLE = WORK_DIR / "outputs-grace-eps020" / "candidates-all.csv"
 OUTPUT_DIR = RESULTS_DIR / "partial-plots"
-
-EXPECTED_REGISTRY_OBJECTIVE = (
-    "unrelaxed_total_energy_density_eV_per_A2"
-)
-EXPECTED_REGISTRY_UNITS = "eV_per_A2"
-
 
 # -----------------------------------------------------------------------------
 # Figure configuration
@@ -250,18 +254,12 @@ def candidate_metadata(
 ) -> dict[str, Any]:
     search_name = str(candidate["search_name"])
     miller_a, miller_b = orientation_from_search(search_name)
-    candidate_uid = (
-        candidate.get("candidate_uid")
-        or candidate.get("project_prototype_uid")
-        or candidate.get("prototype_uid")
-    )
     return {
         "candidate_key": candidate_key,
-        "candidate_id": str(candidate.get("candidate_id") or ""),
-        "candidate_uid": str(candidate_uid or ""),
-        "project_prototype_id": str(
-            candidate.get("project_prototype_id") or ""
-        ),
+        "candidate_id": str(candidate["candidate_id"]),
+        "candidate_uid": str(candidate["occurrence_id"]),
+        "scientific_id": str(candidate["scientific_id"]),
+        "search_uid": str(candidate["search_uid"]),
         "search_name": search_name,
         "lif_surface": f"({compact_hkl(miller_a)})",
         "li2o_surface": f"({compact_hkl(miller_b)})",
@@ -290,268 +288,95 @@ def candidate_index(path: Path) -> dict[str, dict[str, str]]:
     rows = read_csv_snapshot(path)
     if not rows:
         raise RuntimeError(f"Candidate table is missing or empty: {path}")
-    result: dict[str, dict[str, str]] = {}
+    result = {}
     for row in rows:
-        prototype_id = str(
-            row.get("project_prototype_id")
-            or row.get("prototype_id")
-            or ""
-        )
-        if prototype_id:
-            result[prototype_id] = row
-    if not result:
-        raise RuntimeError(f"Candidate table lacks prototype IDs: {path}")
+        occurrence_id = row.get("occurrence_id")
+        if not occurrence_id or occurrence_id in result:
+            raise RuntimeError(f"Candidate table lacks unique occurrence IDs: {path}")
+        result[occurrence_id] = row
     return result
 
 
-def add_metadata(
-    rows: Sequence[Mapping[str, Any]],
-    metadata: Mapping[str, Any],
-) -> list[dict[str, Any]]:
-    return [{**dict(metadata), **dict(row)} for row in rows]
+def collect_snapshots(project, candidates):
+    """Read committed evidence only; CSV data is never an energy authority."""
+    names = set(project.names())
+    suffix = "-registry"
+    # Construct exact expected names from candidate occurrences. Older projects
+    # and output directories cannot contribute records to periodic-v2 plots.
+    keys = {}
+    for occurrence, row in candidates.items():
+        a, b = orientation_from_search(row["search_name"])
+        key = f"lif{compact_hkl(a)}-li2o{compact_hkl(b)}-{row['candidate_id']}"
+        registry_name = stage_name(key, "registry")
+        if registry_name in names:
+            if registry_name in keys:
+                raise RuntimeError(f"Duplicate candidate output key: {key}")
+            keys[registry_name] = (key, occurrence, row)
 
-
-def collect_refinement_files(
-    results_dir: Path,
-    candidates: Mapping[str, Mapping[str, Any]],
-) -> tuple[
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    list[str],
-]:
-    """Collect stable candidate CSV snapshots and relaxation target metadata."""
-
-    strain_points: list[dict[str, Any]] = []
-    registry_trace: list[dict[str, Any]] = []
-    targets: list[dict[str, Any]] = []
-    selected_candidates: list[dict[str, Any]] = []
-    warnings: list[str] = []
-    candidate_root = results_dir / "candidates"
-    if not candidate_root.is_dir():
-        return strain_points, registry_trace, targets, selected_candidates, [
-            f"Candidate output directory does not exist yet: {candidate_root}"
-        ]
-
-    for directory in sorted(path for path in candidate_root.iterdir() if path.is_dir()):
+    strain_points, registry_trace, selected_candidates, summary, warnings = [], [], [], [], []
+    search_memberships = {}
+    for registry_name, (key, occurrence, row) in sorted(keys.items()):
+        strain_name = registry_name.removesuffix(suffix) + "-strain"
+        relax_name = stage_name(key, "relaxation")
+        energy_name = stage_name(key, "terminal-energy")
         try:
-            registry_rows = read_csv_snapshot(
-                directory / "registry_search_results.csv"
-            )
-            interface_rows = read_csv_snapshot(
-                directory / "registry_refined_interfaces.csv"
-            )
-            strain_rows = read_csv_snapshot(
-                directory / "strain_partition_results.csv"
-            )
-            trace_rows = read_csv_snapshot(
-                directory / "registry_search_trace.csv"
-            )
-            if not registry_rows or not interface_rows:
-                warnings.append(f"{directory.name}: refinement files incomplete")
-                continue
-            registry = registry_rows[0]
-            interface = interface_rows[0]
-            prototype_id = str(registry.get("prototype_id") or "")
-            candidate = candidates.get(prototype_id)
-            if candidate is None:
-                warnings.append(
-                    f"{directory.name}: prototype {prototype_id!r} is not in "
-                    "the candidate table"
+            search_name = row["search_name"]
+            if search_name not in search_memberships:
+                search = load_search(project, search_name, names=names)
+                search_memberships[search_name] = (
+                    project.lineage(search_name).root_content_id,
+                    {item.occurrence_id: item.scientific_id for item in search.candidates},
                 )
+            search_uid, members = search_memberships[search_name]
+            if row["search_uid"] != search_uid or row["scientific_id"] != members.get(occurrence):
+                raise ValueError("Candidate CSV does not identify the saved search occurrence.")
+            registry = project.load(registry_name)
+            if strain_name not in names:
+                raise ValueError("No named strain checkpoint for the registry result.")
+            strain = project.load(strain_name)
+            if (not isinstance(registry, RegistrySearchResult) or not isinstance(strain, StrainPartitionScan)
+                    or strain.best_interface is None or registry.best_interface is None
+                    or registry.status != "completed" or strain.status != "completed"
+                    or strain.source_interface.candidate.occurrence_id != occurrence
+                    or project.lineage(registry.source_interface).root_content_id
+                    != project.lineage(strain.best_interface).root_content_id):
+                raise ValueError("Strain and registry checkpoints do not join to this occurrence.")
+            metadata = candidate_metadata(row, candidate_key=key)
+            strain_points.extend({**metadata, **point} for point in strain_table(project, strain_name, strain))
+            registry_row, trace = registry_tables(project, registry_name, registry)
+            registry_trace.extend({**metadata, **point} for point in trace)
+            selected_candidates.append(metadata)
+            if relax_name not in names:
                 continue
-            metadata = candidate_metadata(
-                candidate,
-                candidate_key=directory.name,
-            )
-            annotated_candidate = {**dict(candidate), **metadata}
-            selected_candidates.append(annotated_candidate)
-            strain_points.extend(add_metadata(strain_rows, metadata))
-            registry_trace.extend(add_metadata(trace_rows, metadata))
-
-            objective = (
-                trace_rows[0].get("objective") if trace_rows else None
-            )
-            units = (
-                trace_rows[0].get("objective_units") if trace_rows else None
-            )
-            if objective and objective != EXPECTED_REGISTRY_OBJECTIVE:
-                warnings.append(
-                    f"{directory.name}: unsupported registry objective "
-                    f"{objective!r}"
-                )
+            relaxation = project.load(relax_name)
+            selected = registry.best_interface
+            if (not isinstance(relaxation, RelaxationResult)
+                    or project.lineage(relaxation.input_interface).root_content_id
+                    != project.lineage(selected).root_content_id
+                    or relaxation.calculator_evidence != registry.calculator):
+                raise ValueError("Relaxation checkpoint does not join to this registry result.")
+            if not relaxation.converged or energy_name not in names:
                 continue
-            if units and units != EXPECTED_REGISTRY_UNITS:
-                warnings.append(
-                    f"{directory.name}: unsupported registry units {units!r}"
-                )
-                continue
-
-            selected_alpha_rows = [
-                row for row in strain_rows if is_true(row.get("is_selected"))
-            ]
-            selected_alpha = (
-                as_float(selected_alpha_rows[0]["alpha"], name="alpha")
-                if len(selected_alpha_rows) == 1
-                else None
-            )
-            targets.append(
-                {
-                    **metadata,
-                    "registry_interface_id": str(interface["id_short"]),
-                    "n_atoms": as_int(interface["n_atoms"], name="n_atoms"),
-                    "interface_area_A2": as_float(
-                        interface["area_A2"],
-                        name="area_A2",
-                    ),
-                    "unrelaxed_energy_density_eV_per_A2": as_float(
-                        registry["score"],
-                        name="registry score",
-                    ),
-                    "registry_shift_frac_a": registry.get(
-                        "registry_shift_frac_a"
-                    ),
-                    "selected_alpha": selected_alpha,
-                }
-            )
-        except (KeyError, RuntimeError, ValueError) as exc:
-            warnings.append(f"{directory.name}: {exc}")
-
-    selected_candidates.sort(
-        key=lambda row: (
-            int(row["n_atoms_estimate"]),
-            float(row["strain_norm"]),
-            str(row["candidate_uid"]),
-        )
-    )
-    return (
-        strain_points,
-        registry_trace,
-        targets,
-        selected_candidates,
-        warnings,
-    )
-
-
-def complete_relaxation_rows(project: Any) -> list[dict[str, Any]]:
-    """Read completed relaxation records through the public API."""
-
-    return project.relaxation_results().to_rows(view="all")
-
-
-def interface_uid_by_short_id(project: Any) -> dict[str, str]:
-    """Map persisted registry-refined short IDs to full authoritative UIDs."""
-
-    rows = project.refined_interfaces(
-        stage="registry_refined"
-    ).to_rows(view="all")
-    return {
-        str(row["id_short"]): str(row["uid_full"])
-        for row in rows
-        if row.get("id_short") and row.get("uid_full")
-    }
-
-
-def usable_relaxation(row: Mapping[str, Any]) -> bool:
-    return (
-        str(row.get("status") or "") in {"done", "completed"}
-        and is_true(row.get("converged"))
-        and row.get("failure") in (None, "", {})
-        and row.get("final_energy_eV") is not None
-    )
-
-
-def choose_relaxation(
-    rows: Sequence[Mapping[str, Any]],
-    *,
-    candidate_key: str,
-    warnings: list[str],
-) -> Mapping[str, Any] | None:
-    usable = [row for row in rows if usable_relaxation(row)]
-    if not usable:
-        return None
-    energies = [
-        as_float(row["final_energy_eV"], name="final_energy_eV")
-        for row in usable
-    ]
-    if len(usable) > 1 and not all(
-        isclose(value, energies[0], rel_tol=1.0e-12, abs_tol=1.0e-10)
-        for value in energies[1:]
-    ):
-        warnings.append(
-            f"{candidate_key}: multiple completed relaxations have different "
-            "energies; no result was selected"
-        )
-        return None
-    return sorted(usable, key=lambda row: str(row.get("uid_full") or ""))[-1]
-
-
-def assemble_summary(
-    project: Any,
-    targets: Sequence[Mapping[str, Any]],
-    warnings: list[str],
-) -> list[dict[str, Any]]:
-    """Join refinement targets to completed persistent relaxation records."""
-
-    interface_uids = interface_uid_by_short_id(project)
-    grouped: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
-    for row in complete_relaxation_rows(project):
-        target_uid = row.get("target_uid_full")
-        if target_uid:
-            grouped[str(target_uid)].append(row)
-
-    summary: list[dict[str, Any]] = []
-    for target in targets:
-        candidate_key = str(target["candidate_key"])
-        target_uid = interface_uids.get(str(target["registry_interface_id"]))
-        if target_uid is None:
-            warnings.append(
-                f"{candidate_key}: registry interface is not currently readable "
-                "from the project"
-            )
-            continue
-        relaxed = choose_relaxation(
-            grouped.get(target_uid, []),
-            candidate_key=candidate_key,
-            warnings=warnings,
-        )
-        if relaxed is None:
-            continue
-        area = float(target["interface_area_A2"])
-        density = float(target["unrelaxed_energy_density_eV_per_A2"])
-        n_atoms = int(target["n_atoms"])
-        unrelaxed_energy = density * area
-        relaxed_energy = as_float(
-            relaxed["final_energy_eV"],
-            name="final_energy_eV",
-        )
-        delta_energy = relaxed_energy - unrelaxed_energy
-        summary.append(
-            {
-                **dict(target),
-                "registry_interface_uid": target_uid,
-                "relaxation_result_uid": relaxed.get("uid_full"),
-                "unrelaxed_energy_source": (
-                    "registry_selected_objective_times_area"
-                ),
-                "unrelaxed_energy_eV": unrelaxed_energy,
-                "relaxed_energy_eV": relaxed_energy,
-                "relaxation_energy_eV": delta_energy,
-                "relaxation_energy_eV_per_atom": delta_energy / n_atoms,
-                "relaxation_converged": True,
-                "relaxation_steps": relaxed.get("n_steps"),
-                "max_force_eV_per_A": relaxed.get("max_force_eV_per_A"),
-            }
-        )
-    summary.sort(
-        key=lambda row: (
-            int(row["n_atoms"]),
-            float(row["strain_norm"]),
-            str(row["candidate_uid"]),
-        )
-    )
-    return summary
+            energy = project.load(energy_name)
+            if (not isinstance(energy, EnergyResult)
+                    or project.lineage(energy.interface).root_content_id
+                    != project.lineage(relaxation.interface).root_content_id
+                    or energy.calculator_evidence != relaxation.calculator_evidence):
+                raise ValueError("Terminal energy does not join to this relaxation result.")
+            target = {**metadata, "n_atoms": selected.n_atoms, "selected_alpha": strain.best_point.alpha,
+                      "registry_shift_frac_a": registry.best_translation,
+                      "registry_interface_uid": selected.scientific_id,
+                      "strain_snapshot_name": strain_name,
+                      "strain_snapshot_uid": project.lineage(strain_name).root_content_id,
+                      "registry_snapshot_name": registry_name, "registry_snapshot_uid": registry_row["registry_snapshot_uid"],
+                      "interface_area_A2": selected.area_A2,
+                      "unrelaxed_energy_density_eV_per_A2": registry.best_point.objective_value}
+            summary.append(energy_summary(target, relaxation_table(project, relax_name, relaxation, energy_name, energy)))
+        except (RuntimeError, KeyError, ValueError) as exc:
+            warnings.append(f"{key}: {exc}")
+    selected_candidates.sort(key=lambda row: (row["n_atoms_estimate"], row["strain_norm"], row["candidate_uid"]))
+    summary.sort(key=lambda row: (row["n_atoms"], row["strain_norm"], row["candidate_uid"]))
+    return strain_points, registry_trace, selected_candidates, summary, warnings
 
 
 def figure_size(*, show_legend: bool) -> tuple[float, float]:
@@ -943,14 +768,8 @@ def make_figures(
 
 def scan_once(project: Any, args: argparse.Namespace) -> None:
     candidates = candidate_index(args.candidate_table)
-    (
-        strain_points,
-        registry_trace,
-        targets,
-        selected_candidates,
-        warnings,
-    ) = collect_refinement_files(args.results_dir, candidates)
-    summary = assemble_summary(project, targets, warnings)
+    strain_points, registry_trace, selected_candidates, summary, warnings = collect_snapshots(project, candidates)
+
 
     make_figures(
         strain_points,
@@ -992,9 +811,9 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
                 if path.is_dir()
             ]
         ),
-        "refinements_read": len(targets),
+        "refinements_read": len(selected_candidates),
         "complete_relaxation_pairs": len(summary),
-        "pending_or_incomplete": max(0, len(targets) - len(summary)),
+        "pending_or_incomplete": max(0, len(selected_candidates) - len(summary)),
         "warnings": len(warnings),
     }
     atomic_write_csv(
@@ -1007,7 +826,7 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
         "\n".join(warnings) + ("\n" if warnings else ""),
     )
     print(
-        f"[{timestamp}] Read {len(targets)} refinements and "
+        f"[{timestamp}] Read {len(selected_candidates)} refinements and "
         f"{len(summary)} complete relaxation pairs."
     )
     print(f"Partial outputs: {args.output_dir}")
@@ -1020,15 +839,14 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
 
 def main() -> None:
     args = parse_args()
-    if not args.project_dir.is_dir():
-        raise FileNotFoundError(f"CALM project not found: {args.project_dir}")
     if not args.results_dir.is_dir():
-        raise FileNotFoundError(
-            f"Refine-relax output directory not found: {args.results_dir}"
-        )
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    project = open_project(args.project_dir, summarize=False)
+        raise FileNotFoundError(f"Refine-relax output directory not found: {args.results_dir}")
+    with open_existing_snapshot_project(args.project_dir) as project:
+        run(project, args)
 
+
+def run(project, args):
+    args.output_dir.mkdir(parents=True, exist_ok=True)
     if args.watch is None:
         scan_once(project, args)
         return

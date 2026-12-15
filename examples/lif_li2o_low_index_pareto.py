@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Enumerate low-index LiF/Li2O interfaces and plot their Pareto fronts.
 
-This standalone program uses only CALM's supported public API. It creates one
-persistent project, optimizes the package-owned LiF and Li2O tutorial structures
+This standalone program creates one snapshot project. It
+optimizes the package-owned LiF and Li2O tutorial structures
 with GRACE, generates their (100), (110), and (111) surfaces, runs all nine
 orientation-pair searches, exports the complete candidate population, and plots
 the global Pareto candidates and their discrete envelope in logarithmic-strain-
@@ -14,8 +14,8 @@ configuring a calculator after a geometry-only search cannot supply that
 provenance retroactively.
 
 Place this file in CALM's ``examples/`` directory to keep generated work under
-``examples/work/``. Bulk optimizations are reused; matching is rerun with
-``resume=False`` so the enumeration audits are regenerated.
+``examples/work/``. Exact bulk optimizations are reused; matching is rerun so
+the enumeration audits are regenerated. Existing snapshot names are immutable.
 
 Required installation extras::
 
@@ -27,6 +27,7 @@ Generated artifacts are written below ``WORK_DIR / "outputs-grace-eps020"``.
 from __future__ import annotations
 
 import csv
+import json
 from itertools import product
 from pathlib import Path
 
@@ -34,12 +35,21 @@ from calm import (
     Material,
     Potential,
     SearchSettings,
+    generate_surfaces,
     open_project,
+    optimize_bulk,
+    search_interfaces,
     tutorial_structure,
 )
+from calm.calculators.runtime import operation_calculator_identity
+from calm.viz.pareto import plot_pareto_2d
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
+if __package__:
+    from ._low_index_manuscript import candidate_rows, global_pareto, require_full_population
+else:
+    from _low_index_manuscript import candidate_rows, global_pareto, require_full_population
 
 # -----------------------------------------------------------------------------
 # Configuration
@@ -193,7 +203,7 @@ def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
         path.write_text("", encoding="utf-8")
         return
     with path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys(key for row in rows for key in row)))
         writer.writeheader()
         writer.writerows(rows)
 
@@ -203,147 +213,126 @@ def ensure_optimized_material(
     potential,
     *,
     tutorial_name: str,
-    formula_name: str,
     source_name: str,
     optimized_name: str,
 ):
     """Return an existing optimized bulk or create it with provenance."""
 
-    try:
-        material = project.material(optimized_name)
-    except KeyError:
-        source = project.add_material(
-            Material.from_ase(
-                tutorial_structure(tutorial_name),
-                name=formula_name,
-            ),
-            name=source_name,
-        )
-        return project.optimize_material(
-            source,
-            potential=potential,
-            fmax=BULK_OPTIMIZATION_FMAX,
-            steps=BULK_OPTIMIZATION_STEPS,
-            relax_cell=BULK_RELAX_CELL,
-            name=optimized_name,
-        )
-
-    if getattr(material, "optimized_with", None) is None:
-        raise RuntimeError(
-            f"Material {optimized_name!r} exists without calculator provenance. "
-            "Use a new PROJECT_DIR for the calculator-backed workflow."
-        )
-    print(f"Reusing calculator-backed material {optimized_name!r}.")
-    return material
+    source = Material.from_ase(tutorial_structure(tutorial_name))
+    project.save(source, name=source_name)
+    controls = dict(fmax=BULK_OPTIMIZATION_FMAX, steps=BULK_OPTIMIZATION_STEPS,
+                    relax_cell=BULK_RELAX_CELL)
+    result_name = f"{optimized_name}:optimization"
+    if result_name in project.names():
+        result = project.load(result_name)
+        if (result.input_material.scientific_id != source.scientific_id
+                or result.calculator != operation_calculator_identity(potential=potential)
+                or any(getattr(result.settings, k) != v for k, v in controls.items())):
+            raise RuntimeError(f"Bulk snapshot {result_name!r} differs from the requested calculation.")
+    else:
+        result = optimize_bulk(source, potential=potential, **controls)
+    if not result.converged:
+        raise RuntimeError(f"Bulk optimization {optimized_name!r} did not converge.")
+    project.save(result, name=result_name)
+    project.save(result.material, name=optimized_name)
+    return result.material
 
 
 def main() -> None:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    project = open_project(PROJECT_DIR, summarize=True)
-
     potential = Potential.grace(
         POTENTIAL_MODEL,
         device=POTENTIAL_DEVICE,
         quiet=POTENTIAL_QUIET,
     )
     potential.validate()
-    project.configure(mlip="grace", calculator=potential.to_spec())
+    with open_project(PROJECT_DIR) as project:
+        run(project, potential)
+
+
+def run(project, potential) -> None:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     # Source structures and GRACE-optimized bulks are persisted separately. The
     # optimized records carry the calculator provenance required by every
     # subsequent calculator-backed interface workflow. Existing optimized
     # records are reused so completed searches retain stable source identities.
-    ensure_optimized_material(
+    bulk_a = ensure_optimized_material(
         project,
         potential,
         tutorial_name="lif",
-        formula_name="LiF",
         source_name=SOURCE_MATERIAL_A,
         optimized_name=MATERIAL_A,
     )
-    ensure_optimized_material(
+    bulk_b = ensure_optimized_material(
         project,
         potential,
         tutorial_name="li2o",
-        formula_name="Li2O",
         source_name=SOURCE_MATERIAL_B,
         optimized_name=MATERIAL_B,
     )
 
-    project.generate_surfaces(
-        [MATERIAL_A, MATERIAL_B],
-        millers=list(MILLERS),
-        layers=SURFACE_LAYERS,
-        vacuum=SURFACE_VACUUM_A,
-        enumerate_terminations=True,
-    )
-    project.surfaces().write_table(
-        OUTPUT_DIR / "surface-catalog.csv",
-        view="all",
-    )
-
     selected_surfaces = {}
+    catalog = []
     selected_surface_rows: list[dict[str, object]] = []
-    for material in (MATERIAL_A, MATERIAL_B):
+    for material, bulk in ((MATERIAL_A, bulk_a), (MATERIAL_B, bulk_b)):
         for miller in MILLERS:
-            selector = SURFACE_SELECTORS[(material, miller)]
-            surface = project.surface(
-                material=material,
-                miller=miller,
-                **selector,
-            )
+            surfaces = generate_surfaces(bulk, miller=miller, layers=SURFACE_LAYERS,
+                                         vacuum=SURFACE_VACUUM_A)
+            surface = surfaces.one(**SURFACE_SELECTORS[(material, miller)])
             selected_surfaces[(material, miller)] = surface
-            selected_surface_rows.append(
-                {
+            for item in surfaces:
+                name = f"{material}-{compact_hkl(miller)}-shift-{item.termination_shift}"
+                project.save(item, name=name)
+                row = {
                     "material": material,
                     "miller": compact_hkl(miller),
-                    "surface_id": surface.id_short,
-                    "surface_uid": surface.uid_full,
-                    "termination": surface.termination,
-                    "termination_top": surface.termination_top,
-                    "termination_bottom": surface.termination_bottom,
-                    "termination_shift": surface.termination_shift,
+                    "surface_name": name,
+                    "surface_id": item.scientific_id[-16:],
+                    "surface_uid": item.scientific_id,
+                    "termination": item.termination_top,
+                    "termination_top": item.termination_top,
+                    "termination_bottom": item.termination_bottom,
+                    "termination_shift": item.termination_shift,
+                    "layers": item.layers,
+                    "vacuum": item.vacuum,
+                    "n_atoms": len(item.to_ase()),
+                    "area_A2": item.area,
                 }
-            )
+                catalog.append(row)
+                if item.scientific_id == surface.scientific_id:
+                    selected_surface_rows.append(row)
 
+    write_csv(OUTPUT_DIR / "surface-catalog.csv", catalog)
     write_csv(OUTPUT_DIR / "selected-surfaces.csv", selected_surface_rows)
 
     names: list[str] = []
     summary_rows: list[dict[str, object]] = []
+    all_candidates = []
     for miller_a, miller_b in product(MILLERS, repeat=2):
         name = search_name(miller_a, miller_b)
         names.append(name)
         surface_a = selected_surfaces[(MATERIAL_A, miller_a)]
         surface_b = selected_surfaces[(MATERIAL_B, miller_b)]
 
-        print(f"\nRunning or resuming {name}")
-        search = project.search_interfaces(
-            surface_a,
-            surface_b,
-            settings=SEARCH_SETTINGS,
-            name=name,
-            resume=False,
-        )
+        print(f"\nRunning {name}")
+        search = search_interfaces(surface_a, surface_b, settings=SEARCH_SETTINGS)
         print(search.summary())
-
-        audit = search.enumeration_audit()
-        audit.write_tables(OUTPUT_DIR / "enumeration-audits" / name)
-        pair_totals = audit.totals["pairs"]
-
-        candidates = search.candidates()
-        retained_count = len(candidates)
-        unique_count = pair_totals["primitive_classes_created"]
-        if retained_count != unique_count:
-            raise RuntimeError(
-                f"Search {name!r} retained {retained_count} of "
-                f"{unique_count} unique admitted candidates. Increase "
-                "SEARCH_SETTINGS.max_candidates and use a new SEARCH_PREFIX."
-            )
-
-        local_pareto = candidates.pareto(scope="authoritative")
-        local_pareto.write_table(
+        require_full_population(search, name)
+        project.save(search, name=name)
+        audit = search.audit
+        audit_dir = OUTPUT_DIR / "enumeration-audits" / name
+        audit_dir.mkdir(parents=True, exist_ok=True)
+        (audit_dir / "enumeration_audit.json").write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
+        for section in ("surface_A", "surface_B", "pairs"):
+            write_csv(audit_dir / f"{section.lower()}.csv", audit[section])
+        pair_totals = audit["totals"]["pairs"]
+        if pair_totals["primitive_classes_created"] != search.n_admitted:
+            raise RuntimeError(f"Search {name!r} disagrees with its enumeration audit.")
+        all_candidates.extend(candidate_rows(project, name, search))
+        local_pareto = search.pareto
+        write_csv(
             OUTPUT_DIR / "pair-local-pareto" / f"{name}.csv",
-            view="strain",
+            candidate_rows(project, name, search, local_pareto),
         )
         pareto_count = len(local_pareto)
         summary_rows.append(
@@ -351,35 +340,28 @@ def main() -> None:
                 "search_name": name,
                 "lif_miller": compact_hkl(miller_a),
                 "li2o_miller": compact_hkl(miller_b),
-                "lif_surface_id": surface_a.id_short,
-                "li2o_surface_id": surface_b.id_short,
+                "lif_surface_id": surface_a.scientific_id[-16:],
+                "li2o_surface_id": surface_b.scientific_id[-16:],
+                "search_uid": project.lineage(name).root_content_id,
                 "lif_contact_face": surface_a.termination_top,
                 "li2o_contact_face": surface_b.termination_bottom,
                 "candidate_sources_admitted": pair_totals[
                     "candidates_admitted"
                 ],
-                "unique_candidates": unique_count,
-                "retained_candidates": retained_count,
+                "unique_candidates": search.n_admitted,
+                "retained_candidates": len(search.candidates),
                 "pareto_candidates": pareto_count,
             }
         )
 
     write_csv(OUTPUT_DIR / "search-summary.csv", summary_rows)
 
-    all_candidates = project.candidates().where(search_name=names)
     if len(all_candidates) == 0:
         raise RuntimeError("The nine searches produced no interface candidates.")
 
-    all_candidates.write_table(
-        OUTPUT_DIR / "candidates-all.csv",
-        view="all",
-    )
-    aggregate_pareto = all_candidates.pareto(scope="computed")
-    aggregate_pareto.write_table(
-        OUTPUT_DIR / "candidates-aggregate-pareto.csv",
-        view="strain",
-    )
-    aggregate_pareto_rows = aggregate_pareto.to_rows(view="all")
+    write_csv(OUTPUT_DIR / "candidates-all.csv", all_candidates)
+    aggregate_pareto_rows = global_pareto(all_candidates)
+    write_csv(OUTPUT_DIR / "candidates-aggregate-pareto.csv", aggregate_pareto_rows)
 
     group_styles = {}
     for miller_a, miller_b in product(MILLERS, repeat=2):
@@ -389,10 +371,13 @@ def main() -> None:
             "marker": LI2O_MARKERS[miller_b],
         }
 
-    fig, ax = all_candidates.plot_pareto(
+    fig, ax = plot_pareto_2d(
+        all_candidates,
+        pareto=aggregate_pareto_rows,
+        ids="occurrence_id",
         x="n_atoms_estimate",
         y="strain_norm",
-        front="global",
+        show=False,
         group_by="search_name",
         group_order=names,
         group_styles=group_styles,
@@ -527,9 +512,9 @@ def main() -> None:
     fig.savefig(pdf_path)
     fig.savefig(png_path, dpi=300)
 
-    print("\nCompleted all nine LiF/Li2O low-index searches.")
+    print(f"\nCompleted {len(names)} LiF/Li2O low-index searches.")
     print(f"Candidates: {len(all_candidates)}")
-    print(f"Global Pareto candidates: {len(aggregate_pareto)}")
+    print(f"Global Pareto candidates: {len(aggregate_pareto_rows)}")
     print(f"Project: {PROJECT_DIR}")
     print(f"Outputs: {OUTPUT_DIR}")
 

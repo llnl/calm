@@ -22,9 +22,17 @@ from __future__ import annotations
 from itertools import product
 from pathlib import Path
 
-from calm import open_project
+from calm.project.snapshot_project import open_existing_snapshot_project
+from calm.viz.pareto import plot_pareto_2d
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
+
+if __package__:
+    from ._low_index_manuscript import candidate_rows, global_pareto, load_search
+    from .lif_li2o_low_index_pareto import write_csv
+else:
+    from _low_index_manuscript import candidate_rows, global_pareto, load_search
+    from lif_li2o_low_index_pareto import write_csv
 
 
 # -----------------------------------------------------------------------------
@@ -215,15 +223,15 @@ def print_global_pareto_table(
 
 
 def main() -> None:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    project = open_project(PROJECT_DIR, summarize=True)
+    with open_existing_snapshot_project(PROJECT_DIR) as project:
+        run(project)
 
-    names = [
-        search_name(miller_a, miller_b)
-        for miller_a, miller_b in product(MILLERS, repeat=2)
-    ]
-    all_candidates = project.candidates().where(search_name=names)
-    rows = all_candidates.to_rows(view="all")
+
+def run(project) -> None:
+    names = [search_name(a, b) for a, b in product(MILLERS, repeat=2)]
+    saved = set(project.names())
+    rows = [row for name in names
+            for row in candidate_rows(project, name, load_search(project, name, names=saved), detailed=False)]
     if not rows:
         raise RuntimeError(
             "No candidates were found for the nine low-index searches. Run "
@@ -262,13 +270,8 @@ def main() -> None:
             f"{len(incomplete_rows)} candidates (first values: {preview})."
         )
 
-    all_candidates.write_table(
-        OUTPUT_DIR / "candidates-strain-components.csv",
-        view="strain",
-    )
-    global_pareto_rows = (
-        all_candidates.pareto(scope="computed").to_rows(view="all")
-    )
+    write_csv(OUTPUT_DIR / "candidates-strain-components.csv", rows)
+    global_pareto_rows = global_pareto(rows)
     print_global_pareto_table(global_pareto_rows)
 
     group_styles = {}
@@ -279,10 +282,13 @@ def main() -> None:
             "marker": LI2O_MARKERS[miller_b],
         }
 
-    fig, ax = all_candidates.plot_pareto(
+    fig, ax = plot_pareto_2d(
+        rows,
+        ids="occurrence_id",
+        show=False,
         x="isotropic_strain_norm",
         y="deviatoric_strain_norm",
-        front=False,
+        show_front=False,
         group_by="search_name",
         group_order=names,
         group_styles=group_styles,
@@ -409,7 +415,7 @@ def main() -> None:
     fig.savefig(png_path, dpi=300)
 
     print("\nCompleted isotropic/deviatoric strain plot.")
-    print(f"Candidates: {len(all_candidates)}")
+    print(f"Candidates: {len(rows)}")
     print(f"Project: {PROJECT_DIR}")
     print(f"Outputs: {OUTPUT_DIR}")
 

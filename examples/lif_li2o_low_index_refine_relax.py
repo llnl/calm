@@ -31,12 +31,9 @@ the union of the pair-local front and that extension. The high-strain sampler
 is deterministic and balances surface pairs and isotropic/deviatoric strain
 character while retaining an explicit atom-count guard.
 
-CALM's current public ``Project.build_interfaces`` method reselects candidates
-from the Pareto front and therefore cannot construct this filtered dominated
-cohort. To keep this exploratory workflow out of CALM's public API, the script
-isolates construction in ``build_selected_interfaces`` using the existing
-Project-owned private build and persistence services. That compatibility shim
-is deliberately guarded and is the only private-API use in this script.
+Construction uses the exact selected occurrence, including dominated candidates.
+The periodic bicrystal has two 1.5 Å contact gaps and no external vacuum.
+These geometries and energies must not be mixed with legacy vacuum-backed results.
 
 The default calculator is GRACE-1L-OMAT on CPU. Confirm model suitability and
 convergence independently before interpreting the calculated energies.
@@ -59,12 +56,35 @@ from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 from calm import (
     BuildSettings,
+    CalculationError,
+    EnergyResult,
+    RegistrySearchResult,
+    RelaxationResult,
+    StrainPartitionScan,
     Potential,
     RegistrySettings,
     RelaxSettings,
     StrainPartitionSettings,
+    evaluate_energy,
     open_project,
+    relax_interface,
+    scan_strain_partition,
+    search_registry,
 )
+
+from calm.calculators.runtime import operation_calculator_identity
+from calm.serialization.json import canonical_json
+
+if __package__:
+    from ._low_index_manuscript import (
+        candidate_rows, energy_summary, global_pareto, load_search, registry_tables,
+        relaxation_table, stage_name, strain_table,
+    )
+else:
+    from _low_index_manuscript import (
+        candidate_rows, energy_summary, global_pareto, load_search, registry_tables,
+        relaxation_table, stage_name, strain_table,
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -83,10 +103,6 @@ MILLERS = (
     (1, 1, 1),
 )
 SEARCH_PREFIX = "lif-li2o-low-index-eps020-v1"
-
-# Increment this prefix when changing scientific controls in a way that should
-# create a distinguishable follow-up lineage.
-WORKFLOW_PREFIX = "lif-li2o-refine-relax-eps020-all-v1"
 
 # Supported values: "all_admitted", "global_pareto", "pair_pareto", "high_strain", and
 # "pair_pareto_plus_high_strain". The combined scope preserves the original
@@ -164,13 +180,6 @@ RELAX_SETTINGS = RelaxSettings(
 # Refinement failures stop the workflow because later structures would be
 # undefined. Relaxation failures are persisted and reported while allowing
 # other candidates to continue.
-CALCULATION_BACKEND = "real"
-CALCULATION_ON_ERROR = "record"
-
-REGISTRY_ENERGY_OBJECTIVE = "unrelaxed_total_energy_density_eV_per_A2"
-REGISTRY_ENERGY_UNITS = "eV_per_A2"
-
-
 # -----------------------------------------------------------------------------
 # Figure configuration
 # -----------------------------------------------------------------------------
@@ -241,17 +250,7 @@ SEARCH_ORIENTATIONS = {
 def candidate_uid(row: Mapping[str, Any]) -> str:
     """Return the full authoritative identity used to join workflow stages."""
 
-    value = (
-        row.get("candidate_uid")
-        or row.get("project_prototype_uid")
-        or row.get("prototype_uid")
-    )
-    if not value:
-        label = row.get("candidate_id") or "<unknown>"
-        raise RuntimeError(
-            f"Candidate {label!r} lacks an authoritative full identity."
-        )
-    return str(value)
+    return str(row["occurrence_id"])
 
 
 def candidate_key(row: Mapping[str, Any]) -> str:
@@ -310,7 +309,8 @@ def candidate_metadata(row: Mapping[str, Any]) -> dict[str, Any]:
         "candidate_key": candidate_key(row),
         "candidate_id": str(row.get("candidate_id") or ""),
         "candidate_uid": candidate_uid(row),
-        "project_prototype_id": row.get("project_prototype_id"),
+        "scientific_id": row["scientific_id"],
+        "search_uid": row["search_uid"],
         "search_name": name,
         "lif_surface": f"({compact_hkl(miller_a)})",
         "li2o_surface": f"({compact_hkl(miller_b)})",
@@ -360,18 +360,12 @@ def write_csv(
         writer.writerows(dict(row) for row in rows)
 
 
-def pair_pareto_rows(project: Any) -> list[dict[str, Any]]:
+def pair_pareto_rows(project: Any, searches) -> list[dict[str, Any]]:
     """Return the deterministically ordered union of pair-local fronts."""
 
     rows: list[dict[str, Any]] = []
-    for name in SEARCH_ORIENTATIONS:
-        rows.extend(
-            dict(row)
-            for row in project.search(name)
-            .candidates()
-            .pareto(scope="authoritative")
-            .to_rows(view="all")
-        )
+    for name, search in searches.items():
+        rows.extend(candidate_rows(project, name, search, search.pareto, detailed=False))
     rows.sort(key=candidate_sort_key)
     return rows
 
@@ -391,6 +385,7 @@ def high_strain_rows(
     project: Any,
     *,
     excluded_uids: set[str],
+    searches,
 ) -> list[dict[str, Any]]:
     """Select a deterministic, strain-character-balanced extension cohort."""
 
@@ -412,11 +407,8 @@ def high_strain_rows(
         )
 
     selected: list[dict[str, Any]] = []
-    for name in SEARCH_ORIENTATIONS:
-        admitted = [
-            dict(row)
-            for row in project.search(name).candidates().to_rows(view="all")
-        ]
+    for name, search in searches.items():
+        admitted = candidate_rows(project, name, search, detailed=False)
         eligible = []
         for row in admitted:
             uid = candidate_uid(row)
@@ -459,7 +451,7 @@ def high_strain_rows(
     return selected
 
 
-def all_admitted_rows(project: Any) -> list[dict[str, Any]]:
+def all_admitted_rows(project: Any, searches) -> list[dict[str, Any]]:
     """Select every retained unique candidate within explicit scalar bounds."""
 
     if not isfinite(MAX_PRINCIPAL_LOG_STRAIN) or MAX_PRINCIPAL_LOG_STRAIN < 0.0:
@@ -468,18 +460,8 @@ def all_admitted_rows(project: Any) -> list[dict[str, Any]]:
         raise ValueError("MAX_INTERFACE_ATOMS must be positive or None.")
 
     rows: list[dict[str, Any]] = []
-    for name in SEARCH_ORIENTATIONS:
-        search = project.search(name)
-        admitted = search.candidates().to_rows(view="all")
-        unique_count = int(search.enumeration_audit().totals["pairs"][
-            "primitive_classes_created"
-        ])
-        if len(admitted) != unique_count:
-            raise RuntimeError(
-                f"Search {name!r} retained {len(admitted)} of {unique_count} "
-                "unique admitted candidates. Increase the enumeration script's "
-                "max_candidates and rerun the search before refinement."
-            )
+    for name, search in searches.items():
+        admitted = candidate_rows(project, name, search, detailed=False)
         selected = []
         for row in admitted:
             if max_abs_principal_log_strain(row) > (
@@ -498,35 +480,35 @@ def all_admitted_rows(project: Any) -> list[dict[str, Any]]:
     return rows
 
 
-def select_candidate_rows(project: Any) -> list[dict[str, Any]]:
+def select_candidate_rows(project: Any, searches) -> list[dict[str, Any]]:
     """Select all admitted candidates or an explicitly requested subset."""
 
-    names = list(SEARCH_ORIENTATIONS)
     pair_rows: list[dict[str, Any]] | None = None
     if CANDIDATE_SCOPE == "all_admitted":
-        rows = all_admitted_rows(project)
+        rows = all_admitted_rows(project, searches)
     elif CANDIDATE_SCOPE == "global_pareto":
-        collection = project.candidates().where(search_name=names)
+        population = [row for name, search in searches.items()
+                      for row in candidate_rows(project, name, search, detailed=False)]
         rows = [
             {
                 **dict(row),
                 "analysis_cohort": "global_pareto",
             }
-            for row in collection.pareto(scope="computed").to_rows(view="all")
+            for row in global_pareto(population)
         ]
         rows.sort(key=candidate_sort_key)
     elif CANDIDATE_SCOPE == "pair_pareto":
         rows = [
             {**row, "analysis_cohort": "pair_pareto"}
-            for row in pair_pareto_rows(project)
+            for row in pair_pareto_rows(project, searches)
         ]
     elif CANDIDATE_SCOPE in {
         "high_strain",
         "pair_pareto_plus_high_strain",
     }:
-        pair_rows = pair_pareto_rows(project)
+        pair_rows = pair_pareto_rows(project, searches)
         excluded = {candidate_uid(row) for row in pair_rows}
-        extension = high_strain_rows(project, excluded_uids=excluded)
+        extension = high_strain_rows(project, excluded_uids=excluded, searches=searches)
         if CANDIDATE_SCOPE == "high_strain":
             rows = extension
         else:
@@ -573,123 +555,70 @@ def select_candidate_rows(project: Any) -> list[dict[str, Any]]:
     return rows
 
 
-def build_selected_interfaces(
-    project: Any,
-    selected_rows: Sequence[Mapping[str, Any]],
-) -> dict[str, str]:
-    """Build exactly the script-selected candidates and return persistent UIDs.
-
-    CALM's current public builder always performs its own Pareto selection. This
-    standalone analysis needs admitted dominated candidates, so construction is
-    delegated directly to the Project-owned build and persistence services. Keep
-    this compatibility shim local to the exploratory script; it intentionally
-    does not alter or extend CALM's supported public API.
-    """
-
-    build_service = getattr(project, "_interface_builds", None)
-    build_one = getattr(build_service, "_build_interface_model", None)
-    saver = getattr(project, "_saver", None)
-    persist_one = getattr(saver, "record_interface_model", None)
-    if not callable(build_one) or not callable(persist_one):
-        raise RuntimeError(
-            "This script requires the CALM Project-owned interface build and "
-            "persistence services used by the reviewed repository snapshot. "
-            "The installed CALM version is incompatible with this standalone "
-            "analysis shim."
-        )
-
-    by_search: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+def build_selected_interfaces(project, selected_rows, searches):
+    """Build precisely the chosen search occurrence; never reselect a front."""
+    requested = {candidate_uid(row) for row in selected_rows}
+    exact = {(name, candidate.occurrence_id): candidate for name, search in searches.items()
+             for candidate in search.candidates if candidate.occurrence_id in requested}
+    built = {}
     for row in selected_rows:
-        by_search[str(row["search_name"])].append(row)
-
-    built_by_candidate: dict[str, str] = {}
-    for name in SEARCH_ORIENTATIONS:
-        targets = by_search.get(name, [])
-        if not targets:
-            continue
-
-        search = project.search(name)
-        target_uids = {candidate_uid(row) for row in targets}
-        selected = search.candidates().where(candidate_uid=target_uids)
-        if len(selected) != len(target_uids):
-            raise RuntimeError(
-                f"Search {name!r} resolved {len(selected)} of "
-                f"{len(target_uids)} explicitly selected candidates."
-            )
-
-        report = selected.validate_buildable()
-        if not report.ok:
-            raise RuntimeError(
-                f"Buildability validation failed for selected candidates in "
-                f"{name!r}:\n{report.summary()}"
-            )
-
-        print(f"\nBuilding {len(selected)} script-selected candidates for {name}")
-
-        for row in targets:
-            if not (
-                row.get("project_prototype_uid")
-                or row.get("project_prototype_id")
-            ):
-                raise RuntimeError(
-                    f"Candidate {candidate_key(row)!r} lacks an authoritative "
-                    "persistent prototype identity."
-                )
-
-            model = build_one(dict(row), settings=BUILD_SETTINGS)
-            if getattr(model, "candidate", None) is None:
-                model.candidate = dict(row)
-            persisted = persist_one(
-                model,
-                name=f"{WORKFLOW_PREFIX}-{candidate_key(row)}-built",
-            )
-            interface_uid = (
-                persisted.get("uid_full")
-                if isinstance(persisted, Mapping)
-                else getattr(persisted, "uid_full", None)
-            ) or (
-                persisted.get("id_short")
-                if isinstance(persisted, Mapping)
-                else getattr(persisted, "id_short", None)
-            )
-            if not interface_uid:
-                raise RuntimeError(
-                    "Persisted interface for candidate "
-                    f"{candidate_key(row)!r} lacks persistent identity."
-                )
-            built_by_candidate[candidate_key(row)] = str(interface_uid)
-
-    if len(built_by_candidate) != len(selected_rows):
-        raise RuntimeError(
-            "Not every selected candidate was mapped to a built interface."
-        )
-    return built_by_candidate
+        key = candidate_key(row)
+        candidate = exact[row["search_name"], candidate_uid(row)]
+        interface = candidate.build(settings=BUILD_SETTINGS)
+        project.save(interface, name=stage_name(key, "built"))
+        if key in built:
+            raise RuntimeError(f"Duplicate candidate output key {key!r}.")
+        built[key] = interface
+    return built
 
 
-def successful_relaxation_row(
-    rows: Sequence[Mapping[str, Any]],
-) -> dict[str, Any] | None:
-    """Return the single converged relaxation row, if present."""
+def completed_stage(project, name, kind, source, settings, evidence, calculate, *, names):
+    """Reuse a checkpoint only for the exact input, controls and calculator."""
+    if name in names:
+        result = project.load(name)
+        if not isinstance(result, kind):
+            raise RuntimeError(f"Wrong snapshot type under {name!r}.")
+        if isinstance(result, EnergyResult):
+            parent = result.interface
+        elif isinstance(result, RelaxationResult):
+            parent = result.input_interface
+        else:
+            parent = result.source_interface
+        actual = result.calculator if hasattr(result, "calculator") else result.calculator_evidence
+        if (project.lineage(parent).root_content_id != project.lineage(source).root_content_id
+                or (settings is not None and canonical_json(result.settings.to_dict()) != canonical_json(settings.to_dict()))
+                or actual != evidence):
+            raise RuntimeError(f"Snapshot {name!r} differs from the requested stage. Use a fresh project or name.")
+        return result
+    result = calculate()
+    if isinstance(result, RelaxationResult) or result.status == "completed":
+        project.save(result, name=name)
+        names.add(name)
+    return result
 
-    successful = [
-        dict(row)
-        for row in rows
-        if row.get("final_energy_eV") is not None
-        and row.get("converged") is True
-        and row.get("failure") in (None, {})
-    ]
-    if len(successful) > 1:
-        raise RuntimeError("Expected one relaxation result per candidate.")
-    return successful[0] if successful else None
+
+def write_refinement_tables(directory, strain_rows, registry_row, trace_rows, strain, registry):
+    write_csv(directory / "strain_partition_results.csv", strain_rows)
+    write_csv(directory / "registry_search_results.csv", [registry_row])
+    write_csv(directory / "registry_search_trace.csv", trace_rows)
+    for stem, interface in (("strain_partitioned", strain.best_interface), ("registry_refined", registry.best_interface)):
+        row = interface.to_dict()
+        write_csv(directory / f"{stem}_interfaces.csv", [{**row, "uid_full": interface.scientific_id}])
+        write_csv(directory / f"{stem}_interface_strain.csv", [{
+            "uid_full": interface.scientific_id, "alpha": interface.alpha, **row["strain_state"],
+        }])
 
 
 def run_candidate_followups(
     project: Any,
     selected_rows: Sequence[Mapping[str, Any]],
-    built_by_candidate: Mapping[str, str],
+    built_by_candidate: Mapping[str, Any],
+    potential: Potential,
 ) -> dict[str, list[dict[str, Any]]]:
     """Run refinement and relaxation for every selected candidate."""
 
+    evidence = operation_calculator_identity(potential=potential)
+    names = set(project.names())
     selected_output = [
         {**dict(candidate), **candidate_metadata(candidate)}
         for candidate in selected_rows
@@ -738,175 +667,67 @@ def run_candidate_followups(
             translation_step=REGISTRY_TRANSLATION_STEP,
             seed=registry_seed(candidate, index),
         )
-        refinement = project.refine_interfaces(
-            str(candidate["search_name"]),
-            interfaces=built_by_candidate[key],
-            strain_settings=STRAIN_PARTITION_SETTINGS,
-            registry_settings=registry_settings,
-            label_prefix=f"{WORKFLOW_PREFIX}-{key}",
-            on_error="raise",
+        built = built_by_candidate[key]
+        strain_name, registry_name, relax_name, energy_name = (
+            stage_name(key, suffix) for suffix in ("strain", "registry", "relaxation", "terminal-energy")
         )
-        if not refinement.ok:
-            raise RuntimeError(refinement.summary())
-        refinement.write_outputs(
-            candidate_dir,
-            filename_prefix="",
-            plots=(),
-        )
-
-        if refinement.strain_scan is None or refinement.registry_run is None:
-            raise RuntimeError(
-                f"Refinement for {key!r} did not return both result stages."
-            )
-        strain_rows = refinement.strain_scan.to_rows(view="all")
-        registry_rows = refinement.registry_run.to_rows(view="all")
-        trace_rows = refinement.registry_run.trace_rows()
+        strain = completed_stage(project, strain_name, StrainPartitionScan, built,
+                                 STRAIN_PARTITION_SETTINGS, evidence,
+                                 lambda: scan_strain_partition(built, settings=STRAIN_PARTITION_SETTINGS,
+                                                               potential=potential), names=names)
+        if strain.status != "completed" or strain.best_interface is None:
+            raise RuntimeError(f"Incomplete strain scan for {key}: {strain.status}")
+        registry = completed_stage(project, registry_name, RegistrySearchResult, strain.best_interface,
+                                   registry_settings, evidence,
+                                   lambda: search_registry(strain.best_interface, settings=registry_settings,
+                                                           potential=potential), names=names)
+        if registry.status != "completed" or registry.best_interface is None:
+            raise RuntimeError(f"Incomplete registry search for {key}: {registry.status}")
+        selected = registry.best_interface
+        strain_rows = strain_table(project, strain_name, strain)
+        registry_row, trace_rows = registry_tables(project, registry_name, registry)
+        write_refinement_tables(candidate_dir, strain_rows, registry_row, trace_rows, strain, registry)
         strain_points.extend(add_metadata(strain_rows, metadata))
-        registry_results.extend(add_metadata(registry_rows, metadata))
+        registry_results.extend(add_metadata([registry_row], metadata))
         registry_trace.extend(add_metadata(trace_rows, metadata))
 
-        registry_interfaces = refinement.interfaces(stage="registry_refined")
-        if len(registry_interfaces) != 1:
-            raise RuntimeError(
-                f"Expected one registry-refined interface for {key!r}; "
-                f"found {len(registry_interfaces)}."
-            )
-        registry_all = registry_interfaces.to_rows(view="all")[0]
-        registry_construction = registry_interfaces.to_rows(
-            view="construction"
-        )[0]
-        n_atoms = registry_construction.get("n_atoms")
-        if n_atoms is None or int(n_atoms) <= 0:
-            raise RuntimeError(f"Registry-refined interface {key!r} lacks atoms.")
-        n_atoms = int(n_atoms)
-
-        if len(registry_rows) != 1:
-            raise RuntimeError(
-                f"Expected one registry result for {key!r}; "
-                f"found {len(registry_rows)}."
-            )
-        registry_row = registry_rows[0]
-        objective = registry_row.get("objective")
-        objective_units = registry_row.get("objective_units")
-        if objective != REGISTRY_ENERGY_OBJECTIVE:
-            raise RuntimeError(
-                f"Registry result for {key!r} uses unsupported objective "
-                f"{objective!r}."
-            )
-        if objective_units != REGISTRY_ENERGY_UNITS:
-            raise RuntimeError(
-                f"Registry result for {key!r} uses unsupported units "
-                f"{objective_units!r}."
-            )
-
-        area_A2 = registry_construction.get("area_A2")
-        score_eV_per_A2 = registry_row.get("score")
-        if area_A2 is None or score_eV_per_A2 is None:
-            raise RuntimeError(
-                f"Registry result for {key!r} lacks energy density or area."
-            )
-        area_A2 = float(area_A2)
-        score_eV_per_A2 = float(score_eV_per_A2)
-        unrelaxed_energy = score_eV_per_A2 * area_A2
-        if (
-            not isfinite(area_A2)
-            or area_A2 <= 0.0
-            or not isfinite(score_eV_per_A2)
-            or not isfinite(unrelaxed_energy)
-        ):
-            raise RuntimeError(
-                f"Registry result for {key!r} has invalid energy or area."
-            )
-        unrelaxed_row = {
-            **metadata,
-            "registry_followup_id": registry_row.get("followup_id"),
-            "registry_interface_uid": registry_all.get("uid_full"),
-            "objective": objective,
-            "objective_units": objective_units,
-            "unrelaxed_energy_density_eV_per_A2": score_eV_per_A2,
-            "area_A2": area_A2,
-            "energy_eV": unrelaxed_energy,
-            "energy_source": "registry_selected_objective_times_area",
+        density = registry_row["score"]
+        area = selected.area_A2
+        initial = density * area
+        if not (area > 0 and isfinite(initial)):
+            raise RuntimeError(f"Invalid registry energy or area for {key}.")
+        target = {
+            **metadata, "n_atoms": selected.n_atoms, "selected_alpha": strain.best_point.alpha,
+            "registry_seed": registry.requested_seed, "registry_effective_seed": registry.effective_seed,
+            "registry_shift_frac_a": registry.best_translation,
+            "registry_interface_uid": selected.scientific_id,
+            "registry_snapshot_name": registry_name, "registry_snapshot_uid": registry_row["registry_snapshot_uid"],
+            "strain_snapshot_name": strain_name, "strain_snapshot_uid": strain_rows[0]["strain_snapshot_uid"],
+            "unrelaxed_energy_density_eV_per_A2": density, "interface_area_A2": area,
         }
-        unrelaxed_results.append(unrelaxed_row)
-
-        relaxation = project.relax_interfaces(
-            registry_interfaces,
-            settings=RELAX_SETTINGS,
-            backend=CALCULATION_BACKEND,
-            resume=True,
-            partial_resume=True,
-            on_error=CALCULATION_ON_ERROR,
-        )
-        raw_relaxation_rows = relaxation.to_rows(view="all")
-        relaxation_results.extend(
-            add_metadata(raw_relaxation_rows, metadata)
-        )
-
-        relaxed_row = successful_relaxation_row(raw_relaxation_rows)
-        if relaxed_row is None:
-            failure_rows.append(
-                {
-                    **metadata,
-                    "unrelaxed_energy_ok": True,
-                    "relaxation_converged": relaxed_row is not None,
-                    "registry_interface_uid": registry_all.get("uid_full"),
-                }
-            )
-            print(
-                f"WARNING: {key} lacks a converged relaxation result; "
-                "it will be omitted from relaxation-energy plots."
-            )
-            checkpoint_results(
-                snapshot(),
-                completed=index + 1,
-                total=len(selected_rows),
-                state="running",
-            )
-            continue
-
-        relaxed_energy = float(relaxed_row["final_energy_eV"])
-        delta_energy = relaxed_energy - unrelaxed_energy
-        if not all(
-            isfinite(value)
-            for value in (unrelaxed_energy, relaxed_energy, delta_energy)
-        ):
-            raise RuntimeError(f"Non-finite relaxation energy for {key!r}.")
-
-        selected_strain_rows = [
-            row for row in strain_rows if row.get("is_selected") is True
-        ]
-        selected_alpha = (
-            float(selected_strain_rows[0]["alpha"])
-            if len(selected_strain_rows) == 1
-            else None
-        )
-        registry_shift = (
-            registry_rows[0].get("registry_shift_frac_a")
-            if len(registry_rows) == 1
-            else None
-        )
-        summary_rows.append(
-            {
-                **metadata,
-                "n_atoms": n_atoms,
-                "selected_alpha": selected_alpha,
-                "registry_shift_frac_a": registry_shift,
-                "registry_seed": registry_seed(candidate, index),
-                "registry_interface_uid": registry_all.get("uid_full"),
-                "unrelaxed_energy_source": unrelaxed_row["energy_source"],
-                "unrelaxed_energy_density_eV_per_A2": score_eV_per_A2,
-                "interface_area_A2": area_A2,
-                "relaxation_result_uid": relaxed_row.get("uid_full"),
-                "unrelaxed_energy_eV": unrelaxed_energy,
-                "relaxed_energy_eV": relaxed_energy,
-                "relaxation_energy_eV": delta_energy,
-                "relaxation_energy_eV_per_atom": delta_energy / n_atoms,
-                "relaxation_converged": True,
-                "relaxation_steps": relaxed_row.get("n_steps"),
-                "max_force_eV_per_A": relaxed_row.get("max_force_eV_per_A"),
-            }
-        )
+        unrelaxed_results.append({**target, "objective": registry.objective,
+                                  "objective_units": registry_row["objective_units"],
+                                  "area_A2": area, "energy_eV": initial,
+                                  "energy_source": "registry_selected_objective_times_area"})
+        try:
+            relaxation = completed_stage(project, relax_name, RelaxationResult, selected, RELAX_SETTINGS,
+                                         evidence, lambda: relax_interface(selected, settings=RELAX_SETTINGS,
+                                                                            potential=potential), names=names)
+            energy = completed_stage(project, energy_name, EnergyResult, relaxation.interface,
+                                     None, evidence, lambda: evaluate_energy(relaxation.interface,
+                                                                            potential=potential), names=names
+                                     ) if relaxation.converged else None
+            relaxed_row = relaxation_table(project, relax_name, relaxation, energy_name if energy else None, energy)
+        except CalculationError as exc:
+            relaxed_row = {"status": "failed", "converged": False, "failure": str(exc),
+                           "target_uid_full": selected.scientific_id}
+        relaxation_results.append({**metadata, **relaxed_row})
+        if relaxed_row["converged"]:
+            summary_rows.append(energy_summary(target, relaxed_row))
+        else:
+            failure_rows.append({**target, **relaxed_row, "unrelaxed_energy_ok": True,
+                                 "relaxation_converged": False})
+            print(f"WARNING: {key} lacks a converged relaxation/energy pair.")
 
         checkpoint_results(
             snapshot(),
@@ -1339,7 +1160,7 @@ def write_aggregate_outputs(
         "candidate_key",
         "candidate_id",
         "candidate_uid",
-        "project_prototype_id",
+        "scientific_id",
         "search_name",
         "lif_surface",
         "li2o_surface",
@@ -1541,74 +1362,44 @@ def main() -> None:
     )
     args = parser.parse_args()
     INCLUDE_DETAIL_FIGURES = INCLUDE_DETAIL_FIGURES or args.detail_figures
-    if not PROJECT_DIR.exists():
-        raise FileNotFoundError(
-            f"CALM project not found at {PROJECT_DIR}. Run "
-            "lif_li2o_low_index_pareto.py first."
-        )
+    from calm.project.snapshot_project import open_existing_snapshot_project
+
+    selection_only = SELECTION_ONLY or args.selection_only
+    opener = open_existing_snapshot_project if selection_only else open_project_for_refinement
+    with opener(PROJECT_DIR) as project:
+        run(project, selection_only=selection_only)
+
+
+def open_project_for_refinement(path):
+    # Validate that an initialized project exists before opening the writer.
+    from calm.project.snapshot_project import open_existing_snapshot_project
+
+    with open_existing_snapshot_project(path):
+        pass
+    return open_project(path)
+
+
+def run(project, potential=None, *, selection_only=False):
+    names = set(project.names())
+    searches = {name: load_search(project, name, names=names) for name in SEARCH_ORIENTATIONS}
+    selected_rows = select_candidate_rows(project, searches)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    project = open_project(PROJECT_DIR, summarize=True)
-    selected_rows = select_candidate_rows(project)
-    print(
-        f"\nSelected {len(selected_rows)} candidates from "
-        f"{CANDIDATE_SCOPE!r}."
-    )
-    selection_plan = [
-        {**dict(row), **candidate_metadata(row)} for row in selected_rows
-    ]
-    write_csv(
-        OUTPUT_DIR / "selection-plan.csv",
-        selection_plan,
-        preferred=(
-            "analysis_cohort",
-            "candidate_key",
-            "candidate_id",
-            "candidate_uid",
-            "search_name",
-            "lif_surface",
-            "li2o_surface",
-            "n_atoms_estimate",
-            "strain_norm",
-            "isotropic_strain_norm",
-            "deviatoric_strain_norm",
-        ),
-    )
-    print(f"Selection plan: {OUTPUT_DIR / 'selection-plan.csv'}")
-    if SELECTION_ONLY or args.selection_only:
+    selection_plan = [{**row, **candidate_metadata(row)} for row in selected_rows]
+    write_csv(OUTPUT_DIR / "selection-plan.csv", selection_plan)
+    print(f"Selected {len(selected_rows)} candidates from {CANDIDATE_SCOPE!r}.")
+    if selection_only:
         print("Selection only; no interfaces or calculations were run.")
-        return
-
-    potential = Potential.grace(
-        POTENTIAL_MODEL,
-        device=POTENTIAL_DEVICE,
-        quiet=POTENTIAL_QUIET,
-    )
+        return None
+    if potential is None:
+        potential = Potential.grace(POTENTIAL_MODEL, device=POTENTIAL_DEVICE, quiet=POTENTIAL_QUIET)
     potential.validate()
-    project.configure(mlip="grace", calculator=potential.to_spec())
-
-    built_by_candidate = build_selected_interfaces(project, selected_rows)
-    results = run_candidate_followups(
-        project,
-        selected_rows,
-        built_by_candidate,
-    )
-    write_aggregate_outputs(results)
-    make_figures(results)
-    checkpoint_results(
-        results,
-        completed=len(selected_rows),
-        total=len(selected_rows),
-        state="complete",
-        force=True,
-    )
-
-    print("\nCompleted LiF/Li2O refinement and relaxation workflow.")
-    print(f"Selected candidates: {len(selected_rows)}")
-    print(f"Complete relaxation-energy pairs: {len(results['summary'])}")
-    print(f"Incomplete candidates: {len(results['failures'])}")
-    print(f"Project: {PROJECT_DIR}")
-    print(f"Outputs: {OUTPUT_DIR}")
+    built = build_selected_interfaces(project, selected_rows, searches)
+    results = run_candidate_followups(project, selected_rows, built, potential)
+    write_aggregate_outputs(results, output_dir=OUTPUT_DIR)
+    make_figures(results, output_dir=OUTPUT_DIR)
+    checkpoint_results(results, completed=len(selected_rows), total=len(selected_rows), state="complete", force=True)
+    print(f"Complete relaxation-energy pairs: {len(results['summary'])}; incomplete: {len(results['failures'])}")
+    return results
 
 
 if __name__ == "__main__":

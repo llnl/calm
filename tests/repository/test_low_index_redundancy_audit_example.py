@@ -132,7 +132,7 @@ def _project(module, monkeypatch, search=None):
     )
 
 
-def test_example_imports_only_the_public_calm_root() -> None:
+def test_example_imports_canonical_snapshot_and_search_apis() -> None:
     tree = ast.parse(SCRIPT_PATH.read_text(encoding="utf-8"))
     calm_imports = [
         node
@@ -147,9 +147,10 @@ def test_example_imports_only_the_public_calm_root() -> None:
         )
     ]
 
-    assert len(calm_imports) == 1
-    assert isinstance(calm_imports[0], ast.ImportFrom)
-    assert calm_imports[0].module == "calm"
+    assert {(node.module, tuple(alias.name for alias in node.names)) for node in calm_imports} == {
+        ("calm", ("InterfaceSearchResult",)),
+        ("calm.project.snapshot_project", ("open_existing_snapshot_project",)),
+    }
 
 
 def test_example_builds_exact_accounting_and_identity_funnel(monkeypatch) -> None:
@@ -221,7 +222,7 @@ def test_example_main_writes_all_five_outputs(tmp_path, monkeypatch) -> None:
     (project_dir / "calm.sqlite").touch()
     output_dir = tmp_path / "audit"
     project = _project(module, monkeypatch)
-    monkeypatch.setattr(module, "open_project", lambda path: nullcontext(project))
+    monkeypatch.setattr(module, "open_existing_snapshot_project", lambda path: nullcontext(project))
 
     result = module.main(
         [

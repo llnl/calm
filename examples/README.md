@@ -74,6 +74,45 @@ converged `Material`, and writes
 the optimized bulk as `optimized-cu.extxyz` in the current directory. EMT is a
 demonstration calculator, not a general recommendation for physical Cu studies.
 
+## Low-index LiF/Li2O manuscript workflow
+
+Run these scripts from the repository root. The first two use GRACE-1L-OMAT
+on CPU and can be expensive. Use a fresh work directory for the snapshot-based
+workflow; archive any old project and outputs separately. Existing legacy
+databases are not converted.
+
+```bash
+python examples/lif_li2o_low_index_pareto.py
+python examples/lif_li2o_low_index_refine_relax.py --selection-only
+python examples/lif_li2o_low_index_refine_relax.py
+python examples/lif_li2o_low_index_strain_components.py
+python examples/lif_li2o_plot_partial_refine_relax.py --summary-only
+```
+
+The producer saves the optimized bulks, distinct terminations, and complete
+ordered searches. Pair-local fronts use each search's saved Pareto membership;
+the global front is computed on the combined population using atom count and
+`d_cell`. Both strain figures preserve that membership, even when their axes
+show different strain diagnostics.
+
+Refinement builds the exact selected occurrence, including dominated candidates
+in the default all-admitted scope. The canonical builder creates a periodic
+bicrystal with two **1.5 Å contact separations** and no external vacuum. The
+10 Å per-side vacuum setting still applies to the input surfaces, not the
+bicrystal. The old managed builder passed the second separation through its
+legacy vacuum construction path. Historical refinement results are not
+interchangeable with the new snapshots; do not combine their traces or assume
+numerical energy parity. The seed policy retains the same base seed, but new
+occurrence and operation identities need not reproduce the old proposal stream.
+
+The registry objective is raw total potential energy divided by the in-plane
+area, not an interfacial excess energy or a work of adhesion. The relaxation
+plots show `(E_relaxed − E_unrelaxed) / N` in eV/atom for converged fixed-cell
+relaxations. `E_unrelaxed` is the selected registry energy density times area;
+`E_relaxed` is a single-point calculation on the exact terminal structure with
+the same potential. The partial plotter reads committed snapshots and does not
+run calculators.
+
 ## Low-index redundancy audit
 
 Given named interface-search snapshots for the low-index LiF/Li2O pairs,
@@ -86,10 +125,8 @@ python examples/lif_li2o_low_index_redundancy_audit.py
 The script writes separate tables for the finite HNF-pair filters, enumeration
 work counters, and exact coupled-identity quotient. Keeping those populations
 separate prevents unlike units from being presented as one reduction funnel.
-Both low-index readers on this page require a snapshot project. The legacy
-low-index Pareto producer has not yet been migrated and its database cannot be
-opened by these readers. Save complete canonical searches under the expected
-names (or pass `--search-name` for individual snapshots). Exact funnel counts
+The readers require an initialized snapshot project. Use the producer's saved
+names or pass `--search-name` for individual snapshots. Exact funnel counts
 require the v2 enumeration audit and the full retained candidate population.
 
 ## Dataset and campaign follow-ups

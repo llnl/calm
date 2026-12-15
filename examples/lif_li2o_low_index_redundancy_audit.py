@@ -24,7 +24,8 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 
-from calm import InterfaceSearchResult, open_project
+from calm import InterfaceSearchResult
+from calm.project.snapshot_project import open_existing_snapshot_project
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -664,7 +665,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     per_search_rows: list[dict[str, object]] = []
     multiplicity_rows: list[dict[str, object]] = []
-    with open_project(project_dir) as project:
+    with open_existing_snapshot_project(project_dir) as project:
         for name in names:
             row, class_rows = collect_search(project, name)
             per_search_rows.append(row)
