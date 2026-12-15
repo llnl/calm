@@ -231,6 +231,13 @@ def _value_dict(value: Any) -> Any:
         return value.to_dict()
     if isinstance(value, Potential):
         return value.to_spec()
+    if isinstance(value, ReferenceEnergySettings) and value.reference_evidence is not None:
+        from calm.interface.energy.standalone import ManualReferenceEvidence
+        from calm.project.storage.codecs import _encode_manual_evidence
+
+        if not isinstance(value.reference_evidence, ManualReferenceEvidence):
+            raise TypeError("reference_evidence must be ManualReferenceEvidence.")
+        return {**value.to_dict(), "reference_evidence": _encode_manual_evidence(value.reference_evidence)}
     if isinstance(value, tuple):
         return list(value)
     to_dict = getattr(value, "to_dict", None)

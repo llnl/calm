@@ -255,14 +255,17 @@ class SnapshotProject:
         self._store.close()
 
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
-        """Execute snapshot campaign stages, including calculated energetics."""
+        """Execute snapshot campaign stages, including calculated and manual energetics."""
         self._ensure_open()
         if any(stage not in {"search", "build", "refine", "relax", "energy"} for stage in campaign.settings.stages):
             raise NotImplementedError("Campaign contains a stage not implemented in snapshot campaign execution.")
         if "energy" in campaign.settings.stages:
             for settings in campaign.effective_settings:
                 if settings.reference_settings is not None:
-                    raise NotImplementedError("Managed manual reference energies are not yet implemented.")
+                    settings.reference_settings.validate_for(settings.energy_convention, require_typed_evidence=True)
+                    if settings.surface_relaxation is not None:
+                        raise ValueError("surface_relaxation is supported only for calculated adhesion.")
+                    continue
                 convention = settings.energy_convention
                 adhesion = convention is not None and convention.formula == "work_of_adhesion_relaxed_surfaces"
                 if convention is not None:
@@ -697,7 +700,9 @@ class SnapshotProject:
                               resume_ineligible_reason: str | None) -> None:
         """Evaluate the latest exact states and checkpoint each ordered input/result pair."""
         from calm.calculators.exceptions import CalculatorError
-        from calm.interface.energy.standalone import derive_interfacial_energy, evaluate_reference_energies
+        from calm.interface.energy.standalone import (
+            derive_interfacial_energy, evaluate_reference_energies, manual_reference_energies,
+        )
         from calm.interface.refinement.relaxation import RelaxationResult, evaluate_energy
         from calm.project.campaign_declarations import CampaignStageOutcome
 
@@ -730,11 +735,16 @@ class SnapshotProject:
                 raw = evaluate_energy(interface, potential=effective.potential, settings=effective.energy_settings)
                 item_results.append(raw)
                 if convention is not None:
-                    # Keep the actual relaxation evidence, not just its terminal geometry.
-                    references = evaluate_reference_energies(
-                        target, convention=convention, potential=effective.potential,
-                        settings=effective.energy_settings, surface_relaxation=effective.surface_relaxation,
-                    )
+                    if effective.reference_settings is not None:
+                        # Standalone validation binds the evidence to this exact raw-energy target.
+                        references = manual_reference_energies(raw, convention=convention,
+                                                               settings=effective.reference_settings)
+                    else:
+                        # Keep the actual relaxation evidence, not just its terminal geometry.
+                        references = evaluate_reference_energies(
+                            target, convention=convention, potential=effective.potential,
+                            settings=effective.energy_settings, surface_relaxation=effective.surface_relaxation,
+                        )
                     item_results.append(references)
                     item_results.append(derive_interfacial_energy(raw, references, convention=convention))
             except (CalculatorError, TypeError, ValueError, LookupError, RuntimeError) as exc:
@@ -1175,7 +1185,7 @@ def open_snapshot_project(path: str | Path) -> SnapshotProject:
 def _campaign_settings_from_payload(payload: Mapping[str, Any]):
     from calm.project.campaign_declarations import CampaignBuildSelection, CampaignSettings
     from calm.public.inputs.settings import (BuildSettings, EnergySettings,
-        ReferenceEnergySettings, RegistrySettings, RelaxSettings, StrainPartitionSettings)
+        RegistrySettings, RelaxSettings, StrainPartitionSettings)
     from calm.public.inputs.potentials import Potential
     data = dict(payload)
     selection = data.get("build_selection")
@@ -1195,7 +1205,7 @@ def _campaign_settings_from_payload(payload: Mapping[str, Any]):
         if data.get(key) is not None:
             data[key] = _decode_campaign_convention(data[key])
     if data.get("reference_settings") is not None:
-        data["reference_settings"] = ReferenceEnergySettings(**data["reference_settings"])
+        data["reference_settings"] = _typed_setting("reference_settings", data["reference_settings"])
     if data.get("surface_relaxation") is not None:
         data["surface_relaxation"] = RelaxSettings(**data["surface_relaxation"])
     potential = data.get("potential")
@@ -1333,7 +1343,10 @@ def _typed_setting(name: str, payload: Mapping[str, Any]):
            "strain_settings": StrainPartitionSettings, "registry_settings": RegistrySettings,
            "relax_settings": RelaxSettings, "energy_settings": EnergySettings,
            "reference_settings": ReferenceEnergySettings, "surface_relaxation": RelaxSettings}[name]
-    return cls(**dict(payload))
+    fields = dict(payload)
+    if name == "reference_settings" and "reference_evidence" in fields:
+        fields["reference_evidence"] = codecs._decode_manual_evidence(fields["reference_evidence"])
+    return cls(**fields)
 
 
 def _decode_search_settings(payload: Mapping[str, Any]):

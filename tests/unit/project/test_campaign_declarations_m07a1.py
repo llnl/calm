@@ -1115,7 +1115,7 @@ def test_managed_raw_energy_resume_reevaluates_even_completed_checkpoint(tmp_pat
             assert "reexecuted" in row["diagnostics"]["resume_ineligible_reason"]
 
 
-def test_managed_manual_references_rejected_before_scientific_execution(tmp_path, raw_energy_inputs, monkeypatch):
+def test_managed_manual_references_require_typed_evidence_before_execution(tmp_path, raw_energy_inputs, monkeypatch):
     from calm.interface.model import InterfaceCandidate
     from calm.public.inputs.settings import EnergyConvention, ReferenceEnergySettings
 
@@ -1134,9 +1134,146 @@ def test_managed_manual_references_rejected_before_scientific_execution(tmp_path
         campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
             stages=("build", "energy"), potential=potential, build_settings=build,
             build_selection=CampaignBuildSelection("top", n=1)))
-        with pytest.raises(NotImplementedError, match="manual reference energies"):
+        with pytest.raises(ValueError, match="require typed reference_evidence"):
             campaign.run()
         assert not campaign.reports()
+
+
+@pytest.fixture
+def managed_manual_inputs(raw_energy_inputs):
+    from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
+    from calm.public.inputs.settings import EnergyConvention, ReferenceEnergySettings, RelaxSettings
+    from tests.unit.interface.test_standalone_manual_references_m05c import _manual_evidence
+
+    potential, search, build = raw_energy_inputs
+
+    def prepare(formula):
+        target = interface = search.best.build(settings=build)
+        relaxation = None
+        if formula == "work_of_adhesion_relaxed_surfaces":
+            target = relaxation = relax_interface(interface, potential=potential,
+                settings=RelaxSettings(fmax=.5, steps=3, relax_cell=False))
+            assert relaxation.converged
+            interface = relaxation.interface
+        convention = EnergyConvention(formula, n_interfaces=2)
+        raw = evaluate_energy(interface, potential=potential)
+        evidence = _manual_evidence(interface, raw, convention, relaxation)
+        if formula == "interface_excess_strained_bulk":
+            a, b = evidence.interface_formula_units
+            values = dict(bulk_a_eV_per_formula_unit=-.123, bulk_b_eV_per_formula_unit=.234,
+                          n_formula_units_a=a, n_formula_units_b=b)
+        else:
+            values = dict(surface_a_total_energy_eV=.81, surface_b_total_energy_eV=1.37)
+        references = ReferenceEnergySettings(**values, reference_evidence=evidence,
+                                             metadata={"source": "external fixture"})
+        return potential, search, target, convention, raw, references
+
+    return prepare
+
+
+@pytest.mark.parametrize("formula", ["interface_excess_strained_bulk",
+    "work_of_separation_unrelaxed_surfaces", "work_of_adhesion_relaxed_surfaces"])
+def test_managed_manual_reference_parity_and_reopened_execution(tmp_path, managed_manual_inputs, formula, monkeypatch):
+    from calm.interface.energy import standalone
+    from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
+    from calm.project.storage.codecs import _encode_manual_evidence
+
+    def forbid_calculated(*args, **kwargs):
+        pytest.fail("Manual reference processing invoked calculated references")
+
+    monkeypatch.setattr(standalone, "evaluate_reference_energies", forbid_calculated)
+    potential, search, target, convention, raw, settings = managed_manual_inputs(formula)
+    expected_refs = standalone.manual_reference_energies(raw, convention=convention, settings=settings)
+    expected = standalone.derive_interfacial_energy(raw, expected_refs, convention=convention)
+    inputs = ({"initial_relaxations": (target,)} if isinstance(target, RelaxationResult)
+              else {"initial_interfaces": (target,)})
+    # Exercise both declaration serialization paths.
+    case_controls = {} if isinstance(target, RelaxationResult) else {
+        "energy_convention": convention, "reference_settings": settings}
+    base_controls = {"energy_convention": convention, "reference_settings": settings} if not case_controls else {}
+    case = CampaignCase("manual", search.surface_a, search.surface_b, **inputs, **case_controls)
+    path = tmp_path / "manual.calm"
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(name="manual", cases=(case,), settings=CampaignSettings(
+            stages=("energy",), potential=potential, **base_controls))
+        declaration_id = campaign.declaration_id
+        target_id = project.lineage(target).root_content_id
+
+    with calm.open_project(path) as project:
+        campaign = project.load("manual")
+        assert campaign.declaration_id == declaration_id == project.lineage(campaign).root_content_id
+        decoded = campaign.effective_settings[0].reference_settings
+        declared = (campaign.cases[0] if case_controls else campaign.settings).reference_settings
+        for restored in (decoded, declared):
+            assert isinstance(restored.reference_evidence, standalone.ManualReferenceEvidence)
+            assert restored.to_dict() == settings.to_dict()
+            from calm.serialization.json import canonical_json
+            assert canonical_json(_encode_manual_evidence(restored.reference_evidence)) == canonical_json(
+                _encode_manual_evidence(settings.reference_evidence))
+        report = campaign.run()
+        stage, = report.cases[0].stages
+        assert report.status == stage.status == "completed", stage.failure
+        actual_target, = stage.inputs
+        assert type(actual_target) is type(target)
+        assert project.lineage(actual_target).root_content_id == target_id
+        actual_raw, refs, derived = stage.results
+        assert isinstance(actual_raw, EnergyResult)
+        assert isinstance(refs, standalone.ReferenceEnergySet)
+        assert isinstance(derived, standalone.InterfacialEnergyResult)
+        assert actual_raw.total_energy_eV == pytest.approx(raw.total_energy_eV, rel=0, abs=1e-12)
+        assert refs.origin == "manual_reference_settings"
+        assert refs.compatibility["manual_reference_evidence"]["independent_energy_verification"] is False
+        assert project.lineage(refs).root_content_id == project.lineage(expected_refs).root_content_id
+        assert derived.value_eV_per_A2 == pytest.approx(expected.value_eV_per_A2, rel=0, abs=1e-13)
+        assert derived.value_J_per_m2 == pytest.approx(expected.value_J_per_m2, rel=0, abs=1e-12)
+        print(f"{formula}: {derived.value_eV_per_A2:.16g} eV/Å²; "
+              f"managed - standalone: {derived.value_eV_per_A2 - expected.value_eV_per_A2:.16g} eV/Å²")
+        signature = _raw_energy_report_signature(project, report)
+    with calm.open_project(path) as project:
+        reopened, = project.load("manual").reports()
+        assert _raw_energy_report_signature(project, reopened) == signature
+
+
+@pytest.mark.parametrize("failure", ["target", "derivation"])
+def test_managed_manual_reference_failure_keeps_earlier_evidence(tmp_path, managed_manual_inputs, failure, monkeypatch):
+    from calm.interface.energy import standalone
+    from calm.interface.refinement.relaxation import EnergyResult
+
+    potential, search, target, convention, _, settings = managed_manual_inputs("interface_excess_strained_bulk")
+    other = search.best.build(settings=BuildSettings(alpha=.9))
+    targets = (target, other) if failure == "target" else (target,)
+    case = CampaignCase("manual", search.surface_a, search.surface_b, initial_interfaces=targets)
+
+    def forbid_calculated(*args, **kwargs):
+        pytest.fail("Manual reference processing fell back to calculated references")
+
+    monkeypatch.setattr(standalone, "evaluate_reference_energies", forbid_calculated)
+    if failure == "derivation":
+        def fail_derivation(*args, **kwargs):
+            raise ValueError("injected manual derivation failure")
+
+        monkeypatch.setattr(standalone, "derive_interfacial_energy", fail_derivation)
+    path = tmp_path / "manual-failure.calm"
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(name="manual", cases=(case,), settings=CampaignSettings(
+            stages=("energy",), potential=potential, energy_convention=convention, reference_settings=settings))
+        report = campaign.run()
+        stage, = report.cases[0].stages
+        assert report.status == stage.status == "failed"
+        if failure == "target":
+            assert "different exact target state" in stage.failure["message"]
+            assert stage.failure["items"][0]["ordinal"] == 1
+            assert tuple(map(type, stage.results)) == (EnergyResult, standalone.ReferenceEnergySet,
+                                                      standalone.InterfacialEnergyResult, EnergyResult)
+            assert stage.results[-1].interface.scientific_id == other.scientific_id
+        else:
+            assert stage.failure["message"] == "injected manual derivation failure"
+            assert tuple(map(type, stage.results)) == (EnergyResult, standalone.ReferenceEnergySet)
+        assert stage.results[1].origin == "manual_reference_settings"
+        signature = _raw_energy_report_signature(project, report)
+    with calm.open_project(path) as project:
+        reopened, = project.load("manual").reports()
+        assert _raw_energy_report_signature(project, reopened) == signature
 
 
 @pytest.mark.parametrize("formula", ["interface_excess_strained_bulk",
