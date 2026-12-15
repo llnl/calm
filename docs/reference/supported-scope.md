@@ -6,7 +6,7 @@ Understand what CALM constructs, evaluates, and records—and which scientific c
 
 ## Purpose
 
-CALM is a workflow tool for constructing periodic coherent solid–solid interface models and preserving the evidence needed to inspect, continue, and compare those workflows. It does not turn a geometrically valid model or a completed calculator run into a general prediction of interface stability.
+CALM is a scientific toolkit for constructing periodic coherent solid–solid interface models and optionally saving snapshots to inspect, continue, and compare workflows. It does not turn a geometrically valid model or a completed calculator run into a general prediction of interface stability.
 
 ## Canonical import or convention
 
@@ -42,7 +42,7 @@ CALM supports the following public workflow stages:
 11. evaluate raw total energies and supported reference calculations;
 12. derive supported interfacial quantities under an explicit convention;
 13. assemble validated datasets and execute declared campaigns; and
-14. preserve names, identifiers, lineage, artifacts, and reproducibility evidence in a project.
+14. optionally preserve named snapshots and lineage in a project.
 
 ### Geometric model assumptions
 
@@ -144,7 +144,7 @@ Campaign execution records exact case settings and failures. A comparison table 
 
 CALM executes synchronously in the calling Python process. It does not provide a task queue, distributed scheduler, or background worker. Batch systems may invoke CALM scripts, but coordination of jobs, external potential files, model downloads, accelerator drivers, and licensed resources remains external.
 
-Projects are reopenable within the current supported project format. For an older or incompatible project, preserve the original directory, create a new project, and rerun supported workflows from retained scientific inputs and exports. Do not edit project files to simulate a migration.
+Snapshot projects use the current supported format. Legacy databases are unsupported; CALM rejects them without migration or modification. Create a new project and rerun supported workflows from retained scientific inputs and exports.
 
 ## Related workflow
 

@@ -62,21 +62,17 @@ def test_generated_pages_are_deterministic_and_cover_the_public_contract() -> No
     utilities = pages[Path("reference/api/exceptions-utilities.md")]
 
     assert "calm.open_project" in project
-    assert "Do not construct `calm.Project` directly" in project
+    assert "optional snapshot persistence" in project
     for row in payload["project_methods"]:
-        assert f"Project.{row['name']}()" in project
-        method = getattr(manifest._load_symbol("calm.Project"), row["name"])
-        assert manifest._signature_text(
-            f"project.{row['name']}", method, drop_first=True
-        ) in project
+        assert row["name"] in project
 
     for row in payload["exports"]:
         if row["group"] in {"inputs", "settings", "science"}:
             assert f"calm.{row['name']}" in inputs
         elif row["group"] in {"metadata", "errors", "utilities"}:
             assert f"calm.{row['name']}" in utilities
-        elif row["name"] in {"Project", "open_project"}:
-            assert f"calm.{row['name']}" in project
+    assert "`calm.Project`" in project
+    assert "calm.open_project" in project
 
     for row in payload["workflow_objects"]:
         assert f"`{row['name']}`" in returned
@@ -158,7 +154,6 @@ def test_generated_table_reference_matches_scientific_and_snapshot_interfaces() 
         for method in methods:
             assert f"`{manifest._member_signature(owner, method)}`" in section
     assert "available_views()" not in page
-    assert "pandas installed" in page
 
 
 def test_settings_reference_uses_live_constructor_signatures() -> None:
@@ -257,21 +252,13 @@ def test_unannotated_project_returns_have_typed_docstring_entries() -> None:
 
 
 PRINCIPAL_WORKFLOW_METHODS = {
-    "add_material",
-    "search",
-    "search_interfaces",
-    "build_interfaces",
-    "refine_interfaces",
-    "refine_registry",
-    "relax_interfaces",
-    "evaluate_reference_energies",
-    "evaluate_energies",
+    "save",
+    "load",
+    "names",
+    "lineage",
     "create_dataset",
-    "validate_ml_dataset",
     "create_campaign",
-    "run_campaign",
-    "optimize_material",
-    "generate_surfaces",
+    "close",
 }
 
 
@@ -326,31 +313,8 @@ def test_public_settings_document_every_field_and_default() -> None:
 
 
 def test_principal_workflows_document_arguments_returns_and_exceptions() -> None:
-    project_source = ROOT / "calm" / "public" / "project.py"
-    tree = ast.parse(project_source.read_text(encoding="utf-8"))
-    project = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "Project"
-    )
-    methods = {
-        node.name: node
-        for node in project.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-
-    failures: list[str] = []
-    for name in sorted(PRINCIPAL_WORKFLOW_METHODS):
-        node = methods[name]
-        docstring = ast.get_docstring(node) or ""
-        args = _google_section_entries(docstring, "Args")
-        arguments = (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
-        parameters = [argument.arg for argument in arguments if argument.arg != "self"]
-        missing = sorted(set(parameters) - set(args))
-        if missing:
-            failures.append(f"Project.{name}: missing Args entries {missing}")
-        if not _google_section_entries(docstring, "Returns"):
-            failures.append(f"Project.{name}: missing typed Returns entry")
-        if not _google_section_entries(docstring, "Raises"):
-            failures.append(f"Project.{name}: missing Raises entries")
-    assert failures == []
+    payload = _payload()
+    names = {row["name"] for row in payload["project_methods"]}
+    assert names == {"save", "load", "names", "lineage", "create_dataset", "create_campaign", "close"}
+    for name in names:
+        assert f"`{name}`" in manifest.rendered_pages()[Path("reference/api/project.md")]

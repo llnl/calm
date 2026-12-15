@@ -225,11 +225,8 @@ def test_entry_pages_use_the_single_project_api_without_overclaiming() -> None:
 
     readme = README.read_text(encoding="utf-8")
     lower = readme.lower()
-    assert "calm.open_project" in readme
-    assert "single public api" in lower
-    assert "qualification reports" in lower
-    assert "synchronous" in lower
-    assert "scientific-analysis" in lower
+    assert "snapshot projects, campaigns, and datasets are optional" in lower
+    assert "optional snapshot and dataset workflows" in lower
     for phrase in (
         "release candidate",
         "production-ready",
@@ -242,8 +239,8 @@ def test_entry_pages_use_the_single_project_api_without_overclaiming() -> None:
 def test_public_api_entrypoint_guidance_is_unambiguous() -> None:
     text = PUBLIC_API.read_text(encoding="utf-8")
     lower = " ".join(text.lower().split())
-    assert "one project-centered public api" in lower
-    assert "supported imports originate from `calm`" in lower
+    assert "use `import calm` for standalone science" in lower
+    assert "optional snapshot management" in lower
     assert "calm.project.open_workspace" not in text
     assert "beginner api" not in lower
     assert "basic api" not in lower

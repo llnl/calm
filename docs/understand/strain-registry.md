@@ -110,7 +110,10 @@ Therefore opposite edges of the unit square represent the same registry state.
 
 ## How CALM uses it
 
-`BuildSettings(strain_partition=alpha)` chooses the strain partition for direct construction. `Project.refine_interfaces()` can evaluate a grid of \(\alpha\) values and select a target according to a declared metric.
+`BuildSettings(strain_partition="both", alpha=...)` chooses the strain
+partition for direct construction. `calm.scan_strain_partition()` evaluates a
+grid of \(\alpha\) values on one built interface and selects a target according
+to a declared metric.
 
 `RegistrySettings` controls a bounded translation search in the common cell. The search keeps:
 

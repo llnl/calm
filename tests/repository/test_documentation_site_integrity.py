@@ -92,14 +92,8 @@ def test_generated_api_pages_are_renderable_and_link_to_greenfield_workflows() -
         "reference/api/exceptions-utilities.md",
     }
     project = GENERATED_PAGES[(DOCS / "reference/api/project.md").resolve()]
-    for target in (
-        "../../use/projects.md",
-        "../../use/materials.md",
-        "../../use/searches.md",
-        "../../use/relax-evaluate.md",
-        "../../use/datasets-campaigns.md",
-    ):
-        assert target in project
+    assert "../../use/projects.md" in project
+    assert "../../use/datasets-campaigns.md" in project
     for legacy in ("user-guide/", "scientific-background/", "how-to/"):
         assert legacy not in project
 

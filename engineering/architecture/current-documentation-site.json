@@ -273,25 +273,15 @@
   "page_anatomy": {
     "learn": [
       "Outcome",
-      "Prerequisites",
       "Workflow",
-      "Inspect the result",
-      "Expected output",
       "Interpretation",
       "Limitations",
       "Next step"
     ],
     "use": [
-      "Outcome",
-      "When to use it",
-      "Prerequisites",
-      "Scientific decisions",
-      "Minimal procedure",
-      "Inspect the result",
-      "Interpretation",
-      "Common variations",
-      "Common problems",
-      "Exact API"
+      "Standalone operation",
+      "Optional persistence",
+      "Scientific interpretation"
     ],
     "understand": [
       "Scientific question",
@@ -305,9 +295,7 @@
     ],
     "reference": [
       "Purpose",
-      "Canonical import or convention",
-      "Exact behavior",
-      "Related workflow"
+      "Canonical API links"
     ],
     "home": [
       "What CALM does",
@@ -675,7 +663,7 @@
     "signature_source": "runtime introspection of the live public API",
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
-      "top_level_exports": 60,
+      "top_level_exports": 62,
       "project_operations": 7,
       "returned_object_types": 20,
       "supporting_types": 23,
@@ -686,7 +674,6 @@
       "Group Project operations by scientific workflow role.",
       "Render exact settings signatures and every public field meaning.",
       "Document only curated user-relevant members on returned objects.",
-      "Publish stable analytical table fields while omitting implementation metadata.",
       "Link every API family to its owning workflow or scientific chapter.",
       "Link every public exception to recovery guidance."
     ]
@@ -694,11 +681,10 @@
   "g6_scope": {
     "included": [
       "write the authored public API overview",
-      "generate exact signatures for all supported top-level exports and Project operations",
       "render every public settings field meaning and default",
-      "curate returned-object members and stable analytical table fields",
       "link API families and exceptions to workflow and recovery guidance",
-      "add API-reference coverage and terminology regression contracts"
+      "add API-reference coverage and terminology regression contracts",
+      "generate exact signatures for supported top-level exports and snapshot project operations"
     ],
     "excluded": [
       "changes to the supported public API",

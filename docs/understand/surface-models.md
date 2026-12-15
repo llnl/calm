@@ -77,7 +77,9 @@ A termination is not just the species in the outermost plane. It is the periodic
 
 ## How CALM uses it
 
-`Project.generate_surfaces()` constructs surface alternatives from a saved material and one or more Miller indices. `Project.surfaces()` exposes the generated population for inspection, and `Project.surface()` selects one exact model.
+`calm.generate_surfaces(material, miller=..., layers=..., vacuum=...)` returns
+finite surface alternatives for one orientation. `SurfaceCollection.one()`
+selects one exact model without requiring a saved project.
 
 For normal interface assembly:
 

@@ -17,7 +17,7 @@
       "import_path": "calm.Project",
       "kind": "class",
       "implementation": "calm.project.snapshot_project.SnapshotProject",
-      "group": "project",
+      "group": "queries_and_provenance",
       "purpose": "Project operations for immutable supported scientific snapshots.",
       "members": []
     },
@@ -960,7 +960,7 @@
     },
     {
       "name": "lineage",
-      "group": "queries_and_provenance",
+      "group": "project",
       "purpose": "Inspect the retained snapshot dependency graph."
     },
     {
@@ -1701,7 +1701,7 @@
       "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
       "members": [],
       "field_contract": {
-        "Interface.history": "Ordered operation-specific mappings. Build entries include operation, candidate_id and settings; relaxation entries retain input_interface_id, settings and optimizer_protocol.",
+        "Interface.history": "Ordered operation-specific mappings. Build entries include operation, candidate_id (intrinsic candidate identity), occurrence_id (search-population identity), and settings; relaxation entries retain input_interface_id, settings and optimizer_protocol.",
         "calculator_uid, converged, n_steps, termination_reason": "Retained relaxation identity and stopping evidence. Convergence is distinct from the existence of a terminal structure.",
         "max_force_eV_per_A, optimizer_residual_eV_per_A, relaxation_deformation": "Atomic force and optimizer residual in eV/Å, plus the retained deformation mapping where recorded."
       },

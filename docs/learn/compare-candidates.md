@@ -24,7 +24,7 @@ You will:
 5. rank the remaining candidates by the search score; and
 6. record the selected candidate identifier.
 
-The tutorial creates its own project and does not depend on the first tutorial.
+The tutorial runs independently of the first tutorial and optionally saves its search snapshot.
 
 <figure class="calm-figure calm-figure--wide" markdown>
 
@@ -67,7 +67,7 @@ The program recreates the two materials and selected (100) surfaces, then uses b
 --8<-- "examples/tutorials/compare_candidates.py:compare-candidates-search"
 ```
 
-The search result is a saved object whose candidate collection supports filtering, tabulation, plotting, and selection without rerunning the matching calculation.
+The search result is a scientific object whose candidate collection supports filtering, CSV export, plotting, and selection. The tutorial also saves the search as an optional snapshot.
 
 ### 2. Separate Pareto filtering from model selection
 
@@ -77,9 +77,9 @@ The search result is a saved object whose candidate collection supports filterin
 
 This sequence contains three distinct decisions:
 
-1. `select(pareto=True)` keeps candidates on the full search population's saved strain–size Pareto front.
+1. `candidates.pareto(scope="search")` keeps candidates on the complete search population's strain–size Pareto front.
 2. `where(max_principal_strain=(None, 0.08))` applies the tutorial's additional 8% principal-strain limit.
-3. `select_top(5, by="score")` orders the eligible set using the search score and keeps at most five candidates.
+3. `top(5, by="score")` orders the eligible set using the search score and keeps at most five candidates.
 
 If the 8% threshold removes every Pareto candidate, the tutorial falls back to the top five Pareto candidates rather than silently returning an empty shortlist.
 
@@ -90,7 +90,7 @@ The saved Pareto front uses two objectives:
 
 A candidate is dominated when another candidate is no larger and no more mismatched, with a strict improvement in at least one objective. Pareto filtering removes clearly inferior size–mismatch choices. It does not determine the correct termination, registry, energy, or experimental structure.
 
-### 3. Export views for different questions
+### 3. Export tables for different questions
 
 ```python
 --8<-- "examples/tutorials/compare_candidates.py:compare-candidates-export"

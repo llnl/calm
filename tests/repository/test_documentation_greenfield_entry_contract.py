@@ -73,13 +73,11 @@ def test_install_page_matches_supported_python_and_dependency_layers() -> None:
     assert pyproject["project"]["requires-python"] == ">=3.10,<3.13"
     for token in (
         "Python 3.10–3.12",
-        "**Base**",
         "**Science**",
         "**Calculator provider**",
         "python -m pip install -e .",
         'python -m pip install -e ".[science]"',
         "environments/calm-science.yml",
-        "--profile base",
         "--profile science",
     ):
         assert token in text

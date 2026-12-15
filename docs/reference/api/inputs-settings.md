@@ -21,7 +21,7 @@ Import: `calm.Material`. Immutable validated snapshot of one periodic bulk-mater
 
 Import: `calm.Potential`. Typed calculator or machine-learned interatomic-potential input.
 
-```python
+```text
 calm.Potential(
     family: str,
     model: str | None = None,
@@ -52,7 +52,7 @@ calm.Potential(
 
 Import: `calm.BulkOptimizationSettings`. Control calculator-backed bulk relaxation and cell optimization.
 
-```python
+```text
 calm.BulkOptimizationSettings(
     fmax: float = 0.03,
     steps: int = 500,
@@ -71,7 +71,7 @@ calm.BulkOptimizationSettings(
 
 Import: `calm.optimize_bulk`. Optimize a periodic bulk with an ASE calculator or Potential.
 
-```python
+```text
 calm.optimize_bulk(
     material: Any,
     *,
@@ -86,7 +86,7 @@ calm.optimize_bulk(
 
 Import: `calm.generate_surfaces`. Generate every baseline decorated termination as standalone surfaces.
 
-```python
+```text
 calm.generate_surfaces(
     material: Material | Atoms,
     *,
@@ -101,7 +101,7 @@ calm.generate_surfaces(
 
 Import: `calm.search_interfaces`. Search two ordered Surface snapshots using CALM's coupled-v2 kernel.
 
-```python
+```text
 calm.search_interfaces(
     surface_a: Surface,
     surface_b: Surface,
@@ -115,7 +115,7 @@ calm.search_interfaces(
 
 Import: `calm.SearchSettings`. Control deterministic interface-superlattice search and admissibility.
 
-```python
+```text
 calm.SearchSettings(
     max_principal_strain: float = 0.1,
     max_atoms: int | None = 1000,
@@ -157,7 +157,7 @@ calm.SearchSettings(
 
 Import: `calm.StrainPartitionSettings`. Control strain-partition scanning and objective selection.
 
-```python
+```text
 calm.StrainPartitionSettings(
     target_metric: str,
     alphas: tuple[float, ...] | None = None,
@@ -184,7 +184,7 @@ calm.StrainPartitionSettings(
 
 Import: `calm.scan_strain_partition`. Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.
 
-```python
+```text
 calm.scan_strain_partition(
     interface: Any,
     *,
@@ -200,7 +200,7 @@ calm.scan_strain_partition(
 
 Import: `calm.BuildSettings`. Control periodic bicrystal construction with two normal contact gaps.
 
-```python
+```text
 calm.BuildSettings(
     strain_partition: str = 'both',
     alpha: float = 0.5,
@@ -231,7 +231,7 @@ calm.BuildSettings(
 
 Import: `calm.RegistrySettings`. Control deterministic in-plane registry refinement.
 
-```python
+```text
 calm.RegistrySettings(
     steps: int = 500,
     translation_step: float | None = None,
@@ -258,7 +258,7 @@ calm.RegistrySettings(
 
 Import: `calm.search_registry`. Search the periodic fractional registry of one interface.
 
-```python
+```text
 calm.search_registry(
     interface: Any,
     *,
@@ -273,7 +273,7 @@ calm.search_registry(
 
 Import: `calm.relax_interface`. Relax an interface with fixed-cell or supported in-plane cell controls.
 
-```python
+```text
 calm.relax_interface(
     interface: Any,
     *,
@@ -288,7 +288,7 @@ calm.relax_interface(
 
 Import: `calm.evaluate_energy`. Evaluate raw total potential energy for one exact interface snapshot.
 
-```python
+```text
 calm.evaluate_energy(
     interface: Any,
     *,
@@ -303,7 +303,7 @@ calm.evaluate_energy(
 
 Import: `calm.ManualReferenceEvidence`. Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies.
 
-```python
+```text
 calm.ManualReferenceEvidence(
     target_interface_id: str,
     target_structure_fingerprint: str,
@@ -330,7 +330,7 @@ calm.ManualReferenceEvidence(
 
 Import: `calm.evaluate_reference_energies`. Calculate strained-bulk or isolated-surface references required by a supported formula for one exact interface.
 
-```python
+```text
 calm.evaluate_reference_energies(
     target: Any,
     *,
@@ -347,7 +347,7 @@ calm.evaluate_reference_energies(
 
 Import: `calm.manual_reference_energies`. Bind explicit manual reference energies to compatible typed calculated geometry and convergence evidence.
 
-```python
+```text
 calm.manual_reference_energies(
     energy: Any,
     *,
@@ -360,7 +360,7 @@ calm.manual_reference_energies(
 
 Import: `calm.derive_interfacial_energy`. Validate compatible calculated references and derive the selected interfacial energy quantity.
 
-```python
+```text
 calm.derive_interfacial_energy(
     energy: Any,
     references: ReferenceEnergySet,
@@ -373,7 +373,7 @@ calm.derive_interfacial_energy(
 
 Import: `calm.RelaxSettings`. Control structural relaxation and convergence.
 
-```python
+```text
 calm.RelaxSettings(fmax: float = 0.05, steps: int = 500, relax_cell: bool = False) -> None
 ```
 
@@ -396,7 +396,7 @@ calm.RelaxSettings(fmax: float = 0.05, steps: int = 500, relax_cell: bool = Fals
 
 Import: `calm.EnergySettings`. Control raw total-energy evaluation.
 
-```python
+```text
 calm.EnergySettings(mode: str = 'single_point') -> None
 ```
 
@@ -417,7 +417,7 @@ calm.EnergySettings(mode: str = 'single_point') -> None
 
 Import: `calm.EnergyConvention`. Declare the formula and normalization for a derived interfacial quantity.
 
-```python
+```text
 calm.EnergyConvention(
     formula: str,
     n_interfaces: int,
@@ -445,7 +445,7 @@ calm.EnergyConvention(
 
 Import: `calm.ReferenceEnergySettings`. Supply explicit thermodynamic reference energies with named units.
 
-```python
+```text
 calm.ReferenceEnergySettings(
     bulk_a_eV_per_formula_unit: float | None = None,
     bulk_b_eV_per_formula_unit: float | None = None,
@@ -482,7 +482,7 @@ calm.ReferenceEnergySettings(
 
 Import: `calm.DatasetFeature`. Declare one named machine-learning feature from a joined dataset row.
 
-```python
+```text
 calm.DatasetFeature(
     name: str,
     source: str,
@@ -516,7 +516,7 @@ calm.DatasetFeature(
 
 Import: `calm.DatasetTarget`. Declare one named supervised-learning target from a joined dataset row.
 
-```python
+```text
 calm.DatasetTarget(
     name: str,
     source: str,
@@ -550,7 +550,7 @@ calm.DatasetTarget(
 
 Import: `calm.DatasetSplitSettings`. Configure deterministic group-preserving train/validation/test assignment.
 
-```python
+```text
 calm.DatasetSplitSettings(
     train_fraction: float = 0.8,
     validation_fraction: float = 0.1,
@@ -582,7 +582,7 @@ calm.DatasetSplitSettings(
 
 Import: `calm.DatasetSettings`. Configure dataset schema, validation, splitting, and export behavior.
 
-```python
+```text
 calm.DatasetSettings(
     schema_version: str = 'calm.interface.v1',
     duplicate_policy: str = 'error',
@@ -619,7 +619,7 @@ calm.DatasetSettings(
 
 Import: `calm.CampaignCase`. Declare one ordered surface pair, inputs, and overrides.
 
-```python
+```text
 calm.CampaignCase(
     name: str,
     surface_a: Any,
@@ -653,7 +653,7 @@ calm.CampaignCase(
 
 Import: `calm.CampaignSettings`. Declare ordered campaign stages and their settings.
 
-```python
+```text
 calm.CampaignSettings(
     stages: tuple[str, ...],
     search_settings: SearchSettings = <factory>,
@@ -682,7 +682,7 @@ calm.CampaignSettings(
 
 Import: `calm.CampaignBuildSelection`. Declare how candidate occurrences are selected for construction.
 
-```python
+```text
 calm.CampaignBuildSelection(
     mode: str,
     n: int | None = None,

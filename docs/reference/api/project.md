@@ -1,56 +1,34 @@
-# Project operations
+# Snapshot project operations
 
-Open or create a project with `calm.open_project(...)`. The returned
-`calm.Project` object saves and loads exact scientific snapshots, inspects
-their lineage, and manages explicit campaigns and datasets.
-{: .calm-lede }
+`calm.open_project(path)` opens or creates optional snapshot persistence and returns a
+optional named-snapshot `calm.Project`. Standalone scientific operations do not require it.
+Legacy project databases are unsupported and are rejected without migration or modification.
 
 ```python
 import calm
 
-project = calm.open_project("study.calm")
+search = calm.search_interfaces(surface_a, surface_b)
+with calm.open_project("study.calm") as project:
+    project.save(search, name="surface-pair-search")
+    reopened = project.load("surface-pair-search")
 ```
 
-Do not construct `calm.Project` directly. Use `calm.open_project()` so CALM
-can initialize and validate the saved project correctly.
+Use [Projects](../../use/projects.md) when named snapshots, campaigns, or
+datasets help organize a study.
 
-Use the [workflow manual](../../use/projects.md) to learn normal sequencing.
-For standalone workflows see [materials](../../use/materials.md),
-[searches](../../use/searches.md), and [relaxation and energy](../../use/relax-evaluate.md).
-Use this page when you already know which operation you need and want its
-exact signature, return type, or public exception boundary.
+## Project operations
 
-## Open a project
-
-<a id="open-project"></a>
-
-```python
-calm.open_project(path: str | Path) -> SnapshotProject
-```
-
-An incompatible project format raises `calm.ProjectPersistenceError`. CALM
-does not rewrite older project formats in place.
-
-## Operation index
-
-### Project state and reproducibility
+### Snapshot persistence and lineage
 
 Workflow guidance: [Projects](../../use/projects.md).
 
 | Operation | Purpose |
 | --- | --- |
-| [`Project.save()`](#project-save) | Bind an exact name to a scientific snapshot and its dependencies. |
-| [`Project.load()`](#project-load) | Read the typed snapshot bound to an exact name. |
-| [`Project.names()`](#project-names) | List saved names in sorted order. |
-| [`Project.close()`](#project-close) | Close project storage without invalidating detached results. |
-
-### Queries, artifacts, and lineage
-
-Workflow guidance: [Projects](../../use/projects.md).
-
-| Operation | Purpose |
-| --- | --- |
-| [`Project.lineage()`](#project-lineage) | Inspect the retained snapshot dependency graph. |
+| [`save`](#project-save) | Save a supported scientific snapshot under an immutable exact name. |
+| [`load`](#project-load) | Load the typed snapshot bound to an exact saved name. |
+| [`names`](#project-names) | List exact saved snapshot names. |
+| [`lineage`](#project-lineage) | Inspect the stored dependency graph for a snapshot. |
+| [`close`](#project-close) | Close project storage. |
 
 ### Datasets
 
@@ -58,7 +36,7 @@ Workflow guidance: [Datasets and campaigns](../../use/datasets-campaigns.md).
 
 | Operation | Purpose |
 | --- | --- |
-| [`Project.create_dataset()`](#project-create-dataset) | Create a new dataset or reopen an identical saved dataset. |
+| [`create_dataset`](#project-create-dataset) | Create an explicit ordered dataset population. |
 
 ### Campaigns
 
@@ -66,58 +44,53 @@ Workflow guidance: [Datasets and campaigns](../../use/datasets-campaigns.md).
 
 | Operation | Purpose |
 | --- | --- |
-| [`Project.create_campaign()`](#project-create-campaign) | Create a new campaign or reopen an identical saved campaign. |
+| [`create_campaign`](#project-create-campaign) | Save a typed campaign declaration for synchronous execution. |
 
 ## Exact signatures
 
-### Project state and reproducibility
+### Snapshot persistence and lineage
 
 See [Projects](../../use/projects.md) for normal workflow sequencing and
 scientific interpretation.
 
-#### `Project.save()` { #project-save }
+#### `save` { #project-save }
 
-Bind an exact name to a scientific snapshot and its dependencies.
+Save a supported scientific snapshot under an immutable exact name.
 
-```python
+```text
 project.save(obj: ScientificObject, *, name: str) -> None
 ```
 
-#### `Project.load()` { #project-load }
+#### `load` { #project-load }
 
-Read the typed snapshot bound to an exact name.
+Load the typed snapshot bound to an exact saved name.
 
-```python
+```text
 project.load(name: str) -> ScientificObject | Campaign | Dataset
 ```
 
-#### `Project.names()` { #project-names }
+#### `names` { #project-names }
 
-List saved names in sorted order.
+List exact saved snapshot names.
 
-```python
+```text
 project.names() -> tuple[str, ...]
 ```
 
-#### `Project.close()` { #project-close }
+#### `lineage` { #project-lineage }
 
-Close project storage without invalidating detached results.
+Inspect the stored dependency graph for a snapshot.
 
-```python
-project.close() -> None
+```text
+project.lineage(obj_or_name: Any) -> LineageSummary
 ```
 
-### Queries, artifacts, and lineage
+#### `close` { #project-close }
 
-See [Projects](../../use/projects.md) for normal workflow sequencing and
-scientific interpretation.
+Close project storage.
 
-#### `Project.lineage()` { #project-lineage }
-
-Inspect the retained snapshot dependency graph.
-
-```python
-project.lineage(obj_or_name: Any) -> LineageSummary
+```text
+project.close() -> None
 ```
 
 ### Datasets
@@ -125,11 +98,11 @@ project.lineage(obj_or_name: Any) -> LineageSummary
 See [Datasets and campaigns](../../use/datasets-campaigns.md) for normal workflow sequencing and
 scientific interpretation.
 
-#### `Project.create_dataset()` { #project-create-dataset }
+#### `create_dataset` { #project-create-dataset }
 
-Create a new dataset or reopen an identical saved dataset.
+Create an explicit ordered dataset population.
 
-```python
+```text
 project.create_dataset(name: str, results, *, settings)
 ```
 
@@ -138,10 +111,10 @@ project.create_dataset(name: str, results, *, settings)
 See [Datasets and campaigns](../../use/datasets-campaigns.md) for normal workflow sequencing and
 scientific interpretation.
 
-#### `Project.create_campaign()` { #project-create-campaign }
+#### `create_campaign` { #project-create-campaign }
 
-Create a new campaign or reopen an identical saved campaign.
+Save a typed campaign declaration for synchronous execution.
 
-```python
+```text
 project.create_campaign(*, name: str, cases: Any, settings: Any)
 ```

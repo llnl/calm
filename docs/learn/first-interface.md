@@ -15,7 +15,7 @@ Construct a calculator-free LiF/Li₂O coherent interface, save it in a CALM pro
 
 This tutorial follows the shortest complete CALM geometry workflow:
 
-1. open a project;
+1. create standalone scientific objects;
 2. add two bulk materials;
 3. generate (100) surface models;
 4. select one explicit termination from each material;
@@ -67,7 +67,7 @@ The canonical program imports all CALM objects from the top-level namespace:
 --8<-- "examples/tutorials/first_interface.py:first-interface-materials-surfaces"
 ```
 
-`generate_surfaces()` creates the finite slabs available for the requested Miller orientation. The later `project.surface(...)` calls make the contact-face choices explicit:
+`generate_surfaces()` returns a `SurfaceCollection`; `.one(...)` selects exactly the requested contact face:
 
 - LiF uses the termination labeled `LiF` with shift `0`;
 - Li₂O uses the surface whose bottom termination is O with shift `1`.
@@ -89,7 +89,7 @@ The search is bounded by four controls:
 | `max_atoms=1000` | Rejects candidate interfaces estimated to exceed 1000 atoms. |
 | `max_candidates=500` | Caps the number of retained candidates. |
 
-`search.empty` detects a search with no admissible candidates. `buildability_summary()` then checks whether the saved search result contains the information needed for construction.
+Check that `search.candidates` is nonempty before selecting a candidate. The search result itself provides candidate populations and Pareto membership; it is buildable without saving a project.
 
 These bounds are deliberately permissive enough for a first run. They are not recommended settings for every material pair.
 
@@ -101,12 +101,16 @@ These bounds are deliberately permissive enough for a first run. They are not re
 
 The build settings make each geometric choice explicit:
 
-- `strain_partition="both"` and `alpha=0.5` share the coherent deformation equally;
-- `gap=1.5` Å sets the A-top/B-bottom contact separation and `periodic_gap` defaults to the same value for B-top/A-bottom;
+- `strain_partition="both"` and `alpha=0.5` select the geometric midpoint of the strain-partition path;
+- `gap=1.5` Å sets the A-top/B-bottom contact separation;
+- omitted `periodic_gap` defaults to 1.5 Å for the second B-top/A-bottom contact;
 - isolated-surface vacuum is not retained in the bicrystal;
 - `translation=(0.0, 0.0)` uses the unshifted in-plane registry.
 
-`build_interfaces(..., top=1)` constructs the first selected candidate and saves it under the prefix `first-interface`. The returned collection contains in-memory interface models for geometry export. The tutorial separately queries `project.interface("first-interface_0000")` when it needs the saved label and workflow stage.
+`search.top(1)[0].build(...)` constructs that exact candidate. This tutorial
+then saves the search and interface under explicit snapshot names and exports
+the ASE structure. Construction itself is standalone and does not require a
+project.
 
 ## Inspect the result
 
@@ -121,7 +125,7 @@ examples/work/first-interface/
     └── <one exported VASP structure>
 ```
 
-The CALM project is the reopenable study. The files under `outputs/` are exports for inspection and use by other tools.
+The optional snapshot project is reopenable study state. The files under `outputs/` are exports for inspection and use by other tools.
 
 Inspect the machine-readable summary:
 
@@ -153,7 +157,7 @@ The exact candidate count is not part of the tutorial contract. Changes to searc
 
 ## Interpretation
 
-At this point CALM has established that the selected surfaces admit at least one bounded coherent periodic construction under the declared search limits. The project saves the materials, surfaces, search settings, candidate, build settings, and constructed interface so the study can be reopened and continued.
+At this point CALM has established that the selected surfaces admit at least one bounded coherent periodic construction under the declared search limits. The tutorial saves materials, surfaces, search settings, candidates, build settings, and the constructed interface only as optional snapshot persistence.
 
 The result does **not** establish that:
 

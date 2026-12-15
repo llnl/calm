@@ -99,11 +99,7 @@ Refinement builds the exact selected occurrence, including dominated candidates
 in the default all-admitted scope. The canonical builder creates a periodic
 bicrystal with two **1.5 Å contact separations** and no external vacuum. The
 10 Å per-side vacuum setting still applies to the input surfaces, not the
-bicrystal. The old managed builder passed the second separation through its
-legacy vacuum construction path. Historical refinement results are not
-interchangeable with the new snapshots; do not combine their traces or assume
-numerical energy parity. The seed policy retains the same base seed, but new
-occurrence and operation identities need not reproduce the old proposal stream.
+bicrystal.
 
 The registry objective is raw total potential energy divided by the in-plane
 area, not an interfacial excess energy or a work of adhesion. The relaxation

@@ -121,7 +121,10 @@ with a strict improvement in at least one objective. A Pareto candidate is not d
 
 ## How CALM uses it
 
-`Project.search_interfaces()` enumerates bounded pairs of surface supercells, admits those satisfying the declared geometric limits, and saves a queryable candidate population.
+`calm.search_interfaces(surface_a, surface_b, settings=...)` enumerates bounded
+pairs of surface supercells and returns the retained candidate population. The
+operation is standalone; use `project.save(search, name=...)` only when the
+result should be reopened later.
 
 Important controls and outputs include:
 
@@ -179,7 +182,7 @@ Pareto filtering is a useful first reduction. Final selection may additionally c
 - [Searches and candidates](../use/searches.md) gives the operational search and selection workflow.
 - [Compare interface candidates](../learn/compare-candidates.md) works through one Pareto-filtering example.
 - [Strain partitioning and registry](strain-registry.md) explains how the accepted mismatch is allocated after a candidate is chosen.
-- [Candidate collections](../reference/api/returned-objects.md) lists the exact table views and selection operations.
+- [Candidate collections](../reference/api/returned-objects.md) lists candidate attributes, selection operations, and CSV output.
 
 ## References
 

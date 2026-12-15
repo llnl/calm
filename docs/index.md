@@ -1,13 +1,11 @@
 # CALM: coherent interface modeling
 
-<p class="calm-lede">
-CALM constructs periodic coherent solid–solid interface models from explicit bulk structures and surface choices, then preserves the workflow so the study can be reopened, inspected, refined, and reproduced.
-</p>
+<p class="calm-lede">CALM builds periodic coherent solid–solid interface models from bulk structures and explicit surfaces, with optional calculator-backed refinement, relaxation, and energetics.</p>
 
 <div class="calm-page-facts" markdown>
-- **First workflow:** calculator-free interface construction
+- **First workflow:** standalone, calculator-free interface construction
 - **Public API:** one top-level `calm` namespace
-- **Saved work:** reopenable project directories
+- **Saved work:** optional named snapshots
 - **Optional stages:** calculator-backed refinement, relaxation, and energetics
 </div>
 
@@ -25,16 +23,18 @@ CALM supports a connected scientific workflow:
 - run optional calculator-backed relaxation and energy workflows; and
 - assemble reproducible datasets or campaigns from saved results.
 
-Every normal workflow begins with a project:
+Start with standalone scientific objects and operations:
 
 ```python
 import calm
 
-project = calm.open_project("interface-study.calm")
-print(project.summary())
+material = calm.Material.from_ase(calm.tutorial_structure("lif"))
+surface = calm.generate_surfaces(material, miller=(1, 0, 0), layers=4).one(
+    termination_top="LiF", termination_shift=0,
+)
 ```
 
-The project saves user inputs, settings, results, and their relationships. It is the normal boundary for continuing a study without reconstructing state from filenames or notebook history.
+Use `calm.open_project()` only when saved snapshots, campaigns, or datasets are useful.
 
 ## Workflow at a glance
 
@@ -54,7 +54,7 @@ A later layer does not retroactively validate the assumptions of an earlier one.
 
 ## Start with one interface
 
-The shortest complete path is the calculator-free first tutorial. From the repository root:
+The shortest path is the standalone calculator-free first tutorial. From the repository root:
 
 ```bash
 conda env create -f environments/calm-science.yml
@@ -85,8 +85,7 @@ The result is saved and buildable, but it is **constructed and unrelaxed**. Cont
 - **Learn CALM**<br>
   Follow three tested tutorials: [build an interface](learn/first-interface.md), [compare candidates](learn/compare-candidates.md), then [refine, relax, and evaluate](learn/refine-relax-evaluate.md).
 
-- **Use CALM**<br>
-  Open the chapter for the task at hand: [projects](use/projects.md), [materials](use/materials.md), [surfaces](use/surfaces.md), [searches](use/searches.md), [construction and refinement](use/build-refine.md), [relaxation and evaluation](use/relax-evaluate.md), or [datasets and campaigns](use/datasets-campaigns.md).
+- **Use CALM**<br>Follow standalone workflows for [materials](use/materials.md), [surfaces](use/surfaces.md), [searches](use/searches.md), [construction and refinement](use/build-refine.md), or [relaxation and evaluation](use/relax-evaluate.md); then add [optional projects](use/projects.md) or [datasets and campaigns](use/datasets-campaigns.md).
 
 - **Understand the science**<br>
   Read the interpretation-oriented chapters on [surface models](understand/surface-models.md), [surface supercells](understand/surface-supercells.md), [coherent matching and strain](understand/coherent-matching.md), [strain partitioning and registry](understand/strain-registry.md), and [energy reference conventions](understand/energetics.md).

@@ -17,8 +17,8 @@ CALM separates installation into three layers.
 
 | Layer | Use it for | Included capabilities |
 | --- | --- | --- |
-| **Base** | Create, reopen, inspect, query, and export project metadata | NumPy, SQLAlchemy, the project API, manifests, and lightweight utilities |
-| **Science** | Run the geometry tutorials and normal interface-construction workflows | Base plus SciPy, ASE, and spglib |
+| **Science** | Run standalone geometry, matching, construction, and calculator operations | SciPy, ASE, and spglib |
+| **Project extra** | Save named snapshots and run campaigns or datasets | SQLAlchemy |
 | **Calculator provider** | Optimize, refine with energies, relax structures, or evaluate energies | Science capabilities plus one registered provider stack and any external runtime or model files it needs |
 
 Most new users should begin with the **science** environment. It supports material and surface handling, coherent matching, candidate inspection, and interface construction without installing a machine-learned potential.
@@ -56,16 +56,15 @@ python environments/validate_environment.py --profile science
 
 This route asks pip to resolve SciPy, ASE, and spglib. The maintained Conda science recipe is generally more predictable when compiled dependencies must be solved together.
 
-### Import-light base installation
+### Optional snapshot persistence
 
-Use the base package only when you need project creation, reopening, queries, manifests, or lightweight inspection without atomistic geometry operations:
+Standalone science does not require a project store. Install the project extra only if you need snapshot persistence, campaigns, or datasets:
 
 ```bash
-python -m pip install -e .
-python environments/validate_environment.py --profile base
+python -m pip install -e ".[project]"
 ```
 
-The base installation does not provide ASE, SciPy, spglib, plotting, notebooks, documentation tools, or calculator runtimes.
+Legacy project databases are unsupported. Opening one with the current API rejects it without migration or modification. Preserve the original, create a new snapshot project, and rerun supported workflows from retained scientific inputs.
 
 ## Validate the environment
 
@@ -76,7 +75,7 @@ The environment validator checks:
 - CALM version identity;
 - whether `calm` is imported from the active checkout;
 - provider registration and dependency visibility when requested; and
-- a disposable project create/reopen smoke test.
+- standalone imports and, when the project extra is installed, a disposable project create/reopen smoke test.
 
 It does **not** run model inference or certify that a calculator is scientifically suitable.
 
@@ -96,7 +95,7 @@ The path should point into the checkout you intended to install.
 
 ## Run the first workflow
 
-Keep generated tutorial projects under `examples/work/`:
+Keep tutorial projects and generated outputs under `examples/work/`:
 
 ```bash
 python examples/tutorials/first_interface.py \
@@ -111,7 +110,9 @@ python -m json.tool \
   examples/work/first-interface/outputs/run-summary.json
 ```
 
-The first tutorial requires no calculator. It should produce one saved, constructed, and unrelaxed interface. See [Build your first interface](learn/first-interface.md) for the full interpretation.
+The first tutorial requires no calculator. It produces a constructed,
+unrelaxed interface snapshot and an exported ASE structure. See [Build your
+first interface](learn/first-interface.md) for interpretation.
 
 ## Add a calculator provider
 
@@ -199,7 +200,7 @@ Create an environment using Python 3.10, 3.11, or 3.12. CALM currently declares 
 
 ### `ase` or `spglib` is missing
 
-The base package is installed, but the science dependencies are not. Activate the science environment or install the `science` extra.
+The core package is installed, but scientific atomistic dependencies are not. Activate the science environment or install the `science` extra.
 
 ### `calm` imports from the wrong checkout
 

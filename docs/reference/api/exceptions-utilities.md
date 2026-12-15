@@ -9,6 +9,8 @@
 | `calm.UnsupportedOperationError` | The operation does not support the requested scientific state or capability. | [Build and refine interfaces](../../use/build-refine.md) | `CALMError`, `ValueError` |
 | `calm.ProjectPersistenceError` | Report that a directory-backed project cannot be opened or persisted safely. | [Projects](../../use/projects.md); [Geometry troubleshooting](../troubleshooting-geometry.md) | `CalmPublicAPIError` |
 | `calm.UnsupportedReferenceWorkflowError` | Report a thermodynamic reference workflow that CALM does not implement. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) | `UnsupportedOperationError` |
+| `calm.DatasetIdentityConflictError` | Reject conflicting deterministic project declarations. | [Datasets and campaigns](../../use/datasets-campaigns.md) | `CALMError`, `ValueError` |
+| `calm.CampaignIdentityConflictError` | Reject conflicting deterministic project declarations. | [Datasets and campaigns](../../use/datasets-campaigns.md) | `CALMError`, `ValueError` |
 
 ## `__version__` { #--version-- }
 
@@ -46,8 +48,16 @@ Import: `calm.UnsupportedReferenceWorkflowError`. Report a thermodynamic referen
 
 Import: `calm.tutorial_structure`. Load one package-owned structure used by the public tutorials.
 
-```python
+```text
 calm.tutorial_structure(name: str) -> Atoms
 ```
 
 **Related workflow:** [Build your first interface](../../learn/first-interface.md)
+
+## `DatasetIdentityConflictError` { #datasetidentityconflicterror }
+
+Import: `calm.DatasetIdentityConflictError`. Reject conflicting deterministic project declarations.
+
+## `CampaignIdentityConflictError` { #campaignidentityconflicterror }
+
+Import: `calm.CampaignIdentityConflictError`. Reject conflicting deterministic project declarations.

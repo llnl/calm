@@ -1,9 +1,9 @@
 # Returned objects and supporting types
 
 Scientific results come from their owning operations; their constructors are not part of the normal workflow.
-Use `to_rows()` where available for detached values. Campaign reports and comparisons also provide
-`to_dataframe()` with pandas installed and `write_table()` for CSV. Use `Dataset.export()` for
-validated dataset bundles. See [datasets and campaigns](../../use/datasets-campaigns.md).
+Use `to_rows()`
+for detached values and `write_table()` where supported. Use `Dataset.export()`
+for validated bundles. See [datasets and campaigns](../../use/datasets-campaigns.md).
 
 ## `BulkOptimizationResult` { #bulkoptimizationresult }
 
@@ -433,7 +433,7 @@ Import: `calm.types.OperationEvidence`. Mapping annotation for evidence provided
 
 | Fields or access paths | Meaning and availability |
 | --- | --- |
-| `Interface.history` | Ordered operation-specific mappings. Build entries include operation, candidate_id and settings; relaxation entries retain input_interface_id, settings and optimizer_protocol. |
+| `Interface.history` | Ordered operation-specific mappings. Build entries include operation, candidate_id (intrinsic candidate identity), occurrence_id (search-population identity), and settings; relaxation entries retain input_interface_id, settings and optimizer_protocol. |
 | `calculator_uid, converged, n_steps, termination_reason` | Retained relaxation identity and stopping evidence. Convergence is distinct from the existence of a terminal structure. |
 | `max_force_eV_per_A, optimizer_residual_eV_per_A, relaxation_deformation` | Atomic force and optimizer residual in eV/Å, plus the retained deformation mapping where recorded. |
 

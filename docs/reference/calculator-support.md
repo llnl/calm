@@ -13,16 +13,13 @@ Calculator-backed workflows include material optimization, energy-based refineme
 Users describe calculators with the top-level `Potential` input:
 
 ```python
-from calm import Potential, open_project
+from calm import Potential, optimize_bulk
 
-project = open_project("study.calm")
-project.configure(
-    mlip="ase",
-    calculator=Potential(family="ase", model="EMT"),
-)
+potential = Potential(family="ase", model="EMT")
+result = optimize_bulk(material, potential=potential)
 ```
 
-Use the exact lowercase provider family and one model accepted by that provider. Do not import calculator providers from internal CALM modules.
+Use the exact lowercase provider family and one model accepted by that provider. Calculator specifications are lazy; provider construction occurs when an operation needs a calculator.
 
 ## Exact behavior
 
@@ -84,13 +81,14 @@ potential = Potential(
 
 The exact accepted options belong to the provider and installed upstream version. CALM rejects unsupported or ambiguous option ownership rather than silently dropping requested settings.
 
-A live calculator object by itself is not a portable calculator specification for a saved workflow. Use a reconstructible `Potential` or the calculator identity already saved with a compatible result.
+A live ASE calculator can be passed directly to one standalone operation. A `Potential` preserves its reconstructible provider specification. Neither necessarily captures external model files or the host environment.
 
 ### Calculator-backed workflow requirements
 
 | Workflow | Calculator requirement |
 | --- | --- |
-| Project creation, queries, lineage, and manifests | None |
+| Standalone structures, surfaces, matching, and geometry | None |
+| Snapshot persistence, campaigns, and datasets | Optional project extra (`SQLAlchemy`) |
 | Material import | None |
 | Material optimization | Energy, forces, and any requested stress/cell behavior |
 | Surface generation | None |

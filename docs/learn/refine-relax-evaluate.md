@@ -68,11 +68,11 @@ python -m pytest -q tests/examples/test_greenfield_tutorials.py
 --8<-- "examples/tutorials/refine_relax_evaluate.py:refine-configure-materials"
 ```
 
-`Potential(family="ase", model="EMT")` identifies the registered ASE provider and EMT model. `project.configure(...)` sets the project default used by downstream calculator-backed stages.
+`Potential(family="ase", model="EMT")` is a lazy calculator specification. The tutorial passes it explicitly to each standalone operation; it does not configure project-wide defaults.
 
-The bulk optimizations use `relax_cell=True` so the tutorial surfaces are generated from material structures optimized by the same calculator later used for the interface and references. The names `Cu-EMT` and `Ni-EMT` distinguish these optimized materials from the imported tutorial structures.
+The tutorial optimizes Cu and Ni with `relax_cell=False` and `steps=100`; the implemented bulk-force threshold is `fmax=0.03` eV/Å. It checks convergence before generating surfaces. This fixed-cell EMT preparation is a demonstration input, not evidence of converged lattice parameters or suitability for another material.
 
-The program then generates (100) isolated surfaces with 12 Å of surface vacuum, runs a bounded search, and builds a fully periodic bicrystal with equal strain sharing and both normal contact gaps set to 1.8 Å. Source-surface vacuum is not retained in the assembled interface.
+The program generates two-layer (100) surfaces with 8 Å vacuum, searches to maximum principal strain 0.05, index 2, and 100 atoms, and builds the top Pareto candidate. Its bicrystal has `gap=2.4` Å and `periodic_gap=9.0` Å, with translation `(0.2, 0.35)`. The two periodic contact separations are intentionally unequal; source-surface vacuum is not part of the bicrystal.
 
 ### 2. Refine strain partition and registry
 
@@ -85,12 +85,12 @@ The strain-partition scan evaluates three allocations:
 | `alpha` | Interpretation |
 |---:|---|
 | `0.0` | Place the coherent deformation on one side of the interface. |
-| `0.5` | Share the deformation equally. |
+| `0.5` | Geometric midpoint of the strain-partition path, not necessarily equal elastic strain. |
 | `1.0` | Place the coherent deformation on the other side. |
 
-The target metric is potential-energy density in eV/Å². CALM then explores periodic in-plane registry translations using 16 steps, a translation step of `0.08`, and a fixed random seed for reproducibility.
+The target metric is raw potential-energy density in eV/Å². CALM then explores periodic in-plane registry translations using 16 steps, a translation step of `0.08`, and explicit seed `20260801`.
 
-The refinement result is written before relaxation. This keeps the selected strain and registry choices inspectable even when a later calculation fails.
+The scan and registry results remain ordinary scientific objects. Save them to a snapshot project only when they need to be reopened later.
 
 ### 3. Relax the registry-refined interface
 
@@ -98,10 +98,10 @@ The refinement result is written before relaxation. This keeps the selected stra
 --8<-- "examples/tutorials/refine_relax_evaluate.py:refine-relaxation"
 ```
 
-The relaxation starts from saved interfaces at stage `registry_refined` and uses:
+The relaxation starts from `registry.best_interface` and uses:
 
-- a force threshold of `0.08` eV/Å;
-- at most 150 optimization steps; and
+- a force threshold of `0.5` eV/Å;
+- at most 100 optimization steps; and
 - `relax_cell=False`.
 
 The fixed-cell constraint is important: the coherent in-plane periodic cell remains the one selected by the matching and refinement workflow. Atomic coordinates can relax, but the cell cannot remove the imposed coherent relationship.

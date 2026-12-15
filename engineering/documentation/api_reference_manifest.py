@@ -19,21 +19,13 @@ OUTPUT_ROOT = Path("reference/api")
 PROJECT_GROUPS = (
     "project",
     "queries_and_provenance",
-    "materials",
-    "surfaces",
-    "search_and_refinement",
-    "relaxation_and_energy",
     "datasets",
     "campaigns",
 )
 
 PROJECT_GROUP_TITLES = {
-    "project": "Project state and reproducibility",
-    "queries_and_provenance": "Queries, artifacts, and lineage",
-    "materials": "Materials",
-    "surfaces": "Surfaces",
-    "search_and_refinement": "Search, construction, and refinement",
-    "relaxation_and_energy": "Relaxation and energy",
+    "project": "Snapshot persistence and lineage",
+    "queries_and_provenance": "Lineage",
     "datasets": "Datasets",
     "campaigns": "Campaigns",
 }
@@ -41,16 +33,6 @@ PROJECT_GROUP_TITLES = {
 PROJECT_GROUP_GUIDES = {
     "project": (("Projects", "../../use/projects.md"),),
     "queries_and_provenance": (("Projects", "../../use/projects.md"),),
-    "materials": (("Materials", "../../use/materials.md"),),
-    "surfaces": (("Surfaces and terminations", "../../use/surfaces.md"),),
-    "search_and_refinement": (
-        ("Searches and candidates", "../../use/searches.md"),
-        ("Build and refine interfaces", "../../use/build-refine.md"),
-    ),
-    "relaxation_and_energy": (
-        ("Relax and evaluate", "../../use/relax-evaluate.md"),
-        ("Energy and reference conventions", "../../understand/energetics.md"),
-    ),
     "datasets": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
     "campaigns": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
 }
@@ -70,11 +52,6 @@ EXCEPTION_GUIDES = {
         ("Searches and candidates", "../../use/searches.md"),
         ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
     ),
-    "AmbiguousProjectQueryError": (
-        ("Projects", "../../use/projects.md"),
-        ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
-    ),
-    "SearchIdentityConflictError": (("Searches and candidates", "../../use/searches.md"),),
     "DatasetIdentityConflictError": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
     "CampaignIdentityConflictError": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
     "ProjectPersistenceError": (
@@ -99,39 +76,13 @@ UTILITY_GUIDES = {
 }
 
 PROJECT_PURPOSE_OVERRIDES = {
-    "configure": "Save project-wide workflow defaults.",
-    "materials": "Return saved materials, optionally filtered by name or identifier.",
-    "add_material": "Save one user-authored material and return it.",
-    "material": "Return exactly one saved material.",
-    "export_materials": "Export named materials and return the written paths.",
-    "surfaces": "Return saved surfaces, optionally filtered by public surface selectors.",
-    "search": "Return exactly one saved interface search.",
-    "search_interfaces": "Run or resume one interface search and return its saved search object.",
-    "build_interfaces": "Build selected candidates and save the resulting interfaces.",
-    "refine_interfaces": "Evaluate strain partitioning and registry refinement for interfaces from one search.",
-    "refine_registry": "Refine in-plane registry for strain-partitioned interfaces.",
-    "refined_interfaces": "Return strain- or registry-refined interfaces.",
-    "interface": "Return exactly one saved interface.",
-    "interface_atoms": "Return interface atoms or construct a temporary registry-shift variant.",
-    "relaxed_interfaces": "Return relaxed interfaces.",
-    "relax_interfaces": "Relax selected interfaces synchronously.",
-    "reference_energy_runs": "Return reference-energy workflow runs.",
-    "reference_energy_results": "Return per-interface reference-energy results.",
-    "reference_energy_result": "Return exactly one reference-energy result.",
-    "energy_runs": "Return raw-energy workflow runs.",
-    "energy_results": "Return raw total-energy results.",
-    "energy_result": "Return exactly one raw total-energy result.",
-    "thermodynamic_runs": "Return thermodynamic-derivation runs.",
-    "thermodynamic_results": "Return derived thermodynamic quantities.",
-    "thermodynamic_result": "Return exactly one derived thermodynamic quantity.",
-    "dataset": "Return exactly one project dataset.",
-    "dataset_items": "Return membership items for one dataset.",
-    "create_dataset": "Create a new dataset or reopen an identical saved dataset.",
-    "add_dataset_items": "Normalize and add items under the dataset's saved policy.",
-    "validate_dataset": "Validate dataset membership, schema, and provenance.",
-    "campaign": "Return exactly one saved campaign.",
-    "campaign_run": "Return exactly one campaign run.",
-    "create_campaign": "Create a new campaign or reopen an identical saved campaign.",
+    "save": "Save a supported scientific snapshot under an immutable exact name.",
+    "load": "Load the typed snapshot bound to an exact saved name.",
+    "names": "List exact saved snapshot names.",
+    "lineage": "Inspect the stored dependency graph for a snapshot.",
+    "create_dataset": "Create an explicit ordered dataset population.",
+    "create_campaign": "Save a typed campaign declaration for synchronous execution.",
+    "close": "Close project storage.",
 }
 
 _FORBIDDEN_VISIBLE_TERMS = (
@@ -338,7 +289,7 @@ def _signature_text(display_name: str, obj: Any, *, drop_first: bool = False) ->
 
 
 def _signature_block(display_name: str, obj: Any, *, drop_first: bool = False) -> str:
-    return "```python\n" + _signature_text(display_name, obj, drop_first=drop_first) + "\n```"
+    return "```text\n" + _signature_text(display_name, obj, drop_first=drop_first) + "\n```"
 
 
 def _google_section(docstring: str, section: str) -> list[tuple[str, str]]:
@@ -476,47 +427,32 @@ def _render_operation_details(obj: Any) -> list[str]:
 
 def render_project(payload: dict[str, Any]) -> str:
     project_row = next(row for row in payload["exports"] if row["name"] == "Project")
-    open_row = next(row for row in payload["exports"] if row["name"] == "open_project")
     project_cls = _load_symbol(project_row["implementation"])
-    open_project = _load_symbol(open_row["implementation"])
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in payload["project_methods"]:
         grouped[row["group"]].append(row)
 
     lines = [
-        "# Project operations",
+        "# Snapshot project operations",
         "",
-        "Open or create a project with `calm.open_project(...)`. The returned",
-        "`calm.Project` object saves and loads exact scientific snapshots, inspects",
-        "their lineage, and manages explicit campaigns and datasets.",
-        "{: .calm-lede }",
+        "`calm.open_project(path)` opens or creates optional snapshot persistence and returns a",
+        "optional named-snapshot `calm.Project`. Standalone scientific operations do not require it.",
+        "Legacy project databases are unsupported and are rejected without migration or modification.",
         "",
         "```python",
         "import calm",
         "",
-        'project = calm.open_project("study.calm")',
+        "search = calm.search_interfaces(surface_a, surface_b)",
+        'with calm.open_project("study.calm") as project:',
+        '    project.save(search, name="surface-pair-search")',
+        '    reopened = project.load("surface-pair-search")',
         "```",
         "",
-        "Do not construct `calm.Project` directly. Use `calm.open_project()` so CALM",
-        "can initialize and validate the saved project correctly.",
+        "Use [Projects](../../use/projects.md) when named snapshots, campaigns, or",
+        "datasets help organize a study.",
         "",
-        "Use the [workflow manual](../../use/projects.md) to learn normal sequencing.",
-        "For standalone workflows see [materials](../../use/materials.md),",
-        "[searches](../../use/searches.md), and [relaxation and energy](../../use/relax-evaluate.md).",
-        "Use this page when you already know which operation you need and want its",
-        "exact signature, return type, or public exception boundary.",
-        "",
-        "## Open a project",
-        "",
-        "<a id=\"open-project\"></a>",
-        "",
-        _signature_block("calm.open_project", open_project),
-        "",
-        "An incompatible project format raises `calm.ProjectPersistenceError`. CALM",
-        "does not rewrite older project formats in place.",
-        "",
-        "## Operation index",
+        "## Project operations",
         "",
     ]
 
@@ -537,7 +473,7 @@ def render_project(payload: dict[str, Any]) -> str:
         )
         for row in rows:
             lines.append(
-                f"| [`Project.{row['name']}()`](#project-{row['name'].replace('_', '-')}) "
+                f"| [`{row['name']}`](#project-{row['name'].replace('_', '-')}) "
                 f"| {_escape_markdown_cell(_project_purpose(row))} |"
             )
         lines.append("")
@@ -562,7 +498,7 @@ def render_project(payload: dict[str, Any]) -> str:
             anchor = row["name"].replace("_", "-")
             lines.extend(
                 (
-                    f"#### `Project.{row['name']}()` {{ #project-{anchor} }}",
+                    f"#### `{row['name']}` {{ #project-{anchor} }}",
                     "",
                     _project_purpose(row),
                     "",
@@ -637,9 +573,9 @@ def rendered_pages() -> dict[Path, str]:
         OUTPUT_ROOT / "returned-objects.md": inventory("Returned objects and supporting types", (
             *[row for row in exports if row["group"] == "results"], *payload["supporting_types"]), (
                 "Scientific results come from their owning operations; their constructors are not part of the normal workflow.",
-                "Use `to_rows()` where available for detached values. Campaign reports and comparisons also provide",
-                "`to_dataframe()` with pandas installed and `write_table()` for CSV. Use `Dataset.export()` for",
-                "validated dataset bundles. See [datasets and campaigns](../../use/datasets-campaigns.md).", "")),
+                "Use `to_rows()`",
+                "for detached values and `write_table()` where supported. Use `Dataset.export()`",
+                "for validated bundles. See [datasets and campaigns](../../use/datasets-campaigns.md).", "")),
         OUTPUT_ROOT / "exceptions-utilities.md": inventory("Exceptions and utilities", (
             row for row in exports if row["group"] in {"errors", "utilities", "metadata"}), recovery),
     }

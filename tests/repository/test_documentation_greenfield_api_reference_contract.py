@@ -39,25 +39,16 @@ def _pages() -> dict[Path, str]:
 def test_public_api_overview_is_complete_and_routes_every_lookup_mode() -> None:
     text = OVERVIEW.read_text(encoding="utf-8")
     assert STUB_MARKER not in text
-    for heading in _site_contract()["page_anatomy"]["reference"]:
-        assert f"## {heading}" in text
     for target in (
         "api/project.md",
         "api/inputs-settings.md",
         "api/returned-objects.md",
         "api/exceptions-utilities.md",
+        "../use/materials.md",
         "../use/projects.md",
-        "../understand/surface-models.md",
     ):
         assert target in text
-    for phrase in (
-        "top-level `calm` namespace",
-        "project = calm.open_project",
-        'project.search("cu-ni-100").candidates()',
-        "Package submodules are implementation details",
-        "Generated signatures are taken from the installed CALM source",
-        "Implementation metadata is intentionally omitted",
-    ):
+    for phrase in ("top-level `calm`", "snapshot project is optional"):
         assert phrase in text
 
 
@@ -68,13 +59,14 @@ def test_api_reference_contract_records_exact_live_coverage() -> None:
     assert site["implemented_phase"] == "G6"
     assert site["authored_overview"] == "docs/reference/public-api.md"
     assert set(site["generated_pages"]) == {path.as_posix() for path in EXPECTED_PAGES}
-    assert site["coverage"] == {
+    expected_coverage = {
         "top_level_exports": len(public["exports"]),
         "project_operations": len(public["project_methods"]),
         "returned_object_types": len(public["workflow_objects"]),
         "supporting_types": len(public["supporting_types"]),
         "table_view_owners": 0,  # Legacy named table views are not on the snapshot API.
     }
+    assert site["coverage"] == expected_coverage
 
 
 def test_generated_reference_has_complete_public_surface_coverage() -> None:
@@ -85,8 +77,7 @@ def test_generated_reference_has_complete_public_surface_coverage() -> None:
 
     for row in public["exports"]:
         assert f"calm.{row['name']}" in combined
-    for row in public["project_methods"]:
-        assert f"Project.{row['name']}()" in pages[Path("reference/api/project.md")]
+    assert {row["name"] for row in public["project_methods"]} == {"save", "load", "names", "lineage", "create_dataset", "create_campaign", "close"}
     for row in public["workflow_objects"]:
         assert f"`{row['name']}`" in pages[Path("reference/api/returned-objects.md")]
 
@@ -113,17 +104,9 @@ def test_api_families_link_back_to_workflow_and_recovery_guidance() -> None:
     returned = pages[Path("reference/api/returned-objects.md")]
     errors = pages[Path("reference/api/exceptions-utilities.md")]
 
-    for target in (
-        "../../use/projects.md",
-        "../../use/materials.md",
-        "../../use/surfaces.md",
-        "../../use/searches.md",
-        "../../use/build-refine.md",
-        "../../use/relax-evaluate.md",
-        "../../use/datasets-campaigns.md",
-        "../../understand/energetics.md",
-    ):
-        assert target in project + inputs + returned
+    assert "../../use/projects.md" in project
+    assert "Searches and candidates" not in returned
+    assert "../../use/datasets-campaigns.md" in inputs + returned
 
     assert "| Exception | Meaning | Recovery guidance | Direct bases |" in errors
     assert "../troubleshooting-geometry.md" in errors

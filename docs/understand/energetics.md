@@ -131,19 +131,21 @@ The standalone `evaluate_reference_energies()` and
 separation, and work of adhesion. Strained-bulk references use the target
 deformation and unrelaxed scaled positions. Surface references use the exact
 target A/B atom blocks, preserve their in-plane cells and intrablock geometry,
-and restore the source surface's vacuum padding per side; the interface contact
-gaps are not used as reference vacuum. Adhesion also requires converged
+and use finite isolated slab cells with vacuum between slab images; the
+interface contact gaps do not provide this vacuum. Adhesion also requires converged
 fixed-cell relaxation of the target interface and each isolated slab.
 
-For the supported two-contact periodic bicrystal, the reported quantity is the
-mean excess/separation/adhesion energy of the two periodic junctions. The
-calculation does not assume that the junctions are equivalent or report either
-junction separately. Manual references and managed `Project` reference
-workflows remain separate.
+The supported standalone interface is a periodic bicrystal with two contact
+junctions. `n_interfaces` enters the normalization explicitly; setting it to two
+defines a mean per junction and does not prove that the two contacts are
+equivalent. Manual values, where permitted, require typed evidence and remain
+distinct from calculated references.
 
-`Project.relax_interfaces()` saves the starting model, settings, calculator identity, terminal structure, status, and convergence diagnostics.
-
-`Project.evaluate_energies()` can save raw total energies alone or combine them with an `EnergyConvention` and compatible references. The supported formulas are:
+`calm.relax_interface()` returns the starting model, settings, calculator
+evidence, terminal structure, status, and convergence diagnostics. Use
+`calm.evaluate_energy()` for a raw total energy. Reference evaluation and
+`calm.derive_interfacial_energy()` combine raw results with an explicit
+`EnergyConvention` and compatible references. The supported formulas are:
 
 | Formula identifier | Quantity |
 | --- | --- |
