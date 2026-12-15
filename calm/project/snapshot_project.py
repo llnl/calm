@@ -1120,6 +1120,17 @@ class SnapshotProject:
                 from calm.interface.energy.standalone import ReferenceEnergySet, InterfacialEnergyResult
                 from calm.interface.refinement.scan import StrainPartitionScan
                 from calm.interface.refinement.registry_search import RegistrySearchResult
+                from calm.project.learning_projection import sample_snapshot
+                from calm.types import LearningSample
+
+                if isinstance(obj, LearningSample):
+                    if isinstance(obj.relaxation, RelaxationResult) and obj.relaxation.converged:
+                        if encode(obj.relaxation.interface) != encode(obj.relaxation.terminal_interface):
+                            raise ValueError("LearningSample relaxation output is not its exact terminal Interface.")
+                    return add(sample_snapshot(
+                        encode(obj.relaxation), encode(obj.raw_energy),
+                        None if obj.thermodynamic is None else encode(obj.thermodynamic),
+                    ))
 
                 if isinstance(obj, InterfaceCandidate):
                     a, b = encode(obj.surface_a), encode(obj.surface_b)

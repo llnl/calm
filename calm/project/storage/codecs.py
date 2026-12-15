@@ -2498,7 +2498,11 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
         if snapshot.kind == "dataset_declaration":
             from calm.project.snapshot_dataset import decode_dataset
 
-            value = decode_dataset(snapshot, dependencies, content_id)
+            value = decode_dataset(snapshot, dependencies, content_id, graph)
+        elif snapshot.kind == "learning_sample":
+            from calm.project.learning_projection import decode_sample
+
+            value = decode_sample(snapshot, dependencies, graph)
         elif snapshot.kind in {"surface_collection", "candidate_collection"}:
             if len(dependencies) != len(snapshot.dependencies):
                 raise ValueError("SurfaceCollection stored dependency count is invalid.")

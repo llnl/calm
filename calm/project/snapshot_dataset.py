@@ -1,4 +1,4 @@
-"""Explicit populations of detached scientific snapshots (nonlearning schemas)."""
+"""Explicit populations of detached scientific snapshots."""
 
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -7,15 +7,18 @@ from typing import Any, Mapping
 from calm.interface.energy.standalone import InterfacialEnergyResult
 from calm.interface.model import Interface
 from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
+from calm.project.learning_projection import project_learning, validate_projection_settings
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
 from calm.public.inputs.settings import DatasetSettings
 from calm.public.records.datasets import DatasetValidationIssue, DatasetValidationReport
+from calm.types import LearningSample
 
 PROJECTION = "calm.dataset_projection.v1"
 _SOURCE_TYPES = {
     "calm.interface.v1": (Interface, RelaxationResult),
     "calm.raw_energy.v1": (EnergyResult,),
     "calm.thermodynamic.v1": (InterfacialEnergyResult,),
+    "calm.interface_learning.v1": (LearningSample,),
 }
 
 
@@ -23,11 +26,13 @@ def check_settings(settings: DatasetSettings) -> None:
     if not isinstance(settings, DatasetSettings):
         raise TypeError("settings must be DatasetSettings.")
     settings.validate()
-    if settings.schema not in _SOURCE_TYPES:
-        raise NotImplementedError("Snapshot learning datasets are not yet supported.")
+    if settings.is_learning_dataset:
+        validate_projection_settings(settings)
 
 
 def check_source(settings: DatasetSettings, source: Any) -> None:
+    if settings.is_learning_dataset and isinstance(source, (EnergyResult, InterfacialEnergyResult)):
+        raise TypeError("An explicit LearningSample is required: the energy result has no typed relaxation join.")
     if not isinstance(source, _SOURCE_TYPES[settings.schema]) or (
         isinstance(source, RelaxationResult) and source.converged
     ):
@@ -106,7 +111,8 @@ class Dataset:
 
     def to_rows(self) -> tuple[dict[str, Any], ...]:
         """Return detached scalar projections of the retained population."""
-        return tuple(dict(row) for row in self._rows)
+        return tuple({key: dict(value) if isinstance(value, Mapping) else value
+                      for key, value in row.items()} for row in self._rows)
 
     def validate(self) -> DatasetValidationReport:
         """Return the validation of the exact detached source graph."""
@@ -120,7 +126,7 @@ def declaration(name: str, settings: DatasetSettings, source_ids: tuple[str, ...
     }, dependencies=tuple(("source", i, cid) for i, cid in enumerate(source_ids)))
 
 
-def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_id: str) -> Dataset:
+def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_id: str, graph: Mapping[str, Any]) -> Dataset:
     payload = snapshot.payload
     if (snapshot.codec_version != CODEC_VERSION or snapshot.scientific_id is not None
             or set(payload) != {"name", "settings", "projection_version", "declared_count"}
@@ -134,12 +140,26 @@ def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_i
     settings = DatasetSettings(**payload["settings"])
     check_settings(settings)
     seen = set()
+    raw_lineages = {}
     members, rows, issues = [], [], []
     signature = None
     valid = 0
     for index, (source, (_, _, cid)) in enumerate(zip(sources, snapshot.dependencies, strict=True)):
         check_source(settings, source)
-        if cid in seen:
+        duplicate = cid in seen
+        if isinstance(source, LearningSample):
+            edges = graph[cid]["dependencies"]
+            raw = source.raw_energy
+            raw_key = (raw.interface.scientific_id, _calculator_id(raw.calculator_evidence),
+                       raw.settings.mode, raw.total_energy_eV)
+            joined = tuple(edge for edge in edges if edge[0] != "raw_energy")
+            if raw_key in raw_lineages:
+                if raw_lineages[raw_key] != joined:
+                    raise ValueError(f"Conflicting joined evidence for raw-energy lineage at index {index}.")
+                duplicate = True
+            else:
+                raw_lineages[raw_key] = joined
+        if duplicate:
             if settings.duplicate_policy == "error":
                 raise ValueError(f"Duplicate dataset source at index {index}: {cid}")
             issues.append(DatasetValidationIssue("duplicate_skipped", "Duplicate source skipped.", cid, index, "warning"))
@@ -154,15 +174,20 @@ def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_i
                 source.termination_reason, cid, index, "warning"))
             if not included:
                 continue
-        if isinstance(source, InterfacialEnergyResult):
-            current = (source.quantity, source.convention.formula, source.convention.area_source,
-                       source.n_interfaces, source.references.origin,
-                       _calculator_id(source.energy.calculator_evidence),
-                       tuple(type(ref) for ref in source.references.references))
+        terminal = (source.thermodynamic or source.raw_energy) if isinstance(source, LearningSample) else source
+        if isinstance(terminal, InterfacialEnergyResult):
+            current = (terminal.quantity, terminal.convention.formula, terminal.convention.area_source,
+                       terminal.n_interfaces, terminal.references.origin,
+                       _calculator_id(terminal.energy.calculator_evidence),
+                       tuple(type(ref) for ref in terminal.references.references))
             if signature is not None and signature != current:
                 raise ValueError("Incompatible thermodynamic quantities, conventions, or reference modes.")
             signature = current
-        row, limitation = _project_source(source)
+        row, limitation = _project_source(terminal)
+        if isinstance(source, LearningSample):
+            for field in project_learning(source, row, settings, graph[cid]["dependencies"]):
+                issues.append(DatasetValidationIssue("optional_value_missing",
+                    f"Optional learning value {field!r} is unavailable.", cid, index, "warning"))
         if limitation:
             if settings.require_complete_provenance:
                 raise ValueError(f"Incomplete dataset provenance at index {index}: {limitation}")

@@ -36,6 +36,12 @@ _DATASET_SOURCE_ROOTS = {
 }
 _DATASET_LINEAGE_ALIASES = {
     "prototype",
+    "candidate",
+    "occurrence",
+    "interface",
+    "material_a",
+    "material_b",
+    "calculator",
     "relaxed_interface",
     "relaxation_result",
     "raw_energy_result",
