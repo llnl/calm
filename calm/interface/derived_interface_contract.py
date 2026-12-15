@@ -1,4 +1,4 @@
-"""Exact-current persisted contract for derived-interface specifications."""
+"""Interface-owned canonical contract for derived-interface specifications."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from math import isfinite
 from numbers import Real
 from typing import Any
 
-from calm.project.domain.contracts.strain_state import canonical_strain_state
+from calm.interface.refinement.strain_contract import canonical_strain_state
 
 DERIVED_INTERFACE_SPEC_VERSION = 1
 DERIVED_INTERFACE_SPEC_SCHEMA = "calm.derived_interface"

@@ -15,7 +15,7 @@ from calm.interface.refinement.contract import (
     canonical_strain_metric,
     select_strain_point,
 )
-from calm.public.inputs.settings import BuildSettings, StrainPartitionSettings
+from calm.interface.settings import BuildSettings, StrainPartitionSettings
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,7 +171,7 @@ def scan_strain_partition(
     else:
         if convention is None:
             raise ValueError("gamma_eV_per_A2 requires an explicit EnergyConvention.")
-        from calm.public.inputs.settings import EnergyConvention
+        from calm.interface.settings import EnergyConvention
 
         if not isinstance(convention, EnergyConvention):
             raise TypeError("convention must be an EnergyConvention instance.")
@@ -243,7 +243,7 @@ def scan_strain_partition(
                     objective = energy / area
                 else:
                     from calm.interface.refinement.relaxation import EnergyResult
-                    from calm.public.inputs.settings import EnergySettings
+                    from calm.interface.settings import EnergySettings
                     from calm.interface.energy.standalone import (
                         derive_interfacial_energy,
                         evaluate_reference_energies,

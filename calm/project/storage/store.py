@@ -14,7 +14,7 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
-from calm.public.errors import ProjectPersistenceError
+from calm.exceptions import ProjectPersistenceError
 from calm.serialization.json import canonical_json, json_native
 
 SCHEMA_ID = "calm.snapshot_project.v1"

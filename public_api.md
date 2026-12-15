@@ -76,6 +76,8 @@ provides signatures and result attributes.
 | calm.ProjectPersistenceError | class | errors | Report that a directory-backed project cannot be opened or persisted safely. |
 | calm.UnsupportedReferenceWorkflowError | class | errors | Report a thermodynamic reference workflow that CALM does not implement. |
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
+| calm.DatasetIdentityConflictError | class | errors | Reject conflicting dataset declarations. |
+| calm.CampaignIdentityConflictError | class | errors | Reject conflicting campaign declarations. |
 <!-- public-api-table:end -->
 
 ## Supporting types

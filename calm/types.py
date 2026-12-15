@@ -99,13 +99,10 @@ __all__ = ["LearningSample", "ValidationReport", *_TYPE_EXPORTS,
 
 
 def __getattr__(name: str) -> Any:
-    from importlib import import_module
-
-    from .api import resolve
+    from .api import resolve, resolve_type
 
     if name in _TYPE_EXPORTS:
-        owner, attribute = _TYPE_EXPORTS[name]
-        value = getattr(import_module(owner), attribute)
+        value = resolve_type(name)
     elif name == "ScientificObject":
         from functools import reduce
         from operator import or_

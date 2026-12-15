@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from calm.project.domain.contracts.derived_interface import canonical_derived_interface_spec
-from calm.project.domain.identity_v2 import (
+from calm.interface.derived_interface_contract import canonical_derived_interface_spec
+from calm.project.identity_v2 import (
     derived_interface_identity_payload,
     persisted_entity_uid_v2,
 )

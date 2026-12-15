@@ -1,4 +1,4 @@
-"""Shared deterministic contract for authoritative CALM datasets."""
+"""Project-owned dataset declaration, grouping, split, and validation contracts."""
 
 from __future__ import annotations
 
@@ -9,10 +9,6 @@ from numbers import Integral, Real
 from typing import Any, Iterable, Mapping
 
 from calm.serialization.json import canonical_json as _canonical_json
-
-
-class DatasetIdentityConflictError(ValueError):
-    """A dataset name or deterministic identity conflicts with persisted state."""
 
 
 DATASET_CONTENT_FINGERPRINT_VERSION = 1

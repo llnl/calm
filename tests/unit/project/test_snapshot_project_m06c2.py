@@ -12,11 +12,11 @@ from ase.calculators.emt import EMT
 pytest.importorskip("sqlalchemy")
 
 import calm
-from calm.public.errors import ProjectPersistenceError
+from calm.exceptions import ProjectPersistenceError
 from calm.project.snapshot_project import SnapshotProject
 from calm.interface.refinement.scan import scan_strain_partition
 from calm.interface.refinement.registry_search import search_registry
-from calm.public.inputs.settings import EnergyConvention
+from calm.interface.settings import EnergyConvention
 
 
 def test_public_project_api_is_distinct_from_legacy_class():

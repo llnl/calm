@@ -12,9 +12,9 @@ pytest.importorskip("sqlalchemy")
 import calm
 from calm.project.campaign_declarations import Campaign
 from calm import CampaignBuildSelection, CampaignCase, CampaignSettings
-from calm.public.inputs.potentials import Potential
-from calm.public.inputs.settings import BuildSettings, SearchSettings
-from calm.public.errors import ProjectPersistenceError
+from calm.calculators.potential import Potential
+from calm.interface.settings import BuildSettings, SearchSettings
+from calm.exceptions import ProjectPersistenceError
 from calm.project.snapshot_project import SnapshotProject
 
 
@@ -124,7 +124,7 @@ def test_creation_and_loading_do_not_initialize_potential_or_execute_calculation
 
 def test_campaign_search_build_execution_and_build_only_from_initial_search(tmp_path, surfaces):
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import BuildSettings
+    from calm.interface.settings import BuildSettings
 
     a, b = surfaces
     search = search_interfaces(a, b, max_principal_strain=.1, max_atoms=100,
@@ -168,11 +168,11 @@ def test_campaign_search_build_execution_and_build_only_from_initial_search(tmp_
 
 def test_managed_relaxation_explicit_input_parity_persistence_and_resume_guard(tmp_path):
     from calm.interface.refinement.relaxation import relax_interface
-    from calm.public.inputs.settings import RelaxSettings
+    from calm.interface.settings import RelaxSettings
     from calm.bulk.material import Material
     from calm.bulk.optimization import optimize_bulk
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import BuildSettings
+    from calm.interface.settings import BuildSettings
     from calm.slab.surface import generate_surfaces
     from calm.structure.tutorials import tutorial_structure
 
@@ -221,7 +221,7 @@ def test_managed_relaxation_explicit_input_parity_persistence_and_resume_guard(t
 
 
 def test_managed_relaxation_after_search_build_and_nonconvergence_evidence(tmp_path, surfaces):
-    from calm.public.inputs.settings import BuildSettings, RelaxSettings
+    from calm.interface.settings import BuildSettings, RelaxSettings
 
     a, b = surfaces
     potential = Potential("ase", "EMT", device=None, options={"asap_cutoff": False})
@@ -271,7 +271,7 @@ def test_managed_refinement_parity_sequential_relaxation_and_persistence(tmp_pat
     from calm.interface.refinement.registry_search import search_registry
     from calm.interface.refinement.scan import scan_strain_partition
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import (
+    from calm.interface.settings import (
         BuildSettings, EnergyConvention, RegistrySettings, RelaxSettings,
         StrainPartitionSettings,
     )
@@ -376,7 +376,7 @@ def test_managed_partial_refinement_retains_evidence_and_halts_dependents(tmp_pa
     from calm.interface.refinement import scan as scan_module
     from calm.interface.refinement.scan import scan_strain_partition
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import RegistrySettings, RelaxSettings, StrainPartitionSettings
+    from calm.interface.settings import RegistrySettings, RelaxSettings, StrainPartitionSettings
     from calm.slab.surface import generate_surfaces
     from calm.structure.tutorials import tutorial_structure
 
@@ -428,7 +428,7 @@ def test_resume_reexecutes_refinement_after_downstream_relaxation_failure(tmp_pa
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import registry_search as registry_module
     from calm.interface.refinement import scan as scan_module
-    from calm.public.inputs.settings import RegistrySettings, RelaxSettings, StrainPartitionSettings
+    from calm.interface.settings import RegistrySettings, RelaxSettings, StrainPartitionSettings
     from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
     candidate, potential = fixture_module.potential_candidate.__wrapped__()
@@ -522,7 +522,7 @@ def _with_changed_raw_scan_minimum(scan):
 def test_resume_recomputes_changed_refinement_and_relaxes_new_terminal(tmp_path, monkeypatch):
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
-    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+    from calm.interface.settings import RelaxSettings, StrainPartitionSettings
     from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
     candidate, potential = fixture_module.potential_candidate.__wrapped__()
@@ -572,7 +572,7 @@ def test_failed_refinement_retry_does_not_reuse_or_run_relaxation(tmp_path, monk
 
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
-    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+    from calm.interface.settings import RelaxSettings, StrainPartitionSettings
     from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
     candidate, potential = fixture_module.potential_candidate.__wrapped__()
@@ -627,7 +627,7 @@ def test_resume_with_completed_downstream_checkpoint(tmp_path, monkeypatch, retr
 
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
-    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+    from calm.interface.settings import RelaxSettings, StrainPartitionSettings
     from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
     candidate, potential = fixture_module.potential_candidate.__wrapped__()
@@ -727,7 +727,7 @@ def test_resume_with_completed_downstream_checkpoint(tmp_path, monkeypatch, retr
 
 def test_resume_reexecutes_completed_relaxation_in_interrupted_multicase_run(tmp_path, monkeypatch, surfaces):
     from calm.interface.refinement import relaxation as relaxation_module
-    from calm.public.inputs.settings import RelaxSettings
+    from calm.interface.settings import RelaxSettings
     potential = Potential("ase", "EMT", options={"asap_cutoff": False})
     candidate, potential = __import__("tests.unit.interface.test_standalone_strain_partition_m05a1",
         fromlist=["potential_candidate"]).potential_candidate.__wrapped__()
@@ -781,7 +781,7 @@ def test_resume_reexecutes_completed_relaxation_in_interrupted_multicase_run(tmp
 def test_resume_reexecutes_nonconverged_relaxation_and_reexecutes_unknown_compatibility(tmp_path, monkeypatch):
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
-    from calm.public.inputs.settings import RelaxSettings
+    from calm.interface.settings import RelaxSettings
     from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
     candidate, potential = fixture_module.potential_candidate.__wrapped__()
@@ -823,7 +823,7 @@ def test_resume_reexecutes_nonconverged_relaxation_and_reexecutes_unknown_compat
         # probe; scientific runtime resolution remains usable during reexecution.
         successful = project.create_campaign(name="unknown-resource-retry", cases=(case,),
             settings=CampaignSettings(stages=("refine", "relax"), potential=potential,
-                strain_settings=__import__("calm.public.inputs.settings", fromlist=["StrainPartitionSettings"]).StrainPartitionSettings(
+                strain_settings=__import__("calm.interface.settings", fromlist=["StrainPartitionSettings"]).StrainPartitionSettings(
                     "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0)),
                 relax_settings=RelaxSettings(fmax=.05, steps=10), on_error="record"))
         successful_relax_calls = []
@@ -908,8 +908,8 @@ def test_persisted_report_retains_reused_status_and_source_attempt(tmp_path, sur
 def test_geometry_only_resume_does_not_initialize_calculator(tmp_path, surfaces, monkeypatch):
     from calm.interface.model import InterfaceCandidate
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.potentials import Potential as PotentialSpec
-    from calm.public.inputs.settings import BuildSettings
+    from calm.calculators.potential import Potential as PotentialSpec
+    from calm.interface.settings import BuildSettings
 
     search = search_interfaces(*surfaces, max_principal_strain=.1, max_atoms=100,
         max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only")
@@ -991,7 +991,7 @@ def _raw_energy_report_signature(project, report):
 @pytest.mark.parametrize("source", ["initial", "build", "refine", "relax", "initial_relaxation"])
 def test_managed_raw_energy_exact_input_and_reopened_parity(tmp_path, raw_energy_inputs, source):
     from calm.interface.refinement.relaxation import EnergyResult, evaluate_energy, relax_interface
-    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+    from calm.interface.settings import RelaxSettings, StrainPartitionSettings
 
     potential, search, build = raw_energy_inputs
     initial = search.best.build(settings=build)
@@ -1117,7 +1117,7 @@ def test_managed_raw_energy_resume_reevaluates_even_completed_checkpoint(tmp_pat
 
 def test_managed_manual_references_require_typed_evidence_before_execution(tmp_path, raw_energy_inputs, monkeypatch):
     from calm.interface.model import InterfaceCandidate
-    from calm.public.inputs.settings import EnergyConvention, ReferenceEnergySettings
+    from calm.interface.settings import EnergyConvention, ReferenceEnergySettings
 
     potential, search, build = raw_energy_inputs
     case = CampaignCase("derived", search.surface_a, search.surface_b, initial_search=search,
@@ -1142,7 +1142,7 @@ def test_managed_manual_references_require_typed_evidence_before_execution(tmp_p
 @pytest.fixture
 def managed_manual_inputs(raw_energy_inputs):
     from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
-    from calm.public.inputs.settings import EnergyConvention, ReferenceEnergySettings, RelaxSettings
+    from calm.interface.settings import EnergyConvention, ReferenceEnergySettings, RelaxSettings
     from tests.unit.interface.test_standalone_manual_references_m05c import _manual_evidence
 
     potential, search, build = raw_energy_inputs
@@ -1281,7 +1281,7 @@ def test_managed_manual_reference_failure_keeps_earlier_evidence(tmp_path, manag
 def test_managed_calculated_reference_parity_and_reopen(tmp_path, raw_energy_inputs, formula, monkeypatch):
     from calm.interface.energy import standalone
     from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult, evaluate_energy
-    from calm.public.inputs.settings import EnergyConvention, RelaxSettings
+    from calm.interface.settings import EnergyConvention, RelaxSettings
 
     potential, search, build = raw_energy_inputs
     interface = search.best.build(settings=build)
@@ -1350,7 +1350,7 @@ def test_managed_calculated_reference_failure_preserves_evidence(tmp_path, raw_e
                                                                 failed_operation, monkeypatch):
     from calm.interface.energy import standalone
     from calm.interface.refinement.relaxation import EnergyResult
-    from calm.public.inputs.settings import EnergyConvention, RelaxSettings
+    from calm.interface.settings import EnergyConvention, RelaxSettings
 
     potential, search, build = raw_energy_inputs
     interface = search.best.build(settings=build)
@@ -1495,7 +1495,7 @@ def test_campaign_comparison_checks_energy_conventions_within_ranked_population(
     from calm.interface.energy.standalone import derive_interfacial_energy, evaluate_reference_energies
     from calm.interface.refinement.relaxation import evaluate_energy
     from calm.project.campaign_declarations import CampaignCaseResult, CampaignReport, CampaignStageOutcome
-    from calm.public.inputs.settings import EnergyConvention
+    from calm.interface.settings import EnergyConvention
 
     potential, search, build = raw_energy_inputs
     settings = CampaignSettings(stages=("energy",), potential=potential)

@@ -1,10 +1,10 @@
-"""Import-light contract for relaxed isolated-surface references."""
+"""Scientific validation for fixed-cell isolated-surface references."""
 
 from __future__ import annotations
 
 from typing import Any, Mapping
 
-from calm.project.domain.contracts.relaxation import (
+from calm.bulk.relaxation_contract import (
     canonical_relaxation_controls,
     exact_nonnegative_integer,
     finite_nonnegative_real,

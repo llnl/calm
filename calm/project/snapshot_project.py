@@ -10,7 +10,7 @@ import fcntl
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from calm.public.errors import ProjectPersistenceError
+from calm.exceptions import ProjectPersistenceError
 from calm.project.storage import codecs
 from calm.project.storage.store import SnapshotNameConflictError, SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
 
@@ -1327,9 +1327,9 @@ def _allows_unknown_initial_dataset_raw(settings: Any) -> bool:
 
 def _campaign_settings_from_payload(payload: Mapping[str, Any]):
     from calm.project.campaign_declarations import CampaignBuildSelection, CampaignSettings
-    from calm.public.inputs.settings import (BuildSettings, EnergySettings,
+    from calm.interface.settings import (BuildSettings, EnergySettings,
         RegistrySettings, RelaxSettings, StrainPartitionSettings)
-    from calm.public.inputs.potentials import Potential
+    from calm.calculators.potential import Potential
     data = dict(payload)
     selection = data.get("build_selection")
     data["build_selection"] = None if selection is None else CampaignBuildSelection(
@@ -1450,7 +1450,7 @@ def _case_from_payload(row: Mapping[str, Any], surface_a: Any, surface_b: Any,
                        initial_search: Any, initial_interfaces: tuple[Any, ...],
                        initial_relaxations: tuple[Any, ...], initial_dataset_results: tuple[Any, ...]):
     from calm.project.campaign_declarations import CampaignBuildSelection, CampaignCase
-    from calm.public.inputs.potentials import Potential
+    from calm.calculators.potential import Potential
     values = dict(row["settings_overrides"])
     if row.get("case_potential") is not None and "potential" not in values:
         spec = row["case_potential"]
@@ -1474,7 +1474,7 @@ def _case_from_payload(row: Mapping[str, Any], surface_a: Any, surface_b: Any,
 
 
 def _decode_campaign_convention(payload: Mapping[str, Any]):
-    from calm.public.inputs.settings import EnergyConvention
+    from calm.interface.settings import EnergyConvention
 
     fields = dict(payload)
     quantity = fields.pop("quantity", None)
@@ -1485,8 +1485,9 @@ def _decode_campaign_convention(payload: Mapping[str, Any]):
 
 
 def _typed_setting(name: str, payload: Mapping[str, Any]):
-    from calm.public.inputs.settings import (BuildSettings, DatasetSettings, EnergySettings, ReferenceEnergySettings,
+    from calm.interface.settings import (BuildSettings, EnergySettings, ReferenceEnergySettings,
         RegistrySettings, RelaxSettings, SearchSettings, StrainPartitionSettings)
+    from calm.project.dataset_settings import DatasetSettings
     cls = {"search_settings": SearchSettings, "build_settings": BuildSettings,
            "strain_settings": StrainPartitionSettings, "registry_settings": RegistrySettings,
            "relax_settings": RelaxSettings, "energy_settings": EnergySettings,
@@ -1499,7 +1500,7 @@ def _typed_setting(name: str, payload: Mapping[str, Any]):
 
 
 def _decode_search_settings(payload: Mapping[str, Any]):
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
     keys = set(SearchSettings.__dataclass_fields__)
     return SearchSettings(**{key: value for key, value in payload.items() if key in keys})
 

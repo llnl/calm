@@ -9,7 +9,7 @@ from ase.calculators.emt import EMT
 
 from calm.bulk.material import Material
 from calm.bulk.optimization import BulkOptimizationResult, BulkOptimizationSettings, optimize_bulk
-from calm.public.inputs.potentials import Potential
+from calm.calculators.potential import Potential
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 

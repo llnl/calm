@@ -12,7 +12,7 @@ from ase.calculators.emt import EMT
 from calm.bulk.material import Material
 from calm.bulk.optimization import optimize_bulk
 from calm.interface.search import search_interfaces
-from calm.public.inputs.settings import BuildSettings, EnergyConvention, SearchSettings
+from calm.interface.settings import BuildSettings, EnergyConvention, SearchSettings
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 
@@ -404,7 +404,7 @@ def test_reference_and_raw_energy_calculators_must_match(interface):
 def test_reference_builder_rejects_legacy_vacuum_interface():
     from calm.interface.energy.standalone import evaluate_reference_energies
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
     from calm.slab.surface import generate_surfaces
     from calm.structure.tutorials import tutorial_structure
 

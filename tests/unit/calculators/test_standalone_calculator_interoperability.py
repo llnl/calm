@@ -14,7 +14,7 @@ from calm.calculators.identity import calculator_identity_evidence, resolved_spe
 from calm.calculators.runtime import resolve_calculator, resolve_calculator_inputs
 from calm.calculators.runtime import operation_calculator_identity
 from calm.calculators.spec import CalculatorSpec
-from calm.public.inputs.potentials import Potential
+from calm.calculators.potential import Potential
 from calm.structure.tutorials import tutorial_structure
 
 

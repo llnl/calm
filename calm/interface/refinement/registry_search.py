@@ -16,7 +16,7 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
-from calm.public.inputs.settings import RegistrySettings
+from calm.interface.settings import RegistrySettings
 from calm.exceptions import UnsupportedOperationError
 
 
@@ -279,7 +279,7 @@ def search_registry(
     from calm.interface.building._kernel import quantize_translation_frac
     from calm.interface.model import Interface
     from calm.interface.refinement.registry import monte_carlo_registry_search
-    from calm.public.inputs.settings import BuildSettings
+    from calm.interface.settings import BuildSettings
 
     if not isinstance(interface, Interface):
         raise TypeError("interface must be a calm Interface.")

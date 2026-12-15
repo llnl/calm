@@ -1,4 +1,4 @@
-"""Exact-current persisted contract for slab and surface records."""
+"""Scientific validation contract for serialized slab and surface state."""
 
 from __future__ import annotations
 

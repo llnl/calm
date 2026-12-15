@@ -1,1 +1,1 @@
-"""Internal project layering (domain/application/ports/infrastructure)."""
+"""Project-only domain contracts for campaign declarations."""

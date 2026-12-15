@@ -10,7 +10,7 @@ pytest.importorskip("sqlalchemy")
 
 from calm.project.storage import open_snapshot_store
 from calm.project.storage.store import SCHEMA_ID, SnapshotSchemaError, StoredSnapshot
-from calm.public.errors import ProjectPersistenceError
+from calm.exceptions import ProjectPersistenceError
 
 
 def _snapshot(value: str, dependencies=()) -> StoredSnapshot:

@@ -14,7 +14,8 @@ import calm
 from calm.interface.energy.standalone import derive_interfacial_energy, evaluate_reference_energies
 from calm.interface.refinement.relaxation import relax_interface
 from calm.project import snapshot_dataset_export as exporter
-from calm.public.inputs.settings import DatasetSettings, DatasetSplitSettings, EnergyConvention, RelaxSettings
+from calm.project.dataset_settings import DatasetSettings, DatasetSplitSettings
+from calm.interface.settings import EnergyConvention, RelaxSettings
 from calm.serialization.json import json_native
 from tests.unit.project import test_snapshot_learning_m07b2a as learning
 

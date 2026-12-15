@@ -139,7 +139,7 @@ def test_prototype_search_config_rejects_invalid_symmetry_controls(
 
 
 def test_public_search_settings_forward_symmetry_policy() -> None:
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
 
     config = SearchSettings(
         surface_symmetry_mode="identity_only",

@@ -7,12 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from calm.public.inputs.settings import (
-    DatasetFeature,
-    DatasetSettings,
-    DatasetSplitSettings,
-    DatasetTarget,
-)
+
+
+
+
+
+
+from calm.project.dataset_settings import DatasetFeature, DatasetSettings, DatasetSplitSettings, DatasetTarget
 
 
 def _settings(*, seed: int = 7) -> DatasetSettings:

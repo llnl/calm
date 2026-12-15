@@ -1,8 +1,7 @@
-"""Exact-current persisted contracts for interface-refinement results.
+"""Interface refinement operation-result validation contracts.
 
-The SQL table retains generic scalar columns for indexing.  These helpers make
-the versioned result payload authoritative and verify that every scalar column
-is an exact projection of that payload on both write and read.
+These helpers validate versioned scientific result evidence against exact
+projections on write and read.
 """
 
 from __future__ import annotations
@@ -12,7 +11,7 @@ from math import isclose, isfinite
 from numbers import Integral, Real
 from typing import Any
 
-from calm.project.domain.contracts.derived_interface import canonical_registry_shift
+from calm.interface.derived_interface_contract import canonical_registry_shift
 
 STRAIN_PARTITION_RESULT_SCHEMA = "calm.strain_partition_result"
 REGISTRY_SEARCH_RESULT_SCHEMA = "calm.registry_search_result"

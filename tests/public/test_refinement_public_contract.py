@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from calm.interface.refinement.contract import select_strain_point, stable_registry_seed
-from calm.public.inputs.settings import RegistrySettings, StrainPartitionSettings
+from calm.interface.settings import RegistrySettings, StrainPartitionSettings
 
 
 def test_selection_uses_exact_requested_strain_objective():

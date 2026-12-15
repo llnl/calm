@@ -14,12 +14,13 @@ from typing import Any
 
 import numpy as np
 
-from calm.interface.refinement.strain import INCREMENTAL_INTERFACE_MATCHING_SCOPE
 from calm.slab.oriented.cell_contract import (
     DEFAULT_SLAB_CELL_RELATIVE_TOLERANCE,
     SLAB_DEFORMATION_ACCOUNTING_POLICY,
     SLAB_DEFORMATION_ACCOUNTING_VERSION,
 )
+
+INCREMENTAL_INTERFACE_MATCHING_SCOPE = "incremental_interface_matching"
 
 STRAIN_STATE_SCHEMA = "calm.interface_strain_state"
 STRAIN_STATE_VERSION = 2

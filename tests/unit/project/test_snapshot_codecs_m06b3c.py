@@ -14,7 +14,7 @@ pytest.importorskip("sqlalchemy")
 
 from calm.interface.refinement.scan import scan_strain_partition
 from calm.project.snapshot_project import open_snapshot_project
-from calm.public.errors import ProjectPersistenceError
+from calm.exceptions import ProjectPersistenceError
 from calm.interface.refinement.registry_search import search_registry
 from calm.project.storage.codecs import (
     _normalize,
@@ -36,7 +36,7 @@ def cu_ni_interface():
     from calm.bulk.material import Material
     from calm.bulk.optimization import optimize_bulk
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import BuildSettings, SearchSettings
+    from calm.interface.settings import BuildSettings, SearchSettings
     from calm.slab.surface import generate_surfaces
     from calm.structure.tutorials import tutorial_structure
 
@@ -122,7 +122,7 @@ def test_public_snapshot_project_roundtrip_scan_interface_material(tmp_path, req
 
 def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request):
     source = request.getfixturevalue("cu_ni_interface")
-    from calm.public.inputs.settings import EnergyConvention
+    from calm.interface.settings import EnergyConvention
     convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
     scan = scan_strain_partition(
         source, calculator=EMT(), convention=convention,

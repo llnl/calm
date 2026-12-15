@@ -20,7 +20,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = REPO_ROOT / "engineering" / "architecture" / "current-public-contract.json"
 PUBLIC_API = REPO_ROOT / "public_api.md"
 INTERNAL_ROOTS = (
-    "calm/public/__init__.py",
     "calm/project/__init__.py",
     "calm/interface/__init__.py",
     "calm/slab/__init__.py",

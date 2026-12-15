@@ -33,7 +33,7 @@ from calm.project.storage.codecs import (
     _normalize,
 )
 from calm.project.storage.store import StoredSnapshot, open_snapshot_store
-from calm.public.inputs.settings import BuildSettings, EnergyConvention, SearchSettings
+from calm.interface.settings import BuildSettings, EnergyConvention, SearchSettings
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 
@@ -278,7 +278,7 @@ def test_calculated_strained_bulk_payload_and_content_golden_vectors(cu_ni_inter
 
 
 def test_manual_reference_origin_roundtrip_retains_unverified_flag(tmp_path, cu_ni_interface):
-    from calm.public.inputs.settings import ReferenceEnergySettings
+    from calm.interface.settings import ReferenceEnergySettings
     from tests.unit.interface.test_standalone_manual_references_m05c import _manual_evidence
 
     store = open_snapshot_store(tmp_path / "manual.sqlite")
@@ -350,7 +350,7 @@ def test_calculated_relaxed_surface_adhesion_reference_codec_roundtrip(tmp_path)
     from tests.unit.interface.test_standalone_surface_work_m05c import interface as fixture_interface
     from tests.unit.interface.test_standalone_surface_work_m05c import _convention
     from calm.interface.refinement.relaxation import relax_interface
-    from calm.public.inputs.settings import RelaxSettings
+    from calm.interface.settings import RelaxSettings
 
     built = fixture_interface.__wrapped__()
     relaxed = relax_interface(built, calculator=EMT(), fmax=0.5, steps=5)

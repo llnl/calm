@@ -4,7 +4,7 @@ import inspect
 from dataclasses import fields
 
 import calm
-from calm.public.inputs.settings import RelaxSettings
+from calm.interface.settings import RelaxSettings
 
 
 def test_relax_settings_are_operational_and_top_level_public() -> None:

@@ -10,7 +10,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "engineering" / "architecture" / "current-public-contract.json"
 INTERNAL_ROOTS = (
-    "calm/public/__init__.py",
     "calm/project/__init__.py",
     "calm/interface/__init__.py",
     "calm/slab/__init__.py",

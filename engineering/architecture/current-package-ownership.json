@@ -18,21 +18,22 @@
         "calculators",
         "exceptions",
         "keys",
-        "project",
         "structure",
         "symmetry"
       ]
     },
     "calculators": {
-      "role": "Optional calculator specifications, providers, identity, and execution boundaries.",
+      "role": "Calculator specifications, providers, identity, and execution boundaries.",
       "allowed_calm_import_roots": [
+        "bulk",
         "exceptions",
+        "interface",
         "keys",
-        "public"
+        "project"
       ]
     },
     "interface": {
-      "role": "Interface matching, construction, energy, refinement, and shared interface models.",
+      "role": "Scientific interface operations, settings, results, and validators.",
       "allowed_calm_import_roots": [
         "analysis",
         "bulk",
@@ -41,12 +42,10 @@
         "keys",
         "math2d",
         "project",
-        "public",
         "serialization",
         "slab",
         "structure",
         "symmetry",
-        "types",
         "viz"
       ]
     },
@@ -64,7 +63,7 @@
       "allowed_calm_import_roots": []
     },
     "project": {
-      "role": "Snapshot storage, campaigns, datasets, and shared scientific contracts.",
+      "role": "Optional snapshot storage, campaign declarations, dataset configuration and project-specific identity.",
       "allowed_calm_import_roots": [
         "_version",
         "analysis",
@@ -74,29 +73,11 @@
         "interface",
         "keys",
         "math2d",
-        "public",
         "serialization",
         "slab",
         "structure",
         "symmetry",
         "types"
-      ]
-    },
-    "public": {
-      "role": "Shared API settings, calculator specifications, and exceptions pending final namespace placement.",
-      "allowed_calm_import_roots": [
-        "_version",
-        "analysis",
-        "bulk",
-        "calculators",
-        "exceptions",
-        "interface",
-        "project",
-        "serialization",
-        "slab",
-        "structure",
-        "symmetry",
-        "viz"
       ]
     },
     "serialization": {
@@ -111,8 +92,7 @@
         "keys",
         "serialization",
         "structure",
-        "symmetry",
-        "types"
+        "symmetry"
       ]
     },
     "structure": {
@@ -136,12 +116,8 @@
       ]
     }
   },
-  "project_layers": {
-    "domain": []
-  },
-  "public_layers": {
-    "inputs": []
-  },
+  "project_layers": {},
+  "public_layers": {},
   "retirement": {
     "retired_modules": [
       "calm._bulk_standardization_contract",
@@ -198,21 +174,7 @@
       "calm.project.ux.facades.query",
       "calm.project.ux.notebook",
       "calm.project.ux.workspace",
-      "calm.public._authoritative_build",
-      "calm.public._export",
-      "calm.public._row_energy",
-      "calm.public.filters",
-      "calm.public.match_search_result",
-      "calm.public.matches",
-      "calm.public.normalizers",
-      "calm.public.project_candidates",
-      "calm.public.project_interface_workflows",
-      "calm.public.project_lookup",
-      "calm.public.project_search",
-      "calm.public.recipes",
-      "calm.public.selection",
-      "calm.public.sidecar",
-      "calm.public.sidecar_store",
+      "calm.public",
       "calm.report",
       "calm.reporting",
       "calm.slab.legacy",
@@ -258,24 +220,6 @@
       "calm.project.ports",
       "calm.project.presentation",
       "calm.project.runtime",
-      "calm.public.candidate_collections",
-      "calm.public.collections",
-      "calm.public.generated_surface",
-      "calm.public.inputs.campaigns",
-      "calm.public.inputs.materials",
-      "calm.public.inputs.project_config",
-      "calm.public.inputs.requests",
-      "calm.public.interface_collections",
-      "calm.public.persisted_search",
-      "calm.public.persistence",
-      "calm.public.persistent_records",
-      "calm.public.presentation",
-      "calm.public.project",
-      "calm.public.projections",
-      "calm.public.queries",
-      "calm.public.records",
-      "calm.public.structure_collections",
-      "calm.public.workflows",
       "calm.slab._json",
       "calm.slab.ops",
       "calm.slab.oriented_slab",
@@ -322,28 +266,14 @@
       "calm/math2d/integer2x2.py",
       "calm/math2d/norms2x2.py",
       "calm/math2d/robust.py",
-      "calm/project/infrastructure/unit_of_work.py",
       "calm/project/optimize_interface.py",
       "calm/project/project.py",
       "calm/project/relax.py",
       "calm/project/strain_partition_scan.py",
       "calm/project/ux/workspace_persistence.py",
-      "calm/public/_authoritative_build.py",
-      "calm/public/_export.py",
-      "calm/public/_row_energy.py",
-      "calm/public/filters.py",
-      "calm/public/match_search_result.py",
-      "calm/public/matches.py",
-      "calm/public/normalizers.py",
-      "calm/public/project_candidates.py",
-      "calm/public/project_interface_workflows.py",
-      "calm/public/project_lookup.py",
-      "calm/public/project_search.py",
-      "calm/public/recipes.py",
-      "calm/public/records.py",
-      "calm/public/selection.py",
-      "calm/public/sidecar.py",
-      "calm/public/sidecar_store.py",
+      "calm/public/__init__.py",
+      "calm/public/errors.py",
+      "calm/public/inputs/__init__.py",
       "calm/report.py",
       "calm/reporting.py",
       "calm/slab/legacy.py",
@@ -369,9 +299,9 @@
       "calm/extras",
       "calm/interface/kernels",
       "calm/interface/ops",
-      "calm/project/infrastructure/logging",
       "calm/project/legacy",
       "calm/project/ux",
+      "calm/public",
       "calm/slab/ops",
       "calm/util"
     ],
@@ -475,11 +405,6 @@
       "calm/math2d/spd2x2.py": [
         "def is_spd_2x2(",
         "def riemannian_distance_spd("
-      ],
-      "calm/public/__init__.py": [
-        "__all__ = [",
-        "def _lazy(",
-        "def resolve_attr("
       ],
       "calm/slab/oriented/_primitive.py": [
         "def rationalize_vector(",
@@ -676,9 +601,6 @@
         "is_spd_2x2",
         "riemannian_distance_spd"
       ],
-      "calm.public.errors": [
-        "PublicProjectSidecarWarning"
-      ],
       "calm.serialization.regression": [
         "hash_dict"
       ],
@@ -720,12 +642,11 @@
       "calm.ase_adapter",
       "calm.interface.conditioning",
       "calm.io",
+      "calm.project.application",
       "calm.project.infrastructure",
       "calm.project.runtime",
       "calm.project.ux",
-      "calm.public.persistent_records",
-      "calm.public.project",
-      "calm.public.records",
+      "calm.public",
       "calm.slab.ops",
       "calm.util"
     ]

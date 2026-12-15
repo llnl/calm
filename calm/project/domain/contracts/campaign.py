@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from calm.exceptions import CampaignIdentityConflictError
+
 from calm.serialization.json import canonical_json as _canonical_json
 from calm.serialization.json import json_native
 
@@ -21,10 +23,6 @@ CAMPAIGN_STAGE_ORDER = (
     "energy",
     "dataset",
 )
-
-
-class CampaignIdentityConflictError(ValueError):
-    """A campaign name conflicts with an existing persisted specification."""
 
 
 def canonical_campaign_name(value: object) -> str:

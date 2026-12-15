@@ -54,7 +54,7 @@
       "name": "Potential",
       "import_path": "calm.Potential",
       "kind": "class",
-      "implementation": "calm.public.inputs.potentials.Potential",
+      "implementation": "calm.calculators.potential.Potential",
       "group": "inputs",
       "purpose": "Typed calculator or machine-learned interatomic-potential input.",
       "members": [
@@ -244,7 +244,7 @@
       "name": "SearchSettings",
       "import_path": "calm.SearchSettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.SearchSettings",
+      "implementation": "calm.interface.settings.SearchSettings",
       "group": "inputs",
       "purpose": "Control deterministic interface-superlattice search and admissibility.",
       "members": [
@@ -267,7 +267,7 @@
       "name": "StrainPartitionSettings",
       "import_path": "calm.StrainPartitionSettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.StrainPartitionSettings",
+      "implementation": "calm.interface.settings.StrainPartitionSettings",
       "group": "inputs",
       "purpose": "Control authoritative strain-partition scanning and objective selection.",
       "members": [
@@ -312,7 +312,7 @@
       "name": "BuildSettings",
       "import_path": "calm.BuildSettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.BuildSettings",
+      "implementation": "calm.interface.settings.BuildSettings",
       "group": "inputs",
       "purpose": "Control periodic bicrystal construction with two normal contact gaps.",
       "members": [
@@ -329,7 +329,7 @@
       "name": "RegistrySettings",
       "import_path": "calm.RegistrySettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.RegistrySettings",
+      "implementation": "calm.interface.settings.RegistrySettings",
       "group": "inputs",
       "purpose": "Control deterministic in-plane registry refinement.",
       "members": [
@@ -576,7 +576,7 @@
       "name": "RelaxSettings",
       "import_path": "calm.RelaxSettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.RelaxSettings",
+      "implementation": "calm.interface.settings.RelaxSettings",
       "group": "inputs",
       "purpose": "Control authoritative structural relaxation and convergence.",
       "members": [
@@ -592,7 +592,7 @@
       "name": "EnergySettings",
       "import_path": "calm.EnergySettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.EnergySettings",
+      "implementation": "calm.interface.settings.EnergySettings",
       "group": "inputs",
       "purpose": "Control authoritative raw total-energy evaluation.",
       "members": [
@@ -605,7 +605,7 @@
       "name": "EnergyConvention",
       "import_path": "calm.EnergyConvention",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.EnergyConvention",
+      "implementation": "calm.interface.settings.EnergyConvention",
       "group": "inputs",
       "purpose": "Declare the formula and normalization for a derived interfacial quantity.",
       "members": [
@@ -622,7 +622,7 @@
       "name": "ReferenceEnergySettings",
       "import_path": "calm.ReferenceEnergySettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.ReferenceEnergySettings",
+      "implementation": "calm.interface.settings.ReferenceEnergySettings",
       "group": "inputs",
       "purpose": "Supply explicit thermodynamic reference energies with named units.",
       "members": [
@@ -642,7 +642,7 @@
       "name": "DatasetFeature",
       "import_path": "calm.DatasetFeature",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.DatasetFeature",
+      "implementation": "calm.project.dataset_settings.DatasetFeature",
       "group": "inputs",
       "purpose": "Declare one named machine-learning feature from a joined dataset row.",
       "members": [
@@ -661,7 +661,7 @@
       "name": "DatasetTarget",
       "import_path": "calm.DatasetTarget",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.DatasetTarget",
+      "implementation": "calm.project.dataset_settings.DatasetTarget",
       "group": "inputs",
       "purpose": "Declare one named supervised-learning target from a joined dataset row.",
       "members": [
@@ -680,7 +680,7 @@
       "name": "DatasetSplitSettings",
       "import_path": "calm.DatasetSplitSettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.DatasetSplitSettings",
+      "implementation": "calm.project.dataset_settings.DatasetSplitSettings",
       "group": "inputs",
       "purpose": "Configure deterministic group-preserving train/validation/test assignment.",
       "members": [
@@ -698,7 +698,7 @@
       "name": "DatasetSettings",
       "import_path": "calm.DatasetSettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.settings.DatasetSettings",
+      "implementation": "calm.project.dataset_settings.DatasetSettings",
       "group": "inputs",
       "purpose": "Configure authoritative dataset schema, validation, splitting, and export behavior.",
       "members": [
@@ -895,7 +895,7 @@
       "name": "ProjectPersistenceError",
       "import_path": "calm.ProjectPersistenceError",
       "kind": "class",
-      "implementation": "calm.public.errors.ProjectPersistenceError",
+      "implementation": "calm.exceptions.ProjectPersistenceError",
       "group": "errors",
       "purpose": "Report that a directory-backed project cannot be opened or persisted safely.",
       "members": []
@@ -904,7 +904,7 @@
       "name": "UnsupportedReferenceWorkflowError",
       "import_path": "calm.UnsupportedReferenceWorkflowError",
       "kind": "class",
-      "implementation": "calm.public.errors.UnsupportedReferenceWorkflowError",
+      "implementation": "calm.interface.energy.contract.UnsupportedReferenceWorkflowError",
       "group": "errors",
       "purpose": "Report a thermodynamic reference workflow that CALM does not implement.",
       "members": []
@@ -916,6 +916,24 @@
       "implementation": "calm.structure.tutorials.tutorial_structure",
       "group": "utilities",
       "purpose": "Load one package-owned structure used by the public tutorials.",
+      "members": []
+    },
+    {
+      "name": "DatasetIdentityConflictError",
+      "import_path": "calm.DatasetIdentityConflictError",
+      "kind": "class",
+      "implementation": "calm.exceptions.DatasetIdentityConflictError",
+      "group": "errors",
+      "purpose": "Reject conflicting deterministic project declarations.",
+      "members": []
+    },
+    {
+      "name": "CampaignIdentityConflictError",
+      "import_path": "calm.CampaignIdentityConflictError",
+      "kind": "class",
+      "implementation": "calm.exceptions.CampaignIdentityConflictError",
+      "group": "errors",
+      "purpose": "Reject conflicting deterministic project declarations.",
       "members": []
     }
   ],
@@ -1281,8 +1299,6 @@
     "calm.CalmPublicAPIError",
     "calm.CampaignDeclarationCase",
     "calm.CampaignDeclarationSettings",
-    "calm.CampaignIdentityConflictError",
-    "calm.DatasetIdentityConflictError",
     "calm.DatasetValidationError",
     "calm.InterfaceRequest",
     "calm.ProjectReproducibilityError",
@@ -1297,7 +1313,6 @@
     "calm.write_structure"
   ],
   "internal_namespaces": [
-    "calm.public",
     "calm.project",
     "calm.interface",
     "calm.slab",
@@ -1561,7 +1576,7 @@
     {
       "name": "ReferenceCapability",
       "import_path": "calm.types.ReferenceCapability",
-      "implementation": "calm.public.inputs.settings.ReferenceEnergyCapability",
+      "implementation": "calm.interface.settings.ReferenceEnergyCapability",
       "kind": "class",
       "group": "supporting",
       "purpose": "Typed support contract for one thermodynamic reference formula.",

@@ -5,7 +5,7 @@ from random import Random
 
 import pytest
 
-from calm.project.domain.contracts.dataset import (
+from calm.project.dataset_contract import (
     dataset_content_fingerprint,
     dataset_group_uid,
     dataset_split_decision,

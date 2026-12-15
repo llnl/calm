@@ -6,7 +6,7 @@ import copy
 
 import pytest
 
-from calm.project.domain.contracts.energy_result import (
+from calm.interface.energy.result_contract import (
     canonical_energy_result_payload,
     energy_result_identity_qualifiers,
 )

@@ -4,8 +4,8 @@ from copy import deepcopy
 
 import pytest
 
-import calm.project.domain.contracts.dataset as contract
-from calm.public.inputs.settings import DatasetSplitSettings
+import calm.project.dataset_contract as contract
+from calm.project.dataset_settings import DatasetSplitSettings
 
 
 def _split(*, seed: int = 17) -> dict[str, object]:

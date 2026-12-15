@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from calm.interface.search import search_interfaces
-from calm.public.inputs.settings import SearchSettings
+from calm.interface.settings import SearchSettings
 from calm.structure.tutorials import tutorial_structure
 from calm.slab.surface import generate_surfaces
 

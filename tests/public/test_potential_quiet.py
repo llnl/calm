@@ -6,7 +6,7 @@ import importlib
 import pytest
 
 from calm.calculators.exceptions import CalculatorBuildError
-from calm.public.inputs.potentials import Potential
+from calm.calculators.potential import Potential
 
 
 def test_potential_creation_does_not_import_calculators():

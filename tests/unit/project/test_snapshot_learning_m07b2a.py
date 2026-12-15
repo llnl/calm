@@ -8,9 +8,14 @@ from ase.calculators.emt import EMT
 import calm
 from calm.interface.energy.standalone import derive_interfacial_energy, evaluate_reference_energies
 from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
-from calm.public.inputs.settings import (
-    DatasetFeature, DatasetSettings, DatasetSplitSettings, DatasetTarget, EnergyConvention, RelaxSettings,
+
+
+
+from calm.interface.settings import (
+    EnergyConvention,
+    RelaxSettings,
 )
+from calm.project.dataset_settings import DatasetFeature, DatasetSettings, DatasetSplitSettings, DatasetTarget
 from calm.types import LearningSample, ValidationReport
 from tests.unit.project import test_snapshot_codecs_m06b3b as fixtures
 
@@ -150,7 +155,7 @@ def test_learning_rejects_invalid_projection(tmp_path, sample, overrides, messag
 
 
 def test_learning_shared_prototype_and_zero_fractions(tmp_path, sample):
-    from calm.project.domain.contracts.dataset import DATASET_SPLIT_COMPLETE_STATUS, dataset_split_provenance_status
+    from calm.project.dataset_contract import DATASET_SPLIT_COMPLETE_STATUS, dataset_split_provenance_status
 
     # A different measured result on the same state is not a duplicate.
     other = replace(sample, raw_energy=replace(sample.raw_energy, total_energy_eV=sample.raw_energy.total_energy_eV + 1))
@@ -202,7 +207,7 @@ def test_learning_schema_valid_but_not_ml_ready(tmp_path, sample):
 
 
 def test_learning_finer_groups_detect_prototype_leakage(tmp_path, sample):
-    from calm.project.domain.contracts.dataset import dataset_group_uid, dataset_split_decision
+    from calm.project.dataset_contract import dataset_group_uid, dataset_split_decision
 
     split = DatasetSplitSettings(train_fraction=.5, validation_fraction=0, test_fraction=.5, seed=17)
     field = "raw_energy.total_energy_eV"

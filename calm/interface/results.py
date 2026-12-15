@@ -13,9 +13,10 @@ from dataclasses import dataclass, field
 from numbers import Integral
 from typing import TYPE_CHECKING, Any, overload
 
+
+
 import numpy as np
 
-from calm.types import SearchAudit
 
 from calm.symmetry.surface_group import SurfaceSymmetryProvenance
 from calm.analysis.pareto import (
@@ -38,7 +39,8 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
-from calm.public.inputs.settings import SearchSettings
+from calm.interface.settings import SearchSettings
+
 
 if TYPE_CHECKING:
     from calm.viz.pareto import ParetoFront2DResult
@@ -787,7 +789,7 @@ class InterfaceSearchResult:
     @property
     def requested_settings(self): return SearchSettings.from_dict(self._requested_settings.to_dict())
     @property
-    def audit(self) -> SearchAudit: return deepcopy(self._audit_payload)
+    def audit(self) -> dict[str, Any]: return deepcopy(self._audit_payload)
 
     def verify_identity(self) -> bool:
         audit_digest = canonical_identity_digest_v2(

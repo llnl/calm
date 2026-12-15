@@ -11,7 +11,7 @@ import pytest
 
 from calm.interface.model import CandidateCollection, InterfaceCandidate
 from calm.interface.search import IncompleteSearchError, search_interfaces
-from calm.public.inputs.settings import SearchSettings
+from calm.interface.settings import SearchSettings
 from calm.structure.tutorials import tutorial_structure
 from calm.slab.surface import generate_surfaces
 

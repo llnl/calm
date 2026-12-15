@@ -1,8 +1,6 @@
-"""Exact-current persisted contracts for energy and thermodynamic results.
+"""Interface-energy operation-result validation contracts.
 
-The follow-up table retains generic scalar columns for indexing.  These helpers
-make each versioned payload authoritative, validate its target relationship,
-and verify that the generic columns are exact projections on write and reopen.
+These helpers validate each versioned energy payload and target relationship.
 """
 
 from __future__ import annotations

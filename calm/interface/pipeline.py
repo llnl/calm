@@ -118,7 +118,7 @@ from calm.interface.building._kernel import (  # noqa: E402
 )
 from calm.interface.refinement.strain import compute_strain_2d  # noqa: E402
 if TYPE_CHECKING:
-    from calm.public.inputs.settings import BuildSettings
+    from calm.interface.settings import BuildSettings
 
 
 def _slab_miller(slab: Any) -> tuple[int, int, int]:
@@ -718,7 +718,7 @@ def build_interface(
 
 def _effective_candidate_build_settings(settings: "BuildSettings") -> "BuildSettings":
     """Resolve construction controls exactly as the standalone builder does."""
-    from calm.public.inputs.settings import BuildSettings
+    from calm.interface.settings import BuildSettings
 
     if not isinstance(settings, BuildSettings):
         raise TypeError("settings must be a BuildSettings instance.")

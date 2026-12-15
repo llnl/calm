@@ -61,14 +61,10 @@ from pathlib import Path
 import sys
 
 blocked = (
-    'calm.public.project', 'calm.public.records', 'calm.public.collections',
-    'calm.public.persistence', 'calm.public.queries', 'calm.public.workflows',
-    'calm.public.projections', 'calm.public.presentation', 'calm.public.inputs.requests',
-    'calm.public.inputs.campaigns', 'calm.public.inputs.materials', 'calm.public.inputs.project_config',
     'calm.project.bootstrap', 'calm.project.runtime', 'calm.project.application',
     'calm.project.infrastructure', 'calm.project.ports', 'calm.project.presentation',
     'calm.project.domain.models',
-    'calm.project.domain.schema', 'calm.project.domain.identity_v2',
+    'calm.project.domain.schema', 'calm.project.identity_v2',
 )
 with_project = sys.argv[1] == 'True'
 if not with_project:

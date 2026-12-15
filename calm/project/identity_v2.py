@@ -126,7 +126,7 @@ def slab_identity_payload(
 ) -> dict[str, Any]:
     """Return the exact-current scientific identity of a persisted slab."""
 
-    from calm.project.domain.contracts.slab_record import canonical_slab_record_payload
+    from calm.slab.record_contract import canonical_slab_record_payload
 
     canonical = canonical_slab_record_payload(
         payload,

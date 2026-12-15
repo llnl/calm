@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from calm.interface.energy.standalone import InterfacialEnergyResult, StrainedBulkReference
 from calm.interface.model import Interface
 from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
-from calm.project.domain.contracts.dataset import dataset_split_contract
+from calm.project.dataset_contract import dataset_split_contract
 from calm.project.snapshot_dataset import PROJECTION
 from calm.serialization.json import canonical_json
 from calm.types import LearningSample, ValidationReport

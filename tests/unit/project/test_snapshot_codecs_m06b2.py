@@ -20,7 +20,7 @@ from calm.project.storage.codecs import (
     encode_search_result,
 )
 from calm.project.storage.store import StoredSnapshot, _normalize, open_snapshot_store
-from calm.public.inputs.settings import BuildSettings, SearchSettings
+from calm.interface.settings import BuildSettings, SearchSettings
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 

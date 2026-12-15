@@ -187,7 +187,7 @@ def test_log_area_prefilter_handles_boundaries_and_extreme_finite_bounds() -> No
 
 
 def test_search_settings_reject_nonfinite_and_fractional_controls() -> None:
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
 
     with pytest.raises(ValueError, match="finite and positive"):
         SearchSettings(max_principal_strain=float("nan")).validate()

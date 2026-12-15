@@ -12,7 +12,7 @@ from calm.bulk.material import Material
 from calm.bulk.optimization import optimize_bulk
 from calm.interface.search import search_interfaces
 from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
-from calm.public.inputs.settings import BuildSettings, EnergyConvention, RelaxSettings, SearchSettings
+from calm.interface.settings import BuildSettings, EnergyConvention, RelaxSettings, SearchSettings
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 

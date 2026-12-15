@@ -1,6 +1,6 @@
-"""Exact-current persisted contract for structure-backed bulk records.
+"""Scientific validation contract for structure-backed bulk snapshots.
 
-Metadata-only bulks remain valid current project state.  Once a payload carries
+Metadata-only bulks remain valid state. Once a payload carries
 submitted atoms, however, the current schema requires both standardized cell
 representations, one shared canonicalization record, and a matching
 ``standardization`` projection.  The contract is dependency-light and validates

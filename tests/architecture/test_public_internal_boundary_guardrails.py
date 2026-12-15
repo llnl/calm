@@ -98,11 +98,10 @@ def _format(records: Iterable[ImportRecord], root: Path) -> str:
 
 
 def test_internal_kernels_do_not_import_beginner_public_facade() -> None:
-    """Allow live contracts in their current namespace, not a workflow facade."""
+    """Internal scientific and project code import canonical owners directly."""
 
     root = _repo_root()
     package_root = root / "calm"
-    allowed_prefixes = ("calm.public",)
     allowed_modules = {
         "calm",
         "calm.api",
@@ -111,12 +110,10 @@ def test_internal_kernels_do_not_import_beginner_public_facade() -> None:
     offenders: list[ImportRecord] = []
     for path in _iter_library_files(root):
         source_module = _module_name(path, package_root)
-        if source_module in allowed_modules or source_module.startswith(allowed_prefixes):
+        if source_module in allowed_modules:
             continue
         for rec in _imports_for(path, package_root):
-            if (rec.target == "calm.public" or rec.target.startswith("calm.public.")) and rec.target not in {
-                "calm.public.errors", "calm.public.inputs.settings", "calm.public.inputs.potentials",
-            }:
+            if rec.target == "calm.public" or rec.target.startswith("calm.public."):
                 offenders.append(rec)
 
     assert offenders == [], (
@@ -127,25 +124,18 @@ def test_internal_kernels_do_not_import_beginner_public_facade() -> None:
     )
 
 
-def test_public_facade_does_not_import_project_infrastructure_layer() -> None:
-    """The basic facade may open projects but must not import DB internals."""
+def test_deleted_public_namespace_is_unimportable() -> None:
+    import subprocess
+    import sys
 
-    root = _repo_root()
-    package_root = root / "calm"
-    offenders: list[ImportRecord] = []
-    for path in (root / "calm" / "public").rglob("*.py"):
-        if "__pycache__" in path.parts:
-            continue
-        for rec in _imports_for(path, package_root):
-            if rec.target == "calm.project.infrastructure" or rec.target.startswith(
-                "calm.project.infrastructure."
-            ):
-                offenders.append(rec)
-            if rec.target == "sqlalchemy" or rec.target.startswith("sqlalchemy."):
-                offenders.append(rec)
-
-    assert offenders == [], (
-        "calm.public should not import database infrastructure or SQLAlchemy "
-        "directly. Route durable operations through calm.project public ports.\n"
-        + _format(offenders, root)
+    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(
+        [sys.executable, "-S", "-c", f"import sys; sys.path.insert(0, {str(root)!r}); import calm.public"],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=root,
     )
+    assert result.returncode != 0
+    assert "ModuleNotFoundError" in result.stderr

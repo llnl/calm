@@ -8,12 +8,13 @@ from math import isfinite
 from numbers import Integral, Real
 from typing import Any
 
+
+
 import numpy as np
 from ase import Atoms
 
 from calm.bulk.bulk import Bulk
 from calm.bulk.material import Material
-from calm.types import SurfaceGenerationEvidence
 from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
@@ -24,6 +25,7 @@ from calm.slab.oriented.transforms import (
     from_transforms_payload,
 )
 from calm.structure.standardization import exact_integer, nonnegative_finite_float
+
 
 
 _SURFACE_SCHEMA = "calm.scientific_snapshot"
@@ -300,7 +302,7 @@ class Surface:
         return self._normal.copy()
 
     @property
-    def generation(self) -> SurfaceGenerationEvidence:
+    def generation(self) -> dict[str, Any]:
         return deepcopy(self._generation)
 
     @property

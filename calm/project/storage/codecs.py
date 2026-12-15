@@ -34,7 +34,7 @@ from calm.interface.energy.standalone import (
     _structure_fingerprint,
     derive_interfacial_energy,
 )
-from calm.public.inputs.settings import EnergyConvention, EnergySettings
+from calm.interface.settings import EnergyConvention, EnergySettings
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
 
 _MATERIAL_FIELDS = {"structure", "display_info", "standardization", "state", "optimization"}
@@ -1073,7 +1073,7 @@ def decode_interface(snapshot: StoredSnapshot, candidate: InterfaceCandidate) ->
         raise TypeError("Interface dependency must be an InterfaceCandidate.")
     atoms = _structure_decode(snapshot.payload["structure"], pbc=(True, True, True))
     atoms.info = _identity_decode(snapshot.payload["atoms_info"])
-    from calm.public.inputs.settings import BuildSettings
+    from calm.interface.settings import BuildSettings
     settings = BuildSettings(**_tree_decode(snapshot.payload["settings"]))
     a_shape = tuple(snapshot.payload["side_a_indices"].get("shape", ()))
     b_shape = tuple(snapshot.payload["side_b_indices"].get("shape", ()))
@@ -1258,7 +1258,7 @@ def decode_bulk_optimization_result(
     )
     if result.converged != (result.material is not None):
         raise ValueError("Reconstructed bulk result violates convergence invariants.")
-    from calm.project.domain.contracts.relaxation import validate_relaxed_structure_transition
+    from calm.bulk.relaxation_contract import validate_relaxed_structure_transition
 
     validated_transition = validate_relaxed_structure_transition(
         initial_positions=input_material.to_ase().positions,
@@ -1344,7 +1344,7 @@ def decode_relaxation_result(
         raise ValueError("RelaxationResult terminal dependency is not relaxed.")
     if terminal_interface.history[-1].get("input_interface_id") != input_interface.scientific_id:
         raise ValueError("RelaxationResult terminal history does not reference its input interface.")
-    from calm.public.inputs.settings import RelaxSettings
+    from calm.interface.settings import RelaxSettings
 
     settings = RelaxSettings(**_tree_decode(snapshot.payload["settings"]))
     result = RelaxationResult(
@@ -1374,7 +1374,7 @@ def decode_relaxation_result(
         or terminal_evidence.get("termination_reason") != result.termination_reason
     ):
         raise ValueError("RelaxationResult diagnostics disagree with terminal Interface evidence.")
-    from calm.project.domain.contracts.relaxation import validate_relaxed_structure_transition
+    from calm.bulk.relaxation_contract import validate_relaxed_structure_transition
 
     input_atoms = input_interface.to_ase()
     terminal_atoms = terminal_interface.to_ase()
@@ -1963,7 +1963,7 @@ def _validate_reference_set_binding(reference_set: ReferenceEnergySet, interface
         if evidence[0].target_structure_fingerprint != _structure_fingerprint(interface.to_ase()):
             raise ValueError("Manual typed evidence target geometry fingerprint is inconsistent.")
         from calm.interface.energy.standalone import manual_reference_energies
-        from calm.public.inputs.settings import ReferenceEnergySettings
+        from calm.interface.settings import ReferenceEnergySettings
         rebuilt = manual_reference_energies(
             EnergyResult(
                 interface=interface, total_energy_eV=0.0, settings=EnergySettings(),
@@ -2005,7 +2005,7 @@ def _validate_manual_reference_set(
 ) -> None:
     from calm.interface.refinement.relaxation import EnergyResult
     from calm.interface.energy.standalone import manual_reference_energies
-    from calm.public.inputs.settings import ReferenceEnergySettings
+    from calm.interface.settings import ReferenceEnergySettings
 
     evidence, declared_settings = reference_set._manual_evidence
     compatibility_evidence = reference_set.compatibility["manual_reference_evidence"]
@@ -2049,7 +2049,7 @@ def decode_search_result(
     candidates: CandidateCollection,
 ):
     from calm.interface.results import InterfaceSearchResult
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
 
     _validate_snapshot(snapshot, kind="interface_search_result", fields=_SEARCH_FIELDS)
     if len(snapshot.dependencies) != 3 or tuple(
@@ -2201,7 +2201,7 @@ def encode_strain_partition_scan(
 
 def decode_strain_partition_scan(snapshot: StoredSnapshot, dependencies: tuple[Any, ...]) -> Any:
     from calm.interface.refinement.scan import StrainPartitionSample, StrainPartitionScan
-    from calm.public.inputs.settings import StrainPartitionSettings
+    from calm.interface.settings import StrainPartitionSettings
 
     _validate_snapshot(snapshot, kind="strain_partition_scan", fields=_STRAIN_SCAN_FIELDS)
     edges = snapshot.dependencies
@@ -2355,7 +2355,7 @@ def encode_registry_search_result(result: Any, *, dependency_content_ids: tuple[
 def decode_registry_search_result(snapshot: StoredSnapshot, dependencies: tuple[Any, ...]) -> Any:
     from calm.interface.refinement.registry_search import RegistrySample, RegistrySearchResult, RegistryTraceRecord
     from calm.interface.refinement.registry import RegistryProposalRecord
-    from calm.public.inputs.settings import RegistrySettings
+    from calm.interface.settings import RegistrySettings
 
     _validate_snapshot(snapshot, kind="registry_search_result", fields=_REGISTRY_RESULT_FIELDS)
     if len(dependencies) != len(snapshot.dependencies):

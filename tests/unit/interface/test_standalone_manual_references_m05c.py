@@ -12,7 +12,7 @@ from calm.bulk.optimization import optimize_bulk
 from calm.interface.search import search_interfaces
 from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
 from calm import ManualReferenceEvidence
-from calm.public.inputs.settings import (
+from calm.interface.settings import (
     BuildSettings,
     EnergyConvention,
     ReferenceEnergySettings,

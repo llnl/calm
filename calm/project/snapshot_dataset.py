@@ -10,7 +10,7 @@ from calm.interface.model import Interface
 from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
 from calm.project.learning_projection import assign_learning_splits, project_learning, validate_projection_settings
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
-from calm.public.inputs.settings import DatasetSettings
+from calm.project.dataset_settings import DatasetSettings
 from calm.types import DatasetValidationIssue, LearningSample, ValidationReport
 
 PROJECTION = "calm.dataset_projection.v1"

@@ -24,7 +24,7 @@ class BulkOptimizationSettings:
         )
 
     def __post_init__(self) -> None:
-        from calm.project.domain.contracts.relaxation import (
+        from calm.bulk.relaxation_contract import (
             canonical_optimizer_name,
             exact_bool,
             exact_positive_integer,
@@ -136,7 +136,7 @@ def optimize_bulk(
         CalculatorFingerprintError,
     )
     from calm.calculators.runtime import resolve_calculator
-    from calm.project.domain.contracts.relaxation import (
+    from calm.bulk.relaxation_contract import (
         max_vector_norm,
         validate_relaxation_result,
         validate_relaxed_structure_transition,

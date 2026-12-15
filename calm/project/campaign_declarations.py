@@ -14,11 +14,12 @@ from string import Formatter
 from types import MappingProxyType
 from typing import Any
 
-from calm.public.inputs.potentials import Potential
-from calm.public.inputs.settings import (
-    BuildSettings, DatasetSettings, EnergyConvention, EnergySettings, ReferenceEnergySettings,
+from calm.calculators.potential import Potential
+from calm.interface.settings import (
+    BuildSettings, EnergyConvention, EnergySettings, ReferenceEnergySettings,
     RegistrySettings, RelaxSettings, SearchSettings, StrainPartitionSettings,
 )
+from calm.project.dataset_settings import DatasetSettings
 
 _STAGES = ("search", "build", "refine", "relax", "energy", "dataset")
 _DATASET_TEMPLATE = "{campaign}_{case}_dataset"

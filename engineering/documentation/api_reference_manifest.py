@@ -135,7 +135,6 @@ PROJECT_PURPOSE_OVERRIDES = {
 }
 
 _FORBIDDEN_VISIBLE_TERMS = (
-    "calm.public.",
     "current-schema",
     "durable query view",
     "public Material facade",

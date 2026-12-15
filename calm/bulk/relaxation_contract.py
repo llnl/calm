@@ -8,6 +8,7 @@ executable in minimal environments.
 
 from __future__ import annotations
 
+
 from dataclasses import dataclass
 from math import isfinite
 from numbers import Integral, Real

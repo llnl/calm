@@ -32,7 +32,7 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "open_project": ("calm.project.snapshot_project", "open_snapshot_project"),
     # User-authored workflow inputs.
     "Material": ("calm.bulk.material", "Material"),
-    "Potential": ("calm.public.inputs.potentials", "Potential"),
+    "Potential": ("calm.calculators.potential", "Potential"),
     "BulkOptimizationSettings": ("calm.bulk.optimization", "BulkOptimizationSettings"),
     "BulkOptimizationResult": ("calm.bulk.optimization", "BulkOptimizationResult"),
     "optimize_bulk": ("calm.bulk.optimization", "optimize_bulk"),
@@ -44,9 +44,9 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "InterfaceCandidate": ("calm.interface.model", "InterfaceCandidate"),
     "CandidateCollection": ("calm.interface.model", "CandidateCollection"),
     "Interface": ("calm.interface.model", "Interface"),
-    "SearchSettings": ("calm.public.inputs.settings", "SearchSettings"),
+    "SearchSettings": ("calm.interface.settings", "SearchSettings"),
     "StrainPartitionSettings": (
-        "calm.public.inputs.settings",
+        "calm.interface.settings",
         "StrainPartitionSettings",
     ),
     "StrainPartitionScan": (
@@ -57,8 +57,8 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.interface.refinement.scan",
         "scan_strain_partition",
     ),
-    "BuildSettings": ("calm.public.inputs.settings", "BuildSettings"),
-    "RegistrySettings": ("calm.public.inputs.settings", "RegistrySettings"),
+    "BuildSettings": ("calm.interface.settings", "BuildSettings"),
+    "RegistrySettings": ("calm.interface.settings", "RegistrySettings"),
     "RegistrySearchResult": (
         "calm.interface.refinement.registry_search",
         "RegistrySearchResult",
@@ -115,20 +115,20 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.interface.energy.standalone",
         "derive_interfacial_energy",
     ),
-    "RelaxSettings": ("calm.public.inputs.settings", "RelaxSettings"),
-    "EnergySettings": ("calm.public.inputs.settings", "EnergySettings"),
-    "EnergyConvention": ("calm.public.inputs.settings", "EnergyConvention"),
+    "RelaxSettings": ("calm.interface.settings", "RelaxSettings"),
+    "EnergySettings": ("calm.interface.settings", "EnergySettings"),
+    "EnergyConvention": ("calm.interface.settings", "EnergyConvention"),
     "ReferenceEnergySettings": (
-        "calm.public.inputs.settings",
+        "calm.interface.settings",
         "ReferenceEnergySettings",
     ),
-    "DatasetFeature": ("calm.public.inputs.settings", "DatasetFeature"),
-    "DatasetTarget": ("calm.public.inputs.settings", "DatasetTarget"),
+    "DatasetFeature": ("calm.project.dataset_settings", "DatasetFeature"),
+    "DatasetTarget": ("calm.project.dataset_settings", "DatasetTarget"),
     "DatasetSplitSettings": (
-        "calm.public.inputs.settings",
+        "calm.project.dataset_settings",
         "DatasetSplitSettings",
     ),
-    "DatasetSettings": ("calm.public.inputs.settings", "DatasetSettings"),
+    "DatasetSettings": ("calm.project.dataset_settings", "DatasetSettings"),
     "Dataset": ("calm.project.snapshot_dataset", "Dataset"),
     "CampaignCase": ("calm.project.campaign_declarations", "CampaignCase"),
     "CampaignSettings": ("calm.project.campaign_declarations", "CampaignSettings"),
@@ -144,15 +144,17 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "IncompatibleReferenceError": ("calm.exceptions", "IncompatibleReferenceError"),
     "UnsupportedOperationError": ("calm.exceptions", "UnsupportedOperationError"),
     "ProjectPersistenceError": (
-        "calm.public.errors",
+        "calm.exceptions",
         "ProjectPersistenceError",
     ),
     "UnsupportedReferenceWorkflowError": (
-        "calm.public.errors",
+        "calm.interface.energy.contract",
         "UnsupportedReferenceWorkflowError",
     ),
     # Packaged tutorial data.
     "tutorial_structure": ("calm.structure.tutorials", "tutorial_structure"),
+    "DatasetIdentityConflictError": ("calm.exceptions", "DatasetIdentityConflictError"),
+    "CampaignIdentityConflictError": ("calm.exceptions", "CampaignIdentityConflictError"),
 }
 
 PUBLIC_EXPORTS = tuple(_EXPORT_MAP)
@@ -169,7 +171,7 @@ _TYPE_EXPORTS = {
     "CampaignStageOutcome": ("calm.project.campaign_declarations", "CampaignStageOutcome"),
     "StrainSample": ("calm.interface.refinement.scan", "StrainPartitionSample"),
     "RegistryProposal": ("calm.interface.refinement.registry_search", "RegistryTraceRecord"),
-    "ReferenceCapability": ("calm.public.inputs.settings", "ReferenceEnergyCapability"),
+    "ReferenceCapability": ("calm.interface.settings", "ReferenceEnergyCapability"),
 }
 
 
@@ -204,8 +206,14 @@ def resolve(name: str) -> Any:
 
     target = _EXPORT_MAP.get(name)
     if target is None:
+        target = _TYPE_EXPORTS.get(name)
+    if target is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
+    return _resolve_optional_target(name, target)
+
+
+def _resolve_optional_target(name: str, target: tuple[str, str]) -> Any:
     module_path, attribute = target
     try:
         module = import_module(module_path)
@@ -224,6 +232,21 @@ def resolve(name: str) -> Any:
     value = getattr(module, attribute)
     globals()[name] = value
     return value
+
+
+def resolve_type(name: str) -> Any:
+    """Resolve one documented supporting type from its canonical owner."""
+    target = _TYPE_EXPORTS.get(name)
+    if target is None:
+        target = _EXPORT_MAP.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no type {name!r}")
+    return resolve_target(name, target)
+
+
+def resolve_target(name: str, target: tuple[str, str]) -> Any:
+    """Resolve one identity-preserving API object from its declared owner."""
+    return _resolve_optional_target(name, target)
 
 
 def __getattr__(name: str) -> Any:

@@ -8,7 +8,7 @@ import pytest
 from calm.interface.energy.contract import derive_thermodynamic_quantity
 from energy_result_fixtures import raw_energy_payload, thermodynamic_payload
 
-from calm.public.inputs.settings import (
+from calm.interface.settings import (
     EnergyConvention,
     EnergySettings,
     ReferenceEnergySettings,

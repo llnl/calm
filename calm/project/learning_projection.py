@@ -3,8 +3,8 @@
 from math import isfinite
 from types import MappingProxyType
 
-from calm.project.domain.contracts.dataset import dataset_group_uid, dataset_split_decision
-from calm.project.domain.contracts.relaxation import validate_relaxation_result
+from calm.project.dataset_contract import dataset_group_uid, dataset_split_decision
+from calm.bulk.relaxation_contract import validate_relaxation_result
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
 from calm.types import LearningSample
 

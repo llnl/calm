@@ -6,7 +6,7 @@ from typing import Any
 
 from calm.analysis.pareto import STRAIN_SIZE_PARETO_POLICY, STRAIN_SIZE_PARETO_VERSION
 from calm.bulk.material import Material
-from calm.public.inputs.settings import SearchSettings
+from calm.interface.settings import SearchSettings
 from calm.interface.model import (
     CandidateCollection,
     InterfaceCandidate,

@@ -7,8 +7,9 @@ import pytest
 import calm
 from calm.interface.energy.standalone import InterfacialEnergyResult
 from calm.interface.refinement import relaxation
-from calm.public.errors import ProjectPersistenceError
-from calm.public.inputs.settings import DatasetSettings, EnergyConvention, ReferenceEnergySettings, RelaxSettings
+from calm.exceptions import ProjectPersistenceError
+from calm.project.dataset_settings import DatasetSettings
+from calm.interface.settings import EnergyConvention, ReferenceEnergySettings, RelaxSettings
 from calm.types import LearningSample
 from tests.unit.project import test_campaign_declarations_m07a1 as fixtures
 from tests.unit.project import test_snapshot_learning_m07b2a as learning

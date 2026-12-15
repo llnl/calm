@@ -14,7 +14,7 @@ from ase.optimize import BFGS
 from calm.bulk.material import Material
 from calm.bulk.optimization import optimize_bulk
 from calm.interface.search import search_interfaces
-from calm.public.inputs.settings import BuildSettings, SearchSettings
+from calm.interface.settings import BuildSettings, SearchSettings
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 
@@ -271,15 +271,18 @@ def test_borrowed_calculator_remains_caller_owned(candidate):
 def test_owned_potential_calculator_is_released(candidate, monkeypatch):
     from calm.calculators.runtime import ResolvedCalculator
     from calm.interface.refinement.relaxation import evaluate_energy
-    from calm.public.inputs.potentials import Potential
+    from calm.calculators.potential import Potential
 
     released = []
     evidence = _interface(candidate).surface_a.material.optimization["calculator"]
-    runtime = _EmtEvidence()
+    calculator_instance = _EmtEvidence()
+    from calm.calculators import runtime
+
     monkeypatch.setattr(
-        "calm.calculators.runtime.create_calculator_from_potential",
+        runtime,
+        "create_calculator_from_potential",
         lambda potential: ResolvedCalculator(
-            calculator=runtime,
+            calculator=calculator_instance,
             ownership="owned",
             evidence=evidence,
             _release=lambda: released.append(True),

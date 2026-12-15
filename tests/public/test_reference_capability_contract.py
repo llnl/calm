@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 
 from calm.interface.energy.contract import UnsupportedReferenceWorkflowError
-from calm.public.errors import (
+from calm.exceptions import (
     UnsupportedReferenceWorkflowError as PublicUnsupportedReferenceWorkflowError,
 )
-from calm.public.inputs.settings import EnergyConvention, ReferenceEnergyCapability
+from calm.interface.settings import EnergyConvention, ReferenceEnergyCapability
 
 
 ROOT = Path(__file__).resolve().parents[2]

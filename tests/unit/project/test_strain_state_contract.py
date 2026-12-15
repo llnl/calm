@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from calm.project.domain.contracts.strain_state import (
+from calm.interface.refinement.strain_contract import (
     STRAIN_STATE_DEFORMATION_SCOPE,
     STRAIN_STATE_SCHEMA,
     STRAIN_STATE_VERSION,

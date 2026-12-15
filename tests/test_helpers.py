@@ -45,7 +45,7 @@ def make_current_strain_result_payload(
 ) -> dict[str, Any]:
     """Return one dependency-light exact-current strain result payload."""
 
-    from calm.project.domain.contracts.refinement_result import (
+    from calm.interface.refinement.result_contract import (
         make_strain_partition_result_payload,
     )
     from calm.calculators.spec import CalculatorSpec
@@ -104,7 +104,7 @@ def make_current_registry_result_payload(
         REGISTRY_SEED_DERIVATION,
         REGISTRY_SEED_DERIVATION_VERSION,
     )
-    from calm.project.domain.contracts.refinement_result import (
+    from calm.interface.refinement.result_contract import (
         make_registry_search_result_payload,
     )
     from calm.calculators.spec import CalculatorSpec

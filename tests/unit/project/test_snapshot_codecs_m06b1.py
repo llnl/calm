@@ -119,7 +119,7 @@ def test_surface_and_interface_encode_from_retained_optimized_bulk_dependencies(
     surface_records = tuple(encode_surface(surface, material_content_id=content_id)
                             for surface, content_id in zip(surfaces, material_ids, strict=True))
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import BuildSettings, SearchSettings
+    from calm.interface.settings import BuildSettings, SearchSettings
     candidate = search_interfaces(*surfaces, settings=SearchSettings(
         max_principal_strain=.05, max_atoms=100, max_supercell_index=2,
         max_candidates=1, surface_symmetry_mode="identity_only",

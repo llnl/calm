@@ -6,13 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from calm.project.domain.identity_v2 import (
+from calm.project.identity_v2 import (
     dataset_identity_payload,
     dataset_item_identity_payload,
     persisted_entity_uid_v2,
 )
-from calm.public.errors import DatasetIdentityConflictError
-from calm.public.inputs.settings import DatasetSettings
+from calm.exceptions import DatasetIdentityConflictError
+from calm.project.dataset_settings import DatasetSettings
 
 
 def test_dataset_settings_are_strict_and_identity_bearing() -> None:

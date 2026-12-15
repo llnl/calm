@@ -10,6 +10,7 @@ from .spec import CalculatorSpec
 from .identity import resolved_spec_identity_evidence
 
 
+
 @dataclass(frozen=True, slots=True)
 class ResolvedCalculator:
     """Calculator borrowed or constructed for one synchronous operation.
@@ -116,7 +117,7 @@ def resolve_calculator_inputs(
             evidence=evidence,
         )
 
-    from calm.public.inputs.potentials import Potential
+    from calm.calculators.potential import Potential
 
     if not isinstance(potential, Potential):
         raise TypeError("potential must be a Potential specification.")
@@ -137,7 +138,7 @@ def _provider_release(runtime: Any, spec: CalculatorSpec):
 
 def create_calculator_from_potential(potential: Any) -> ResolvedCalculator:
     """Construct one provider runtime from an immutable Potential snapshot."""
-    from calm.public.inputs.potentials import Potential
+    from calm.calculators.potential import Potential
 
     if not isinstance(potential, Potential):
         raise TypeError("potential must be a Potential specification.")
@@ -175,7 +176,7 @@ def operation_calculator_identity(*, calculator: Any = None, potential: Any = No
     if (calculator is None) == (potential is None):
         raise ValueError("Provide exactly one of calculator= or potential=.")
     if potential is not None:
-        from calm.public.inputs.potentials import Potential
+        from calm.calculators.potential import Potential
 
         if not isinstance(potential, Potential):
             raise TypeError("potential must be a Potential specification.")

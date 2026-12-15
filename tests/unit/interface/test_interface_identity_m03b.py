@@ -165,7 +165,7 @@ def test_interface_identity_envelope_rejects_contradictory_metadata():
 def test_construction_v2_requires_periodic_two_contact_convention(candidate=None):
     if candidate is None:
         from calm.interface.search import search_interfaces
-        from calm.public.inputs.settings import SearchSettings
+        from calm.interface.settings import SearchSettings
         from calm.slab.surface import generate_surfaces
         from calm.structure.tutorials import tutorial_structure
 
@@ -231,7 +231,7 @@ def test_construction_v2_requires_periodic_two_contact_convention(candidate=None
 def test_public_candidate_interface_uses_documented_identity_contract(candidates=None):
     if candidates is None:
         from calm.interface.search import search_interfaces
-        from calm.public.inputs.settings import SearchSettings
+        from calm.interface.settings import SearchSettings
         from calm.slab.surface import generate_surfaces
         from calm.structure.tutorials import tutorial_structure
 
@@ -295,7 +295,7 @@ def _public_envelope(candidate, interface, atoms=None, reference_metadata=None):
 
 def test_public_identity_rejects_contradictory_metadata():
     from calm.interface.search import search_interfaces
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
     from calm.slab.surface import generate_surfaces
     from calm.structure.tutorials import tutorial_structure
 

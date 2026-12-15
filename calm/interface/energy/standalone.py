@@ -21,7 +21,7 @@ from calm.interface.energy.contract import (
     INTERFACE_EXCESS_STRAINED_BULK_FORMULA,
     derive_thermodynamic_quantity,
 )
-from calm.public.inputs.settings import EnergyConvention, EnergySettings
+from calm.interface.settings import EnergyConvention, EnergySettings
 
 
 def _freeze(value: Any) -> Any:
@@ -487,7 +487,7 @@ def _relax_isolated_surface(
 ) -> tuple[Any, float, dict[str, Any]]:
     """Independently relax one isolated slab at fixed cell and certify convergence."""
     from ase.optimize import BFGS
-    from calm.project.domain.contracts.relaxation import (
+    from calm.bulk.relaxation_contract import (
         max_vector_norm,
         validate_relaxation_result,
     )
@@ -877,7 +877,7 @@ def manual_reference_energies(
     """Bind declared reference energies to typed scientific evidence, without calculations."""
     from calm.interface.model import Interface
     from calm.interface.refinement.relaxation import EnergyResult
-    from calm.public.inputs.settings import ReferenceEnergySettings
+    from calm.interface.settings import ReferenceEnergySettings
 
     if not isinstance(energy, EnergyResult):
         raise TypeError("energy must be an EnergyResult.")
@@ -1108,7 +1108,7 @@ def evaluate_reference_energies(
     ):
         raise ValueError("surface_relaxation is supported only for relaxed-surface adhesion.")
     if convention.formula == "work_of_adhesion_relaxed_surfaces":
-        from calm.public.inputs.settings import RelaxSettings
+        from calm.interface.settings import RelaxSettings
 
         if not isinstance(surface_relaxation, RelaxSettings):
             raise ValueError("Relaxed-surface adhesion requires surface_relaxation settings.")

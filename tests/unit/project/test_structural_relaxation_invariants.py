@@ -8,7 +8,7 @@ import types
 import numpy as np
 import pytest
 
-from calm.project.domain.contracts.relaxation import (
+from calm.bulk.relaxation_contract import (
     FIXED_CELL_PROTOCOL,
     INTERFACE_CELL_MASK,
     INTERFACE_CELL_PROTOCOL,

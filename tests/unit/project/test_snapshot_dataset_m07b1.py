@@ -8,8 +8,9 @@ from ase.calculators.emt import EMT
 import calm
 from calm.interface.energy.standalone import derive_interfacial_energy, evaluate_reference_energies
 from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
-from calm.public.errors import ProjectPersistenceError
-from calm.public.inputs.settings import BuildSettings, DatasetSettings, EnergyConvention, RelaxSettings
+from calm.exceptions import ProjectPersistenceError
+from calm.interface.settings import BuildSettings, EnergyConvention, RelaxSettings
+from calm.project.dataset_settings import DatasetSettings
 from tests.unit.project import test_snapshot_codecs_m06b3b as energy_fixtures
 
 

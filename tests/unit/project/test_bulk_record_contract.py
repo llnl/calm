@@ -11,7 +11,7 @@ from bulk_record_fixtures import current_bulk_payload
 from calm.bulk.provenance import (
     CALM_BULK_CANONICALIZATION_TRANSFORMS_INFO_KEY,
 )
-from calm.project.domain.contracts.bulk_record import (
+from calm.bulk.record_contract import (
     CurrentBulkPayloadError,
     InvalidBulkCanonicalizationProvenanceError,
     MissingBulkCanonicalizationProvenanceError,

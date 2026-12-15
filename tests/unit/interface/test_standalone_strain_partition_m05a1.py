@@ -12,8 +12,8 @@ from types import SimpleNamespace
 from calm.interface.search import search_interfaces
 from calm.bulk.material import Material
 from calm.bulk.optimization import optimize_bulk
-from calm.public.inputs.settings import BuildSettings, EnergyConvention, SearchSettings
-from calm.public.inputs.potentials import Potential
+from calm.interface.settings import BuildSettings, EnergyConvention, SearchSettings
+from calm.calculators.potential import Potential
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 
@@ -363,7 +363,7 @@ def test_gamma_scan_retains_per_sample_reference_and_derived_state(candidate):
     from calm.interface.energy.standalone import derive_interfacial_energy
     from calm.interface.refinement.scan import scan_strain_partition
     from calm.interface.refinement.relaxation import EnergyResult
-    from calm.public.inputs.settings import EnergyConvention, EnergySettings
+    from calm.interface.settings import EnergyConvention, EnergySettings
 
     interface = candidate.build(
         settings=BuildSettings(alpha=0.5, gap=2.4, periodic_gap=2.4, translation=(0.5, 0.5))
@@ -538,7 +538,7 @@ def test_scan_rejects_unknown_or_mismatched_source_calculator(candidate):
 
 def test_raw_energy_density_rejects_energy_convention(candidate):
     from calm.interface.refinement.scan import scan_strain_partition
-    from calm.public.inputs.settings import EnergyConvention
+    from calm.interface.settings import EnergyConvention
 
     with pytest.raises(ValueError, match="rejects convention"):
         scan_strain_partition(

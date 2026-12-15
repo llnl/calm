@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from numbers import Integral, Real
 from typing import TYPE_CHECKING, Any, Literal, Mapping
 
-from calm.types import CorrespondenceEvidence, OperationEvidence, SearchOrigin, StrainState
+
 
 if TYPE_CHECKING:
     try:
@@ -1154,7 +1154,7 @@ class InterfaceCandidate:
     @property
     def pair_identity(self) -> dict[str, Any]: return deepcopy(self._pair_identity)
     @property
-    def correspondence(self) -> CorrespondenceEvidence:
+    def correspondence(self) -> dict[str, Any]:
         return {
             "pair_identity": self.pair_identity,
             "source_provenance": self.source_provenance,
@@ -1238,7 +1238,7 @@ class InterfaceCandidate:
         )
         return expected == self.occurrence_id
     @property
-    def origin(self) -> SearchOrigin: return deepcopy(self._origin)
+    def origin(self) -> dict[str, Any]: return deepcopy(self._origin)
     @property
     def rank(self) -> int: return self._rank
     @property
@@ -1274,7 +1274,7 @@ class InterfaceCandidate:
         """Build this exact correspondence without repeating search or ranking."""
 
         from calm.interface.pipeline import construct_candidate_interface
-        from calm.public.inputs.settings import BuildSettings
+        from calm.interface.settings import BuildSettings
 
         if not self.buildable:
             from calm.exceptions import UnsupportedOperationError
@@ -2628,7 +2628,7 @@ class Interface:
     def surface_b(self): return self._candidate.surface_b if self._candidate is not None else None
     @property
     def settings(self):
-        from calm.public.inputs.settings import BuildSettings
+        from calm.interface.settings import BuildSettings
         if self._settings is None:
             raise AttributeError("Legacy interface state has no standalone BuildSettings snapshot.")
         return BuildSettings(**self._settings.to_dict())
@@ -2664,14 +2664,14 @@ class Interface:
     @property
     def side_b_indices(self) -> np.ndarray: return self._side_b_indices.copy()
     @property
-    def strain_state(self) -> StrainState:
+    def strain_state(self) -> dict[str, Any]:
         if self._candidate is None:
             return self._legacy_strain
         return {key: (value.copy() if isinstance(value, np.ndarray) else value) for key, value in self._strain_state.items()}
     @property
     def stage(self) -> str: return self._stage
     @property
-    def history(self) -> tuple[OperationEvidence, ...]:
+    def history(self) -> tuple[dict[str, Any], ...]:
         if self._candidate is None:
             return ()
         history = self._history or (
