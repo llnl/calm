@@ -1419,7 +1419,7 @@ def encode_energy_result(result: EnergyResult, *, interface_content_id: str) -> 
     )
 
 
-def decode_energy_result(snapshot: StoredSnapshot, interface: Interface) -> EnergyResult:
+def decode_energy_result(snapshot: StoredSnapshot, interface: Interface, *, allow_unknown: bool = False) -> EnergyResult:
     if snapshot.kind not in {"energy_result", "strain_scan_raw_energy"} or snapshot.codec_version != CODEC_VERSION:
         raise ValueError("Unsupported EnergyResult snapshot kind or version.")
     if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _ENERGY_RESULT_FIELDS:
@@ -1431,7 +1431,8 @@ def decode_energy_result(snapshot: StoredSnapshot, interface: Interface) -> Ener
     settings = EnergySettings(**_tree_decode(snapshot.payload["settings"]))
     settings.validate()
     evidence = _identity_decode(snapshot.payload["calculator_evidence"])
-    if evidence.get("status") != "identified" or not evidence.get("calculator_uid"):
+    identified = evidence.get("status") == "identified" and bool(evidence.get("calculator_uid"))
+    if not identified and not (allow_unknown and evidence.get("status") == "unknown"):
         raise ValueError("EnergyResult calculator identity evidence is invalid.")
     result = EnergyResult(
         interface=interface,
@@ -2476,6 +2477,9 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
     if not isinstance(graph, Mapping):
         raise ValueError("Stored record lacks a validated dependency graph.")
     memo: dict[str, Any] = {}
+    root = graph.get(record["content_id"], {})
+    raw_dataset = (root.get("kind") == "dataset_declaration"
+                   and root["payload"].get("settings", {}).get("schema_version") == "calm.raw_energy.v1")
 
     def decode_node(content_id: str) -> Any:
         if content_id in memo:
@@ -2491,7 +2495,11 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
             dependencies=tuple(row["dependencies"]),
         )
         dependencies = tuple(decode_node(dep_id) for _role, _ordinal, dep_id in snapshot.dependencies)
-        if snapshot.kind in {"surface_collection", "candidate_collection"}:
+        if snapshot.kind == "dataset_declaration":
+            from calm.project.snapshot_dataset import decode_dataset
+
+            value = decode_dataset(snapshot, dependencies, content_id)
+        elif snapshot.kind in {"surface_collection", "candidate_collection"}:
             if len(dependencies) != len(snapshot.dependencies):
                 raise ValueError("SurfaceCollection stored dependency count is invalid.")
             for (role, ordinal, dep_id), dep in zip(snapshot.dependencies, dependencies, strict=True):
@@ -2573,7 +2581,7 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
         elif snapshot.kind == "energy_result":
             if len(snapshot.dependencies) != 1 or snapshot.dependencies[0][:2] != ("interface", 0):
                 raise ValueError("EnergyResult target Interface dependency is invalid.")
-            value = decode_energy_result(snapshot, dependencies[0])
+            value = decode_energy_result(snapshot, dependencies[0], allow_unknown=raw_dataset)
         elif snapshot.kind == "strain_scan_raw_energy":
             if len(snapshot.dependencies) != 1 or snapshot.dependencies[0][:2] != ("interface", 0):
                 raise ValueError("Strain-sample raw EnergyResult requires one Interface dependency.")

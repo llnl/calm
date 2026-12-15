@@ -72,6 +72,36 @@ class SnapshotProject:
         self._ensure_open()
         return self._store.names()
 
+    def create_dataset(self, name: str, results, *, settings):
+        """Persist an explicit ordered population of supported scientific results."""
+        from calm.project import snapshot_dataset
+        from calm.project.storage.store import _validate_name
+
+        self._ensure_open()
+        _validate_name(name)
+        snapshot_dataset.check_settings(settings)
+        nodes = {}
+        source_ids = []
+        for source in results:
+            snapshot_dataset.check_source(settings, source)
+            closure, source_id = self._closure(source)
+            nodes.update(closure)
+            source_ids.append(source_id)
+        declaration = snapshot_dataset.declaration(name, settings, tuple(source_ids))
+        root = _normalize(declaration)[2]
+        nodes[root] = declaration
+        graph = {}
+        for cid, snapshot in nodes.items():
+            payload, dependencies, _ = _normalize(snapshot)
+            graph[cid] = {"kind": snapshot.kind, "codec_version": snapshot.codec_version,
+                          "scientific_id": snapshot.scientific_id, "payload": payload,
+                          "dependencies": dependencies, "content_id": cid}
+        # Validate the same typed graph that a reopened project will see,
+        # before the transaction can write either the sources or the name.
+        dataset = codecs.decode_stored_record({"content_id": root, "graph": graph})
+        self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=root, name=name)
+        return dataset
+
     def lineage(self, obj_or_name: Any) -> LineageSummary:
         self._ensure_open()
         if isinstance(obj_or_name, str):
