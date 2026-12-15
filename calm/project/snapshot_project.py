@@ -255,15 +255,23 @@ class SnapshotProject:
         self._store.close()
 
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
-        """Execute snapshot campaign stages, including raw potential energy."""
+        """Execute snapshot campaign stages, including calculated energetics."""
         self._ensure_open()
         if any(stage not in {"search", "build", "refine", "relax", "energy"} for stage in campaign.settings.stages):
             raise NotImplementedError("Campaign contains a stage not implemented in snapshot campaign execution.")
-        if "energy" in campaign.settings.stages and any(
-            settings.energy_convention is not None or settings.surface_relaxation is not None
-            for settings in campaign.effective_settings
-        ):
-            raise NotImplementedError("Managed thermodynamic energy evaluation is not yet implemented; use raw energy only.")
+        if "energy" in campaign.settings.stages:
+            for settings in campaign.effective_settings:
+                if settings.reference_settings is not None:
+                    raise NotImplementedError("Managed manual reference energies are not yet implemented.")
+                convention = settings.energy_convention
+                adhesion = convention is not None and convention.formula == "work_of_adhesion_relaxed_surfaces"
+                if convention is not None:
+                    convention.reference_capability().raise_for_calculated_references()
+                if adhesion:
+                    if settings.surface_relaxation is None or settings.surface_relaxation.relax_cell:
+                        raise ValueError("Calculated adhesion requires fixed-cell surface_relaxation settings.")
+                elif settings.surface_relaxation is not None:
+                    raise ValueError("surface_relaxation is supported only for calculated adhesion.")
         with _campaign_lock(self.path / ".campaign.lock"):
             history = self._store.campaign_runs(campaign.declaration_id)
             if history and history[-1]["status"] == "running" and not resume:
@@ -689,6 +697,7 @@ class SnapshotProject:
                               resume_ineligible_reason: str | None) -> None:
         """Evaluate the latest exact states and checkpoint each ordered input/result pair."""
         from calm.calculators.exceptions import CalculatorError
+        from calm.interface.energy.standalone import derive_interfacial_energy, evaluate_reference_energies
         from calm.interface.refinement.relaxation import RelaxationResult, evaluate_energy
         from calm.project.campaign_declarations import CampaignStageOutcome
 
@@ -704,8 +713,13 @@ class SnapshotProject:
         results = []
         rows = []
         item_failures = []
+        input_ids = []
+        convention = effective.energy_convention
         for ordinal, target in enumerate(targets):
             input_id = self._closure(target)[1]
+            input_ids.append(input_id)
+            item_results = []
+            status = "completed"
             try:
                 if isinstance(target, RelaxationResult):
                     if not target.converged or target.interface is None:
@@ -713,25 +727,36 @@ class SnapshotProject:
                     interface = target.interface
                 else:
                     interface = target
-                result = evaluate_energy(interface, potential=effective.potential, settings=effective.energy_settings)
+                raw = evaluate_energy(interface, potential=effective.potential, settings=effective.energy_settings)
+                item_results.append(raw)
+                if convention is not None:
+                    # Keep the actual relaxation evidence, not just its terminal geometry.
+                    references = evaluate_reference_energies(
+                        target, convention=convention, potential=effective.potential,
+                        settings=effective.energy_settings, surface_relaxation=effective.surface_relaxation,
+                    )
+                    item_results.append(references)
+                    item_results.append(derive_interfacial_energy(raw, references, convention=convention))
             except (CalculatorError, TypeError, ValueError, LookupError, RuntimeError) as exc:
                 failures.append(exc)
                 item_failures.append({"ordinal": ordinal, "type": type(exc).__name__, "message": str(exc)})
-                status, output_id = "failed", None
-            else:
-                (output_id,) = self._persist_campaign_results((result,))
-                results.append(result)
-                status = "completed"
-            rows.append({"run_id": run_id, "case_ordinal": case_index, "stage": "energy",
-                         "item_ordinal": ordinal, "status": status,
-                         "input_declaration_id": campaign.declaration_id, "input_content_id": input_id,
-                         "output_content_id": output_id})
+                status = "failed"
+            output_ids = self._persist_campaign_results(tuple(item_results))
+            results.extend(item_results)
+            for output_id in output_ids or (None,):
+                rows.append({"run_id": run_id, "case_ordinal": case_index, "stage": "energy",
+                             "item_ordinal": len(rows), "status": status,
+                             "input_declaration_id": campaign.declaration_id, "input_content_id": input_id,
+                             "output_content_id": output_id})
 
         failure = None
         if item_failures:
             failure = {"type": item_failures[0]["type"], "message": item_failures[0]["message"],
                        "items": item_failures}
         diagnostics = {"failure": failure, "resume_ineligible_reason": resume_ineligible_reason}
+        if convention is not None:
+            # Several output rows may share an input; keep its declared multiplicity.
+            diagnostics["input_content_ids"] = input_ids
         self._store.write_campaign_stage_checkpoint(
             run_id=run_id, case_ordinal=case_index, stage="energy",
             checkpoints=tuple({**row, "diagnostics": diagnostics} for row in rows),
@@ -963,8 +988,8 @@ class SnapshotProject:
                     inputs = self._selection_for_search(search, effective.build_selection,
                                                         effective.build_settings)
                 elif stage == "energy" and row["input_content_id"] is not None:
-                    inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(item["input_content_id"]))
-                                   for item in stage_rows)
+                    input_ids = diagnostics.get("input_content_ids", [item["input_content_id"] for item in stage_rows])
+                    inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in input_ids)
                 elif stage in {"refine", "relax"} and stage_status in {"completed", "failed"}:
                     if "input_content_ids" in diagnostics:
                         inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid))
@@ -1149,7 +1174,7 @@ def open_snapshot_project(path: str | Path) -> SnapshotProject:
 
 def _campaign_settings_from_payload(payload: Mapping[str, Any]):
     from calm.project.campaign_declarations import CampaignBuildSelection, CampaignSettings
-    from calm.public.inputs.settings import (BuildSettings, EnergyConvention, EnergySettings,
+    from calm.public.inputs.settings import (BuildSettings, EnergySettings,
         ReferenceEnergySettings, RegistrySettings, RelaxSettings, StrainPartitionSettings)
     from calm.public.inputs.potentials import Potential
     data = dict(payload)
@@ -1168,7 +1193,7 @@ def _campaign_settings_from_payload(payload: Mapping[str, Any]):
     data["energy_settings"] = EnergySettings(**data["energy_settings"])
     for key in ("strain_convention", "energy_convention"):
         if data.get(key) is not None:
-            data[key] = EnergyConvention(**data[key])
+            data[key] = _decode_campaign_convention(data[key])
     if data.get("reference_settings") is not None:
         data["reference_settings"] = ReferenceEnergySettings(**data["reference_settings"])
     if data.get("surface_relaxation") is not None:
@@ -1269,7 +1294,6 @@ def _case_from_payload(row: Mapping[str, Any], surface_a: Any, surface_b: Any,
                        initial_relaxations: tuple[Any, ...]):
     from calm.project.campaign_declarations import CampaignBuildSelection, CampaignCase
     from calm.public.inputs.potentials import Potential
-    from calm.public.inputs.settings import EnergyConvention
     values = dict(row["settings_overrides"])
     if row.get("case_potential") is not None and "potential" not in values:
         spec = row["case_potential"]
@@ -1282,13 +1306,24 @@ def _case_from_payload(row: Mapping[str, Any], surface_a: Any, surface_b: Any,
             values[key] = Potential(family=value["family"], model=value.get("model"),
                                     device=value.get("device") or "cpu", options=value.get("options"))
         elif key.endswith("_convention") and value is not None:
-            values[key] = EnergyConvention(**value)
-        elif key.endswith("_settings") and value is not None:
+            values[key] = _decode_campaign_convention(value)
+        elif (key.endswith("_settings") or key == "surface_relaxation") and value is not None:
             values[key] = (_decode_search_settings(value) if key == "search_settings"
                            else _typed_setting(key, value))
     return CampaignCase(name=row["name"], surface_a=surface_a, surface_b=surface_b,
         dimensions=row["dimensions"], initial_search=initial_search,
         initial_interfaces=initial_interfaces, initial_relaxations=initial_relaxations, **values)
+
+
+def _decode_campaign_convention(payload: Mapping[str, Any]):
+    from calm.public.inputs.settings import EnergyConvention
+
+    fields = dict(payload)
+    quantity = fields.pop("quantity", None)
+    convention = EnergyConvention(**fields)
+    if quantity is not None and quantity != convention.quantity:
+        raise ValueError("Stored campaign energy quantity disagrees with its convention.")
+    return convention
 
 
 def _typed_setting(name: str, payload: Mapping[str, Any]):

@@ -1115,25 +1115,136 @@ def test_managed_raw_energy_resume_reevaluates_even_completed_checkpoint(tmp_pat
             assert "reexecuted" in row["diagnostics"]["resume_ineligible_reason"]
 
 
-def test_managed_thermodynamics_rejected_before_scientific_execution(tmp_path, raw_energy_inputs, monkeypatch):
+def test_managed_manual_references_rejected_before_scientific_execution(tmp_path, raw_energy_inputs, monkeypatch):
     from calm.interface.model import InterfaceCandidate
-    from calm.public.inputs.settings import EnergyConvention
+    from calm.public.inputs.settings import EnergyConvention, ReferenceEnergySettings
 
     potential, search, build = raw_energy_inputs
     case = CampaignCase("derived", search.surface_a, search.surface_b, initial_search=search,
-                        energy_convention=EnergyConvention("interface_excess_strained_bulk", n_interfaces=2))
+                        energy_convention=EnergyConvention("interface_excess_strained_bulk", n_interfaces=2),
+                        reference_settings=ReferenceEnergySettings(
+                            bulk_a_eV_per_formula_unit=-1., bulk_b_eV_per_formula_unit=-2.,
+                            n_formula_units_a=2, n_formula_units_b=2))
 
     def forbidden_build(*args, **kwargs):
-        pytest.fail("thermodynamic declaration started scientific execution")
+        pytest.fail("manual reference declaration started scientific execution")
 
     monkeypatch.setattr(InterfaceCandidate, "build", forbidden_build)
     with calm.open_project(tmp_path / "unsupported-energy.calm") as project:
         campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
             stages=("build", "energy"), potential=potential, build_settings=build,
             build_selection=CampaignBuildSelection("top", n=1)))
-        with pytest.raises(NotImplementedError, match="thermodynamic energy evaluation"):
+        with pytest.raises(NotImplementedError, match="manual reference energies"):
             campaign.run()
         assert not campaign.reports()
+
+
+@pytest.mark.parametrize("formula", ["interface_excess_strained_bulk",
+    "work_of_separation_unrelaxed_surfaces", "work_of_adhesion_relaxed_surfaces"])
+def test_managed_calculated_reference_parity_and_reopen(tmp_path, raw_energy_inputs, formula, monkeypatch):
+    from calm.interface.energy import standalone
+    from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult, evaluate_energy
+    from calm.public.inputs.settings import EnergyConvention, RelaxSettings
+
+    potential, search, build = raw_energy_inputs
+    interface = search.best.build(settings=build)
+    convention = EnergyConvention(formula, n_interfaces=2)
+    adhesion = formula == "work_of_adhesion_relaxed_surfaces"
+    surface_relaxation = RelaxSettings(fmax=.5, steps=100, relax_cell=False) if adhesion else None
+    relax_settings = RelaxSettings(fmax=.5, steps=3, relax_cell=False) if adhesion else RelaxSettings()
+    stages = ("relax", "energy") if adhesion else ("energy",)
+    targets = (interface, interface) if formula == "work_of_separation_unrelaxed_surfaces" else (interface,)
+    case = CampaignCase("derived", search.surface_a, search.surface_b, initial_interfaces=targets)
+    observed = []
+    evaluate_references = standalone.evaluate_reference_energies
+
+    def capture_target(target, **kwargs):
+        observed.append(target)
+        return evaluate_references(target, **kwargs)
+
+    monkeypatch.setattr(standalone, "evaluate_reference_energies", capture_target)
+    path = tmp_path / "derived.calm"
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
+            stages=stages, potential=potential, energy_convention=convention,
+            relax_settings=relax_settings, surface_relaxation=surface_relaxation))
+        report = campaign.run()
+        stage = report.cases[0].stages[-1]
+        assert report.status == stage.status == "completed", stage.failure
+        assert len(stage.inputs) == len(observed) == len(targets)
+        assert len(stage.results) == 3 * len(targets)
+        if adhesion:
+            target = report.cases[0].stages[0].results[0]
+            assert isinstance(target, RelaxationResult) and target.converged and not target.settings.relax_cell
+            assert target is stage.inputs[0] is observed[0]
+            interface = target.interface
+        expected_raw = evaluate_energy(interface, potential=potential)
+        expected_refs = evaluate_references(stage.inputs[0], convention=convention, potential=potential,
+                                            surface_relaxation=surface_relaxation)
+        expected = standalone.derive_interfacial_energy(expected_raw, expected_refs, convention=convention)
+        for ordinal in range(len(targets)):
+            raw, refs, derived = stage.results[3 * ordinal:3 * ordinal + 3]
+            assert isinstance(raw, EnergyResult)
+            assert isinstance(refs, standalone.ReferenceEnergySet)
+            assert isinstance(derived, standalone.InterfacialEnergyResult)
+            assert derived.energy is raw and derived.references is refs
+            assert raw.interface.scientific_id == refs.target_interface_id == interface.scientific_id
+            assert raw.total_energy_eV == pytest.approx(expected_raw.total_energy_eV, rel=0, abs=1e-12)
+            assert [r.side for r in refs.references] == ["a", "b"]
+            assert [r.total_energy_eV for r in refs.references] == pytest.approx(
+                [r.total_energy_eV for r in expected_refs.references], rel=0, abs=1e-12)
+            assert refs.calculator_evidence == expected_refs.calculator_evidence
+            assert refs.compatibility == expected_refs.compatibility
+            if adhesion:
+                assert refs.compatibility["target_relaxation"]["settings"] == relax_settings.to_dict()
+                assert all(ref.convergence_evidence["converged"] for ref in refs.references)
+            assert derived.value_eV_per_A2 == pytest.approx(expected.value_eV_per_A2, rel=0, abs=1e-13)
+            assert derived.value_J_per_m2 == pytest.approx(expected.value_J_per_m2, rel=0, abs=1e-12)
+            print(f"{formula}: {derived.value_eV_per_A2:.16g} eV/Å²; "
+                  f"managed - standalone: {derived.value_eV_per_A2 - expected.value_eV_per_A2:.16g} eV/Å²")
+        signature = _raw_energy_report_signature(project, report)
+    with calm.open_project(path) as project:
+        reopened, = project.load("derived").reports()
+        assert _raw_energy_report_signature(project, reopened) == signature
+
+
+@pytest.mark.parametrize("failed_operation", ["references", "derivation"])
+def test_managed_calculated_reference_failure_preserves_evidence(tmp_path, raw_energy_inputs,
+                                                                failed_operation, monkeypatch):
+    from calm.interface.energy import standalone
+    from calm.interface.refinement.relaxation import EnergyResult
+    from calm.public.inputs.settings import EnergyConvention, RelaxSettings
+
+    potential, search, build = raw_energy_inputs
+    interface = search.best.build(settings=build)
+    reference_failure = failed_operation == "references"
+    formula = "work_of_adhesion_relaxed_surfaces" if reference_failure else "interface_excess_strained_bulk"
+    surface_relaxation = RelaxSettings(fmax=.5, steps=100, relax_cell=False) if reference_failure else None
+    message = "converged fixed-cell relaxation result" if reference_failure else "injected derivation failure"
+    if not reference_failure:
+        def fail_derivation(*args, **kwargs):
+            raise ValueError(message)
+
+        monkeypatch.setattr(standalone, "derive_interfacial_energy", fail_derivation)
+    case = CampaignCase("derived", search.surface_a, search.surface_b, initial_interfaces=(interface,))
+    path = tmp_path / "failure.calm"
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
+            stages=("energy",), potential=potential, energy_convention=EnergyConvention(formula, 2),
+            surface_relaxation=surface_relaxation))
+        report = campaign.run()
+        stage, = report.cases[0].stages
+        assert report.status == stage.status == "failed"
+        assert message in stage.failure["message"]
+        expected_types = (EnergyResult,) if reference_failure else (EnergyResult, standalone.ReferenceEnergySet)
+        assert tuple(map(type, stage.results)) == expected_types
+        assert stage.results[0].interface.scientific_id == interface.scientific_id
+        if not reference_failure:
+            assert stage.results[1].target_interface_id == interface.scientific_id
+        signature = _raw_energy_report_signature(project, report)
+    with calm.open_project(path) as project:
+        reopened, = project.load("derived").reports()
+        assert _raw_energy_report_signature(project, reopened) == signature
 
 
 def test_campaign_failure_handling_raise_record_skip_and_resume_reuses_search(tmp_path, surfaces, monkeypatch):
