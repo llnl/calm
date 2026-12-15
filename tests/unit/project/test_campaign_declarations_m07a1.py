@@ -224,7 +224,7 @@ def test_managed_relaxation_after_search_build_and_nonconvergence_evidence(tmp_p
     from calm.public.inputs.settings import BuildSettings, RelaxSettings
 
     a, b = surfaces
-    potential = Potential("ase", "EMT", options={"asap_cutoff": False})
+    potential = Potential("ase", "EMT", device=None, options={"asap_cutoff": False})
     case = CampaignCase(name="built-relax", surface_a=a, surface_b=b)
     settings = CampaignSettings(
         stages=("search", "build", "relax"),
@@ -939,7 +939,7 @@ def test_geometry_only_resume_does_not_initialize_calculator(tmp_path, surfaces,
         assert len(attempts) == 2
 
 
-def test_campaign_failure_policies_empty_selection_and_unsupported_stage(surfaces):
+def test_campaign_failure_policies_empty_selection_and_missing_stage_input(surfaces):
     a, b = surfaces
     selection = CampaignBuildSelection("top", n=1)
     case = CampaignCase(name="failed-build", surface_a=a, surface_b=b)
@@ -952,9 +952,188 @@ def test_campaign_failure_policies_empty_selection_and_unsupported_stage(surface
         assert failed.status == "failed"
         assert failed.cases[0].stages[0].status == "completed"
         assert failed.cases[0].stages[1].status == "failed"
-        with pytest.raises(ValueError):
-            project.create_campaign(name="unsupported-stage", cases=(case,),
+        with pytest.raises(ValueError, match="relax has no eligible input interfaces"):
+            project.create_campaign(name="missing-relax-input", cases=(case,),
                 settings=CampaignSettings(stages=("search", "relax"), potential=Potential("ase", "EMT"))).run()
+
+
+@pytest.fixture(scope="module")
+def raw_energy_inputs():
+    from calm.bulk.material import Material
+    from calm.bulk.optimization import optimize_bulk
+    from calm.interface.search import search_interfaces
+    from calm.slab.surface import generate_surfaces
+    from calm.structure.tutorials import tutorial_structure
+
+    potential = Potential("ase", "EMT", options={"asap_cutoff": False})
+    # Use the Potential-backed path so bulk optimization records the same
+    # calculator specification as refinement, relaxation, and raw energy.
+    materials = tuple(optimize_bulk(Material.from_ase(tutorial_structure(element)),
+        potential=potential, relax_cell=False, steps=100).material
+        for element in ("cu", "ni"))
+    a, b = (generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=8.).one()
+            for material in materials)
+    search = search_interfaces(a, b, max_principal_strain=.05, max_atoms=100,
+        max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only")
+    build = BuildSettings(alpha=.4, gap=2.4, periodic_gap=9., translation=(.2, .35))
+    return potential, search, build
+
+
+def _raw_energy_report_signature(project, report):
+    case, = report.cases
+    stage = case.stages[-1]
+    return (report.run_id, report.status, case.status, stage.stage, stage.status, stage.failure,
+            stage.reused, stage.source_run_id,
+            tuple((type(value), project.lineage(value).root_content_id) for value in stage.inputs),
+            tuple((type(value), project.lineage(value).root_content_id) for value in stage.results))
+
+
+@pytest.mark.parametrize("source", ["initial", "build", "refine", "relax", "initial_relaxation"])
+def test_managed_raw_energy_exact_input_and_reopened_parity(tmp_path, raw_energy_inputs, source):
+    from calm.interface.refinement.relaxation import EnergyResult, evaluate_energy, relax_interface
+    from calm.public.inputs.settings import RelaxSettings, StrainPartitionSettings
+
+    potential, search, build = raw_energy_inputs
+    initial = search.best.build(settings=build)
+    relax = RelaxSettings(fmax=.02, steps=200, relax_cell=True)
+    controls = {}
+    if source == "build":
+        inputs = {"initial_search": search}
+        controls.update(build_selection=CampaignBuildSelection("top", n=1), build_settings=build)
+    elif source == "initial_relaxation":
+        initial_relaxation = relax_interface(initial, potential=potential, settings=relax)
+        assert initial_relaxation.converged
+        inputs = {"initial_relaxations": (initial_relaxation,)}
+    else:
+        inputs = {"initial_interfaces": (initial,)}
+        if source == "relax":
+            controls["relax_settings"] = relax
+        elif source == "refine":
+            controls["strain_settings"] = StrainPartitionSettings(
+                "potential_energy_density_eV_per_A2", alphas=(0., .5, 1.))
+    upstream = (source,) if source in {"build", "refine", "relax"} else ()
+    path = tmp_path / "energy.calm"
+    case = CampaignCase("raw", search.surface_a, search.surface_b, **inputs)
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(name="raw", cases=(case,), settings=CampaignSettings(
+            stages=(*upstream, "energy"), potential=potential, **controls))
+        report = campaign.run()
+        assert report.status == "completed", [stage.failure for stage in report.cases[0].stages]
+        stages = report.cases[0].stages
+        if source == "refine":
+            expected = stages[0].results[0].best_interface
+            assert expected.scientific_id != initial.scientific_id
+        elif upstream:
+            expected = stages[0].results[0]
+        else:
+            expected = initial_relaxation if source == "initial_relaxation" else initial
+        stage = stages[-1]
+        target, = stage.inputs
+        managed, = stage.results
+        assert type(target) is type(expected)
+        assert project.lineage(target).root_content_id == project.lineage(expected).root_content_id
+        interface = expected.interface if source in {"relax", "initial_relaxation"} else expected
+        standalone = evaluate_energy(interface, potential=potential)
+        assert isinstance(managed, EnergyResult)
+        assert managed.interface.scientific_id == interface.scientific_id
+        assert managed.total_energy_eV == pytest.approx(standalone.total_energy_eV, abs=1e-12, rel=0)
+        assert managed.calculator_evidence == standalone.calculator_evidence
+        signature = _raw_energy_report_signature(project, report)
+    with calm.open_project(path) as project:
+        reopened, = project.load("raw").reports()
+        assert _raw_energy_report_signature(project, reopened) == signature
+
+
+def test_managed_raw_energy_keeps_successes_after_item_failure(tmp_path, raw_energy_inputs, monkeypatch):
+    from calm.calculators.exceptions import CalculatorExecutionError
+    from calm.interface.refinement import relaxation
+
+    potential, search, build = raw_energy_inputs
+    first = search.best.build(settings=build)
+    bad = search.best.build(settings=BuildSettings(alpha=.1))
+    last = search.best.build(settings=BuildSettings(alpha=.9))
+    original = relaxation.evaluate_energy
+
+    def evaluate(interface, **kwargs):
+        if interface.scientific_id == bad.scientific_id:
+            raise CalculatorExecutionError("injected energy failure")
+        return original(interface, **kwargs)
+
+    monkeypatch.setattr(relaxation, "evaluate_energy", evaluate)
+    path = tmp_path / "energy-failure.calm"
+    case = CampaignCase("raw", search.surface_a, search.surface_b, initial_interfaces=(first, bad, last))
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(name="raw", cases=(case,), settings=CampaignSettings(
+            stages=("energy",), potential=potential))
+        report = campaign.run()
+        stage, = report.cases[0].stages
+        assert report.status == stage.status == "failed"
+        assert stage.failure["items"] == [{"ordinal": 1, "type": "CalculatorExecutionError",
+                                           "message": "injected energy failure"}]
+        assert [item.interface.scientific_id for item in stage.results] == [first.scientific_id, last.scientific_id]
+        rows = project._store.campaign_checkpoints_by_stage(report.run_id, 0, "energy")
+        assert [row["status"] for row in rows] == ["completed", "failed", "completed"]
+        assert [row["input_content_id"] for row in rows] == [
+            project.lineage(item).root_content_id for item in (first, bad, last)]
+        assert rows[1]["output_content_id"] is None
+        signature = _raw_energy_report_signature(project, report)
+    with calm.open_project(path) as project:
+        reopened, = project.load("raw").reports()
+        assert _raw_energy_report_signature(project, reopened) == signature
+
+
+def test_managed_raw_energy_resume_reevaluates_even_completed_checkpoint(tmp_path, raw_energy_inputs, monkeypatch):
+    from calm.interface.refinement import relaxation
+
+    potential, search, build = raw_energy_inputs
+    original = relaxation.evaluate_energy
+    calls = []
+
+    def evaluate(interface, **kwargs):
+        calls.append(interface.scientific_id)
+        if len(calls) == 2:
+            raise RuntimeError("injected second-case failure")
+        return original(interface, **kwargs)
+
+    monkeypatch.setattr(relaxation, "evaluate_energy", evaluate)
+    cases = tuple(CampaignCase(name, search.surface_a, search.surface_b, initial_search=search)
+                  for name in ("completed", "failed"))
+    with calm.open_project(tmp_path / "energy-resume.calm") as project:
+        campaign = project.create_campaign(name="raw", cases=cases, settings=CampaignSettings(
+            stages=("build", "energy"), potential=potential, build_settings=build,
+            build_selection=CampaignBuildSelection("top", n=1)))
+        first = campaign.run()
+        assert first.status == "partial"
+        resumed = campaign.run(resume=True)
+        assert resumed.status == "completed"
+        assert len(calls) == 4 and calls[:2] == calls[2:]
+        for index, case in enumerate(resumed.cases):
+            geometry, energy = case.stages
+            assert geometry.reused and geometry.source_run_id == first.run_id
+            assert not energy.reused and energy.source_run_id is None
+            row, = project._store.campaign_checkpoints_by_stage(resumed.run_id, index, "energy")
+            assert "reexecuted" in row["diagnostics"]["resume_ineligible_reason"]
+
+
+def test_managed_thermodynamics_rejected_before_scientific_execution(tmp_path, raw_energy_inputs, monkeypatch):
+    from calm.interface.model import InterfaceCandidate
+    from calm.public.inputs.settings import EnergyConvention
+
+    potential, search, build = raw_energy_inputs
+    case = CampaignCase("derived", search.surface_a, search.surface_b, initial_search=search,
+                        energy_convention=EnergyConvention("interface_excess_strained_bulk", n_interfaces=2))
+
+    def forbidden_build(*args, **kwargs):
+        pytest.fail("thermodynamic declaration started scientific execution")
+
+    monkeypatch.setattr(InterfaceCandidate, "build", forbidden_build)
+    with calm.open_project(tmp_path / "unsupported-energy.calm") as project:
+        campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
+            stages=("build", "energy"), potential=potential, build_settings=build,
+            build_selection=CampaignBuildSelection("top", n=1)))
+        with pytest.raises(NotImplementedError, match="thermodynamic energy evaluation"):
+            campaign.run()
+        assert not campaign.reports()
 
 
 def test_campaign_failure_handling_raise_record_skip_and_resume_reuses_search(tmp_path, surfaces, monkeypatch):

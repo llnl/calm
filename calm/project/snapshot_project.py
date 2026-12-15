@@ -163,6 +163,9 @@ class SnapshotProject:
                 raise ValueError(f"Case {case.name} relax has no eligible input interfaces.")
             if "energy" in settings.stages and not states and not relaxations and "build" not in settings.stages:
                 raise ValueError(f"Case {case.name} energy has no eligible input interfaces.")
+            if ("energy" in settings.stages and states and relaxations
+                    and not any(stage in settings.stages for stage in ("build", "refine", "relax"))):
+                raise ValueError(f"Case {case.name} energy requires one explicit initial input population.")
             if "refine" in settings.stages and effective[index].strain_settings is not None:
                 strain = effective[index].strain_settings
                 if strain.resolve_metric() == "gamma_eV_per_A2":
@@ -252,10 +255,15 @@ class SnapshotProject:
         self._store.close()
 
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
-        """Execute the implemented search, build, refinement, and relaxation stages."""
+        """Execute snapshot campaign stages, including raw potential energy."""
         self._ensure_open()
-        if any(stage not in {"search", "build", "refine", "relax"} for stage in campaign.settings.stages):
-            raise NotImplementedError("Campaign contains a stage not implemented in the managed refinement milestone.")
+        if any(stage not in {"search", "build", "refine", "relax", "energy"} for stage in campaign.settings.stages):
+            raise NotImplementedError("Campaign contains a stage not implemented in snapshot campaign execution.")
+        if "energy" in campaign.settings.stages and any(
+            settings.energy_convention is not None or settings.surface_relaxation is not None
+            for settings in campaign.effective_settings
+        ):
+            raise NotImplementedError("Managed thermodynamic energy evaluation is not yet implemented; use raw energy only.")
         with _campaign_lock(self.path / ".campaign.lock"):
             history = self._store.campaign_runs(campaign.declaration_id)
             if history and history[-1]["status"] == "running" and not resume:
@@ -309,13 +317,13 @@ class SnapshotProject:
                         "interrupted", "failed", "nonconverged"
                     }
                     if interrupted_prior:
-                        if stage in {"refine", "relax"}:
+                        if stage in {"refine", "relax", "energy"}:
                             resume_ineligible_reason = (
                                 f"source checkpoint status {previous['status']!r} is unsuccessful and will be reexecuted"
                             )
                         previous = None
                     if not halted and previous is not None and previous["status"] == "completed":
-                        if stage in {"refine", "relax"}:
+                        if stage in {"refine", "relax", "energy"}:
                             resume_ineligible_reason = (
                                 "calculator provider does not expose verifiable runtime "
                                 "resource compatibility evidence; checkpoint reexecuted"
@@ -414,6 +422,15 @@ class SnapshotProject:
                                 halted = True
                             else:
                                 build_inputs = tuple(result.interface for result in outcomes[-1].results)
+                            continue
+                        if stage == "energy":
+                            self._execute_energy_stage(
+                                campaign, case, effective, case_index, run_id, outcomes, build_inputs,
+                                failures, resume_ineligible_reason=resume_ineligible_reason,
+                            )
+                            if outcomes[-1].status == "failed":
+                                case_failure = outcomes[-1].failure
+                                halted = True
                             continue
                         if stage == "search":
                             from calm.interface.search import search_interfaces
@@ -666,6 +683,62 @@ class SnapshotProject:
         if not completed:
             failures.append(RuntimeError(failure["message"]))
 
+    def _execute_energy_stage(self, campaign: Any, case: Any, effective: Any,
+                              case_index: int, run_id: str, outcomes: list[Any],
+                              build_inputs: tuple[Any, ...], failures: list[Exception], *,
+                              resume_ineligible_reason: str | None) -> None:
+        """Evaluate the latest exact states and checkpoint each ordered input/result pair."""
+        from calm.calculators.exceptions import CalculatorError
+        from calm.interface.refinement.relaxation import RelaxationResult, evaluate_energy
+        from calm.project.campaign_declarations import CampaignStageOutcome
+
+        for upstream in reversed(outcomes):
+            if upstream.stage in {"build", "refine", "relax"} and upstream.status == "completed":
+                targets = build_inputs if upstream.stage == "refine" else upstream.results
+                break
+        else:
+            targets = case.initial_relaxations or case.initial_interfaces
+        if not targets:
+            raise ValueError("energy stage requires eligible current or explicitly declared inputs")
+
+        results = []
+        rows = []
+        item_failures = []
+        for ordinal, target in enumerate(targets):
+            input_id = self._closure(target)[1]
+            try:
+                if isinstance(target, RelaxationResult):
+                    if not target.converged or target.interface is None:
+                        raise ValueError("Energy input RelaxationResult must be converged.")
+                    interface = target.interface
+                else:
+                    interface = target
+                result = evaluate_energy(interface, potential=effective.potential, settings=effective.energy_settings)
+            except (CalculatorError, TypeError, ValueError, LookupError, RuntimeError) as exc:
+                failures.append(exc)
+                item_failures.append({"ordinal": ordinal, "type": type(exc).__name__, "message": str(exc)})
+                status, output_id = "failed", None
+            else:
+                (output_id,) = self._persist_campaign_results((result,))
+                results.append(result)
+                status = "completed"
+            rows.append({"run_id": run_id, "case_ordinal": case_index, "stage": "energy",
+                         "item_ordinal": ordinal, "status": status,
+                         "input_declaration_id": campaign.declaration_id, "input_content_id": input_id,
+                         "output_content_id": output_id})
+
+        failure = None
+        if item_failures:
+            failure = {"type": item_failures[0]["type"], "message": item_failures[0]["message"],
+                       "items": item_failures}
+        diagnostics = {"failure": failure, "resume_ineligible_reason": resume_ineligible_reason}
+        self._store.write_campaign_stage_checkpoint(
+            run_id=run_id, case_ordinal=case_index, stage="energy",
+            checkpoints=tuple({**row, "diagnostics": diagnostics} for row in rows),
+        )
+        outcomes.append(CampaignStageOutcome("energy", "failed" if failure else "completed",
+                                            inputs=targets, results=tuple(results), failure=failure))
+
     def _campaign_stage_inputs(self, stage: str, case: Any, outcomes: list[Any],
                                build_inputs: tuple[Any, ...]) -> tuple[Any, ...]:
         """Resolve scientific inputs using only the current attempt's state."""
@@ -889,6 +962,9 @@ class SnapshotProject:
                     search = codecs.decode_stored_record(self._store.read_snapshot(search_id))
                     inputs = self._selection_for_search(search, effective.build_selection,
                                                         effective.build_settings)
+                elif stage == "energy" and row["input_content_id"] is not None:
+                    inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(item["input_content_id"]))
+                                   for item in stage_rows)
                 elif stage in {"refine", "relax"} and stage_status in {"completed", "failed"}:
                     if "input_content_ids" in diagnostics:
                         inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid))
@@ -905,6 +981,11 @@ class SnapshotProject:
                     inputs=inputs, results=results, failure=failure,
                     reused=reused_from_run is not None, source_run_id=reused_from_run))
             status = "failed" if any(item.status == "failed" for item in outcomes) else "skipped" if any(item.status == "skipped" for item in outcomes) else "completed"
+            if "energy" in campaign.settings.stages:
+                if status == "failed" and effective.on_error == "skip":
+                    status = "skipped"
+                elif outcomes and all(item.status == "not_run" for item in outcomes):
+                    status = "not_run"
             reused_outcomes = tuple(outcome for outcome in outcomes if outcome.reused)
             cases.append(CampaignCaseResult(case, status, tuple(outcomes), campaign.effective_settings[index],
                 reused=bool(reused_outcomes),
