@@ -1384,6 +1384,152 @@ def test_managed_calculated_reference_failure_preserves_evidence(tmp_path, raw_e
         assert _raw_energy_report_signature(project, reopened) == signature
 
 
+def test_campaign_comparison_summaries_are_equivalent_after_closure(tmp_path, surfaces, monkeypatch):
+    from calm.interface.model import InterfaceCandidate
+
+    a, b = surfaces
+    search = SearchSettings(max_candidates=1, max_atoms=100, max_supercell_index=2,
+                            surface_symmetry_mode="identity_only")
+    cases = (CampaignCase("ok", a, b, dimensions={"family": "A"}),
+             CampaignCase("failed", a, b, dimensions={"family": "B"}),
+             CampaignCase("empty", a, b, search_settings=SearchSettings(max_candidates=0)))
+    original = InterfaceCandidate.build
+    calls = []
+
+    def fail_second(self, *args, **kwargs):
+        calls.append(self)
+        if len(calls) == 2:
+            raise ValueError("injected build failure")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(InterfaceCandidate, "build", fail_second)
+    path = tmp_path / "summary.calm"
+    with calm.open_project(path) as project:
+        report = project.create_campaign(name="summary", cases=cases, settings=CampaignSettings(
+            stages=("search", "build", "energy"), search_settings=search,
+            build_selection=CampaignBuildSelection("top", n=1), potential=Potential("ase", "EMT"))).run()
+    with calm.open_project(path) as project:
+        reopened, = project.load("summary").reports()
+    assert len(calls) == 2
+    assert isinstance(report.comparison(), calm.CampaignComparison)
+    assert report.comparison().to_rows() == reopened.comparison().to_rows()
+    ok, failed, empty = report.to_rows()
+    assert tuple(ok) == ("case_name", "status", "dimension_family", "failure_type", "failure_message",
+        "search_n_accepted_correspondences", "search_n_admitted", "search_n_retained", "search_truncated",
+        "build_n_selected", "build_n_completed", "refine_n_completed", "relax_n_converged",
+        "energy_n_completed", "thermodynamic_n_completed", "dataset_n_items", "reused")
+    assert (ok["build_n_selected"], ok["build_n_completed"], ok["energy_n_completed"]) == (1, 1, 1)
+    assert ok["thermodynamic_n_completed"] is None
+    assert (failed["build_n_selected"], failed["build_n_completed"], failed["energy_n_completed"]) == (1, 0, None)
+    assert failed["failure_type"] == "ValueError" and failed["failure_message"] == "injected build failure"
+    assert (empty["search_n_retained"], empty["build_n_selected"], empty["dimension_family"]) == (0, 0, None)
+    assert reopened.comparison().rank_by("build_n_completed").to_rows() == report.comparison().rank_by(
+        "build_n_completed").to_rows()
+
+
+def test_campaign_comparison_grouping_ranking_and_tables(tmp_path, monkeypatch):
+    import builtins
+    import csv
+    from calm.project.campaign_declarations import CampaignCaseResult, CampaignReport, CampaignStageOutcome
+
+    settings = CampaignSettings(stages=("build",), build_selection=CampaignBuildSelection("top", n=1))
+    cases = tuple(CampaignCaseResult(CampaignCase(name, "a", "b", dimensions={"group": group}), status,
+        (CampaignStageOutcome("build", status),), settings) for name, group, status in (
+            ("missing", "B", "not_run"), ("a", "A", "failed"), ("b", "B", "failed"), ("c", "B", "failed")))
+    report = CampaignReport("view", "run", 1, "failed", cases)
+    comparison = report.comparison()
+    detached = comparison.to_rows()
+    detached[0]["case_name"] = "changed"
+    assert comparison.to_rows()[0]["case_name"] == "missing"
+    groups = comparison.group_by("dimension_group")
+    assert isinstance(groups[0], calm.CampaignComparisonGroup)
+    assert [item.key for item in groups] == [("B",), ("A",)]
+    assert [item["case_name"] for item in groups[0].comparison.to_rows()] == ["missing", "b", "c"]
+    ranked = comparison.rank_by("build_n_completed", ascending=False, group_by=("dimension_group",))
+    assert [(item["case_name"], item["rank"]) for item in ranked.to_rows()] == [
+        ("b", 1), ("c", 1), ("missing", None), ("a", 1)]
+    with pytest.raises(KeyError, match="Unknown"):
+        comparison.group_by("unknown")
+    with pytest.raises(KeyError, match="Unknown"):
+        comparison.rank_by("unknown")
+    with pytest.raises(ValueError, match="no finite"):
+        comparison.rank_by("energy_n_completed")
+    with pytest.raises(ValueError, match="no finite"):
+        comparison.rank_by("reused")
+    path = tmp_path / "report.csv"
+    report.write_table(path)
+    with pytest.raises(FileExistsError):
+        ranked.write_table(path)
+    ranked.write_table(path, overwrite=True)
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [item["rank"] for item in rows] == ["1", "1", "", "1"]
+    with pytest.raises(ValueError, match="csv"):
+        report.write_table(tmp_path / "bad.json")
+    with pytest.raises(FileNotFoundError):
+        report.write_table(tmp_path / "absent" / "report.csv")
+    empty = CampaignReport("empty", "run", 1, "completed", ())
+    empty.write_table(path, overwrite=True)
+    assert path.read_text().startswith("case_name,status,failure_type,")
+    try:
+        import pandas  # noqa: F401
+    except ImportError:
+        pass
+    else:
+        assert tuple(report.to_dataframe().columns) == tuple(report.to_rows()[0])
+        assert ranked.to_dataframe()["case_name"].tolist() == ["b", "c", "missing", "a"]
+    original_import = builtins.__import__
+
+    def without_pandas(name, *args, **kwargs):
+        if name == "pandas":
+            raise ImportError("injected missing pandas")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", without_pandas)
+    with pytest.raises(ImportError, match="requires pandas"):
+        report.to_dataframe()
+
+
+def test_campaign_comparison_checks_energy_conventions_within_ranked_population(raw_energy_inputs):
+    from dataclasses import replace
+    from calm.interface.energy.standalone import derive_interfacial_energy, evaluate_reference_energies
+    from calm.interface.refinement.relaxation import evaluate_energy
+    from calm.project.campaign_declarations import CampaignCaseResult, CampaignReport, CampaignStageOutcome
+    from calm.public.inputs.settings import EnergyConvention
+
+    potential, search, build = raw_energy_inputs
+    settings = CampaignSettings(stages=("energy",), potential=potential)
+    interface = search.best.build(settings=build)
+    raw = evaluate_energy(interface, potential=potential)
+    bulk = EnergyConvention("interface_excess_strained_bulk", 2)
+    separation = EnergyConvention("work_of_separation_unrelaxed_surfaces", 2)
+
+    def derived(convention):
+        refs = evaluate_reference_energies(interface, convention=convention, potential=potential)
+        return derive_interfacial_energy(raw, refs, convention=convention)
+
+    def case(name, item, group="bulk"):
+        declaration = CampaignCase(name, search.surface_a, search.surface_b, dimensions={"group": group})
+        energy = CampaignStageOutcome("energy", "completed", (interface,), (raw, item.references, item))
+        return CampaignCaseResult(declaration, "completed", (energy,), settings)
+
+    value = derived(bulk)
+    mixed = case("mixed", replace(value, convention=replace(bulk, area_source="prototype_interface_area")), "other")
+    cases = (case("first", value), case("tie", value), case("next", replace(value, value_eV_per_A2=value.value_eV_per_A2 + 1)),
+             case("separation", derived(separation), "separation"))
+    report = CampaignReport("energy", "run", 1, "completed", cases)
+    metric = "energy_min_interface_excess_energy_eV_per_A2"
+    rows = report.comparison().rank_by(metric).to_rows()
+    assert [item["rank"] for item in rows] == [1, 1, 2, None]
+    assert rows[-1][metric] is None
+    assert rows[-1]["energy_min_work_of_separation_eV_per_A2"] is not None
+    assert all(item["thermodynamic_n_completed"] == 1 for item in rows)
+    comparison = replace(report, cases=(*cases, mixed)).comparison()
+    with pytest.raises(ValueError, match="Incompatible scientific quantities or conventions"):
+        comparison.rank_by(metric)
+    assert [row["rank"] for row in comparison.rank_by(metric, group_by=("dimension_group",)).to_rows()] == [1, 1, 2, None, 1]
+
+
 def test_campaign_failure_handling_raise_record_skip_and_resume_reuses_search(tmp_path, surfaces, monkeypatch):
     import calm.interface.search as search_module
     a, b = surfaces

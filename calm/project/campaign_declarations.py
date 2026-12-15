@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from math import isfinite
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
@@ -348,6 +350,187 @@ class CampaignCaseResult:
     reused: bool = False
     source_run_id: str | None = None
 
+    @property
+    def name(self) -> str:
+        return self.case.name
+
+    @property
+    def dimensions(self) -> Mapping[str, str]:
+        return self.case.dimensions
+
+
+_SUMMARY_FIELDS = (
+    "failure_type", "failure_message", "search_n_accepted_correspondences", "search_n_admitted",
+    "search_n_retained", "search_truncated", "build_n_selected", "build_n_completed",
+    "refine_n_completed", "relax_n_converged", "energy_n_completed", "thermodynamic_n_completed",
+    "dataset_n_items", "reused",
+)
+
+
+def _case_summary(case: CampaignCaseResult):
+    from calm.interface.energy.standalone import InterfacialEnergyResult
+    from calm.interface.model import Interface, InterfaceCandidate
+    from calm.interface.refinement.registry_search import RegistrySearchResult
+    from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
+    from calm.interface.refinement.scan import StrainPartitionScan
+    from calm.interface.results import InterfaceSearchResult
+
+    row = dict.fromkeys(_SUMMARY_FIELDS)
+    row["reused"] = case.reused
+    scientific_metrics = {}
+    for stage in case.stages:
+        if stage.status not in {"completed", "failed"} and not (stage.status == "skipped" and stage.failure):
+            continue
+        if stage.failure and row["failure_type"] is None:
+            row["failure_type"] = stage.failure.get("type")
+            row["failure_message"] = stage.failure.get("message")
+        if stage.stage == "search":
+            search = next((item for item in stage.results if isinstance(item, InterfaceSearchResult)), None)
+            if search is not None:
+                for name in ("n_accepted_correspondences", "n_admitted", "n_retained", "truncated"):
+                    row[f"search_{name}"] = getattr(search, name)
+        elif stage.stage == "build":
+            row["build_n_selected"] = sum(isinstance(item, InterfaceCandidate) for item in stage.inputs)
+            row["build_n_completed"] = sum(isinstance(item, Interface) for item in stage.results)
+        elif stage.stage == "refine":
+            row["refine_n_completed"] = sum(
+                isinstance(item, (StrainPartitionScan, RegistrySearchResult))
+                and item.status == "completed" and item.best_interface is not None for item in stage.results
+            )
+        elif stage.stage == "relax":
+            row["relax_n_converged"] = sum(isinstance(item, RelaxationResult) and item.converged
+                                          for item in stage.results)
+        elif stage.stage == "energy":
+            raw = [item for item in stage.results if isinstance(item, EnergyResult)]
+            derived = [item for item in stage.results if isinstance(item, InterfacialEnergyResult)]
+            row["energy_n_completed"] = len(raw)
+            if derived or case.resolved_settings.energy_convention is not None:
+                row["thermodynamic_n_completed"] = len(derived)
+            for item in derived:
+                metric = f"energy_min_{item.quantity}_eV_per_A2"
+                signature = (item.quantity, item.convention.formula, item.convention.n_interfaces,
+                             item.convention.area_source)
+                scientific_metrics.setdefault(metric, set()).add(signature)
+                value = item.value_eV_per_A2
+                if isfinite(value):
+                    row[metric] = min(row.get(metric, value), value)
+    # A mixed convention has no meaningful case minimum.
+    for metric, signatures in scientific_metrics.items():
+        if len(signatures) != 1:
+            row[metric] = None
+    return row, scientific_metrics
+
+
+@dataclass(frozen=True)
+class CampaignComparisonGroup:
+    """One partition of a comparison, in first-appearance order."""
+
+    fields: tuple[str, ...]
+    key: tuple[Any, ...]
+    comparison: CampaignComparison
+
+    @property
+    def values(self) -> Mapping[str, Any]:
+        return dict(zip(self.fields, self.key, strict=True))
+
+
+@dataclass(frozen=True)
+class CampaignComparison:
+    """Detached case summaries; ranking changes only the order of this view."""
+
+    _columns: tuple[str, ...]
+    _rows: tuple[Mapping[str, Any], ...] = field(repr=False)
+    _conventions: tuple[Mapping[str, frozenset], ...] = field(repr=False)
+    rank_metric: str | None = None
+    rank_ascending: bool = True
+    rank_groups: tuple[str, ...] = ()
+
+    def to_rows(self) -> tuple[dict[str, Any], ...]:
+        """Return fresh scalar dictionaries in stable column and view order."""
+        return tuple(dict(row) for row in self._rows)
+
+    def to_dataframe(self):
+        """Convert to a pandas DataFrame, if pandas is installed."""
+        try:
+            import pandas as pd
+        except ImportError as exc:
+            raise ImportError("to_dataframe() requires pandas; use to_rows() instead.") from exc
+        return pd.DataFrame.from_records(self.to_rows(), columns=self._columns)
+
+    def write_table(self, path: str | Path, *, overwrite: bool = False) -> None:
+        """Write UTF-8 CSV without creating directories or overwriting by default."""
+        import csv
+
+        destination = Path(path)
+        if destination.suffix.lower() != ".csv":
+            raise ValueError("Campaign table path must have a .csv extension.")
+        with destination.open("w" if overwrite else "x", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=self._columns)
+            writer.writeheader()
+            writer.writerows(self._rows)
+
+    def _groups(self, fields):
+        groups = {}
+        for field_name in fields:
+            if field_name not in self._columns:
+                raise KeyError(f"Unknown campaign comparison field {field_name!r}.")
+        for index, row in enumerate(self._rows):
+            groups.setdefault(tuple(row[name] for name in fields), []).append(index)
+        return groups
+
+    def group_by(self, *fields: str) -> tuple[CampaignComparisonGroup, ...]:
+        """Partition by known fields without sorting the partitions or their rows."""
+        if not fields:
+            raise ValueError("group_by requires at least one field.")
+        return tuple(CampaignComparisonGroup(fields, key, CampaignComparison(
+            self._columns, tuple(self._rows[i] for i in indices), tuple(self._conventions[i] for i in indices),
+            self.rank_metric, self.rank_ascending, self.rank_groups,
+        )) for key, indices in self._groups(fields).items())
+
+    def rank_by(self, metric: str, *, ascending: bool = True,
+                group_by: tuple[str, ...] = ()) -> CampaignComparison:
+        """Dense-rank finite values within groups, with stable ties and missing values last."""
+        groups = tuple(group_by)
+        partitions = self._groups(groups)
+        if metric not in self._columns:
+            raise KeyError(f"Unknown campaign comparison field {metric!r}.")
+        rank_columns = ("rank", "rank_metric", "rank_value")
+        if metric in rank_columns:
+            raise ValueError("Ranking requires a case metric, not rank metadata.")
+        columns = tuple(dict.fromkeys((*self._columns, *rank_columns)))
+        rows = []
+        conventions = []
+        found = False
+        for indices in partitions.values():
+            # Validate only the population actually compared in each group.
+            signatures = set().union(*(self._conventions[i].get(metric, ()) for i in indices))
+            if len(signatures) > 1:
+                raise ValueError(f"Incompatible scientific quantities or conventions for {metric!r}.")
+            available, missing = [], []
+            for index in indices:
+                value = self._rows[index][metric]
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value):
+                    available.append(index)
+                else:
+                    missing.append(index)
+            found |= bool(available)
+            available.sort(key=lambda i: self._rows[i][metric], reverse=not ascending)
+            previous = None
+            rank = 0
+            ordered = [(index, self._rows[index][metric]) for index in available]
+            ordered.extend((index, None) for index in missing)
+            for index, value in ordered:
+                row = self._rows[index]
+                if value is not None and value != previous:
+                    rank += 1
+                    previous = value
+                rows.append(MappingProxyType({**row, "rank": rank if value is not None else None,
+                                              "rank_metric": metric, "rank_value": value}))
+                conventions.append(self._conventions[index])
+        if not found:
+            raise ValueError(f"Campaign comparison metric {metric!r} has no finite numeric values.")
+        return CampaignComparison(columns, tuple(rows), tuple(conventions), metric, ascending, groups)
+
 
 @dataclass(frozen=True)
 class CampaignReport:
@@ -365,20 +548,34 @@ class CampaignReport:
         return tuple(item for item in self.cases if item.status in {"failed", "skipped"})
 
     def to_rows(self) -> tuple[dict[str, Any], ...]:
-        rows = []
-        for case in self.cases:
-            row: dict[str, Any] = {"case_name": case.case.name, "status": case.status,
-                                   "reused": case.reused}
-            row["failure_type"] = None if not case.stages or case.stages[-1].failure is None else case.stages[-1].failure.get("type")
-            row["failure_message"] = None if not case.stages or case.stages[-1].failure is None else case.stages[-1].failure.get("message")
-            for stage in ("search", "build", "refine", "relax", "energy", "thermodynamic", "dataset"):
-                row[f"{stage}_n_completed"] = None
-            for result in case.stages:
-                row[f"{result.stage}_n_completed"] = len(result.results) if result.status == "completed" else 0
-            rows.append(row)
-        return tuple(rows)
+        return self.comparison().to_rows()
+
+    def comparison(self) -> CampaignComparison:
+        """Summarize typed outcomes without consulting the project or running science.
+
+        Each ``energy_min_<quantity>_eV_per_A2`` is the minimum of the
+        case's retained derived energy-stage results for that quantity and
+        is absent as a value if the contributing conventions differ.
+        """
+        dimensions = sorted({key for case in self.cases for key in case.dimensions})
+        summaries = [_case_summary(case) for case in self.cases]
+        metrics = sorted({key for _, conventions in summaries for key in conventions})
+        columns = ("case_name", "status", *(f"dimension_{key}" for key in dimensions), *_SUMMARY_FIELDS, *metrics)
+        rows, conventions = [], []
+        for case, (summary, signatures) in zip(self.cases, summaries, strict=True):
+            values = {"case_name": case.name, "status": case.status,
+                      **{f"dimension_{key}": case.dimensions.get(key) for key in dimensions}, **summary}
+            rows.append(MappingProxyType({key: values.get(key) for key in columns}))
+            conventions.append(MappingProxyType({key: frozenset(value) for key, value in signatures.items()}))
+        return CampaignComparison(columns, tuple(rows), tuple(conventions))
+
+    def to_dataframe(self):
+        return self.comparison().to_dataframe()
+
+    def write_table(self, path: str | Path, *, overwrite: bool = False) -> None:
+        self.comparison().write_table(path, overwrite=overwrite)
 
 
 __all__ = ["Campaign", "CampaignBuildSelection", "CampaignCase", "CampaignSettings",
-           "CampaignCaseResult", "CampaignReport", "CampaignStageOutcome",
+           "CampaignCaseResult", "CampaignComparison", "CampaignComparisonGroup", "CampaignReport", "CampaignStageOutcome",
            "declaration_payload", "effective_settings_for_case"]

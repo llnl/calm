@@ -997,6 +997,17 @@ class SnapshotProject:
                     search = codecs.decode_stored_record(self._store.read_snapshot(search_id))
                     inputs = self._selection_for_search(search, effective.build_selection,
                                                         effective.build_settings)
+                elif stage_status == "failed" and stage == "build":
+                    # Older failed checkpoints omit their selected inputs. Recover
+                    # them from the exact, already retained search and selector.
+                    search = next((item.results[0] for item in outcomes
+                                   if item.stage == "search" and item.status == "completed"), case.initial_search)
+                    if search is not None:
+                        try:
+                            inputs = self._selection_for_search(search, effective.build_selection,
+                                                                effective.build_settings)
+                        except (TypeError, ValueError, LookupError, RuntimeError):
+                            pass  # The selection itself failed; there are no selected inputs.
                 elif stage == "energy" and row["input_content_id"] is not None:
                     input_ids = diagnostics.get("input_content_ids", [item["input_content_id"] for item in stage_rows])
                     inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in input_ids)
@@ -1016,11 +1027,10 @@ class SnapshotProject:
                     inputs=inputs, results=results, failure=failure,
                     reused=reused_from_run is not None, source_run_id=reused_from_run))
             status = "failed" if any(item.status == "failed" for item in outcomes) else "skipped" if any(item.status == "skipped" for item in outcomes) else "completed"
-            if "energy" in campaign.settings.stages:
-                if status == "failed" and effective.on_error == "skip":
-                    status = "skipped"
-                elif outcomes and all(item.status == "not_run" for item in outcomes):
-                    status = "not_run"
+            if status == "failed" and effective.on_error == "skip":
+                status = "skipped"
+            elif outcomes and all(item.status == "not_run" for item in outcomes):
+                status = "not_run"
             reused_outcomes = tuple(outcome for outcome in outcomes if outcome.reused)
             cases.append(CampaignCaseResult(case, status, tuple(outcomes), campaign.effective_settings[index],
                 reused=bool(reused_outcomes),
