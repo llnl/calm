@@ -76,8 +76,8 @@ demonstration calculator, not a general recommendation for physical Cu studies.
 
 ## Low-index redundancy audit
 
-After completing the low-index LiF/Li2O search workflow, audit its persisted
-enumeration records without rerunning matching:
+Given named interface-search snapshots for the low-index LiF/Li2O pairs,
+audit their persisted enumeration records without rerunning matching:
 
 ```bash
 python examples/lif_li2o_low_index_redundancy_audit.py
@@ -86,8 +86,11 @@ python examples/lif_li2o_low_index_redundancy_audit.py
 The script writes separate tables for the finite HNF-pair filters, enumeration
 work counters, and exact coupled-identity quotient. Keeping those populations
 separate prevents unlike units from being presented as one reduction funnel.
-Searches carrying the legacy v1 audit must be rerun with `resume=False` before
-the exact identity counts can be reported.
+Both low-index readers on this page require a snapshot project. The legacy
+low-index Pareto producer has not yet been migrated and its database cannot be
+opened by these readers. Save complete canonical searches under the expected
+names (or pass `--search-name` for individual snapshots). Exact funnel counts
+require the v2 enumeration audit and the full retained candidate population.
 
 ## Dataset and campaign follow-ups
 
@@ -107,8 +110,8 @@ Use fresh output paths for a new run. The numbered Examples 01–08 have been re
 
 ## Low-index method comparison
 
-The manuscript-oriented comparison reruns the nine persisted LiF/Li2O
-low-index searches while privately recording every correspondence admitted
+The manuscript-oriented comparison reruns the nine named LiF/Li2O
+low-index search snapshots while recording every correspondence admitted
 before CALM aggregates equivalent descriptions:
 
 ```bash

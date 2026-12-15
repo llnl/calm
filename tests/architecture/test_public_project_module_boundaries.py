@@ -35,7 +35,7 @@ def test_project_facade_delegates_query_and_save_ownership() -> None:
     assert "calm.public.workflows.relaxation" in modules
     assert "calm.public.workflows.energy" in modules
     assert "calm.public.workflows.datasets" in modules
-    assert "calm.public.workflows.campaigns" in modules
+    assert "calm.public.workflows.campaigns" not in modules
     assert not any("sidecar" in module for module in modules)
 
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -9,15 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from calm.project.application.bulks import BulksService
 from calm.project.application.campaigns import CampaignService
 from calm.project.domain.identity_v2 import (
-    campaign_identity_payload,
     is_persisted_uid_v2,
     persisted_entity_uid_v2,
     prototype_identity_payload,
 )
 from calm.project.domain.models import Prototype
 from calm.project.infrastructure.db.uow import SqlAlchemyUnitOfWork
-from calm.public.workflows.campaigns import ProjectCampaignWorkflowService
-from calm.public.project import Project
 from calm.public.persistence.adapter import WorkspaceAdapter
 
 
@@ -138,41 +134,6 @@ def test_current_identity_campaign_service_rejects_a_legacy_campaign_hint() -> N
             spec=spec,
             uid_full=legacy_uid,
         )
-
-
-def test_public_project_reopens_the_current_campaign_identity() -> None:
-    spec = {"purpose": "campaign compatibility"}
-    uid_full = persisted_entity_uid_v2(
-        "campaign",
-        campaign_identity_payload(name="campaign", spec=spec),
-    )
-    existing = SimpleNamespace(
-        uid_full=uid_full,
-        id_short="y_12345678",
-        name="campaign",
-        spec=spec,
-        metadata={},
-        created_at=None,
-    )
-    repository = SimpleNamespace(get_campaign=lambda name: existing)
-    project = SimpleNamespace()
-    service = ProjectCampaignWorkflowService(
-        project=project,
-        workspace=SimpleNamespace(),
-        repository=repository,
-        search_workflows=SimpleNamespace(),
-        interface_builds=SimpleNamespace(),
-        interface_refinements=SimpleNamespace(),
-        relaxation_workflows=SimpleNamespace(),
-        energy_workflows=SimpleNamespace(),
-        dataset_workflows=SimpleNamespace(),
-    )
-
-    reopened = service.create_campaign(name="campaign", spec=spec)
-
-    assert reopened.uid_full == uid_full
-    assert reopened.spec == spec
-
 
 
 def test_workspace_adapter_does_not_hide_backend_persistence_errors() -> None:

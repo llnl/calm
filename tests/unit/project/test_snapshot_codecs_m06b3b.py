@@ -12,6 +12,7 @@ from ase.calculators.emt import EMT
 pytest.importorskip("sqlalchemy")
 
 from calm.bulk.material import Material
+from calm import open_project
 from calm.bulk.optimization import optimize_bulk
 from calm.interface.energy.standalone import (
     derive_interfacial_energy,
@@ -197,7 +198,13 @@ def test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip(
         raw_record, *reference_records, reference_record, derived_record,
     ))
     store.write_snapshot_graph(tuple(closure), root_content_id=derived_id, name="gamma")
-    decoded = decode_stored_record(store.read_snapshot("gamma"))
+    stored = store.read_snapshot("gamma")
+    assert tuple(stored["graph"][reference_id]["dependencies"]) == (
+        ("interface", 0, interface_id),
+        ("reference_a", 0, reference_ids[0]),
+        ("reference_b", 0, reference_ids[1]),
+    )
+    decoded = decode_stored_record(stored)
     assert decoded.energy.interface.scientific_id == cu_ni_interface.scientific_id
     assert decoded.references.origin == "calculated_strained_bulk"
     assert decoded.references.target_interface_id == cu_ni_interface.scientific_id
@@ -226,6 +233,33 @@ def test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip(
         "origin": "calculated_strained_bulk",
     }
     assert decoded.energy.interface.to_ase().get_chemical_formula(mode="metal") == "Cu2Ni2"
+
+
+def test_raw_energy_content_identity_depends_on_calculator_even_at_equal_energy(
+    tmp_path, cu_ni_interface
+):
+    from dataclasses import replace
+
+    from calm import Potential
+
+    first, second = (
+        evaluate_energy(cu_ni_interface, potential=Potential("ase", "EMT", options={
+            "asap_cutoff": cutoff,
+        }))
+        for cutoff in (False, True)
+    )
+    assert first.calculator_evidence["calculator_uid"] != second.calculator_evidence["calculator_uid"]
+    # Hold the measured scalar fixed to test the content codec independently.
+    same_energy = replace(second, total_energy_eV=first.total_energy_eV)
+    path = tmp_path / "calculator-identity.calm"
+    with open_project(path) as project:
+        project.save(first, name="first")
+        project.save(same_energy, name="other-calculator")
+    with open_project(path) as project:
+        assert project.lineage("first").root_content_id != project.lineage("other-calculator").root_content_id
+        restored = project.load("other-calculator")
+        assert restored.total_energy_eV == first.total_energy_eV
+        assert restored.calculator_evidence == second.calculator_evidence
 
 
 def test_calculated_strained_bulk_payload_and_content_golden_vectors(cu_ni_interface):

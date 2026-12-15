@@ -4,7 +4,6 @@ import pytest
 
 from calm.project.infrastructure.db.uow import SqlAlchemyUnitOfWork
 from calm.project.bootstrap import open_workspace
-from calm.public.project import open_project
 
 
 _STAGE_RUN_TYPES = ("registry_search", "relaxation_stage", "energy_stage")
@@ -104,12 +103,12 @@ def test_stage_reopen_resume_provenance_roundtrip(
         },
     )
 
-    project = open_project(str(tmp_path))
-    campaign = project.create_campaign(name="public_roundtrip", spec={})
+    workspace = open_workspace(root=tmp_path)
+    campaign = workspace.create_campaign(name="public_roundtrip", spec={})
     campaign_uid = _uid(campaign)
     assert campaign_uid
 
-    campaign_run = project._adapter.create_or_get_campaign_run(
+    campaign_run = workspace.create_or_get_campaign_run(
         campaign_uid,
         run_spec={"a": 1},
         backend_id="deterministic",
@@ -121,7 +120,6 @@ def test_stage_reopen_resume_provenance_roundtrip(
         "prototype",
         "proto:public-roundtrip",
     )
-    workspace = open_workspace(root=tmp_path)
     registry = _assert_completed(
         workspace.run_registry_stage(
             [prototype_uid],

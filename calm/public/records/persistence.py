@@ -1402,26 +1402,6 @@ class ProjectCampaign(_MappingRecord):
             .runs(self.uid_full or self.id_short or self.name)
         )
 
-    def run(self, **kwargs):
-        """Execute or resume this project-bound campaign.
-
-        Keyword arguments are forwarded to ``Project.run_campaign()``.
-
-        Args:
-            **kwargs (Any): Supported campaign execution options forwarded to
-                ``Project.run_campaign()``.
-
-        Returns:
-            (CampaignWorkflowResult): The typed synchronous campaign result.
-
-        Raises:
-            RuntimeError: If this record is detached from an open project.
-        """
-        return self._require_project().run_campaign(
-            self.uid_full or self.id_short or self.name,
-            **kwargs,
-        )
-
     def to_dict(self) -> dict[str, Any]:
         row = dict(self.metadata)
         row.update(

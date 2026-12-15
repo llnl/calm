@@ -99,19 +99,6 @@ class Project:
             workspace=adapter,
             repository=self._repo,
         )
-        from calm.public.workflows.campaigns import ProjectCampaignWorkflowService
-
-        self._campaign_workflows = ProjectCampaignWorkflowService(
-            project=self,
-            workspace=adapter,
-            repository=self._repo,
-            search_workflows=self._search_workflows,
-            interface_builds=self._interface_builds,
-            interface_refinements=self._interface_refinements,
-            relaxation_workflows=self._relaxation_workflows,
-            energy_workflows=self._energy_workflows,
-            dataset_workflows=self._dataset_workflows,
-        )
         from calm.public.queries.lineage import ProjectLineageQueryService
         from calm.public.queries.structures import ProjectStructureQueryService
 
@@ -1089,81 +1076,6 @@ class Project:
             direction=direction,
             depth=depth,
             kinds=kinds,
-        )
-
-    def create_campaign(
-        self,
-        *,
-        name: str | None = None,
-        spec: dict | None = None,
-        cases: Any | None = None,
-        settings: Any | None = None,
-    ):
-        """Create or reopen a deterministic authoritative campaign.
-
-        Args:
-            name: Required exact non-empty campaign name.
-            spec: Optional complete persisted campaign specification mapping.
-            cases: Optional sequence of validated ``CampaignCase`` declarations.
-            settings: Optional ``CampaignSettings`` paired with ``cases``.
-
-        Returns:
-            (ProjectCampaign): The project-bound authoritative campaign record.
-
-        Raises:
-            TypeError: If cases, settings, or specification values violate the
-                typed public contract.
-            ValueError: If creation arguments are incomplete or the specification
-                is invalid.
-            CampaignIdentityConflictError: If the campaign name is already bound to
-                a different specification.
-
-        Notes:
-            Supply either ``spec`` or typed ``cases`` plus settings; the two forms
-            are alternative representations of one deterministic specification.
-        """
-        return self._campaign_workflows.create_campaign(
-            name=name,
-            spec=spec,
-            cases=cases,
-            settings=settings,
-        )
-
-    def run_campaign(
-        self,
-        campaign: Any,
-        *,
-        resume: bool = True,
-        export_root: str | Path | None = None,
-        reporter: Any | None = None,
-    ):
-        """Run a first-class campaign synchronously in the current process.
-
-        Args:
-            campaign: Campaign name, short ID, full UID, or project-bound
-                ``ProjectCampaign``.
-            resume: Reuse an identical completed campaign run and completed
-                per-stage work where supported. Default: ``True``.
-            export_root: Optional directory for case dataset exports. This does not
-                participate in scientific campaign identity.
-            reporter: Optional progress reporter.
-
-        Returns:
-            (CampaignWorkflowResult): Authoritative campaign/run records, per-case
-                outcomes, comparison helpers, and reuse status.
-
-        Raises:
-            KeyError: If no campaign matches the selector.
-            ValueError: If the supplied campaign belongs to another project or does
-                not match authoritative specification identity.
-            RuntimeError: If synchronous execution cannot produce or persist an
-                authoritative campaign result.
-        """
-        return self._campaign_workflows.run_campaign(
-            campaign,
-            resume=resume,
-            export_root=export_root,
-            reporter=reporter,
         )
 
     def search_interfaces(

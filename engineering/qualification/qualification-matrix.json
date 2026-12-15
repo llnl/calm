@@ -177,7 +177,7 @@
             "tests/architecture/test_reporting_sidecar_retirement.py",
             "tests/unit/project/test_snapshot_storage_m06a.py",
             "tests/public/test_dataset_model_expansion.py",
-            "tests/unit/public/test_campaign_workflow_service.py",
+            "tests/unit/project/test_campaign_declarations_m07a1.py",
             "tests/integration/project/test_reference_energy_provenance_roundtrip.py",
             "tests/architecture/test_dataset_workflow_ownership.py",
             "tests/unit/public/test_dataset_workflow_service.py",

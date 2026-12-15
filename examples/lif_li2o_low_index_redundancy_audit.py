@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Audit redundancy removal in completed low-index LiF/Li2O searches.
 
-This read-only companion expects the nine named searches produced by the
-low-index LiF/Li2O workflow. It does not rerun matching. New searches must use
+This read-only companion expects nine named low-index LiF/Li2O search
+snapshots. It does not rerun matching. Searches must use
 the v2 enumeration-audit schema, which records the global HNF-pair populations
 and exact coupled-identity quotient introduced for this analysis.
 
@@ -24,7 +24,7 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 
-from calm import open_project
+from calm import InterfaceSearchResult, open_project
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -259,35 +259,33 @@ def collect_search(
 ) -> tuple[dict[str, object], list[dict[str, object]]]:
     """Collect and validate one completed search through CALM's public API."""
 
-    try:
-        search = project.search(search_name)
-    except KeyError as exc:
+    if search_name not in project.names():
         raise RuntimeError(
-            f"Search {search_name!r} is missing. Run the low-index search workflow "
-            "before this read-only audit."
-        ) from exc
+            f"Named search snapshot {search_name!r} is missing. Save a complete "
+            "canonical search under that name before auditing it."
+        )
+    search = project.load(search_name)
 
-    if not search.has_enumeration_audit:
+    if not isinstance(search, InterfaceSearchResult) or not search.complete:
         raise RuntimeError(
-            f"Search {search_name!r} has no enumeration audit. Rerun it with "
-            "resume=False using the current CALM version."
+            f"Snapshot {search_name!r} is not a complete interface search."
         )
 
-    audit = search.enumeration_audit()
-    search_space = audit.search_space
-    identity = audit.identity_reduction
+    audit = search.audit
+    search_space = audit.get("search_space")
+    identity = audit.get("identity_reduction")
     if (
-        audit.schema != REQUIRED_AUDIT_SCHEMA
+        audit.get("schema") != REQUIRED_AUDIT_SCHEMA
         or search_space is None
         or identity is None
     ):
         raise RuntimeError(
-            f"Search {search_name!r} uses {audit.schema!r}; the exact reduction "
-            f"funnel requires {REQUIRED_AUDIT_SCHEMA!r}. Rerun the search with "
-            "resume=False using the current CALM version."
+            f"Search {search_name!r} uses {audit.get('schema')!r}; the exact reduction "
+            f"funnel requires {REQUIRED_AUDIT_SCHEMA!r}. Rerun and save the search "
+            "using the current CALM version."
         )
 
-    totals = audit.totals
+    totals = audit["totals"]
     surface_a_totals = totals["surface_A"]
     surface_b_totals = totals["surface_B"]
     pair_totals = totals["pairs"]
@@ -306,7 +304,14 @@ def collect_search(
             "limit and is not a complete audit."
         )
 
-    candidate_rows = search.candidates().to_rows(view="all")
+    candidate_rows = [
+        {
+            "candidate_id": candidate.scientific_id,
+            "pair_identity": candidate.pair_identity,
+            "source_provenance": candidate.source_provenance,
+        }
+        for candidate in search.candidates
+    ]
     final_count = identity["unique_final_pair_classes"]
     if len(candidate_rows) != final_count:
         raise RuntimeError(
@@ -327,20 +332,18 @@ def collect_search(
             f"audit records {identity['admitted_descriptions']}."
         )
 
-    record = getattr(search, "record", None)
-    settings = dict(getattr(record, "settings", {}) or {})
     row: dict[str, object] = {
         "search_name": search_name,
-        "search_uid": getattr(search, "uid_full", None),
-        "search_identity": getattr(record, "search_identity", None),
+        "search_uid": project.lineage(search_name).root_content_id,
+        "search_identity": search.scientific_id,
         "search_settings": json.dumps(
-            settings,
+            search.settings.to_dict(),
             sort_keys=True,
             separators=(",", ":"),
         ),
-        "audit_schema": audit.schema,
-        "audit_implementation": audit.implementation,
-        "k_max": audit.k_max,
+        "audit_schema": audit["schema"],
+        "audit_implementation": audit["implementation"],
+        "k_max": audit["k_max"],
         "surface_a_hnfs_generated": surface_a_totals["hnf_generated"],
         "surface_b_hnfs_generated": surface_b_totals["hnf_generated"],
         "surface_a_reduction_failed": surface_a_totals["reduction_failed"],
@@ -653,19 +656,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             "Search names must be unique; duplicate searches would be counted twice."
         )
 
-    if not project_dir.is_dir():
+    if not (project_dir / "calm.sqlite").is_file():
         raise FileNotFoundError(
-            f"CALM project not found at {project_dir}. Run the low-index "
-            "LiF/Li2O workflow first or pass --project-dir."
+            f"CALM snapshot database not found at {project_dir}. Pass --project-dir "
+            "with an existing snapshot project containing the named searches."
         )
 
-    project = open_project(project_dir)
     per_search_rows: list[dict[str, object]] = []
     multiplicity_rows: list[dict[str, object]] = []
-    for name in names:
-        row, class_rows = collect_search(project, name)
-        per_search_rows.append(row)
-        multiplicity_rows.extend(class_rows)
+    with open_project(project_dir) as project:
+        for name in names:
+            row, class_rows = collect_search(project, name)
+            per_search_rows.append(row)
+            multiplicity_rows.extend(class_rows)
 
     stage_rows, funnel_rows, summary = build_outputs(
         per_search_rows,

@@ -253,41 +253,14 @@ def _class_id(search_name: str, method_id: str, key: Any) -> str:
     return f"{method_id}:{digest[:20]}"
 
 
-def _search_surface_uid(record: Any, role: str) -> str:
-    spec = dict(getattr(record, "spec", {}) or {})
-    value = spec.get(role)
-    if isinstance(value, Mapping):
-        uid = value.get("uid_full") or value.get("slab_uid_full")
-        if uid:
-            return str(uid)
-    legacy_key = "slab_a_uid_full" if role == "surface_a" else "slab_b_uid_full"
-    uid = spec.get(legacy_key)
-    if uid:
-        return str(uid)
-    raise RuntimeError(f"persisted search spec has no exact {role} UID")
-
-
-def _search_settings(record: Any) -> dict[str, Any]:
-    settings = dict(getattr(record, "settings", {}) or {})
-    if settings:
-        return settings
-    spec = dict(getattr(record, "spec", {}) or {})
-    value = spec.get("settings")
-    if not isinstance(value, Mapping):
-        raise RuntimeError("persisted search spec has no settings mapping")
-    return dict(value)
-
-
 def _audit_counts(
     search: Any,
 ) -> tuple[int | None, dict[str, int] | None]:
-    if not bool(getattr(search, "has_enumeration_audit", False)):
-        return None, None
-    audit = search.enumeration_audit()
-    totals = audit.totals
+    audit = search.audit
+    totals = audit["totals"]
     pairs = totals.get("pairs", {})
     value = pairs.get("candidates_admitted")
-    identity = getattr(audit, "identity_reduction", None)
+    identity = audit.get("identity_reduction")
     normalized_identity = (
         None
         if identity is None
@@ -304,25 +277,26 @@ def _surface_provenance(value: Any) -> dict[str, Any]:
 
 def _persisted_pair_keys(
     search: Any,
+    search_name: str,
     *,
     expected_policy: Mapping[str, Any],
 ) -> tuple[tuple[int, ...], ...]:
-    """Read and validate exact identities through the public project query API."""
+    """Read and validate exact identities through the typed snapshot candidates."""
 
     from calm.interface.model import PairIdentity2D
 
     keys: list[tuple[int, ...]] = []
-    for index, row in enumerate(search.candidates().to_rows(view="all"), start=1):
-        identity = row.get("pair_identity")
+    for index, candidate in enumerate(search.candidates, start=1):
+        identity = candidate.pair_identity
         if not isinstance(identity, Mapping):
             raise RuntimeError(
-                f"{search.name}: persisted candidate {index} has no pair_identity."
+                f"{search_name}: persisted candidate {index} has no pair_identity."
             )
         try:
             typed_identity = PairIdentity2D.from_dict(identity)
         except (TypeError, ValueError) as exc:
             raise RuntimeError(
-                f"{search.name}: persisted candidate {index} has an invalid "
+                f"{search_name}: persisted candidate {index} has an invalid "
                 "exact pair identity."
             ) from exc
         actual_policy = {
@@ -337,12 +311,12 @@ def _persisted_pair_keys(
         }
         if actual_policy != dict(expected_policy):
             raise RuntimeError(
-                f"{search.name}: persisted candidate {index} uses pair-identity "
+                f"{search_name}: persisted candidate {index} uses pair-identity "
                 "policy metadata different from the exact rerun."
             )
         keys.append(tuple(typed_identity.primitive_pair_key))
     if len(keys) != len(set(keys)):
-        raise RuntimeError(f"{search.name}: persisted exact pair keys are not unique.")
+        raise RuntimeError(f"{search_name}: persisted exact pair keys are not unique.")
     return tuple(keys)
 
 
@@ -354,29 +328,25 @@ def capture_search_ledger(project: Any, search_name: str) -> SearchLedger:
         _capture_coupled_match_trace,
     )
     from calm.interface.matching.search import search_primitive_match_classes
-    from calm.public.inputs.settings import SearchSettings
+    from calm import InterfaceSearchResult
+    from calm.interface.search import _matching_slab
 
-    try:
-        search = project.search(search_name)
-    except KeyError as exc:
+    if search_name not in project.names():
         raise RuntimeError(
-            f"Search {search_name!r} is missing. Complete the low-index search "
-            "workflow or pass explicit --search-name values."
-        ) from exc
-    status = str(getattr(search, "run_status", "") or "").lower()
-    if status and status not in {"done", "completed", "succeeded", "success"}:
-        raise RuntimeError(f"Search {search_name!r} is not complete: {status!r}.")
+            f"Named search snapshot {search_name!r} is missing. Save it under that "
+            "name or pass an existing name with --search-name."
+        )
+    search = project.load(search_name)
+    if not isinstance(search, InterfaceSearchResult) or not search.complete:
+        raise RuntimeError(f"Snapshot {search_name!r} is not a complete interface search.")
 
-    record = search.record
-    surface_a_uid = _search_surface_uid(record, "surface_a")
-    surface_b_uid = _search_surface_uid(record, "surface_b")
-    surface_a = project.surface(surface_a_uid).to_surface()
-    surface_b = project.surface(surface_b_uid).to_surface()
-    settings_payload = _search_settings(record)
-    settings = SearchSettings.from_dict(settings_payload)
+    search_uid = project.lineage(search_name).root_content_id
+    surface_a, surface_b = search.surface_a, search.surface_b
+    surface_a_uid, surface_b_uid = surface_a.scientific_id, surface_b.scientific_id
+    settings = search.settings
+    settings_payload = settings.to_dict()
     config = settings.to_internal_config()
-    slab_a = surface_a.to_slab()
-    slab_b = surface_b.to_slab()
+    slab_a, slab_b = _matching_slab(surface_a), _matching_slab(surface_b)
 
     with _capture_coupled_match_trace() as trace:
         result = search_primitive_match_classes(slab_a, slab_b, config)
@@ -397,7 +367,7 @@ def capture_search_ledger(project: Any, search_name: str) -> SearchLedger:
             {
                 "schema": LEDGER_SCHEMA,
                 "search_name": search_name,
-                "search_uid": getattr(search, "uid_full", None),
+                "search_uid": search_uid,
                 "entry_id": f"{search_name}:{audit_index:08d}",
                 "record_id": f"{search_name}:{audit_index:08d}",
                 "surface_a_uid": surface_a_uid,
@@ -445,6 +415,7 @@ def capture_search_ledger(project: Any, search_name: str) -> SearchLedger:
     }
     persisted_keys = _persisted_pair_keys(
         search,
+        search_name,
         expected_policy=expected_policy,
     )
     persisted_count = len(persisted_keys)
@@ -465,7 +436,7 @@ def capture_search_ledger(project: Any, search_name: str) -> SearchLedger:
 
     return SearchLedger(
         name=search_name,
-        search_uid=getattr(search, "uid_full", None),
+        search_uid=search_uid,
         surface_a_uid=surface_a_uid,
         surface_b_uid=surface_b_uid,
         settings=settings_payload,
@@ -1338,10 +1309,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     names = list(args.search_names or default_search_names(args.search_prefix))
     if len(names) != len(set(names)) or any(not str(name).strip() for name in names):
         raise ValueError("search names must be nonempty and unique")
-    if not project_dir.is_dir():
+    if not (project_dir / "calm.sqlite").is_file():
         raise FileNotFoundError(
-            f"CALM project not found at {project_dir}. Complete the low-index "
-            "workflow first or pass --project-dir."
+            f"CALM snapshot database not found at {project_dir}. Pass --project-dir "
+            "with an existing snapshot project containing the named searches."
         )
 
     energies, elastic_energy_provenance = _load_elastic_energy_input(
@@ -1351,37 +1322,37 @@ def main(argv: Sequence[str] | None = None) -> int:
         strained_side=args.intermatch_strained_side,
         thickness_convention=args.intermatch_thickness_convention,
     )
-    project = open_project(project_dir, summarize=False)
     ledgers: list[SearchLedger] = []
     assignments: list[dict[str, Any]] = []
     filters: list[dict[str, Any]] = []
     selectors: list[dict[str, Any]] = []
     per_search_summaries: list[dict[str, Any]] = []
     method_runs: list[dict[str, Any]] = []
-    for name in names:
-        print(f"Capturing admitted descriptions: {name}")
-        ledger = capture_search_ledger(project, name)
-        ledgers.append(ledger)
-        local_energies = None
-        if energies is not None:
-            local_ids = {str(row["entry_id"]) for row in ledger.records}
-            missing = sorted(local_ids - energies.keys())
-            if missing:
-                raise RuntimeError(
-                    f"elastic-energy input is missing {len(missing)} entries for "
-                    f"{name}; first missing ID: {missing[0]}"
-                )
-            local_energies = {entry_id: energies[entry_id] for entry_id in local_ids}
-        local = classify_ledger(
-            ledger,
-            elastic_energy_by_id=local_energies,
-            elastic_energy_provenance=elastic_energy_provenance,
-        )
-        assignments.extend(local[0])
-        filters.extend(local[1])
-        selectors.extend(local[2])
-        per_search_summaries.extend(local[3])
-        method_runs.extend(local[4])
+    with open_project(project_dir) as project:
+        for name in names:
+            print(f"Capturing admitted descriptions: {name}")
+            ledger = capture_search_ledger(project, name)
+            ledgers.append(ledger)
+            local_energies = None
+            if energies is not None:
+                local_ids = {str(row["entry_id"]) for row in ledger.records}
+                missing = sorted(local_ids - energies.keys())
+                if missing:
+                    raise RuntimeError(
+                        f"elastic-energy input is missing {len(missing)} entries for "
+                        f"{name}; first missing ID: {missing[0]}"
+                    )
+                local_energies = {entry_id: energies[entry_id] for entry_id in local_ids}
+            local = classify_ledger(
+                ledger,
+                elastic_energy_by_id=local_energies,
+                elastic_energy_provenance=elastic_energy_provenance,
+            )
+            assignments.extend(local[0])
+            filters.extend(local[1])
+            selectors.extend(local[2])
+            per_search_summaries.extend(local[3])
+            method_runs.extend(local[4])
 
     if energies is not None:
         ledger_ids = {

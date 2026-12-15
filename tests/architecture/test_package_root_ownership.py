@@ -42,7 +42,6 @@ def test_relocated_contracts_have_explicit_domain_owners_and_consumers() -> None
         ),
         "calm.project.domain.contracts.campaign": (
             "calm/project/application/campaigns.py",
-            "calm/public/workflows/campaigns.py",
         ),
         "calm.interface.matching.conditioning": (
             "calm/interface/config.py",
@@ -146,11 +145,9 @@ def test_current_json_contract_is_the_shared_strict_serializer() -> None:
     assert "def canonical_json(" not in dataset
 
 
-def test_campaign_typed_spec_validation_is_reachable_from_public_writer() -> None:
-    workflows = _source("calm/public/workflows/campaigns.py")
+def test_retained_legacy_campaign_validator_uses_strict_json() -> None:
     campaign = _source("calm/project/domain/contracts/campaign.py")
 
-    assert "validate_typed_campaign_spec(resolved_spec)" in workflows
     assert "json_native(spec)" in campaign
     assert "CAMPAIGN_SPEC_VERSION = 3" in campaign
 
