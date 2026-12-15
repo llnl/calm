@@ -54,7 +54,10 @@ def test_generated_pages_are_deterministic_and_cover_the_public_contract() -> No
     pages = manifest.rendered_pages()
     assert pages == manifest.rendered_pages()
     assert set(pages) == EXPECTED_PAGES
-    assert all(not (DOCS / relative).exists() for relative in pages)
+    for relative, text in pages.items():
+        assert (DOCS / relative).read_text(encoding="utf-8") == text
+        anchors = re.findall(r"\{ #([\w-]+) \}", text) + re.findall(r'<a id="([\w-]+)">', text)
+        assert len(anchors) == len(set(anchors)), relative
 
     project = pages[Path("reference/api/project.md")]
     inputs = pages[Path("reference/api/inputs-settings.md")]
@@ -65,13 +68,13 @@ def test_generated_pages_are_deterministic_and_cover_the_public_contract() -> No
     assert "Do not construct `calm.Project` directly" in project
     for row in payload["project_methods"]:
         assert f"Project.{row['name']}()" in project
-        method = getattr(manifest._load_symbol("calm.public.project.Project"), row["name"])
+        method = getattr(manifest._load_symbol("calm.Project"), row["name"])
         assert manifest._signature_text(
             f"project.{row['name']}", method, drop_first=True
         ) in project
 
     for row in payload["exports"]:
-        if row["group"] in {"inputs", "settings"}:
+        if row["group"] in {"inputs", "settings", "science"}:
             assert f"calm.{row['name']}" in inputs
         elif row["group"] in {"metadata", "errors", "utilities"}:
             assert f"calm.{row['name']}" in utilities
@@ -80,6 +83,8 @@ def test_generated_pages_are_deterministic_and_cover_the_public_contract() -> No
 
     for row in payload["workflow_objects"]:
         assert f"`{row['name']}`" in returned
+    for row in payload["supporting_types"]:
+        assert f"`{row['import_path']}`" in returned
 
     combined = "\n".join(pages.values())
     assert "::: " not in combined
@@ -126,8 +131,8 @@ def test_curated_members_exist_and_hide_low_level_record_fields() -> None:
     rows = {row["name"]: row for row in payload["workflow_objects"]}
     returned = manifest.rendered_pages()[Path("reference/api/returned-objects.md")]
 
-    for name, members in manifest.WORKFLOW_OBJECT_MEMBERS.items():
-        row = rows[name]
+    for name, row in rows.items():
+        members = row["members"]
         available = _documentable_members(row["implementation"])
         missing = sorted(set(members) - available)
         assert missing == [], f"{name} has unknown curated members: {missing}"
@@ -184,10 +189,10 @@ def test_settings_reference_uses_live_constructor_signatures() -> None:
     material = next(row for row in payload["exports"] if row["name"] == "Material")
     potential = next(row for row in payload["exports"] if row["name"] == "Potential")
     assert "calm.Material(" not in page
-    assert "calm.Potential(" not in page
+    assert manifest._signature_text("calm.Potential", manifest._load_symbol("calm.Potential")) in page
     for row in (material, potential):
-        for member in manifest._documented_members(row):
-            assert f"{member}(" in page
+        for member in row["members"]:
+            assert re.search(rf"`{re.escape(member)}(?:`|\()", page), member
     assert "_calculator" not in page
     assert "_external_calculator" not in page
     assert "authority:" not in page
@@ -228,20 +233,9 @@ def test_mkdocs_emits_every_virtual_page_without_mkdocstrings(monkeypatch) -> No
 
 
 def test_documented_project_operations_have_docstrings() -> None:
-    project_source = ROOT / "calm" / "public" / "project.py"
-    tree = ast.parse(project_source.read_text(encoding="utf-8"))
-    project = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "Project"
-    )
-    docstrings = {
-        node.name: ast.get_docstring(node)
-        for node in project.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
+    project = manifest._load_symbol("calm.Project")
     missing = [
-        row["name"] for row in _payload()["project_methods"] if not docstrings.get(row["name"])
+        row["name"] for row in _payload()["project_methods"] if not inspect.getdoc(getattr(project, row["name"]))
     ]
     assert missing == []
 
@@ -249,13 +243,7 @@ def test_documented_project_operations_have_docstrings() -> None:
 def test_unannotated_project_returns_have_typed_docstring_entries() -> None:
     """Keep return information available to the compact signature generator."""
 
-    project_source = ROOT / "calm" / "public" / "project.py"
-    tree = ast.parse(project_source.read_text(encoding="utf-8"))
-    project = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "Project"
-    )
+    project = ast.parse(inspect.getsource(manifest._load_symbol("calm.Project"))).body[0]
     public_operations = {row["name"] for row in _payload()["project_methods"]}
 
     malformed: list[str] = []

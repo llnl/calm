@@ -344,8 +344,11 @@ def test_derived_excess_rejects_incompatible_exact_target_and_convention(interfa
         )
     )
     changed_raw = evaluate_energy(changed_geometry, calculator=EMT())
-    with pytest.raises(ValueError, match="different exact interface"):
+    from calm import IncompatibleReferenceError
+
+    with pytest.raises(IncompatibleReferenceError, match="different exact interface") as error:
         derive_interfacial_energy(changed_raw, references, convention=convention)
+    assert isinstance(error.value, ValueError)
     with pytest.raises(ValueError, match="does not match"):
         derive_interfacial_energy(
             raw,

@@ -29,8 +29,8 @@ def test_checked_in_public_api_projection_is_consistent() -> None:
     assert contract["schema_version"] == "calm.public_api_contract.v4"
     assert contract["release_stage"] == "stable"
     assert contract["persistence"] == {
-        "database_schema_version": "v2.0.0",
-        "compatibility_policy": "exact_current_regeneration_only",
+        "database_schema_version": "calm.snapshot_project.v1",
+        "compatibility_policy": "exact_snapshot_only",
         "automatic_migration": False,
         "in_place_repair": False,
     }
@@ -50,10 +50,10 @@ def test_checked_in_public_api_projection_is_consistent() -> None:
     )
     assert projection["contract_project_methods"] == projection["runtime_project_methods"]
     assert projection["release_stage"] == "stable"
-    assert projection["database_schema_version"] == "v2.0.0"
+    assert projection["database_schema_version"] == "calm.snapshot_project.v1"
     assert (
         projection["project_compatibility_policy"]
-        == "exact_current_regeneration_only"
+        == "exact_snapshot_only"
     )
     assert projection["automatic_project_migration_supported"] is False
     assert projection["in_place_project_repair_supported"] is False

@@ -675,10 +675,11 @@
     "signature_source": "runtime introspection of the live public API",
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
-      "top_level_exports": 34,
-      "project_operations": 68,
-      "returned_object_types": 25,
-      "table_view_owners": 25
+      "top_level_exports": 60,
+      "project_operations": 7,
+      "returned_object_types": 20,
+      "supporting_types": 23,
+      "table_view_owners": 0
     },
     "presentation_rules": [
       "Use only canonical calm imports.",

@@ -20,7 +20,7 @@ from calm.public.inputs.settings import EnergyConvention
 
 
 def test_public_project_api_is_distinct_from_legacy_class():
-    assert calm.Project.__module__ == "calm.public.project"
+    assert calm.Project is SnapshotProject
     project = calm.open_project
     assert project.__module__ == "calm.project.snapshot_project"
     assert SnapshotProject.__name__ == "SnapshotProject"

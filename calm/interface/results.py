@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any, overload
 
 import numpy as np
 
+from calm.types import SearchAudit
+
 from calm.symmetry.surface_group import SurfaceSymmetryProvenance
 from calm.analysis.pareto import (
     STRAIN_SIZE_PARETO_POLICY,
@@ -786,7 +788,7 @@ class InterfaceSearchResult:
     @property
     def requested_settings(self): return SearchSettings.from_dict(self._requested_settings.to_dict())
     @property
-    def audit(self) -> dict[str, Any]: return deepcopy(self._audit_payload)
+    def audit(self) -> SearchAudit: return deepcopy(self._audit_payload)
 
     def verify_identity(self) -> bool:
         audit_digest = canonical_identity_digest_v2(

@@ -11,7 +11,7 @@ pytest.importorskip("sqlalchemy")
 
 import calm
 from calm.project.campaign_declarations import Campaign
-from calm import CampaignBuildSelection, CampaignDeclarationCase as CampaignCase, CampaignDeclarationSettings as CampaignSettings
+from calm import CampaignBuildSelection, CampaignCase, CampaignSettings
 from calm.public.inputs.potentials import Potential
 from calm.public.inputs.settings import BuildSettings, SearchSettings
 from calm.public.errors import ProjectPersistenceError

@@ -10,6 +10,8 @@ from typing import Any, Mapping
 
 import numpy as np
 
+from calm.exceptions import IncompatibleReferenceError, UnsupportedOperationError
+
 from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
@@ -557,22 +559,22 @@ def _evaluate_surface_references(
             or target.status != "completed"
             or target.settings.relax_cell
         ):
-            raise ValueError("Surface references require a converged fixed-cell interface relaxation.")
+            raise UnsupportedOperationError("Surface references require a converged fixed-cell interface relaxation.")
         target_info = validate_interface_deformation_provenance(
             interface.to_ase(), require_source=True
         )
         relaxation = target_info.get("calm:interface_relaxation_deformation")
         if relaxation is not None and relaxation["cell_mode"] != "fixed":
-            raise ValueError("Variable-cell relaxed interface references are unsupported.")
+            raise UnsupportedOperationError("Variable-cell relaxed interface references are unsupported.")
         if relaxation is not None and not np.allclose(
             np.asarray(relaxation["F_relaxation_interface"], dtype=float),
             np.eye(3),
             atol=1e-12,
             rtol=0.0,
         ):
-            raise ValueError("Surface-reference workflows do not support changed interface cells.")
+            raise UnsupportedOperationError("Surface-reference workflows do not support changed interface cells.")
     elif convention.formula == "work_of_adhesion_relaxed_surfaces":
-        raise ValueError("Work of adhesion requires a converged fixed-cell relaxation result.")
+        raise UnsupportedOperationError("Work of adhesion requires a converged fixed-cell relaxation result.")
     if (calculator is None) == (potential is None):
         raise ValueError("Provide exactly one of calculator= or potential=.")
 
@@ -697,16 +699,16 @@ def _derive_surface_energy(
     if not isinstance(energy, EnergyResult):
         raise TypeError("energy must be an EnergyResult.")
     if references.origin not in {"calculated_isolated_surfaces", "manual_reference_settings"}:
-        raise ValueError("Surface work requires compatible isolated-surface reference evidence.")
+        raise IncompatibleReferenceError("Surface work requires compatible isolated-surface reference evidence.")
     if energy.interface.scientific_id != references.target_interface_id:
-        raise ValueError("Raw energy and references target different exact interface states.")
+        raise IncompatibleReferenceError("Raw energy and references target different exact interface states.")
     target_interface = references.interface
     if not isinstance(target_interface, Interface):
         raise ValueError("Surface reference set is not bound to a standalone Interface.")
     if convention.formula == "work_of_adhesion_relaxed_surfaces":
         energy_target_uid = energy.calculator_evidence.get("calculator_uid")
         if energy_target_uid != references.calculator_evidence.get("calculator_uid"):
-            raise ValueError("Interface energy calculator is incompatible with adhesion references.")
+            raise IncompatibleReferenceError("Interface energy calculator is incompatible with adhesion references.")
         target_relaxation_evidence = (
             references.compatibility.get("manual_reference_evidence", {}).get("interface_relaxation")
             if references.origin == "manual_reference_settings"
@@ -721,7 +723,7 @@ def _derive_surface_energy(
             or target_relaxation_evidence.get("calculator_uid")
             != references.calculator_evidence.get("calculator_uid")
         ):
-            raise ValueError("Work of adhesion target relaxation evidence is incompatible.")
+            raise IncompatibleReferenceError("Work of adhesion target relaxation evidence is incompatible.")
         target_atoms = references.interface.to_ase()
         from calm.slab.oriented.cell_contract import validate_interface_deformation_provenance
 
@@ -737,7 +739,7 @@ def _derive_surface_energy(
         ):
             raise ValueError("Work of adhesion requires a fixed-cell interface relaxation.")
     if references.convention.to_dict() != convention.to_dict():
-        raise ValueError("Reference set convention does not match requested convention.")
+        raise IncompatibleReferenceError("Reference set convention does not match requested convention.")
     if not isfinite(float(energy.total_energy_eV)) or energy.status != "completed":
         raise ValueError("Raw target energy result is incomplete or non-finite.")
     if energy.calculator_evidence.get("status") != "identified" or not energy.calculator_evidence.get("calculator_uid"):
@@ -750,7 +752,7 @@ def _derive_surface_energy(
         or not target_uid
         or target_uid != reference_uid
     ):
-        raise ValueError("Raw target energy and surface references require the same identified calculator.")
+        raise IncompatibleReferenceError("Raw target energy and surface references require the same identified calculator.")
     if convention.formula == "work_of_adhesion_relaxed_surfaces":
         target_relaxation = (
             references.compatibility.get("manual_reference_evidence", {}).get("interface_relaxation")
@@ -761,7 +763,7 @@ def _derive_surface_energy(
             raise ValueError("Raw target energy calculator does not match interface relaxation calculator.")
     target_atoms = energy.interface.to_ase()
     if _structure_fingerprint(target_atoms) != references.compatibility["target_structure_fingerprint"]:
-        raise ValueError("Surface references were constructed for a different target geometry.")
+        raise IncompatibleReferenceError("Surface references were constructed for a different target geometry.")
     if convention.n_interfaces != 2 or references.compatibility.get("n_interfaces") != 2:
         raise ValueError("Two-contact surface work requires n_interfaces=2.")
     if convention.area_source != "authoritative_interface_area":
@@ -832,7 +834,7 @@ def _derive_surface_energy(
         ):
             raise ValueError("Work of adhesion requires converged fixed-cell relaxation evidence for both surfaces.")
     elif any(reference.relaxation_settings is not None for reference in references.references):
-        raise ValueError("Unrelaxed work of separation cannot use relaxed surface references.")
+        raise IncompatibleReferenceError("Unrelaxed work of separation cannot use relaxed surface references.")
 
     quantity, value, components = derive_thermodynamic_quantity(
         interface_total_energy_eV=energy.total_energy_eV,
@@ -901,9 +903,9 @@ def manual_reference_energies(
     if not isinstance(evidence, ManualReferenceEvidence):
         raise ValueError("reference_evidence must be ManualReferenceEvidence.")
     if evidence.target_interface_id != target.scientific_id:
-        raise ValueError("Manual reference evidence belongs to a different exact target state.")
+        raise IncompatibleReferenceError("Manual reference evidence belongs to a different exact target state.")
     if _structure_fingerprint(target_atoms) != evidence.target_structure_fingerprint:
-        raise ValueError("Manual reference evidence target geometry is incompatible.")
+        raise IncompatibleReferenceError("Manual reference evidence target geometry is incompatible.")
     uid = evidence.calculator_uid
     if (
         evidence.calculator_status != "identified"
@@ -911,12 +913,12 @@ def manual_reference_energies(
         or energy.calculator_evidence.get("status") != "identified"
         or energy.calculator_evidence.get("calculator_uid") != uid
     ):
-        raise ValueError("Manual reference evidence and target energy require one identified calculator.")
+        raise IncompatibleReferenceError("Manual reference evidence and target energy require one identified calculator.")
     if evidence.normal_contact_convention != "periodic_bicrystal_two_contacts":
         raise ValueError("Manual evidence does not identify the supported periodic bicrystal.")
     area = _finite_positive_area(target, convention)
     if evidence.area_A2 != area:
-        raise ValueError("Manual reference evidence area is incompatible with target.")
+        raise IncompatibleReferenceError("Manual reference evidence area is incompatible with target.")
 
     target_sides = (target_atoms[target.side_a_indices], target_atoms[target.side_b_indices])
     interface_relaxation = None
@@ -952,9 +954,9 @@ def manual_reference_energies(
             if not np.array_equal(reference_atoms.pbc, [True, True, True]):
                 raise ValueError("Strained-bulk manual reference cells must be fully periodic.")
             if not np.allclose(reference_atoms.cell.array, expected_atoms.cell.array, atol=1e-10, rtol=1e-12):
-                raise ValueError(f"Manual strained-bulk cell for side {side.upper()} is incompatible with target deformation.")
+                raise IncompatibleReferenceError(f"Manual strained-bulk cell for side {side.upper()} is incompatible with target deformation.")
             if not _periodic_positions_match(reference_atoms, expected_atoms):
-                raise ValueError(f"Manual strained-bulk positions for side {side.upper()} are incompatible with scaled-position geometry.")
+                raise IncompatibleReferenceError(f"Manual strained-bulk positions for side {side.upper()} are incompatible with scaled-position geometry.")
             if _formula_units(reference_atoms.numbers, formula, name=f"Reference side {side.upper()}") != evidence.reference_formula_units[i]:
                 raise ValueError(f"Manual reference formula-unit evidence for side {side.upper()} is inconsistent.")
             refs.append(StrainedBulkReference(
@@ -974,20 +976,20 @@ def manual_reference_energies(
     else:
         kind = "unrelaxed_isolated_surfaces" if convention.formula == "work_of_separation_unrelaxed_surfaces" else "relaxed_isolated_surfaces"
         if evidence.reference_kind != kind:
-            raise ValueError("Manual surface convention requires matching isolated-surface geometry evidence.")
+            raise IncompatibleReferenceError("Manual surface convention requires matching isolated-surface geometry evidence.")
         refs = []
         initial_surface_atoms = tuple(_isolated_surface_atoms(target, side)[0] for side in ("a", "b"))
         for i, side in enumerate(("a", "b")):
             observed = evidence.reference_atoms[i]
             initial = initial_surface_atoms[i]
             if not np.array_equal(observed.numbers, target_sides[i].numbers):
-                raise ValueError(f"Manual surface side {side.upper()} membership differs from target.")
+                raise IncompatibleReferenceError(f"Manual surface side {side.upper()} membership differs from target.")
             if not np.array_equal(observed.pbc, [True, True, True]):
                 raise ValueError("Manual isolated-surface references must be periodic.")
             if not np.allclose(observed.cell.array[:2], initial.cell.array[:2], atol=1e-10, rtol=1e-12):
-                raise ValueError(f"Manual surface side {side.upper()} in-plane cell differs from target cleavage.")
+                raise IncompatibleReferenceError(f"Manual surface side {side.upper()} in-plane cell differs from target cleavage.")
             if kind == "unrelaxed_isolated_surfaces" and not _periodic_positions_match(observed, initial):
-                raise ValueError(f"Manual surface side {side.upper()} intrablock geometry differs from target cleavage.")
+                raise IncompatibleReferenceError(f"Manual surface side {side.upper()} intrablock geometry differs from target cleavage.")
             if evidence.vacuum_padding_A is None or not isfinite(float(evidence.vacuum_padding_A[i])) or evidence.vacuum_padding_A[i] <= 0:
                 raise ValueError("Manual surface evidence requires positive per-side vacuum padding.")
             normal = np.cross(observed.cell.array[0], observed.cell.array[1])
@@ -1138,7 +1140,7 @@ def evaluate_reference_energies(
             raise ValueError("Strained-bulk references require a converged terminal interface.")
         interface = target.interface
         if convention.formula in surface_formulas and target.settings.relax_cell:
-            raise ValueError("Surface references require a fixed-cell relaxed interface.")
+            raise UnsupportedOperationError("Surface references require a fixed-cell relaxed interface.")
         if convention.formula in surface_formulas and (
             target.status != "completed" or not target.converged
         ):
@@ -1155,14 +1157,14 @@ def evaluate_reference_energies(
             raise ValueError("Strained-bulk excess requires interface convergence at its effective force tolerance.")
     elif isinstance(target, Interface):
         if convention.formula == "work_of_adhesion_relaxed_surfaces":
-            raise ValueError("Work of adhesion requires a converged fixed-cell relaxation result.")
+            raise UnsupportedOperationError("Work of adhesion requires a converged fixed-cell relaxation result.")
         interface = target
     else:
         raise TypeError("target must be Interface or RelaxationResult.")
     if interface.candidate is None:
         raise TypeError("Target interface must be a standalone candidate-built snapshot.")
     if interface.stage != "built" and not isinstance(target, RelaxationResult):
-        raise ValueError("A non-built interface requires its converged RelaxationResult evidence.")
+        raise UnsupportedOperationError("A non-built interface requires its converged RelaxationResult evidence.")
     construction = interface.to_ase().info.get("calm:interface_construction", {})
     if (
         construction.get("schema") != "calm.interface_construction.v2"
@@ -1378,16 +1380,16 @@ def derive_interfacial_energy(
             "work_of_separation_unrelaxed_surfaces",
             "work_of_adhesion_relaxed_surfaces",
         }:
-            raise ValueError("Unsupported standalone interfacial energy formula.")
+            raise UnsupportedOperationError("Unsupported standalone interfacial energy formula.")
         return _derive_surface_energy(energy, references, convention)
     if references.origin == "manual_reference_settings":
         return _derive_manual_strained_bulk(energy, references, convention)
     if references.origin not in {"calculated_strained_bulk", "manual_reference_settings"}:
-        raise ValueError("Strained-bulk excess requires strained-bulk references.")
+        raise IncompatibleReferenceError("Strained-bulk excess requires strained-bulk references.")
     if energy.interface.scientific_id != references.target_interface_id:
-        raise ValueError("Raw energy and reference set target different exact interface states.")
+        raise IncompatibleReferenceError("Raw energy and reference set target different exact interface states.")
     if references.convention.to_dict() != convention.to_dict():
-        raise ValueError("Reference set convention does not match requested convention.")
+        raise IncompatibleReferenceError("Reference set convention does not match requested convention.")
     if references.interface.scientific_id != references.target_interface_id:
         raise ValueError("Reference set exact-target binding is inconsistent.")
     energy_uid = energy.calculator_evidence.get("calculator_uid")
@@ -1398,7 +1400,7 @@ def derive_interfacial_energy(
         or not energy_uid
         or energy_uid != reference_uid
     ):
-        raise ValueError("Raw target energy and references require the same identified calculator.")
+        raise IncompatibleReferenceError("Raw target energy and references require the same identified calculator.")
     if not isfinite(float(energy.total_energy_eV)) or energy.status != "completed":
         raise ValueError("Raw target energy result is incomplete or non-finite.")
     if references.status != "completed" or references.origin not in {
@@ -1434,13 +1436,13 @@ def derive_interfacial_energy(
         (energy.interface.side_a_indices, energy.interface.side_b_indices), strict=True
     ):
         if dict(reference.reduced_composition) != formula:
-            raise ValueError(f"Reference side {reference.side.upper()} composition is incompatible with target.")
+            raise IncompatibleReferenceError(f"Reference side {reference.side.upper()} composition is incompatible with target.")
         expected_count = _formula_units(
             energy.interface.to_ase().numbers[side_indices], formula,
             name=f"Target interface side {reference.side.upper()}"
         )
         if reference.n_formula_units != expected_count:
-            raise ValueError(f"Reference side {reference.side.upper()} formula-unit count is incompatible with target.")
+            raise IncompatibleReferenceError(f"Reference side {reference.side.upper()} formula-unit count is incompatible with target.")
         if reference.reference_formula_units < 1:
             raise ValueError(f"Reference side {reference.side.upper()} has invalid reference-cell formula-unit count.")
         deformation_record = references.compatibility["deformation"][reference.side]
@@ -1509,15 +1511,15 @@ def _derive_manual_strained_bulk(
     if not isinstance(energy, EnergyResult) or energy.status != "completed":
         raise ValueError("Manual strained-bulk references require a completed target energy.")
     if energy.interface.scientific_id != references.target_interface_id:
-        raise ValueError("Manual references target a different exact interface state.")
+        raise IncompatibleReferenceError("Manual references target a different exact interface state.")
     if references.convention.to_dict() != convention.to_dict():
-        raise ValueError("Manual reference convention is incompatible with target energy.")
+        raise IncompatibleReferenceError("Manual reference convention is incompatible with target energy.")
     uid = energy.calculator_evidence.get("calculator_uid")
     if (
         energy.calculator_evidence.get("status") != "identified"
         or uid != references.calculator_evidence.get("calculator_uid")
     ):
-        raise ValueError("Manual reference evidence calculator is incompatible with target energy.")
+        raise IncompatibleReferenceError("Manual reference evidence calculator is incompatible with target energy.")
     if convention.n_interfaces != 2 or convention.area_source != "authoritative_interface_area":
         raise ValueError("Manual references require authoritative area and two-contact normalization.")
     area = _finite_positive_area(energy.interface, convention)

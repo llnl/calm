@@ -327,6 +327,9 @@ def test_standalone_relaxation_and_energy_have_no_project_dependency(candidate):
 
 
 def test_relaxed_interface_cannot_be_reconstructed_by_refinement(candidate):
+    from unittest.mock import PropertyMock, patch
+
+    from calm import UnsupportedOperationError
     from calm.interface.refinement.relaxation import relax_interface
     from calm.interface.refinement.scan import scan_strain_partition
     from calm.interface.refinement.registry_search import search_registry
@@ -338,15 +341,19 @@ def test_relaxed_interface_cannot_be_reconstructed_by_refinement(candidate):
         steps=2,
     ).terminal_interface
     assert relaxed.stage == "relaxed"
-    with pytest.raises(ValueError, match="do not accept relaxed"):
+    with pytest.raises(UnsupportedOperationError, match="do not accept relaxed") as error:
         scan_strain_partition(
             relaxed,
             calculator=_EmtEvidence(),
             target_metric="potential_energy_density_eV_per_A2",
             alphas=(0.5,),
         )
-    with pytest.raises(ValueError, match="does not accept relaxed"):
+    assert isinstance(error.value, ValueError)
+    with pytest.raises(UnsupportedOperationError, match="does not accept relaxed"):
         search_registry(relaxed, calculator=_EmtEvidence(), steps=1, seed=1)
+    with patch.object(type(relaxed), "candidate", new_callable=PropertyMock, return_value=None):
+        with pytest.raises(UnsupportedOperationError, match="require a candidate-built Interface"):
+            scan_strain_partition(relaxed, calculator=_EmtEvidence())
 
 
 def test_second_relaxation_composes_cell_deformation_and_protects_history(candidate):

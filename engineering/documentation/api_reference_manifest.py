@@ -186,6 +186,11 @@ RETURNED_OBJECT_GROUP_GUIDES = {
 }
 
 EXCEPTION_GUIDES = {
+    "IncompatibleReferenceError": (("Energy and reference conventions", "../../understand/energetics.md"),),
+    "UnsupportedOperationError": (("Build and refine interfaces", "../../use/build-refine.md"),),
+    "AmbiguousSelectionError": (("Geometry troubleshooting", "../troubleshooting-geometry.md"),),
+    "IncompleteSearchError": (("Geometry troubleshooting", "../troubleshooting-geometry.md"),),
+    "CalculationError": (("Calculation troubleshooting", "../troubleshooting-calculations.md"),),
     "CalmPublicAPIError": (("Public API overview", "../public-api.md"),),
     "CalmDependencyError": (
         ("Calculator support", "../calculator-support.md"),
@@ -952,8 +957,8 @@ def render_project(payload: dict[str, Any]) -> str:
         "# Project operations",
         "",
         "Open or create a project with `calm.open_project(...)`. The returned",
-        "`calm.Project` object is the entry point for saved workflows, queries,",
-        "exports, and provenance inspection.",
+        "`calm.Project` object saves and loads exact scientific snapshots, inspects",
+        "their lineage, and manages explicit campaigns and datasets.",
         "{: .calm-lede }",
         "",
         "```python",
@@ -966,6 +971,8 @@ def render_project(payload: dict[str, Any]) -> str:
         "can initialize and validate the saved project correctly.",
         "",
         "Use the [workflow manual](../../use/projects.md) to learn normal sequencing.",
+        "For standalone workflows see [materials](../../use/materials.md),",
+        "[searches](../../use/searches.md), and [relaxation and energy](../../use/relax-evaluate.md).",
         "Use this page when you already know which operation you need and want its",
         "exact signature, return type, or public exception boundary.",
         "",
@@ -1468,12 +1475,59 @@ def render_exceptions_utilities(payload: dict[str, Any]) -> str:
 
 def rendered_pages() -> dict[Path, str]:
     payload = _contract()
-    table_owners = table_view_inventory()
+    exports = payload["exports"]
+
+    def inventory(title, rows, intro=()):
+        lines = [f"# {title}", ""]
+        lines.extend(intro)
+        for row in rows:
+            path = row["import_path"]
+            anchor = path.removeprefix("calm.").lower().replace(".", "-").replace("_", "-")
+            lines.extend((f"## `{row['name']}` {{ #{anchor} }}", "",
+                          f"Import: `{path}`. {_clean_public_text(row['purpose'])}", ""))
+            if row["kind"] in {"function", "class"}:
+                obj = _load_symbol(path)
+                if row["kind"] == "function" or (row["group"] == "inputs" and row["name"] != "Material"):
+                    lines.extend((_signature_block(path, obj), ""))
+                if row["kind"] == "class" and row["group"] == "inputs" and _attribute_descriptions(obj):
+                    lines.extend(_render_setting_fields(obj))
+                if row["kind"] == "function":
+                    lines.extend(_render_operation_details(obj))
+                guides = UTILITY_GUIDES.get(row["name"])
+                if guides:
+                    lines.extend(_render_related_guides(guides))
+                lines.extend(_render_member_list(obj, tuple(row.get("members", ()))))
+            if row.get("field_contract"):
+                lines.extend(("| Fields or access paths | Meaning and availability |", "| --- | --- |"))
+                for fields, meaning in row["field_contract"].items():
+                    lines.append(f"| `{fields}` | {_escape_markdown_cell(meaning)} |")
+                lines.append("")
+            if row.get("limitations"):
+                lines.extend((row["limitations"], ""))
+        return "\n".join(lines).rstrip() + "\n"
+
+    recovery = ["| Exception | Meaning | Recovery guidance | Direct bases |", "| --- | --- | --- | --- |"]
+    for row in exports:
+        if row["group"] == "errors":
+            cls = _load_symbol(row["import_path"])
+            guides = _guide_links(EXCEPTION_GUIDES[row["name"]])
+            bases = ", ".join(f"`{base.__name__}`" for base in cls.__bases__)
+            recovery.append(f"| `{row['import_path']}` | {_escape_markdown_cell(row['purpose'])} | {guides} | {bases} |")
+    recovery.append("")
     pages = {
         OUTPUT_ROOT / "project.md": render_project(payload),
-        OUTPUT_ROOT / "inputs-settings.md": render_inputs_settings(payload),
-        OUTPUT_ROOT / "returned-objects.md": render_returned_objects(payload, table_owners),
-        OUTPUT_ROOT / "exceptions-utilities.md": render_exceptions_utilities(payload),
+        OUTPUT_ROOT / "inputs-settings.md": inventory("Inputs, settings, and scientific operations", (
+            row for row in exports if row["group"] in {"inputs", "science"}), (
+                "See [surface generation](../../use/surfaces.md) and [construction and refinement](../../use/build-refine.md).",
+                "For reference settings and units see [energy conventions](../../understand/energetics.md).", "")),
+        OUTPUT_ROOT / "returned-objects.md": inventory("Returned objects and supporting types", (
+            *[row for row in exports if row["group"] == "results"], *payload["supporting_types"]), (
+                "Scientific results come from their owning operations; their constructors are not part of the normal workflow.",
+                "Use `to_rows()` where available for detached values. Campaign reports and comparisons also provide",
+                "`to_dataframe()` with pandas installed and `write_table()` for CSV. Use `Dataset.export()` for",
+                "validated dataset bundles. See [datasets and campaigns](../../use/datasets-campaigns.md).", "")),
+        OUTPUT_ROOT / "exceptions-utilities.md": inventory("Exceptions and utilities", (
+            row for row in exports if row["group"] in {"errors", "utilities", "metadata"}), recovery),
     }
     combined = "\n".join(pages.values())
     leaks = [term for term in _FORBIDDEN_VISIBLE_TERMS if term.lower() in combined.lower()]

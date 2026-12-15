@@ -23,14 +23,16 @@ DOCUMENTATION_CONTRACT = ROOT / "engineering" / "architecture" / "current-docume
 
 
 def test_reviewed_contract_publishes_one_stable_surface() -> None:
+    from calm.api import PUBLIC_EXPORTS
+    from calm.project.storage.store import SCHEMA_ID
+
     contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
 
     assert contract["release_stage"] == PROJECT_RELEASE_STAGE == "stable"
-    assert len(contract["exports"]) == 34
-    assert len(contract["project_methods"]) == 68
+    assert [row["name"] for row in contract["exports"]] == list(PUBLIC_EXPORTS)
     assert contract["persistence"] == {
-        "database_schema_version": CURRENT_SCHEMA_VERSION,
-        "compatibility_policy": PROJECT_COMPATIBILITY_POLICY,
+        "database_schema_version": SCHEMA_ID,
+        "compatibility_policy": "exact_snapshot_only",
         "automatic_migration": AUTOMATIC_PROJECT_MIGRATION_SUPPORTED,
         "in_place_repair": IN_PLACE_PROJECT_REPAIR_SUPPORTED,
     }

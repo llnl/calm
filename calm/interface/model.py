@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from numbers import Integral, Real
 from typing import TYPE_CHECKING, Any, Literal, Mapping
 
+from calm.types import CorrespondenceEvidence, OperationEvidence, SearchOrigin, StrainState
+
 if TYPE_CHECKING:
     try:
         from ase import Atoms  # type: ignore
@@ -1152,7 +1154,7 @@ class InterfaceCandidate:
     @property
     def pair_identity(self) -> dict[str, Any]: return deepcopy(self._pair_identity)
     @property
-    def correspondence(self) -> dict[str, Any]:
+    def correspondence(self) -> CorrespondenceEvidence:
         return {
             "pair_identity": self.pair_identity,
             "source_provenance": self.source_provenance,
@@ -1236,7 +1238,7 @@ class InterfaceCandidate:
         )
         return expected == self.occurrence_id
     @property
-    def origin(self) -> dict[str, Any]: return deepcopy(self._origin)
+    def origin(self) -> SearchOrigin: return deepcopy(self._origin)
     @property
     def rank(self) -> int: return self._rank
     @property
@@ -1275,7 +1277,9 @@ class InterfaceCandidate:
         from calm.public.inputs.settings import BuildSettings
 
         if not self.buildable:
-            raise ValueError(self.buildability_reason or "Candidate is not buildable.")
+            from calm.exceptions import UnsupportedOperationError
+
+            raise UnsupportedOperationError(self.buildability_reason or "Candidate is not buildable.")
         if settings is not None and controls:
             raise TypeError("Use either settings or construction keyword controls, not both.")
         if settings is not None and not isinstance(settings, BuildSettings):
@@ -2660,14 +2664,14 @@ class Interface:
     @property
     def side_b_indices(self) -> np.ndarray: return self._side_b_indices.copy()
     @property
-    def strain_state(self) -> dict[str, Any]:
+    def strain_state(self) -> StrainState:
         if self._candidate is None:
             return self._legacy_strain
         return {key: (value.copy() if isinstance(value, np.ndarray) else value) for key, value in self._strain_state.items()}
     @property
     def stage(self) -> str: return self._stage
     @property
-    def history(self) -> tuple[dict[str, Any], ...]:
+    def history(self) -> tuple[OperationEvidence, ...]:
         if self._candidate is None:
             return ()
         history = self._history or (

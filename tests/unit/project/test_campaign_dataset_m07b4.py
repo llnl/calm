@@ -30,11 +30,11 @@ def test_explicit_raw_dataset_provenance_policy_for_objects_and_names(tmp_path, 
     raw = replace(raw, calculator_evidence=evidence)
     strict = DatasetSettings("calm.raw_energy.v1")
     permissive = replace(strict, require_complete_provenance=False)
-    settings = calm.CampaignDeclarationSettings(("dataset",), dataset_source="explicit", dataset_settings=strict)
+    settings = calm.CampaignSettings(("dataset",), dataset_source="explicit", dataset_settings=strict)
     outcomes = []
     for index, source in enumerate((raw, "saved")):
         path = tmp_path / str(index)
-        case = calm.CampaignDeclarationCase("pair", search.surface_a, search.surface_b,
+        case = calm.CampaignCase("pair", search.surface_a, search.surface_b,
                                             initial_dataset_results=(source,))
         with calm.open_project(path) as project:
             project.save(raw, name="saved")
@@ -103,9 +103,9 @@ def test_managed_dataset_matches_explicit_population(tmp_path, population, mode,
             project.save(interface, name="saved")
             monkeypatch.setattr(type(potential), "calculator", lambda *_: pytest.fail("calculator initialized"))
             monkeypatch.setattr(relaxation, "evaluate_energy", lambda *_: pytest.fail("energy evaluated"))
-        case = calm.CampaignDeclarationCase("pair", a, b, **initial,
+        case = calm.CampaignCase("pair", a, b, **initial,
             dataset_settings=settings, dataset_source=mode, dataset_name="chosen" if mode == "explicit" else None)
-        campaign = project.create_campaign(name="study", cases=(case,), settings=calm.CampaignDeclarationSettings(
+        campaign = project.create_campaign(name="study", cases=(case,), settings=calm.CampaignSettings(
             (*stages, "dataset"), **options))
         assert project.lineage(campaign).root_content_id == campaign.declaration_id
     with calm.open_project(path) as project:
@@ -145,8 +145,8 @@ def test_managed_dataset_preflight(population, tmp_path):
     potential, search, recipe = population
     interface = search.best.build(settings=recipe)
     a, b = search.surface_a, search.surface_b
-    case = calm.CampaignDeclarationCase("pair", a, b)
-    settings = calm.CampaignDeclarationSettings(("dataset",), dataset_settings=DatasetSettings(), dataset_source="explicit")
+    case = calm.CampaignCase("pair", a, b)
+    settings = calm.CampaignSettings(("dataset",), dataset_settings=DatasetSettings(), dataset_source="explicit")
     with calm.open_project(tmp_path / "project") as project:
         for candidate, controls, message in (
             (case, settings, "requires initial_dataset_results"),
@@ -167,9 +167,9 @@ def test_managed_dataset_preflight(population, tmp_path):
 def test_managed_dataset_resume_reselects_and_respects_names(tmp_path, population, monkeypatch):
     potential, search, recipe = population
     interface = search.best.build(settings=recipe)
-    cases = tuple(calm.CampaignDeclarationCase(name, search.surface_a, search.surface_b,
+    cases = tuple(calm.CampaignCase(name, search.surface_a, search.surface_b,
         initial_interfaces=(interface,)) for name in ("ok", "conflict", "upstream_failure"))
-    settings = calm.CampaignDeclarationSettings(("energy", "dataset"), potential=potential,
+    settings = calm.CampaignSettings(("energy", "dataset"), potential=potential,
         dataset_source="raw_energy", dataset_settings=DatasetSettings("calm.raw_energy.v1"))
     raw = relaxation.evaluate_energy(interface, potential=potential)
     calls = []
@@ -206,14 +206,14 @@ def test_managed_dataset_join_preflight_rejects_invalid_evidence(tmp_path, popul
     relaxed = relaxation.relax_interface(interface, potential=potential, settings=RelaxSettings(fmax=.5, steps=5))
     assert relaxed.converged
     raw = relaxation.evaluate_energy(interface, potential=potential)
-    case = calm.CampaignDeclarationCase("pair", search.surface_a, search.surface_b)
+    case = calm.CampaignCase("pair", search.surface_a, search.surface_b)
     with calm.open_project(tmp_path / "project") as project:
         with pytest.raises(ValueError, match="same exact Interface"):
             project.create_campaign(name="study", cases=(replace(case, initial_dataset_results=(LearningSample(relaxed, raw),)),
-                ), settings=calm.CampaignDeclarationSettings(("dataset",), dataset_source="explicit", dataset_settings=learning.settings()))
+                ), settings=calm.CampaignSettings(("dataset",), dataset_source="explicit", dataset_settings=learning.settings()))
         with pytest.raises(ValueError, match="does not support manual"):
             project.create_campaign(name="study", cases=(replace(case, initial_relaxations=(relaxed,)),),
-                settings=calm.CampaignDeclarationSettings(("energy", "dataset"), potential=potential,
+                settings=calm.CampaignSettings(("energy", "dataset"), potential=potential,
                     energy_convention=EnergyConvention("interface_excess_strained_bulk", 2),
                     reference_settings=ReferenceEnergySettings(), dataset_source="learning", dataset_settings=learning.settings()))
         assert not project.names()
@@ -222,8 +222,8 @@ def test_managed_dataset_join_preflight_rejects_invalid_evidence(tmp_path, popul
 def test_dataset_checkpoint_error_aborts_attempt(tmp_path, population, monkeypatch):
     _, search, recipe = population
     interface = search.best.build(settings=recipe)
-    case = calm.CampaignDeclarationCase("pair", search.surface_a, search.surface_b, initial_dataset_results=(interface,))
-    settings = calm.CampaignDeclarationSettings(("dataset",), dataset_source="explicit", dataset_settings=DatasetSettings())
+    case = calm.CampaignCase("pair", search.surface_a, search.surface_b, initial_dataset_results=(interface,))
+    settings = calm.CampaignSettings(("dataset",), dataset_source="explicit", dataset_settings=DatasetSettings())
     with calm.open_project(tmp_path / "project") as project:
         campaign = project.create_campaign(name="study", cases=(case,), settings=settings)
 

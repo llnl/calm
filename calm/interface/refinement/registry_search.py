@@ -11,11 +11,13 @@ from typing import Any
 import numpy as np
 
 from calm.interface.refinement.contract import stable_registry_seed
+from calm.interface.refinement.registry import RegistryProposalRecord
 from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
 from calm.public.inputs.settings import RegistrySettings
+from calm.exceptions import UnsupportedOperationError
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +38,7 @@ class RegistrySample:
 class RegistryTraceRecord:
     """Proposal record paired with the exact canonical translation evaluated."""
 
-    proposal: Any
+    proposal: RegistryProposalRecord
     evaluated_translation: tuple[float, float]
     evaluated_score: float
     evaluation_status: str
@@ -125,7 +127,7 @@ class RegistrySearchResult:
         return "eV/angstrom^2"
 
     @property
-    def trace(self) -> tuple[Any, ...]:
+    def trace(self) -> tuple[RegistryTraceRecord, ...]:
         """Typed proposal/acceptance trace with realized translations."""
         return self.proposal_trace
 
@@ -282,11 +284,11 @@ def search_registry(
     if not isinstance(interface, Interface):
         raise TypeError("interface must be a calm Interface.")
     if interface.candidate is None:
-        raise ValueError("Registry search requires a candidate-built Interface.")
+        raise UnsupportedOperationError("Registry search requires a candidate-built Interface.")
     if interface.stage != "built" or any(
         row.get("operation") == "interface.relax" for row in interface.history
     ):
-        raise ValueError(
+        raise UnsupportedOperationError(
             "Registry search reconstructs candidate geometry and does not accept "
             "relaxed or terminal interfaces."
         )

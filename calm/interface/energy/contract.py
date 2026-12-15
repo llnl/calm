@@ -6,6 +6,8 @@ from math import isfinite
 from numbers import Integral, Real
 from typing import Any, Mapping
 
+from calm.exceptions import UnsupportedOperationError
+
 EV_PER_A2_TO_J_PER_M2: float = 16.02176634
 
 INTERFACE_EXCESS_STRAINED_BULK_FORMULA = "interface_excess_strained_bulk"
@@ -19,7 +21,7 @@ FORMULA_TO_QUANTITY = {
 }
 
 
-class UnsupportedReferenceWorkflowError(ValueError):
+class UnsupportedReferenceWorkflowError(UnsupportedOperationError):
     """Raised when a valid convention has no supported calculated-reference path."""
 
 

@@ -58,10 +58,10 @@ def _marked_rows(begin: str, end: str) -> list[dict[str, str]]:
 
 def _project_method_names() -> list[str]:
     tree = ast.parse(
-        (REPO_ROOT / "calm" / "public" / "project.py").read_text(encoding="utf-8")
+        (REPO_ROOT / "calm" / "project" / "snapshot_project.py").read_text(encoding="utf-8")
     )
     project = next(
-        node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Project"
+        node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "SnapshotProject"
     )
     return [
         node.name
@@ -94,13 +94,8 @@ def _assert_internal_roots_are_not_aggregators() -> None:
 def current_projection() -> dict[str, Any]:
     sys.path.insert(0, str(REPO_ROOT))
     import calm.api as api
-    from calm.project.domain.schema import (
-        AUTOMATIC_PROJECT_MIGRATION_SUPPORTED,
-        CURRENT_SCHEMA_VERSION,
-        IN_PLACE_PROJECT_REPAIR_SUPPORTED,
-        PROJECT_COMPATIBILITY_POLICY,
-        PROJECT_RELEASE_STAGE,
-    )
+    from calm.project.storage.store import SCHEMA_ID
+    from calm import types
 
     contract = _load_contract()
     documented_exports = [row["Import path"] for row in _marked_rows(
@@ -132,13 +127,12 @@ def current_projection() -> dict[str, Any]:
         "documented_exports": documented_exports,
         "documented_project_methods": documented_methods,
         "documented_workflow_objects": documented_workflow_objects,
-        "release_stage": PROJECT_RELEASE_STAGE,
-        "database_schema_version": CURRENT_SCHEMA_VERSION,
-        "project_compatibility_policy": PROJECT_COMPATIBILITY_POLICY,
-        "automatic_project_migration_supported": (
-            AUTOMATIC_PROJECT_MIGRATION_SUPPORTED
-        ),
-        "in_place_project_repair_supported": IN_PLACE_PROJECT_REPAIR_SUPPORTED,
+        "supporting_types": list(types.__all__),
+        "release_stage": contract["release_stage"],
+        "database_schema_version": SCHEMA_ID,
+        "project_compatibility_policy": "exact_snapshot_only",
+        "automatic_project_migration_supported": False,
+        "in_place_project_repair_supported": False,
     }
 
 
@@ -156,6 +150,8 @@ def verify() -> None:
     expected_imports = [row["import_path"] for row in contract["exports"]]
     if projection["documented_exports"] != expected_imports:
         raise AssertionError("public_api.md canonical imports differ from the contract")
+    if projection["supporting_types"] != [row["name"] for row in contract["supporting_types"]]:
+        raise AssertionError("calm.types exports differ from the reviewed contract")
 
     expected_implementations = [
         row["implementation"] for row in contract["exports"]
@@ -216,6 +212,11 @@ def verify() -> None:
     overlap = positive & retired
     if overlap:
         raise AssertionError(f"Retired and supported imports overlap: {sorted(overlap)}")
+    members = {f"{row['name']}.{member}" for row in contract['exports'] for member in row['members']}
+    members.update(f"Project.{method}" for method in expected_methods)
+    overlap = members.intersection(contract["retired_duplicate_methods"])
+    if overlap:
+        raise AssertionError(f"Retired and supported members overlap: {sorted(overlap)}")
 
     _assert_internal_roots_are_not_aggregators()
 

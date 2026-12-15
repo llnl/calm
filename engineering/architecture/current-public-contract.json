@@ -1,7 +1,7 @@
 {
   "schema_version": "calm.public_api_contract.v4",
   "release_stage": "stable",
-  "scope": "One Project-centered public API with explicit material ingest, durable workflow returns, and authoritative query collections.",
+  "scope": "Standalone scientific objects and operations with optional snapshot projects, campaigns, and datasets.",
   "exports": [
     {
       "name": "__version__",
@@ -16,18 +16,18 @@
       "name": "Project",
       "import_path": "calm.Project",
       "kind": "class",
-      "implementation": "calm.public.project.Project",
+      "implementation": "calm.project.snapshot_project.SnapshotProject",
       "group": "project",
-      "purpose": "Persistent scientific workflow entry point and query surface.",
+      "purpose": "Project operations for immutable supported scientific snapshots.",
       "members": []
     },
     {
       "name": "open_project",
       "import_path": "calm.open_project",
       "kind": "function",
-      "implementation": "calm.public.project.open_project",
+      "implementation": "calm.project.snapshot_project.open_snapshot_project",
       "group": "project",
-      "purpose": "Open or create a current-schema directory-backed CALM project.",
+      "purpose": "Open an optional directory-backed snapshot project.",
       "members": []
     },
     {
@@ -83,7 +83,7 @@
       "import_path": "calm.BulkOptimizationSettings",
       "kind": "class",
       "implementation": "calm.bulk.optimization.BulkOptimizationSettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Control calculator-backed bulk relaxation and cell optimization.",
       "members": [
         "fmax",
@@ -123,16 +123,129 @@
       "import_path": "calm.optimize_bulk",
       "kind": "function",
       "implementation": "calm.bulk.optimization.optimize_bulk",
-      "group": "operations",
+      "group": "science",
       "purpose": "Optimize a periodic bulk with an ASE calculator or Potential.",
       "members": []
+    },
+    {
+      "name": "Surface",
+      "import_path": "calm.Surface",
+      "kind": "class",
+      "implementation": "calm.slab.surface.Surface",
+      "group": "results",
+      "purpose": "A realized, detached finite slab derived from one bulk ``Material``.",
+      "members": [
+        "scientific_id",
+        "material",
+        "miller",
+        "generation",
+        "to_ase"
+      ]
+    },
+    {
+      "name": "SurfaceCollection",
+      "import_path": "calm.SurfaceCollection",
+      "kind": "class",
+      "implementation": "calm.slab.surface.SurfaceCollection",
+      "group": "results",
+      "purpose": "Small immutable ordered result sequence from surface generation.",
+      "members": [
+        "one",
+        "where"
+      ]
+    },
+    {
+      "name": "generate_surfaces",
+      "import_path": "calm.generate_surfaces",
+      "kind": "function",
+      "implementation": "calm.slab.surface.generate_surfaces",
+      "group": "science",
+      "purpose": "Generate every baseline decorated termination as standalone surfaces.",
+      "members": []
+    },
+    {
+      "name": "search_interfaces",
+      "import_path": "calm.search_interfaces",
+      "kind": "function",
+      "implementation": "calm.interface.search.search_interfaces",
+      "group": "science",
+      "purpose": "Search two ordered Surface snapshots using CALM's coupled-v2 kernel.",
+      "members": []
+    },
+    {
+      "name": "InterfaceSearchResult",
+      "import_path": "calm.InterfaceSearchResult",
+      "kind": "class",
+      "implementation": "calm.interface.results.InterfaceSearchResult",
+      "group": "results",
+      "purpose": "Immutable result of one completed standalone interface search.",
+      "members": [
+        "scientific_id",
+        "candidates",
+        "complete",
+        "truncated",
+        "n_admitted",
+        "n_retained",
+        "best",
+        "pareto",
+        "top",
+        "where",
+        "to_rows",
+        "write_table"
+      ]
+    },
+    {
+      "name": "InterfaceCandidate",
+      "import_path": "calm.InterfaceCandidate",
+      "kind": "class",
+      "implementation": "calm.interface.model.InterfaceCandidate",
+      "group": "results",
+      "purpose": "Immutable scientific view of one exact coupled correspondence.",
+      "members": [
+        "scientific_id",
+        "occurrence_id",
+        "origin",
+        "buildable",
+        "build"
+      ]
+    },
+    {
+      "name": "CandidateCollection",
+      "import_path": "calm.CandidateCollection",
+      "kind": "class",
+      "implementation": "calm.interface.model.CandidateCollection",
+      "group": "results",
+      "purpose": "Small ordered finite candidate sequence for initial matching results.",
+      "members": [
+        "where",
+        "top",
+        "pareto",
+        "to_rows",
+        "write_table"
+      ]
+    },
+    {
+      "name": "Interface",
+      "import_path": "calm.Interface",
+      "kind": "class",
+      "implementation": "calm.interface.model.Interface",
+      "group": "results",
+      "purpose": "Immutable atomistic interface state from one exact candidate recipe.",
+      "members": [
+        "scientific_id",
+        "stage",
+        "history",
+        "candidate",
+        "area_A2",
+        "to_ase"
+      ]
     },
     {
       "name": "SearchSettings",
       "import_path": "calm.SearchSettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.SearchSettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Control deterministic interface-superlattice search and admissibility.",
       "members": [
         "max_principal_strain",
@@ -155,7 +268,7 @@
       "import_path": "calm.StrainPartitionSettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.StrainPartitionSettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Control authoritative strain-partition scanning and objective selection.",
       "members": [
         "target_metric",
@@ -191,7 +304,7 @@
       "import_path": "calm.scan_strain_partition",
       "kind": "function",
       "implementation": "calm.interface.refinement.scan.scan_strain_partition",
-      "group": "operations",
+      "group": "science",
       "purpose": "Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.",
       "members": []
     },
@@ -200,7 +313,7 @@
       "import_path": "calm.BuildSettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.BuildSettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Control periodic bicrystal construction with two normal contact gaps.",
       "members": [
         "strain_partition",
@@ -217,7 +330,7 @@
       "import_path": "calm.RegistrySettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.RegistrySettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Control deterministic in-plane registry refinement.",
       "members": [
         "steps",
@@ -265,7 +378,7 @@
       "import_path": "calm.search_registry",
       "kind": "function",
       "implementation": "calm.interface.refinement.registry_search.search_registry",
-      "group": "operations",
+      "group": "science",
       "purpose": "Search the periodic fractional registry of one interface.",
       "members": []
     },
@@ -290,10 +403,7 @@
         "termination_reason",
         "constraints",
         "status",
-        "optimizer_protocol",
-        "stage",
-        "history",
-        "scientific_id"
+        "optimizer_protocol"
       ]
     },
     {
@@ -301,7 +411,7 @@
       "import_path": "calm.relax_interface",
       "kind": "function",
       "implementation": "calm.interface.refinement.relaxation.relax_interface",
-      "group": "operations",
+      "group": "science",
       "purpose": "Relax an interface with fixed-cell or supported in-plane cell controls.",
       "members": []
     },
@@ -325,7 +435,7 @@
       "import_path": "calm.evaluate_energy",
       "kind": "function",
       "implementation": "calm.interface.refinement.relaxation.evaluate_energy",
-      "group": "operations",
+      "group": "science",
       "purpose": "Evaluate raw total potential energy for one exact interface snapshot.",
       "members": []
     },
@@ -394,7 +504,7 @@
       "import_path": "calm.ManualReferenceEvidence",
       "kind": "class",
       "implementation": "calm.interface.energy.standalone.ManualReferenceEvidence",
-      "group": "results",
+      "group": "inputs",
       "purpose": "Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies.",
       "members": [
         "target_interface_id",
@@ -419,7 +529,7 @@
       "import_path": "calm.evaluate_reference_energies",
       "kind": "function",
       "implementation": "calm.interface.energy.standalone.evaluate_reference_energies",
-      "group": "operations",
+      "group": "science",
       "purpose": "Calculate strained-bulk or isolated-surface references required by a supported formula for one exact interface.",
       "members": []
     },
@@ -428,7 +538,7 @@
       "import_path": "calm.manual_reference_energies",
       "kind": "function",
       "implementation": "calm.interface.energy.standalone.manual_reference_energies",
-      "group": "operations",
+      "group": "science",
       "purpose": "Bind explicit manual reference energies to compatible typed calculated geometry and convergence evidence.",
       "members": []
     },
@@ -458,7 +568,7 @@
       "import_path": "calm.derive_interfacial_energy",
       "kind": "function",
       "implementation": "calm.interface.energy.standalone.derive_interfacial_energy",
-      "group": "operations",
+      "group": "science",
       "purpose": "Validate compatible calculated references and derive the selected interfacial energy quantity.",
       "members": []
     },
@@ -467,7 +577,7 @@
       "import_path": "calm.RelaxSettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.RelaxSettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Control authoritative structural relaxation and convergence.",
       "members": [
         "fmax",
@@ -483,7 +593,7 @@
       "import_path": "calm.EnergySettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.EnergySettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Control authoritative raw total-energy evaluation.",
       "members": [
         "mode",
@@ -496,7 +606,7 @@
       "import_path": "calm.EnergyConvention",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.EnergyConvention",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Declare the formula and normalization for a derived interfacial quantity.",
       "members": [
         "formula",
@@ -513,7 +623,7 @@
       "import_path": "calm.ReferenceEnergySettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.ReferenceEnergySettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Supply explicit thermodynamic reference energies with named units.",
       "members": [
         "bulk_a_eV_per_formula_unit",
@@ -533,7 +643,7 @@
       "import_path": "calm.DatasetFeature",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.DatasetFeature",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Declare one named machine-learning feature from a joined dataset row.",
       "members": [
         "name",
@@ -552,7 +662,7 @@
       "import_path": "calm.DatasetTarget",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.DatasetTarget",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Declare one named supervised-learning target from a joined dataset row.",
       "members": [
         "name",
@@ -571,7 +681,7 @@
       "import_path": "calm.DatasetSplitSettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.DatasetSplitSettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Configure deterministic group-preserving train/validation/test assignment.",
       "members": [
         "train_fraction",
@@ -589,7 +699,7 @@
       "import_path": "calm.DatasetSettings",
       "kind": "class",
       "implementation": "calm.public.inputs.settings.DatasetSettings",
-      "group": "settings",
+      "group": "inputs",
       "purpose": "Configure authoritative dataset schema, validation, splitting, and export behavior.",
       "members": [
         "schema_version",
@@ -607,129 +717,178 @@
       ]
     },
     {
+      "name": "Dataset",
+      "import_path": "calm.Dataset",
+      "kind": "class",
+      "implementation": "calm.project.snapshot_dataset.Dataset",
+      "group": "results",
+      "purpose": "An immutable, ordered dataset with no live project or calculator binding.",
+      "members": [
+        "name",
+        "settings",
+        "members",
+        "content_id",
+        "to_rows",
+        "validate",
+        "validate_ml",
+        "export"
+      ]
+    },
+    {
       "name": "CampaignCase",
       "import_path": "calm.CampaignCase",
       "kind": "class",
-      "implementation": "calm.public.inputs.campaigns.CampaignCase",
-      "group": "settings",
-      "purpose": "Declare one named system and workflow case in a synchronous campaign.",
+      "implementation": "calm.project.campaign_declarations.CampaignCase",
+      "group": "inputs",
+      "purpose": "Declare one ordered surface pair, inputs, and overrides.",
       "members": [
         "name",
-        "search_name",
         "surface_a",
         "surface_b",
-        "search_settings",
-        "build_top",
-        "build_settings",
-        "strain_settings",
-        "registry_settings",
-        "relax_settings",
-        "relax_backend",
-        "energy_settings",
-        "energy_backend",
-        "energy_convention",
-        "energy_references",
-        "dataset_settings",
-        "dataset_name",
         "dimensions",
-        "validate",
-        "resolved_settings",
-        "variant",
-        "grid",
-        "to_dict",
-        "from_dict"
+        "initial_search",
+        "initial_interfaces",
+        "initial_relaxations",
+        "initial_dataset_results",
+        "dataset_settings",
+        "dataset_source",
+        "dataset_name"
       ]
     },
     {
       "name": "CampaignSettings",
       "import_path": "calm.CampaignSettings",
       "kind": "class",
-      "implementation": "calm.public.inputs.campaigns.CampaignSettings",
-      "group": "settings",
-      "purpose": "Configure the stages and shared controls for a synchronous campaign.",
+      "implementation": "calm.project.campaign_declarations.CampaignSettings",
+      "group": "inputs",
+      "purpose": "Declare ordered campaign stages and their settings.",
       "members": [
         "stages",
-        "build_top",
-        "build_settings",
-        "strain_settings",
-        "registry_settings",
-        "relax_settings",
-        "relax_backend",
-        "energy_settings",
-        "energy_backend",
-        "energy_convention",
-        "energy_references",
+        "potential",
         "dataset_settings",
+        "dataset_source",
         "dataset_name_template",
-        "on_error",
-        "canonical_stages",
-        "resolved_dataset_settings",
-        "validate",
-        "to_dict",
-        "from_dict"
+        "on_error"
       ]
     },
     {
-      "name": "CalmPublicAPIError",
-      "import_path": "calm.CalmPublicAPIError",
+      "name": "CampaignBuildSelection",
+      "import_path": "calm.CampaignBuildSelection",
       "kind": "class",
-      "implementation": "calm.public.errors.CalmPublicAPIError",
-      "group": "errors",
-      "purpose": "Base exception for errors intentionally exposed by the CALM public API.",
+      "implementation": "calm.project.campaign_declarations.CampaignBuildSelection",
+      "group": "inputs",
+      "purpose": "Declare how candidate occurrences are selected for construction.",
       "members": []
     },
     {
-      "name": "CalmDependencyError",
-      "import_path": "calm.CalmDependencyError",
+      "name": "Campaign",
+      "import_path": "calm.Campaign",
       "kind": "class",
-      "implementation": "calm.public.errors.CalmDependencyError",
+      "implementation": "calm.project.campaign_declarations.Campaign",
+      "group": "results",
+      "purpose": "Immutable campaign declaration with execution and report access.",
+      "members": [
+        "name",
+        "cases",
+        "settings",
+        "declaration_id",
+        "run",
+        "reports"
+      ]
+    },
+    {
+      "name": "CampaignReport",
+      "import_path": "calm.CampaignReport",
+      "kind": "class",
+      "implementation": "calm.project.campaign_declarations.CampaignReport",
+      "group": "results",
+      "purpose": "Detached report for one campaign attempt.",
+      "members": [
+        "campaign_name",
+        "run_id",
+        "attempt",
+        "status",
+        "cases",
+        "reused",
+        "failures",
+        "comparison",
+        "to_rows",
+        "to_dataframe",
+        "write_table"
+      ]
+    },
+    {
+      "name": "CampaignComparison",
+      "import_path": "calm.CampaignComparison",
+      "kind": "class",
+      "implementation": "calm.project.campaign_declarations.CampaignComparison",
+      "group": "results",
+      "purpose": "Detached comparison of campaign case summaries.",
+      "members": [
+        "to_rows",
+        "to_dataframe",
+        "write_table",
+        "group_by",
+        "rank_by"
+      ]
+    },
+    {
+      "name": "CampaignComparisonGroup",
+      "import_path": "calm.CampaignComparisonGroup",
+      "kind": "class",
+      "implementation": "calm.project.campaign_declarations.CampaignComparisonGroup",
+      "group": "results",
+      "purpose": "One group of campaign comparisons.",
+      "members": [
+        "fields",
+        "key",
+        "comparison",
+        "values"
+      ]
+    },
+    {
+      "name": "AmbiguousSelectionError",
+      "import_path": "calm.AmbiguousSelectionError",
+      "kind": "class",
+      "implementation": "calm.slab.surface.AmbiguousSelectionError",
       "group": "errors",
-      "purpose": "Report a missing optional dependency required by a requested operation.",
+      "purpose": "Raised when the requested surface selectors match multiple slabs.",
       "members": []
     },
     {
-      "name": "CalmNoCandidatesError",
-      "import_path": "calm.CalmNoCandidatesError",
+      "name": "IncompleteSearchError",
+      "import_path": "calm.IncompleteSearchError",
       "kind": "class",
-      "implementation": "calm.public.errors.CalmNoCandidatesError",
+      "implementation": "calm.interface.search.IncompleteSearchError",
       "group": "errors",
-      "purpose": "Report that a workflow requiring candidates produced none.",
+      "purpose": "A finite matching domain could not be fully enumerated under the limits.",
       "members": []
     },
     {
-      "name": "AmbiguousProjectQueryError",
-      "import_path": "calm.AmbiguousProjectQueryError",
+      "name": "CalculationError",
+      "import_path": "calm.CalculationError",
       "kind": "class",
-      "implementation": "calm.public.errors.AmbiguousProjectQueryError",
+      "implementation": "calm.calculators.exceptions.CalculatorExecutionError",
       "group": "errors",
-      "purpose": "Report a project query that requires further disambiguation.",
+      "purpose": "Raised when a constructed calculator fails during scientific execution.",
       "members": []
     },
     {
-      "name": "SearchIdentityConflictError",
-      "import_path": "calm.SearchIdentityConflictError",
+      "name": "IncompatibleReferenceError",
+      "import_path": "calm.IncompatibleReferenceError",
       "kind": "class",
-      "implementation": "calm.public.errors.SearchIdentityConflictError",
+      "implementation": "calm.exceptions.IncompatibleReferenceError",
       "group": "errors",
-      "purpose": "Report reuse of a search name with incompatible scientific inputs.",
+      "purpose": "Reference evidence does not match the target or convention.",
       "members": []
     },
     {
-      "name": "DatasetIdentityConflictError",
-      "import_path": "calm.DatasetIdentityConflictError",
+      "name": "UnsupportedOperationError",
+      "import_path": "calm.UnsupportedOperationError",
       "kind": "class",
-      "implementation": "calm.public.errors.DatasetIdentityConflictError",
+      "implementation": "calm.exceptions.UnsupportedOperationError",
       "group": "errors",
-      "purpose": "Report reuse of a dataset name with incompatible identity-bearing inputs.",
-      "members": []
-    },
-    {
-      "name": "CampaignIdentityConflictError",
-      "import_path": "calm.CampaignIdentityConflictError",
-      "kind": "class",
-      "implementation": "calm.public.errors.CampaignIdentityConflictError",
-      "group": "errors",
-      "purpose": "Report reuse of a campaign name with incompatible identity-bearing inputs.",
+      "purpose": "The operation does not support the requested scientific state or capability.",
       "members": []
     },
     {
@@ -739,24 +898,6 @@
       "implementation": "calm.public.errors.ProjectPersistenceError",
       "group": "errors",
       "purpose": "Report that a directory-backed project cannot be opened or persisted safely.",
-      "members": []
-    },
-    {
-      "name": "ProjectReproducibilityError",
-      "import_path": "calm.ProjectReproducibilityError",
-      "kind": "class",
-      "implementation": "calm.public.errors.ProjectReproducibilityError",
-      "group": "errors",
-      "purpose": "Report failure to create or verify a project reproducibility manifest.",
-      "members": []
-    },
-    {
-      "name": "DatasetValidationError",
-      "import_path": "calm.DatasetValidationError",
-      "kind": "class",
-      "implementation": "calm.public.records.datasets.DatasetValidationError",
-      "group": "errors",
-      "purpose": "Report authoritative dataset validation failure.",
       "members": []
     },
     {
@@ -776,943 +917,384 @@
       "group": "utilities",
       "purpose": "Load one package-owned structure used by the public tutorials.",
       "members": []
-    },
-    {
-      "name": "load_structure",
-      "import_path": "calm.load_structure",
-      "kind": "function",
-      "implementation": "calm.structure.io.load_structure",
-      "group": "utilities",
-      "purpose": "Load an atomistic structure from a supported file.",
-      "members": []
-    },
-    {
-      "name": "write_structure",
-      "import_path": "calm.write_structure",
-      "kind": "function",
-      "implementation": "calm.structure.io.write_structure",
-      "group": "utilities",
-      "purpose": "Write an atomistic structure to a supported file.",
-      "members": []
-    },
-    {
-      "name": "write_json",
-      "import_path": "calm.write_json",
-      "kind": "function",
-      "implementation": "calm.structure.io.write_json",
-      "group": "utilities",
-      "purpose": "Write canonical JSON output.",
-      "members": []
     }
   ],
   "project_methods": [
     {
-      "name": "summary",
+      "name": "save",
       "group": "project",
-      "purpose": "Return a compact summary of the open project."
+      "purpose": "Bind an exact name to a scientific snapshot and its dependencies."
     },
     {
-      "name": "reproducibility_manifest",
+      "name": "load",
       "group": "project",
-      "purpose": "Build an in-memory reproducibility snapshot for the current project state."
+      "purpose": "Read the typed snapshot bound to an exact name."
     },
     {
-      "name": "write_reproducibility_manifest",
+      "name": "names",
       "group": "project",
-      "purpose": "Write an atomic project reproducibility manifest and return its typed snapshot."
-    },
-    {
-      "name": "verify_reproducibility_manifest",
-      "group": "project",
-      "purpose": "Compare a recorded manifest with the current project and runtime state."
-    },
-    {
-      "name": "configure",
-      "group": "project",
-      "purpose": "Persist authoritative project-wide workflow configuration."
-    },
-    {
-      "name": "artifacts",
-      "group": "queries_and_provenance",
-      "purpose": "Return the project artifact-discovery helper."
-    },
-    {
-      "name": "materials",
-      "group": "materials",
-      "purpose": "Return persisted materials, optionally filtered by identity."
-    },
-    {
-      "name": "add_material",
-      "group": "materials",
-      "purpose": "Persist one user-authored material and return its project projection."
-    },
-    {
-      "name": "surfaces",
-      "group": "surfaces",
-      "purpose": "Return persisted surfaces, optionally filtered by exact identity."
-    },
-    {
-      "name": "searches",
-      "group": "search_and_refinement",
-      "purpose": "Return persisted interface searches."
-    },
-    {
-      "name": "search",
-      "group": "search_and_refinement",
-      "purpose": "Return the durable query view for one persisted interface search."
-    },
-    {
-      "name": "build_interfaces",
-      "group": "search_and_refinement",
-      "purpose": "Build and persist top candidates from a search name or durable search view."
-    },
-    {
-      "name": "refine_interfaces",
-      "group": "search_and_refinement",
-      "purpose": "Run authoritative strain-partition and registry refinement for one persisted search."
-    },
-    {
-      "name": "refine_registry",
-      "group": "search_and_refinement",
-      "purpose": "Run authoritative registry refinement from persisted strain-partitioned interfaces."
-    },
-    {
-      "name": "candidates",
-      "group": "search_and_refinement",
-      "purpose": "Return persisted interface candidates."
-    },
-    {
-      "name": "interfaces",
-      "group": "search_and_refinement",
-      "purpose": "Return persisted interface models."
-    },
-    {
-      "name": "refined_interfaces",
-      "group": "search_and_refinement",
-      "purpose": "Return authoritative persisted strain- or registry-refined interfaces."
-    },
-    {
-      "name": "interface",
-      "group": "search_and_refinement",
-      "purpose": "Return exactly one persisted interface record."
-    },
-    {
-      "name": "interface_atoms",
-      "group": "search_and_refinement",
-      "purpose": "Return authoritative interface atoms or reconstruct a non-persisted fractional registry-shift variant."
-    },
-    {
-      "name": "relaxed_interfaces",
-      "group": "relaxation_and_energy",
-      "purpose": "Return authoritative structurally relaxed interfaces."
-    },
-    {
-      "name": "relax_interfaces",
-      "group": "relaxation_and_energy",
-      "purpose": "Synchronously relax authoritative refined interfaces."
-    },
-    {
-      "name": "evaluate_reference_energies",
-      "group": "relaxation_and_energy",
-      "purpose": "Calculate and persist per-interface thermodynamic references."
-    },
-    {
-      "name": "evaluate_energies",
-      "group": "relaxation_and_energy",
-      "purpose": "Evaluate raw energies and optionally derive an explicit quantity."
-    },
-    {
-      "name": "reference_energy_runs",
-      "group": "relaxation_and_energy",
-      "purpose": "Return authoritative reference-energy workflow runs."
-    },
-    {
-      "name": "reference_energy_results",
-      "group": "relaxation_and_energy",
-      "purpose": "Return authoritative per-interface reference-energy results."
-    },
-    {
-      "name": "reference_energy_result",
-      "group": "relaxation_and_energy",
-      "purpose": "Return one typed authoritative reference-energy result."
-    },
-    {
-      "name": "energy_runs",
-      "group": "relaxation_and_energy",
-      "purpose": "Return authoritative raw-energy workflow runs."
-    },
-    {
-      "name": "energy_results",
-      "group": "relaxation_and_energy",
-      "purpose": "Return typed authoritative raw total-energy results."
-    },
-    {
-      "name": "energy_result",
-      "group": "relaxation_and_energy",
-      "purpose": "Return one typed authoritative raw total-energy result."
-    },
-    {
-      "name": "thermodynamic_runs",
-      "group": "relaxation_and_energy",
-      "purpose": "Return authoritative thermodynamic-derivation runs."
-    },
-    {
-      "name": "thermodynamic_results",
-      "group": "relaxation_and_energy",
-      "purpose": "Return typed authoritative derived thermodynamic quantities."
-    },
-    {
-      "name": "thermodynamic_result",
-      "group": "relaxation_and_energy",
-      "purpose": "Return one typed authoritative thermodynamic quantity."
-    },
-    {
-      "name": "datasets",
-      "group": "datasets",
-      "purpose": "Return persisted learning datasets."
-    },
-    {
-      "name": "dataset",
-      "group": "datasets",
-      "purpose": "Return one authoritative dataset bound to this open project."
-    },
-    {
-      "name": "dataset_items",
-      "group": "datasets",
-      "purpose": "Return typed authoritative membership records for one dataset."
+      "purpose": "List saved names in sorted order."
     },
     {
       "name": "create_dataset",
       "group": "datasets",
-      "purpose": "Create or reopen a deterministic authoritative dataset."
-    },
-    {
-      "name": "add_dataset_items",
-      "group": "datasets",
-      "purpose": "Normalize and append authoritative records under persisted policy."
-    },
-    {
-      "name": "validate_dataset",
-      "group": "datasets",
-      "purpose": "Validate authoritative membership, schema, and provenance."
-    },
-    {
-      "name": "validate_ml_dataset",
-      "group": "datasets",
-      "purpose": "Validate one joined dataset for leakage-safe ML consumption."
-    },
-    {
-      "name": "export_dataset",
-      "group": "datasets",
-      "purpose": "Atomically export a validated dataset and checksum manifest."
-    },
-    {
-      "name": "campaigns",
-      "group": "campaigns",
-      "purpose": "Return persisted campaigns."
-    },
-    {
-      "name": "runs",
-      "group": "queries_and_provenance",
-      "purpose": "Return authoritative persisted workflow runs."
-    },
-    {
-      "name": "run",
-      "group": "queries_and_provenance",
-      "purpose": "Return exactly one authoritative persisted workflow run."
-    },
-    {
-      "name": "followups",
-      "group": "queries_and_provenance",
-      "purpose": "Return authoritative persisted follow-up results."
-    },
-    {
-      "name": "registry_runs",
-      "group": "search_and_refinement",
-      "purpose": "Return authoritative registry-search workflow runs."
-    },
-    {
-      "name": "registry_results",
-      "group": "search_and_refinement",
-      "purpose": "Return authoritative persisted registry-search follow-up results."
-    },
-    {
-      "name": "relaxation_runs",
-      "group": "relaxation_and_energy",
-      "purpose": "Return authoritative structural-relaxation workflow runs."
-    },
-    {
-      "name": "relaxation_results",
-      "group": "relaxation_and_energy",
-      "purpose": "Return typed authoritative structural-relaxation results."
-    },
-    {
-      "name": "relaxation_result",
-      "group": "relaxation_and_energy",
-      "purpose": "Return one typed authoritative structural-relaxation result."
-    },
-    {
-      "name": "followup",
-      "group": "queries_and_provenance",
-      "purpose": "Return exactly one authoritative persisted follow-up result."
-    },
-    {
-      "name": "run_artifacts",
-      "group": "queries_and_provenance",
-      "purpose": "Return authoritative artifacts attached to one persisted run."
-    },
-    {
-      "name": "edges",
-      "group": "queries_and_provenance",
-      "purpose": "Return authoritative persisted provenance edges."
+      "purpose": "Save an explicit ordered population of scientific results."
     },
     {
       "name": "lineage",
       "group": "queries_and_provenance",
-      "purpose": "Return the authoritative persisted provenance subgraph for *target*."
+      "purpose": "Inspect the retained snapshot dependency graph."
     },
     {
       "name": "create_campaign",
       "group": "campaigns",
-      "purpose": "Create or reopen a deterministic authoritative campaign."
+      "purpose": "Save an immutable managed campaign declaration."
     },
     {
-      "name": "run_campaign",
-      "group": "campaigns",
-      "purpose": "Run a first-class campaign synchronously in the current process."
-    },
-    {
-      "name": "search_interfaces",
-      "group": "search_and_refinement",
-      "purpose": "Run or resume one deterministic interface search and return its durable project view."
-    },
-    {
-      "name": "optimize_material",
-      "group": "materials",
-      "purpose": "Optimize and persist a project material using the requested potential and settings."
-    },
-    {
-      "name": "campaign",
-      "group": "campaigns",
-      "purpose": "Return exactly one persisted campaign."
-    },
-    {
-      "name": "campaign_run",
-      "group": "campaigns",
-      "purpose": "Return exactly one persisted campaign-run record."
-    },
-    {
-      "name": "campaign_for_dataset",
-      "group": "campaigns",
-      "purpose": "Return the campaign associated with one persisted dataset."
-    },
-    {
-      "name": "campaign_run_for_dataset",
-      "group": "campaigns",
-      "purpose": "Return the campaign run associated with one persisted dataset."
-    },
-    {
-      "name": "plot_strain_partition_scan",
-      "group": "search_and_refinement",
-      "purpose": "Render the persisted strain-partition scan for one run."
-    },
-    {
-      "name": "plot_registry_search",
-      "group": "search_and_refinement",
-      "purpose": "Render the persisted registry-search trace for one run."
-    },
-    {
-      "name": "material",
-      "group": "materials",
-      "purpose": "Return a public Material facade for a persisted material."
-    },
-    {
-      "name": "export_materials",
-      "group": "materials",
-      "purpose": "Export named persisted materials to files and return written paths."
-    },
-    {
-      "name": "generate_surfaces",
-      "group": "surfaces",
-      "purpose": "Generate and persist slabs through the canonical surface helper."
-    },
-    {
-      "name": "export_surfaces",
-      "group": "surfaces",
-      "purpose": "Export persisted slabs/surfaces to POSCAR files and return written paths."
-    },
-    {
-      "name": "surface",
-      "group": "surfaces",
-      "purpose": "Return exactly one persisted surface."
+      "name": "close",
+      "group": "project",
+      "purpose": "Close project storage without invalidating detached results."
     }
   ],
   "workflow_objects": [
     {
-      "name": "GeneratedSurface",
-      "implementation": "calm.public.records.generated_surface.GeneratedSurface",
-      "role": "Surface record returned by Project surface generation and queries.",
+      "name": "BulkOptimizationResult",
+      "implementation": "calm.bulk.optimization.BulkOptimizationResult",
+      "role": "Report bulk optimization outcome, terminal geometry, and stopping evidence.",
       "members": [
-        "id_short",
-        "label",
+        "input_material",
+        "material",
+        "terminal_atoms",
+        "converged",
+        "settings",
+        "calculator",
+        "final_energy_eV",
+        "n_steps",
+        "max_atomic_force_eV_per_A",
+        "max_optimizer_residual",
+        "termination_reason",
+        "geometry_transition",
+        "terminal_stress_eV_per_A3",
+        "optimizer_reported_converged",
+        "status"
+      ]
+    },
+    {
+      "name": "Surface",
+      "implementation": "calm.slab.surface.Surface",
+      "role": "A realized, detached finite slab derived from one bulk ``Material``.",
+      "members": [
+        "scientific_id",
         "material",
         "miller",
-        "natoms",
-        "area",
-        "uid_full",
-        "authority",
-        "bulk_uid_full",
-        "bulk_id_short",
-        "termination",
-        "termination_top",
-        "termination_bottom",
-        "termination_shift",
-        "termination_identity",
-        "termination_identity_version",
-        "termination_top_identity",
-        "termination_bottom_identity",
-        "termination_pair_identity",
-        "termination_surface_symmetry",
-        "termination_surface_symmetry_status",
-        "formula",
-        "periodic_gap",
-        "thickness",
-        "layers",
-        "project_slab_uid_full",
-        "project_slab_id_short",
-        "to_dict",
-        "to_ase",
-        "characterize",
-        "summary",
-        "to_file",
-        "to_surface"
+        "generation",
+        "to_ase"
       ]
     },
     {
       "name": "SurfaceCollection",
-      "implementation": "calm.public.collections.structures.SurfaceCollection",
-      "role": "Typed collection returned by Project.surfaces().",
+      "implementation": "calm.slab.surface.SurfaceCollection",
+      "role": "Small immutable ordered result sequence from surface generation.",
       "members": [
-        "records",
-        "available_views",
-        "to_rows",
-        "to_table",
-        "to_dataframe",
-        "write_table",
-        "where",
-        "get",
-        "one_or_none",
-        "latest",
-        "characterizations",
-        "usable_surfaces",
-        "select",
-        "one"
+        "one",
+        "where"
       ]
     },
     {
-      "name": "PersistedInterfaceSearch",
-      "implementation": "calm.public.records.search.PersistedInterfaceSearch",
-      "role": "Durable query and navigation view returned by Project.search_interfaces() and Project.search().",
+      "name": "InterfaceSearchResult",
+      "implementation": "calm.interface.results.InterfaceSearchResult",
+      "role": "Immutable result of one completed standalone interface search.",
       "members": [
-        "project",
-        "name",
-        "record",
-        "uid_full",
-        "id_short",
-        "authority",
-        "run_status",
-        "failure",
-        "empty",
-        "has_enumeration_audit",
-        "enumeration_audit",
+        "scientific_id",
         "candidates",
-        "validate_buildable",
-        "status",
-        "buildability_summary",
-        "summary",
-        "explain",
-        "interfaces",
-        "prototype_ids",
-        "reference_energy_runs",
-        "reference_energy_results",
-        "energy_runs",
-        "energy_results",
-        "thermodynamic_runs",
-        "thermodynamic_results"
+        "complete",
+        "truncated",
+        "n_admitted",
+        "n_retained",
+        "best",
+        "pareto",
+        "top",
+        "where",
+        "to_rows",
+        "write_table"
+      ]
+    },
+    {
+      "name": "InterfaceCandidate",
+      "implementation": "calm.interface.model.InterfaceCandidate",
+      "role": "Immutable scientific view of one exact coupled correspondence.",
+      "members": [
+        "scientific_id",
+        "occurrence_id",
+        "origin",
+        "buildable",
+        "build"
       ]
     },
     {
       "name": "CandidateCollection",
-      "implementation": "calm.public.collections.candidates.CandidateCollection",
-      "role": "Typed candidate query and selection result.",
+      "implementation": "calm.interface.model.CandidateCollection",
+      "role": "Small ordered finite candidate sequence for initial matching results.",
       "members": [
-        "records",
-        "available_views",
-        "to_rows",
-        "to_table",
-        "to_dataframe",
-        "write_table",
         "where",
-        "get",
-        "one_or_none",
-        "latest",
-        "plot_pareto",
-        "search",
-        "materials",
-        "atoms",
+        "top",
         "pareto",
-        "strain",
-        "miller_pair",
-        "tags",
-        "terminations",
-        "select_top",
-        "select",
-        "validate_buildable"
-      ]
-    },
-    {
-      "name": "InterfaceCollection",
-      "implementation": "calm.public.collections.interfaces.InterfaceCollection",
-      "role": "Typed collection of constructed, refined, or relaxed interfaces.",
-      "members": [
-        "records",
-        "available_views",
         "to_rows",
-        "to_table",
-        "to_dataframe",
-        "write_table",
-        "where",
-        "get",
-        "one_or_none",
-        "latest",
-        "materials",
+        "write_table"
+      ]
+    },
+    {
+      "name": "Interface",
+      "implementation": "calm.interface.model.Interface",
+      "role": "Immutable atomistic interface state from one exact candidate recipe.",
+      "members": [
+        "scientific_id",
         "stage",
-        "refined",
-        "relaxed",
+        "history",
         "candidate",
-        "search",
-        "write_structures",
-        "plot_build_summary"
+        "area_A2",
+        "to_ase"
       ]
     },
     {
-      "name": "ProjectRun",
-      "implementation": "calm.public.records.persistence.ProjectRun",
-      "role": "Authoritative persisted workflow run record.",
+      "name": "StrainPartitionScan",
+      "implementation": "calm.interface.refinement.scan.StrainPartitionScan",
+      "role": "Store ordered standalone strain-partition samples, including sampled states, failures, effective settings, and deterministic best-state selection.",
       "members": [
-        "uid_full",
-        "id_short",
-        "run_type",
-        "status",
-        "spec",
-        "progress",
-        "failure",
-        "created_at",
-        "updated_at",
-        "authority",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "ProjectSearch",
-      "implementation": "calm.public.records.persistence.ProjectSearch",
-      "role": "Authoritative persisted search record.",
-      "members": [
-        "name",
-        "uid_full",
-        "id_short",
-        "run_uid_full",
-        "run_id_short",
-        "search_identity",
-        "status",
-        "n_candidates",
+        "source_interface",
         "settings",
-        "spec",
-        "progress",
-        "failure",
-        "metadata",
-        "created_at",
-        "updated_at",
-        "authority",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "ProjectFollowupResult",
-      "implementation": "calm.public.records.persistence.ProjectFollowupResult",
-      "role": "Authoritative persisted refinement or follow-up result.",
-      "members": [
-        "uid_full",
-        "id_short",
-        "kind",
+        "points",
+        "best_point",
+        "best_interface",
+        "calculator",
         "status",
-        "run_uid_full",
-        "run_id_short",
-        "prototype_uid_full",
-        "prototype_id_short",
-        "target_uid_full",
-        "target_id_short",
-        "target_kind",
-        "best_energy",
-        "param1",
-        "param2",
-        "n_points",
-        "payload",
-        "failure",
-        "created_at",
-        "updated_at",
-        "authority",
-        "to_dict"
+        "convention",
+        "objective",
+        "samples"
       ]
     },
     {
-      "name": "ProjectInterface",
-      "implementation": "calm.public.records.persistence.ProjectInterface",
-      "role": "Authoritative persisted interface record.",
+      "name": "RegistrySearchResult",
+      "implementation": "calm.interface.refinement.registry_search.RegistrySearchResult",
+      "role": "Store standalone registry-search samples, objective evidence, effective seed, and selected interface.",
       "members": [
-        "uid_full",
-        "id_short",
-        "label",
-        "prototype_uid_full",
-        "stage",
-        "spec",
-        "metadata",
-        "authority",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "ProjectEnergyResult",
-      "implementation": "calm.public.records.persistence.ProjectEnergyResult",
-      "role": "Authoritative raw energy result.",
-      "members": [
-        "uid_full",
-        "id_short",
-        "status",
-        "run_uid_full",
-        "run_id_short",
-        "prototype_uid_full",
-        "target_uid_full",
-        "target_kind",
-        "quantity",
-        "energy_eV",
-        "energy",
-        "units",
-        "backend",
-        "backend_identity",
+        "source_interface",
         "settings",
-        "artifact_refs",
-        "failure",
-        "payload",
-        "metadata",
-        "authority",
-        "succeeded",
-        "to_dict"
+        "requested_seed",
+        "effective_seed",
+        "seed_base_policy",
+        "declaration_id",
+        "operation_id",
+        "calculator",
+        "samples",
+        "best_point",
+        "best_interface",
+        "best_translation",
+        "status",
+        "n_accepted",
+        "trace",
+        "score_trace",
+        "proposal_trace",
+        "to_rows",
+        "write_table",
+        "objective",
+        "objective_units",
+        "protocol"
       ]
     },
     {
-      "name": "ProjectThermodynamicResult",
-      "implementation": "calm.public.records.persistence.ProjectThermodynamicResult",
-      "role": "Authoritative derived thermodynamic result.",
+      "name": "RelaxationResult",
+      "implementation": "calm.interface.refinement.relaxation.RelaxationResult",
+      "role": "Store terminal or converged interface geometry with optimizer evidence.",
       "members": [
-        "uid_full",
-        "id_short",
+        "input_interface",
+        "interface",
+        "terminal_interface",
+        "converged",
+        "settings",
+        "calculator_evidence",
+        "n_steps",
+        "max_force_eV_per_A",
+        "optimizer_residual_eV_per_A",
+        "optimizer_reported_converged",
+        "termination_reason",
+        "constraints",
         "status",
-        "run_uid_full",
-        "run_id_short",
-        "prototype_uid_full",
-        "target_uid_full",
-        "target_kind",
-        "raw_energy_followup_uid",
-        "quantity",
-        "formula_id",
-        "value_eV_per_A2",
-        "value_J_per_m2",
-        "normalization_area_A2",
-        "n_interfaces",
+        "optimizer_protocol"
+      ]
+    },
+    {
+      "name": "EnergyResult",
+      "implementation": "calm.interface.refinement.relaxation.EnergyResult",
+      "role": "Associate a raw total potential energy with one exact interface state.",
+      "members": [
+        "interface",
+        "total_energy_eV",
+        "settings",
+        "calculator_evidence",
+        "status"
+      ]
+    },
+    {
+      "name": "StrainedBulkReference",
+      "implementation": "calm.interface.energy.standalone.StrainedBulkReference",
+      "role": "Store one calculated strained-bulk reference with exact deformation and formula-unit evidence.",
+      "members": [
+        "side",
+        "total_energy_eV",
+        "energy_eV_per_formula_unit",
+        "n_formula_units",
+        "reference_formula_units",
+        "reduced_composition",
+        "deformation_gradient_conventional",
+        "deformation_evidence",
+        "structure_fingerprint",
+        "calculator_evidence",
+        "atoms"
+      ]
+    },
+    {
+      "name": "SurfaceReference",
+      "implementation": "calm.interface.energy.standalone.SurfaceReference",
+      "role": "Store an isolated surface-reference slab, total energy, effective vacuum cell, and optional relaxation evidence.",
+      "members": [
+        "side",
+        "total_energy_eV",
+        "structure_fingerprint",
+        "calculator_evidence",
+        "vacuum_padding_A",
+        "cell_height_A",
+        "relaxation_settings",
+        "convergence_evidence",
+        "atoms"
+      ]
+    },
+    {
+      "name": "ReferenceEnergySet",
+      "implementation": "calm.interface.energy.standalone.ReferenceEnergySet",
+      "role": "Bind calculated bulk or isolated-surface references to one exact interface and convention.",
+      "members": [
+        "interface",
+        "target_interface_id",
         "convention",
         "references",
-        "reference_source",
-        "components",
-        "units",
-        "normalization_area_source_status",
-        "calculator_compatibility",
-        "failure",
-        "payload",
-        "authority",
-        "succeeded",
-        "to_dict"
+        "calculator_evidence",
+        "compatibility",
+        "origin",
+        "status",
+        "reference_a",
+        "reference_b"
       ]
     },
     {
-      "name": "ProjectDataset",
-      "implementation": "calm.public.records.persistence.ProjectDataset",
-      "role": "Project-bound authoritative dataset record.",
+      "name": "InterfacialEnergyResult",
+      "implementation": "calm.interface.energy.standalone.InterfacialEnergyResult",
+      "role": "Report convention-bound interface excess, normalization, and units.",
       "members": [
-        "uid_full",
-        "id_short",
+        "energy",
+        "references",
+        "convention",
+        "quantity",
+        "numerator_eV",
+        "normalization_area_A2",
+        "n_interfaces",
+        "denominator_A2",
+        "value_eV_per_A2",
+        "value_J_per_m2",
+        "components"
+      ]
+    },
+    {
+      "name": "Dataset",
+      "implementation": "calm.project.snapshot_dataset.Dataset",
+      "role": "An immutable, ordered dataset with no live project or calculator binding.",
+      "members": [
         "name",
-        "description",
-        "metadata",
-        "created_at",
-        "authority",
-        "schema_version",
         "settings",
-        "feature_declarations",
-        "target_declarations",
-        "grouping_fields",
-        "split_settings",
-        "items",
-        "add",
+        "members",
+        "content_id",
+        "to_rows",
         "validate",
         "validate_ml",
-        "split",
-        "groups",
-        "available_views",
-        "to_rows",
-        "to_table",
-        "to_dataframe",
-        "write_table",
-        "export",
-        "to_dict"
+        "export"
       ]
     },
     {
-      "name": "ProjectDatasetItem",
-      "implementation": "calm.public.records.persistence.ProjectDatasetItem",
-      "role": "Authoritative dataset membership record.",
+      "name": "Campaign",
+      "implementation": "calm.project.campaign_declarations.Campaign",
+      "role": "Immutable campaign declaration with execution and report access.",
       "members": [
-        "uid_full",
-        "id_short",
-        "dataset_uid_full",
-        "index",
-        "metadata",
-        "artifact_refs",
-        "created_at",
-        "authority",
-        "features",
-        "targets",
-        "group_id",
-        "split_name",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "ProjectCampaign",
-      "implementation": "calm.public.records.persistence.ProjectCampaign",
-      "role": "Project-bound campaign record.",
-      "members": [
-        "uid_full",
-        "id_short",
         "name",
-        "spec",
-        "metadata",
-        "created_at",
-        "authority",
-        "runs",
-        "run",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "ProjectCampaignRun",
-      "implementation": "calm.public.records.persistence.ProjectCampaignRun",
-      "role": "Authoritative campaign execution record.",
-      "members": [
-        "uid_full",
-        "id_short",
-        "campaign_uid_full",
-        "run_spec_hash",
-        "backend_id",
-        "status",
-        "started_at",
-        "finished_at",
-        "metadata",
-        "authority",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "ProjectArtifact",
-      "implementation": "calm.public.records.persistence.ProjectArtifact",
-      "role": "Authoritative artifact record.",
-      "members": [
-        "uid_full",
-        "id_short",
-        "run_uid_full",
-        "kind",
-        "uri",
-        "metadata",
-        "created_at",
-        "authority",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "ProjectEdge",
-      "implementation": "calm.public.records.persistence.ProjectEdge",
-      "role": "Authoritative provenance edge.",
-      "members": [
-        "uid_full",
-        "src_uid_full",
-        "dst_uid_full",
-        "kind",
-        "payload",
-        "created_at",
-        "authority",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "LineageGraph",
-      "implementation": "calm.public.records.persistence.LineageGraph",
-      "role": "Typed provenance graph returned by Project.lineage().",
-      "members": [
-        "root_uid_full",
-        "nodes",
-        "edges",
-        "node",
-        "upstream",
-        "downstream",
-        "to_rows"
-      ]
-    },
-    {
-      "name": "RelaxationWorkflowResult",
-      "implementation": "calm.public.records.followups.RelaxationWorkflowResult",
-      "role": "Composite result of Project.relax_interfaces().",
-      "members": [
-        "run",
-        "results",
-        "relaxed_interfaces",
-        "ok",
-        "failures",
-        "available_views",
-        "to_rows",
-        "to_table",
-        "to_dataframe",
-        "write_table",
-        "summary"
-      ]
-    },
-    {
-      "name": "EnergyWorkflowResult",
-      "implementation": "calm.public.records.followups.EnergyWorkflowResult",
-      "role": "Composite result of Project.evaluate_energies().",
-      "members": [
-        "energy_run",
-        "energy_results",
-        "thermodynamic_run",
-        "thermodynamic_results",
-        "ok",
-        "failures",
-        "available_views",
-        "to_rows",
-        "to_table",
-        "to_dataframe",
-        "write_table",
-        "summary"
-      ]
-    },
-    {
-      "name": "CampaignWorkflowResult",
-      "implementation": "calm.public.inputs.campaigns.CampaignWorkflowResult",
-      "role": "Composite result of Project.run_campaign().",
-      "members": [
-        "campaign",
-        "run",
         "cases",
+        "settings",
+        "declaration_id",
+        "run",
+        "reports"
+      ]
+    },
+    {
+      "name": "CampaignReport",
+      "implementation": "calm.project.campaign_declarations.CampaignReport",
+      "role": "Detached report for one campaign attempt.",
+      "members": [
+        "campaign_name",
+        "run_id",
+        "attempt",
         "status",
+        "cases",
         "reused",
-        "datasets",
         "failures",
-        "available_views",
+        "comparison",
         "to_rows",
-        "to_table",
+        "to_dataframe",
+        "write_table"
+      ]
+    },
+    {
+      "name": "CampaignComparison",
+      "implementation": "calm.project.campaign_declarations.CampaignComparison",
+      "role": "Detached comparison of campaign case summaries.",
+      "members": [
+        "to_rows",
         "to_dataframe",
         "write_table",
+        "group_by",
+        "rank_by"
+      ]
+    },
+    {
+      "name": "CampaignComparisonGroup",
+      "implementation": "calm.project.campaign_declarations.CampaignComparisonGroup",
+      "role": "One group of campaign comparisons.",
+      "members": [
+        "fields",
+        "key",
         "comparison",
-        "summary"
-      ]
-    },
-    {
-      "name": "DatasetValidationReport",
-      "implementation": "calm.public.records.datasets.DatasetValidationReport",
-      "role": "Structured dataset validation report.",
-      "members": [
-        "dataset_uid_full",
-        "schema_version",
-        "n_items",
-        "n_valid",
-        "issues",
-        "content_fingerprint",
-        "ok",
-        "to_dict",
-        "summary",
-        "raise_for_errors"
-      ]
-    },
-    {
-      "name": "DatasetExportResult",
-      "implementation": "calm.public.records.datasets.DatasetExportResult",
-      "role": "Structured dataset export result.",
-      "members": [
-        "dataset_uid_full",
-        "destination",
-        "manifest_path",
-        "n_items",
-        "files",
-        "checksums",
-        "content_fingerprint",
-        "to_dict",
-        "summary"
-      ]
-    },
-    {
-      "name": "ProjectReproducibilityManifest",
-      "implementation": "calm.public.records.reproducibility.ProjectReproducibilityManifest",
-      "role": "Immutable project reproducibility snapshot.",
-      "members": [
-        "payload",
-        "schema_version",
-        "snapshot_id",
-        "generated_at_utc",
-        "files",
-        "backends",
-        "seeds",
-        "to_dict",
-        "write",
-        "summary",
-        "read"
-      ]
-    },
-    {
-      "name": "ReproducibilityVerificationReport",
-      "implementation": "calm.public.records.reproducibility.ReproducibilityVerificationReport",
-      "role": "Structured manifest verification report.",
-      "members": [
-        "manifest_path",
-        "recorded_snapshot_id",
-        "current_snapshot_id",
-        "issues",
-        "ok",
-        "warnings",
-        "errors",
-        "raise_for_errors",
-        "to_dict",
-        "summary"
+        "values"
       ]
     }
   ],
   "retired_top_level_exports": [
-    "calm.Surface",
-    "calm.SurfacePair",
+    "calm.AmbiguousProjectQueryError",
+    "calm.CalmDependencyError",
+    "calm.CalmNoCandidatesError",
+    "calm.CalmPublicAPIError",
+    "calm.CampaignDeclarationCase",
+    "calm.CampaignDeclarationSettings",
+    "calm.CampaignIdentityConflictError",
+    "calm.DatasetIdentityConflictError",
+    "calm.DatasetValidationError",
     "calm.InterfaceRequest",
+    "calm.ProjectReproducibilityError",
+    "calm.SearchIdentityConflictError",
     "calm.Selection",
     "calm.StrainFilter",
-    "calm.search_interfaces",
+    "calm.SurfacePair",
+    "calm.load_structure",
     "calm.search_interface_grid",
-    "calm.viz"
+    "calm.viz",
+    "calm.write_json",
+    "calm.write_structure"
   ],
   "internal_namespaces": [
     "calm.public",
@@ -1725,7 +1307,6 @@
   ],
   "retired_duplicate_methods": [
     "Material.optimize",
-    "InterfaceCandidate.build",
     "InterfaceCandidate.search_registry",
     "InterfaceSearchResult.build",
     "InterfaceSearchResult.build_all",
@@ -1740,7 +1321,6 @@
     "PersistedInterfaceSearch.relax_interfaces",
     "PersistedInterfaceSearch.evaluate_reference_energies",
     "PersistedInterfaceSearch.evaluate_energies",
-    "Project.save",
     "Project.energies",
     "Project.strain_partition_scan_plot",
     "Project.registry_search_plot",
@@ -1748,9 +1328,397 @@
     "Project.structures"
   ],
   "persistence": {
-    "database_schema_version": "v2.0.0",
-    "compatibility_policy": "exact_current_regeneration_only",
+    "database_schema_version": "calm.snapshot_project.v1",
+    "compatibility_policy": "exact_snapshot_only",
     "automatic_migration": false,
     "in_place_repair": false
-  }
+  },
+  "supporting_types": [
+    {
+      "name": "LearningSample",
+      "import_path": "calm.types.LearningSample",
+      "implementation": "calm.types.LearningSample",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Select exact relaxation and energy evidence, without running calculations.",
+      "members": [
+        "relaxation",
+        "raw_energy",
+        "thermodynamic"
+      ],
+      "field_contract": {
+        "relaxation, raw_energy, thermodynamic": "Exact typed relaxation and raw-energy join; thermodynamic result is optional. The constituent energy result owns its units and convention."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "ValidationReport",
+      "import_path": "calm.types.ValidationReport",
+      "implementation": "calm.types.ValidationReport",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Detached dataset validation and realized partition counts.",
+      "members": [
+        "valid",
+        "errors",
+        "warnings",
+        "n_requested",
+        "n_included",
+        "n_excluded",
+        "n_duplicates",
+        "content_fingerprint",
+        "split_counts",
+        "group_counts",
+        "raise_for_errors"
+      ],
+      "field_contract": {
+        "valid, errors, warnings, n_requested, n_included, n_excluded, n_duplicates, content_fingerprint, split_counts, group_counts": "Validation status, actionable messages, population counts and identity. Split/group counts are None where not applicable. Schema validity does not imply ML readiness."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "ManualReferenceEvidence",
+      "import_path": "calm.types.ManualReferenceEvidence",
+      "implementation": "calm.interface.energy.standalone.ManualReferenceEvidence",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Typed structure, state, and calculation evidence for manual values.",
+      "members": [],
+      "field_contract": {
+        "target_interface_id, target_structure_fingerprint, normal_contact_convention, area_A2": "Exact target binding, periodic contact convention and actual area in Å².",
+        "calculator_uid, calculator_status, reference_kind": "Identified calculator and strained-bulk, unrelaxed-isolated-surface or relaxed-isolated-surface evidence family.",
+        "reference_atoms, reference_geometry_fingerprints": "Ordered A/B ASE geometries and matching fingerprints. Coordinates are in Å; the optional constructor default for fingerprints does not waive their validation.",
+        "vacuum_padding_A": "Ordered per-side surface padding in Å; unused for bulk references.",
+        "interface_formula_units, reference_formula_units, source_formula_counts, deformation_gradients": "Bulk-specific A/B counts, atomic-number composition maps and dimensionless deformation tensors. Not required for surface references.",
+        "interface_relaxation, surface_relaxations": "Target and optional ordered A/B convergence/geometry records, required for manual adhesion; not proof of independently calculated energies."
+      },
+      "limitations": "Manual declarations are not independently verified energies. Numerical reference energies are separate ReferenceEnergySettings fields; evidence cannot be reused for a different target."
+    },
+    {
+      "name": "CampaignBuildSelection",
+      "import_path": "calm.types.CampaignBuildSelection",
+      "implementation": "calm.project.campaign_declarations.CampaignBuildSelection",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Declare how candidate occurrences are selected for construction.",
+      "members": [],
+      "field_contract": {
+        "mode, n, by, occurrence_ids": "Select top, Pareto/top, or exact occurrences. n is a count for ranked selection; occurrence_ids is for explicit selection."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "CampaignReport",
+      "import_path": "calm.types.CampaignReport",
+      "implementation": "calm.project.campaign_declarations.CampaignReport",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Detached report for one campaign attempt.",
+      "members": [
+        "campaign_name",
+        "run_id",
+        "attempt",
+        "status",
+        "cases",
+        "reused",
+        "failures",
+        "comparison",
+        "to_rows",
+        "to_dataframe",
+        "write_table"
+      ],
+      "field_contract": {
+        "campaign_name, run_id, attempt, status, cases, reused, source_run_ids, failures": "One attempt and ordered case evidence, including recorded reuse and failures."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "CampaignComparison",
+      "import_path": "calm.types.CampaignComparison",
+      "implementation": "calm.project.campaign_declarations.CampaignComparison",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Detached comparison of campaign case summaries.",
+      "members": [
+        "to_rows",
+        "to_dataframe",
+        "write_table",
+        "group_by",
+        "rank_by"
+      ],
+      "field_contract": {
+        "rank_metric, rank_ascending, rank_groups": "Detached case-summary rows with optional ranking metric and grouping metadata. Rankings do not rewrite results."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "CampaignComparisonGroup",
+      "import_path": "calm.types.CampaignComparisonGroup",
+      "implementation": "calm.project.campaign_declarations.CampaignComparisonGroup",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "One group of campaign comparisons.",
+      "members": [
+        "fields",
+        "key",
+        "comparison",
+        "values"
+      ],
+      "field_contract": {
+        "fields, key, comparison, values": "Group fields and corresponding values in declaration order, with detached comparison."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "LineageSummary",
+      "import_path": "calm.types.LineageSummary",
+      "implementation": "calm.project.snapshot_project.LineageSummary",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Detached summary of the actual stored dependency nodes and edges.",
+      "members": [
+        "root_content_id",
+        "nodes",
+        "edges",
+        "to_rows"
+      ],
+      "field_contract": {
+        "root_content_id, nodes, edges": "Snapshot root ID and recorded dependency nodes/edges, not an inferred provenance graph."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "CampaignCaseResult",
+      "import_path": "calm.types.CampaignCaseResult",
+      "implementation": "calm.project.campaign_declarations.CampaignCaseResult",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Detached result for one case.",
+      "members": [
+        "name",
+        "status",
+        "stages",
+        "dimensions",
+        "dataset"
+      ],
+      "field_contract": {
+        "case, resolved_settings, status, stages, reused, source_run_id, dataset": "Declared case, resolved controls, ordered stage results and optional reuse source and dataset."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "CampaignStageOutcome",
+      "import_path": "calm.types.CampaignStageOutcome",
+      "implementation": "calm.project.campaign_declarations.CampaignStageOutcome",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Typed outcome and evidence for one campaign stage.",
+      "members": [
+        "stage",
+        "status",
+        "inputs",
+        "results",
+        "failure",
+        "reused",
+        "source_run_id"
+      ],
+      "field_contract": {
+        "stage, status, inputs, results, failure, reused, source_run_id": "Ordered evidence for one stage; failure and source attempt are None when absent."
+      },
+      "limitations": ""
+    },
+    {
+      "name": "StrainSample",
+      "import_path": "calm.types.StrainSample",
+      "implementation": "calm.interface.refinement.scan.StrainPartitionSample",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "One sampled interface and its raw-energy or reference-derived objective.",
+      "members": [],
+      "field_contract": {
+        "alpha, interface, scientific_state, status, failure": "Construction partition coordinate, realized Interface or None, sampled strain evidence and status; failure describes an unsuccessful evaluation.",
+        "total_energy_eV, area_A2, objective_value, objective_units": "Raw eV, actual Å², and objective in eV/Å² when evaluated; unavailable values are None.",
+        "references, interfacial_energy": "Optional exact reference set and derived result for a reference-backed sample."
+      },
+      "limitations": "A finite sampled minimum is not a global optimum. Failed samples may retain some validated evidence."
+    },
+    {
+      "name": "RegistryProposal",
+      "import_path": "calm.types.RegistryProposal",
+      "implementation": "calm.interface.refinement.registry_search.RegistryTraceRecord",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Standalone registry trace entry for the exact evaluated translation.",
+      "members": [],
+      "field_contract": {
+        "proposal, step, accepted": "Underlying kernel record, proposal index and acceptance decision. Raw draws and state data remain on proposal.",
+        "evaluated_translation, proposed_translation, raw_proposed_translation": "Canonical scored fractional translation (also exposed as proposed_translation) and unquantized proposal; two dimensionless fractional components.",
+        "evaluated_score, evaluation_status, sample": "Evaluated objective in eV/Å² and status; sample retains the realized interface, energy in eV, area in Å², and failure message as available.",
+        "current_translation, raw_current_translation, best_translation, state_translation": "Realized and raw chain positions and realized best/current states, all fractional."
+      },
+      "limitations": "RegistryProposal is the actual standalone trace entry, not an independent kernel draw. Failed evaluated scores use an infinity sentinel; the sample carries the diagnostic and optional finite objective. The trace does not certify global optimality."
+    },
+    {
+      "name": "ReferenceCapability",
+      "import_path": "calm.types.ReferenceCapability",
+      "implementation": "calm.public.inputs.settings.ReferenceEnergyCapability",
+      "kind": "class",
+      "group": "supporting",
+      "purpose": "Typed support contract for one thermodynamic reference formula.",
+      "members": [],
+      "field_contract": {
+        "formula, quantity, calculated_reference_mode, reference_kinds": "Formula identifier, derived quantity and calculated support mode with the supported reference kinds.",
+        "manual_reference_fields, requirements, limitations": "Required explicit reference settings and applicability constraints.",
+        "calculated_references_supported, manual_references_required": "Boolean capability queries derived from the mode."
+      },
+      "limitations": "This describes workflow support, not scientific eligibility of a particular target or calculator."
+    },
+    {
+      "name": "SurfaceGenerationEvidence",
+      "import_path": "calm.types.SurfaceGenerationEvidence",
+      "implementation": "calm.types.SurfaceGenerationEvidence",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "Surface.generation": "Detached mapping. size_mode distinguishes layers from thickness; requested_layers and target_thickness_A are alternative requests (the unused value is None). layers is the realized repeat count; thickness_A is the realized normal span in Å.",
+        "requested_vacuum_per_side_A, total_vacuum_A": "Requested padding on each side and total realized vacuum in Å, respectively.",
+        "surface_symmetry, requested_miller": "Symmetry mode, policy/version and tolerances; requested_miller is present when different from the realized Miller tuple. Position and stacking tolerances suffixed _frac are fractional.",
+        "Surface.transforms, Surface.termination_top_identity, Surface.termination_bottom_identity": "Retained frame and transform record, and separate identities for both realized faces."
+      },
+      "limitations": "The generation mapping alone does not contain the transforms or face identities. Read those from the same Surface."
+    },
+    {
+      "name": "CorrespondenceEvidence",
+      "import_path": "calm.types.CorrespondenceEvidence",
+      "implementation": "calm.types.CorrespondenceEvidence",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "InterfaceCandidate.correspondence": "Detached mapping with pair_identity, source_provenance and rotation_a/rotation_b. Rotations are dimensionless in-plane matrices.",
+        "InterfaceCandidate.supercell_a, InterfaceCandidate.supercell_b": "Exact integer 2×2 build maps acting on column bases. The pair identity records the canonical primitive pair key, its version and orientation/symmetry policies.",
+        "source_provenance": "Search witnesses include representative source maps, correspondence and right factor, and repeat indices. These refer to the source enumeration, not additional realized atoms."
+      },
+      "limitations": "Integer maps and witnesses describe matching, not an atomistic relaxation or an interchangeable A/B pair."
+    },
+    {
+      "name": "SearchOrigin",
+      "import_path": "calm.types.SearchOrigin",
+      "implementation": "calm.types.SearchOrigin",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "InterfaceCandidate.origin": "search_id identifies the completed search; settings are effective settings. rank, ordinal, score, is_pareto and nullable pareto_rank and pareto_d_cell_key describe the original occurrence.",
+        "population_size, accepted_correspondences, retained_count, population_digest": "Original population counts and admitted population fingerprint, preserved through selection.",
+        "InterfaceCandidate.source_search_request_id, InterfaceSearchResult.surface_a, InterfaceSearchResult.surface_b": "Request identity and ordered surfaces are separate from the origin mapping. Match/Pareto policy context is retained with the search and candidate."
+      },
+      "limitations": "The score is a dimensionless search-population ranking objective, not energy or a score suitable for cross-search comparison."
+    },
+    {
+      "name": "SearchAudit",
+      "import_path": "calm.types.SearchAudit",
+      "implementation": "calm.types.SearchAudit",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "InterfaceSearchResult.audit": "schema and implementation identify the audit; k_max is the supercell index bound. surface_A, surface_B and pairs are indexed enumeration counts, with aggregate totals.",
+        "surface_symmetry_A, surface_symmetry_B, search_space, identity_reduction": "Additional witnesses when available; identity reduction includes admitted_descriptions and unique source, primitive and final class counts.",
+        "n_accepted_correspondences, n_admitted, n_retained": "Separate result counts; an accepted correspondence count is not an occurrence or retained candidate count."
+      },
+      "limitations": "Read completeness and retention truncation from InterfaceSearchResult.complete and .truncated. Truncating retained candidates is not an incomplete search. Rejection counts are gate-specific: audit.totals.surface_A and .surface_B include condition_rejected; audit.totals.pairs includes counts such as area_bound_rejected and orbit_prefilter_rejected, and orbit_prefilter_inconclusive counts undecided prefilter cases, not rejections."
+    },
+    {
+      "name": "SelectionEvidence",
+      "import_path": "calm.types.SelectionEvidence",
+      "implementation": "calm.types.SelectionEvidence",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "CandidateCollection.to_rows()": "When selection context is retained, selection_scope distinguishes search from collection; selection_population_id and selection_population_size identify the evaluated population.",
+        "selection_policy, selection_policy_version, occurrence_id": "Policy and version, and selected occurrence identity in collection order. The original candidate origin remains available."
+      },
+      "limitations": "There is no public getter for a full selection record or ordered evaluated occurrence-ID list. Read the available selection fields from the collection rows and selected occurrence IDs from the collection itself."
+    },
+    {
+      "name": "StrainState",
+      "import_path": "calm.types.StrainState",
+      "implementation": "calm.types.StrainState",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "alpha, partition, strain_model_uid, prototype_uid": "Dimensionless construction coordinate and strain policy, with model and prototype identities.",
+        "F_tot, F_A, F_B, E_A_rms, E_B_rms": "Dimensionless construction deformation tensors and per-side RMS Hencky strain magnitudes; RMS values are not signed principal components.",
+        "InterfaceCandidate.principal_strains, Interface.history": "Signed dimensionless match log strains are on the candidate. Relaxation deformation, including F_relaxation_interface, is retained separately in the relaxation history; use that record for the cumulative mapping."
+      },
+      "limitations": "Interface.strain_state is construction evidence, not an updated strain solution after relaxation. Full reference bases and cumulative relaxed-cell mapping are not provided by this mapping alone."
+    },
+    {
+      "name": "CalculatorEvidence",
+      "import_path": "calm.types.CalculatorEvidence",
+      "implementation": "calm.types.CalculatorEvidence",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "status, calculator_uid": "Identified or unknown; calculator_uid can be None, or an explicitly supplied identifier that does not establish identification.",
+        "spec, family, model, options, limitation": "When retained, the spec records family/model/options and optional source, version, device and dtype. Unknown evidence can have None for spec and provider fields with an explanatory limitation. Provider options have provider-defined units."
+      },
+      "limitations": "An identity records the available specification, not independent proof of runtime resource equivalence. Some reference evidence retains only identity and status."
+    },
+    {
+      "name": "OperationEvidence",
+      "import_path": "calm.types.OperationEvidence",
+      "implementation": "calm.types.OperationEvidence",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Mapping annotation for evidence provided by the owning scientific object.",
+      "members": [],
+      "field_contract": {
+        "Interface.history": "Ordered operation-specific mappings. Build entries include operation, candidate_id and settings; relaxation entries retain input_interface_id, settings and optimizer_protocol.",
+        "calculator_uid, converged, n_steps, termination_reason": "Retained relaxation identity and stopping evidence. Convergence is distinct from the existence of a terminal structure.",
+        "max_force_eV_per_A, optimizer_residual_eV_per_A, relaxation_deformation": "Atomic force and optimizer residual in eV/Å, plus the retained deformation mapping where recorded."
+      },
+      "limitations": "There is no universal operation envelope. Read result status, detailed traces and full calculator evidence from the typed result where available; a history entry is not a result back-reference."
+    },
+    {
+      "name": "ScientificObject",
+      "import_path": "calm.types.ScientificObject",
+      "implementation": "calm.types.ScientificObject",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Closed union of supported scientific snapshots.",
+      "members": [],
+      "field_contract": {
+        "union members": "Material, Surface, SurfaceCollection, InterfaceCandidate, CandidateCollection, InterfaceSearchResult, Interface, BulkOptimizationResult, StrainPartitionScan, RegistrySearchResult, RelaxationResult, EnergyResult, ReferenceEnergySet and InterfacialEnergyResult."
+      },
+      "limitations": "A closed union for typing, not a superclass. LearningSample, Campaign and Dataset are not members of this union."
+    },
+    {
+      "name": "ReferenceSideEvidence",
+      "import_path": "calm.types.ReferenceSideEvidence",
+      "implementation": "calm.types.ReferenceSideEvidence",
+      "kind": "alias",
+      "group": "supporting",
+      "purpose": "Ordered bulk or surface reference evidence.",
+      "members": [],
+      "field_contract": {
+        "side, atoms, structure_fingerprint, calculator_evidence, total_energy_eV": "A/B side, detached ASE geometry in Å, exact fingerprint, calculator evidence, and energy in eV. For strained bulk the total is scaled to the target-side count.",
+        "energy_eV_per_formula_unit, n_formula_units, reference_formula_units, reduced_composition, deformation_gradient_conventional, deformation_evidence": "Bulk-only energy per formula unit in eV, target/reference counts, reduced formula and dimensionless deformation with provenance.",
+        "vacuum_padding_A, cell_height_A, relaxation_settings, convergence_evidence": "Surface-only padding per side and cell height in Å; relaxation details are None for unrelaxed separation."
+      },
+      "limitations": "The reference set owns origin, compatibility and any manual declaration; it is not inferred from a side energy alone. A strained-bulk side has no reference convergence field: the calculation uses scaled positions without relaxing the reference cell."
+    }
+  ]
 }

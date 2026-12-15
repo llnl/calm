@@ -17,6 +17,14 @@ class CALMError(Exception):
     """Base class for all calm exceptions."""
 
 
+class UnsupportedOperationError(CALMError, ValueError):
+    """The operation does not support the requested scientific state or capability."""
+
+
+class IncompatibleReferenceError(CALMError, ValueError):
+    """Thermodynamic reference evidence does not match the target or convention."""
+
+
 class SymmetryError(CALMError):
     """Raised when symmetry detection or symmetry-reduction fails."""
 

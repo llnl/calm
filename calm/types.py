@@ -6,6 +6,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING
+from typing import Any
+
+from .api import _TYPE_EXPORTS
 
 if TYPE_CHECKING:
     from calm.interface.energy.standalone import InterfacialEnergyResult
@@ -52,3 +55,52 @@ class ValidationReport:
     def raise_for_errors(self) -> None:
         if not self.valid:
             raise ValueError("Dataset validation failed: " + "; ".join(self.errors))
+
+
+# These accepted evidence values are mapping projections, not constructible
+# scientific objects. Their keys and meaning are owned by the producing object.
+SurfaceGenerationEvidence = Mapping[str, Any]
+CorrespondenceEvidence = Mapping[str, Any]
+SearchOrigin = Mapping[str, Any]
+SearchAudit = Mapping[str, Any]
+SelectionEvidence = Mapping[str, Any]
+StrainState = Mapping[str, Any]
+CalculatorEvidence = Mapping[str, Any]
+OperationEvidence = Mapping[str, Any]
+
+_SCIENTIFIC_NAMES = (
+    "Material", "BulkOptimizationResult", "Surface", "SurfaceCollection", "InterfaceCandidate",
+    "InterfaceSearchResult", "CandidateCollection", "Interface", "StrainPartitionScan",
+    "RegistrySearchResult", "RelaxationResult", "EnergyResult", "ReferenceEnergySet",
+    "InterfacialEnergyResult",
+)
+
+__all__ = ["LearningSample", "ValidationReport", *_TYPE_EXPORTS,
+           "SurfaceGenerationEvidence", "CorrespondenceEvidence", "SearchOrigin", "SearchAudit",
+           "SelectionEvidence", "StrainState", "CalculatorEvidence", "OperationEvidence",
+           "ScientificObject", "ReferenceSideEvidence"]  # noqa: F822 — lazy aliases
+
+
+def __getattr__(name: str) -> Any:
+    from importlib import import_module
+
+    from .api import resolve
+
+    if name in _TYPE_EXPORTS:
+        owner, attribute = _TYPE_EXPORTS[name]
+        value = getattr(import_module(owner), attribute)
+    elif name == "ScientificObject":
+        from functools import reduce
+        from operator import or_
+
+        value = reduce(or_, map(resolve, _SCIENTIFIC_NAMES))
+    elif name == "ReferenceSideEvidence":
+        value = resolve("StrainedBulkReference") | resolve("SurfaceReference")
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

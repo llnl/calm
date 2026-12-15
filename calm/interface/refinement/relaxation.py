@@ -15,6 +15,7 @@ from calm.project.domain.contracts.relaxation import (
     validate_relaxed_structure_transition,
 )
 from calm.public.inputs.settings import EnergySettings, RelaxSettings
+from calm.types import CalculatorEvidence
 from calm.slab.oriented.cell_contract import (
     record_interface_relaxation_deformation,
     validate_interface_deformation_provenance,
@@ -41,7 +42,7 @@ class RelaxationResult:
     terminal_interface: Any
     converged: bool
     settings: RelaxSettings
-    calculator_evidence: dict[str, Any]
+    calculator_evidence: CalculatorEvidence
     n_steps: int
     max_force_eV_per_A: float
     optimizer_residual_eV_per_A: float
@@ -78,7 +79,7 @@ class EnergyResult:
     interface: Any
     total_energy_eV: float
     settings: EnergySettings
-    calculator_evidence: dict[str, Any]
+    calculator_evidence: CalculatorEvidence
     status: str = "completed"
 
     def __post_init__(self) -> None:

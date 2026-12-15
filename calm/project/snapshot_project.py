@@ -8,11 +8,16 @@ from datetime import datetime, timezone
 import uuid
 import fcntl
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from calm.public.errors import ProjectPersistenceError
 from calm.project.storage import codecs
 from calm.project.storage.store import SnapshotNameConflictError, SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
+
+if TYPE_CHECKING:
+    from calm.project.campaign_declarations import Campaign
+    from calm.project.snapshot_dataset import Dataset
+    from calm.types import ScientificObject
 
 
 class LineageSummary:
@@ -39,7 +44,8 @@ class SnapshotProject:
     def __init__(self, store: SnapshotStore, path: Path):
         self._store, self.path = store, path
 
-    def save(self, obj: Any, *, name: str) -> None:
+    def save(self, obj: ScientificObject, *, name: str) -> None:
+        """Bind an exact name to a scientific snapshot and its retained dependencies."""
         self._ensure_open()
         try:
             from calm.project.campaign_declarations import Campaign
@@ -56,7 +62,8 @@ class SnapshotProject:
         except Exception as exc:
             raise ProjectPersistenceError(f"Could not save scientific snapshot {name!r}: {exc}") from exc
 
-    def load(self, name: str) -> Any:
+    def load(self, name: str) -> ScientificObject | Campaign | Dataset:
+        """Load the typed snapshot bound to an exact name without rerunning science."""
         self._ensure_open()
         try:
             record = self._store.read_snapshot(name)
@@ -69,6 +76,7 @@ class SnapshotProject:
             raise ProjectPersistenceError(f"Could not load scientific snapshot {name!r}: {exc}") from exc
 
     def names(self) -> tuple[str, ...]:
+        """List exact saved names in sorted order."""
         self._ensure_open()
         return self._store.names()
 
@@ -107,6 +115,7 @@ class SnapshotProject:
         return dataset, nodes
 
     def lineage(self, obj_or_name: Any) -> LineageSummary:
+        """Inspect the retained content identities and dependency edges."""
         self._ensure_open()
         if isinstance(obj_or_name, str):
             record = self._store.read_snapshot(obj_or_name)
@@ -317,6 +326,7 @@ class SnapshotProject:
         return self._attach_campaign(campaign)
 
     def close(self) -> None:
+        """Close project storage without invalidating detached scientific results."""
         self._store.close()
 
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
@@ -1279,6 +1289,7 @@ class SnapshotProject:
         return nodes, encode(root)
 
 def open_snapshot_project(path: str | Path) -> SnapshotProject:
+    """Open or create a directory-backed scientific snapshot project."""
     directory = Path(path).expanduser().resolve()
     if directory.exists() and not directory.is_dir():
         raise ProjectPersistenceError("Snapshot project path must be a directory.")

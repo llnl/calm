@@ -13,6 +13,7 @@ from ase import Atoms
 
 from calm.bulk.bulk import Bulk
 from calm.bulk.material import Material
+from calm.types import SurfaceGenerationEvidence
 from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
@@ -299,7 +300,7 @@ class Surface:
         return self._normal.copy()
 
     @property
-    def generation(self) -> dict[str, Any]:
+    def generation(self) -> SurfaceGenerationEvidence:
         return deepcopy(self._generation)
 
     @property

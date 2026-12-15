@@ -18,10 +18,12 @@ def _contract() -> dict:
 
 
 def test_project_public_methods_match_the_reviewed_contract_exactly() -> None:
+    from calm import Project as SnapshotProject
+
     expected = [row["name"] for row in _contract()["project_methods"]]
     actual = [
         name
-        for name, value in Project.__dict__.items()
+        for name, value in SnapshotProject.__dict__.items()
         if inspect.isfunction(value) and not name.startswith("_")
     ]
     assert actual == expected

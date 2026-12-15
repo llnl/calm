@@ -54,7 +54,5 @@ def test_workspace_and_slab_construction_types_are_not_public_exports() -> None:
         "open_workspace",
         "Slab",
         "SlabSpec",
-        "Surface",
-        "search_interfaces",
         "search_interface_grid",
     }.isdisjoint(api.PUBLIC_EXPORTS)

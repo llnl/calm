@@ -3,8 +3,7 @@
 All supported user imports originate from :mod:`calm`.  Implementation
 packages such as :mod:`calm.project`, :mod:`calm.interface`, and
 :mod:`calm.slab` are internal and may change without compatibility guarantees.
-The public workflow is project-centered: open a :class:`Project`, provide typed
-workflow settings, and operate on project records returned by that project.
+Scientific operations are standalone; a snapshot project is optional.
 """
 
 from __future__ import annotations
@@ -29,9 +28,7 @@ _OPTIONAL_DEP_INSTALL_HINTS: dict[str, str] = {
 _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "__version__": ("calm._version", "__version__"),
     # Project entry point.
-    # Project remains the legacy managed facade through M08. The new content
-    # snapshot API is entered via open_project and exposes its own runtime type.
-    "Project": ("calm.public.project", "Project"),
+    "Project": ("calm.project.snapshot_project", "SnapshotProject"),
     "open_project": ("calm.project.snapshot_project", "open_snapshot_project"),
     # User-authored workflow inputs.
     "Material": ("calm.bulk.material", "Material"),
@@ -39,6 +36,14 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "BulkOptimizationSettings": ("calm.bulk.optimization", "BulkOptimizationSettings"),
     "BulkOptimizationResult": ("calm.bulk.optimization", "BulkOptimizationResult"),
     "optimize_bulk": ("calm.bulk.optimization", "optimize_bulk"),
+    "Surface": ("calm.slab.surface", "Surface"),
+    "SurfaceCollection": ("calm.slab.surface", "SurfaceCollection"),
+    "generate_surfaces": ("calm.slab.surface", "generate_surfaces"),
+    "search_interfaces": ("calm.interface.search", "search_interfaces"),
+    "InterfaceSearchResult": ("calm.interface.results", "InterfaceSearchResult"),
+    "InterfaceCandidate": ("calm.interface.model", "InterfaceCandidate"),
+    "CandidateCollection": ("calm.interface.model", "CandidateCollection"),
+    "Interface": ("calm.interface.model", "Interface"),
     "SearchSettings": ("calm.public.inputs.settings", "SearchSettings"),
     "StrainPartitionSettings": (
         "calm.public.inputs.settings",
@@ -124,51 +129,23 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "DatasetSplitSettings",
     ),
     "DatasetSettings": ("calm.public.inputs.settings", "DatasetSettings"),
-    # Existing managed declaration classes remain stable through the transition.
-    # Snapshot declaration counterparts have explicit temporary names until M08.
-    "CampaignCase": ("calm.public.inputs.campaigns", "CampaignCase"),
-    "CampaignSettings": ("calm.public.inputs.campaigns", "CampaignSettings"),
+    "Dataset": ("calm.project.snapshot_dataset", "Dataset"),
+    "CampaignCase": ("calm.project.campaign_declarations", "CampaignCase"),
+    "CampaignSettings": ("calm.project.campaign_declarations", "CampaignSettings"),
     "CampaignBuildSelection": ("calm.project.campaign_declarations", "CampaignBuildSelection"),
     "Campaign": ("calm.project.campaign_declarations", "Campaign"),
     "CampaignReport": ("calm.project.campaign_declarations", "CampaignReport"),
     "CampaignComparison": ("calm.project.campaign_declarations", "CampaignComparison"),
     "CampaignComparisonGroup": ("calm.project.campaign_declarations", "CampaignComparisonGroup"),
-    "CampaignDeclarationCase": ("calm.project.campaign_declarations", "CampaignCase"),
-    "CampaignDeclarationSettings": ("calm.project.campaign_declarations", "CampaignSettings"),
     # Catchable public workflow failures.
-    "CalmPublicAPIError": ("calm.public.errors", "CalmPublicAPIError"),
-    "CalmDependencyError": ("calm.public.errors", "CalmDependencyError"),
-    "CalmNoCandidatesError": (
-        "calm.public.errors",
-        "CalmNoCandidatesError",
-    ),
-    "AmbiguousProjectQueryError": (
-        "calm.public.errors",
-        "AmbiguousProjectQueryError",
-    ),
-    "SearchIdentityConflictError": (
-        "calm.public.errors",
-        "SearchIdentityConflictError",
-    ),
-    "DatasetIdentityConflictError": (
-        "calm.public.errors",
-        "DatasetIdentityConflictError",
-    ),
-    "CampaignIdentityConflictError": (
-        "calm.public.errors",
-        "CampaignIdentityConflictError",
-    ),
+    "AmbiguousSelectionError": ("calm.slab.surface", "AmbiguousSelectionError"),
+    "IncompleteSearchError": ("calm.interface.search", "IncompleteSearchError"),
+    "CalculationError": ("calm.calculators.exceptions", "CalculatorExecutionError"),
+    "IncompatibleReferenceError": ("calm.exceptions", "IncompatibleReferenceError"),
+    "UnsupportedOperationError": ("calm.exceptions", "UnsupportedOperationError"),
     "ProjectPersistenceError": (
         "calm.public.errors",
         "ProjectPersistenceError",
-    ),
-    "ProjectReproducibilityError": (
-        "calm.public.errors",
-        "ProjectReproducibilityError",
-    ),
-    "DatasetValidationError": (
-        "calm.public.records.datasets",
-        "DatasetValidationError",
     ),
     "UnsupportedReferenceWorkflowError": (
         "calm.public.errors",
@@ -176,14 +153,24 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     ),
     # Packaged tutorial data.
     "tutorial_structure": ("calm.structure.tutorials", "tutorial_structure"),
-    # File utilities used by the public workflow.
-    "load_structure": ("calm.structure.io", "load_structure"),
-    "write_structure": ("calm.structure.io", "write_structure"),
-    "write_json": ("calm.structure.io", "write_json"),
 }
 
 PUBLIC_EXPORTS = tuple(_EXPORT_MAP)
 __all__ = [name for name in PUBLIC_EXPORTS if name != "__version__"]
+
+# Supporting paths reuse canonical owners rather than defining parallel classes.
+_TYPE_EXPORTS = {
+    **{name: _EXPORT_MAP[name] for name in (
+        "ManualReferenceEvidence", "CampaignBuildSelection", "CampaignReport",
+        "CampaignComparison", "CampaignComparisonGroup",
+    )},
+    "LineageSummary": ("calm.project.snapshot_project", "LineageSummary"),
+    "CampaignCaseResult": ("calm.project.campaign_declarations", "CampaignCaseResult"),
+    "CampaignStageOutcome": ("calm.project.campaign_declarations", "CampaignStageOutcome"),
+    "StrainSample": ("calm.interface.refinement.scan", "StrainPartitionSample"),
+    "RegistryProposal": ("calm.interface.refinement.registry_search", "RegistryTraceRecord"),
+    "ReferenceCapability": ("calm.public.inputs.settings", "ReferenceEnergyCapability"),
+}
 
 
 def _validate_contract() -> None:

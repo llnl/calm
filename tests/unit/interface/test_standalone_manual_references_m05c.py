@@ -472,6 +472,7 @@ def test_manual_references_fail_closed_without_compatible_typed_evidence(interfa
 @pytest.mark.parametrize("mutation", ["in_plane_cell", "intrablock_position"])
 def test_manual_unrelaxed_surface_rejects_incompatible_cleavage_geometry(interface, mutation):
     from dataclasses import replace
+    from calm import IncompatibleReferenceError
     from calm.interface.energy.standalone import (
         _structure_fingerprint,
         manual_reference_energies,
@@ -496,7 +497,7 @@ def test_manual_unrelaxed_surface_rejects_incompatible_cleavage_geometry(interfa
             _structure_fingerprint(changed), evidence.reference_geometry_fingerprints[1]
         ),
     )
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(IncompatibleReferenceError, match=message):
         manual_reference_energies(
             raw,
             convention=convention,

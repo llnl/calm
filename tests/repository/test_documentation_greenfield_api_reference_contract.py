@@ -65,7 +65,6 @@ def test_public_api_overview_is_complete_and_routes_every_lookup_mode() -> None:
 def test_api_reference_contract_records_exact_live_coverage() -> None:
     site = _site_contract()["api_reference"]
     public = _public_contract()
-    tables = json.loads(TABLE_CONTRACT.read_text(encoding="utf-8"))
 
     assert site["implemented_phase"] == "G6"
     assert site["authored_overview"] == "docs/reference/public-api.md"
@@ -74,7 +73,8 @@ def test_api_reference_contract_records_exact_live_coverage() -> None:
         "top_level_exports": len(public["exports"]),
         "project_operations": len(public["project_methods"]),
         "returned_object_types": len(public["workflow_objects"]),
-        "table_view_owners": len(tables["current_view_owners"]),
+        "supporting_types": len(public["supporting_types"]),
+        "table_view_owners": 0,  # Legacy named table views are not on the snapshot API.
     }
 
 

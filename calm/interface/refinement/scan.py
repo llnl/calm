@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 
+from calm.exceptions import UnsupportedOperationError
+
 from calm.interface.refinement.contract import (
     canonical_strain_metric,
     select_strain_point,
@@ -144,14 +146,14 @@ def scan_strain_partition(
     if not isinstance(interface, Interface):
         raise TypeError("interface must be a calm Interface.")
     if interface.candidate is None:
-        raise ValueError(
+        raise UnsupportedOperationError(
             "Standalone strain scans require a candidate-built Interface with "
             "its exact crystallographic correspondence."
         )
     if interface.stage != "built" or any(
         row.get("operation") == "interface.relax" for row in interface.history
     ):
-        raise ValueError(
+        raise UnsupportedOperationError(
             "Strain-partition scans reconstruct candidate geometry and do not "
             "accept relaxed or terminal interfaces."
         )
