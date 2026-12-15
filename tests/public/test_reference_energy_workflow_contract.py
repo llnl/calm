@@ -488,16 +488,6 @@ def test_search_scoped_reference_queries_do_not_mix_runs_or_searches():
     }
 
 
-def test_example_08_uses_first_class_reference_workflow():
-    source = Path("examples/08_evaluate_interface_energetics.py").read_text(
-        encoding="utf-8"
-    )
-    assert "project.evaluate_reference_energies(" in source
-    assert "references = reference_workflow" in source
-    assert "reference_workflow.write_table(" in source
-    assert "CALM_EXAMPLE_08_REFERENCE_MODE" in source
-
-
 def test_reference_workflow_public_and_lineage_contracts_are_documented():
     project_source = Path("calm/public/project.py").read_text(encoding="utf-8")
     thermo_source = Path(

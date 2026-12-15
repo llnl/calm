@@ -254,208 +254,39 @@ def test_public_api_fixture_profiles_cover_workflow_boundaries() -> None:
         )
 
 
-def test_public_api_parity_orchestrates_direct_persisted_resume_and_reopen(
-    tmp_path, monkeypatch
-) -> None:
-    import sys
-    import types
-    from types import SimpleNamespace
+def test_public_api_parity_orchestrates_direct_persisted_resume_and_reopen(tmp_path) -> None:
+    import json
+    from pathlib import Path
 
     from benchmarks.benchmarks.claims.claim_ids import ClaimStatus
-    from benchmarks.benchmarks.claims.public_api_parity import (
-        run_public_api_parity_qualification,
-    )
+    from benchmarks.benchmarks.claims.public_api_parity import run_public_api_parity_qualification
 
-    direct_row = _row()
-    direct_row["slab_a_uid"] = "slab:v2:a"
-    direct_row["slab_b_uid"] = "slab:v2:b"
-
-    payload = {
-        key: value
-        for key, value in direct_row.items()
-        if key
-        not in {
-            "score",
-            "n_atoms_interface",
-            "prototype_uid",
-            "is_pareto",
-            "pareto_rank",
-            "pareto_policy",
-            "pareto_policy_version",
-            "pareto_population_scope",
-            "pareto_population_size",
-            "pareto_d_cell_key",
-        }
-    }
-    payload["interface_prototype_uid"] = direct_row["prototype_uid"]
-    payload["metrics"] = {
-        "match_score": direct_row["score"],
-        "d_cell": direct_row["d_cell"],
-        "d_area": direct_row["d_area"],
-        "d_shape": direct_row["d_shape"],
-        "d_size": direct_row["d_size"],
-        "rel_da": direct_row["rel_da"],
-        "rel_db": direct_row["rel_db"],
-        "d_gamma_deg": direct_row["d_gamma_deg"],
-        "n_atoms_interface": direct_row["n_atoms_interface"],
-    }
-    payload["pareto"] = {
-        "is_member": direct_row["is_pareto"],
-        "rank": direct_row["pareto_rank"],
-        "policy": direct_row["pareto_policy"],
-        "version": direct_row["pareto_policy_version"],
-        "population_scope": direct_row["pareto_population_scope"],
-        "population_size": direct_row["pareto_population_size"],
-        "d_cell_key": direct_row["pareto_d_cell_key"],
-    }
-    persisted_row = {
-        "payload": payload,
-        "uid_full": "proto:v2:storage-row",
-        "prototype_uid": "proto:v2:storage-row",
-        "match_score": direct_row["score"],
-        "n_atoms": direct_row["n_atoms_interface"],
-        "pareto_population_size": 1,
-    }
-
-    class FakeSearchSettings:
-        def __init__(self, **values):
-            self.values = dict(values)
-
-        def validate(self) -> None:
-            return None
-
-        def to_dict(self):
-            return dict(self.values)
-
-        def to_internal_config(self):
-            return dict(self.values)
-
-    class FakeMaterial:
-        @classmethod
-        def from_file(cls, path, *, name):
-            return SimpleNamespace(path=str(path), name=name)
-
-    class FakeSurface:
-        def __init__(self, uid):
-            self.uid_full = uid
-
-        def to_surface(self):
-            return self
-
-        def to_slab(self):
-            return SimpleNamespace(uid=self.uid_full)
-
-    class FakeCandidates:
-        def __init__(self, rows):
-            self._rows = list(rows)
-
-        def records(self):
-            return list(self._rows)
-
-        def __len__(self):
-            return len(self._rows)
-
-    class FakeSearch:
-        def __init__(self, state):
-            self._state = state
-            self.record = SimpleNamespace(
-                run_uid_full=state["run_uid"],
-                search_identity=state["search_identity"],
-            )
-
-        def candidates(self):
-            return FakeCandidates(self._state["records"])
-
-    stores = {}
-
-    class FakeProject:
-        def __init__(self, path):
-            self.path = path
-            self.state = stores.setdefault(str(path), {"searches": {}, "runs": {}})
-
-        def add_material(self, material, *, name):
-            return SimpleNamespace(material=material, name=name)
-
-        def generate_surfaces(self, materials, *, millers, layers, vacuum):
-            return None
-
-        def surface(self, *, material, miller, termination_shift):
-            uid = "slab:v2:a" if material == "benchmark_LiF" else "slab:v2:b"
-            return FakeSurface(uid)
-
-        def search_interfaces(
-            self, surface_a, surface_b, *, settings, name, resume
-        ):
-            if name not in self.state["searches"]:
-                run_uid = "run:v2:test"
-                search_identity = "search:v2:test"
-                state = {
-                    "run_uid": run_uid,
-                    "search_identity": search_identity,
-                    "records": [persisted_row],
-                }
-                self.state["searches"][name] = state
-                self.state["runs"][run_uid] = SimpleNamespace(
-                    status="done",
-                    spec={
-                        "implementation": "primitive_coupled_pair_v2",
-                        "settings": settings.to_dict(),
-                        "search_identity": search_identity,
-                        "surface_a": {"uid_full": surface_a.uid_full},
-                        "surface_b": {"uid_full": surface_b.uid_full},
-                    },
-                    progress={"phase": "complete", "n_candidates": 1},
-                )
-            return FakeSearch(self.state["searches"][name])
-
-        def run(self, uid):
-            return self.state["runs"][uid]
-
-        def search(self, name):
-            return FakeSearch(self.state["searches"][name])
-
-    def fake_open_project(path):
-        # Retain the exact requested path so reopened calls share one in-memory
-        # state and the expected database artifact location.
-        requested = type(tmp_path)(path)
-        requested.mkdir(parents=True, exist_ok=True)
-        (requested / "calm.sqlite").write_bytes(b"sqlite-fixture")
-        return FakeProject(requested)
-
-    def fake_find_prototypes(slab_a, slab_b, *, config):
-        assert slab_a.uid == "slab:v2:a"
-        assert slab_b.uid == "slab:v2:b"
-        return SimpleNamespace(prototypes=[direct_row], pareto_population_size=1)
-
-    calm_module = types.ModuleType("calm")
-    calm_module.__path__ = []  # type: ignore[attr-defined]
-    calm_module.Material = FakeMaterial
-    calm_module.SearchSettings = FakeSearchSettings
-    calm_module.open_project = fake_open_project
-    interface_module = types.ModuleType("calm.interface")
-    interface_module.__path__ = []  # type: ignore[attr-defined]
-    pipeline_module = types.ModuleType("calm.interface.pipeline")
-    pipeline_module.find_prototypes = fake_find_prototypes
-    monkeypatch.setitem(sys.modules, "calm", calm_module)
-    monkeypatch.setitem(sys.modules, "calm.interface", interface_module)
-    monkeypatch.setitem(sys.modules, "calm.interface.pipeline", pipeline_module)
-
-    lif = tmp_path / "LiF.poscar"
-    li2o = tmp_path / "Li2O.poscar"
-    lif.write_text("LiF", encoding="utf-8")
-    li2o.write_text("Li2O", encoding="utf-8")
     artifacts = run_public_api_parity_qualification(
         output_root=tmp_path / "out",
-        repository_root=tmp_path,
+        repository_root=Path(__file__).resolve().parents[3],
         command=("python", "-m", "benchmarks.run_public_api_parity_qualification"),
-        config=PublicApiParityConfig(
-            fixture_ids=("lif_li2o_100_heterointerface",),
-            structure_lif=lif,
-            structure_li2o=li2o,
-        ),
+        config=PublicApiParityConfig(),
     )
 
-    assert artifacts.result.status is ClaimStatus.PASS
+    comparisons = [json.loads(line) for line in artifacts.comparisons.read_text().splitlines()]
+    assert artifacts.result.status is ClaimStatus.PASS, [row for row in comparisons if not row["passed"]]
     assert artifacts.project_database.is_file()
-    assert artifacts.summary.is_file()
-    assert artifacts.comparisons.is_file()
+    summary = json.loads(artifacts.summary.read_text())
+    fixtures = [json.loads(line) for line in artifacts.fixture_results.read_text().splitlines()]
+    assert summary["fixture_count"] == len(fixtures) == 7
+    assert summary["comparison_count"] == len(comparisons) == 35
+    assert {row["observed_stage"] for row in comparisons} == {
+        "standalone_search", "project_search", "project_resume", "resumed_unfinished_case", "reopened_project",
+    }
+    assert all(row["float_atol"] == row["float_rtol"] == 1e-12 for row in comparisons)
+    for fixture in fixtures:
+        evidence = fixture["run_evidence"]
+        assert evidence["source_run_id"] != evidence["resumed_run_id"]
+        assert evidence["reused"] is True and evidence["unfinished_case_reused"] is False
+        assert evidence["search_content_id"]
+        assert fixture["direct_identity_set_sha256"] == fixture["reopened_identity_set_sha256"]
+    by_id = {row["fixture"]["fixture_id"]: row for row in fixtures}
+    empty = by_id["lif_li2o_100_atom_limit_empty"]
+    assert empty["direct_candidate_count"] == empty["reopened_candidate_count"] == 0
+    truncated = by_id["lif_li2o_100_truncated"]
+    assert truncated["direct_pareto_population_size"] > truncated["reopened_candidate_count"] == 1

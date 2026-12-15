@@ -153,11 +153,3 @@ def test_followup_workflow_results_offer_table_reporting(tmp_path: Path) -> None
         "thermodynamic_quantity",
     ]
     energy.write_table(tmp_path / "energy.csv", kind="all")
-
-
-def test_example_10_uses_campaign_reporting_api() -> None:
-    source = Path("examples/10_run_interface_campaign.py").read_text(
-        encoding="utf-8"
-    )
-    assert "result.write_table(results_output)" in source
-    assert "csv.DictWriter" not in source

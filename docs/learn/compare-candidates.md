@@ -108,7 +108,7 @@ The default candidate table contains the most useful comparison fields:
 
 | Field | Interpretation |
 |---|---|
-| `candidate_id` | Short identifier used to select or trace a candidate. |
+| `occurrence_id` | Exact identifier of a candidate occurrence in the search. |
 | `n_atoms_estimate` | Estimated atom count of the constructed interface. |
 | `d_cell` | Dimensionless cell mismatch measure; smaller is a closer cell match. |
 | `d_area` | Area-change contribution to `d_cell`. |
@@ -143,7 +143,7 @@ path = Path("examples/work/compare-candidates/outputs/candidates-shortlist.csv")
 with path.open(newline="", encoding="utf-8") as handle:
     for row in csv.DictReader(handle):
         print(
-            row["candidate_id"],
+            row["occurrence_id"],
             row["n_atoms_estimate"],
             row["d_cell"],
             row["max_principal_strain"],

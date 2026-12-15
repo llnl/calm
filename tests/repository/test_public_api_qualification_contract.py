@@ -141,7 +141,8 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
     assert science["science-skip-allowlist"].count("--allow-skipped") == 1
 
     examples = matrix["profiles"]["examples"]["checks"][0]
-    assert "tensorpotential" in examples["requires_modules"]
+    assert set(examples["requires_modules"]) == {"ase", "spglib", "sqlalchemy"}
+    assert "engineering/qualification/run_numbered_examples.py" in examples["command"]
     packaging = {
         check["id"]: check["command"]
         for check in matrix["profiles"]["packaging"]["checks"]

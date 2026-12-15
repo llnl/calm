@@ -349,20 +349,3 @@ def test_dataset_validation_and_export_summaries_are_user_facing(tmp_path: Path)
     assert "  items: 2" in summary
     assert "  files: 1" in summary
     assert "  checksums: 1" in summary
-
-
-def test_example_09_uses_search_scoping_and_typed_reporting():
-    source = Path("examples/09_build_interface_dataset.py").read_text(
-        encoding="utf-8"
-    )
-    assert "project.search(SEARCH_NAME)" in source
-    assert "search.thermodynamic_results(" in source
-    assert 'status="completed"' in source
-    assert "latest_run=True" in source
-    assert "project.energy_results().completed()" not in source
-    assert "validation.raise_for_errors()" in source
-    assert "validation.summary()" in source
-    assert "readiness.raise_for_errors()" in source
-    assert "readiness.summary()" in source
-    assert "exported.summary()" in source
-    assert ".to_dict()" not in source

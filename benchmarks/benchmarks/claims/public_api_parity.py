@@ -1,12 +1,12 @@
-"""C6 parity between the production kernel and project-centered public API.
+"""C6 parity between the production kernel, standalone API and snapshots.
 
 The qualification runs the same atomistic surface pair and ``SearchSettings``
-through four independently observed layers:
+through independently observed layers:
 
 1. direct :func:`calm.interface.pipeline.find_prototypes` execution;
-2. the first completed :meth:`calm.Project.search_interfaces` result;
-3. the completed-search resume/reuse path; and
-4. a newly reopened project reading the persisted run and prototypes.
+2. standalone search and the first committed campaign search;
+3. reuse of that checkpoint on interrupted-campaign resume; and
+4. a named search snapshot read after reopening the project.
 
 Pass/fail requires exact equality of policy-qualified pair identities, primitive
 build recipes, bounded source provenance, authoritative Pareto metadata, and
@@ -777,21 +777,6 @@ def _default_structure_path(repository_root: Path, filename: str) -> Path:
     return repository_root / "examples" / "Structures" / filename
 
 
-def _material_label(material: str) -> str:
-    return f"benchmark_{material}"
-
-
-def _surface_selector(project: Any, fixture: PublicApiParityFixture, side: str) -> Any:
-    material = getattr(fixture, f"material_{side}")
-    miller = getattr(fixture, f"miller_{side}")
-    shift = getattr(fixture, f"termination_shift_{side}")
-    return project.surface(
-        material=_material_label(material),
-        miller=miller,
-        termination_shift=int(shift),
-    )
-
-
 def _inventory_from_direct(result: Any) -> dict[str, Any]:
     return build_inventory(
         list(result.prototypes),
@@ -800,85 +785,86 @@ def _inventory_from_direct(result: Any) -> dict[str, Any]:
     )
 
 
-def _candidate_pareto_population(records: Sequence[Any]) -> int:
-    if not records:
-        return 0
-    values = set()
-    for record in records:
-        row = _row_from_object(record)
-        value = row.get("pareto_population_size")
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise ValueError(
-                "persisted candidate is missing authoritative Pareto population size"
-            )
-        values.add(int(value))
-    if len(values) != 1:
-        raise ValueError(
-            f"persisted candidates disagree on Pareto population size: {sorted(values)}"
-        )
-    return next(iter(values))
-
-
 def _inventory_from_search(search: Any, *, stage: str) -> dict[str, Any]:
-    records = search.candidates().records()
+    records = []
+    for candidate in search.candidates:
+        prototype = candidate.group_prototype
+        row = {
+            **prototype.to_dict(), **candidate.to_dict(),
+            "prototype_uid": candidate.prototype_group_key,
+            "slab_a_uid": prototype.slab_a_uid, "slab_b_uid": prototype.slab_b_uid,
+        }
+        for side in ("a", "b"):
+            recipe = getattr(prototype, f"supercell_{side}").to_dict()
+            row[f"supercell_{side}"] = {
+                **recipe, "N_tot": getattr(candidate, f"supercell_{side}"),
+                "R_sup": getattr(candidate, f"rotation_{side}"),
+            }
+        records.append(row)
     return build_inventory(
         records,
         stage=stage,
-        pareto_population_size=_candidate_pareto_population(records),
+        pareto_population_size=search.n_admitted,
     )
 
 
-def _validate_search_run(
-    project: Any,
+def _validate_search(
     search: Any,
     *,
     fixture: PublicApiParityFixture,
     surface_a: Any,
     surface_b: Any,
     settings: Any,
-) -> dict[str, Any]:
-    run_uid = getattr(search.record, "run_uid_full", None)
-    if not run_uid:
-        raise ValueError("persisted search is missing run_uid_full")
-    run = project.run(str(run_uid))
-    spec = dict(getattr(run, "spec", {}) or {})
-    progress = dict(getattr(run, "progress", {}) or {})
-    if getattr(run, "status", None) != "done":
-        raise ValueError(f"search run is not done: {getattr(run, 'status', None)!r}")
-    if spec.get("implementation") != PUBLIC_MATCH_IMPLEMENTATION:
-        raise ValueError("run spec does not identify primitive_coupled_pair_v2")
-    if spec.get("settings") != settings.to_dict():
-        raise ValueError("run spec settings differ from requested SearchSettings")
-    search_identity = str(getattr(search.record, "search_identity", "") or "")
-    if not search_identity or spec.get("search_identity") != search_identity:
-        raise ValueError("run spec search identity is missing or inconsistent")
-    expected_uids = {
-        "surface_a": str(getattr(surface_a, "uid_full", "") or ""),
-        "surface_b": str(getattr(surface_b, "uid_full", "") or ""),
-    }
-    for field, uid in expected_uids.items():
-        surface_spec = spec.get(field)
-        if (
-            not isinstance(surface_spec, Mapping)
-            or str(surface_spec.get("uid_full")) != uid
-        ):
-            raise ValueError(f"run spec {field} identity is inconsistent")
-    count = len(search.candidates())
-    if progress.get("phase") != "complete" or progress.get("n_candidates") != count:
-        raise ValueError(
-            "run progress is incomplete or candidate count is inconsistent"
-        )
+    direct: Any,
+) -> None:
+    if not search.complete or not search.verify_identity():
+        raise ValueError("search is incomplete or its identity cannot be verified")
+    if search.audit["implementation"] != PUBLIC_MATCH_IMPLEMENTATION or search.requested_settings != settings:
+        raise ValueError("search implementation or requested settings differ")
+    if (search.surface_a.scientific_id, search.surface_b.scientific_id) != (
+        surface_a.scientific_id, surface_b.scientific_id
+    ):
+        raise ValueError("search ordered surface identities differ")
+    if (search.n_admitted != direct.pareto_population_size
+            or search.admitted_population_digest != direct.admitted_population_digest
+            or _json_native(search.admitted_population_witness) != _json_native(direct.admitted_population_witness)
+            or _json_native(search.audit) != _json_native(direct.enumeration_audit.to_dict(cumulative=False))):
+        raise ValueError("exact admitted membership or enumeration evidence differs from direct kernel")
+    count = len(search.candidates)
     if fixture.expected_population == "empty" and count != 0:
         raise ValueError(f"fixture expected an empty population, observed {count}")
     if fixture.expected_population == "nonempty" and count <= 0:
         raise ValueError("fixture expected a nonempty population")
-    return {
-        "run_uid_full": str(run_uid),
-        "run_status": str(run.status),
-        "search_identity": search_identity,
-        "run_spec": _json_native(spec),
-        "run_progress": _json_native(progress),
-    }
+
+
+def _interrupt_after_search_checkpoint(campaign, search_interfaces):
+    """Interrupt the second case, leaving the first search checkpoint committed."""
+    from unittest.mock import patch
+
+    calls = 0
+
+    class QualificationInterrupt(KeyboardInterrupt):
+        pass
+
+    def search_then_interrupt(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise QualificationInterrupt()
+        return search_interfaces(*args, **kwargs)
+
+    with patch("calm.interface.search.search_interfaces", search_then_interrupt):
+        try:
+            campaign.run()
+        except QualificationInterrupt:
+            pass
+        else:
+            raise RuntimeError("C6 did not reach the second search case")
+    report, = campaign.reports()
+    first, second = (case.stages[0] for case in report.cases)
+    if (report.status, first.status, second.status) != ("interrupted", "completed", "interrupted"):
+        raise RuntimeError("C6 interruption did not preserve the completed search checkpoint")
+    return report.run_id, first.results[0]
 
 
 @dataclass(frozen=True)
@@ -938,97 +924,84 @@ def run_public_api_parity_qualification(
         shutil.rmtree(project_dir)
 
     # Scientific imports are intentionally local to execution.
-    from calm import Material, SearchSettings, open_project
-    from calm.interface.pipeline import find_prototypes
+    from unittest.mock import patch
 
-    project = open_project(project_dir)
-    used_materials = sorted(
-        {fixture.material_a for fixture in fixtures}.union(
-            fixture.material_b for fixture in fixtures
-        )
-    )
-    for material in used_materials:
-        label = _material_label(material)
-        project.add_material(
-            Material.from_file(structure_paths[material], name=label),
-            name=label,
-        )
-    millers = sorted(
-        {
-            tuple(fixture.miller_a)
-            for fixture in fixtures
-        }.union(tuple(fixture.miller_b) for fixture in fixtures)
-    )
-    project.generate_surfaces(
-        [_material_label(material) for material in used_materials],
-        millers=millers,
-        layers=config.layers,
-        vacuum=config.vacuum,
-    )
+    from ase.io import read
+    from calm import CampaignCase, CampaignSettings, Material, SearchSettings, generate_surfaces, open_project, search_interfaces
+    from calm.interface.pipeline import find_prototypes
+    from calm.interface.search import _matching_slab
+
+    materials = {name: Material.from_ase(read(path)) for name, path in structure_paths.items()}
+    surfaces = {}
+
+    def select_surface(material, miller, shift):
+        key = (material, miller)
+        if key not in surfaces:
+            surfaces[key] = generate_surfaces(materials[material], miller=miller,
+                                              layers=config.layers, vacuum=config.vacuum)
+        return surfaces[key].one(termination_shift=shift)
 
     fixture_results: list[dict[str, Any]] = []
     inventories: list[dict[str, Any]] = []
     comparisons: list[dict[str, Any]] = []
-    fixture_runtime: dict[str, float] = {}
-    surface_uids_by_fixture: dict[str, dict[str, str]] = {}
-    immediate_searches: dict[str, dict[str, Any]] = {}
-
     for fixture in fixtures:
         started = time.perf_counter()
-        surface_a = _surface_selector(project, fixture, "a")
-        surface_b = _surface_selector(project, fixture, "b")
-        surface_uids_by_fixture[fixture.fixture_id] = {
-            "surface_a": str(surface_a.uid_full),
-            "surface_b": str(surface_b.uid_full),
-        }
+        surface_a = select_surface(fixture.material_a, fixture.miller_a, fixture.termination_shift_a)
+        surface_b = select_surface(fixture.material_b, fixture.miller_b, fixture.termination_shift_b)
         settings = SearchSettings(**dict(fixture.settings))
-        settings.validate()
-        slab_a = surface_a.to_surface().to_slab()
-        slab_b = surface_b.to_surface().to_slab()
         direct_result = find_prototypes(
-            slab_a,
-            slab_b,
+            _matching_slab(surface_a), _matching_slab(surface_b),
             config=settings.to_internal_config(),
         )
         direct_inventory = _inventory_from_direct(direct_result)
-        search = project.search_interfaces(
-            surface_a,
-            surface_b,
-            settings=settings,
-            name=fixture.fixture_id,
-            resume=False,
-        )
-        run_evidence = _validate_search_run(
-            project,
-            search,
-            fixture=fixture,
-            surface_a=surface_a,
-            surface_b=surface_b,
-            settings=settings,
-        )
-        persisted_inventory = _inventory_from_search(
-            search,
-            stage="project_search",
-        )
-        resumed = project.search_interfaces(
-            surface_a,
-            surface_b,
-            settings=settings,
-            name=fixture.fixture_id,
-            resume=True,
-        )
-        resumed_inventory = _inventory_from_search(
-            resumed,
-            stage="project_resume",
-        )
-        resumed_run_uid = str(getattr(resumed.record, "run_uid_full", "") or "")
-        if resumed_run_uid != run_evidence["run_uid_full"]:
-            raise ValueError("completed-search resume path changed the run UID")
+        search = search_interfaces(surface_a, surface_b, settings=settings)
+        campaign_name = f"{fixture.fixture_id}:campaign"
+        with open_project(project_dir) as project:
+            project.save(search, name=fixture.fixture_id)
+            content_id = project.lineage(fixture.fixture_id).root_content_id
+            campaign = project.create_campaign(
+                name=campaign_name,
+                cases=tuple(CampaignCase(name, surface_a, surface_b) for name in ("checkpoint", "interrupted")),
+                settings=CampaignSettings(("search",), search_settings=settings),
+            )
+            source_run_id, committed = _interrupt_after_search_checkpoint(campaign, search_interfaces)
+            if project.lineage(committed).root_content_id != content_id:
+                raise ValueError("campaign search differs from the named standalone snapshot")
+
+        with open_project(project_dir) as project:
+            reopened_search = project.load(fixture.fixture_id)
+            campaign = project.load(campaign_name)
+            with patch("calm.interface.search.search_interfaces", wraps=search_interfaces) as rerun:
+                resumed = campaign.run(resume=True)
+            first, second = (case.stages[0] for case in resumed.cases)
+            if (rerun.call_count != 1 or resumed.status != "completed" or resumed.run_id == source_run_id
+                    or not first.reused or first.source_run_id != source_run_id or second.reused):
+                raise ValueError("resume did not reuse only the committed search checkpoint")
+            persisted_resume = campaign.reports()[-1]
+            persisted_first, persisted_second = (case.stages[0] for case in persisted_resume.cases)
+            if (persisted_resume.run_id != resumed.run_id or persisted_resume.status != "completed"
+                    or not persisted_first.reused or persisted_first.source_run_id != source_run_id
+                    or persisted_second.reused):
+                raise ValueError("reopened report lost the resumed checkpoint lineage")
+            for observed in (reopened_search, *first.results, *second.results,
+                             *persisted_first.results, *persisted_second.results):
+                if project.lineage(observed).root_content_id != content_id:
+                    raise ValueError("reopened or resumed search snapshot content identity changed")
+
+        for observed in (search, committed, first.results[0], second.results[0], reopened_search):
+            _validate_search(observed, fixture=fixture, surface_a=surface_a, surface_b=surface_b,
+                             settings=settings, direct=direct_result)
+
+        persisted_inventory = _inventory_from_search(committed, stage="project_search")
+        reopened_inventory = _inventory_from_search(reopened_search, stage="reopened_project")
 
         fixture_inventories = (
             direct_inventory,
+            _inventory_from_search(search, stage="standalone_search"),
             persisted_inventory,
-            resumed_inventory,
+            _inventory_from_search(first.results[0], stage="project_resume"),
+            _inventory_from_search(second.results[0], stage="resumed_unfinished_case"),
+            reopened_inventory,
         )
         inventories.extend(
             {
@@ -1037,85 +1010,44 @@ def run_public_api_parity_qualification(
             }
             for inventory in fixture_inventories
         )
-        local_comparisons = (
+        all_comparisons = tuple(
             compare_inventories(
                 direct_inventory,
-                persisted_inventory,
+                inventory,
                 float_atol=config.float_atol,
                 float_rtol=config.float_rtol,
-            ),
-            compare_inventories(
-                direct_inventory,
-                resumed_inventory,
-                float_atol=config.float_atol,
-                float_rtol=config.float_rtol,
-            ),
+            ) for inventory in fixture_inventories[1:]
         )
         comparisons.extend(
             {"fixture_id": fixture.fixture_id, **comparison}
-            for comparison in local_comparisons
+            for comparison in all_comparisons
         )
-        immediate_searches[fixture.fixture_id] = {
-            "fixture": fixture,
-            "settings": settings,
-            "run_evidence": run_evidence,
-            "direct_inventory": direct_inventory,
-            "persisted_inventory": persisted_inventory,
-            "resumed_inventory": resumed_inventory,
-            "comparisons": list(local_comparisons),
-        }
-        fixture_runtime[fixture.fixture_id] = time.perf_counter() - started
-
-    # Create a genuinely new Project/workspace object and re-read every search.
-    reopened = open_project(project_dir)
-    for fixture in fixtures:
-        immediate = immediate_searches[fixture.fixture_id]
-        reopened_search = reopened.search(fixture.fixture_id)
-        reopened_inventory = _inventory_from_search(
-            reopened_search,
-            stage="reopened_project",
-        )
-        run_uid = str(getattr(reopened_search.record, "run_uid_full", "") or "")
-        if run_uid != immediate["run_evidence"]["run_uid_full"]:
-            raise ValueError("reopened project resolved a different run UID")
-        reopened_run = reopened.run(run_uid)
-        if getattr(reopened_run, "status", None) != "done":
-            raise ValueError("reopened run is not complete")
-        inventories.append(
-            {"fixture_id": fixture.fixture_id, **reopened_inventory}
-        )
-        reopened_comparison = compare_inventories(
-            immediate["direct_inventory"],
-            reopened_inventory,
-            float_atol=config.float_atol,
-            float_rtol=config.float_rtol,
-        )
-        comparisons.append(
-            {"fixture_id": fixture.fixture_id, **reopened_comparison}
-        )
-        all_comparisons = (*immediate["comparisons"], reopened_comparison)
         passed = all(bool(item["passed"]) for item in all_comparisons)
         fixture_results.append(
             {
                 "schema": PUBLIC_API_PARITY_FIXTURE_SCHEMA,
                 "fixture": fixture.to_dict(),
                 "fixture_sha256": fixture.sha256(),
-                "surface_uids": surface_uids_by_fixture[fixture.fixture_id],
-                "run_evidence": immediate["run_evidence"],
-                "direct_candidate_count": immediate["direct_inventory"][
+                "surface_uids": {"surface_a": surface_a.scientific_id, "surface_b": surface_b.scientific_id},
+                "run_evidence": {"source_run_id": source_run_id, "resumed_run_id": resumed.run_id,
+                                 "search_content_id": content_id, "search_identity": search.scientific_id,
+                                 "search_request_id": search.search_request_id,
+                                 "admitted_population_digest": search.admitted_population_digest,
+                                 "reused": first.reused, "unfinished_case_reused": second.reused},
+                "direct_candidate_count": direct_inventory[
                     "candidate_count"
                 ],
-                "direct_pareto_population_size": immediate["direct_inventory"][
+                "direct_pareto_population_size": direct_inventory[
                     "pareto_population_size"
                 ],
-                "project_candidate_count": immediate["persisted_inventory"][
+                "project_candidate_count": persisted_inventory[
                     "candidate_count"
                 ],
                 "reopened_candidate_count": reopened_inventory["candidate_count"],
-                "direct_identity_set_sha256": immediate["direct_inventory"][
+                "direct_identity_set_sha256": direct_inventory[
                     "identity_set_sha256"
                 ],
-                "project_identity_set_sha256": immediate["persisted_inventory"][
+                "project_identity_set_sha256": persisted_inventory[
                     "identity_set_sha256"
                 ],
                 "reopened_identity_set_sha256": reopened_inventory[
@@ -1125,7 +1057,7 @@ def run_public_api_parity_qualification(
                 "failed_comparison_count": sum(
                     not bool(item["passed"]) for item in all_comparisons
                 ),
-                "elapsed_seconds": fixture_runtime[fixture.fixture_id],
+                "elapsed_seconds": time.perf_counter() - started,
                 "passed": passed,
             }
         )
@@ -1168,8 +1100,8 @@ def run_public_api_parity_qualification(
         claim_id=ClaimId.C6_PUBLIC_API_PARITY,
         status=ClaimStatus.PASS if all_passed else ClaimStatus.FAIL,
         summary=(
-            "Direct kernel, initial Project search, completed-search resume, and "
-            "reopened project inventories agree exactly for every fixture."
+            "Direct kernel, standalone search, committed and resumed campaign searches, "
+            "and reopened snapshot inventories agree for every fixture."
             if all_passed
             else "One or more public-workflow fixtures disagree with the direct "
             "production-kernel inventory."
@@ -1201,8 +1133,8 @@ def run_public_api_parity_qualification(
             ),
         },
         notes=(
-            "The same persisted GeneratedSurface records and SearchSettings are "
-            "used for direct and project-backed execution.",
+            "The same ordered Surface snapshots and SearchSettings are used for direct, "
+            "standalone, and campaign execution.",
             "Exact parity covers policy-qualified pair identity, primitive build "
             "recipes, bounded source provenance, candidate ordering, prototype and "
             "surface UIDs, and authoritative Pareto metadata.",

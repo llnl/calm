@@ -65,9 +65,9 @@ bulk structures and explicit surface terminations
 The first tutorial stops after interface construction. Three independent,
 canonical programs under `examples/tutorials/` provide the intended learning
 path: construct one interface, compare candidates on the Pareto front, then add
-ASE-EMT refinement, relaxation, and explicit energy references. The ten
-numbered scripts under [`examples/`](examples/README.md) remain the complete
-sequential demonstration workflow.
+ASE-EMT refinement, relaxation, and explicit energy references. The dataset
+and campaign follow-ups under [`examples/`](examples/README.md) consume the
+saved snapshots from the third tutorial.
 
 ## Find the right documentation
 
@@ -76,7 +76,7 @@ sequential demonstration workflow.
 - **Use CALM:** open the workflow chapter for [projects](docs/use/projects.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [construction and refinement](docs/use/build-refine.md), or [datasets and campaigns](docs/use/datasets-campaigns.md).
 - **Understand the science:** begin with [Surface models](docs/understand/surface-models.md) and continue through coherent matching, strain, registry, relaxation, and energetics.
 - **Look something up:** use the [public API](docs/reference/public-api.md), [supported scope](docs/reference/supported-scope.md), [calculator support](docs/reference/calculator-support.md), or troubleshooting pages.
-- **Run the complete demonstration:** use the numbered [examples](examples/README.md).
+- **Run the complete demonstration:** use the canonical [tutorials and follow-ups](examples/README.md).
 
 The [documentation home](docs/index.md) is the entry point for the user manual.
 Its Learn, Use CALM, Understand, and Reference paths separate guided learning,

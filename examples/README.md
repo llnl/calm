@@ -1,12 +1,6 @@
 # CALM examples
 
-This README is the execution guide for the three canonical tutorials, the
-ten numbered scripts, and the standalone analysis examples. The numbered scripts form one sequential workflow and share one
-persistent project. The [tutorial sequence](../docs/learn/first-interface.md)
-teaches the workflow progressively, while the
-[workflow API index](../docs/reference/public-api.md) defines the public
-operations.
-
+Run the canonical tutorials, the dataset and campaign follow-ups, or the standalone analysis examples. See the [public API reference](../docs/reference/public-api.md) for supported operations.
 
 ## Canonical greenfield tutorials
 
@@ -95,107 +89,21 @@ separate prevents unlike units from being presented as one reduction funnel.
 Searches carrying the legacy v1 audit must be rerun with `resume=False` before
 the exact identity counts can be reported.
 
-## Sequential workflow
+## Dataset and campaign follow-ups
 
-Run the scripts in order from the repository root:
+Run the Cu/Ni energetics tutorial first. The follow-ups take its snapshot project and a new output directory:
 
 ```bash
-python examples/01_optimize_materials.py
-python examples/02_generate_surfaces.py
-python examples/03_search_interfaces.py
-python examples/04_compare_interface_searches.py
-python examples/05_build_interfaces.py
-python examples/06_refine_interfaces.py
-python examples/07_relax_interfaces.py
-python examples/08_evaluate_interface_energetics.py
-python examples/09_build_interface_dataset.py
-python examples/10_run_interface_campaign.py
+python examples/tutorials/refine_relax_evaluate.py --work-dir examples/work/refine-relax-evaluate
+project=examples/work/refine-relax-evaluate/refine-relax-evaluate.calm
+python examples/09_build_interface_dataset.py "$project" examples/work/learning
+python examples/10_run_interface_campaign.py "$project" examples/work/campaign
 ```
 
-The first successful calculator-backed optimization locks the shared project to
-one MLIP family and one exact calculator identity.
-`open_project(..., summarize=True)` reports that project-level configuration
-once; reader-facing material, surface, and interface tables omit the redundant
-calculator column. Examples 01 and 02 consume collection-owned `characterization` views, while
-Examples 03 and 05 consume the shared candidate `summary` view. Their terminal
-and CSV schemas are centrally defined rather than repeated in the scripts.
-Example 05 displays only the top Pareto candidates that its construction
-workflow will consume. Candidate strain diagnostics, provenance, and complete
-normalized rows remain available through `view="strain"`,
-`view="provenance"`, and `view="all"`. Exact calculator provenance remains
-persisted and available in full rows and the reproducibility manifest.
-Examples 05-07 additionally export the centrally owned interface `strain`
-view, which separates source-slab construction strain, incremental matching
-strain, current total strain, and relaxation-cell strain. Examples 06-08 use
-centrally owned result `summary` views for refinement, relaxation,
-reference-energy, raw-energy, and thermodynamic CSVs. Their run, backend,
-formula, and artifact lineage remains available through `view="provenance"`,
-while `view="all"` retains the complete public result projection. Example 09
-writes the project-bound dataset's `learning` view by
-default, while dataset-item `summary` and `provenance` views remain available
-for membership inspection. Example 10 writes a concise campaign-case `summary`
-and a separate dynamic `comparison` table for grid dimensions and scalar stage
-metrics.
+- `09_build_interface_dataset.py` joins the exact relaxation, raw energy and adhesion results, validates the learning dataset and exports its manifest and structure. The single prototype group is assigned to training only; there is no held-out assessment.
+- `10_run_interface_campaign.py` declares the saved adhesion result as the exact campaign input, then reopens the project to verify the report and export the resulting dataset. It also writes the case summary and ranked comparison as CSV.
 
-The independent advanced tutorial under `examples/tutorials/` is the
-canonical source for the [refine, relax, and evaluate](../docs/learn/refine-relax-evaluate.md)
-chapter. Examples 06-08 remain the more detailed sequential demonstrations used
-to exercise additional workflow options.
-
-## Sequential workflow inventory
-
-- `01_optimize_materials.py` — create the shared project, optimize and characterize materials, and export optimized structures.
-- `02_generate_surfaces.py` — generate and characterize persisted surface terminations, select explicit terminations, and export slab structures.
-- `03_search_interfaces.py` — search one explicitly selected pair of persisted surface terminations and write candidate tables and a Pareto plot.
-- `04_compare_interface_searches.py` — run a second search, write discrete per-search Pareto plots, and compare search-local staircase envelopes with the aggregate staircase envelope.
-- `05_build_interfaces.py` — display the top-scoring Pareto construction selection, build those interfaces, and write structures plus construction and strain tables.
-- `06_refine_interfaces.py` — refine built interfaces using an explicit strain objective and operational registry settings, then write one `06_`-prefixed output bundle with construction and strain tables for both persisted refinement stages.
-- `07_relax_interfaces.py` — relax authoritative registry-refined interfaces through the typed persisted workflow and write result, interface-summary, and strain tables.
-- `08_evaluate_interface_energetics.py` — inspect the frozen reference capability, calculate supported per-interface references, persist raw total energies, and derive a convention-bearing thermodynamic quantity; work of adhesion can use calculated independently relaxed fixed-cell surfaces or explicit manual references.
-- `09_build_interface_dataset.py` — join relaxed structures, relaxation results, raw energies, and thermodynamic targets; declare features and targets; assign prototype-preserving train/validation/test splits; validate ML readiness; and atomically export the bundle.
-- `10_run_interface_campaign.py` — generate a typed case grid, reuse one compatible persisted search across downstream variants, execute exact case-specific stage lineage synchronously with deterministic resume, export datasets, write a ranked comparison table, and write and immediately verify the final project reproducibility manifest.
-
-## Working layout
-
-The canonical tutorial commands write beneath `examples/work/`. The scripts
-also default to that repository-owned location when `--work-dir` is omitted.
-They do not read repository-relative input structures, and the generated work
-directories are ignored by Git. The numbered Examples 01-10 continue to share the
-sibling `example_project.calm/` and `outputs/` paths for the advanced sequential
-demonstration.
-
-```text
-examples/
-├── tutorials/
-│   ├── first_interface.py
-│   ├── compare_candidates.py
-│   ├── refine_relax_evaluate.py
-│   └── expected/
-├── work/                       # generated canonical tutorial projects
-├── 01_optimize_materials.py
-├── ...
-├── 10_run_interface_campaign.py
-├── deformation_accounting.py
-├── lif_li2o_low_index_redundancy_audit.py
-├── Structures/
-├── example_project.calm/        # generated by Example 01
-└── outputs/                     # generated by Examples 01-10
-```
-
-Generated tutorial directories are disposable. Use `--reset` to replace only
-the selected tutorial directory. To restart the sequential workflow, remove
-`examples/example_project.calm/` and `examples/outputs/`, then rerun from
-Example 01.
-
-The first-interface tutorial and Examples 05-06 write interface tables with
-the centrally owned interface `construction` view. The export reports durable interface
-identity, source search and candidate, strain partition, fractional registry
-placement, gap and vacuum in angstroms, atom count, and area without dumping
-complete persistence provenance. Examples 05-07 also write the interface
-`strain` view so construction, matching, total, and relaxation-cell deformation
-remain distinguishable at each lifecycle stage. Example 06 prefixes every
-table, trace, and plot in its refinement bundle with `06_`, so its generated
-artifacts remain identifiable inside the shared output directory.
+Use fresh output paths for a new run. The numbered Examples 01–08 have been retired in favor of the tutorials above.
 
 ## Low-index method comparison
 

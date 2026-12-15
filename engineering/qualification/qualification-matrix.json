@@ -230,14 +230,14 @@
             "engineering/qualification/check_pytest_junit.py",
             "{report_dir}/science-junit.xml",
             "--allow-skipped",
-            "tests/examples/test_current_examples.py::test_numbered_examples_execute_in_order"
+            "tests/examples/test_greenfield_tutorials.py::test_refine_relax_evaluate_tutorial_executes"
           ],
           "timeout_seconds": 60
         }
       ]
     },
     "examples": {
-      "description": "Two-pass Examples 01-10 execution with process boundaries and manifest verification.",
+      "description": "Two independent passes of the canonical tutorials and their snapshot dataset and campaign follow-ups.",
       "checks": [
         {
           "id": "numbered-examples-two-pass",
@@ -252,7 +252,7 @@
           "requires_modules": [
             "ase",
             "spglib",
-            "tensorpotential"
+            "sqlalchemy"
           ],
           "timeout_seconds": 7200
         }

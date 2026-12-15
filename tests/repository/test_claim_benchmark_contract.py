@@ -323,7 +323,7 @@ def test_public_api_parity_is_parallel_versioned_and_documented() -> None:
     assert "public_api_parity_fixture_results.jsonl" in text
     assert "public_api_parity_inventories.jsonl" in text
     assert "public_api_parity_comparisons.jsonl" in text
-    assert "completed-search resume" in text
+    assert "interrupted-campaign resume" in text
     assert "C6" in text
 
     plan = build_stage_plan(outdir=Path("bench_out"), python_executable="python-test")
