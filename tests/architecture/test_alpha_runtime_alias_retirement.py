@@ -49,39 +49,6 @@ def _self_attributes(node: ast.AST) -> set[str]:
     }
 
 
-def test_material_optimization_has_one_project_workflow_owner() -> None:
-    method = _project_method("optimize_material")
-    assert _self_attributes(method) == {"_material_optimizations"}
-    assert method.args.kwarg is None
-    assert [arg.arg for arg in method.args.kwonlyargs] == [
-        "potential",
-        "calculator",
-        "fmax",
-        "steps",
-        "relax_cell",
-        "optimizer",
-        "name",
-        "reporter",
-    ]
-
-    material_source = MATERIAL_SOURCE.read_text(encoding="utf-8")
-    service_source = MATERIAL_SERVICE_SOURCE.read_text(encoding="utf-8")
-    assert "def _optimize(" not in material_source
-    assert "class ProjectMaterialOptimizationService" in service_source
-    assert "def optimize_material(" in service_source
-
-    api_source = (ROOT / "calm" / "api.py").read_text(encoding="utf-8")
-    assert "ProjectMaterialOptimizationService" not in api_source
-
-
-def test_retired_collection_cardinality_alias_cannot_return() -> None:
-    collection_source = COLLECTION_SOURCE.read_text(encoding="utf-8")
-    surface_source = SURFACE_COLLECTION_SOURCE.read_text(encoding="utf-8")
-    assert "def require_one(" not in collection_source
-    assert "def require_one(" not in surface_source
-    assert "def one(" in surface_source
-
-
 def test_retired_result_and_search_config_aliases_are_absent() -> None:
     energy_fields = {item.name for item in fields(EnergyResult)}
     assert {

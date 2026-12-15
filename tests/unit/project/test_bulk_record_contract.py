@@ -17,7 +17,6 @@ from calm.project.domain.contracts.bulk_record import (
     MissingBulkCanonicalizationProvenanceError,
     current_bulk_structure_record,
 )
-from calm.project.domain.models import Bulk
 from current_structure_fixtures import current_atoms_payload
 
 
@@ -110,21 +109,3 @@ def test_metadata_only_bulk_cannot_carry_partial_atomistic_state() -> None:
 
     with pytest.raises(CurrentBulkPayloadError, match="must not be null"):
         current_bulk_structure_record({"atoms": None})
-
-
-def test_bulk_model_does_not_fallback_or_synthesize_missing_cells() -> None:
-    submitted_only = Bulk(
-        uid_full="bulk:v2:submitted-only",
-        id_short="b_submitted",
-        label="Submitted only",
-        payload={"atoms": current_atoms_payload()},
-    )
-    assert submitted_only.atoms_conventional is None
-
-    conventional_only = Bulk(
-        uid_full="bulk:v2:conventional-only",
-        id_short="b_conventional",
-        label="Conventional only",
-        payload={"atoms_conventional": deepcopy(current_atoms_payload())},
-    )
-    assert conventional_only.atoms_primitive is None

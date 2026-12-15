@@ -14,7 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 OVERVIEW = ROOT / "docs" / "reference" / "public-api.md"
 SITE_CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
 PUBLIC_CONTRACT = ROOT / "engineering" / "architecture" / "current-public-contract.json"
-TABLE_CONTRACT = ROOT / "engineering" / "architecture" / "current-public-table-views.json"
 STUB_MARKER = "Greenfield reconstruction:"
 
 EXPECTED_PAGES = {

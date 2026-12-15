@@ -30,7 +30,6 @@ def test_core_qualification_matrix_uses_consistency_not_a_freeze() -> None:
     required_files = {
         "qualification-matrix.json",
         "check_public_api_consistency.py",
-        "check_public_table_views.py",
         "check_repository_root.py",
         "check_source_environments.py",
         "check_conda_recipe.py",
@@ -78,10 +77,7 @@ def test_core_qualification_matrix_uses_consistency_not_a_freeze() -> None:
         "{python}",
         "engineering/qualification/check_public_api_consistency.py",
     ]
-    assert contracts["public-table-view-architecture"] == [
-        "{python}",
-        "engineering/qualification/check_public_table_views.py",
-    ]
+    assert "public-table-view-architecture" not in contracts
     assert contracts["packaging-contract"] == [
         "{python}",
         "engineering/qualification/check_packaging_contract.py",

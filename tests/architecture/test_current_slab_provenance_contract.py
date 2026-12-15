@@ -60,15 +60,3 @@ def test_all_current_slab_writers_attach_the_canonical_payload() -> None:
         "from calm.slab.oriented.model import build_oriented_slab"
     ) == 2
     assert "from calm.slab.oriented.builder import build_oriented_slab" not in terminations
-
-
-def test_workspace_validation_fails_closed_on_missing_or_historical_provenance() -> None:
-    source = _source("calm/project/application/workspace_validation.py")
-    function = source.split("def _check_slab_provenance", 1)[1].split(
-        "def _check_orphaned_bulks", 1
-    )[0]
-
-    assert "get_oriented_slab_transforms_payload" in function
-    assert 'severity="error"' in function
-    assert "historical" in function
-    assert "json.loads" not in function

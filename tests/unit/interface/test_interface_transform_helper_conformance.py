@@ -30,6 +30,7 @@ def test_embed_2x2_in_3x3_is_single_interface_owner() -> None:
         "building/_kernel.py",
         "energy/_kernel.py",
         "pipeline.py",
+        "refinement/relaxation.py",
     }
 
 

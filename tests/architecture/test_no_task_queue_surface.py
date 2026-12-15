@@ -78,38 +78,3 @@ def test_removed_task_queue_surface_is_not_reintroduced() -> None:
             if pattern in text:
                 offenders.append(f"{rel}: contains removed queue pattern {pattern!r}")
     assert offenders == [], "Removed task/job queue surface was reintroduced:\n" + "\n".join(sorted(set(offenders)))
-
-
-def test_workspace_domain_model_imports_do_not_fall_back_to_object() -> None:
-    path = ROOT / "calm" / "project" / "runtime" / "workspace.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-
-    imported_from_models: set[str] = set()
-    object_assignments: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == "domain.models":
-            imported_from_models.update(alias.name for alias in node.names)
-        if isinstance(node, ast.ImportFrom) and node.module == "..domain.models":
-            imported_from_models.update(alias.name for alias in node.names)
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name) and node.value.id == "object":
-            object_assignments.update(
-                target.id for target in node.targets if isinstance(target, ast.Name)
-            )
-
-    assert "Job" not in imported_from_models
-    assert "Job" not in object_assignments
-    assert not ({"Bulk", "DerivedInterface", "Run"} & object_assignments)
-
-
-def test_unit_of_work_does_not_expose_removed_jobs_attribute() -> None:
-    path = ROOT / "calm" / "project" / "infrastructure" / "db" / "uow.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    offenders = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Attribute)
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "self"
-        and node.attr == "jobs"
-    ]
-    assert offenders == []

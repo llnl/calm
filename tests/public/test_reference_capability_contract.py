@@ -7,14 +7,9 @@ from pathlib import Path
 import pytest
 
 from calm.interface.energy.contract import UnsupportedReferenceWorkflowError
-from calm.project.application.followups.reference_energy import (
-    _count_formula_units,
-    _interface_alpha,
-)
 from calm.public.errors import (
     UnsupportedReferenceWorkflowError as PublicUnsupportedReferenceWorkflowError,
 )
-from calm.public.project import Project
 from calm.public.inputs.settings import EnergyConvention, ReferenceEnergyCapability
 
 
@@ -70,63 +65,3 @@ def test_relaxed_adhesion_formula_is_first_class() -> None:
         "relaxed_surface_a",
         "relaxed_surface_b",
     )
-
-
-def test_surface_relaxation_control_is_scoped_to_reference_workflow() -> None:
-    reference_parameters = inspect.signature(
-        Project.evaluate_reference_energies
-    ).parameters
-    relaxation_parameters = inspect.signature(Project.relax_interfaces).parameters
-
-    assert "surface_relaxation" in reference_parameters
-    assert "surface_relaxation" not in relaxation_parameters
-
-
-def test_calculated_reference_preconditions_use_typed_capability_errors() -> None:
-    class _Atoms:
-        def get_chemical_symbols(self):
-            return ["A", "A", "B"]
-
-    with pytest.raises(
-        UnsupportedReferenceWorkflowError,
-        match="non-stoichiometric reservoir terms",
-    ):
-        _count_formula_units(
-            _Atoms(),
-            {"A": 1, "B": 1},
-            label="interface side A",
-        )
-
-    class _Interface:
-        strain_alpha = 0.5
-        params = {"relaxation_settings": {"relax_cell": True}}
-
-    assert _interface_alpha(_Interface()) == 0.5
-
-
-def test_greenfield_contract_assigns_reference_capability_documentation() -> None:
-    example = (ROOT / "examples" / "08_evaluate_interface_energetics.py").read_text(
-        encoding="utf-8"
-    )
-    documentation = json.loads(
-        (ROOT / "engineering" / "architecture" / "current-documentation-site.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    requirement = documentation["content_requirements"]["reference_capabilities"]
-
-    assert "convention.reference_capability()" in example
-    assert "capability.raise_for_calculated_references()" in example
-    assert requirement["owners"] == [
-        "reference/supported-scope.md",
-        "reference/calculator-support.md",
-    ]
-    assert requirement["source"] == "runtime EnergyConvention.reference_capability()"
-    assert "work_of_adhesion_relaxed_surfaces" in requirement["must_cover"]
-    assert "independently relaxed fixed-cell surfaces" in requirement["must_cover"]
-
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    examples_readme = (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
-    for summary in (readme, examples_readme):
-        assert "manual-only" not in summary
-        assert "independently relaxed fixed-cell" in summary

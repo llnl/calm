@@ -59,32 +59,3 @@ def test_duplicate_regression_json_alias_is_absent() -> None:
     source = (ROOT / "calm/serialization/regression.py").read_text(encoding="utf-8")
     assert "def deterministic_json(" in source
     assert "def stable_json_dumps(" not in source
-
-
-def test_retired_setting_and_backend_aliases_are_absent() -> None:
-    refinement = (ROOT / "calm/interface/refinement/contract.py").read_text(encoding="utf-8")
-    for retired in (
-        '"gamma":',
-        '"interfacial_energy":',
-        '"potential_energy":',
-        '"e_per_a2":',
-    ):
-        assert retired not in refinement
-
-    relaxation = (ROOT / "calm/project/domain/contracts/relaxation.py").read_text(encoding="utf-8")
-    assert '"L-BFGS"' not in relaxation
-
-    registry = (ROOT / "calm/calculators/registry.py").read_text(encoding="utf-8")
-    for retired in ("ase.emt", "ase.lj", "lennardjones", "lennard-jones", "ase.morse"):
-        assert retired not in registry
-
-    providers = (ROOT / "calm/calculators/providers.py").read_text(encoding="utf-8")
-    for retired in ('"lammpsrun"', '"subprocess"', '"lammpslib"', '"inprocess"'):
-        assert retired not in providers
-
-    plotting = (ROOT / "calm/public/presentation/plotting.py").read_text(encoding="utf-8")
-    assert "_METRIC_ALIASES" not in plotting
-    assert "def resolve_metric_alias(" not in plotting
-
-    collections = (ROOT / "calm/public/collections/base.py").read_text(encoding="utf-8")
-    assert "resolve_metric_alias" not in collections

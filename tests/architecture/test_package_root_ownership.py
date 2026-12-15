@@ -31,69 +31,8 @@ def test_package_root_contains_only_composition_and_public_boundary_modules() ->
         "_version.py",
         "api.py",
         "exceptions.py",
+        "types.py",
     }
-
-
-def test_relocated_contracts_have_explicit_domain_owners_and_consumers() -> None:
-    consumers = {
-        "calm.structure.standardization": (
-            "calm/bulk/provenance.py",
-            "calm/symmetry/spglib_adapter.py",
-        ),
-        "calm.project.domain.contracts.campaign": (
-            "calm/project/application/campaigns.py",
-        ),
-        "calm.interface.matching.conditioning": (
-            "calm/interface/config.py",
-            "calm/interface/matching/_surface_orbits.py",
-        ),
-        "calm.project.domain.contracts.dataset": (
-            "calm/project/application/datasets.py",
-            "calm/public/inputs/settings.py",
-        ),
-        "calm.interface.energy.contract": (
-            "calm/interface/energy/_kernel.py",
-            "calm/public/inputs/settings.py",
-        ),
-        "calm.interface.refinement.contract": (
-            "calm/project/application/followups/strain_scan.py",
-            "calm/project/application/followups/registry_search.py",
-        ),
-        "calm.project.domain.contracts.refinement_result": (
-            "calm/project/application/interface_derivation.py",
-            "calm/project/infrastructure/db/repos/followups.py",
-        ),
-        "calm.project.domain.contracts.strain_state": (
-            "calm/project/domain/contracts/derived_interface.py",
-            "calm/project/application/derived_interfaces.py",
-        ),
-        "calm.project.domain.contracts.relaxation": (
-            "calm/project/application/followups/relaxation.py",
-            "calm/project/application/followups/relaxation_backends.py",
-        ),
-        "calm.project.domain.contracts.relaxed_reference": (
-            "calm/project/application/followups/reference_energy.py",
-            "calm/project/application/followups/energy_backends.py",
-        ),
-        "calm.interface.matching.zur_mcgill": (
-            "calm/project/application/interface_prototype_payload.py",
-            "calm/interface/model.py",
-        ),
-        "calm.symmetry.surface_group": (
-            "calm/interface/results.py",
-            "calm/symmetry/spglib_adapter.py",
-        ),
-        "calm.structure.characterization": (
-            "calm/public/records/characterization.py",
-            "calm/project/application/slabs.py",
-        ),
-        "calm.public.presentation.reporting": (
-            "calm/public/project.py",
-            "calm/public/workflows/energy.py",
-        ),
-    }
-    for module, paths in consumers.items():
-        assert all(module in _source(path) for path in paths), module
 
 
 def test_retired_root_module_paths_are_absent_from_current_python_sources() -> None:
@@ -132,7 +71,7 @@ def test_retired_root_module_paths_are_absent_from_current_python_sources() -> N
 def test_current_json_contract_is_the_shared_strict_serializer() -> None:
     campaign = _source("calm/project/domain/contracts/campaign.py")
     dataset = _source("calm/project/domain/contracts/dataset.py")
-    payloads = _source("calm/project/infrastructure/db/payload_helpers.py")
+    payloads = _source("calm/project/storage/store.py")
     owner = _source("calm/serialization/json.py")
 
     for consumer in (campaign, dataset, payloads):
@@ -155,7 +94,7 @@ def test_retained_legacy_campaign_validator_uses_strict_json() -> None:
 def test_dataset_contract_is_exact_current_schema_and_split_v2_only() -> None:
     contract = _source("calm/project/domain/contracts/dataset.py")
     settings = _source("calm/public/inputs/settings.py")
-    datasets = _source("calm/public/records/datasets.py")
+    datasets = _source("calm/project/snapshot_dataset_export.py")
 
     for retired in (
         "_SCHEMA_ALIASES",
@@ -175,58 +114,6 @@ def test_dataset_contract_is_exact_current_schema_and_split_v2_only() -> None:
     assert "Dataset split mappings must declare policy_version=2" in settings
     assert "dataset_split_contract()" in datasets
     assert "dataset_split_contract(split_policy_version)" not in datasets
-
-
-def test_relaxation_and_registry_read_only_current_payloads() -> None:
-    relaxation = _source("calm/project/domain/contracts/relaxation.py")
-    refinement = _source("calm/interface/refinement/contract.py")
-    results = _source("calm/project/domain/contracts/refinement_result.py")
-    derivation = _source("calm/project/application/interface_derivation.py")
-
-    assert "dft_ionic_v1" not in relaxation
-    assert "LEGACY_FIXED_CELL_PROTOCOL" not in relaxation
-    assert "protocol must not contain surrounding whitespace" in relaxation
-
-    for retired in ("seed_vacuum_present", "default_vacuum"):
-        assert retired not in refinement
-        assert retired not in derivation
-    derivation_tree = ast.parse(derivation)
-    assert not any(
-        isinstance(node, ast.keyword) and node.arg == "seed_vacuum"
-        for node in ast.walk(derivation_tree)
-    )
-    assert "resolve_registry_vacuum" not in refinement
-    assert "registry_result_state(payload)" in derivation
-    assert 'payload["vacuum"]' in results
-    assert 'payload["z_padding"]' in results
-    assert 'payload["registry_shift_frac_a"]' in results
-    strain_fields = results.split("_STRAIN_PAYLOAD_FIELDS", 1)[1].split(")", 1)[0]
-    assert "target_uid_full" not in strain_fields
-
-    derive = _function(
-        "calm/project/runtime/workspace.py",
-        "derive_interfaces_from_registry_search",
-    )
-    assert all(argument.arg != "vacuum" for argument in derive.args.kwonlyargs)
-    assert "exact current follow-up payload" in ast.get_docstring(derive)
-
-
-def test_bulk_and_relaxed_reference_contracts_have_one_current_owner() -> None:
-    bulk_contract = _source("calm/structure/standardization.py")
-    provenance = _source("calm/bulk/provenance.py")
-    relaxed = _source("calm/project/domain/contracts/relaxed_reference.py")
-    energy_backend = _source(
-        "calm/project/application/followups/energy_backends.py"
-    )
-
-    assert "first_available_mapping_value" not in bulk_contract
-    assert 'mapping_value(dataset, "international")' in provenance
-    assert '("international", "international_symbol")' not in provenance
-
-    assert "def exact_nonnegative_integer(" not in relaxed
-    assert "from calm.project.domain.contracts.relaxation import" in relaxed
-    assert "RELAXED_SURFACE_REFERENCE_KINDS" in energy_backend
-    assert '{"relaxed_surface_a", "relaxed_surface_b"}' not in energy_backend
 
 
 def test_zur_mcgill_contract_remains_explicitly_diagnostic_only() -> None:

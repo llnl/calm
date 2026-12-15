@@ -154,31 +154,6 @@ def test_public_search_settings_forward_symmetry_policy() -> None:
     assert config.surface_metric_tolerance == 4e-5
 
 
-def test_public_projection_marks_validated_and_legacy_symmetry_records() -> None:
-    from types import SimpleNamespace
-
-    from calm.public.records.interfaces import InterfaceSearchResult
-
-    resolution = resolve_surface_pointgroup_2d(
-        LightweightSlab(),
-        mode="identity_only",
-    )
-    validated = InterfaceSearchResult.from_internal(
-        SimpleNamespace(
-            prototypes=[],
-            surface_symmetry_a=resolution.provenance,
-            surface_symmetry_b=resolution.provenance,
-        )
-    )
-    assert validated.metadata["surface_symmetry_status"] == "validated"
-    assert validated.metadata["surface_symmetry_a"]["mode"] == "identity_only"
-
-    legacy = InterfaceSearchResult.from_internal(SimpleNamespace(prototypes=[]))
-    assert legacy.metadata["surface_symmetry_status"] == "legacy_unrecorded"
-    assert "surface_symmetry_a" not in legacy.metadata
-    assert "surface_symmetry_b" not in legacy.metadata
-
-
 def _fake_surface_subject():
     from types import SimpleNamespace
 
@@ -281,23 +256,4 @@ def test_result_rejects_symmetry_provenance_with_mismatched_controls() -> None:
             ),
             surface_symmetry_a=resolution.provenance,
             surface_symmetry_b=resolution.provenance,
-        )
-
-
-def test_public_projection_rejects_one_sided_symmetry_provenance() -> None:
-    from types import SimpleNamespace
-
-    from calm.public.records.interfaces import InterfaceSearchResult
-
-    resolution = resolve_surface_pointgroup_2d(
-        LightweightSlab(),
-        mode="identity_only",
-    )
-    with pytest.raises(ValueError, match="incomplete"):
-        InterfaceSearchResult.from_internal(
-            SimpleNamespace(
-                prototypes=[],
-                surface_symmetry_a=resolution.provenance,
-                surface_symmetry_b=None,
-            )
         )

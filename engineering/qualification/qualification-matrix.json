@@ -131,14 +131,6 @@
           "timeout_seconds": 60
         },
         {
-          "id": "public-table-view-architecture",
-          "command": [
-            "{python}",
-            "engineering/qualification/check_public_table_views.py"
-          ],
-          "timeout_seconds": 60
-        },
-        {
           "id": "architecture-repository-api-contracts",
           "command": [
             "{python}",
@@ -149,12 +141,10 @@
             "tests/repository",
             "tests/test_public_api_contract.py",
             "tests/examples/test_public_api_workaround_contract.py",
-            "tests/unit/public/test_material_optimization_workflow_service.py",
             "tests/architecture/test_current_slab_provenance_contract.py",
             "tests/unit/slab/test_oriented_slab_transform_json_conformance.py",
             "tests/unit/slab/test_oriented_slab_transforms_sidecar_contract.py",
-            "tests/unit/interface/test_principal_strain_direction_invariants.py",
-            "tests/unit/project/test_workspace_principal_direction_frames.py"
+            "tests/unit/interface/test_principal_strain_direction_invariants.py"
           ],
           "requires_modules": [
             "pytest"
@@ -173,19 +163,17 @@
             "-m",
             "pytest",
             "-q",
-            "tests/test_schema_versioning.py",
             "tests/architecture/test_reporting_sidecar_retirement.py",
             "tests/unit/project/test_snapshot_storage_m06a.py",
             "tests/public/test_dataset_model_expansion.py",
             "tests/unit/project/test_campaign_declarations_m07a1.py",
-            "tests/integration/project/test_reference_energy_provenance_roundtrip.py",
-            "tests/architecture/test_dataset_workflow_ownership.py",
-            "tests/unit/public/test_dataset_workflow_service.py",
-            "tests/architecture/test_project_read_model_ownership.py",
-            "tests/unit/public/test_lineage_query_service.py",
-            "tests/unit/public/test_project_health_service.py",
-            "tests/unit/public/test_structure_query_service.py",
-            "tests/integration/project/test_public_lineage_query.py"
+            "tests/unit/project/test_snapshot_project_m06c2.py",
+            "tests/unit/project/test_snapshot_codecs_m06b3b.py",
+            "tests/unit/project/test_campaign_execution_qualification_m07a2.py",
+            "tests/unit/project/test_snapshot_dataset_m07b1.py",
+            "tests/unit/project/test_snapshot_learning_m07b2a.py",
+            "tests/unit/project/test_snapshot_dataset_export_m07b3.py",
+            "tests/architecture/test_snapshot_public_api_m08a.py"
           ],
           "requires_modules": [
             "pytest",
@@ -229,8 +217,7 @@
             "{python}",
             "engineering/qualification/check_pytest_junit.py",
             "{report_dir}/science-junit.xml",
-            "--allow-skipped",
-            "tests/examples/test_greenfield_tutorials.py::test_refine_relax_evaluate_tutorial_executes"
+            "--allow-skipped"
           ],
           "timeout_seconds": 60
         }

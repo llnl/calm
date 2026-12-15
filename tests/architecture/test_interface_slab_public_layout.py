@@ -33,6 +33,7 @@ def test_interface_root_contains_only_shared_composition_modules() -> None:
         "model.py",
         "pipeline.py",
         "results.py",
+        "search.py",
         "types.py",
     }
     assert {
@@ -71,6 +72,7 @@ def test_interface_implementation_owners_are_partitioned() -> None:
         "_kernel.py",
         "contract.py",
         "reference.py",
+        "standalone.py",
     }
     assert _python_names(interface / "refinement") == {
         "__init__.py",
@@ -79,13 +81,16 @@ def test_interface_implementation_owners_are_partitioned() -> None:
         "contract.py",
         "partition.py",
         "registry.py",
+        "registry_search.py",
+        "relaxation.py",
+        "scan.py",
         "strain.py",
     }
 
 
 def test_oriented_slab_has_one_source_package() -> None:
     slab = PACKAGE / "slab"
-    assert _python_names(slab) == {"__init__.py", "slab.py"}
+    assert _python_names(slab) == {"__init__.py", "slab.py", "surface.py"}
     assert _python_names(slab / "oriented") == {
         "__init__.py",
         "_coordination.py",
@@ -107,44 +112,8 @@ def test_oriented_slab_has_one_source_package() -> None:
 
 def test_public_root_is_only_the_composition_boundary() -> None:
     public = PACKAGE / "public"
-    assert _python_names(public) == {"__init__.py", "errors.py", "project.py"}
-    assert {
-        "inputs",
-        "records",
-        "collections",
-        "projections",
-        "workflows",
-        "queries",
-        "persistence",
-        "presentation",
-    } <= {item.name for item in public.iterdir() if item.is_dir()}
-
-
-def test_public_subpackages_do_not_reexport_private_umbrellas() -> None:
-    public = PACKAGE / "public"
-    for name in (
-        "inputs",
-        "records",
-        "collections",
-        "projections",
-        "workflows",
-        "queries",
-        "persistence",
-        "presentation",
-    ):
-        source = (public / name / "__init__.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        imports = [
-            node
-            for node in tree.body
-            if isinstance(node, (ast.Import, ast.ImportFrom))
-            and not (
-                isinstance(node, ast.ImportFrom)
-                and node.module == "__future__"
-            )
-        ]
-        assert imports == []
-        assert "__all__" not in source
+    assert _python_names(public) == {"__init__.py", "errors.py"}
+    assert {path.parent.name for path in public.glob("*/__init__.py")} == {"inputs"}
 
 
 def test_retired_flat_layout_is_not_imported_by_production() -> None:

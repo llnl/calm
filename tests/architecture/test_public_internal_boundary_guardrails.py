@@ -98,12 +98,7 @@ def _format(records: Iterable[ImportRecord], root: Path) -> str:
 
 
 def test_internal_kernels_do_not_import_beginner_public_facade() -> None:
-    """Internal kernels should not depend on ``calm.public``.
-
-    Allowed exceptions are the public facade itself and the top-level API
-    resolver. Internal project runtime and presentation modules do not import
-    the public facade.
-    """
+    """Allow live contracts in their current namespace, not a workflow facade."""
 
     root = _repo_root()
     package_root = root / "calm"
@@ -119,7 +114,9 @@ def test_internal_kernels_do_not_import_beginner_public_facade() -> None:
         if source_module in allowed_modules or source_module.startswith(allowed_prefixes):
             continue
         for rec in _imports_for(path, package_root):
-            if rec.target == "calm.public" or rec.target.startswith("calm.public."):
+            if (rec.target == "calm.public" or rec.target.startswith("calm.public.")) and rec.target not in {
+                "calm.public.errors", "calm.public.inputs.settings", "calm.public.inputs.potentials",
+            }:
                 offenders.append(rec)
 
     assert offenders == [], (

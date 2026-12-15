@@ -4,7 +4,8 @@
     "__init__.py",
     "_version.py",
     "api.py",
-    "exceptions.py"
+    "exceptions.py",
+    "types.py"
   ],
   "top_level_packages": {
     "analysis": {
@@ -14,6 +15,10 @@
     "bulk": {
       "role": "Bulk crystal models, provenance, and submitted-representation identity.",
       "allowed_calm_import_roots": [
+        "calculators",
+        "exceptions",
+        "keys",
+        "project",
         "structure",
         "symmetry"
       ]
@@ -22,21 +27,26 @@
       "role": "Optional calculator specifications, providers, identity, and execution boundaries.",
       "allowed_calm_import_roots": [
         "exceptions",
-        "keys"
+        "keys",
+        "public"
       ]
     },
     "interface": {
       "role": "Interface matching, construction, energy, refinement, and shared interface models.",
       "allowed_calm_import_roots": [
         "analysis",
+        "bulk",
         "calculators",
         "exceptions",
         "keys",
         "math2d",
+        "project",
+        "public",
         "serialization",
         "slab",
         "structure",
         "symmetry",
+        "types",
         "viz"
       ]
     },
@@ -54,7 +64,7 @@
       "allowed_calm_import_roots": []
     },
     "project": {
-      "role": "Durable application, domain, persistence, runtime composition, and project presentation.",
+      "role": "Snapshot storage, campaigns, datasets, and shared scientific contracts.",
       "allowed_calm_import_roots": [
         "_version",
         "analysis",
@@ -64,14 +74,16 @@
         "interface",
         "keys",
         "math2d",
+        "public",
         "serialization",
         "slab",
         "structure",
-        "symmetry"
+        "symmetry",
+        "types"
       ]
     },
     "public": {
-      "role": "Implementation of the single Project-centered public facade and returned read models.",
+      "role": "Shared API settings, calculator specifications, and exceptions pending final namespace placement.",
       "allowed_calm_import_roots": [
         "_version",
         "analysis",
@@ -99,7 +111,8 @@
         "keys",
         "serialization",
         "structure",
-        "symmetry"
+        "symmetry",
+        "types"
       ]
     },
     "structure": {
@@ -124,68 +137,10 @@
     }
   },
   "project_layers": {
-    "domain": [],
-    "ports": [
-      "domain"
-    ],
-    "application": [
-      "domain",
-      "ports"
-    ],
-    "infrastructure": [
-      "domain",
-      "ports"
-    ],
-    "runtime": [
-      "application",
-      "domain",
-      "presentation"
-    ],
-    "presentation": [
-      "domain",
-      "ports"
-    ]
+    "domain": []
   },
   "public_layers": {
-    "inputs": [
-      "errors",
-      "records"
-    ],
-    "records": [
-      "collections",
-      "errors",
-      "inputs",
-      "presentation",
-      "projections"
-    ],
-    "collections": [
-      "errors",
-      "inputs",
-      "presentation",
-      "projections",
-      "records"
-    ],
-    "projections": [],
-    "workflows": [
-      "collections",
-      "errors",
-      "inputs",
-      "persistence",
-      "presentation",
-      "projections",
-      "records"
-    ],
-    "queries": [
-      "collections",
-      "records"
-    ],
-    "persistence": [
-      "errors",
-      "projections"
-    ],
-    "presentation": [
-      "projections"
-    ]
+    "inputs": []
   },
   "retirement": {
     "retired_modules": [
@@ -295,12 +250,32 @@
       "calm.interface.registry_search",
       "calm.interface.strain_partition",
       "calm.interface.zur_mcgill",
+      "calm.project.application",
+      "calm.project.bootstrap",
+      "calm.project.domain.models",
+      "calm.project.domain.schema",
+      "calm.project.infrastructure",
+      "calm.project.ports",
+      "calm.project.presentation",
+      "calm.project.runtime",
       "calm.public.candidate_collections",
+      "calm.public.collections",
       "calm.public.generated_surface",
+      "calm.public.inputs.campaigns",
+      "calm.public.inputs.materials",
+      "calm.public.inputs.project_config",
+      "calm.public.inputs.requests",
       "calm.public.interface_collections",
       "calm.public.persisted_search",
+      "calm.public.persistence",
       "calm.public.persistent_records",
+      "calm.public.presentation",
+      "calm.public.project",
+      "calm.public.projections",
+      "calm.public.queries",
+      "calm.public.records",
       "calm.public.structure_collections",
+      "calm.public.workflows",
       "calm.slab._json",
       "calm.slab.ops",
       "calm.slab.oriented_slab",
@@ -501,236 +476,10 @@
         "def is_spd_2x2(",
         "def riemannian_distance_spd("
       ],
-      "calm/project/application/buildability.py": [
-        "ensure_prototype_id",
-        "ensure_slab_id",
-        "hasattr(uow.ids",
-        "uow.ids.resolve(prototype"
-      ],
-      "calm/project/application/followups/calculator_resolution.py": [
-        "def resolve_calculator_from_interface("
-      ],
-      "calm/project/application/followups/energy.py": [
-        "params: Mapping[str, Any] | None = None"
-      ],
-      "calm/project/application/followups/interface_energy.py": [
-        "def compute_strain_scan_energy("
-      ],
-      "calm/project/application/followups/orch_helpers.py": [
-        "Best-effort: swallow exceptions and return empty mapping on failure.",
-        "best-effort: try per-item insert",
-        "def is_partial_resume(",
-        "def normalize_unresolved_results(",
-        "str(run_uid).replace"
-      ],
-      "calm/project/application/followups/reference_energy.py": [
-        "def _first_present("
-      ],
-      "calm/project/application/followups/registry_search.py": [
-        "def _create_edges(",
-        "def _run_stage_impl(",
-        "def start_search(",
-        "def start_search_run(",
-        "derive_interfaces: bool = False",
-        "params: Mapping[str, Any] | None = None"
-      ],
-      "calm/project/application/followups/relaxation.py": [
-        "def _run_stage_impl(",
-        "def start_relaxation_run(",
-        "params: Mapping[str, Any] | None = None"
-      ],
-      "calm/project/application/followups/strain_scan.py": [
-        "StrainPartitionScanOrchestrator._validate_and_normalize_inputs",
-        "def start_scan(",
-        "params: Mapping[str, Any] | None = None"
-      ],
-      "calm/project/infrastructure/db/id_resolver.py": [
-        "engine.connect()",
-        "repositories sometimes outlive"
-      ],
-      "calm/project/infrastructure/db/payload_helpers.py": [
-        "atoms.get(\"calm:tilt\")",
-        "except Exception",
-        "payload.get(\"calm:tilt\")"
-      ],
-      "calm/project/infrastructure/db/repos/__init__.py": [
-        "class SqlAlchemyIdResolver",
-        "def _safe_execute(",
-        "def update_parent_links(",
-        "repositories may outlive"
-      ],
-      "calm/project/infrastructure/db/uow.py": [
-        "class _ConnProxy",
-        "raw SQL strings",
-        "sa_text"
-      ],
-      "calm/project/ports/ids.py": [
-        "class UowIdResolver",
-        "def ensure_campaign_id(",
-        "def ensure_campaign_run_id(",
-        "def ensure_job_id(",
-        "def resolve_artifact(",
-        "def resolve_bulk(",
-        "def resolve_job("
-      ],
-      "calm/project/ports/repos.py": [
-        "def update_parent_links("
-      ],
-      "calm/project/runtime/helpers.py": [
-        "def attach_bulk_id_short_to_slab(",
-        "def energy_stage_results_to_dicts(",
-        "def registry_stage_results_to_dicts(",
-        "def relaxation_stage_results_to_dicts("
-      ],
-      "calm/project/runtime/workspace.py": [
-        "def _existing_uow_factory",
-        "def persist_dataset(",
-        "def start_registry_search_from_strain_partition_scan(",
-        "fallback to a factory that",
-        "return self._followups.start_registry_search(\n                prototypes=prototypes,\n                n_steps=n_steps,\n                params=merged",
-        "return self._followups.start_strain_partition_scan(\n                prototypes=prototypes,\n                alphas=alphas,\n                params=merged"
-      ],
       "calm/public/__init__.py": [
         "__all__ = [",
         "def _lazy(",
         "def resolve_attr("
-      ],
-      "calm/public/collections/base.py": [
-        "columns: Sequence[str] | None",
-        "def _passes_strain_filter("
-      ],
-      "calm/public/collections/candidates.py": [
-        "def build_dataset(",
-        "def materials_regex("
-      ],
-      "calm/public/collections/interfaces.py": [
-        "def compute_interfacial_energies("
-      ],
-      "calm/public/collections/structures.py": [
-        "def filter(",
-        "def import_material("
-      ],
-      "calm/public/inputs/materials.py": [
-        "def lattice_parameters(",
-        "def surface(",
-        "def surfaces("
-      ],
-      "calm/public/inputs/project_config.py": [
-        "def apply_configuration_to_workspace(",
-        "def apply_public_configuration(",
-        "project._public_records[\"configuration\"]"
-      ],
-      "calm/public/persistence/adapter.py": [
-        "\"add_derived_interface\"",
-        "\"create_campaign_run\"",
-        "\"persist_campaign\"",
-        "\"persist_campaign_run\"",
-        "\"persist_interface\"",
-        "\"save_campaign\"",
-        "\"save_derived_interface\"",
-        "\"save_interface\"",
-        "def _call_with_supported_kwargs(",
-        "def persist_dataset(",
-        "def update_prototype(",
-        "signature(fn)"
-      ],
-      "calm/public/persistence/repository.py": [
-        "def save_bulk(",
-        "def save_dataset(",
-        "def update_prototype(",
-        "table(\"campaign_runs\")",
-        "table(\"campaigns\")",
-        "table(\"slabs\")"
-      ],
-      "calm/public/presentation/plotting.py": [
-        "\"front_line\",",
-        "\"group_front_color\",",
-        "def compute_pareto_mask("
-      ],
-      "calm/public/presentation/reporting.py": [
-        "class CaptureReporter:",
-        "class ConsoleProgress:",
-        "class NullReporter:",
-        "class ReportEvent:",
-        "def ensure_reporter(",
-        "def format_energies(",
-        "def format_prototypes(",
-        "def format_table(",
-        "def get_default_console_reporter(",
-        "def get_default_reporter(",
-        "def get_feature(",
-        "def print_energies(",
-        "def print_prototype(",
-        "def print_prototypes(",
-        "def prototype_summary_row(",
-        "def set_default_console_reporter(",
-        "def set_default_reporter(",
-        "def to_dataframe("
-      ],
-      "calm/public/project.py": [
-        "def _apply_configuration_to_workspace(",
-        "def _apply_public_configuration(",
-        "def _ensure_material_persisted(",
-        "def _load_public_records(",
-        "def _prepare_surface_payload(",
-        "def _project_open_counts_mapping(",
-        "def _project_open_info_mapping(",
-        "def _project_open_workflow_warnings(",
-        "def _resolve_to_public_material(",
-        "def candidate_classification_summary(",
-        "def classify_candidates(",
-        "def create_or_get_campaign_run(",
-        "def get_by_hash(",
-        "def import_material(",
-        "def matches(",
-        "def refresh_public_records(",
-        "def repair_interface_search(",
-        "def validate_interface_workflows("
-      ],
-      "calm/public/projections/buildability.py": [
-        "def check_candidate_buildability(",
-        "def classify_candidate_row("
-      ],
-      "calm/public/projections/stage.py": [
-        "class StageResultSchema",
-        "could_not_normalize"
-      ],
-      "calm/public/records/buildability.py": [
-        "class CandidateClassification:",
-        "def display(",
-        "def raise_if_failed(",
-        "def to_rows("
-      ],
-      "calm/public/records/datasets.py": [
-        "class InterfaceDataset:"
-      ],
-      "calm/public/records/followups.py": [
-        "def derived_interfaces(",
-        "def run(self):",
-        "list_followup_results("
-      ],
-      "calm/public/records/generated_surface.py": [
-        "def stable_uid(",
-        "def validate_exportable("
-      ],
-      "calm/public/records/interfaces.py": [
-        "def build_dataset(",
-        "def interfacial_energy(",
-        "def pareto_data(",
-        "def save(self, path) -> None:"
-      ],
-      "calm/public/records/surfaces.py": [
-        "def to_slab_spec("
-      ],
-      "calm/public/workflows/saving.py": [
-        "def record_interface_collection(",
-        "def record_interface_dataset(",
-        "hasattr(obj, \"to_ase\")",
-        "save_interface_collection"
-      ],
-      "calm/public/workflows/search.py": [
-        "def load_result(",
-        "legacy_kwargs"
       ],
       "calm/slab/oriented/_primitive.py": [
         "def rationalize_vector(",
@@ -927,23 +676,8 @@
         "is_spd_2x2",
         "riemannian_distance_spd"
       ],
-      "calm.project.application.artifacts": [
-        "ArtifactService"
-      ],
-      "calm.project.application.runs": [
-        "RunService"
-      ],
-      "calm.project.infrastructure.artifacts.fs_store": [
-        "FsArtifactStore"
-      ],
       "calm.public.errors": [
         "PublicProjectSidecarWarning"
-      ],
-      "calm.public.presentation.plotting": [
-        "compute_pareto_mask"
-      ],
-      "calm.public.records.datasets": [
-        "InterfaceDataset"
       ],
       "calm.serialization.regression": [
         "hash_dict"
@@ -986,8 +720,12 @@
       "calm.ase_adapter",
       "calm.interface.conditioning",
       "calm.io",
+      "calm.project.infrastructure",
+      "calm.project.runtime",
       "calm.project.ux",
       "calm.public.persistent_records",
+      "calm.public.project",
+      "calm.public.records",
       "calm.slab.ops",
       "calm.util"
     ]
