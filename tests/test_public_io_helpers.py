@@ -6,22 +6,18 @@ import numpy as np
 
 
 def test_load_and_write_structure_roundtrip(tmp_path: Path) -> None:
-    """`calm.load_structure` / `calm.write_structure` should be stable UX helpers.
-
-    This is intentionally a lightweight smoke test that exercises the public
-    import paths without depending on example scripts.
-    """
+    """Use ASE for file I/O and CALM for the resulting scientific snapshot."""
 
     from ase import Atoms
 
-    import calm as sg
+    from ase.io import read, write
+    from calm import Material
 
     atoms = Atoms("Al", positions=[[0.0, 0.0, 0.0]], cell=np.eye(3) * 4.05, pbc=True)
 
     path = tmp_path / "POSCAR"
-    sg.write_structure(path, atoms, format="vasp")
-
-    loaded = sg.load_structure(path)
+    write(path, atoms, format="vasp")
+    loaded = Material.from_ase(read(path, format="vasp")).to_ase()
 
     assert len(loaded) == len(atoms)
     assert loaded.get_chemical_symbols() == atoms.get_chemical_symbols()

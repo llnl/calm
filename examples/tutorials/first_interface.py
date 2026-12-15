@@ -9,14 +9,19 @@ Run from any working directory:
 from __future__ import annotations
 
 import argparse
+import csv
 from pathlib import Path
+
+from ase.io import write
 
 # --8<-- [start:first-interface-imports]
 from calm import (
     BuildSettings,
     Material,
     SearchSettings,
+    generate_surfaces,
     open_project,
+    search_interfaces,
     tutorial_structure,
 )
 # --8<-- [end:first-interface-imports]
@@ -38,38 +43,15 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     output_dir = root / "outputs"
 
     # --8<-- [start:first-interface-materials-surfaces]
-    project = open_project(project_dir)
-    project.add_material(
-        Material.from_ase(tutorial_structure("lif"), name="LiF"),
-        name="LiF",
-    )
-    project.add_material(
-        Material.from_ase(tutorial_structure("li2o"), name="Li2O"),
-        name="Li2O",
-    )
-
-    project.generate_surfaces(
-        ["LiF", "Li2O"],
-        millers=[(1, 0, 0)],
-        layers=4,
-        vacuum=15.0,
-    )
-    lif_surface = project.surface(
-        material="LiF",
-        miller=(1, 0, 0),
-        termination="LiF",
-        termination_shift=0,
-    )
-    li2o_surface = project.surface(
-        material="Li2O",
-        miller=(1, 0, 0),
-        termination_bottom="O",
-        termination_shift=1,
-    )
+    lif, li2o = (Material.from_ase(tutorial_structure(name)) for name in ("lif", "li2o"))
+    lif_surface = generate_surfaces(lif, miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+        termination_top="LiF", termination_shift=0)
+    li2o_surface = generate_surfaces(li2o, miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+        termination_bottom="O", termination_shift=1)
     # --8<-- [end:first-interface-materials-surfaces]
 
     # --8<-- [start:first-interface-search]
-    search = project.search_interfaces(
+    search = search_interfaces(
         lif_surface,
         li2o_surface,
         settings=SearchSettings(
@@ -79,34 +61,35 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
             max_candidates=500,
             mismatch_weight=0.5,
         ),
-        name=SEARCH_NAME,
     )
-    if search.empty:
-        raise RuntimeError(search.explain())
-    readiness = search.buildability_summary()
-    if not readiness.ok:
-        raise RuntimeError(readiness.explain())
+    if not search.candidates:
+        raise RuntimeError(search.summary())
     # --8<-- [end:first-interface-search]
 
     # --8<-- [start:first-interface-build-export]
-    interfaces = project.build_interfaces(
-        search,
-        top=1,
+    interface = search.top(1)[0].build(
         settings=BuildSettings(
             strain_partition="both",
             alpha=0.5,
             gap=1.5,
             translation=(0.0, 0.0),
         ),
-        name_prefix=INTERFACE_PREFIX,
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    interfaces.write_structures(output_dir, format="vasp")
-    interfaces.write_table(output_dir / "interfaces.csv", view="construction")
+    name = f"{INTERFACE_PREFIX}_0000"
+    write(output_dir / f"{name}.vasp", interface.to_ase(), format="vasp")
+    with open_project(project_dir) as project:
+        project.save(search, name=SEARCH_NAME)
+        project.save(interface, name=name)
+        saved_interface = project.load(name)
+    with (output_dir / "interfaces.csv").open("x", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("scientific_id", "stage", "area_A2", "n_atoms"))
+        writer.writerow((saved_interface.scientific_id, saved_interface.stage,
+                         saved_interface.area_A2, saved_interface.n_atoms))
     # --8<-- [end:first-interface-build-export]
 
-    saved_interface = project.interface(f"{INTERFACE_PREFIX}_0000")
     summary: dict[str, object] = {
         "schema_version": "calm.tutorial_run.v1",
         "tutorial": "first-interface",
@@ -114,8 +97,8 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         "structures": ["lif", "li2o"],
         "project": project_dir.name,
         "search": SEARCH_NAME,
-        "candidate_count": len(search.candidates()),
-        "interface": saved_interface.label,
+        "candidate_count": len(search.candidates),
+        "interface": saved_interface.scientific_id,
         "interface_stage": saved_interface.stage,
         "artifacts": sorted(
             {path.name for path in output_dir.iterdir()} | {"run-summary.json"}

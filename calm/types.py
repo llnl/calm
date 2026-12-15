@@ -13,7 +13,24 @@ from .api import _TYPE_EXPORTS
 if TYPE_CHECKING:
     from calm.interface.energy.standalone import InterfacialEnergyResult
     from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
-    from calm.public.records.datasets import DatasetValidationIssue
+
+
+@dataclass(frozen=True)
+class DatasetValidationIssue:
+    """A structured diagnostic tied to a dataset member when applicable."""
+
+    code: str
+    message: str
+    item_uid_full: str | None = None
+    dataset_index: int | None = None
+    severity: str = "error"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "code": self.code, "message": self.message,
+            "item_uid_full": self.item_uid_full, "dataset_index": self.dataset_index,
+            "severity": self.severity,
+        }
 
 
 @dataclass(frozen=True, slots=True)

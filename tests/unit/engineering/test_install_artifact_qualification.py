@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -79,6 +82,10 @@ def test_artifact_requirements_select_exact_extra(tmp_path: Path) -> None:
     assert _artifact_requirement(wheel, "science") == (
         f"calm[science] @ {wheel.as_uri()}"
     )
+    assert _artifact_requirement(wheel, "project") == (
+        f"calm[science,project] @ {wheel.as_uri()}"
+    )
+    assert "project" in check_install_artifacts.CURRENT_TARGETS
     assert _artifact_version() == "1.0.0"
     assert _sha256(wheel) == hashlib.sha256(b"wheel").hexdigest()
 
@@ -89,6 +96,56 @@ def test_installed_smoke_rejects_source_checkout_import() -> None:
             str(REPO_ROOT / "calm" / "__init__.py"),
             REPO_ROOT,
         )
+
+
+def test_science_smoke_does_not_require_sqlalchemy(tmp_path: Path) -> None:
+    from calm import __version__
+
+    output = tmp_path / "science.json"
+    result = subprocess.run(
+        [sys.executable, "-c", """
+import importlib.abc
+import importlib.util
+import sys
+
+class NoSQLAlchemy(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.partition('.')[0] == 'sqlalchemy':
+            raise ModuleNotFoundError('SQLAlchemy unavailable in science-only smoke', name=fullname)
+        if fullname == 'calm.project.snapshot_project':
+            raise AssertionError('Science smoke attempted to import snapshot Project')
+
+sys.meta_path.insert(0, NoSQLAlchemy())
+from engineering.qualification.check_installed_package import main
+
+try:
+    importlib.util.find_spec('sqlalchemy')
+except ModuleNotFoundError as exc:
+    assert exc.name == 'sqlalchemy'
+else:
+    raise AssertionError('SQLAlchemy import blocker is not active')
+main(sys.argv[1:])
+assert 'sqlalchemy' not in sys.modules
+assert 'calm.project.snapshot_project' not in sys.modules
+""", "--mode", "science", "--expected-version", __version__,
+         "--forbidden-source-root", str(tmp_path / "unrelated"), "--output", str(output)],
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(output.read_text())["mode"] == "science"
+
+
+def test_project_smoke_round_trips_snapshot(tmp_path: Path) -> None:
+    import calm
+    from engineering.qualification.check_installed_package import main
+
+    output = tmp_path / "project.json"
+    assert main(["--mode", "project", "--expected-version", calm.__version__,
+                 "--forbidden-source-root", str(tmp_path / "unrelated"), "--output", str(output)]) == 0
+    result = json.loads(output.read_text())
+    assert result["mode"] == "project"
+    assert result["scientific_id"]
+    assert result["sqlalchemy_version"]
 
 
 def test_artifact_work_root_accepts_ignored_repository_output() -> None:

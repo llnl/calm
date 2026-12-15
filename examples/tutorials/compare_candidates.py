@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from calm import Material, SearchSettings, open_project, tutorial_structure
+from calm import Material, SearchSettings, generate_surfaces, open_project, search_interfaces, tutorial_structure
 
 from _support import (
     default_work_dir,
@@ -31,29 +31,13 @@ def run(
     project_dir = root / "compare-candidates.calm"
     output_dir = root / "outputs"
 
-    project = open_project(project_dir)
-    project.add_material(Material.from_ase(tutorial_structure("lif"), name="LiF"))
-    project.add_material(Material.from_ase(tutorial_structure("li2o"), name="Li2O"))
-    project.generate_surfaces(
-        ["LiF", "Li2O"],
-        millers=[(1, 0, 0)],
-        layers=4,
-        vacuum=15.0,
-    )
-    lif_surface = project.surface(
-        material="LiF",
-        miller=(1, 0, 0),
-        termination="LiF",
-        termination_shift=0,
-    )
-    li2o_surface = project.surface(
-        material="Li2O",
-        miller=(1, 0, 0),
-        termination_bottom="O",
-        termination_shift=1,
-    )
+    lif, li2o = (Material.from_ase(tutorial_structure(name)) for name in ("lif", "li2o"))
+    lif_surface = generate_surfaces(lif, miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+        termination_top="LiF", termination_shift=0)
+    li2o_surface = generate_surfaces(li2o, miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+        termination_bottom="O", termination_shift=1)
     # --8<-- [start:compare-candidates-search]
-    search = project.search_interfaces(
+    search = search_interfaces(
         lif_surface,
         li2o_surface,
         settings=SearchSettings(
@@ -63,20 +47,21 @@ def run(
             max_candidates=1000,
             mismatch_weight=0.5,
         ),
-        name=SEARCH_NAME,
     )
-    if search.empty:
-        raise RuntimeError(search.explain())
+    if not search.candidates:
+        raise RuntimeError(search.summary())
+    with open_project(project_dir) as project:
+        project.save(search, name=SEARCH_NAME)
     # --8<-- [end:compare-candidates-search]
 
     # --8<-- [start:compare-candidates-select]
-    candidates = search.candidates()
-    pareto = candidates.select(pareto=True)
+    candidates = search.candidates
+    pareto = candidates.pareto(scope="search")
     shortlist = pareto.where(
         max_principal_strain=(None, 0.08),
-    ).select_top(5, by="score")
+    ).top(5, by="score")
     if len(shortlist) == 0:
-        shortlist = pareto.select_top(5, by="score")
+        shortlist = pareto.top(5, by="score")
     # --8<-- [end:compare-candidates-select]
 
     # --8<-- [start:compare-candidates-export]
@@ -85,16 +70,18 @@ def run(
     pareto.write_table(output_dir / "candidates-pareto.csv")
     shortlist.write_table(output_dir / "candidates-shortlist.csv")
     if plot:
-        candidates.plot_pareto(
-            x="n_atoms_estimate",
-            y="d_cell",
-            front_style="step",
-            front_plot_style=None,
-            save=output_dir / "candidate-pareto.png",
-        )
+        from matplotlib import pyplot as plt
+
+        fig, ax = plt.subplots()
+        for collection, label in ((candidates, "Retained"), (pareto, "Search Pareto")):
+            ax.scatter([item.n_atoms_estimate for item in collection], [item.d_cell for item in collection], label=label)
+        ax.set(xlabel="Estimated atom count", ylabel="Cell mismatch (d_cell)")
+        ax.legend()
+        fig.savefig(output_dir / "candidate-pareto.png")
+        plt.close(fig)
     # --8<-- [end:compare-candidates-export]
 
-    selected = shortlist.records()[0]
+    selected = shortlist[0]
     summary: dict[str, object] = {
         "schema_version": "calm.tutorial_run.v1",
         "tutorial": "compare-candidates",
@@ -105,7 +92,7 @@ def run(
         "candidate_count": len(candidates),
         "pareto_count": len(pareto),
         "shortlist_count": len(shortlist),
-        "selected_candidate": selected.id_short,
+        "selected_candidate": selected.occurrence_id,
         "artifacts": sorted(
             {path.name for path in output_dir.iterdir()} | {"run-summary.json"}
         ),

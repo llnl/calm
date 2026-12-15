@@ -7,8 +7,6 @@ from pathlib import Path
 import shutil
 from typing import Any
 
-from calm import write_json
-
 TUTORIAL_ROOT = Path(__file__).resolve().parent
 EXAMPLES_ROOT = TUTORIAL_ROOT.parent
 WORK_ROOT = EXAMPLES_ROOT / "work"
@@ -43,5 +41,5 @@ def expectation(name: str) -> dict[str, Any]:
 
 def write_run_summary(output_directory: Path, payload: dict[str, Any]) -> Path:
     destination = output_directory / "run-summary.json"
-    write_json(destination, payload, sort_keys=True)
+    destination.write_text(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     return destination

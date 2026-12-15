@@ -121,8 +121,8 @@ def test_tutorial_sources_use_only_the_top_level_calm_api() -> None:
 
 def test_first_interface_reads_identity_from_the_saved_project_record() -> None:
     text = SCRIPTS["first-interface"].read_text(encoding="utf-8")
-    assert 'saved_interface = project.interface(f"{INTERFACE_PREFIX}_0000")' in text
-    assert '"interface": saved_interface.label' in text
+    assert 'saved_interface = project.load(name)' in text
+    assert '"interface": saved_interface.scientific_id' in text
     assert '"interface_stage": saved_interface.stage' in text
     assert "interface = interfaces.get(" not in text
 

@@ -30,7 +30,7 @@ MINIMUM_CONSTRAINTS = (
     / "constraints"
     / "minimum-py310-py312.txt"
 )
-CURRENT_TARGETS = ("base", "science", "dataframe", "plot", "viz")
+CURRENT_TARGETS = ("base", "science", "project", "dataframe", "plot", "viz")
 MINIMUM_TARGETS = ("base", "science")
 
 
@@ -153,7 +153,8 @@ def _artifact_requirement(artifact: Path, target: str) -> str:
     uri = artifact.resolve().as_uri()
     if target == "base":
         return f"calm @ {uri}"
-    return f"calm[{target}] @ {uri}"
+    extras = "science,project" if target == "project" else target
+    return f"calm[{extras}] @ {uri}"
 
 
 def _install_smoke(

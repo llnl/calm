@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import gc
 import importlib.util
 import json
 import tempfile
@@ -43,27 +42,34 @@ def _base_smoke(
             f"artifact version {expected_version!r}"
         )
     _assert_installed_module(calm.__file__, forbidden_source_root)
-    for name in calm.api.PUBLIC_EXPORTS:
-        getattr(calm, name)
-
     _require_absent(("ase", "spglib", "scipy", "pandas", "matplotlib", "lammps"))
-    with tempfile.TemporaryDirectory(prefix="calm-install-smoke-") as root:
-        project_path = Path(root) / "base-project.calm"
-        project = calm.open_project(project_path)
-        project.write_reproducibility_manifest(overwrite=True)
-        del project
-        gc.collect()
-        reopened = calm.open_project(project_path)
-        verification = reopened.verify_reproducibility_manifest()
-        verification.raise_for_errors()
-        summary = reopened.summary()
-
     return {
         "mode": "base",
         "version": calm.__version__,
         "module_path": str(Path(calm.__file__).resolve()),
-        "project_summary": summary,
+        "public_exports": list(calm.api.PUBLIC_EXPORTS),
     }
+
+
+def _bulk_input():
+    import numpy as np
+    from ase import Atoms
+
+    return Atoms(
+        numbers=[3, 9],
+        cell=np.eye(3) * 4.0,
+        scaled_positions=[[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]],
+        pbc=True,
+    )
+
+
+def _assert_same_atoms(expected, actual) -> None:
+    import numpy as np
+
+    np.testing.assert_array_equal(actual.numbers, expected.numbers)
+    np.testing.assert_array_equal(actual.pbc, expected.pbc)
+    np.testing.assert_array_equal(actual.positions, expected.positions)
+    np.testing.assert_array_equal(actual.cell.array, expected.cell.array)
 
 
 def _science_smoke(
@@ -73,7 +79,6 @@ def _science_smoke(
     import numpy as np
     import scipy
     import spglib
-    from ase import Atoms
 
     import calm
 
@@ -83,22 +88,12 @@ def _science_smoke(
             f"artifact version {expected_version!r}"
         )
     _assert_installed_module(calm.__file__, forbidden_source_root)
-    atoms = Atoms(
-        numbers=[3, 9],
-        cell=np.eye(3) * 4.0,
-        scaled_positions=[[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]],
-        pbc=True,
-    )
-    material = calm.Material.from_ase(atoms, name="LiF")
-    if "n_atoms=2" not in material.summary():
-        raise RuntimeError("science installation did not preserve the atomistic input")
-
-    with tempfile.TemporaryDirectory(prefix="calm-science-smoke-") as root:
-        project = calm.open_project(Path(root) / "science-project.calm")
-        saved = project.add_material(material, name="LiF")
-        restored = saved.to_ase()
-        if restored is None or len(restored) != 2:
-            raise RuntimeError("science installation could not round-trip ASE atoms")
+    atoms = _bulk_input()
+    material = calm.Material.from_ase(atoms)
+    restored = material.to_ase()
+    _assert_same_atoms(atoms, restored)
+    if calm.Material.from_ase(restored).scientific_id != material.scientific_id:
+        raise RuntimeError("standalone ASE round-trip changed the scientific identity")
 
     return {
         "mode": "science",
@@ -111,6 +106,30 @@ def _science_smoke(
             "spglib": spglib.__version__,
         },
     }
+
+
+def _project_smoke(
+    expected_version: str, forbidden_source_root: Path
+) -> dict[str, object]:
+    import calm
+
+    result = _science_smoke(expected_version, forbidden_source_root)
+    for name in calm.api.PUBLIC_EXPORTS:
+        getattr(calm, name)
+    atoms = _bulk_input()
+    material = calm.Material.from_ase(atoms)
+    with tempfile.TemporaryDirectory(prefix="calm-project-smoke-") as root:
+        path = Path(root) / "science-project.calm"
+        with calm.open_project(path) as project:
+            project.save(material, name="LiF")
+        with calm.open_project(path) as project:
+            saved = project.load("LiF")
+        if not isinstance(saved, calm.Material) or saved.scientific_id != material.scientific_id:
+            raise RuntimeError("snapshot round-trip changed the material type or scientific identity")
+        _assert_same_atoms(atoms, saved.to_ase())
+
+    return {**result, "mode": "project", "scientific_id": saved.scientific_id,
+            "sqlalchemy_version": metadata.version("sqlalchemy")}
 
 
 def _extra_smoke(
@@ -139,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--mode",
-        choices=("base", "science", "dataframe", "plot", "viz"),
+        choices=("base", "science", "project", "dataframe", "plot", "viz"),
         required=True,
     )
     parser.add_argument("--expected-version", required=True)
@@ -151,6 +170,8 @@ def main(argv: list[str] | None = None) -> int:
         result = _base_smoke(args.expected_version, args.forbidden_source_root)
     elif args.mode == "science":
         result = _science_smoke(args.expected_version, args.forbidden_source_root)
+    elif args.mode == "project":
+        result = _project_smoke(args.expected_version, args.forbidden_source_root)
     else:
         result = _extra_smoke(
             args.mode, args.expected_version, args.forbidden_source_root

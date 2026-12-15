@@ -19,9 +19,6 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 DOCUMENTATION_BUILD = ROOT / "engineering" / "documentation"
 CONTRACT = ROOT / "engineering" / "architecture" / "current-public-contract.json"
-TABLE_VIEW_CONTRACT = (
-    ROOT / "engineering" / "architecture" / "current-public-table-views.json"
-)
 if str(DOCUMENTATION_BUILD) not in sys.path:
     sys.path.insert(0, str(DOCUMENTATION_BUILD))
 import api_reference_manifest as manifest  # noqa: E402
@@ -146,32 +143,22 @@ def test_curated_members_exist_and_hide_low_level_record_fields() -> None:
     )
 
 
-def test_generated_table_view_reference_matches_live_registries_compactly() -> None:
-    payload = json.loads(TABLE_VIEW_CONTRACT.read_text(encoding="utf-8"))
-    owners = manifest.table_view_inventory()
+def test_generated_table_reference_matches_scientific_and_snapshot_interfaces() -> None:
     page = manifest.rendered_pages()[Path("reference/api/returned-objects.md")]
-
-    assert len(owners) == len(payload["current_view_owners"]) == 25
-    assert "## Table views" in page
-    assert "print(result.available_views())" in page
-    assert "Candidate `area_A2` is a search-prototype quantity" in page
-    assert "`prototype_area_A2` preserves the source search estimate" in page
-    assert "| Interpretation |" not in page
-    assert len(page.split()) < 5000
-
-    for owner in owners:
-        contract_row = payload["current_view_owners"][owner["name"]]
-        assert owner["default_view"] == contract_row["default_view"]
-        assert sorted(spec.name for spec in owner["specs"]) == contract_row[
-            "target_views"
-        ]
-        assert f"`{owner['name']}` | `{owner['default_view']}`" in page
-        for spec in owner["specs"]:
-            assert f"#### `{spec.name}`" in page
-            for field in manifest._documented_columns(spec):
-                assert f"`{field}`" in page
-            for field in manifest._USER_HIDDEN_TABLE_FIELDS.intersection(spec.columns):
-                assert f"`{field}`" not in page
+    for name, methods in {
+        "InterfaceSearchResult": ("to_rows", "write_table"),
+        "CandidateCollection": ("to_rows", "write_table"),
+        "RegistrySearchResult": ("to_rows", "write_table"),
+        "CampaignReport": ("to_rows", "to_dataframe", "write_table"),
+        "CampaignComparison": ("to_rows", "to_dataframe", "write_table", "group_by", "rank_by"),
+        "Dataset": ("to_rows", "export"),
+    }.items():
+        owner = manifest._load_symbol(f"calm.{name}")
+        section = page.split(f"## `{name}` {{", 1)[1].split("\n## ", 1)[0]
+        for method in methods:
+            assert f"`{manifest._member_signature(owner, method)}`" in section
+    assert "available_views()" not in page
+    assert "pandas installed" in page
 
 
 def test_settings_reference_uses_live_constructor_signatures() -> None:

@@ -7,19 +7,28 @@ EMT is not a validated model for an arbitrary target interface.
 from __future__ import annotations
 
 import argparse
+import csv
 from pathlib import Path
 
 from calm import (
     BuildSettings,
     EnergyConvention,
-    EnergySettings,
     Material,
     Potential,
     RegistrySettings,
     RelaxSettings,
     SearchSettings,
     StrainPartitionSettings,
+    derive_interfacial_energy,
+    evaluate_energy,
+    evaluate_reference_energies,
+    generate_surfaces,
     open_project,
+    optimize_bulk,
+    relax_interface,
+    scan_strain_partition,
+    search_interfaces,
+    search_registry,
     tutorial_structure,
 )
 
@@ -40,99 +49,71 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # --8<-- [start:refine-configure-materials]
-    project = open_project(project_dir)
     potential = Potential(family="ase", model="EMT")
-    project.configure(mlip="ase", calculator=potential.to_spec())
-
-    project.add_material(Material.from_ase(tutorial_structure("cu"), name="Cu"))
-    project.add_material(Material.from_ase(tutorial_structure("ni"), name="Ni"))
-    project.optimize_material(
-        "Cu",
-        potential=potential,
-        fmax=0.03,
-        steps=200,
-        relax_cell=True,
-        name="Cu-EMT",
-    )
-    project.optimize_material(
-        "Ni",
-        potential=potential,
-        fmax=0.03,
-        steps=200,
-        relax_cell=True,
-        name="Ni-EMT",
-    )
+    bulks = [optimize_bulk(Material.from_ase(tutorial_structure(name)), potential=potential,
+                           relax_cell=False, steps=100) for name in ("cu", "ni")]
+    if not all(result.converged for result in bulks):
+        raise RuntimeError("Bulk optimization did not converge.")
     # --8<-- [end:refine-configure-materials]
 
-    project.generate_surfaces(
-        ["Cu-EMT", "Ni-EMT"],
-        millers=[(1, 0, 0)],
-        layers=4,
-        vacuum=12.0,
-    )
-    cu_surface = project.surface(material="Cu-EMT", miller=(1, 0, 0))
-    ni_surface = project.surface(material="Ni-EMT", miller=(1, 0, 0))
+    # Use the two-layer Cu/Ni demonstration geometry qualified for surface work.
+    cu_surface, ni_surface = (generate_surfaces(result.material, miller=(1, 0, 0), layers=2,
+                                                vacuum=8.0).one() for result in bulks)
 
-    search = project.search_interfaces(
+    search = search_interfaces(
         cu_surface,
         ni_surface,
         settings=SearchSettings(
-            max_principal_strain=0.08,
-            max_supercell_index=6,
-            max_atoms=500,
-            max_candidates=200,
-            mismatch_weight=0.5,
+            max_principal_strain=0.05,
+            max_supercell_index=2,
+            max_atoms=100,
+            max_candidates=1,
+            surface_symmetry_mode="identity_only",
         ),
-        name=SEARCH_NAME,
     )
-    if search.empty:
-        raise RuntimeError(search.explain())
-    project.build_interfaces(
-        search,
-        top=1,
+    shortlist = search.pareto.top(1)
+    if not shortlist:
+        raise RuntimeError(search.summary())
+    interface = shortlist[0].build(
         settings=BuildSettings(
             strain_partition="both",
-            alpha=0.5,
-            gap=1.8,
-            periodic_gap=1.8,
-            translation=(0.0, 0.0),
+            alpha=0.4,
+            gap=2.4,
+            periodic_gap=9.0,
+            translation=(0.2, 0.35),
         ),
-        name_prefix="cu-ni-interface",
     )
 
     # --8<-- [start:refine-strain-registry]
-    refinement = project.refine_interfaces(
-        search,
-        top=1,
-        pareto=True,
-        strain_settings=StrainPartitionSettings(
+    strain = scan_strain_partition(
+        interface, potential=potential,
+        settings=StrainPartitionSettings(
             target_metric="potential_energy_density_eV_per_A2",
             alphas=(0.0, 0.5, 1.0),
         ),
-        registry_settings=RegistrySettings(
+    )
+    if strain.status != "completed" or strain.best_interface is None:
+        raise RuntimeError(f"Strain scan did not complete: {strain.status}")
+    registry = search_registry(
+        strain.best_interface, potential=potential,
+        settings=RegistrySettings(
             steps=16,
             translation_step=0.08,
             seed=20260801,
         ),
-        label_prefix="cu-ni-tutorial",
-        on_error="raise",
     )
-    refinement.write_outputs(
-        output_dir,
-        filename_prefix="refinement-",
-        plots=(),
-    )
+    if registry.status != "completed" or registry.best_interface is None:
+        raise RuntimeError(f"Registry search did not complete: {registry.status}")
+    registry.write_table(output_dir / "refinement-registry.csv")
     # --8<-- [end:refine-strain-registry]
 
     # --8<-- [start:refine-relaxation]
-    relaxation = project.relax_interfaces(
-        search_name=SEARCH_NAME,
-        settings=RelaxSettings(fmax=0.08, steps=150, relax_cell=False),
-        backend="real",
-        stage="registry_refined",
-        on_error="raise",
+    relaxation = relax_interface(
+        registry.best_interface, potential=potential,
+        settings=RelaxSettings(fmax=0.5, steps=100, relax_cell=False),
     )
-    relaxation.write_table(output_dir / "relaxation-results.csv")
+    if not relaxation.converged:
+        raise RuntimeError(relaxation.termination_reason)
     # --8<-- [end:refine-relaxation]
 
     # --8<-- [start:refine-energies]
@@ -140,34 +121,34 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         formula="work_of_adhesion_relaxed_surfaces",
         n_interfaces=2,
     )
-    references = project.evaluate_reference_energies(
-        convention=convention,
-        search_name=SEARCH_NAME,
-        settings=EnergySettings(mode="single_point"),
+    references = evaluate_reference_energies(
+        relaxation, convention=convention, potential=potential,
         surface_relaxation=RelaxSettings(
-            fmax=0.08,
-            steps=150,
+            fmax=0.5,
+            steps=100,
             relax_cell=False,
         ),
-        backend="real",
-        on_error="raise",
     )
-    references.write_table(output_dir / "reference-energies.csv")
-
-    energies = project.evaluate_energies(
-        search_name=SEARCH_NAME,
-        settings=EnergySettings(mode="single_point"),
-        backend="real",
-        convention=convention,
-        references=references,
-        on_error="raise",
-    )
-    energies.write_table(output_dir / "raw-energies.csv", kind="raw")
-    energies.write_table(
-        output_dir / "work-of-adhesion.csv",
-        kind="thermodynamic",
-    )
+    raw = evaluate_energy(relaxation.interface, potential=potential)
+    energy = derive_interfacial_energy(raw, references, convention=convention)
     # --8<-- [end:refine-energies]
+
+    with open_project(project_dir) as project:
+        for name, result in ((SEARCH_NAME, search), ("strain", strain), ("registry", registry),
+                             ("relaxation", relaxation), ("adhesion", energy)):
+            project.save(result, name=name)
+    tables = {
+        "relaxation-results.csv": [("converged", "n_steps", "max_force_eV_per_A"),
+                                   (relaxation.converged, relaxation.n_steps, relaxation.max_force_eV_per_A)],
+        "reference-energies.csv": [("side", "total_energy_eV"),
+                                   *((ref.side, ref.total_energy_eV) for ref in references.references)],
+        "raw-energies.csv": [("interface_id", "total_energy_eV"), (raw.interface.scientific_id, raw.total_energy_eV)],
+        "work-of-adhesion.csv": [("quantity", "value_eV_per_A2", "value_J_per_m2"),
+                                 (energy.quantity, energy.value_eV_per_A2, energy.value_J_per_m2)],
+    }
+    for name, rows in tables.items():
+        with (output_dir / name).open("x", newline="", encoding="utf-8") as stream:
+            csv.writer(stream).writerows(rows)
 
     summary: dict[str, object] = {
         "schema_version": "calm.tutorial_run.v1",
@@ -178,14 +159,10 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         "project": project_dir.name,
         "search": SEARCH_NAME,
         "reference_convention": convention.formula,
-        "refinement_ok": refinement.ok,
-        "relaxation_results": len(relaxation.results),
-        "raw_energy_results": len(energies.energy_results),
-        "thermodynamic_results": (
-            len(energies.thermodynamic_results)
-            if energies.thermodynamic_results is not None
-            else 0
-        ),
+        "refinement_ok": True,
+        "relaxation_results": 1,
+        "raw_energy_results": 1,
+        "thermodynamic_results": 1,
         "artifacts": sorted(
             {path.name for path in output_dir.iterdir()} | {"run-summary.json"}
         ),

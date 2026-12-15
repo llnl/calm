@@ -25,37 +25,12 @@ from calm.public.records.dataset_learning import (
     DatasetMLReadinessIssue as DatasetMLReadinessIssue,
     DatasetMLReadinessReport as DatasetMLReadinessReport,
 )
+from calm.types import DatasetValidationIssue as DatasetValidationIssue
 
 
 # -----------------------------------------------------------------------------
 # Phase 7 authoritative dataset lifecycle
 # -----------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class DatasetValidationIssue:
-    """Describe one structured dataset validation issue.
-
-    ``code`` is the stable machine-readable category, ``message`` is the
-    human-readable explanation, and the optional item UID and dataset index locate
-    the affected membership record. ``severity`` distinguishes errors from
-    non-blocking warnings.
-    """
-
-    code: str
-    message: str
-    item_uid_full: str | None = None
-    dataset_index: int | None = None
-    severity: str = "error"
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "code": self.code,
-            "message": self.message,
-            "item_uid_full": self.item_uid_full,
-            "dataset_index": self.dataset_index,
-            "severity": self.severity,
-        }
 
 
 @dataclass(frozen=True)
