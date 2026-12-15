@@ -1,6 +1,7 @@
 """Explicit populations of detached scientific snapshots."""
 
 from dataclasses import dataclass, replace
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -109,6 +110,7 @@ class Dataset:
     _rows: tuple[Mapping[str, Any], ...]
     _validation: ValidationReport
     _ml_validation: ValidationReport | None = None
+    _source_graph: tuple[tuple[Any, ...], ...] = ()
 
     def to_rows(self) -> tuple[dict[str, Any], ...]:
         """Return detached scalar projections of the retained population."""
@@ -123,6 +125,17 @@ class Dataset:
         if self._ml_validation is None:
             raise NotImplementedError("ML readiness is only supported for learning datasets.")
         return self._ml_validation
+
+    def export(self, path: str | Path, *, include_structures: bool = False,
+               structure_format: str = "extxyz") -> None:
+        """Export a validated dataset to a new directory, optionally with ASE geometries.
+
+        An existing destination is never replaced. The manifest carries the
+        scientific provenance; extxyz files carry only the realized geometry.
+        """
+        from calm.project.snapshot_dataset_export import export_dataset
+
+        export_dataset(self, path, include_structures=include_structures, structure_format=structure_format)
 
 
 def _copy_mappings(value, factory):
@@ -229,6 +242,8 @@ def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_i
     )
     if settings.is_learning_dataset:
         ml_report = replace(report, valid=not errors, errors=errors)
+    source_graph = tuple((cid, node["kind"], node["scientific_id"], tuple(node["dependencies"]))
+                         for cid, node in sorted(graph.items()) if cid != content_id)
     return Dataset(name, settings, tuple(members), len(sources), content_id,
                    tuple(_copy_mappings({key: row.get(key) for key in fields}, MappingProxyType) for row in rows),
-                   report, ml_report)
+                   report, ml_report, source_graph)
