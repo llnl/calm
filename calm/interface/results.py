@@ -654,10 +654,9 @@ class InterfaceSearchResult:
         self.complete = True
         self.truncated = self.n_retained < self.n_admitted
         self._audit_payload = deepcopy(dict(audit))
-        from calm.public.records.search_audit import InterfaceSearchEnumerationAudit
+        from calm.interface.matching.audit import normalize_enumeration_audit
 
-        validated_audit = InterfaceSearchEnumerationAudit.from_value(self._audit_payload)
-        audit_payload = validated_audit.to_dict(cumulative=False)
+        audit_payload = normalize_enumeration_audit(self._audit_payload)
         identity_reduction = audit_payload.get("identity_reduction")
         if identity_reduction is None:
             raise ValueError("Completed search audit requires identity-reduction counts.")
@@ -819,14 +818,13 @@ class InterfaceSearchResult:
                 _derive_search_request_identity,
                 _resolve_effective_settings,
             )
-            from calm.public.records.search_audit import InterfaceSearchEnumerationAudit
+            from calm.interface.matching.audit import normalize_enumeration_audit
 
             resolved_settings = _resolve_effective_settings(self._requested_settings)
             derived_request_id, _ = _derive_search_request_identity(
                 self._surface_a, self._surface_b, self._requested_settings
             )
-            validated_audit = InterfaceSearchEnumerationAudit.from_value(self._audit_payload)
-            audit_payload = validated_audit.to_dict(cumulative=False)
+            audit_payload = normalize_enumeration_audit(self._audit_payload)
         except (TypeError, ValueError, KeyError):
             return False
         if (
