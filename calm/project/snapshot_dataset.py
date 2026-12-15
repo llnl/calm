@@ -1,17 +1,17 @@
 """Explicit populations of detached scientific snapshots."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Mapping
 
 from calm.interface.energy.standalone import InterfacialEnergyResult
 from calm.interface.model import Interface
 from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
-from calm.project.learning_projection import project_learning, validate_projection_settings
+from calm.project.learning_projection import assign_learning_splits, project_learning, validate_projection_settings
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
 from calm.public.inputs.settings import DatasetSettings
-from calm.public.records.datasets import DatasetValidationIssue, DatasetValidationReport
-from calm.types import LearningSample
+from calm.public.records.datasets import DatasetValidationIssue
+from calm.types import LearningSample, ValidationReport
 
 PROJECTION = "calm.dataset_projection.v1"
 _SOURCE_TYPES = {
@@ -107,16 +107,28 @@ class Dataset:
     declared_count: int
     content_id: str
     _rows: tuple[Mapping[str, Any], ...]
-    _validation: DatasetValidationReport
+    _validation: ValidationReport
+    _ml_validation: ValidationReport | None = None
 
     def to_rows(self) -> tuple[dict[str, Any], ...]:
         """Return detached scalar projections of the retained population."""
-        return tuple({key: dict(value) if isinstance(value, Mapping) else value
-                      for key, value in row.items()} for row in self._rows)
+        return tuple(_copy_mappings(row, dict) for row in self._rows)
 
-    def validate(self) -> DatasetValidationReport:
+    def validate(self) -> ValidationReport:
         """Return the validation of the exact detached source graph."""
         return self._validation
+
+    def validate_ml(self) -> ValidationReport:
+        """Check whether this learning population is ready for its declared splits."""
+        if self._ml_validation is None:
+            raise NotImplementedError("ML readiness is only supported for learning datasets.")
+        return self._ml_validation
+
+
+def _copy_mappings(value, factory):
+    if isinstance(value, Mapping):
+        return factory({key: _copy_mappings(item, factory) for key, item in value.items()})
+    return value
 
 
 def declaration(name: str, settings: DatasetSettings, source_ids: tuple[str, ...]) -> StoredSnapshot:
@@ -200,6 +212,23 @@ def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_i
     if settings.schema == "calm.interface.v1":
         fields = tuple(dict.fromkeys((*fields, *(f"interface.{key}" for key in (
             "scientific_id", "stage", "formula", "n_atoms", "area_A2", "alpha", "gap_A", "vacuum_A")))))
-    report = DatasetValidationReport(content_id, settings.schema, len(members), valid, tuple(issues), content_id)
+    ml_report = None
+    if settings.is_learning_dataset:
+        errors, split_counts, group_counts = assign_learning_splits(rows, settings)
+        fields = tuple(dict.fromkeys((*fields, "group_by", "group_id", "split", "split_provenance",
+                                     "split_threshold_ratios")))
+    else:
+        split_counts = group_counts = None
+    report = ValidationReport(
+        valid=True, errors=(), warnings=tuple(issue.message for issue in issues),
+        n_requested=len(sources), n_included=len(members),
+        n_excluded=sum(issue.code == "failure_excluded" for issue in issues),
+        n_duplicates=sum(issue.code == "duplicate_skipped" for issue in issues),
+        content_fingerprint=content_id, split_counts=split_counts, group_counts=group_counts,
+        n_valid=valid, issues=tuple(issues),
+    )
+    if settings.is_learning_dataset:
+        ml_report = replace(report, valid=not errors, errors=errors)
     return Dataset(name, settings, tuple(members), len(sources), content_id,
-                   tuple(MappingProxyType({key: row.get(key) for key in fields}) for row in rows), report)
+                   tuple(_copy_mappings({key: row.get(key) for key in fields}, MappingProxyType) for row in rows),
+                   report, ml_report)

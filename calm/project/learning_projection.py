@@ -3,6 +3,7 @@
 from math import isfinite
 from types import MappingProxyType
 
+from calm.project.domain.contracts.dataset import dataset_group_uid, dataset_split_decision
 from calm.project.domain.contracts.relaxation import validate_relaxation_result
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
 from calm.types import LearningSample
@@ -142,3 +143,47 @@ def project_learning(sample, row, settings, edges):
     row["features"] = materialize(settings.features)
     row["targets"] = materialize(settings.targets)
     return missing
+
+
+def assign_learning_splits(rows, settings):
+    """Annotate validated rows, then check readiness without changing assignments."""
+    split = settings.split.to_dict()
+    fractions = {name: split[f"{name}_fraction"] for name in ("train", "validation", "test")}
+    sample_counts = dict.fromkeys(fractions, 0)
+    group_counts = dict.fromkeys(fractions, 0)
+    groups = {}
+    prototype_splits = {}
+    for row in rows:
+        values = {path: row[path] for path in settings.group_by}
+        group_id = dataset_group_uid(values)
+        if group_id not in groups:
+            decision = dataset_split_decision(group_id=group_id, split=split)
+            groups[group_id] = decision
+            group_counts[decision.split_name] += 1
+        decision = groups[group_id]
+        name = decision.split_name
+        sample_counts[name] += 1
+        prototype_splits.setdefault(row["lineage.prototype"], set()).add(name)
+        # Keep the v2 evidence envelope exact for the baseline verifier.
+        thresholds = {
+            "train_end": decision.train_fraction.as_integer_ratio(),
+            "validation_end": (decision.train_fraction + decision.validation_fraction).as_integer_ratio(),
+        }
+        row.update(group_by=values, group_id=group_id, split=name, split_provenance=decision.to_dict(),
+                   split_threshold_ratios=thresholds)
+
+    errors = []
+    requested = sum(fraction > 0 for fraction in fractions.values())
+    if min(len(groups), len(prototype_splits)) < requested:
+        errors.append(f"Insufficient independent groups for {requested} positive-fraction partitions "
+                      f"({len(groups)} declared groups, {len(prototype_splits)} canonical prototypes).")
+    for prototype, splits in prototype_splits.items():
+        if len(splits) > 1:
+            errors.append(f"Prototype leakage: {prototype!r} spans {', '.join(sorted(splits))}. "
+                          "Declare a coarser grouping that keeps each canonical prototype together.")
+    for name, fraction in fractions.items():
+        if fraction > 0 and not group_counts[name]:
+            errors.append(f"Positive-fraction partition {name!r} has no samples or groups.")
+        elif fraction == 0 and group_counts[name]:
+            errors.append(f"Zero-fraction partition {name!r} received groups under the exact v2 thresholds.")
+    return tuple(errors), sample_counts, group_counts

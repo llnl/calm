@@ -1,4 +1,4 @@
-"""Typed snapshot joins and projections, before group/split assignment."""
+"""Typed snapshot joins, projections, and reproducible split evidence."""
 
 from dataclasses import replace
 
@@ -11,7 +11,7 @@ from calm.interface.refinement.relaxation import evaluate_energy, relax_interfac
 from calm.public.inputs.settings import (
     DatasetFeature, DatasetSettings, DatasetSplitSettings, DatasetTarget, EnergyConvention, RelaxSettings,
 )
-from calm.types import LearningSample
+from calm.types import LearningSample, ValidationReport
 from tests.unit.project import test_snapshot_codecs_m06b3b as fixtures
 
 
@@ -67,7 +67,10 @@ def test_learning_projection_and_reopen(tmp_path, sample, derived, monkeypatch):
             "contact": sample.raw_energy.interface.periodic_gap}
         assert row["targets"] == {"energy": sample.raw_energy.total_energy_eV,
                                   "excess": sample.thermodynamic.value_J_per_m2 if derived else None}
-        assert "split" not in row and "group_id" not in row and "interface.vacuum_A" not in row
+        assert "interface.vacuum_A" not in row
+        assert row["group_by"] == {"lineage.prototype": row["lineage.prototype"]}
+        assert row["split_provenance"]["split"] == row["split"]
+        assert row["split_provenance"]["group_id"] == row["group_id"]
         assert dataset.validate().ok
         assert [issue.code for issue in dataset.validate().issues] == ([] if derived else ["optional_value_missing"])
     with calm.open_project(path) as project:
@@ -75,6 +78,7 @@ def test_learning_projection_and_reopen(tmp_path, sample, derived, monkeypatch):
     assert reopened.settings == dataset.settings and reopened.content_id == dataset.content_id
     assert reopened.to_rows() == dataset.to_rows()
     assert reopened.validate() == dataset.validate()
+    assert reopened.validate_ml() == dataset.validate_ml()
     member, = reopened.members
     assert member.raw_energy.interface is member.relaxation.interface
     assert (member.thermodynamic is not None) == derived
@@ -143,3 +147,87 @@ def test_learning_rejects_invalid_projection(tmp_path, sample, overrides, messag
         with pytest.raises(ValueError, match=message):
             project.create_dataset("invalid", [sample], settings=settings(**overrides))
         assert not project.names()
+
+
+def test_learning_shared_prototype_and_zero_fractions(tmp_path, sample):
+    from calm.project.domain.contracts.dataset import DATASET_SPLIT_COMPLETE_STATUS, dataset_split_provenance_status
+
+    # A different measured result on the same state is not a duplicate.
+    other = replace(sample, raw_energy=replace(sample.raw_energy, total_energy_eV=sample.raw_energy.total_energy_eV + 1))
+    split = DatasetSplitSettings(train_fraction=0, validation_fraction=1, test_fraction=0, seed=17)
+    path = tmp_path / "project"
+    with calm.open_project(path) as project:
+        declared = settings(split=split, duplicate_policy="skip")
+        dataset = project.create_dataset("grouped", [sample, other, sample], settings=declared)
+        repeated = project.create_dataset("grouped", [sample, other, sample], settings=declared)
+        assert repeated.content_id == dataset.content_id and repeated.to_rows() == dataset.to_rows()
+    with calm.open_project(path) as project:
+        reopened = project.load("grouped")
+    assert reopened.to_rows() == dataset.to_rows()
+    first, second = reopened.to_rows()
+    assert first["split"] == second["split"] == "validation"
+    assert first["group_id"] == second["group_id"]
+    assert first["split_provenance"] == second["split_provenance"]
+    assert first["split_threshold_ratios"] == {"train_end": (0, 1), "validation_end": (1, 1)}
+    assert dataset_split_provenance_status(first["split_provenance"], group_id=first["group_id"],
+                                           split=split.to_dict()) == DATASET_SPLIT_COMPLETE_STATUS
+    report = reopened.validate_ml()
+    assert isinstance(report, ValidationReport)
+    assert report == dataset.validate_ml() and report.valid
+    report.raise_for_errors()
+    assert report.split_counts == {"train": 0, "validation": 2, "test": 0}
+    assert report.group_counts == {"train": 0, "validation": 1, "test": 0}
+    assert (report.n_requested, report.n_included, report.n_excluded, report.n_duplicates) == (3, 2, 0, 1)
+    assert report.content_fingerprint == dataset.content_id
+    first["split_provenance"]["fractions"]["validation"] = 0
+    assert reopened.to_rows()[0]["split_provenance"]["fractions"]["validation"] == 1
+
+
+def test_learning_schema_valid_but_not_ml_ready(tmp_path, sample):
+    with calm.open_project(tmp_path / "project") as project:
+        dataset = project.create_dataset("learning", [sample], settings=settings())
+        nonlearning = project.create_dataset("interface", [sample.raw_energy.interface], settings=DatasetSettings())
+    dataset.validate().raise_for_errors()
+    readiness = dataset.validate_ml()
+    assert not readiness.valid
+    assert any("Insufficient independent groups" in error for error in readiness.errors)
+    missing = {name for name, count in readiness.split_counts.items() if not count}
+    assert len(missing) == 2
+    assert all(any(f"partition {name!r}" in error for error in readiness.errors) for name in missing)
+    with pytest.raises(ValueError, match="Insufficient independent groups"):
+        readiness.raise_for_errors()
+    assert nonlearning.validate().split_counts is None
+    with pytest.raises(NotImplementedError, match="only supported for learning"):
+        nonlearning.validate_ml()
+
+
+def test_learning_finer_groups_detect_prototype_leakage(tmp_path, sample):
+    from calm.project.domain.contracts.dataset import dataset_group_uid, dataset_split_decision
+
+    split = DatasetSplitSettings(train_fraction=.5, validation_fraction=0, test_fraction=.5, seed=17)
+    field = "raw_energy.total_energy_eV"
+    declared = settings(split=split, group_by=(field,))
+    # Select two fixture measurements with distinct assignments under the fixed policy.
+    def decision(value):
+        return dataset_split_decision(group_id=dataset_group_uid({field: value}), split=split.to_dict())
+
+    first = decision(sample.raw_energy.total_energy_eV)
+    other_value = next(value for i in range(1, 100)
+                       if (value := sample.raw_energy.total_energy_eV + i)
+                       and decision(value).split_name != first.split_name)
+    other = replace(sample, raw_energy=replace(sample.raw_energy, total_energy_eV=other_value))
+    path = tmp_path / "project"
+    with calm.open_project(path) as project:
+        dataset = project.create_dataset("leaky", [sample, other], settings=declared)
+    with calm.open_project(path) as project:
+        reopened = project.load("leaky")
+    assert reopened.to_rows() == dataset.to_rows()
+    assert reopened.validate_ml() == dataset.validate_ml()
+    assert reopened.validate().valid and not reopened.validate_ml().valid
+    assert reopened.validate_ml().split_counts == {"train": 1, "validation": 0, "test": 1}
+    assert [row["group_id"] for row in reopened.to_rows()] == [first.group_id, decision(other_value).group_id]
+    for row, expected in zip(reopened.to_rows(), (first, decision(other_value)), strict=True):
+        assert row["split"] == expected.split_name
+        assert row["split_provenance"]["hash_prefix_u64"] == str(expected.hash_prefix_u64)
+    with pytest.raises(ValueError, match="Prototype leakage.*coarser grouping"):
+        reopened.validate_ml().raise_for_errors()
