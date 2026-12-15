@@ -2471,7 +2471,7 @@ def decode_registry_search_result(snapshot: StoredSnapshot, dependencies: tuple[
     )
 
 
-def decode_stored_record(record: Mapping[str, Any]) -> Any:
+def decode_stored_record(record: Mapping[str, Any], *, allow_unknown_raw: bool = False) -> Any:
     """Decode a validated M06A record graph using this explicit codec dispatch."""
     graph = record.get("graph")
     if not isinstance(graph, Mapping):
@@ -2585,7 +2585,8 @@ def decode_stored_record(record: Mapping[str, Any]) -> Any:
         elif snapshot.kind == "energy_result":
             if len(snapshot.dependencies) != 1 or snapshot.dependencies[0][:2] != ("interface", 0):
                 raise ValueError("EnergyResult target Interface dependency is invalid.")
-            value = decode_energy_result(snapshot, dependencies[0], allow_unknown=raw_dataset)
+            value = decode_energy_result(snapshot, dependencies[0], allow_unknown=(
+                raw_dataset or (allow_unknown_raw and content_id == record["content_id"])))
         elif snapshot.kind == "strain_scan_raw_energy":
             if len(snapshot.dependencies) != 1 or snapshot.dependencies[0][:2] != ("interface", 0):
                 raise ValueError("Strain-sample raw EnergyResult requires one Interface dependency.")

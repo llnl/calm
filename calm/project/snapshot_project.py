@@ -12,7 +12,7 @@ from typing import Any
 
 from calm.public.errors import ProjectPersistenceError
 from calm.project.storage import codecs
-from calm.project.storage.store import SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
+from calm.project.storage.store import SnapshotNameConflictError, SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
 
 
 class LineageSummary:
@@ -74,10 +74,15 @@ class SnapshotProject:
 
     def create_dataset(self, name: str, results, *, settings):
         """Persist an explicit ordered population of supported scientific results."""
+        self._ensure_open()
+        dataset, nodes = self._prepare_dataset(name, results, settings)
+        self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=dataset.content_id, name=name)
+        return dataset
+
+    def _prepare_dataset(self, name, results, settings):
         from calm.project import snapshot_dataset
         from calm.project.storage.store import _validate_name
 
-        self._ensure_open()
         _validate_name(name)
         snapshot_dataset.check_settings(settings)
         nodes = {}
@@ -99,8 +104,7 @@ class SnapshotProject:
         # Validate the same typed graph that a reopened project will see,
         # before the transaction can write either the sources or the name.
         dataset = codecs.decode_stored_record({"content_id": root, "graph": graph})
-        self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=root, name=name)
-        return dataset
+        return dataset, nodes
 
     def lineage(self, obj_or_name: Any) -> LineageSummary:
         self._ensure_open()
@@ -124,6 +128,7 @@ class SnapshotProject:
     def _create_campaign_snapshot_declaration(self, *, name: str, cases: Any, settings: Any):
         self._ensure_open()
         from calm.project.campaign_declarations import Campaign, CampaignCase, CampaignSettings
+        from calm.project.campaign_dataset import dataset_name, validate_dataset_case, validate_explicit_source
         from calm.interface.model import Interface
         from calm.interface.results import InterfaceSearchResult
         from calm.interface.refinement.relaxation import RelaxationResult
@@ -158,6 +163,7 @@ class SnapshotProject:
         from calm.project.campaign_declarations import effective_settings_for_case
         effective = tuple(effective_settings_for_case(case, settings) for case in case_values)
         _validate_no_unused_case_overrides(case_values, settings)
+        dataset_names = {name}
         for index, case in enumerate(case_values):
             case.validate()
             a = resolve(case.surface_a, Surface, f"case {case.name} surface_a")
@@ -178,6 +184,27 @@ class SnapshotProject:
                         raise ValueError(f"Case {case.name} selected absent candidate occurrences {sorted(missing)!r}.")
             states = tuple(resolve(v, Interface, "initial interface") for v in case.initial_interfaces)
             relaxations = tuple(resolve(v, RelaxationResult, "initial relaxation") for v in case.initial_relaxations)
+            allow_unknown_raw = _allows_unknown_initial_dataset_raw(effective[index])
+            explicit = []
+            for item in case.initial_dataset_results:
+                if isinstance(item, str):
+                    if allow_unknown_raw:
+                        item = codecs.decode_stored_record(self._store.read_snapshot(item), allow_unknown_raw=True)
+                    else:
+                        item = self.load(item)
+                explicit.append(item)
+            explicit = tuple(explicit)
+            validate_dataset_case(case, effective[index], states, relaxations, explicit)
+            if "dataset" in settings.stages:
+                output_name = dataset_name(name, case, effective[index])
+                if output_name in dataset_names:
+                    raise ValueError(f"Campaign dataset name {output_name!r} collides with another declaration name.")
+                dataset_names.add(output_name)
+                for ordinal, item in enumerate(explicit):
+                    validate_explicit_source(item, effective[index].dataset_settings, a, b)
+                    retain(item, f"case_initial_dataset_result:{index}", ordinal)
+                if explicit:
+                    self._prepare_dataset(output_name, explicit, effective[index].dataset_settings)
             if "build" in settings.stages and states:
                 raise ValueError(f"Case {case.name} cannot combine initial_interfaces and build stage.")
             if "search" in settings.stages and (states or relaxations):
@@ -225,6 +252,8 @@ class SnapshotProject:
                 relax_settings=case.relax_settings, potential=case_potential,
                 energy_settings=case.energy_settings, energy_convention=case.energy_convention,
                 reference_settings=case.reference_settings, surface_relaxation=case.surface_relaxation,
+                dataset_settings=case.dataset_settings, dataset_source=case.dataset_source,
+                dataset_name=case.dataset_name, initial_dataset_results=explicit,
             ))
             searches.append(search)
             initial_interfaces.append(states)
@@ -256,11 +285,14 @@ class SnapshotProject:
         cases, searches, interfaces_by_case, relaxations_by_case, effective = [], [], [], [], []
         edges = record["dependencies"]
         for index, row in enumerate(record["payload"]["cases"]):
-            def get(role: str, ordinal: int, expected: type | None = None):
+            resolved_settings = _campaign_settings_from_payload(row["effective_settings"])
+
+            def get(role: str, ordinal: int, expected: type | None = None, *, allow_unknown_raw=False):
                 match = next((cid for r, o, cid in edges if r == role and o == ordinal), None)
                 if match is None:
                     return None
-                value = codecs.decode_stored_record({"content_id": match, "graph": record["graph"]})
+                value = codecs.decode_stored_record({"content_id": match, "graph": record["graph"]},
+                                                    allow_unknown_raw=allow_unknown_raw)
                 if expected is not None and not isinstance(value, expected):
                     raise ProjectPersistenceError(f"Campaign dependency {role} has an invalid decoded type.")
                 return value
@@ -271,12 +303,15 @@ class SnapshotProject:
                            for k in range(row["initial_interfaces_count"]))
             relaxations = tuple(get("case_initial_relaxation", index * 10000 + k, RelaxationResult)
                                 for k in range(row["initial_relaxations_count"]))
-            case = _case_from_payload(row, a, b, search, states, relaxations)
+            explicit = tuple(get(f"case_initial_dataset_result:{index}", k,
+                                 allow_unknown_raw=_allows_unknown_initial_dataset_raw(resolved_settings))
+                             for k in range(row.get("initial_dataset_results_count", 0)))
+            case = _case_from_payload(row, a, b, search, states, relaxations, explicit)
             cases.append(case)
             searches.append(search)
             interfaces_by_case.append(states)
             relaxations_by_case.append(relaxations)
-            effective.append(_campaign_settings_from_payload(row["effective_settings"]))
+            effective.append(resolved_settings)
         campaign = Campaign(record["payload"]["name"], tuple(cases), settings, tuple(effective), record["content_id"],
                             tuple(searches), tuple(interfaces_by_case), tuple(relaxations_by_case))
         return self._attach_campaign(campaign)
@@ -287,8 +322,6 @@ class SnapshotProject:
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
         """Execute snapshot campaign stages, including calculated and manual energetics."""
         self._ensure_open()
-        if any(stage not in {"search", "build", "refine", "relax", "energy"} for stage in campaign.settings.stages):
-            raise NotImplementedError("Campaign contains a stage not implemented in snapshot campaign execution.")
         if "energy" in campaign.settings.stages:
             for settings in campaign.effective_settings:
                 if settings.reference_settings is not None:
@@ -358,13 +391,15 @@ class SnapshotProject:
                         "interrupted", "failed", "nonconverged"
                     }
                     if interrupted_prior:
-                        if stage in {"refine", "relax", "energy"}:
+                        if stage in {"refine", "relax", "energy", "dataset"}:
                             resume_ineligible_reason = (
                                 f"source checkpoint status {previous['status']!r} is unsuccessful and will be reexecuted"
                             )
                         previous = None
                     if not halted and previous is not None and previous["status"] == "completed":
-                        if stage in {"refine", "relax", "energy"}:
+                        if stage == "dataset":
+                            resume_ineligible_reason = "dataset population resolved again from current attempt"
+                        elif stage in {"refine", "relax", "energy"}:
                             resume_ineligible_reason = (
                                 "calculator provider does not expose verifiable runtime "
                                 "resource compatibility evidence; checkpoint reexecuted"
@@ -434,7 +469,24 @@ class SnapshotProject:
                         outcomes.append(CampaignStageOutcome(stage, "not_run",
                             failure={"reason": "an earlier stage failed"}))
                         continue
+                    dataset_inputs = ()
                     try:
+                        if stage == "dataset":
+                            from calm.project.campaign_dataset import dataset_name, dataset_population
+
+                            dataset_inputs = dataset_population(effective, case, outcomes, self._closure,
+                                                                self._refinement_terminal_interfaces)
+                            if not dataset_inputs:
+                                raise ValueError("Dataset stage has no eligible sources.")
+                            dataset = self.create_dataset(dataset_name(campaign.name, case, effective), dataset_inputs,
+                                                          settings=effective.dataset_settings)
+                            input_ids = [self._closure(item)[1] for item in dataset_inputs]
+                            self._write_stage_checkpoint(run_id, case_index, stage, campaign.declaration_id,
+                                input_id=input_ids[0], outputs=(dataset.content_id,), status="completed", diagnostics={
+                                    "input_content_ids": input_ids, "resume_ineligible_reason": resume_ineligible_reason,
+                                })
+                            outcomes.append(CampaignStageOutcome(stage, "completed", inputs=dataset_inputs, results=(dataset,)))
+                            continue
                         if stage == "refine":
                             if resume_ineligible_reason and not self._campaign_stage_inputs(
                                     "refine", case, outcomes, build_inputs):
@@ -512,17 +564,23 @@ class SnapshotProject:
                         self._store.finish_campaign_run(run_id=run_id, status="interrupted",
                                                         ended_at=datetime.now(timezone.utc).isoformat())
                         raise
-                    except (TypeError, ValueError, LookupError, RuntimeError) as exc:
+                    except (TypeError, ValueError, LookupError, RuntimeError, SnapshotNameConflictError) as exc:
+                        if isinstance(exc, SnapshotNameConflictError) and stage != "dataset":
+                            raise
                         failure = {"type": type(exc).__name__, "message": str(exc)}
                         failures.append(exc)
                         case_failure = failure
                         halted = True
                         stage_inputs = (self._campaign_stage_inputs(stage, case, outcomes, build_inputs)
-                                        if stage in {"refine", "relax"} else build_inputs)
+                                        if stage in {"refine", "relax"} else dataset_inputs if stage == "dataset" else build_inputs)
                         outcome = CampaignStageOutcome(stage, "failed", inputs=stage_inputs, failure=failure)
                         outcomes.append(outcome)
                         diagnostics = failure
-                        if stage in {"refine", "relax"}:
+                        if stage == "dataset":
+                            diagnostics = {**failure, "failure": failure,
+                                           "population_resolved": bool(dataset_inputs),
+                                           "resume_ineligible_reason": resume_ineligible_reason}
+                        elif stage in {"refine", "relax"}:
                             diagnostics = {**failure, "failure": failure,
                                            "input_content_ids": [self._stored_content_id(item)
                                                                  for item in stage_inputs]}
@@ -1041,7 +1099,14 @@ class SnapshotProject:
                 elif stage == "energy" and row["input_content_id"] is not None:
                     input_ids = diagnostics.get("input_content_ids", [item["input_content_id"] for item in stage_rows])
                     inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in input_ids)
-                elif stage in {"refine", "relax"} and stage_status in {"completed", "failed"}:
+                elif stage == "dataset" and (diagnostics.get("population_resolved") or stage_status == "completed"):
+                    from calm.project.campaign_dataset import dataset_population
+
+                    inputs = dataset_population(effective, case, outcomes, self._closure,
+                                                self._refinement_terminal_interfaces)
+                    if stage_status == "completed" and [self._closure(item)[1] for item in inputs] != diagnostics["input_content_ids"]:
+                        raise ProjectPersistenceError("Dataset checkpoint inputs disagree with the retained population.")
+                elif stage in {"refine", "relax", "dataset"} and stage_status in {"completed", "failed"}:
                     if "input_content_ids" in diagnostics:
                         inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid))
                                        for cid in diagnostics["input_content_ids"])
@@ -1233,6 +1298,13 @@ def open_snapshot_project(path: str | Path) -> SnapshotProject:
         raise ProjectPersistenceError(f"Could not open snapshot project: {exc}") from exc
 
 
+def _allows_unknown_initial_dataset_raw(settings: Any) -> bool:
+    dataset = settings.dataset_settings
+    return ("dataset" in settings.stages and settings.dataset_source == "explicit"
+            and dataset is not None and dataset.schema == "calm.raw_energy.v1"
+            and not dataset.require_complete_provenance)
+
+
 def _campaign_settings_from_payload(payload: Mapping[str, Any]):
     from calm.project.campaign_declarations import CampaignBuildSelection, CampaignSettings
     from calm.public.inputs.settings import (BuildSettings, EnergySettings,
@@ -1257,6 +1329,8 @@ def _campaign_settings_from_payload(payload: Mapping[str, Any]):
             data[key] = _decode_campaign_convention(data[key])
     if data.get("reference_settings") is not None:
         data["reference_settings"] = _typed_setting("reference_settings", data["reference_settings"])
+    if data.get("dataset_settings") is not None:
+        data["dataset_settings"] = _typed_setting("dataset_settings", data["dataset_settings"])
     if data.get("surface_relaxation") is not None:
         data["surface_relaxation"] = RelaxSettings(**data["surface_relaxation"])
     potential = data.get("potential")
@@ -1335,6 +1409,8 @@ def _campaign_declaration_record(project: SnapshotProject, campaign: Any) -> tup
             retain(state, "case_initial_interface", index * 10000 + ordinal)
         for ordinal, state in enumerate(case.initial_relaxations):
             retain(state, "case_initial_relaxation", index * 10000 + ordinal)
+        for ordinal, item in enumerate(case.initial_dataset_results):
+            retain(item, f"case_initial_dataset_result:{index}", ordinal)
     payload = declaration_payload(campaign.name, campaign.cases, campaign.settings,
                                   campaign.effective_settings, tuple(sorted(dependencies)))
     for index, case in enumerate(campaign.cases):
@@ -1352,7 +1428,7 @@ def _campaign_declaration_record(project: SnapshotProject, campaign: Any) -> tup
 
 def _case_from_payload(row: Mapping[str, Any], surface_a: Any, surface_b: Any,
                        initial_search: Any, initial_interfaces: tuple[Any, ...],
-                       initial_relaxations: tuple[Any, ...]):
+                       initial_relaxations: tuple[Any, ...], initial_dataset_results: tuple[Any, ...]):
     from calm.project.campaign_declarations import CampaignBuildSelection, CampaignCase
     from calm.public.inputs.potentials import Potential
     values = dict(row["settings_overrides"])
@@ -1373,7 +1449,8 @@ def _case_from_payload(row: Mapping[str, Any], surface_a: Any, surface_b: Any,
                            else _typed_setting(key, value))
     return CampaignCase(name=row["name"], surface_a=surface_a, surface_b=surface_b,
         dimensions=row["dimensions"], initial_search=initial_search,
-        initial_interfaces=initial_interfaces, initial_relaxations=initial_relaxations, **values)
+        initial_interfaces=initial_interfaces, initial_relaxations=initial_relaxations,
+        initial_dataset_results=initial_dataset_results, **values)
 
 
 def _decode_campaign_convention(payload: Mapping[str, Any]):
@@ -1388,12 +1465,13 @@ def _decode_campaign_convention(payload: Mapping[str, Any]):
 
 
 def _typed_setting(name: str, payload: Mapping[str, Any]):
-    from calm.public.inputs.settings import (BuildSettings, EnergySettings, ReferenceEnergySettings,
+    from calm.public.inputs.settings import (BuildSettings, DatasetSettings, EnergySettings, ReferenceEnergySettings,
         RegistrySettings, RelaxSettings, SearchSettings, StrainPartitionSettings)
     cls = {"search_settings": SearchSettings, "build_settings": BuildSettings,
            "strain_settings": StrainPartitionSettings, "registry_settings": RegistrySettings,
            "relax_settings": RelaxSettings, "energy_settings": EnergySettings,
-           "reference_settings": ReferenceEnergySettings, "surface_relaxation": RelaxSettings}[name]
+           "reference_settings": ReferenceEnergySettings, "surface_relaxation": RelaxSettings,
+           "dataset_settings": DatasetSettings}[name]
     fields = dict(payload)
     if name == "reference_settings" and "reference_evidence" in fields:
         fields["reference_evidence"] = codecs._decode_manual_evidence(fields["reference_evidence"])
@@ -1412,6 +1490,7 @@ def _validate_no_unused_case_overrides(cases: tuple[Any, ...], settings: Any) ->
         "strain_settings": "refine", "registry_settings": "refine", "strain_convention": "refine",
         "relax_settings": "relax", "potential": None, "energy_settings": "energy",
         "energy_convention": "energy", "reference_settings": "energy", "surface_relaxation": "energy",
+        "dataset_settings": "dataset", "dataset_source": "dataset", "dataset_name": "dataset",
     }
     for case in cases:
         for field_name, stage in active.items():
@@ -1425,39 +1504,6 @@ def _validate_no_unused_case_overrides(cases: tuple[Any, ...], settings: Any) ->
             if stage not in settings.stages:
                 raise ValueError(f"Case {case.name} override {field_name} is unused without {stage} stage.")
 
-
-def _campaign_declaration_record(project: SnapshotProject, campaign: Any) -> tuple[dict[str, StoredSnapshot], str]:
-    from calm.project.campaign_declarations import declaration_payload
-    dependencies: list[tuple[str, int, str]] = []
-    nodes: dict[str, StoredSnapshot] = {}
-
-    def retain(value: Any, role: str, ordinal: int) -> None:
-        closure, cid = project._closure(value)
-        nodes.update(closure)
-        dependencies.append((role, ordinal, cid))
-
-    for index, case in enumerate(campaign.cases):
-        retain(case.surface_a, "case_surface_a", index)
-        retain(case.surface_b, "case_surface_b", index)
-        if case.initial_search is not None:
-            retain(case.initial_search, "case_initial_search", index)
-        for ordinal, state in enumerate(case.initial_interfaces):
-            retain(state, "case_initial_interface", index * 10000 + ordinal)
-        for ordinal, state in enumerate(case.initial_relaxations):
-            retain(state, "case_initial_relaxation", index * 10000 + ordinal)
-    payload = declaration_payload(campaign.name, campaign.cases, campaign.settings,
-                                  campaign.effective_settings, tuple(sorted(dependencies)))
-    for index, case in enumerate(campaign.cases):
-        payload["cases"][index].update({
-            "has_initial_search": case.initial_search is not None,
-            "initial_interfaces_count": len(case.initial_interfaces),
-            "initial_relaxations_count": len(case.initial_relaxations),
-        })
-    record = StoredSnapshot(kind="campaign_declaration", codec_version=1, scientific_id=None,
-                            payload=payload, dependencies=tuple(dependencies))
-    cid = _normalize(record)[2]
-    nodes[cid] = record
-    return nodes, cid
 
 Project = SnapshotProject
 __all__ = ["LineageSummary", "Project", "SnapshotProject", "open_snapshot_project"]

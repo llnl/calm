@@ -10,16 +10,20 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
+from string import Formatter
 from types import MappingProxyType
 from typing import Any
 
 from calm.public.inputs.potentials import Potential
 from calm.public.inputs.settings import (
-    BuildSettings, EnergyConvention, EnergySettings, ReferenceEnergySettings,
+    BuildSettings, DatasetSettings, EnergyConvention, EnergySettings, ReferenceEnergySettings,
     RegistrySettings, RelaxSettings, SearchSettings, StrainPartitionSettings,
 )
 
-_STAGES = ("search", "build", "refine", "relax", "energy")
+_STAGES = ("search", "build", "refine", "relax", "energy", "dataset")
+_DATASET_TEMPLATE = "{campaign}_{case}_dataset"
+_DATASET_SCHEMAS = {"interface": "calm.interface.v1", "raw_energy": "calm.raw_energy.v1",
+                    "thermodynamic": "calm.thermodynamic.v1", "learning": "calm.interface_learning.v1"}
 _BUILD_METRICS = frozenset({"score", "n_atoms_estimate", "max_principal_strain", "strain_norm", "d_cell", "d_area", "d_shape", "rank"})
 
 
@@ -73,6 +77,10 @@ class CampaignCase:
     energy_convention: EnergyConvention | None = None
     reference_settings: ReferenceEnergySettings | None = None
     surface_relaxation: RelaxSettings | None = None
+    dataset_settings: DatasetSettings | None = None
+    dataset_source: str | None = None
+    dataset_name: str | None = None
+    initial_dataset_results: tuple[Any, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.surface_a, str):
@@ -85,6 +93,7 @@ class CampaignCase:
                 raise TypeError("CampaignCase surface_b must be Surface or exact saved name.")
         object.__setattr__(self, "initial_interfaces", tuple(self.initial_interfaces))
         object.__setattr__(self, "initial_relaxations", tuple(self.initial_relaxations))
+        object.__setattr__(self, "initial_dataset_results", tuple(self.initial_dataset_results))
         object.__setattr__(self, "dimensions", MappingProxyType(dict(self.dimensions)))
         self.validate()
 
@@ -114,6 +123,7 @@ class CampaignCase:
             ("energy_convention", self.energy_convention, EnergyConvention),
             ("reference_settings", self.reference_settings, ReferenceEnergySettings),
             ("surface_relaxation", self.surface_relaxation, RelaxSettings),
+            ("dataset_settings", self.dataset_settings, DatasetSettings),
         ):
             if value is not None and not isinstance(value, cls):
                 raise TypeError(f"CampaignCase {name} must be {cls.__name__}.")
@@ -148,6 +158,9 @@ class CampaignSettings:
     surface_relaxation: RelaxSettings | None = None
     on_error: str = "record"
     enabled_stages: tuple[str, ...] = ()
+    dataset_settings: DatasetSettings | None = None
+    dataset_source: str | None = None
+    dataset_name_template: str = _DATASET_TEMPLATE
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "stages", tuple(self.stages))
@@ -173,6 +186,7 @@ class CampaignSettings:
             (self.energy_convention, EnergyConvention, "energy_convention"),
             (self.reference_settings, ReferenceEnergySettings, "reference_settings"),
             (self.surface_relaxation, RelaxSettings, "surface_relaxation"),
+            (self.dataset_settings, DatasetSettings, "dataset_settings"),
         ):
             if value is not None:
                 _validate_setting(value, cls, name, validate_value=not isinstance(value, Potential))
@@ -212,10 +226,21 @@ class CampaignSettings:
             raise ValueError("Nondefault energy_settings are unused without the energy stage.")
         if self.energy_convention is None and self.reference_settings is not None:
             raise ValueError("reference_settings requires energy_convention.")
+        if "dataset" not in self.stages and (self.dataset_settings is not None or self.dataset_source is not None
+                                             or self.dataset_name_template != _DATASET_TEMPLATE):
+            raise ValueError("Dataset controls require the dataset stage.")
+        if self.dataset_source is not None and self.dataset_source not in (*_DATASET_SCHEMAS, "explicit"):
+            raise ValueError("Unknown campaign dataset_source.")
+        if not isinstance(self.dataset_name_template, str):
+            raise TypeError("dataset_name_template must be a string.")
+        if any(name is not None and (name not in {"campaign", "case"} or spec or conversion is not None)
+               for _, name, spec, conversion in Formatter().parse(self.dataset_name_template)):
+            raise ValueError("dataset_name_template permits only {campaign} and {case} substitutions.")
 
     def to_dict(self) -> dict[str, Any]:
         self.validate()
-        return {key: _value_dict(value) for key, value in vars(self).items()}
+        return {key: _value_dict(value) for key, value in vars(self).items()
+                if "dataset" in self.stages or not key.startswith("dataset_")}
 
 
 def _validate_setting(value: Any, cls: type, name: str = "setting", *, validate_value: bool = True) -> None:
@@ -255,6 +280,7 @@ def effective_settings_for_case(case: CampaignCase, base: CampaignSettings) -> C
         "search_settings", "build_selection", "build_settings", "strain_settings",
         "registry_settings", "strain_convention", "relax_settings", "potential",
         "energy_settings", "energy_convention", "reference_settings", "surface_relaxation",
+        "dataset_settings", "dataset_source",
     )
     overrides = {name: getattr(case, name) for name in names if getattr(case, name) is not None}
     overrides["enabled_stages"] = base.enabled_stages or base.stages
@@ -277,11 +303,14 @@ def declaration_payload(name: str, cases: tuple[CampaignCase, ...], settings: Ca
                 key: _value_dict(getattr(case, key))
                 for key in ("search_settings", "build_selection", "build_settings", "strain_settings",
                             "registry_settings", "strain_convention", "relax_settings", "potential",
-                            "energy_settings", "energy_convention", "reference_settings", "surface_relaxation")
+                            "energy_settings", "energy_convention", "reference_settings", "surface_relaxation",
+                            "dataset_settings", "dataset_source", "dataset_name")
                 if getattr(case, key) is not None
             },
             "effective_settings": effective.to_dict(),
         })
+        if case.initial_dataset_results:
+            case_rows[-1]["initial_dataset_results_count"] = len(case.initial_dataset_results)
     payload = {
         "declaration_version": 1,
         "name": name,
@@ -358,6 +387,11 @@ class CampaignCaseResult:
     def dimensions(self) -> Mapping[str, str]:
         return self.case.dimensions
 
+    @property
+    def dataset(self):
+        return next((stage.results[0] for stage in self.stages
+                     if stage.stage == "dataset" and stage.status == "completed" and stage.results), None)
+
 
 _SUMMARY_FIELDS = (
     "failure_type", "failure_message", "search_n_accepted_correspondences", "search_n_admitted",
@@ -414,6 +448,8 @@ def _case_summary(case: CampaignCaseResult):
                 value = item.value_eV_per_A2
                 if isfinite(value):
                     row[metric] = min(row.get(metric, value), value)
+        elif stage.stage == "dataset" and case.dataset is not None:
+            row["dataset_n_items"] = len(case.dataset.members)
     # A mixed convention has no meaningful case minimum.
     for metric, signatures in scientific_metrics.items():
         if len(signatures) != 1:

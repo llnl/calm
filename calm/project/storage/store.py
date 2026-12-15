@@ -36,6 +36,10 @@ def _finite_json(value: Any, *, path: str = "$") -> Any:
     return json_native(value, path=path)
 
 
+class SnapshotNameConflictError(ProjectPersistenceError):
+    """An immutable name already refers to different snapshot content."""
+
+
 class SnapshotSchemaError(ProjectPersistenceError):
     """Existing SQLite content is not a supported snapshot project."""
 
@@ -671,7 +675,7 @@ class SnapshotStore:
                     .where(t["names"].c.name == name)
                 ).first()
                 if existing is not None and existing.content_id != root_content_id:
-                    raise ProjectPersistenceError(f"Name {name!r} is already bound to different snapshot content.")
+                    raise SnapshotNameConflictError(f"Name {name!r} is already bound to different snapshot content.")
                 if existing is None:
                     connection.execute(t["names"].insert().values(name=name, content_id=root_content_id))
         return root_content_id
