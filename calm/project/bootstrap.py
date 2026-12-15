@@ -51,24 +51,3 @@ def open_workspace(
     )
 
     return ws
-
-
-def reproducibility_file_inventory(
-    root: str | Path,
-    *,
-    exclude_paths=(),
-):
-    """Hash stable project files through the infrastructure SQLite snapshot port."""
-
-    from .infrastructure.reproducibility import (
-        SQLITE_LOGICAL_SNAPSHOT_POLICY,
-        hash_sqlite_snapshot,
-    )
-    from .reproducibility import project_file_inventory
-
-    return project_file_inventory(
-        Path(root),
-        database_snapshot_hasher=hash_sqlite_snapshot,
-        database_snapshot_policy=SQLITE_LOGICAL_SNAPSHOT_POLICY,
-        exclude_paths=exclude_paths,
-    )

@@ -14,7 +14,6 @@ This chapter shows how to:
 - inspect which workflow stages have been completed;
 - use names and stable identifiers without guessing;
 - trace the lineage of a result;
-- write and verify a reproducibility manifest; and
 - recover safely when a project was created by an incompatible CALM version.
 
 ## When to use it
@@ -74,7 +73,7 @@ Do not infer scientific equivalence from similar names. Conversely, two labels m
 
 ### Decide what evidence must be portable
 
-A project saves CALM-managed workflow state. Reproducibility may additionally depend on calculator models, external files, software versions, and generated artifacts. The reproducibility manifest summarizes the evidence CALM can identify; it does not embed every external dependency automatically.
+A snapshot project retains scientific inputs, settings, results, and their dependency links. Keep any external calculator models, software versions, and other inputs needed to reproduce a calculation separately.
 
 ## Minimal procedure
 
@@ -116,19 +115,6 @@ Use upstream lineage to answer questions such as:
 
 Use downstream lineage to find calculations and datasets derived from a result.
 
-### Record reproducibility evidence
-
-```python
-manifest = project.write_reproducibility_manifest(overwrite=True)
-print(manifest.summary())
-
-verification = project.verify_reproducibility_manifest()
-print(verification.summary())
-verification.raise_for_errors()
-```
-
-Write a new manifest after a study reaches a meaningful checkpoint. Verification compares the recorded snapshot with the current project and runtime evidence.
-
 ## Inspect the result
 
 A useful project inspection sequence is:
@@ -152,8 +138,6 @@ Tables are views of public project objects. They are not instructions to edit fi
 ## Interpretation
 
 Project persistence communicates **workflow continuity and lineage**, not scientific correctness. Reopening a project tells you which inputs and results CALM saved. It does not establish that the chosen terminations, coherent cell, calculator, reference convention, or finite-size assumptions are physically appropriate.
-
-A successful manifest verification means the checked evidence is consistent with the recorded snapshot. It does not guarantee that an unavailable external calculator model or manually managed input can be reconstructed unless that dependency was preserved separately.
 
 ## Common variations
 
@@ -204,12 +188,8 @@ Preserve the original directory unchanged. Create a new project with the current
 
 Choose an empty directory or the directory of an existing CALM project. Do not place a project inside a directory already used for unrelated files.
 
-### Verification reports changes
-
-Read the report before overwriting the manifest. Some differences may be expected after new work; others may indicate changed dependencies, missing artifacts, or altered project state.
-
 ## Exact API
 
-- [`open_project`, project state, lineage, and manifests](../reference/api/project.md)
-- [Returned collections, lineage graphs, and verification reports](../reference/api/returned-objects.md)
+- [`open_project`, project state, and lineage](../reference/api/project.md)
+- [Returned objects and lineage summaries](../reference/api/returned-objects.md)
 - [Public exceptions](../reference/api/exceptions-utilities.md)

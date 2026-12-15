@@ -151,20 +151,35 @@ def test_importing_standalone_api_does_not_import_sqlalchemy():
     subprocess.run([sys.executable, "-c", script], check=True)
 
 
-def test_legacy_project_open_workspace_rejection_preserves_files(tmp_path):
-    from calm.project.bootstrap import open_workspace
+def test_legacy_project_public_open_rejection_preserves_files(tmp_path):
+    from calm import open_project
 
     root = tmp_path / "old.calm"
     root.mkdir()
     database = root / "calm.sqlite"
-    with sqlite3.connect(database) as connection:
+    connection = sqlite3.connect(database)
+    try:
         connection.execute("CREATE TABLE schema_version (schema_version TEXT)")
         connection.execute("INSERT INTO schema_version VALUES ('v2.0.0')")
+        connection.commit()
+    finally:
+        connection.close()
     before = {path.name: path.read_bytes() for path in root.iterdir()}
-    with pytest.raises(Exception):
-        open_workspace(root)
+    with pytest.raises(ProjectPersistenceError, match="Legacy CALM"):
+        open_project(root)
     assert {path.name: path.read_bytes() for path in root.iterdir()} == before
     assert not (root / "out").exists()
+
+
+def test_snapshot_payload_rejects_unsupported_objects_without_conversion(tmp_path):
+    class Unsupported:
+        def to_dict(self):
+            pytest.fail("Snapshot payload validation must not call arbitrary conversion hooks")
+
+    with open_snapshot_store(tmp_path / "calm.sqlite") as store:
+        with pytest.raises(TypeError, match="unsupported Unsupported"):
+            store.write_snapshot(_snapshot(Unsupported()), name="invalid")
+        assert store.names() == ()
 
 
 def test_malformed_schema_marker_and_duplicate_payload_json_are_rejected(tmp_path):

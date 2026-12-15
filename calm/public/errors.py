@@ -39,7 +39,3 @@ class SearchEnumerationAuditUnavailableError(CalmPublicAPIError, LookupError):
 
 class ProjectPersistenceError(CalmPublicAPIError):
     """Raised when a directory-backed project cannot be opened safely."""
-
-
-class ProjectReproducibilityError(CalmPublicAPIError):
-    """Raised when a project reproducibility manifest cannot be created or verified."""

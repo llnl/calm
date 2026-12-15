@@ -164,7 +164,7 @@
       ]
     },
     "persistence": {
-      "description": "Migration, reopen, resume, joined-dataset, campaign, and manifest contracts.",
+      "description": "Schema, reopen, resume, joined-dataset, campaign, and snapshot storage contracts.",
       "checks": [
         {
           "id": "persistence-reopen-resume-contracts",
@@ -175,7 +175,7 @@
             "-q",
             "tests/test_schema_versioning.py",
             "tests/architecture/test_reporting_sidecar_retirement.py",
-            "tests/public/test_project_reproducibility_manifest.py",
+            "tests/unit/project/test_snapshot_storage_m06a.py",
             "tests/public/test_dataset_model_expansion.py",
             "tests/unit/public/test_campaign_workflow_service.py",
             "tests/integration/project/test_reference_energy_provenance_roundtrip.py",

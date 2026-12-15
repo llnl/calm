@@ -144,61 +144,6 @@ class Project:
         """
         return f"CALM project(path={self.path})"
 
-    def reproducibility_manifest(self):
-        """Build an in-memory reproducibility snapshot for the current project state."""
-
-        from calm.public.records.reproducibility import _build_reproducibility_manifest
-
-        return _build_reproducibility_manifest(self)
-
-    def write_reproducibility_manifest(
-        self,
-        destination: str | Path | None = None,
-        *,
-        overwrite: bool = False,
-    ):
-        """Write an atomic project reproducibility manifest and return its typed snapshot."""
-
-        from calm.project.reproducibility import DEFAULT_MANIFEST_FILENAME
-
-        if self.path is None:
-            from calm.public.errors import ProjectReproducibilityError
-
-            raise ProjectReproducibilityError(
-                "Reproducibility manifests require a directory-backed Project."
-            )
-        target = (
-            Path(destination)
-            if destination is not None
-            else Path(self.path) / DEFAULT_MANIFEST_FILENAME
-        )
-        from calm.public.records.reproducibility import _build_reproducibility_manifest
-
-        manifest = _build_reproducibility_manifest(self, exclude_paths=(target,))
-        manifest.write(target, overwrite=overwrite)
-        return manifest
-
-    def verify_reproducibility_manifest(
-        self,
-        source: str | Path | None = None,
-    ):
-        """Compare a recorded manifest with the current project and runtime state."""
-
-        from calm.project.reproducibility import DEFAULT_MANIFEST_FILENAME
-        from calm.public.errors import ProjectReproducibilityError
-        from calm.public.records.reproducibility import _verify_reproducibility_manifest
-
-        if self.path is None:
-            raise ProjectReproducibilityError(
-                "Reproducibility manifests require a directory-backed Project."
-            )
-        target = (
-            Path(source)
-            if source is not None
-            else Path(self.path) / DEFAULT_MANIFEST_FILENAME
-        )
-        return _verify_reproducibility_manifest(self, target)
-
     def configure(
         self,
         *,

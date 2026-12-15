@@ -37,7 +37,6 @@ project.interfaces().to_table().display()
 | A project path exists but CALM will not open it | The directory is not a current CALM project, is incomplete, or is incompatible | Preserve it unchanged and inspect the exact exception | [Projects: project path problems](../use/projects.md#a-project-path-exists-but-is-not-a-calm-project) |
 | The project is older or incompatible | The saved format is outside the current compatibility boundary | Preserve the original, create a new project, and rerun supported workflows | [Projects: incompatible projects](../use/projects.md#the-project-is-an-older-or-incompatible-project) |
 | A query matches more than one object | The name or filter is not unique | Inspect the collection table and select by `id_short` or `uid_full` | [Projects: ambiguous lookup](../use/projects.md#a-lookup-matches-multiple-objects) |
-| A reproducibility check reports changes | Project state, artifacts, dependencies, or environment evidence changed | Read the report before writing a replacement manifest | [Projects: verification changes](../use/projects.md#verification-reports-changes) |
 | An expected object is absent | The producing workflow did not complete, failed, or used a different project/name | Inspect the relevant collection and run tables | [Projects: inspect state](../use/projects.md#inspect-the-current-project-state) |
 
 ### Material and structure symptoms

@@ -81,7 +81,6 @@ EXCEPTION_GUIDES = {
         ("Projects", "../../use/projects.md"),
         ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
     ),
-    "ProjectReproducibilityError": (("Projects", "../../use/projects.md"),),
     "DatasetValidationError": (
         ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
         ("Calculation troubleshooting", "../troubleshooting-calculations.md"),

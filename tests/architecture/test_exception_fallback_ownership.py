@@ -48,7 +48,7 @@ def test_exact_serializers_do_not_suppress_conversion_failures() -> None:
         ("calm/structure/payloads.py", "_sanitize_for_json", None),
         ("calm/structure/payloads.py", "atoms_to_dict", None),
         ("calm/project/application/_json.py", "json_native", None),
-        ("calm/project/reproducibility.py", "jsonable", None),
+        ("calm/serialization/json.py", "json_native", None),
     )
     for path, name, class_name in cases:
         assert not _broad_handlers(_function(path, name, class_name=class_name))

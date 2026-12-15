@@ -59,7 +59,7 @@ def test_each_workflow_has_one_primary_task_owner() -> None:
         "projects": (
             "older or incompatible project",
             "Preserve the original directory unchanged",
-            "write_reproducibility_manifest",
+            "external calculator models",
             "project.lineage",
         ),
         "materials": (
