@@ -702,15 +702,8 @@ class InterfaceSearchResult:
             },
             domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
         )
-        search_id = f"science:search:v1:{digest}"
-        if any(
-            candidate.origin.get("accepted_correspondences") != int(n_accepted_correspondences)
-            or candidate.origin.get("retained_count") != self.n_retained
-            or candidate.origin.get("population_digest") != admitted_population_digest
-            or candidate.origin.get("search_id") != search_id
-            or not candidate.occurrence_identity_valid
-            for candidate in self._candidates
-        ):
+        self.scientific_id = f"science:search:v1:{digest}"
+        if not self._candidate_context_consistent():
             raise ValueError("Candidate occurrence context differs from completed search evidence.")
         self.pareto_policy = str(pareto_policy)
         if isinstance(pareto_policy_version, bool) or not isinstance(
@@ -742,11 +735,7 @@ class InterfaceSearchResult:
             self._surface_b.scientific_id,
         ):
             raise ValueError("Completed search identity payload has different ordered surfaces.")
-        from calm.interface.model import _validate_surface_identity_snapshot
-
-        _validate_surface_identity_snapshot(self._surface_a)
-        _validate_surface_identity_snapshot(self._surface_b)
-        self.scientific_id = search_id
+        self._validate_surfaces()
         object.__setattr__(self, "_search_digest", digest)
         if not self._identity_evidence_consistent():
             raise ValueError("Completed search identity disagrees with result evidence.")
@@ -785,6 +774,10 @@ class InterfaceSearchResult:
     def audit(self) -> dict[str, Any]: return deepcopy(self._audit_payload)
 
     def verify_identity(self) -> bool:
+        try:
+            self._validate_surfaces()
+        except (KeyError, TypeError, ValueError):
+            return False
         audit_digest = canonical_identity_digest_v2(
             _identity_tree(self._audit_payload),
             domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
@@ -802,10 +795,33 @@ class InterfaceSearchResult:
                 domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
             ) == self._search_digest
             and len(self._candidates) == self.n_retained
+            and self._candidate_context_consistent()
             and self._identity_evidence_consistent()
         )
     @property
     def admitted_population_witness(self): return deepcopy(self._population_witness)
+
+    def _validate_surfaces(self) -> None:
+        from calm.interface.model import _validate_surface_identity_snapshot
+
+        _validate_surface_identity_snapshot(self._surface_a)
+        _validate_surface_identity_snapshot(self._surface_b)
+
+    def _candidate_context_consistent(self) -> bool:
+        # Validate each distinct snapshot again on every verification, even
+        # when multiple snapshots claim the same scientific identity.
+        validated_surfaces = set()
+        for candidate in self._candidates:
+            origin = candidate._origin
+            if (
+                origin.get("search_id") != self.scientific_id
+                or origin.get("accepted_correspondences") != self.n_accepted_correspondences
+                or origin.get("retained_count") != self.n_retained
+                or origin.get("population_digest") != self.admitted_population_digest
+                or not candidate._occurrence_identity_valid(validated_surfaces)
+            ):
+                return False
+        return True
 
     def _identity_evidence_consistent(self) -> bool:
         try:
@@ -916,6 +932,7 @@ class InterfaceSearchResult:
             tuple(int(value) for value in row["primitive_pair_key"]): row
             for row in self._population_witness
         }
+        settings = self._settings.to_dict()
         for ordinal, candidate in enumerate(self._candidates):
             key = tuple(
                 int(value)
@@ -933,34 +950,15 @@ class InterfaceSearchResult:
                 or candidate.pareto_population_size != self.n_admitted
                 or candidate.pareto_policy != self.pareto_policy
                 or candidate.pareto_policy_version != self.pareto_policy_version
-                or candidate.origin.get("ordinal") != ordinal
-                or candidate.origin.get("settings") != self._settings.to_dict()
+                or candidate._origin.get("rank") != candidate.rank
+                or candidate._origin.get("ordinal") != ordinal
+                or candidate._origin.get("settings") != settings
                 or candidate.source_search_request_id != self.search_request_id
                 or candidate._surface_a_identity != self._surface_a.scientific_id
                 or candidate._surface_b_identity != self._surface_b.scientific_id
             ):
                 return False
-        accepted = self._identity_payload.get("accepted_descriptions")
-        try:
-            from calm.interface.model import _validate_surface_identity_snapshot
-
-            _validate_surface_identity_snapshot(self._surface_a)
-            _validate_surface_identity_snapshot(self._surface_b)
-        except (KeyError, TypeError, ValueError):
-            return False
-        return all(
-            candidate.occurrence_identity_valid
-            and candidate.origin.get("search_id") == self.scientific_id
-            and candidate.origin.get("score") == float(witness_by_key[
-                tuple(int(value) for value in candidate.pair_identity["primitive_pair_key"])
-            ]["score"])
-            and candidate.origin.get("rank") == candidate.rank
-            and candidate.origin.get("ordinal") == ordinal
-            and candidate.origin.get("accepted_correspondences") == accepted
-            and candidate.origin.get("retained_count") == self.n_retained
-            and candidate.origin.get("population_digest") == digest
-            for ordinal, candidate in enumerate(self._candidates)
-        )
+        return True
 
     @property
     def best(self):

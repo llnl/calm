@@ -21,6 +21,7 @@ from calm.interface.model import (
     MatchSourceProvenance2D,
     PairIdentity2D,
     SupercellRecipe2D,
+    _CandidateSource,
     _interface_identity_envelope,
 )
 from calm.interface.refinement.relaxation import RelaxationResult
@@ -881,7 +882,26 @@ def encode_candidate(
     )
 
 
-def decode_candidate(snapshot: StoredSnapshot, surfaces: tuple[Surface, Surface]) -> InterfaceCandidate:
+def _candidate_source(
+    role: str, surface: Surface, sources: dict[tuple[str, Surface], _CandidateSource],
+) -> _CandidateSource:
+    from calm.interface.search import _matching_slab
+
+    # Each graph node decodes to one Surface instance. Distinct snapshots can
+    # have equal scientific IDs, and the two sides must stay independent.
+    key = (role, surface)
+    if key not in sources:
+        owned = surface.snapshot_copy()
+        sources[key] = _CandidateSource(owned, _matching_slab(owned))
+    return sources[key]
+
+
+def decode_candidate(
+    snapshot: StoredSnapshot,
+    surfaces: tuple[Surface, Surface],
+    *,
+    _sources: dict[tuple[str, Surface], _CandidateSource] | None = None,
+) -> InterfaceCandidate:
     _validate_snapshot(snapshot, kind="interface_candidate", fields=_CANDIDATE_FIELDS)
     if len(snapshot.dependencies) != 2 or tuple((r, o) for r, o, _ in snapshot.dependencies) != (
         ("surface_a", 0), ("surface_b", 0)
@@ -889,10 +909,9 @@ def decode_candidate(snapshot: StoredSnapshot, surfaces: tuple[Surface, Surface]
         raise ValueError("Candidate requires ordered surface_a and surface_b dependencies.")
     if len(surfaces) != 2 or not all(isinstance(value, Surface) for value in surfaces):
         raise ValueError("Candidate dependencies must be two Surface objects.")
-    from calm.interface.model import _validate_surface_identity_snapshot
-
-    _validate_surface_identity_snapshot(surfaces[0])
-    _validate_surface_identity_snapshot(surfaces[1])
+    sources = {} if _sources is None else _sources
+    checked_a = _candidate_source("surface_a", surfaces[0], sources)
+    checked_b = _candidate_source("surface_b", surfaces[1], sources)
     recipe = snapshot.payload["recipe"]
     if not isinstance(recipe, Mapping) or set(recipe) != {
         "supercell_a", "supercell_b", "rotation_a", "rotation_b", "pair_identity",
@@ -911,8 +930,8 @@ def decode_candidate(snapshot: StoredSnapshot, surfaces: tuple[Surface, Surface]
     pair = _tree_decode(recipe["pair_identity"])
     provenance = MatchSourceProvenance2D.from_dict(_tree_decode(recipe["source_provenance"]))
     identity_recipe = _tree_decode(recipe["identity_recipe"])
-    source_a = surfaces[0]
-    source_b = surfaces[1]
+    source_a = checked_a.surface
+    source_b = checked_b.surface
     if (
         identity_recipe.get("surface_a_scientific_id") != source_a.scientific_id
         or identity_recipe.get("surface_b_scientific_id") != source_b.scientific_id
@@ -940,20 +959,16 @@ def decode_candidate(snapshot: StoredSnapshot, surfaces: tuple[Surface, Surface]
         _tree_encode(expected_recipe)
     ):
         raise ValueError("Candidate exact crystallographic identity recipe is inconsistent.")
-    settings = _tree_decode(snapshot.payload["origin"]).get("settings")
+    origin = _tree_decode(snapshot.payload["origin"])
+    settings = origin.get("settings")
     if not isinstance(settings, Mapping):
         raise ValueError("Candidate origin must preserve search settings.")
-    origin = _tree_decode(snapshot.payload["origin"])
     occurrence = _tree_decode(snapshot.payload["occurrence"])
     if occurrence.get("candidate_id") != snapshot.scientific_id:
         raise ValueError("Candidate occurrence references a different intrinsic candidate.")
     if occurrence.get("search_id") != origin.get("search_id"):
         raise ValueError("Candidate occurrence search identity is inconsistent.")
-    source_a = surfaces[0]
-    source_b = surfaces[1]
-    from calm.interface.search import _matching_slab
-    slab_a = _matching_slab(source_a)
-    slab_b = _matching_slab(source_b)
+    slab_a, slab_b = checked_a.slab, checked_b.slab
     metrics = _tree_decode(recipe["metrics"])
     pair_object = PairIdentity2D.from_dict(pair)
     prototype = InterfacePrototype(
@@ -981,8 +996,8 @@ def decode_candidate(snapshot: StoredSnapshot, surfaces: tuple[Surface, Surface]
     )
     candidate = InterfaceCandidate._create_from_prototype(
         prototype,
-        surface_a=source_a,
-        surface_b=source_b,
+        source_a=checked_a,
+        source_b=checked_b,
         rank=_exact_nonnegative_int(origin["rank"], "rank"),
         search_id=snapshot.payload["search_request_id"],
         ordinal=_exact_nonnegative_int(origin["ordinal"], "ordinal"),
@@ -2120,7 +2135,9 @@ def decode_search_result(
         identity_payload=_identity_decode(payload["identity_payload"]),
         search_request_id=payload["search_request_id"],
     )
-    if result.scientific_id != snapshot.scientific_id or not result.verify_identity():
+    # Construction has just checked each occurrence, the full population and
+    # the search digest. Compare that digest to the independent stored ID.
+    if result.scientific_id != snapshot.scientific_id:
         raise ValueError("Search result identity or population evidence is inconsistent.")
     if result.n_retained != payload["member_count"]:
         raise ValueError("Search result retained count differs from candidate dependency.")
@@ -2478,6 +2495,7 @@ def decode_stored_record(record: Mapping[str, Any], *, allow_unknown_raw: bool =
     if not isinstance(graph, Mapping):
         raise ValueError("Stored record lacks a validated dependency graph.")
     memo: dict[str, Any] = {}
+    candidate_sources: dict[tuple[str, Surface], _CandidateSource] = {}
     root = graph.get(record["content_id"], {})
     raw_dataset = (root.get("kind") == "dataset_declaration"
                    and root["payload"].get("settings", {}).get("schema_version") == "calm.raw_energy.v1")
@@ -2522,6 +2540,8 @@ def decode_stored_record(record: Mapping[str, Any], *, allow_unknown_raw: bool =
                 value = decode_surface_collection(snapshot, dependencies)
             else:
                 value = decode_candidate_collection(snapshot, dependencies)
+        elif snapshot.kind == "interface_candidate":
+            value = decode_candidate(snapshot, dependencies, _sources=candidate_sources)
         elif snapshot.kind == "interface_search_result":
             if len(snapshot.dependencies) != 3:
                 raise ValueError("InterfaceSearchResult must reference ordered surfaces A/B and candidate collection.")

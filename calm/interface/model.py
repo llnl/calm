@@ -27,6 +27,8 @@ from typing import TYPE_CHECKING, Any, Literal, Mapping
 
 
 if TYPE_CHECKING:
+    from calm.slab.surface import Surface
+
     try:
         from ase import Atoms  # type: ignore
     except ImportError:  # pragma: no cover - type-only
@@ -851,6 +853,18 @@ def _identity_tree_for_validation(value: Any) -> Any:
     return value
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class _CandidateSource:
+    """One privately owned surface and its matching slab, checked as a pair."""
+
+    surface: Surface
+    slab: Slab
+
+    def __post_init__(self) -> None:
+        _validate_surface_identity_snapshot(self.surface)
+        _validate_surface_slab_binding(self.surface, self.slab)
+
+
 class InterfaceCandidate:
     """Immutable scientific view of one exact coupled correspondence.
 
@@ -873,7 +887,7 @@ class InterfaceCandidate:
         "_sealed", "_occurrence_payload", "_identity_recipe",
         "_source_search_request_id",
         "_surface_a_identity", "_surface_b_identity",
-        "_surface_a_atoms", "_surface_b_atoms", "_slab_a_atoms", "_slab_b_atoms", "_group_prototype_value",
+        "_slab_a_atoms", "_slab_b_atoms", "_group_prototype_value",
     )
 
     def __init__(self, *_: Any, **__: Any) -> None:
@@ -924,8 +938,8 @@ class InterfaceCandidate:
         cls,
         prototype: InterfacePrototype,
         *,
-        surface_a: Any,
-        surface_b: Any,
+        source_a: _CandidateSource,
+        source_b: _CandidateSource,
         rank: int,
         search_id: str,
         ordinal: int,
@@ -935,14 +949,9 @@ class InterfaceCandidate:
     ) -> "InterfaceCandidate":
         if not isinstance(prototype, InterfacePrototype):
             raise TypeError("prototype must be an InterfacePrototype.")
-        from calm.slab.surface import Surface
-
-        if not isinstance(surface_a, Surface) or not isinstance(surface_b, Surface):
-            raise TypeError("Candidate sources must be Surface snapshots.")
-        _validate_surface_identity_snapshot(surface_a)
-        _validate_surface_identity_snapshot(surface_b)
-        _validate_surface_slab_binding(surface_a, prototype.slab_a)
-        _validate_surface_slab_binding(surface_b, prototype.slab_b)
+        if prototype.slab_a is not source_a.slab or prototype.slab_b is not source_b.slab:
+            raise ValueError("Candidate prototype does not use the checked ordered slabs.")
+        surface_a, surface_b = source_a.surface, source_b.surface
         expected_witness = prototype.source_provenance.to_dict()
         if _canonical_identity_value(occurrence_witness) != _canonical_identity_value(expected_witness):
             raise ValueError("Candidate occurrence witness differs from prototype provenance.")
@@ -1011,21 +1020,15 @@ class InterfaceCandidate:
         }
         result = object.__new__(cls)
         result._sealed = False
-        result._surface_a = surface_a.snapshot_copy()
-        result._surface_b = surface_b.snapshot_copy()
-        source_a = surface_a.to_ase()
-        source_b = surface_b.to_ase()
-        matching_a = prototype.slab_a.atoms
-        matching_b = prototype.slab_b.atoms
-        source_a.info = deepcopy(source_a.info)
-        source_b.info = deepcopy(source_b.info)
-        matching_a.info = deepcopy(matching_a.info)
-        matching_b.info = deepcopy(matching_b.info)
-        result._surface_a_atoms = source_a.copy()
-        result._surface_b_atoms = source_b.copy()
-        result._slab_a_atoms = matching_a.copy()
-        result._slab_b_atoms = matching_b.copy()
-        result._group_prototype_value = deepcopy(prototype)
+        result._surface_a = surface_a
+        result._surface_b = surface_b
+        result._slab_a_atoms = source_a.slab.atoms
+        result._slab_b_atoms = source_b.slab.atoms
+        # Only the checked slabs are shared. Keep each recipe independent and
+        # detach the whole prototype, including its slabs, on public access.
+        result._group_prototype_value = deepcopy(
+            prototype, {id(source_a.slab): source_a.slab, id(source_b.slab): source_b.slab}
+        )
         result._surface_a_identity = surface_a.scientific_id
         result._surface_b_identity = surface_b.scientific_id
         result._map_a = n_a
@@ -1111,19 +1114,23 @@ class InterfaceCandidate:
 
     @property
     def _source_atoms_a(self):
-        return self._surface_a_atoms.copy()
+        return self._surface_a.to_ase()
 
     @property
     def _source_atoms_b(self):
-        return self._surface_b_atoms.copy()
+        return self._surface_b.to_ase()
 
     @property
     def _matching_slab_a_atoms(self):
-        return self._slab_a_atoms.copy()
+        atoms = self._slab_a_atoms.copy()
+        atoms.info = deepcopy(atoms.info)
+        return atoms
 
     @property
     def _matching_slab_b_atoms(self):
-        return self._slab_b_atoms.copy()
+        atoms = self._slab_b_atoms.copy()
+        atoms.info = deepcopy(atoms.info)
+        return atoms
 
     @property
     def _matching_supercell_a(self):
@@ -1203,14 +1210,18 @@ class InterfaceCandidate:
     def occurrence_id(self) -> str: return self._occurrence_id
     @property
     def occurrence_identity_valid(self) -> bool:
-        payload = deepcopy(self._occurrence_payload)
-        if payload.get("candidate_id") != self.scientific_id:
-            return False
-        if payload.get("search_id") != self.origin.get("search_id"):
-            return False
-        origin = self.origin
+        return self._occurrence_identity_valid(set())
+
+    def _occurrence_identity_valid(self, validated_surfaces: set[Surface]) -> bool:
+        """Check this occurrence, sharing surface checks only within one pass."""
+        payload = self._occurrence_payload
+        origin = self._origin
         if (
-            payload.get("origin_rank") != origin.get("rank")
+            payload.get("candidate_id") != self.scientific_id
+            or payload.get("search_id") != origin.get("search_id")
+            or self._surface_a.scientific_id != self._surface_a_identity
+            or self._surface_b.scientific_id != self._surface_b_identity
+            or payload.get("origin_rank") != origin.get("rank")
             or payload.get("ordinal") != origin.get("ordinal")
             or _canonical_identity_value(payload.get("source_witness"))
             != _canonical_identity_value(origin.get("source_provenance"))
@@ -1222,8 +1233,10 @@ class InterfaceCandidate:
         ):
             return False
         try:
-            _validate_surface_identity_snapshot(self._surface_a)
-            _validate_surface_identity_snapshot(self._surface_b)
+            for surface in (self._surface_a, self._surface_b):
+                if surface not in validated_surfaces:
+                    _validate_surface_identity_snapshot(surface)
+                    validated_surfaces.add(surface)
         except (KeyError, TypeError, ValueError):
             return False
         envelope = {
@@ -1237,6 +1250,7 @@ class InterfaceCandidate:
             domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
         )
         return expected == self.occurrence_id
+
     @property
     def origin(self) -> dict[str, Any]: return deepcopy(self._origin)
     @property

@@ -140,6 +140,7 @@ def test_shared_surface_id_cannot_hide_invalid_metadata(tmp_path, search_result,
 
 
 def test_search_load_decodes_each_unique_dependency_once_and_detaches(saved_search, monkeypatch):
+    from calm.interface import search
     from calm.project.storage import codecs
 
     record = saved_search._store.read_snapshot("search")
@@ -147,6 +148,15 @@ def test_search_load_decodes_each_unique_dependency_once_and_detaches(saved_sear
     assert expected["interface_candidate"] == 8
     assert expected["material"] == expected["surface"] == 2
     calls = Counter()
+    slabs = []
+    matching_slab = search._matching_slab
+
+    def track_slab(surface):
+        slab = matching_slab(surface)
+        slabs.append(slab)
+        return slab
+
+    monkeypatch.setattr(search, "_matching_slab", track_slab)
 
     def count(decode):
         def wrapped(snapshot, *args, **kwargs):
@@ -159,9 +169,13 @@ def test_search_load_decodes_each_unique_dependency_once_and_detaches(saved_sear
         monkeypatch.setattr(codecs, attr, count(getattr(codecs, attr)))
     first = saved_search.load("search")
     assert calls == expected
+    assert len(slabs) == 2
     calls.clear()
     second = saved_search.load("search")
     assert calls == expected
+    assert len(slabs) == 4
+    assert first[0]._surface_a is not second[0]._surface_a
+    assert first[0]._slab_a_atoms is not second[0]._slab_a_atoms
     assert first is not second and first[0] is not second[0]
     before = second.to_dict()
     atoms = first[0].surface_a.to_ase()

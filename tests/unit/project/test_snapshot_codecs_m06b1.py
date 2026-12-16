@@ -121,6 +121,28 @@ def test_equal_surface_ids_preserve_distinct_material_provenance(tmp_path, mater
         assert restored[1].material.input_material.scientific_id == source.material.scientific_id
 
 
+def test_candidate_load_preserves_distinct_sources_with_equal_ids(tmp_path, material_pair):
+    from calm import CandidateCollection, SearchSettings, open_project, search_interfaces
+
+    source, optimized = (
+        generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=7.0).one()
+        for material in material_pair
+    )
+    settings = SearchSettings(max_supercell_index=1, max_candidates=1)
+    candidates = CandidateCollection(
+        search_interfaces(left, source, settings=settings)[0] for left in (source, optimized)
+    )
+    assert candidates[0].occurrence_id == candidates[1].occurrence_id
+    with open_project(tmp_path / "candidates.calm") as project:
+        project.save(candidates, name="candidates")
+        first, second = project.load("candidates")
+    assert first.surface_a.material.state == second.surface_b.material.state == "unoptimized"
+    assert second.surface_a.material.state == "optimized_bulk"
+    assert second.surface_a.material.input_material.scientific_id == source.material.scientific_id
+    prototype = first.group_prototype
+    assert prototype.slab_a is not prototype.slab_b
+
+
 def test_surface_and_interface_encode_from_retained_optimized_bulk_dependencies():
     materials = []
     for element in ("cu", "ni"):

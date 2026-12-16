@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -146,6 +147,61 @@ def test_candidate_recipe_correspondence_and_identity_are_ordered(result, surfac
     exposed_origin = candidate.origin
     exposed_origin["accepted_correspondences"] = -2
     assert candidate.origin["accepted_correspondences"] == 1392
+
+
+def test_search_checks_shared_sources_once_and_detaches_mutable_views(surfaces):
+    from calm.interface import model
+    from calm.slab.surface import Surface
+
+    with (
+        patch.object(
+            Surface, "snapshot_copy", autospec=True, side_effect=Surface.snapshot_copy
+        ) as copies,
+        patch.object(
+            model, "_validate_surface_slab_binding", wraps=model._validate_surface_slab_binding
+        ) as bindings,
+    ):
+        search = search_interfaces(*surfaces, settings=SearchSettings(max_candidates=8))
+    assert len(search) == 8
+    assert bindings.call_count == 2
+    assert copies.call_count <= 4  # One ordered pair each for matching and the result.
+
+    expected = surfaces[0].to_ase()
+    prototype = search[0].group_prototype
+    for atoms in (
+        search[0].surface_a._atoms, search[0]._source_atoms_a,
+        search[0]._matching_slab_a_atoms, prototype.slab_a.atoms,
+        prototype.slab_a.source_surface_snapshot._atoms,
+    ):
+        atoms.positions[:] += 1
+        atoms.info["calm:termination_identity"].clear()
+    for candidate in (search[0], search[-1]):
+        for atoms in (candidate.surface_a.to_ase(), candidate.group_prototype.slab_a.atoms):
+            np.testing.assert_array_equal(atoms.positions, expected.positions)
+            assert atoms.info == expected.info
+    assert search.verify_identity()
+
+
+def test_verification_rechecks_distinct_snapshots_even_with_the_same_id(surfaces):
+    from calm.interface import model
+
+    search = search_interfaces(*surfaces, settings=SearchSettings(max_candidates=8))
+    validate = model._validate_surface_identity_snapshot
+    with patch.object(model, "_validate_surface_identity_snapshot", wraps=validate) as checks:
+        assert search.verify_identity()
+    checked = [call.args[0] for call in checks.call_args_list]
+    assert len(checked) == len(set(checked)) <= 4
+    assert search[0]._surface_a in checked and search[0]._surface_b in checked
+
+    distinct = search[-1].surface_a
+    object.__setattr__(search[-1], "_surface_a", distinct)
+    assert search.verify_identity()
+    distinct._atoms.positions[0, 0] += 1
+    assert search[0].occurrence_identity_valid
+    assert not search[-1].occurrence_identity_valid
+    assert not search.verify_identity()
+    object.__setattr__(search[-1], "_surface_a", search[0]._surface_b)
+    assert not search.verify_identity()
 
 
 def test_candidate_collection_and_search_validation(surfaces):

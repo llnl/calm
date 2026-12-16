@@ -10,6 +10,7 @@ from calm.interface.settings import SearchSettings
 from calm.interface.model import (
     CandidateCollection,
     InterfaceCandidate,
+    _CandidateSource,
     _canonical_identity_value,
 )
 from calm.interface.pipeline import find_prototypes
@@ -116,20 +117,24 @@ def search_interfaces(
     accepted_descriptions = int(
         result.enumeration_audit.identity_reduction.admitted_descriptions
     )
-    provisional = [
-        InterfaceCandidate._create_from_prototype(
-            prototype,
-            surface_a=owned_surface_a,
-            surface_b=owned_surface_b,
-            rank=ranks[tuple(prototype.pair_identity.primitive_pair_key)],
-            ordinal=ordinal,
-            search_id=request_id,
-            settings=effective,
-            occurrence_witness=prototype.source_provenance.to_dict(),
+    if result.prototypes:
+        source_a = _CandidateSource(owned_surface_a, slab_a)
+        source_b = _CandidateSource(owned_surface_b, slab_b)
+        candidates = CandidateCollection(
+            InterfaceCandidate._create_from_prototype(
+                prototype,
+                source_a=source_a,
+                source_b=source_b,
+                rank=ranks[tuple(prototype.pair_identity.primitive_pair_key)],
+                ordinal=ordinal,
+                search_id=request_id,
+                settings=effective,
+                occurrence_witness=prototype.source_provenance.to_dict(),
+            )
+            for ordinal, prototype in enumerate(result.prototypes)
         )
-        for ordinal, prototype in enumerate(result.prototypes)
-    ]
-    candidates = CandidateCollection(provisional)
+    else:
+        candidates = CandidateCollection()
     for candidate in candidates:
         candidate._bind_population_context(
             accepted_correspondences=accepted_descriptions,
@@ -199,7 +204,7 @@ def search_interfaces(
 
 
 def _matching_slab(surface: Surface) -> Slab:
-    """Wrap the exact selected Surface snapshot as a matching Slab."""
+    """Wrap a privately owned Surface, retaining its sealed snapshot on the Slab."""
 
     standardization = surface.material.standardization
     material_uid = material_uid_from_conv_atoms(
@@ -225,7 +230,7 @@ def _matching_slab(surface: Surface) -> Slab:
     slab.source_surface_scientific_id = surface.scientific_id
     slab.source_surface_identity_seal = surface.scientific_id
     slab.slab_equivalence_uid = equivalence_uid
-    slab.source_surface_snapshot = surface.snapshot_copy()
+    slab.source_surface_snapshot = surface
     return slab
 
 
