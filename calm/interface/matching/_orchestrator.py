@@ -45,8 +45,11 @@ from calm.interface.matching._pair_identity import (
     _primitive_pair_witness,
 )
 from calm.interface.matching._surface_orbits import (
+    _ShortVectors,
     _build_surface_cell_orbit_index_prepared,
+    _prepare_short_vectors,
     _prepare_surface_orbit_build_context_2d,
+    _short_vector_rejections,
 )
 from calm.interface.matching._types import (
     PairCanonicalization2D,
@@ -760,6 +763,8 @@ class _CoupledMatchSearchPlan:
     point_group_b: tuple[np.ndarray, ...]
     orbit_index_a: dict[int, tuple[SurfaceCellOrbit2D, ...]]
     orbit_index_b: dict[int, tuple[SurfaceCellOrbit2D, ...]]
+    short_vectors_a: dict[int, _ShortVectors]
+    short_vectors_b: dict[int, _ShortVectors]
     pair_identity_context: _PairIdentityContext2D
     d_size_max: float
     index_pairs: tuple[tuple[int, int], ...]
@@ -980,6 +985,15 @@ def _prepare_coupled_match_search(
             orbit_prefilter_surviving_hnf_pairs=0,
         )
 
+    short_vectors_a = {
+        k: _prepare_short_vectors(orbits) for k, orbits in orbit_index_a.items()
+    }
+    if orbit_index_b is orbit_index_a:
+        short_vectors_b = short_vectors_a
+    else:
+        short_vectors_b = {
+            k: _prepare_short_vectors(orbits) for k, orbits in orbit_index_b.items()
+        }
     plan = _CoupledMatchSearchPlan(
         n_a=n_a,
         n_b=n_b,
@@ -997,6 +1011,8 @@ def _prepare_coupled_match_search(
         point_group_b=group_b,
         orbit_index_a=orbit_index_a,
         orbit_index_b=orbit_index_b,
+        short_vectors_a=short_vectors_a,
+        short_vectors_b=short_vectors_b,
         pair_identity_context=pair_identity_context,
         d_size_max=_compute_d_size(float(atom_limit), n_a, n_b),
         index_pairs=index_pairs,
@@ -1275,8 +1291,23 @@ def _traverse_scheduled_index_pair(
         state.correspondence_metric_cache.setdefault(k_a, {}),
         state.correspondence_metric_cache.setdefault(k_b, {}),
     )
-    for orbit_a in plan.orbit_index_a.get(k_a, ()):
-        for orbit_b in plan.orbit_index_b.get(k_b, ()):
+    orbits_a = plan.orbit_index_a.get(k_a, ())
+    orbits_b = plan.orbit_index_b.get(k_b, ())
+    rejected = None
+    if orbits_a and orbits_b:
+        rejected = _short_vector_rejections(
+            plan.short_vectors_a[k_a],
+            plan.short_vectors_b[k_b],
+            effective_strain=plan.strain_limit + plan.metric_tolerance,
+            entry_limit=plan.entry_limit or _PREFILTER_CORRESPONDENCE_ENTRY_LIMIT,
+        )
+    for i, orbit_a in enumerate(orbits_a):
+        for j, orbit_b in enumerate(orbits_b):
+            if rejected is not None and rejected[i, j]:
+                if audit is not None:
+                    audit.pairs.increment(audit_k, "orbit_pairs_considered")
+                    audit.pairs.increment(audit_k, "orbit_prefilter_rejected")
+                continue
             _traverse_orbit_pair(
                 plan,
                 state,

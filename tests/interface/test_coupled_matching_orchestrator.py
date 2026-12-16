@@ -18,6 +18,10 @@ from calm.interface.matching._correspondence import (
 from calm.interface.matching._pair_identity import (
     canonicalize_primitive_pair_2d,
 )
+from calm.interface.matching._surface_orbits import (
+    _prepare_short_vectors,
+    _short_vector_rejections,
+)
 from calm.interface.matching._types import (
     PairIdentityPolicy2D,
     PrimitiveMatchClass2D,
@@ -302,6 +306,95 @@ def test_orbit_prefilter_still_rejects_completed_empty_search(
         metric_tolerance=1.0e-8,
         entry_limit=128,
     ) == "rejected"
+
+
+def _shape_orbit(gram: np.ndarray) -> SimpleNamespace:
+    return SimpleNamespace(representative=SimpleNamespace(shape_gram=gram))
+
+
+@pytest.mark.parametrize("scale", [1e-140, 1.0, 1e140])
+def test_short_vector_rejections_agree_with_full_shape_probe(scale: float) -> None:
+    grams = [
+        np.diag([0.6, 0.9]),
+        np.array([[0.6, 0.2], [0.2, 1.1]]),
+        np.array([[0.8, 0.4], [0.4, 1.3]]),
+        np.array([[1.0, 0.5], [0.5, 1.0]]),
+        np.array([[1.3, -0.4], [-0.4, 0.8]]),
+        np.eye(2),
+        np.diag(np.exp([-0.3, 0.3])),
+        np.diag([0.25, 4.0]),
+    ]
+    orbits = [_shape_orbit(scale * gram) for gram in grams]
+    vectors = _prepare_short_vectors(orbits)
+    rejected = _short_vector_rejections(
+        vectors, vectors, effective_strain=0.15, entry_limit=128,
+    )
+    assert rejected is not None
+    assert rejected[0, 1]  # Only the fourth length violates the strain bound.
+    assert rejected[2, 3]  # All four pass without the log area constraint.
+    assert not rejected[2, 4]  # Swapped axes and a sign change at a reduction tie.
+    assert not rejected[5, 6]  # Opposite principal stretches at the limit.
+    assert not rejected.diagonal().any()
+    for i, j in zip(*np.nonzero(rejected), strict=True):
+        assert coupled._orbit_pair_prefilter_status(
+            orbits[i], orbits[j],
+            strain_limit=0.149, metric_tolerance=0.001, entry_limit=128,
+        ) == "rejected"
+
+
+def test_short_vector_screen_defers_uncertain_metrics_and_entry_limits() -> None:
+    square = _shape_orbit(np.eye(2))
+    narrow = _shape_orbit(np.diag([0.0625, 16.0]))
+    orbits = [
+        square, narrow,
+        _shape_orbit(np.array([[1.0, 0.51], [0.51, 1.0]])),
+        _shape_orbit(np.diag([1e-4, 1e4])),
+        _shape_orbit(np.eye(2) * 1e-200),
+        _shape_orbit(np.eye(2) * 1e200),
+    ]
+    vectors = _prepare_short_vectors(orbits)
+    assert vectors.valid.tolist() == [True, True, False, False, False, False]
+    assert coupled._orbit_pair_prefilter_status(
+        square, narrow, strain_limit=0.1, metric_tolerance=0.0, entry_limit=3,
+    ) == "inconclusive"
+    for limit in (3, 4):
+        rejected = _short_vector_rejections(
+            vectors, vectors, effective_strain=0.1, entry_limit=limit,
+        )
+        assert rejected is not None
+        assert rejected[0, 1] == (limit == 4)
+        assert not rejected[2:, :].any()
+        assert not rejected[:, 2:].any()
+
+
+def test_short_vector_screen_reduces_probes_preserving_order_trace_and_audit() -> None:
+    slab = _square_slab()
+
+    def run():
+        audit = coupled.CoupledMatchEnumerationAudit.empty(k_max=6)
+        with (
+            patch.object(
+                coupled, "_orbit_pair_prefilter_status",
+                wraps=coupled._orbit_pair_prefilter_status,
+            ) as probe,
+            _capture_admitted_match_records() as records,
+        ):
+            classes = coupled.enumerate_coupled_match_classes_core(
+                slab, slab, k_max=6, eps_principal_max=0.0,
+                surface_symmetry_mode="identity_only", audit=audit,
+            )
+        audit.validate()
+        return probe.call_count, (
+            [_representative_signature(item) for item in classes],
+            [record.to_dict() for record in records],
+            audit.to_dict(cumulative=False),
+        )
+
+    with patch.object(coupled, "_short_vector_rejections", return_value=None):
+        original_probes, expected = run()
+    screened_probes, actual = run()
+    assert 0 < screened_probes < original_probes
+    assert actual == expected
 
 
 def test_exact_index5_stage_counts_match_frozen_oracle(
