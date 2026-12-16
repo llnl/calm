@@ -18,7 +18,8 @@ Matrix2Tuple: TypeAlias = tuple[int, int, int, int]
 Matrix4x2Tuple: TypeAlias = tuple[int, int, int, int, int, int, int, int]
 Rank2RowsTuple: TypeAlias = Matrix2Tuple | Matrix4x2Tuple
 
-_NP_INT_INFO = np.iinfo(np.int_)
+_NP_INT_MIN = np.iinfo(np.int_).min
+_NP_INT_MAX = np.iinfo(np.int_).max
 # Small bounded working set: repeated pivots have strong local reuse within one search.
 _HNF_CACHE_SIZE = 512
 
@@ -26,10 +27,10 @@ _HNF_CACHE_SIZE = 512
 def _check_np_int_value(value: int, *, name: str) -> int:
     """Return ``value`` after enforcing CALM's supported ``np.int_`` range."""
     integer = int(value)
-    if integer < _NP_INT_INFO.min or integer > _NP_INT_INFO.max:
+    if integer < _NP_INT_MIN or integer > _NP_INT_MAX:
         raise OverflowError(
             f"{name}: value {integer} out of range for np.int_ "
-            f"[{_NP_INT_INFO.min}, {_NP_INT_INFO.max}]"
+            f"[{_NP_INT_MIN}, {_NP_INT_MAX}]"
         )
     return integer
 
@@ -131,13 +132,9 @@ def right_multiply_rows_tuple(
     right: Matrix2Tuple,
 ) -> Rank2RowsTuple:
     """Return exact ``matrix @ right`` for a two-column row-major matrix."""
-    a, b, c, d = right
-    output: list[int] = []
-    for offset in range(0, len(matrix), 2):
-        x = matrix[offset]
-        y = matrix[offset + 1]
-        output.extend((x * a + y * c, x * b + y * d))
-    return cast(Rank2RowsTuple, tuple(output))
+    if len(matrix) == 4:
+        return multiply2_tuple(matrix, right)
+    return multiply2_tuple(matrix[:4], right) + multiply2_tuple(matrix[4:], right)
 
 
 def _extended_gcd(a: int, b: int) -> tuple[int, int, int]:

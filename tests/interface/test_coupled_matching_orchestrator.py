@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -625,9 +626,38 @@ def test_core_entrypoint_composes_preparation_traversal_and_finalization(
     assert result is expected
 
 
+def test_build_gauges_reuse_exact_inputs_and_return_independent_arrays() -> None:
+    cache = coupled._BuildGaugeCache()
+    primitive = np.vstack([np.eye(2, dtype=int)] * 2)
+    basis = np.eye(2)
+    nearby = basis.copy()
+    nearby[0, 0] = np.nextafter(1.0, 2.0)
+
+    def build(basis_b):
+        return coupled._common_right_build(
+            primitive, basis_a=basis, basis_b=basis_b, cache=cache,
+        )
+
+    with (
+        patch.object(coupled, "geodesic_spd", wraps=coupled.geodesic_spd) as midpoint,
+        patch.object(coupled, "_alignment_gauge", wraps=coupled._alignment_gauge) as align,
+    ):
+        _, right, rotation_a, rotation_b = build(basis)
+        assert not np.shares_memory(rotation_a, rotation_b)
+        right[:] = rotation_a[:] = rotation_b[:] = 0
+        rebuilt = build(basis)
+        assert midpoint.call_count == align.call_count == 1
+        build(nearby)
+        assert midpoint.call_count == align.call_count == 2
+    fresh = coupled._common_right_build(primitive, basis_a=basis, basis_b=basis)
+    for actual, expected in zip(rebuilt, fresh, strict=True):
+        np.testing.assert_array_equal(actual, expected)
+
+
 def test_coupled_search_state_owns_fresh_search_scoped_caches() -> None:
     first = coupled._CoupledMatchSearchState(audit=None)
     second = coupled._CoupledMatchSearchState(audit=None)
+    assert first.build_cache is not second.build_cache
 
     cache_names = (
         "primitive_cache",

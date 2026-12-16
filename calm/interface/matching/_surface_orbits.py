@@ -14,9 +14,10 @@ from calm.exceptions import (
     SurfaceCellHandednessError,
 )
 from calm.keys.hnf import (
-    canonical_hnf_under_pg_with_witness,
+    _canonical_hnf_orbit_tuple,
     normalize_pg_ops_frozen,
 )
+from calm.math2d._exact_rank2 import Matrix2Tuple, exact_matrix2_tuple
 from calm.math2d.normal_forms import enumerate_hnf_2d_by_index
 from calm.symmetry.reduction import (
     canonical_gauss_reduce_2d,
@@ -120,7 +121,7 @@ class _SurfaceOrbitBuildContext2D:
     """Validated search-scoped state for one surface-orbit catalog."""
 
     primitive: np.ndarray
-    point_group: tuple[np.ndarray, ...]
+    point_group: tuple[Matrix2Tuple, ...]
     condition_limit: float
     reduction_options: dict[str, Any]
     strict_handedness: bool
@@ -138,17 +139,17 @@ def _prepare_surface_orbit_build_context_2d(
     """Validate catalog inputs once and provide an exact reuse key."""
 
     primitive = _primitive_basis(prim_basis)
-    point_group = normalize_pg_ops_frozen(PG_ops)
+    point_group = tuple(
+        exact_matrix2_tuple(op, name="point operation")
+        for op in normalize_pg_ops_frozen(PG_ops)
+    )
     condition_limit = _finite_positive_float("cond_max", cond_max)
     options, strict_handedness, warn_on_handedness_repair = _reduction_options(
         reduction_kwargs
     )
     key = (
         tuple(_float_key(value) for value in primitive.ravel()),
-        tuple(
-            tuple(int(value) for value in operation.ravel())
-            for operation in point_group
-        ),
+        point_group,
         _float_key(condition_limit),
         _reduction_options_key(options),
         strict_handedness,
@@ -170,7 +171,7 @@ def _build_member(
     primitive: np.ndarray,
     k: int,
     H: np.ndarray,
-    point_group: Sequence[np.ndarray],
+    point_group: Sequence[Matrix2Tuple],
     condition_limit: float,
     reduction_options: dict[str, Any],
     strict_handedness: bool,
@@ -210,9 +211,8 @@ def _build_member(
     H_integer = np.asarray(H, dtype=int)
     oriented_U_integer = np.asarray(oriented_U, dtype=int)
     oriented_N = H_integer @ oriented_U_integer
-    canonicalization = canonical_hnf_under_pg_with_witness(
-        oriented_N,
-        point_group,
+    orbit_key, _, _ = _canonical_hnf_orbit_tuple(
+        exact_matrix2_tuple(oriented_N, name="oriented_N"), point_group,
     )
     member = SurfaceCellMember2D(
         k=k,
@@ -226,7 +226,7 @@ def _build_member(
         oriented_N=oriented_N,
         oriented_U=oriented_U_integer,
         oriented_embedding=np.asarray(oriented_embedding, dtype=float),
-        surface_orbit_key=canonicalization.key,
+        surface_orbit_key=orbit_key,
         condition_number=condition_number,
     )
     return member, None

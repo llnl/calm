@@ -17,6 +17,7 @@ from reference.coupled_match_reference import (
     SIGMA5_CELL_C4,
     SIGMA5_CELL_C5,
     SIGMA5_PAIR_KEY_FULL,
+    canonicalize_common_right_rank2 as reference_common_right,
     canonicalize_primitive_pair_2d as reference_pair_key,
     matrix4x2,
 )
@@ -180,6 +181,57 @@ def test_material_exchange_is_merged_only_when_enabled() -> None:
         transformed @ exchanged_b.common_right_transform,
         exchanged_b.canonical_matrix,
     )
+
+
+def test_equal_keys_choose_the_exact_ordered_witness_with_exchange() -> None:
+    group_a = tuple(reversed(FULL_SQUARE_GROUP))
+    group_b = tuple(reversed(PROPER_SQUARE_GROUP))
+    primitive = _stack(SHEAR, IDENTITY)
+    result = _canonicalize(
+        primitive, exchange=True, group_a=_group(group_a), group_b=_group(group_b),
+    )
+    ranks = []
+    for exchange, op_a, op_b in product((False, True), group_a, group_b):
+        a, b = _array(op_a) @ SHEAR, _array(op_b) @ IDENTITY
+        matrix = _stack(b, a) if exchange else _stack(a, b)
+        witness = reference_common_right(matrix4x2(matrix.tolist()))
+        ranks.append((
+            witness.key, exchange, op_a, op_b, witness.right_transform, witness.pivot_rows,
+        ))
+    assert sum(rank[0] == result.key for rank in ranks) > 1
+    assert (
+        result.key, result.material_exchange_applied,
+        tuple(result.point_operation_A.ravel()), tuple(result.point_operation_B.ravel()),
+        tuple(result.common_right_transform.ravel()), result.pivot_rows,
+    ) == min(ranks)
+
+
+def test_common_sign_reuse_requires_both_operation_sets_and_safe_witnesses(monkeypatch) -> None:
+    from calm.interface.matching import _pair_identity
+
+    canonicalize = _pair_identity._canonicalize_common_right_rank2_tuple
+    calls = []
+
+    def counted(matrix):
+        calls.append(matrix)
+        return canonicalize(matrix)
+
+    monkeypatch.setattr(_pair_identity, "_canonicalize_common_right_rank2_tuple", counted)
+    signs = (IDENTITY, -IDENTITY)
+    primitive = _stack(SHEAR, IDENTITY)
+    paired = _canonicalize(primitive, group_a=signs, group_b=signs)
+    assert len(calls) == 2
+    np.testing.assert_array_equal(paired.point_operation_A, -IDENTITY)
+
+    calls.clear()
+    unpaired = _canonicalize(primitive, group_a=signs, group_b=(IDENTITY,))
+    assert len(calls) == 2
+    assert unpaired.key == paired.key
+
+    calls.clear()
+    large = np.diag([int(np.iinfo(np.int_).max) // 2 + 1, 1])
+    _canonicalize(_stack(large, IDENTITY), group_a=signs, group_b=signs)
+    assert len(calls) == 4
 
 
 def test_sigma5_pair_is_distinct_from_identity_under_full_d4() -> None:

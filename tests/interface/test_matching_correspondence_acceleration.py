@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from calm.interface.matching import _correspondence as correspondence
 
@@ -16,6 +17,40 @@ def _exact_records(values: tuple[object, ...]) -> tuple[tuple[object, ...], ...]
         )
         for item in values
     )
+
+
+@pytest.mark.parametrize("threshold", [1, 4096])
+@pytest.mark.parametrize("orientation", ["proper", "all"])
+def test_opposite_transforms_share_strain_work_and_keep_both_records(
+    monkeypatch, threshold, orientation,
+) -> None:
+    original = correspondence._principal_strains
+    calls = 0
+
+    def counted(*args):
+        nonlocal calls
+        calls += 1
+        return original(*args)
+
+    monkeypatch.setattr(correspondence, "_principal_strains", counted)
+    monkeypatch.setattr(correspondence, "_VECTOR_DETERMINANT_PAIR_THRESHOLD", threshold)
+    correspondence._enumerate_cached.cache_clear()
+    stats = {}
+    metric = np.array([[2.0, -0.3], [-0.3, 1.5]])
+    results = correspondence.enumerate_basis_correspondences_2d(
+        metric, metric, eps_principal_max=0.7, orientation=orientation,
+        metric_tolerance=1e-12, stats=stats,
+    )
+    assert (stats["determinant_chunks"] > 0) == (threshold == 1)
+    assert 2 * calls == stats["unimodular_states_tested"] > 0
+    records = {tuple(record.U_B.ravel()): record for record in results}
+    assert len(records) == len(results) == stats["strain_admissible_states"] > 0
+    assert list(records) == sorted(records)
+    for record in results:
+        opposite = records[tuple(-record.U_B.ravel())]
+        np.testing.assert_array_equal(record.principal_strains, opposite.principal_strains)
+        np.testing.assert_array_equal(record.transformed_gram_B, opposite.transformed_gram_B)
+        assert not np.shares_memory(record.principal_strains, opposite.principal_strains)
 
 
 def test_vectorized_determinant_screen_matches_scalar_path_exactly(

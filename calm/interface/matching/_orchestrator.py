@@ -231,11 +231,26 @@ def _alignment_gauge(basis: np.ndarray) -> np.ndarray:
     return rotation
 
 
+@dataclass(slots=True)
+class _BuildGaugeCache:
+    """Reuse exact 2x2 build inputs within one search, never across searches."""
+
+    right_by_grams: dict[tuple[bytes, bytes], np.ndarray] = field(default_factory=dict)
+    rotations: dict[bytes, np.ndarray] = field(default_factory=dict)
+
+    def alignment(self, basis: np.ndarray) -> np.ndarray:
+        key = basis.tobytes()
+        if key not in self.rotations:
+            self.rotations[key] = _alignment_gauge(basis)
+        return self.rotations[key].copy()
+
+
 def _common_right_build(
     primitive_matrix: np.ndarray,
     *,
     basis_a: np.ndarray,
     basis_b: np.ndarray,
+    cache: _BuildGaugeCache | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return one symmetric common-right primitive build gauge.
 
@@ -259,22 +274,27 @@ def _common_right_build(
     )
     if not np.isfinite(metric_scale) or metric_scale <= 0.0:
         raise RuntimeError("primitive physical metrics must have finite positive scale")
-    midpoint = geodesic_spd(
-        gram_a / metric_scale,
-        gram_b / metric_scale,
-        0.5,
-    )
-    midpoint_basis = cholesky2_spd(midpoint, upper=True)
-    _reduced, right, _embedding = oriented_gauss_reduce_2d(midpoint_basis)
-    right = np.asarray(right, dtype=int)
-    if _determinant_2d(right) != 1:
-        raise RuntimeError("common build transform must have determinant +1")
+    if cache is None:
+        cache = _BuildGaugeCache()
+    # The midpoint depends only on the ordered, scaled metrics. Keep the
+    # exact float64 bits here, including signed zero and roundoff differences.
+    scaled_a, scaled_b = gram_a / metric_scale, gram_b / metric_scale
+    key = (scaled_a.tobytes(), scaled_b.tobytes())
+    if key not in cache.right_by_grams:
+        midpoint = geodesic_spd(scaled_a, scaled_b, 0.5)
+        midpoint_basis = cholesky2_spd(midpoint, upper=True)
+        _reduced, right, _embedding = oriented_gauss_reduce_2d(midpoint_basis)
+        right = np.asarray(right, dtype=int)
+        if _determinant_2d(right) != 1:
+            raise RuntimeError("common build transform must have determinant +1")
+        cache.right_by_grams[key] = right
+    right = cache.right_by_grams[key].copy()
 
     build = primitive @ right
     build_a = build[:2, :]
     build_b = build[2:, :]
-    rotation_a = _alignment_gauge(np.asarray(basis_a, dtype=float) @ build_a)
-    rotation_b = _alignment_gauge(np.asarray(basis_b, dtype=float) @ build_b)
+    rotation_a = cache.alignment(np.asarray(basis_a, dtype=float) @ build_a)
+    rotation_b = cache.alignment(np.asarray(basis_b, dtype=float) @ build_b)
     return build, right, rotation_a, rotation_b
 
 
@@ -310,6 +330,7 @@ class _CandidateGeometry2D:
 def _build_candidate_geometry(
     *,
     primitive_matrix: np.ndarray,
+    build_cache: _BuildGaugeCache,
     basis_a: np.ndarray,
     basis_b: np.ndarray,
     n_a: int,
@@ -335,6 +356,7 @@ def _build_candidate_geometry(
         primitive,
         basis_a=basis_a,
         basis_b=basis_b,
+        cache=build_cache,
     )
     build_n_a = build_matrix[:2, :]
     build_n_b = build_matrix[2:, :]
@@ -660,6 +682,7 @@ class _CoupledMatchSearchState:
     """Mutable aggregation and reuse state owned by one coupled search."""
 
     audit: CoupledMatchEnumerationAudit | None
+    build_cache: _BuildGaugeCache = field(default_factory=_BuildGaugeCache)
     primitive_cache: dict[tuple[int, ...], PrimitivePairFactorization2D] = field(
         default_factory=dict
     )
@@ -1031,6 +1054,7 @@ def _traverse_orbit_pair(
                 if primitive_key not in geometry_cache:
                     geometry_cache[primitive_key] = _build_candidate_geometry(
                         primitive_matrix=primitive_matrix,
+                        build_cache=state.build_cache,
                         basis_a=basis_a,
                         basis_b=basis_b,
                         n_a=n_a,

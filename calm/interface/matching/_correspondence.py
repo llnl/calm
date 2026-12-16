@@ -194,14 +194,14 @@ def _column_vectors(
     vectors: list[tuple[int, int]] = []
     scale = max(np.finfo(float).tiny, abs(q_min), abs(q_max))
     absolute_tolerance = tolerance * scale + 64.0 * np.finfo(float).eps * scale
-    for x in range(-bound_x, bound_x + 1):
-        for y in range(-bound_y, bound_y + 1):
-            if x == 0 and y == 0:
-                continue
+    # The quadratic form is even. Generate one half-plane and restore its
+    # opposite in lexicographic order, excluding the zero vector.
+    for x in range(bound_x + 1):
+        for y in range(1 if x == 0 else -bound_y, bound_y + 1):
             value = _quadratic_form(metric_b, (x, y))
             if q_min - absolute_tolerance <= value <= q_max + absolute_tolerance:
                 vectors.append((x, y))
-    return tuple(vectors)
+    return tuple((-x, -y) for x, y in reversed(vectors)) + tuple(vectors)
 
 
 def _determinant_columns(
@@ -232,7 +232,8 @@ def _principal_strains(
     return float(values[0]), float(values[1])
 
 
-def _admissible_record(
+def _append_admissible_pair(
+    output: list[_CorrespondenceRecord],
     metric_b: np.ndarray,
     metric_a_inverse_sqrt: np.ndarray,
     first: tuple[int, int],
@@ -240,7 +241,12 @@ def _admissible_record(
     *,
     effective_eps: float,
     strain_slack: float,
-) -> _CorrespondenceRecord | None:
+) -> None:
+    # Both column domains are sign-symmetric. U and -U have the same 2D
+    # determinant and transformed metric. Count both determinant tests, but
+    # solve the strain problem once and retain both distinct source witnesses.
+    if first < (0, 0):
+        return
     transform = np.asarray(
         [
             [first[0], second[0]],
@@ -251,10 +257,13 @@ def _admissible_record(
     transformed_metric = sym2(transform.T @ metric_b @ transform)
     strains = _principal_strains(metric_a_inverse_sqrt, transformed_metric)
     if strains is None:
-        return None
+        return
     if max(abs(strains[0]), abs(strains[1])) > effective_eps + strain_slack:
-        return None
-    return (first[0], second[0], first[1], second[1]), strains
+        return
+    a, c = first
+    b, d = second
+    output.append(((a, b, c, d), strains))
+    output.append(((-a, -b, -c, -d), strains))
 
 
 def _use_vectorized_determinants(
@@ -304,7 +313,8 @@ def _enumerate_scalar_pairs(
             elif abs(determinant) != 1:
                 continue
             unimodular_states_tested += 1
-            record = _admissible_record(
+            _append_admissible_pair(
+                output,
                 metric_b,
                 metric_a_inverse_sqrt,
                 first,
@@ -312,8 +322,6 @@ def _enumerate_scalar_pairs(
                 effective_eps=effective_eps,
                 strain_slack=strain_slack,
             )
-            if record is not None:
-                output.append(record)
     return output, unimodular_states_tested
 
 
@@ -355,7 +363,8 @@ def _enumerate_vectorized_determinants(
         for row, column in zip(rows.tolist(), columns.tolist(), strict=True):
             first = first_chunk[row]
             second = candidates_second[column]
-            record = _admissible_record(
+            _append_admissible_pair(
+                output,
                 metric_b,
                 metric_a_inverse_sqrt,
                 first,
@@ -363,8 +372,6 @@ def _enumerate_vectorized_determinants(
                 effective_eps=effective_eps,
                 strain_slack=strain_slack,
             )
-            if record is not None:
-                output.append(record)
 
     return output, unimodular_states_tested, determinant_chunks
 

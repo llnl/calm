@@ -31,6 +31,11 @@ from ._exact_rank2 import (
 from .normal_forms import hnf2_col_with_transform
 
 _IDENTITY_2D = np.eye(2, dtype=np.int_)
+_PIVOT_ROWS = tuple(combinations(range(4), 2))
+# For a pivot P with entries bounded by m, its column HNF H has entries
+# at most |det(P)| <= 2m². Thus U = P^-1 H has entries at most 2m and
+# every entry of the full pair M @ U is bounded by 4m².
+_SAFE_PIVOT_ENTRY = isqrt(np.iinfo(np.int_).max // 4)
 # Small bounded working set: common-right candidates have strong local reuse.
 _COMMON_RIGHT_CACHE_SIZE = 512
 
@@ -67,7 +72,7 @@ class _CommonRightCanonicalizationTuple:
 
 def _maximal_minors_tuple(matrix: Matrix4x2Tuple) -> tuple[int, ...]:
     minors: list[int] = []
-    for first, second in combinations(range(4), 2):
+    for first, second in _PIVOT_ROWS:
         first_offset = 2 * first
         second_offset = 2 * second
         minor = (
@@ -112,25 +117,42 @@ def _exact_right_divide_tuple(
 def _canonicalize_common_right_rank2_tuple(
     source: Matrix4x2Tuple,
 ) -> _CommonRightCanonicalizationTuple:
-    ensure_np_int_tuple(
-        source,
-        name="canonicalize_common_right_rank2(matrix)",
+    bounded = max(map(abs, source)) <= _SAFE_PIVOT_ENTRY
+    if not bounded:
+        ensure_np_int_tuple(source, name="canonicalize_common_right_rank2(matrix)")
+
+    rows = source[:2], source[2:4], source[4:6], source[6:8]
+    # For a nonsingular pivot P ending in (c, d), the first column of U
+    # must be sign(det(P)) * (d, -c) / gcd(c, d). Compare the first entry
+    # of M @ U exactly before computing any remaining entries. A zero row
+    # cannot participate in a nonsingular pivot.
+    x, y = rows[0]
+    projections = tuple(
+        (x * d - y * c) // gcd(c, d) if c or d else 0 for c, d in rows
     )
+    pivots = []
+    minimum = None
+    for first, second in _PIVOT_ROWS:
+        pivot = rows[first] + rows[second]
+        determinant = det2_tuple(pivot)
+        if determinant == 0:
+            continue
+        # Outside the proven bound, evaluate even losing pivots so their
+        # original HNF and witness overflow checks still run.
+        if bounded:
+            leading = projections[second] if determinant > 0 else -projections[second]
+            if minimum is None or leading < minimum:
+                minimum = leading
+                pivots.clear()
+            elif leading > minimum:
+                continue
+        pivots.append((first, second, pivot))
+
     best_key: Matrix4x2Tuple | None = None
     best_transform: Matrix2Tuple | None = None
     best_pivot: tuple[int, int] | None = None
 
-    for first, second in combinations(range(4), 2):
-        first_offset = 2 * first
-        second_offset = 2 * second
-        pivot: Matrix2Tuple = (
-            source[first_offset],
-            source[first_offset + 1],
-            source[second_offset],
-            source[second_offset + 1],
-        )
-        if det2_tuple(pivot) == 0:
-            continue
+    for first, second, pivot in pivots:
         _pivot_hnf, right_transform = hnf2_col_with_transform_tuple(pivot)
         transformed = right_multiply_rows_tuple(source, right_transform)
         if best_key is None or transformed < best_key:
@@ -145,14 +167,15 @@ def _canonicalize_common_right_rank2_tuple(
         raise RuntimeError("common-right witness is not unimodular")
     if right_multiply_rows_tuple(source, best_transform) != best_key:
         raise RuntimeError("common-right witness reconstruction failed")
-    ensure_np_int_tuple(
-        best_key,
-        name="canonicalize_common_right_rank2(canonical_matrix)",
-    )
-    ensure_np_int_tuple(
-        best_transform,
-        name="canonicalize_common_right_rank2(right_transform)",
-    )
+    if not bounded:
+        ensure_np_int_tuple(
+            best_key,
+            name="canonicalize_common_right_rank2(canonical_matrix)",
+        )
+        ensure_np_int_tuple(
+            best_transform,
+            name="canonicalize_common_right_rank2(right_transform)",
+        )
 
     return _CommonRightCanonicalizationTuple(
         canonical_matrix=best_key,

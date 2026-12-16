@@ -89,6 +89,25 @@ class _PairIdentityContext2D:
     group_a_items: tuple[tuple[Matrix2Tuple, np.ndarray], ...]
     group_b_items: tuple[tuple[Matrix2Tuple, np.ndarray], ...]
     exchange_modes: tuple[bool, ...]
+    sign_pair_limit: int
+
+
+def _sign_pair_limit(
+    group_a: Sequence[Matrix2Tuple], group_b: Sequence[Matrix2Tuple],
+) -> int:
+    """Bound source entries for which simultaneous negation is safe."""
+    max_row_sum = 0
+    for group in (group_a, group_b):
+        operations = set(group)
+        for a, b, c, d in group:
+            if (-a, -b, -c, -d) not in operations:
+                return 0
+            max_row_sum = max(max_row_sum, abs(a) + abs(b), abs(c) + abs(d))
+
+    # For a pivot P with entries bounded by m, each entry of its column
+    # HNF H is at most |det(P)|. Thus P^-1 H has entries bounded by 2m.
+    # Leave room to negate every such witness, including losing pivots.
+    return np.iinfo(np.int_).max // (2 * max_row_sum)
 
 
 def _prepare_pair_identity_context_2d(
@@ -109,33 +128,13 @@ def _prepare_pair_identity_context_2d(
         point_group_B,
         policy.pair_symmetry,
     )
+    keys_a = tuple(_matrix_key(operation) for operation in group_a)
+    keys_b = tuple(_matrix_key(operation) for operation in group_b)
     return _PairIdentityContext2D(
-        group_a_items=tuple(
-            (_matrix_key(operation), operation) for operation in group_a
-        ),
-        group_b_items=tuple(
-            (_matrix_key(operation), operation) for operation in group_b
-        ),
+        group_a_items=tuple(zip(keys_a, group_a, strict=True)),
+        group_b_items=tuple(zip(keys_b, group_b, strict=True)),
         exchange_modes=(False, True) if policy.identify_material_exchange else (False,),
-    )
-
-
-def _candidate_canonicalization(
-    block_a: Matrix2Tuple,
-    block_b: Matrix2Tuple,
-    operation_a: Matrix2Tuple,
-    operation_b: Matrix2Tuple,
-) -> tuple[Matrix4x2Tuple, Matrix2Tuple, tuple[int, int]]:
-    transformed = cast(
-        Matrix4x2Tuple,
-        left_multiply2_tuple(operation_a, block_a)
-        + left_multiply2_tuple(operation_b, block_b),
-    )
-    canonicalization = _canonicalize_common_right_rank2_tuple(transformed)
-    return (
-        canonicalization.key,
-        canonicalization.right_transform,
-        canonicalization.pivot_rows,
+        sign_pair_limit=_sign_pair_limit(keys_a, keys_b),
     )
 
 
@@ -152,76 +151,55 @@ def _canonicalize_primitive_pair_tuple_2d(
     block_a = cast(Matrix2Tuple, source[:4])
     block_b = cast(Matrix2Tuple, source[4:])
 
-    best_rank: tuple[object, ...] | None = None
-    best_key: Matrix4x2Tuple | None = None
-    best_operation_a: np.ndarray | None = None
-    best_operation_b: np.ndarray | None = None
-    best_right: Matrix2Tuple | None = None
-    best_pivot: tuple[int, int] | None = None
-    best_exchanged = False
-
+    # (-A, -B) differs from (A, B) by the common right action -I. If both
+    # operation sets contain their negatives, the first half of sorted A
+    # wins every such tie, with all B operations still available.
+    operations_a = context.group_a_items
+    if context.sign_pair_limit and max(map(abs, source)) <= context.sign_pair_limit:
+        operations_a = operations_a[:len(operations_a) // 2]
+    images_a = tuple(
+        (left_multiply2_tuple(key, block_a), operation)
+        for key, operation in operations_a
+    )
+    images_b = tuple(
+        (left_multiply2_tuple(key, block_b), operation)
+        for key, operation in context.group_b_items
+    )
+    best = None
     for exchanged in context.exchange_modes:
-        first_block, second_block = (
-            (block_b, block_a) if exchanged else (block_a, block_b)
-        )
-        for operation_a_key, operation_a in context.group_a_items:
-            for operation_b_key, operation_b in context.group_b_items:
-                if exchanged:
-                    key, right, pivot = _candidate_canonicalization(
-                        first_block,
-                        second_block,
-                        operation_b_key,
-                        operation_a_key,
-                    )
-                else:
-                    key, right, pivot = _candidate_canonicalization(
-                        first_block,
-                        second_block,
-                        operation_a_key,
-                        operation_b_key,
-                    )
-
-                rank = (
-                    key,
-                    exchanged,
-                    operation_a_key,
-                    operation_b_key,
-                    right,
-                    pivot,
+        for image_a, operation_a in images_a:
+            for image_b, operation_b in images_b:
+                transformed = cast(
+                    Matrix4x2Tuple, image_b + image_a if exchanged else image_a + image_b
                 )
-                if best_rank is None or rank < best_rank:
-                    best_rank = rank
-                    best_key = key
+                candidate = _canonicalize_common_right_rank2_tuple(transformed)
+                # The context orders unique operations by their integer keys,
+                # with the unexchanged mode first. The first minimum therefore
+                # also wins the exchange, A-operation and B-operation ties.
+                if best is None or candidate.key < best.key:
+                    best = candidate
                     best_operation_a = operation_a
                     best_operation_b = operation_b
-                    best_right = right
-                    best_pivot = pivot
                     best_exchanged = exchanged
 
-    if (
-        best_key is None
-        or best_operation_a is None
-        or best_operation_b is None
-        or best_right is None
-        or best_pivot is None
-    ):
+    if best is None:
         raise RuntimeError("pair canonicalization produced no candidates")
 
     return PairCanonicalization2D(
-        key=best_key,
+        key=best.key,
         canonical_matrix=tuple_to_int_array(
-            best_key,
+            best.key,
             shape=(4, 2),
             name="canonicalize_primitive_pair_2d(canonical_matrix)",
         ),
         point_operation_A=np.array(best_operation_a, dtype=np.int_, copy=True),
         point_operation_B=np.array(best_operation_b, dtype=np.int_, copy=True),
         common_right_transform=tuple_to_int_array(
-            best_right,
+            best.right_transform,
             shape=(2, 2),
             name="canonicalize_primitive_pair_2d(common_right_transform)",
         ),
-        pivot_rows=best_pivot,
+        pivot_rows=best.pivot_rows,
         material_exchange_applied=best_exchanged,
     )
 

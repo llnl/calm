@@ -24,9 +24,8 @@ zero the lower-left entry, followed by canonical reductions.
 
 Performance notes
 -----------------
-Surface-orbit enumeration calls the witness path for every admitted reduced
-supercell. For tight loops, callers may pre-normalize and freeze the point-group
-operation list once with :func:`normalize_pg_ops_frozen`.
+Surface-orbit enumeration prepares the point group once and uses the exact
+integer witness directly. Only the array API materializes the witness matrices.
 
 This is an internal acceleration aid and does not change external behavior.
 """
@@ -41,7 +40,13 @@ import numpy as np
 from calm.symmetry.surface_group import validate_surface_symmetry_group_2d
 
 # 2×2 canonical normal forms live in calm.math2d.
-from calm.math2d.normal_forms import hnf2_col_with_transform
+from calm.math2d._exact_rank2 import (
+    Matrix2Tuple,
+    exact_matrix2_tuple,
+    hnf2_col_with_transform_tuple,
+    multiply2_tuple,
+    tuple_to_int_array,
+)
 
 _IDENTITY_2D = np.eye(2, dtype=int)
 
@@ -116,6 +121,29 @@ class HNFOrbitCanonicalization2D:
     right_transform: np.ndarray
 
 
+def _canonical_hnf_orbit_tuple(
+    source: Matrix2Tuple,
+    operations: Sequence[Matrix2Tuple],
+) -> tuple[Matrix2Tuple, Matrix2Tuple, Matrix2Tuple]:
+    """Return the minimum (HNF, point operation, right action) for a validated group."""
+    best = None
+    for operation in operations:
+        member = multiply2_tuple(operation, source)
+        hnf, right = hnf2_col_with_transform_tuple(member)
+        rank = (hnf, operation, right)
+        if best is None or rank < best:
+            best = rank
+
+    if best is None:
+        raise RuntimeError("canonical_hnf_under_pg_with_witness: empty validated orbit")
+    hnf, operation, right = best
+    if multiply2_tuple(multiply2_tuple(operation, source), right) != hnf:
+        raise RuntimeError(
+            "canonical_hnf_under_pg_with_witness: exact reconstruction failed"
+        )
+    return best
+
+
 def canonical_hnf_under_pg_with_witness(
     matrix: np.ndarray,
     operations: Sequence[np.ndarray],
@@ -137,37 +165,13 @@ def canonical_hnf_under_pg_with_witness(
     else:
         normalized = _normalize_pg_ops(operations)
 
-    best_rank: tuple[object, ...] | None = None
-    best: HNFOrbitCanonicalization2D | None = None
-    source_exact = np.asarray(source, dtype=object)
-    for operation in normalized:
-        operation_exact = np.asarray(operation, dtype=object)
-        orbit_member = operation_exact @ source_exact
-        canonical_hnf, right_transform = hnf2_col_with_transform(orbit_member)
-        key = (
-            int(canonical_hnf[0, 0]),
-            int(canonical_hnf[0, 1]),
-            int(canonical_hnf[1, 0]),
-            int(canonical_hnf[1, 1]),
-        )
-        operation_key = tuple(int(value) for value in operation.ravel())
-        transform_key = tuple(int(value) for value in right_transform.ravel())
-        rank = (key, operation_key, transform_key)
-        if best_rank is not None and rank >= best_rank:
-            continue
-        reconstructed = orbit_member @ np.asarray(right_transform, dtype=object)
-        if not np.array_equal(reconstructed, canonical_hnf):
-            raise RuntimeError(
-                "canonical_hnf_under_pg_with_witness: exact reconstruction failed"
-            )
-        best_rank = rank
-        best = HNFOrbitCanonicalization2D(
-            key=key,
-            canonical_hnf=np.asarray(canonical_hnf, dtype=int),
-            point_operation=np.asarray(operation, dtype=int),
-            right_transform=np.asarray(right_transform, dtype=int),
-        )
-
-    if best is None:
-        raise RuntimeError("canonical_hnf_under_pg_with_witness: empty validated orbit")
-    return best
+    key, operation, right = _canonical_hnf_orbit_tuple(
+        exact_matrix2_tuple(source, name="matrix"),
+        tuple(exact_matrix2_tuple(op, name="point operation") for op in normalized),
+    )
+    return HNFOrbitCanonicalization2D(
+        key=key,
+        canonical_hnf=tuple_to_int_array(key, shape=(2, 2), name="canonical_hnf"),
+        point_operation=tuple_to_int_array(operation, shape=(2, 2), name="point_operation"),
+        right_transform=tuple_to_int_array(right, shape=(2, 2), name="right_transform"),
+    )
