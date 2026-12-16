@@ -654,6 +654,40 @@ def test_build_gauges_reuse_exact_inputs_and_return_independent_arrays() -> None
         np.testing.assert_array_equal(actual, expected)
 
 
+def test_affine_strain_reuse_preserves_metric_order_and_exact_bits() -> None:
+    cache = coupled._BuildGaugeCache()
+    a = np.eye(2)
+    b = np.diag([0.75, 1.0])
+    nearby = b.copy()
+    nearby[0, 0] = np.nextafter(b[0, 0], 1.0)
+
+    strain = cache.affine_strain(a, b)
+    assert cache.affine_strain(a.copy(), b.copy()) is strain
+    assert cache.affine_strain(a, nearby) is not strain
+    reverse = cache.affine_strain(b, a)
+    assert strain.principal_strains[0] < 0 < reverse.principal_strains[1]
+    assert coupled._BuildGaugeCache().affine_strain(a, b) is not strain
+
+
+def test_shared_affine_strain_arrays_stay_private_to_search(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    strain_type = coupled.AffineInvariantStrain2D
+    with (
+        patch.object(strain_type, "from_grams", wraps=strain_type.from_grams) as solve,
+        patch.object(coupled, "_build_candidate", wraps=coupled._build_candidate) as build,
+    ):
+        classes = _run_square(k_max=5)
+
+    keys = {(a.tobytes(), b.tobytes()) for (a, b), _ in solve.call_args_list}
+    assert 0 < solve.call_count == len(keys) < 52  # 52 distinct primitive geometries
+    private = [call.kwargs["geometry"].ai_strain for call in build.call_args_list]
+    first, second = (item.representative.ai_strain for item in classes)
+    for name in ("mu", "principal_strains", "E", "E_iso", "E_dev"):
+        array = getattr(first, name)
+        for other in [second, *private]:
+            assert not np.shares_memory(array, getattr(other, name))
+
+
 def test_coupled_search_state_owns_fresh_search_scoped_caches() -> None:
     first = coupled._CoupledMatchSearchState(audit=None)
     second = coupled._CoupledMatchSearchState(audit=None)

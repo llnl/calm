@@ -7,6 +7,7 @@ locally and aggregated online by the exact primitive coupled-pair key.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from math import gcd
 from typing import Any, Literal
@@ -237,12 +238,27 @@ class _BuildGaugeCache:
 
     right_by_grams: dict[tuple[bytes, bytes], np.ndarray] = field(default_factory=dict)
     rotations: dict[bytes, np.ndarray] = field(default_factory=dict)
+    strain_by_grams: dict[tuple[bytes, bytes], AffineInvariantStrain2D] = field(
+        default_factory=dict
+    )
 
     def alignment(self, basis: np.ndarray) -> np.ndarray:
         key = basis.tobytes()
         if key not in self.rotations:
             self.rotations[key] = _alignment_gauge(basis)
         return self.rotations[key].copy()
+
+    def affine_strain(
+        self, scaled_a: np.ndarray, scaled_b: np.ndarray
+    ) -> AffineInvariantStrain2D:
+        """Share private strain tensors only for identical ordered build metrics."""
+
+        key = (scaled_a.tobytes(), scaled_b.tobytes())
+        if key not in self.strain_by_grams:
+            self.strain_by_grams[key] = AffineInvariantStrain2D.from_grams(
+                scaled_a, scaled_b
+            )
+        return self.strain_by_grams[key]
 
 
 def _common_right_build(
@@ -370,7 +386,7 @@ def _build_candidate_geometry(
     )
     if not np.isfinite(metric_scale) or metric_scale <= 0.0:
         raise RuntimeError("primitive physical metrics must have finite positive scale")
-    ai_strain = AffineInvariantStrain2D.from_grams(
+    ai_strain = build_cache.affine_strain(
         gram_a / metric_scale,
         gram_b / metric_scale,
     )
@@ -477,7 +493,9 @@ def _build_candidate(
         pair_canonicalization=pair_canonicalization,
         pair_identity_policy=pair_identity_policy,
         source_provenance=provenance,
-        ai_strain=geometry.ai_strain,
+        # The frozen strain object contains writable arrays. Detach them only
+        # when a representative leaves the private geometry cache.
+        ai_strain=deepcopy(geometry.ai_strain),
         zm_strain=geometry.zm_strain,
         atom_count=geometry.atom_count,
         d_size=geometry.d_size,
@@ -558,19 +576,19 @@ def _copy_surface_audit(
             target.comparison_orbits[k - 1] = int(values.get("orbit_count", 0))
 
 
+_MetricCacheKey = tuple[float, tuple[int, ...], bytes]
+
+
 def _prepared_correspondence_metric(
     metric: np.ndarray,
     *,
     metric_tolerance: float,
-    cache: dict[tuple[str, ...], _PreparedCorrespondenceMetric2D],
+    cache: dict[_MetricCacheKey, _PreparedCorrespondenceMetric2D],
 ) -> _PreparedCorrespondenceMetric2D:
     """Prepare one search-owned metric once from its exact float payload."""
 
     matrix = np.asarray(metric, dtype=float)
-    key = (
-        float(metric_tolerance).hex(),
-        *(float(value).hex() for value in matrix.ravel()),
-    )
+    key = (float(metric_tolerance), matrix.shape, matrix.tobytes())
     prepared = cache.get(key)
     if prepared is None:
         prepared = _prepare_correspondence_metric_2d(
@@ -590,7 +608,7 @@ def _orbit_pair_prefilter_status(
     metric_tolerance: float,
     entry_limit: int | None,
     metric_cache: (
-        dict[tuple[str, ...], _PreparedCorrespondenceMetric2D] | None
+        dict[_MetricCacheKey, _PreparedCorrespondenceMetric2D] | None
     ) = None,
 ) -> Literal["admitted", "rejected", "inconclusive"]:
     """Classify the optimization-only representative-shape prefilter."""
@@ -612,6 +630,7 @@ def _orbit_pair_prefilter_status(
             metric_b,
             eps_principal_max=strain_limit,
             orientation="all",
+            existence_only=True,
             metric_tolerance=metric_tolerance,
             entry_limit=(
                 _PREFILTER_CORRESPONDENCE_ENTRY_LIMIT
@@ -693,7 +712,7 @@ class _CoupledMatchSearchState:
         default_factory=dict
     )
     correspondence_metric_cache: dict[
-        tuple[str, ...], _PreparedCorrespondenceMetric2D
+        _MetricCacheKey, _PreparedCorrespondenceMetric2D
     ] = field(default_factory=dict)
     classes_by_key: dict[tuple[int, ...], PrimitiveMatchClass2D] = field(
         default_factory=dict

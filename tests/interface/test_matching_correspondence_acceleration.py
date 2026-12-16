@@ -20,6 +20,74 @@ def _exact_records(values: tuple[object, ...]) -> tuple[tuple[object, ...], ...]
 
 
 @pytest.mark.parametrize("threshold", [1, 4096])
+def test_orbit_probe_stops_at_first_witness_without_truncating_full_search(
+    monkeypatch, threshold,
+) -> None:
+    monkeypatch.setattr(correspondence, "_VECTOR_DETERMINANT_PAIR_THRESHOLD", threshold)
+    correspondence._enumerate_cached.cache_clear()
+    metric = correspondence._prepare_correspondence_metric_2d(
+        "G", np.eye(2), tolerance=0.0,
+    )
+    controls = dict(
+        eps_principal_max=0.0, orientation="all", metric_tolerance=0.0, entry_limit=1,
+    )
+    enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
+    original = correspondence._principal_strains
+    calls = 0
+
+    def counted(*args):
+        nonlocal calls
+        calls += 1
+        return original(*args)
+
+    monkeypatch.setattr(correspondence, "_principal_strains", counted)
+    probe = enumerate_prepared(metric, metric, existence_only=True, **controls)
+    assert probe.records and calls == 1
+    full = enumerate_prepared(metric, metric, **controls)
+    assert set(probe.records) <= set(full.records)
+    assert len(full.records) == 8
+    stats = {}
+    assert enumerate_prepared(metric, metric, stats=stats, **controls) == full
+    assert stats["column_pairs_tested"] == 16
+    assert stats["unimodular_states_tested"] == 8
+    assert stats["strain_admissible_states"] == 8
+
+
+@pytest.mark.parametrize("first_diagonal", [0.25, 4.0])
+def test_orbit_probe_checks_limit_but_skips_whitening_without_unimodular_pairs(
+    monkeypatch, first_diagonal,
+) -> None:
+    prepare = correspondence._prepare_correspondence_metric_2d
+    a = prepare("G_A", np.diag([first_diagonal, 4.0]), tolerance=0.0)
+    b = prepare("G_B", np.eye(2), tolerance=0.0)
+    controls = dict(
+        eps_principal_max=0.0, orientation="all", metric_tolerance=0.0, existence_only=True,
+    )
+    enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
+    correspondence._enumerate_cached.cache_clear()
+    monkeypatch.setattr(
+        correspondence, "invsqrt_spd", lambda _: pytest.fail("no pair to whiten"),
+    )
+    with pytest.raises(correspondence.CorrespondenceEnumerationLimitError):
+        enumerate_prepared(a, b, entry_limit=1, **controls)
+    assert not enumerate_prepared(a, b, entry_limit=2, **controls).records
+
+
+@pytest.mark.parametrize(("off_diagonal", "admitted"), [(0.25, True), (0.5, False)])
+def test_orbit_probe_requires_a_strain_admissible_witness(off_diagonal, admitted) -> None:
+    # The unit columns pass the length bounds. The first unimodular pair
+    # reverses the off-diagonal sign and must fail the full metric test.
+    prepare = correspondence._prepare_correspondence_metric_2d
+    a = prepare("G_A", [[1.0, off_diagonal], [off_diagonal, 1.0]], tolerance=0.0)
+    b = prepare("G_B", [[1.0, 0.25], [0.25, 1.0]], tolerance=0.0)
+    probe = correspondence._enumerate_basis_correspondence_records_prepared_2d(
+        a, b, eps_principal_max=0.0, orientation="all", metric_tolerance=0.0,
+        entry_limit=None, existence_only=True,
+    )
+    assert bool(probe.records) is admitted
+
+
+@pytest.mark.parametrize("threshold", [1, 4096])
 @pytest.mark.parametrize("orientation", ["proper", "all"])
 def test_opposite_transforms_share_strain_work_and_keep_both_records(
     monkeypatch, threshold, orientation,
