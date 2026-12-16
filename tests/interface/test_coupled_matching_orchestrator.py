@@ -654,6 +654,38 @@ def test_build_gauges_reuse_exact_inputs_and_return_independent_arrays() -> None
         np.testing.assert_array_equal(actual, expected)
 
 
+def test_alignment_reuses_directions_but_checks_each_basis() -> None:
+    cache = coupled._BuildGaugeCache()
+    basis = np.array([[3.0, 0.0], [4.0, 1.0]])
+    sheared = np.array([[3.0, 3.0], [4.0, 5.0]])
+    reflected = np.array([[3.0, 0.0], [4.0, -1.0]])
+    with patch.object(
+        coupled, "_alignment_rotation", wraps=coupled._alignment_rotation,
+    ) as rotate:
+        original = cache.alignment(basis)
+        original[:] = 0.0
+        np.testing.assert_allclose(cache.alignment(sheared), [[0.6, 0.8], [-0.8, 0.6]])
+        assert rotate.call_count == 1
+        np.testing.assert_allclose(cache.alignment(reflected), [[0.6, 0.8], [0.8, -0.6]])
+        assert rotate.call_count == 2
+        with pytest.raises(RuntimeError, match="right-handed"):
+            cache.alignment(np.array([[3.0, 0.0], [4.0, 0.0]]))
+
+
+def test_build_metrics_reuse_raw_grams_with_pair_specific_scaling() -> None:
+    cache = coupled._BuildGaugeCache()
+    basis = np.array([[1.0, 0.25], [0.0, 1.0]])
+    other = np.diag([2.0, 3.0])
+    a, b = cache.scaled_grams(basis, other)
+    np.testing.assert_array_equal(a, (basis.T @ basis) / 9.0)
+    np.testing.assert_array_equal(b, (other.T @ other) / 9.0)
+    a[:] = 0.0
+    other[1, 1] = 4.0
+    _, rescaled = cache.scaled_grams(other, basis.copy())
+    np.testing.assert_array_equal(rescaled, (basis.T @ basis) / 16.0)
+    assert len(cache.metrics) == 3
+
+
 def test_affine_strain_reuse_preserves_metric_order_and_exact_bits() -> None:
     cache = coupled._BuildGaugeCache()
     a = np.eye(2)
@@ -696,6 +728,7 @@ def test_coupled_search_state_owns_fresh_search_scoped_caches() -> None:
     cache_names = (
         "primitive_cache",
         "identity_cache",
+        "pair_orbit_cache",
         "geometry_cache",
         "correspondence_metric_cache",
         "classes_by_key",

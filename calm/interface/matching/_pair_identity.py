@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import cast
 
 import numpy as np
@@ -24,15 +25,20 @@ from calm.math2d._exact_rank2 import (
     exact_matrix2_tuple,
     exact_matrix4x2_tuple,
     left_multiply2_tuple,
+    multiply2_tuple,
     tuple_to_int_array,
 )
 from calm.math2d.paired_lattice import (
+    _SAFE_PIVOT_ENTRY,
     _canonicalize_common_right_rank2_tuple,
     _determinantal_divisor_tuple,
 )
 
 from calm.interface.config import PairSymmetryPolicy
 from calm.interface.matching._types import PairCanonicalization2D, PairIdentityPolicy2D
+
+_PairMap = tuple[int, Matrix2Tuple]
+_PairOrbitCache = dict[_PairMap, tuple[int, int]]
 
 
 def _matrix_key(matrix: np.ndarray) -> Matrix2Tuple:
@@ -91,6 +97,74 @@ class _PairIdentityContext2D:
     exchange_modes: tuple[bool, ...]
     sign_pair_limit: int
 
+    @cached_property
+    def orbit_entry_limit(self) -> int:
+        """Check closure only for searches that reuse the orbit index."""
+
+        if True in self.exchange_modes:
+            return 0
+        return _orbit_entry_limit(
+            tuple(key for key, _ in self.group_a_items),
+            tuple(key for key, _ in self.group_b_items),
+        )
+
+
+def _orbit_entry_limit(
+    group_a: Sequence[Matrix2Tuple], group_b: Sequence[Matrix2Tuple],
+) -> int:
+    """Require closed groups and safe arithmetic even for omitted images."""
+
+    if len(group_a) == len(group_b) == 1:
+        return 0
+    max_row_sum = 0
+    for group in (group_a, group_b):
+        operations = set(group)
+        for left in group:
+            if any(multiply2_tuple(left, right) not in operations for right in group):
+                return 0
+            a, b, c, d = left
+            max_row_sum = max(max_row_sum, abs(a) + abs(b), abs(c) + abs(d))
+    return _SAFE_PIVOT_ENTRY // max_row_sum
+
+
+def _pair_map(a: Matrix2Tuple, b: Matrix2Tuple) -> _PairMap:
+    """Represent B @ inv(A) exactly with positive denominator |det(A)|."""
+
+    determinant = det2_tuple(a)
+    x, y, z, w = a
+    adjugate = (w, -y, -z, x) if determinant > 0 else (-w, y, z, -x)
+    return abs(determinant), multiply2_tuple(b, adjugate)
+
+
+def _index_pair_orbit(
+    canonical: Matrix4x2Tuple,
+    context: _PairIdentityContext2D,
+    cache: _PairOrbitCache,
+) -> None:
+    """Index the ordered operation witnesses for one saturated pair orbit.
+
+    For full-rank A the graph of T = B @ inv(A) is the rational column
+    plane. Saturation makes the lattice exactly its integer points. Thus
+    equal maps differ only by a common unimodular basis change. For a
+    canonical map C the preimage under (P_A, P_B) is inv(P_B) @ C @ P_A.
+    Closed groups give all preimages the same minimum. Iterating in policy
+    order keeps the first witness even when the minimum has stabilizers.
+    """
+
+    denominator, numerator = _pair_map(canonical[:4], canonical[4:])
+    inverses_b = []
+    for key, _ in context.group_b_items:
+        a, b, c, d = key
+        inverses_b.append((d, -b, -c, a) if det2_tuple(key) > 0 else (-d, b, c, -a))
+    operations_a = context.group_a_items
+    if context.sign_pair_limit:
+        operations_a = operations_a[:len(operations_a) // 2]
+    for i, (operation_a, _) in enumerate(operations_a):
+        product = multiply2_tuple(numerator, operation_a)
+        for j, inverse_b in enumerate(inverses_b):
+            preimage = (denominator, multiply2_tuple(inverse_b, product))
+            cache.setdefault(preimage, (i, j))
+
 
 def _sign_pair_limit(
     group_a: Sequence[Matrix2Tuple], group_b: Sequence[Matrix2Tuple],
@@ -142,6 +216,7 @@ def _canonicalize_primitive_pair_tuple_2d(
     source: Matrix4x2Tuple,
     *,
     context: _PairIdentityContext2D,
+    orbit_cache: _PairOrbitCache | None = None,
 ) -> PairCanonicalization2D:
     """Canonicalize one validated tuple using search-scoped group state."""
 
@@ -155,15 +230,29 @@ def _canonicalize_primitive_pair_tuple_2d(
     # operation sets contain their negatives, the first half of sorted A
     # wins every such tie, with all B operations still available.
     operations_a = context.group_a_items
-    if context.sign_pair_limit and max(map(abs, source)) <= context.sign_pair_limit:
+    operations_b = context.group_b_items
+    max_entry = max(map(abs, source))
+    if max_entry <= context.sign_pair_limit:
         operations_a = operations_a[:len(operations_a) // 2]
+    if orbit_cache is not None and (
+        max_entry > context.orbit_entry_limit or det2_tuple(block_a) == 0
+    ):
+        orbit_cache = None
+    if orbit_cache is not None:
+        indices = orbit_cache.get(_pair_map(block_a, block_b))
+        if indices is not None:
+            # Recompute the pivot and right witness in this source's basis.
+            i, j = indices
+            operations_a = (context.group_a_items[i],)
+            operations_b = (context.group_b_items[j],)
+            orbit_cache = None
     images_a = tuple(
         (left_multiply2_tuple(key, block_a), operation)
         for key, operation in operations_a
     )
     images_b = tuple(
         (left_multiply2_tuple(key, block_b), operation)
-        for key, operation in context.group_b_items
+        for key, operation in operations_b
     )
     best = None
     for exchanged in context.exchange_modes:
@@ -184,6 +273,8 @@ def _canonicalize_primitive_pair_tuple_2d(
 
     if best is None:
         raise RuntimeError("pair canonicalization produced no candidates")
+    if orbit_cache is not None:
+        _index_pair_orbit(best.key, context, orbit_cache)
 
     return PairCanonicalization2D(
         key=best.key,

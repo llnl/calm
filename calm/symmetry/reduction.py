@@ -527,6 +527,7 @@ def _oriented_domain_verification_issues(
     transform: np.ndarray,
     embedding: np.ndarray,
     *,
+    determinant_input: float,
     tol: float,
     det_tol: float,
 ) -> list[str]:
@@ -559,7 +560,21 @@ def _oriented_domain_verification_issues(
     if abs(float(reduced[1, 0])) > 100.0 * metric_tol:
         issues.append("the first reduced vector is not aligned with the x axis")
 
-    determinant_input = float(np.linalg.det(normalized_input))
+    # Build midpoints often arrive in the oriented domain, already aligned.
+    # With both actions exactly I and an unchanged basis, orthogonality,
+    # reconstruction and equal area follow directly. Keep the domain checks
+    # above and the same determinant-product check for very small inputs.
+    if (
+        not issues
+        and transform[0, 0] == transform[1, 1] == 1
+        and transform[0, 1] == transform[1, 0] == 0
+        and embedding[0, 0] == embedding[1, 1] == 1.0
+        and embedding[0, 1] == embedding[1, 0] == 0.0
+        and np.array_equal(normalized_input, reduced)
+        and determinant_input * determinant_input > 0.0
+    ):
+        return issues
+
     determinant_reduced = float(np.linalg.det(reduced))
     if determinant_input * determinant_reduced <= 0.0:
         issues.append("the reduced basis does not preserve input handedness")
@@ -719,7 +734,7 @@ def oriented_gauss_reduce_2d(
     tol_value = _positive_finite_float("tol", tol)
     det_tol_value = _positive_finite_float("det_tol", det_tol)
     max_iterations = _positive_int("max_iter", max_iter)
-    normalized, scale, _determinant = _normalized_basis(
+    normalized, scale, determinant = _normalized_basis(
         basis,
         det_tol=det_tol_value,
     )
@@ -735,6 +750,7 @@ def oriented_gauss_reduce_2d(
         reduced_normalized,
         transform_array,
         embedding,
+        determinant_input=determinant,
         tol=tol_value,
         det_tol=det_tol_value,
     )

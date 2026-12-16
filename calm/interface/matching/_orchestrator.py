@@ -32,6 +32,7 @@ from calm.interface.matching._correspondence import (
 )
 from calm.interface.matching._pair_identity import (
     _PairIdentityContext2D,
+    _PairOrbitCache,
     _canonicalize_primitive_pair_tuple_2d,
     _prepare_pair_identity_context_2d,
 )
@@ -203,13 +204,33 @@ def _class_rank(match_class: PrimitiveMatchClass2D) -> tuple[object, ...]:
     return (*_candidate_rank(match_class.representative), match_class.pair_key)
 
 
-def _alignment_gauge(basis: np.ndarray) -> np.ndarray:
+def _alignment_gauge(
+    basis: np.ndarray,
+    *,
+    directions: dict[tuple[bytes, bool], np.ndarray] | None = None,
+) -> np.ndarray:
     """Return an orthogonal gauge aligning a right-handed build basis."""
 
     matrix = np.asarray(basis, dtype=float)
     if matrix.shape != (2, 2) or not np.all(np.isfinite(matrix)):
         raise RuntimeError("build basis must be a finite 2x2 matrix")
     first = matrix[:, 0]
+    reflected = float(np.linalg.det(matrix)) < 0.0
+    key = (first.tobytes(), reflected)
+    # The first vector and handedness fix the rotation, but the resulting
+    # basis must still be checked for every distinct second vector.
+    if directions is not None and key in directions:
+        rotation = directions[key]
+    else:
+        rotation = _alignment_rotation(first, reflected=reflected)
+        if directions is not None:
+            directions[key] = rotation
+    if float(np.linalg.det(rotation @ matrix)) <= 0.0:
+        raise RuntimeError("build alignment gauge must produce a right-handed basis")
+    return rotation
+
+
+def _alignment_rotation(first: np.ndarray, *, reflected: bool) -> np.ndarray:
     length = float(np.linalg.norm(first))
     if not np.isfinite(length) or length <= 0.0:
         raise RuntimeError("build basis must have a nonzero first vector")
@@ -222,13 +243,11 @@ def _alignment_gauge(basis: np.ndarray) -> np.ndarray:
     )
     if not np.allclose(rotation.T @ rotation, np.eye(2), atol=1e-12, rtol=1e-12):
         raise RuntimeError("build alignment rotation is not orthogonal")
-    if float(np.linalg.det(matrix)) < 0.0:
+    if reflected:
         rotation = np.diag([1.0, -1.0]) @ rotation
     determinant = float(np.linalg.det(rotation))
     if not np.isclose(abs(determinant), 1.0, atol=1e-12, rtol=1e-12):
         raise RuntimeError("build alignment gauge has invalid determinant")
-    if float(np.linalg.det(rotation @ matrix)) <= 0.0:
-        raise RuntimeError("build alignment gauge must produce a right-handed basis")
     return rotation
 
 
@@ -237,15 +256,36 @@ class _BuildGaugeCache:
     """Reuse exact 2x2 build inputs within one search, never across searches."""
 
     right_by_grams: dict[tuple[bytes, bytes], np.ndarray] = field(default_factory=dict)
+    metrics: dict[bytes, tuple[np.ndarray, float]] = field(default_factory=dict)
+    directions: dict[tuple[bytes, bool], np.ndarray] = field(default_factory=dict)
     rotations: dict[bytes, np.ndarray] = field(default_factory=dict)
     strain_by_grams: dict[tuple[bytes, bytes], AffineInvariantStrain2D] = field(
         default_factory=dict
     )
 
+    def metric(self, basis: np.ndarray) -> tuple[np.ndarray, float]:
+        """Reuse the unscaled Gram matrix of one exact physical basis."""
+
+        key = basis.tobytes()
+        if key not in self.metrics:
+            gram = basis.T @ basis
+            self.metrics[key] = gram, float(np.max(np.abs(gram)))
+        return self.metrics[key]
+
+    def scaled_grams(
+        self, basis_a: np.ndarray, basis_b: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        gram_a, scale_a = self.metric(basis_a)
+        gram_b, scale_b = self.metric(basis_b)
+        metric_scale = max(scale_a, scale_b)
+        if not np.isfinite(metric_scale) or metric_scale <= 0.0:
+            raise RuntimeError("primitive physical metrics must have finite positive scale")
+        return gram_a / metric_scale, gram_b / metric_scale
+
     def alignment(self, basis: np.ndarray) -> np.ndarray:
         key = basis.tobytes()
         if key not in self.rotations:
-            self.rotations[key] = _alignment_gauge(basis)
+            self.rotations[key] = _alignment_gauge(basis, directions=self.directions)
         return self.rotations[key].copy()
 
     def affine_strain(
@@ -282,19 +322,11 @@ def _common_right_build(
     primitive_b = primitive[2:, :]
     physical_a = np.asarray(basis_a, dtype=float) @ primitive_a
     physical_b = np.asarray(basis_b, dtype=float) @ primitive_b
-    gram_a = physical_a.T @ physical_a
-    gram_b = physical_b.T @ physical_b
-    metric_scale = max(
-        float(np.max(np.abs(gram_a))),
-        float(np.max(np.abs(gram_b))),
-    )
-    if not np.isfinite(metric_scale) or metric_scale <= 0.0:
-        raise RuntimeError("primitive physical metrics must have finite positive scale")
     if cache is None:
         cache = _BuildGaugeCache()
     # The midpoint depends only on the ordered, scaled metrics. Keep the
     # exact float64 bits here, including signed zero and roundoff differences.
-    scaled_a, scaled_b = gram_a / metric_scale, gram_b / metric_scale
+    scaled_a, scaled_b = cache.scaled_grams(physical_a, physical_b)
     key = (scaled_a.tobytes(), scaled_b.tobytes())
     if key not in cache.right_by_grams:
         midpoint = geodesic_spd(scaled_a, scaled_b, 0.5)
@@ -378,18 +410,8 @@ def _build_candidate_geometry(
     build_n_b = build_matrix[2:, :]
     physical_a = build_r_a @ (np.asarray(basis_a, dtype=float) @ build_n_a)
     physical_b = build_r_b @ (np.asarray(basis_b, dtype=float) @ build_n_b)
-    gram_a = physical_a.T @ physical_a
-    gram_b = physical_b.T @ physical_b
-    metric_scale = max(
-        float(np.max(np.abs(gram_a))),
-        float(np.max(np.abs(gram_b))),
-    )
-    if not np.isfinite(metric_scale) or metric_scale <= 0.0:
-        raise RuntimeError("primitive physical metrics must have finite positive scale")
-    ai_strain = build_cache.affine_strain(
-        gram_a / metric_scale,
-        gram_b / metric_scale,
-    )
+    scaled_a, scaled_b = build_cache.scaled_grams(physical_a, physical_b)
+    ai_strain = build_cache.affine_strain(scaled_a, scaled_b)
     admitted_d_cell = _admitted_d_cell_for_scoring(
         ai_strain,
         strain_limit=strain_limit,
@@ -708,6 +730,7 @@ class _CoupledMatchSearchState:
     identity_cache: dict[tuple[int, ...], PairCanonicalization2D] = field(
         default_factory=dict
     )
+    pair_orbit_cache: _PairOrbitCache = field(default_factory=dict)
     geometry_cache: dict[tuple[int, ...], _CandidateGeometry2D | None] = field(
         default_factory=dict
     )
@@ -1067,6 +1090,7 @@ def _traverse_orbit_pair(
                     pair_canonicalization = _canonicalize_primitive_pair_tuple_2d(
                         primitive_key,
                         context=pair_identity_context,
+                        orbit_cache=state.pair_orbit_cache,
                     )
                     identity_cache[primitive_key] = pair_canonicalization
 
