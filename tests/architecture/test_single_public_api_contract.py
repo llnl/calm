@@ -31,7 +31,6 @@ def test_active_public_guidance_has_no_api_tiers() -> None:
 def test_internal_namespaces_are_not_supported_import_surfaces() -> None:
     contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
     assert set(contract["internal_namespaces"]) == {
-        "calm.public",
         "calm.project",
         "calm.interface",
         "calm.slab",

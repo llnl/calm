@@ -42,7 +42,7 @@ def _base_smoke(
             f"artifact version {expected_version!r}"
         )
     _assert_installed_module(calm.__file__, forbidden_source_root)
-    _require_absent(("ase", "spglib", "scipy", "pandas", "matplotlib", "lammps"))
+    _require_absent(("ase", "spglib", "scipy", "pandas", "matplotlib", "lammps", "sqlalchemy"))
     return {
         "mode": "base",
         "version": calm.__version__,

@@ -8,9 +8,10 @@ scientific suitability or provider qualification.
 
 CALM distinguishes three installation layers:
 
-1. the import-light base package, which requires NumPy and SQLAlchemy;
-2. the baseline science environment, which adds SciPy, ASE, and spglib; and
-3. an optional calculator provider installed in its own environment.
+1. the base package, which requires NumPy only;
+2. the baseline science environment, which adds SciPy, ASE, and spglib;
+3. optional snapshot persistence (`calm[project]`), which installs SQLAlchemy;
+4. and an optional calculator provider installed in its own environment.
 
 Use one primary provider per environment. Broad `full` or `universal` bundles
 are not maintained because TensorFlow, PyTorch, e3nn, accelerator, and model
@@ -18,8 +19,8 @@ requirements can conflict independently of CALM.
 
 ## Base package only
 
-A plain Python environment is sufficient for project creation, reopening,
-queries, and reproducibility manifests:
+A plain Python environment is sufficient for importing the standalone API and
+using dependency-light scientific operations:
 
 ```bash
 python -m pip install -e .
@@ -27,7 +28,9 @@ python environments/validate_environment.py --profile base
 ```
 
 The base package does not install ASE, SciPy, spglib, plotting tools, notebooks,
-documentation tools, or calculator runtimes.
+documentation tools, SQLAlchemy, or calculator runtimes. Install
+`python -m pip install -e ".[project]"` for optional snapshot persistence,
+campaigns, and datasets. Install `.[science]` for atomistic geometry operations.
 
 ## Baseline science environment
 
@@ -94,9 +97,12 @@ from every runtime recipe. Install the reviewed project extras only where they
 are needed:
 
 ```bash
-python -m pip install -e ".[dev,science]"
+python -m pip install -e ".[dev,science,project]"
 python -m pip install -e ".[docs]"
 ```
+
+For base-only development or testing, install `.[dev]`; add `science` for ASE
+workflows and `project` only when testing snapshot persistence.
 
 ## Frameworks without registered CALM providers
 

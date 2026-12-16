@@ -55,6 +55,8 @@ def test_source_environment_contract_is_exact_and_current() -> None:
         "provider",
         "science",
     ]
+    assert payload["dependency_profiles"]["base"]["imports"] == {"numpy": "numpy"}
+    assert payload["validation"]["project_smoke"] is True
 
 
 def test_environment_recipes_are_pyproject_derived_runtime_layers() -> None:
@@ -67,6 +69,9 @@ def test_environment_recipes_are_pyproject_derived_runtime_layers() -> None:
         "calm-mace.yml": project["optional-dependencies"]["mace"],
         "calm-science.yml": [],
     }
+    assert project["dependencies"] == ["numpy>=1.26,<3"]
+    assert project["optional-dependencies"]["project"] == ["sqlalchemy>=2.0,<3"]
+    assert shared == ["numpy>=1.26,<3", *project["optional-dependencies"]["science"]]
 
     for recipe_name, provider_requirements in expected_provider_requirements.items():
         text = (ENVIRONMENTS / recipe_name).read_text(encoding="utf-8")

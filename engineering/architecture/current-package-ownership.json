@@ -174,7 +174,6 @@
       "calm.project.ux.facades.query",
       "calm.project.ux.notebook",
       "calm.project.ux.workspace",
-      "calm.public",
       "calm.report",
       "calm.reporting",
       "calm.slab.legacy",
@@ -271,9 +270,6 @@
       "calm/project/relax.py",
       "calm/project/strain_partition_scan.py",
       "calm/project/ux/workspace_persistence.py",
-      "calm/public/__init__.py",
-      "calm/public/errors.py",
-      "calm/public/inputs/__init__.py",
       "calm/report.py",
       "calm/reporting.py",
       "calm/slab/legacy.py",
@@ -301,7 +297,6 @@
       "calm/interface/ops",
       "calm/project/legacy",
       "calm/project/ux",
-      "calm/public",
       "calm/slab/ops",
       "calm/util"
     ],
@@ -499,10 +494,6 @@
         "def pareto_front(",
         "def plot_pareto_front(",
         "group_front_color:"
-      ],
-      "engineering/documentation/api_reference_manifest.py": [
-        "calm.public.persistence.inspect_project",
-        "name in {\"open_project\", \"inspect_project\", \"Project\"}"
       ]
     },
     "retired_attributes": {
@@ -646,7 +637,6 @@
       "calm.project.infrastructure",
       "calm.project.runtime",
       "calm.project.ux",
-      "calm.public",
       "calm.slab.ops",
       "calm.util"
     ]

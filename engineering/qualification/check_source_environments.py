@@ -94,6 +94,7 @@ _REQUIRED_VALIDATOR_FRAGMENTS = (
     "default_profile",
     "default_registry",
     "project-smoke",
+    "project_smoke = (",
 )
 _FORBIDDEN_VALIDATOR_FRAGMENTS = (
     "calm-base",
@@ -111,9 +112,13 @@ _REQUIRED_README_FRAGMENTS = (
     "calm-mace.yml",
     "python -m pip install -e . --no-deps",
     "python environments/validate_environment.py --profile science",
+    "python environments/validate_environment.py --profile base",
     "python environments/validate_environment.py --provider",
     "external lammps runtime",
     "not lock files",
+    "numpy only",
+    "calm[project]",
+    "sqlalchemy",
 )
 _FORBIDDEN_README_FRAGMENTS = (
     "calm-base.yml",
@@ -601,7 +606,7 @@ def validate(
     if validation.get("default_profile") != "base":
         errors.append("validation.default_profile must be 'base'")
     if validation.get("project_smoke") is not True:
-        errors.append("validation.project_smoke must be true")
+        errors.append("validation.project_smoke must be true when project extra is installed")
     if validation.get("python_minimum") != "3.10":
         errors.append("validation.python_minimum must be '3.10'")
     if validation.get("python_maximum_exclusive") != "3.13":

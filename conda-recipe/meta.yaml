@@ -22,7 +22,6 @@ requirements:
   run:
     - python >=3.10,<3.13
     - numpy >=1.26,<3
-    - sqlalchemy >=2.0,<3
 
 test:
   imports:
@@ -37,11 +36,10 @@ about:
     - NOTICE
   summary: Canonicalized Affine-invariant Lattice Matching for Interface Models
   description: |
-    CALM is a stable Python library for deterministic interface enumeration,
-    systematic prototype search, and follow-up analysis for crystalline
-    solid-solid interfaces. The conda package mirrors the import-light base
-    Python distribution; atomistic and crystallographic workflows require
-    the separately managed science dependencies.
+    CALM constructs periodic coherent interfaces from explicit bulk structures.
+    The package base requires NumPy. Install atomistic dependencies for geometry;
+    install optional SQLAlchemy project support for snapshots, campaigns,
+    datasets.
   doc_url: https://czgitlab.llnl.gov/weitzner/calm/-/tree/main/docs
   dev_url: https://czgitlab.llnl.gov/weitzner/calm
 

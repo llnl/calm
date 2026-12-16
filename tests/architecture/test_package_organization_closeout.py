@@ -73,7 +73,6 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         if package not in {"bulk", "interface", "calculators"}:
             assert "project" not in allowed
         assert "types" not in allowed
-        assert "public" not in allowed
 
     retirement = payload["retirement"]
     assert set(retirement) == {

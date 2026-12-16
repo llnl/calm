@@ -17,15 +17,27 @@ CALM separates installation into three layers.
 
 | Layer | Use it for | Included capabilities |
 | --- | --- | --- |
-| **Science** | Run standalone geometry, matching, construction, and calculator operations | SciPy, ASE, and spglib |
-| **Project extra** | Save named snapshots and run campaigns or datasets | SQLAlchemy |
-| **Calculator provider** | Optimize, refine with energies, relax structures, or evaluate energies | Science capabilities plus one registered provider stack and any external runtime or model files it needs |
+| **Base** | Import the API and use dependency-light numerical operations | NumPy |
+| **Science extra** | Construct atomistic structures, surfaces, searches, and interfaces | Base plus SciPy, ASE, and spglib |
+| **Project extra** | Optional named snapshots, campaigns, and datasets | SQLAlchemy |
+| **Calculator provider** | Calculate energies, optimize, and relax | Science plus one registered provider stack and any external runtime or model files it needs |
 
-Most new users should begin with the **science** environment. It supports material and surface handling, coherent matching, candidate inspection, and interface construction without installing a machine-learned potential.
+For atomistic interface construction, start with the **science** environment. The base install alone supports dependency-light objects and numerical operations, but not ASE structure construction.
 
 ## Install from a source checkout
 
 Obtain a tagged CALM source checkout and run the commands from its repository root.
+
+### NumPy-only base install
+
+```bash
+python -m pip install -e .
+python environments/validate_environment.py --profile base
+```
+
+This installs the required numerical dependency only. ASE-backed atomistic
+structures and interface construction require the `science` extra or Conda
+science environment.
 
 ### Recommended: baseline science environment
 
@@ -43,7 +55,7 @@ Validate the environment:
 python environments/validate_environment.py --profile science
 ```
 
-This is the supported environment for the two calculator-free tutorials and the ASE baseline provider.
+This is the supported environment for the calculator-free tutorials and ASE baseline provider. Add the optional `project` extra to use snapshots, campaigns, and datasets.
 
 ### Alternative: install the science extra with pip
 
@@ -58,10 +70,10 @@ This route asks pip to resolve SciPy, ASE, and spglib. The maintained Conda scie
 
 ### Optional snapshot persistence
 
-Standalone science does not require a project store. Install the project extra only if you need snapshot persistence, campaigns, or datasets:
+The project extra is optional and is not installed by the science recipes. Add it only if you need snapshot persistence, campaigns, or datasets:
 
 ```bash
-python -m pip install -e ".[project]"
+python -m pip install -e ".[science,project]"
 ```
 
 Legacy project databases are unsupported. Opening one with the current API rejects it without migration or modification. Preserve the original, create a new snapshot project, and rerun supported workflows from retained scientific inputs.
@@ -75,7 +87,7 @@ The environment validator checks:
 - CALM version identity;
 - whether `calm` is imported from the active checkout;
 - provider registration and dependency visibility when requested; and
-- standalone imports and, when the project extra is installed, a disposable project create/reopen smoke test.
+- standalone imports, plus a disposable project create/reopen smoke test only when the project extra is installed.
 
 It does **not** run model inference or certify that a calculator is scientifically suitable.
 
@@ -179,6 +191,12 @@ python environments/validate_environment.py --provider <family>
 ```
 
 ## Installation boundaries
+
+Developer, test, dataframe, plotting, provider, and documentation packages are
+separate extras; none are base requirements. `pandas` supports dataframe
+conversions (`dataframe`), `matplotlib` supports plotting (`plot`/`viz`), and
+`grace`, `mace`, and `chgnet` extras install their registered provider packages.
+Tests and documentation tools are in `dev` and `docs`, respectively.
 
 The current documented user distribution is a tagged source checkout. A package-registry command such as `pip install calm` is not yet a supported installation instruction.
 

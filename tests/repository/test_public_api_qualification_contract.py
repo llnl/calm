@@ -175,7 +175,7 @@ def test_provider_qualification_remains_separate() -> None:
         "require_git_commit": True,
         "require_clean_git": True,
     }
-    assert {"calm", "numpy", "sqlalchemy", "ase"} <= set(
+    assert {"calm", "numpy", "ase"} <= set(
         matrix["evidence_distributions"]
     )
     assert matrix["provider_contract"]["family"] == "ase"

@@ -2,8 +2,7 @@
   "dependency_profiles": {
     "base": {
       "imports": {
-        "numpy": "numpy",
-        "sqlalchemy": "sqlalchemy"
+        "numpy": "numpy"
       },
       "source": "project.dependencies"
     },

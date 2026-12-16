@@ -70,13 +70,10 @@ def _record() -> dict[str, object]:
         "depends": [
             "numpy >=1.26,<3",
             "python >=3.10,<3.13",
-            "sqlalchemy >=2.0,<3",
         ],
         "files": [
             "site-packages/calm/__init__.py",
             "site-packages/calm/__pycache__/__init__.cpython-312.pyc",
-            "site-packages/calm/public/project.py",
-            "site-packages/calm/public/__pycache__/project.cpython-312.pyc",
             "site-packages/calm-1.0.0.dist-info/METADATA",
         ],
     }
@@ -119,8 +116,8 @@ def test_conda_checker_rejects_science_in_the_base_run_set(
     text = pyproject.read_text(encoding="utf-8")
     pyproject.write_text(
         text.replace(
-            '    "sqlalchemy>=2.0,<3",\n]',
-            '    "sqlalchemy>=2.0,<3",\n    "scipy>=1.11.2,<2",\n]',
+            'dependencies = [\n    "numpy>=1.26,<3",\n]',
+            'dependencies = [\n    "numpy>=1.26,<3",\n    "scipy>=1.11.2,<2",\n]',
             1,
         ),
         encoding="utf-8",
@@ -128,7 +125,7 @@ def test_conda_checker_rejects_science_in_the_base_run_set(
 
     result = _validate(root)
 
-    assert any("import-light base package" in error for error in result["errors"])
+    assert any("NumPy-only base package" in error for error in result["errors"])
 
 
 def test_conda_checker_rejects_license_expression_drift(
@@ -187,8 +184,8 @@ def test_conda_checker_rejects_run_test_contract_drift(tmp_path: Path) -> None:
     run_test = root / "conda-recipe" / "run_test.py"
     run_test.write_text(
         run_test.read_text(encoding="utf-8").replace(
-            '{"numpy", "python", "sqlalchemy"}',
             '{"numpy", "python"}',
+            '{"numpy", "python", "sqlalchemy"}',
             1,
         ),
         encoding="utf-8",
@@ -204,7 +201,7 @@ def test_conda_run_test_accepts_the_reviewed_package_record() -> None:
 
     projection = module._record_projection(_record())
 
-    assert projection["dependency_names"] == ["numpy", "python", "sqlalchemy"]
+    assert projection["dependency_names"] == ["numpy", "python"]
     assert "calm/__init__.py" in projection["installed_site_package_files"]
 
 

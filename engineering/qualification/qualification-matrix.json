@@ -126,7 +126,7 @@
             "engineering/qualification/check_public_api_consistency.py"
           ],
           "requires_modules": [
-            "sqlalchemy"
+            "numpy"
           ],
           "timeout_seconds": 60
         },
@@ -484,9 +484,10 @@
     ],
     "package_version": "1.0.0",
     "requires_python": ">=3.10,<3.13",
-    "base_install": "numpy + SQLAlchemy; all 34 top-level exports, project create/reopen, and manifest verification",
+    "base_install": "NumPy only; import the standalone top-level API without atomistic or project extras",
     "install_qualified_extras": [
       "science",
+      "project",
       "dataframe",
       "plot",
       "viz"
@@ -513,7 +514,6 @@
   "evidence_distributions": [
     "calm",
     "numpy",
-    "sqlalchemy",
     "scipy",
     "ase",
     "spglib",

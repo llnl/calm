@@ -311,9 +311,14 @@ def validate_environment(
         )
         _check_any_import(checks, provider_profile["import_any"])
 
+    project_smoke = (
+        bool(validation["project_smoke"])
+        and selected_profile in {"science", "provider"}
+        and _module_available("sqlalchemy")
+    )
     _check_calm_installation(
         checks,
-        project_smoke=bool(validation["project_smoke"]),
+        project_smoke=project_smoke,
     )
     if provider is not None:
         _check_provider_registry(checks, provider)

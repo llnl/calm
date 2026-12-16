@@ -20,6 +20,18 @@ It saves a named snapshot and exports the constructed interface.
 Continue with the [three executable tutorials](docs/learn/first-interface.md),
 then [optional snapshot and dataset workflows](docs/use/projects.md).
 
+## Install optional components
+
+The base package requires NumPy. Install `.[science]` for ASE-based geometry
+workflows and add `.[project]` when snapshots, campaigns, and datasets are
+needed. Optional dataframe and plotting helpers are `.[dataframe]` and
+`.[plot]`/`.[viz]`; registered calculator provider extras are `.[grace]`,
+`.[mace]`, and `.[chgnet]`. LAMMPS uses an external runtime and potential files.
+Developer/testing tools and the strict documentation toolchain are `.[dev]`
+and `.[docs]`. Registered calculator families include ASE, CHGNet, GRACE, MACE,
+and LAMMPS; provider packages are optional and LAMMPS additionally needs its
+external runtime and parameter files.
+
 ## Find documentation
 
 - Learn: [first interface](docs/learn/first-interface.md), [compare candidates](docs/learn/compare-candidates.md), [refine, relax, evaluate](docs/learn/refine-relax-evaluate.md).

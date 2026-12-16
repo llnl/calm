@@ -1,11 +1,10 @@
 {
   "about": {
     "description_lines": [
-      "CALM is a stable Python library for deterministic interface enumeration,",
-      "systematic prototype search, and follow-up analysis for crystalline",
-      "solid-solid interfaces. The conda package mirrors the import-light base",
-      "Python distribution; atomistic and crystallographic workflows require",
-      "the separately managed science dependencies."
+      "CALM constructs periodic coherent interfaces from explicit bulk structures.",
+      "The package base requires NumPy. Install atomistic dependencies for geometry;",
+      "install optional SQLAlchemy project support for snapshots, campaigns,",
+      "datasets."
     ],
     "dev_url": "https://czgitlab.llnl.gov/weitzner/calm",
     "doc_url": "https://czgitlab.llnl.gov/weitzner/calm/-/tree/main/docs",

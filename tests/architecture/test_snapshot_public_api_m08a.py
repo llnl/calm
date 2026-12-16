@@ -47,7 +47,7 @@ from calm import Material, generate_surfaces, search_interfaces, relax_interface
 from calm import evaluate_reference_energies, derive_interfacial_energy
 for package in ('sqlalchemy', 'matplotlib', 'pandas', 'mace', 'torch', 'matscipy',
                 'calm.project.storage', 'calm.project.infrastructure', 'calm.project.snapshot_project',
-                'calm.public.project'):
+                 'calm.project.snapshot_project'):
     assert not any(name == package or name.startswith(package + '.') for name in sys.modules), package
 """], check=True)
 

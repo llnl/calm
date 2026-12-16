@@ -31,7 +31,7 @@ def test_packaging_contract_is_exact_and_current() -> None:
     assert result["errors"] == []
     assert result["version"] == "1.0.0"
     assert result["requires_python"] == ">=3.10,<3.13"
-    assert result["base_dependencies"] == ["numpy", "sqlalchemy"]
+    assert result["base_dependencies"] == ["numpy"]
     assert result["schema"] == "calm.packaging_contract.v5"
     assert result["license_status"] == "approved"
     assert result["license_expression"] == "MIT"
@@ -47,7 +47,6 @@ def test_packaging_contract_is_exact_and_current() -> None:
         "numpy",
         "scipy",
         "spglib",
-        "sqlalchemy",
     ]
     constraints = (
         REPO_ROOT

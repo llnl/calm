@@ -68,6 +68,8 @@ def _repository(tmp_path: Path) -> tuple[Path, Path]:
         'requires-python = ">=3.10,<3.13"\n'
         'license = "MIT"\n'
         'license-files = ["LICENSE", "NOTICE"]\n\n'
+        '[project.optional-dependencies]\n'
+        'project = ["sqlalchemy>=2.0,<3"]\n\n'
         "[tool.setuptools]\n"
         "include-package-data = false\n",
         encoding="utf-8",

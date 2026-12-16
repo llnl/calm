@@ -6,17 +6,17 @@ recipe.
 
 ## Package policy
 
-The conda artifact mirrors the import-light Python base package:
+The conda artifact mirrors the NumPy-only base Python package:
 
 ```text
 python >=3.10,<3.13
 numpy >=1.26,<3
-sqlalchemy >=2.0,<3
 ```
 
 Science dependencies are not bundled. Install ASE, SciPy, and spglib separately
 for atomistic and crystallographic workflows, using a qualified CALM environment
-or an equivalent reviewed environment.
+or an equivalent reviewed environment. SQLAlchemy is also optional; install the
+`project` extra only when named snapshots, campaigns, or datasets are needed.
 
 `meta.yaml` is the sole build authority. It installs with:
 
@@ -35,7 +35,7 @@ python engineering/qualification/check_conda_recipe.py --show-current
 ```
 
 The checker derives the package version, Python range, build requirements, and
-base runtime dependencies from `pyproject.toml`; verifies the MIT expression
+NumPy-only base runtime dependencies from `pyproject.toml`; verifies the MIT expression
 and the exact `LICENSE` and `NOTICE` files; and rejects additional or competing
 recipe files.
 
@@ -62,9 +62,10 @@ conda build conda-recipe \
 ```
 
 Conda-build automatically executes `conda-recipe/run_test.py` in a fresh test
-environment after the build. The test verifies the package version, public
-`calm.open_project` entrypoint, noarch package record, base dependency closure,
-and installed package-file boundary.
+environment after the build. The test verifies package version, standalone
+top-level API import, noarch package record, NumPy-only base dependency closure,
+and installed package-file boundary. Optional project persistence is not tested
+by this base recipe.
 
 Inspect the expected artifact path with:
 
