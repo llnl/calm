@@ -1472,11 +1472,14 @@ def test_campaign_comparison_grouping_ranking_and_tables(tmp_path, monkeypatch):
     empty.write_table(path, overwrite=True)
     assert path.read_text().startswith("case_name,status,failure_type,")
     try:
-        import pandas  # noqa: F401
-    except ImportError:
-        pass
+        import pandas as pd
+    except ModuleNotFoundError as exc:
+        if exc.name != "pandas":
+            raise
     else:
-        assert tuple(report.to_dataframe().columns) == tuple(report.to_rows()[0])
+        frame = report.to_dataframe()
+        assert isinstance(frame, pd.DataFrame)
+        assert tuple(frame.columns) == tuple(report.to_rows()[0])
         assert ranked.to_dataframe()["case_name"].tolist() == ["b", "c", "missing", "a"]
     original_import = builtins.__import__
 

@@ -115,7 +115,7 @@ class NoSQLAlchemy(importlib.abc.MetaPathFinder):
             raise AssertionError('Science smoke attempted to import snapshot Project')
 
 sys.meta_path.insert(0, NoSQLAlchemy())
-from engineering.qualification.check_installed_package import main
+from engineering.qualification.check_installed_package import _science_smoke
 
 try:
     importlib.util.find_spec('sqlalchemy')
@@ -123,15 +123,48 @@ except ModuleNotFoundError as exc:
     assert exc.name == 'sqlalchemy'
 else:
     raise AssertionError('SQLAlchemy import blocker is not active')
-main(sys.argv[1:])
+from pathlib import Path
+import json
+report = _science_smoke(sys.argv[1], Path(sys.argv[2]))
+Path(sys.argv[3]).write_text(json.dumps(report))
 assert 'sqlalchemy' not in sys.modules
 assert 'calm.project.snapshot_project' not in sys.modules
-""", "--mode", "science", "--expected-version", __version__,
-         "--forbidden-source-root", str(tmp_path / "unrelated"), "--output", str(output)],
+""", __version__, str(tmp_path / "unrelated"), str(output)],
         cwd=REPO_ROOT, capture_output=True, text=True, timeout=30, check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(output.read_text())["mode"] == "science"
+    report = json.loads(output.read_text())
+    assert report["mode"] == "science"
+
+
+def test_base_smoke_needs_no_science_or_project_dependencies(tmp_path: Path) -> None:
+    from calm import __version__
+
+    output = tmp_path / "base.json"
+    result = subprocess.run(
+        [sys.executable, "-c", """
+import importlib.abc
+import importlib.util
+import sys
+blocked = {'ase', 'spglib', 'scipy', 'pandas', 'matplotlib', 'sqlalchemy'}
+class BlockOptional(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.partition('.')[0] in blocked:
+            raise ModuleNotFoundError(fullname, name=fullname)
+sys.meta_path.insert(0, BlockOptional())
+find_spec = importlib.util.find_spec
+importlib.util.find_spec = lambda name: None if name in blocked else find_spec(name)
+from engineering.qualification.check_installed_package import main
+main(sys.argv[1:])
+""", "--mode", "base", "--expected-version", __version__, "--forbidden-source-root",
+         str(tmp_path / "unrelated"), "--output", str(output)],
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    report = json.loads(output.read_text())
+    assert report["mode"] == "base"
+    assert len(report["public_exports"]) == 62
+    assert report["checked_optional_errors"] == ["ase", "pandas"]
 
 
 def test_project_smoke_round_trips_snapshot(tmp_path: Path) -> None:
@@ -145,6 +178,18 @@ def test_project_smoke_round_trips_snapshot(tmp_path: Path) -> None:
     assert result["mode"] == "project"
     assert result["scientific_id"]
     assert result["sqlalchemy_version"]
+
+
+def test_dataframe_smoke_executes_public_dataframe_conversion(tmp_path: Path) -> None:
+    pytest.importorskip("pandas")
+    import calm
+    from engineering.qualification.check_installed_package import main
+
+    output = tmp_path / "dataframe.json"
+    assert main(["--mode", "dataframe", "--expected-version", calm.__version__,
+                 "--forbidden-source-root", str(tmp_path / "unrelated"),
+                 "--output", str(output)]) == 0
+    assert json.loads(output.read_text())["mode"] == "dataframe"
 
 
 def test_artifact_work_root_accepts_ignored_repository_output() -> None:

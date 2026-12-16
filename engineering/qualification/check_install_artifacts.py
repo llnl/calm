@@ -366,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
             distribution_report.read_text(encoding="utf-8")
         )
         _run(
-            [sys.executable, "-m", "twine", "check", *map(str, artifacts)],
+            [sys.executable, "-m", "twine", "check", "--strict", *map(str, artifacts)],
             cwd=REPO_ROOT,
         )
 

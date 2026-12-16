@@ -43,11 +43,27 @@ def _base_smoke(
         )
     _assert_installed_module(calm.__file__, forbidden_source_root)
     _require_absent(("ase", "spglib", "scipy", "pandas", "matplotlib", "lammps", "sqlalchemy"))
+    try:
+        calm.Material.from_ase(None)
+    except ImportError as exc:
+        if "ase" not in str(exc) or "calm[science]" not in str(exc):
+            raise RuntimeError("missing ASE error lacks science installation guidance") from exc
+    else:
+        raise RuntimeError("base artifact unexpectedly resolved Material without ASE")
+    report = calm.CampaignReport("smoke", "run", 1, "completed", ())
+    try:
+        report.to_dataframe()
+    except ImportError as exc:
+        if "requires pandas" not in str(exc) or "to_rows()" not in str(exc):
+            raise RuntimeError("missing pandas error lacks a dependency hint or fallback") from exc
+    else:
+        raise RuntimeError("base artifact converted a DataFrame without pandas")
     return {
         "mode": "base",
         "version": calm.__version__,
         "module_path": str(Path(calm.__file__).resolve()),
         "public_exports": list(calm.api.PUBLIC_EXPORTS),
+        "checked_optional_errors": ["ase", "pandas"],
     }
 
 
@@ -108,6 +124,20 @@ def _science_smoke(
     }
 
 
+def _check_missing_project_extra() -> str:
+    import calm
+
+    _require_absent(("sqlalchemy",))
+    with tempfile.TemporaryDirectory(prefix="calm-missing-project-extra-") as tmp:
+        try:
+            calm.open_project(Path(tmp) / "without-project-extra.calm")
+        except calm.ProjectPersistenceError as exc:
+            if "requires SQLAlchemy" not in str(exc) or "calm[project]" not in str(exc):
+                raise RuntimeError("missing SQLAlchemy error lacks project installation guidance") from exc
+            return str(exc)
+        raise RuntimeError("snapshot storage worked without the project extra")
+
+
 def _project_smoke(
     expected_version: str, forbidden_source_root: Path
 ) -> dict[str, object]:
@@ -146,6 +176,13 @@ def _extra_smoke(
         "viz": ("matplotlib", "seaborn", "plotly"),
     }[extra]
     versions = {name: metadata.version(name) for name in modules}
+    if extra == "dataframe":
+        import pandas as pd
+
+        comparison = calm.CampaignComparison(("case_name",), ({"case_name": "smoke"},), ({},))
+        frame = comparison.to_dataframe()
+        if not isinstance(frame, pd.DataFrame) or frame.to_dict("records") != list(comparison.to_rows()):
+            raise RuntimeError("installed DataFrame conversion did not preserve the comparison row")
     return {
         "mode": extra,
         "version": calm.__version__,
@@ -170,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         result = _base_smoke(args.expected_version, args.forbidden_source_root)
     elif args.mode == "science":
         result = _science_smoke(args.expected_version, args.forbidden_source_root)
+        result["optional_project_dependency_error"] = _check_missing_project_extra()
     elif args.mode == "project":
         result = _project_smoke(args.expected_version, args.forbidden_source_root)
     else:
