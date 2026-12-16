@@ -193,6 +193,25 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request)
     store.close()
 
 
+def test_registry_save_reuses_the_candidate_and_its_surfaces(tmp_path, cu_ni_interface):
+    from unittest.mock import patch
+
+    from calm.project.storage import codecs
+
+    registry = search_registry(cu_ni_interface, calculator=EMT(), steps=3, seed=17)
+    with open_snapshot_project(tmp_path / "registry.calm") as project:
+        with (
+            patch.object(codecs, "encode_candidate", wraps=codecs.encode_candidate) as candidate,
+            patch.object(codecs, "encode_surface", wraps=codecs.encode_surface) as surface,
+            patch.object(codecs, "encode_material", wraps=codecs.encode_material) as material,
+        ):
+            project.save(registry, name="registry")
+            assert candidate.call_count == 1
+            assert surface.call_count == 2
+            assert material.call_count == 4  # Both optimized materials and their original inputs.
+        assert project.load("registry").to_rows() == registry.to_rows()
+
+
 def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request):
     source = request.getfixturevalue("cu_ni_interface")
     registry = search_registry(source, calculator=EMT(), steps=3, seed=17)

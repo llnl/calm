@@ -76,6 +76,69 @@ def saved_search(tmp_path, search_result):
         yield project
 
 
+def test_search_save_encodes_shared_dependencies_once_per_save(
+    tmp_path, search_result, monkeypatch
+):
+    from calm import open_project
+    from calm.project.storage import codecs
+
+    calls = Counter()
+
+    def count(encode):
+        def wrapped(*args, **kwargs):
+            snapshot = encode(*args, **kwargs)
+            calls[snapshot.kind] += 1
+            return snapshot
+        return wrapped
+
+    for kind in ("material", "surface", "candidate", "candidate_collection", "search_result"):
+        attr = f"encode_{kind}"
+        monkeypatch.setattr(codecs, attr, count(getattr(codecs, attr)))
+    with open_project(tmp_path / "search.calm") as project:
+        for name in ("first", "second"):
+            calls.clear()
+            project.save(search_result, name=name)
+            assert calls == {
+                "material": 2, "surface": 2, "interface_candidate": 8,
+                "candidate_collection": 1, "interface_search_result": 1,
+            }
+        assert project.lineage("first").root_content_id == project.lineage("second").root_content_id
+        assert project.load("second").to_dict() == search_result.to_dict()
+
+
+def test_repeated_candidates_preserve_order_and_distinct_occurrences(
+    tmp_path, search_result, source_surfaces
+):
+    from calm import CandidateCollection, open_project
+
+    first = search_result[0]
+    other = search_interfaces(
+        *source_surfaces,
+        settings=SearchSettings(max_supercell_index=12, max_candidates=1),
+    )[0]
+    assert first.scientific_id == other.scientific_id
+    assert first.occurrence_id != other.occurrence_id
+    selected = CandidateCollection((first, other, first))
+    with open_project(tmp_path / "candidates.calm") as project:
+        project.save(selected, name="selected")
+        restored = project.load("selected")
+        assert [item.occurrence_id for item in restored] == [
+            item.occurrence_id for item in selected
+        ]
+        kinds = Counter(row["kind"] for row in project.lineage("selected").nodes)
+        assert kinds["interface_candidate"] == 2
+
+
+def test_shared_surface_id_cannot_hide_invalid_metadata(tmp_path, search_result, monkeypatch):
+    from calm import open_project
+
+    with open_project(tmp_path / "invalid.calm") as project:
+        monkeypatch.setitem(search_result[-1]._surface_a._atoms.info, "unsupported", 1)
+        with pytest.raises(ValueError, match="unsupported Atoms.info"):
+            project.save(search_result, name="invalid")
+        assert project.names() == ()
+
+
 def test_search_load_decodes_each_unique_dependency_once_and_detaches(saved_search, monkeypatch):
     from calm.project.storage import codecs
 

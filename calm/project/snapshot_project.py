@@ -1161,6 +1161,8 @@ class SnapshotProject:
     def _closure(self, root: Any) -> tuple[dict[str, StoredSnapshot], str]:
         nodes: dict[str, StoredSnapshot] = {}
         active: set[int] = set()
+        encoded: dict[int, tuple[Any, str]] = {}
+        surfaces: dict[tuple[str, str], tuple[codecs.Surface, str]] = {}
 
         def add(record: StoredSnapshot) -> str:
             cid = _normalize(record)[2]
@@ -1168,6 +1170,17 @@ class SnapshotProject:
             return cid
 
         def encode(obj: Any) -> str:
+            # Keep the object alive alongside its ID. Some getters return
+            # temporary snapshots whose Python IDs could otherwise be reused.
+            cached = encoded.get(id(obj))
+            if cached is not None:
+                return cached[1]
+            cid = encode_new(obj)
+            if not isinstance(obj, codecs.Surface):
+                encoded[id(obj)] = obj, cid
+            return cid
+
+        def encode_new(obj: Any) -> str:
             marker = id(obj)
             if marker in active:
                 raise ValueError("Scientific dependency graph contains a cycle.")
@@ -1182,7 +1195,16 @@ class SnapshotProject:
                         input_material_content_id=parent_id,
                     ))
                 if isinstance(obj, codecs.Surface):
-                    return add(codecs.encode_surface(obj, material_content_id=encode(obj.material)))
+                    # Candidates expose detached surface copies. Scientific IDs
+                    # narrow the lookup but do not cover all stored evidence.
+                    material_id = encode(obj.material)
+                    key = obj.scientific_id, material_id
+                    prior = surfaces.get(key)
+                    if prior is not None and codecs._same_surface_inputs(prior[0], obj):
+                        return prior[1]
+                    cid = add(codecs.encode_surface(obj, material_content_id=material_id))
+                    surfaces[key] = obj, cid
+                    return cid
                 if isinstance(obj, codecs.SurfaceCollection):
                     return add(codecs.encode_surface_collection(
                         obj, member_content_ids=tuple(encode(item) for item in obj)
@@ -1214,8 +1236,7 @@ class SnapshotProject:
                     return add(codecs.encode_candidate_collection(obj, member_content_ids=tuple(encode(x) for x in obj)))
                 if isinstance(obj, InterfaceSearchResult):
                     a, b = encode(obj.surface_a), encode(obj.surface_b)
-                    candidate_ids = tuple(encode(item) for item in obj.candidates)
-                    collection = add(codecs.encode_candidate_collection(obj.candidates, member_content_ids=candidate_ids))
+                    collection = encode(obj.candidates)
                     return add(codecs.encode_search_result(obj, surface_a_content_id=a,
                         surface_b_content_id=b, candidate_collection_content_id=collection))
                 from calm.project.campaign_declarations import Campaign
@@ -1227,7 +1248,8 @@ class SnapshotProject:
                     if obj.candidate is None:
                         raise ValueError("Interface codec requires its retained candidate correspondence.")
                     candidate = encode(obj.candidate)
-                    a, b = encode(obj.surface_a), encode(obj.surface_b)
+                    # Interface surfaces are exactly the candidate's ordered pair.
+                    a, b = (cid for _, _, cid in nodes[candidate].dependencies)
                     return add(codecs.encode_interface(obj, candidate_content_id=candidate,
                         candidate_content_ids=(candidate, a, b)))
                 if isinstance(obj, BulkOptimizationResult):
@@ -1286,7 +1308,11 @@ class SnapshotProject:
             finally:
                 active.remove(marker)
 
-        return nodes, encode(root)
+        try:
+            return nodes, encode(root)
+        finally:
+            encoded.clear()
+            surfaces.clear()
 
 def open_snapshot_project(path: str | Path) -> SnapshotProject:
     """Open or create a directory-backed scientific snapshot project."""

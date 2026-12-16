@@ -104,6 +104,23 @@ def test_optimized_material_encoding_uses_retained_input(material_pair):
     assert atoms_input.input_material.scientific_id == source.scientific_id
 
 
+def test_equal_surface_ids_preserve_distinct_material_provenance(tmp_path, material_pair):
+    from calm import open_project
+
+    source, optimized = (
+        generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=7.0).one()
+        for material in material_pair
+    )
+    assert source.scientific_id == optimized.scientific_id
+    with open_project(tmp_path / "surfaces.calm") as project:
+        project.save(SurfaceCollection((source, optimized, source)), name="surfaces")
+        restored = project.load("surfaces")
+        assert [item.material.state for item in restored] == [
+            "unoptimized", "optimized_bulk", "unoptimized"
+        ]
+        assert restored[1].material.input_material.scientific_id == source.material.scientific_id
+
+
 def test_surface_and_interface_encode_from_retained_optimized_bulk_dependencies():
     materials = []
     for element in ("cu", "ni"):

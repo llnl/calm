@@ -396,6 +396,50 @@ def decode_material(snapshot: StoredSnapshot, parent: Material | None = None) ->
     return material
 
 
+def _same_surface_value(left: Any, right: Any) -> bool:
+    """Conservative equality for detached copies of surface metadata."""
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, (np.ndarray, np.generic)):
+        return (
+            left.dtype == right.dtype
+            and left.shape == right.shape
+            and left.tobytes() == right.tobytes()
+        )
+    if type(left) is dict:
+        return len(left) == len(right) and all(
+            type(key) is str and key in right and _same_surface_value(value, right[key])
+            for key, value in left.items()
+        )
+    if type(left) in (list, tuple):
+        return len(left) == len(right) and all(
+            _same_surface_value(a, b) for a, b in zip(left, right)
+        )
+    if type(left) is float:
+        return left.hex() == right.hex()
+    return type(left) in (str, int, bool) and left == right
+
+
+def _same_surface_inputs(left: Surface, right: Surface) -> bool:
+    """Check the complete surface state after matching the Material content ID."""
+    if type(left) is not Surface or type(right) is not Surface:
+        return False
+    a, b = left._atoms, right._atoms
+    return (
+        not a.constraints and not b.constraints
+        and _same_surface_value(a.arrays, b.arrays)
+        and _same_surface_value(a.cell.array, b.cell.array)
+        and _same_surface_value(a.pbc, b.pbc)
+        and _same_surface_value(a.info, b.info)
+        and all(
+            _same_surface_value(getattr(left, field), getattr(right, field))
+            for field in Surface.__slots__ if field not in {"_atoms", "_material"}
+        )
+    )
+
+
 def encode_surface(surface: Surface, *, material_content_id: str) -> StoredSnapshot:
     """Encode a Surface with one ordered source-Material dependency."""
     if not isinstance(surface, Surface):
@@ -797,9 +841,10 @@ def encode_candidate(
     for content_id in (surface_a_content_id, surface_b_content_id):
         if not isinstance(content_id, str) or not content_id.startswith("snapshot:v1:"):
             raise ValueError("Candidate source Surface content ID is malformed.")
+    prototype = candidate.group_prototype
     recipe = {
-        "supercell_a": _tree_encode(candidate.group_prototype.supercell_a.to_dict()),
-        "supercell_b": _tree_encode(candidate.group_prototype.supercell_b.to_dict()),
+        "supercell_a": _tree_encode(prototype.supercell_a.to_dict()),
+        "supercell_b": _tree_encode(prototype.supercell_b.to_dict()),
         "rotation_a": _array(candidate.rotation_a, dtype="<f8"),
         "rotation_b": _array(candidate.rotation_b, dtype="<f8"),
         "pair_identity": _tree_encode(candidate.pair_identity),
