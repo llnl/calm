@@ -650,7 +650,7 @@ class InterfaceSearchResult:
             raise ValueError("Admitted population count must be a nonnegative integer.")
         self.n_accepted_correspondences = int(n_accepted_correspondences)
         self.n_admitted = int(n_admitted)
-        self.n_retained = len(self.candidates)
+        self.n_retained = len(self._candidates)
         if self.n_admitted < self.n_retained:
             raise ValueError("n_admitted cannot be smaller than n_retained.")
         self.complete = True
@@ -765,7 +765,8 @@ class InterfaceSearchResult:
     @property
     def surface_b(self): return self._surface_b.snapshot_copy()
     @property
-    def candidates(self):
+    def candidates(self) -> CandidateCollection:
+        """Return the retained candidates with a detached copy of their evidence."""
         return CandidateCollection(
             self._candidates,
             _selection_evidence=self._candidates._selection_evidence,
@@ -963,11 +964,11 @@ class InterfaceSearchResult:
 
     @property
     def best(self):
-        return self.candidates[0] if self.candidates else None
+        return self._candidates[0] if self._candidates else None
 
     @property
     def pareto(self) -> CandidateCollection:
-        return self.candidates.pareto(scope="search")
+        return self._candidates.pareto(scope="search")
 
     def pareto_members(self) -> CandidateCollection:
         """Return retained candidates marked on the original search front."""
@@ -980,20 +981,20 @@ class InterfaceSearchResult:
     __str__ = __repr__
 
     def __len__(self) -> int: return self.n_retained
-    def __iter__(self): return iter(self.candidates)
-    def __getitem__(self, index): return self.candidates[index]
+    def __iter__(self): return iter(self._candidates)
+    def __getitem__(self, index): return self._candidates[index]
 
     def top(self, n: int = 1, *, by: str = "score") -> CandidateCollection:
-        return self.candidates.top(n, by=by)
+        return self._candidates.top(n, by=by)
 
     def where(self, **filters: Any) -> CandidateCollection:
-        return self.candidates.where(**filters)
+        return self._candidates.where(**filters)
 
     def to_rows(self) -> list[dict[str, Any]]:
-        return self.candidates.to_rows()
+        return self._candidates.to_rows()
 
     def write_table(self, path: str, *, overwrite: bool = False) -> None:
-        self.candidates.write_table(path, overwrite=overwrite)
+        self._candidates.write_table(path, overwrite=overwrite)
 
     def summary(self) -> str:
         return (
@@ -1021,7 +1022,7 @@ class InterfaceSearchResult:
             "admitted_population_witness": deepcopy(self.admitted_population_witness),
             "pareto_policy": self.pareto_policy,
             "pareto_policy_version": self.pareto_policy_version,
-            "candidates": [candidate.to_dict() for candidate in self.candidates],
+            "candidates": [candidate.to_dict() for candidate in self._candidates],
         }
 
     def __repr__(self) -> str: return self.summary()

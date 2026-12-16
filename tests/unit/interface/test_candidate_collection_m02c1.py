@@ -51,6 +51,48 @@ def test_collection_sequence_slicing_and_empty(result):
     assert repr(empty) == "CandidateCollection(n=0)"
 
 
+def test_result_reads_only_construct_collections_for_selections(result, monkeypatch):
+    expected = tuple(result.candidates)
+    initialize = CandidateCollection.__init__
+    constructions = 0
+
+    def count_construction(self, *args, **kwargs):
+        nonlocal constructions
+        constructions += 1
+        initialize(self, *args, **kwargs)
+
+    monkeypatch.setattr(CandidateCollection, "__init__", count_construction)
+    assert result.best is expected[0]
+    assert result[-1] is expected[-1]
+    assert tuple(result) == expected
+    assert all(result[i] is candidate for i, candidate in enumerate(expected))
+    with pytest.raises(IndexError):
+        result[len(expected)]
+    assert constructions == 0
+
+    subset = result[7:2:-1]
+    assert isinstance(subset, CandidateCollection)
+    assert tuple(subset) == expected[7:2:-1]
+    assert constructions == 1
+
+
+def test_result_projections_detach_search_evidence(result, monkeypatch):
+    front = tuple(item for item in result if item.is_pareto)
+    for projection in (
+        result.candidates,
+        result.candidate_collection,
+        result[::-1],
+        result.top(3),
+        result.where(is_pareto=True),
+        result.pareto,
+    ):
+        assert tuple(projection.pareto(scope="search")) == tuple(
+            item for item in projection if item.is_pareto
+        )
+        monkeypatch.setitem(projection._search_evidence["witness"][0], "rank", -1)
+        assert tuple(result.pareto) == front
+
+
 def test_where_exact_range_and_source_selectors(result):
     candidates = result.candidates
     selected = candidates.where(
