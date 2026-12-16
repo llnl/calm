@@ -22,8 +22,10 @@ def test_candidate_snapshot_has_one_typed_recipe_decoder() -> None:
         "MatchSourceProvenance2D.from_dict", "InterfaceCandidate._create_from_prototype",
         "InterfacePrototype",
     } <= _calls(path, "decode_candidate")
-    assert "decode_candidate" in _calls(path, "decode_candidate_graph")
-    assert "decode_candidate_graph" in _calls(path, "decode_stored_record")
+    assert "decode_candidate" in _calls(path, "decode_snapshot")
+    assert {"decode_node", "decode_snapshot", "decode_search_result"} <= _calls(
+        path, "decode_stored_record"
+    )
 
 
 def test_partial_build_payload_interpreters_remain_retired() -> None:

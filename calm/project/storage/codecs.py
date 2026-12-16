@@ -2082,50 +2082,6 @@ def decode_search_result(
     return result
 
 
-def decode_candidate_graph(search_snapshot: StoredSnapshot, graph: Mapping[str, Any]) -> tuple[InterfaceCandidate, ...]:
-    """Decode all retained candidate occurrence snapshots for one search result."""
-    candidate_collection = next(
-        (dependency_id for role, _ordinal, dependency_id in search_snapshot.dependencies
-         if role == "candidate_collection"),
-        None,
-    )
-    if candidate_collection is None or candidate_collection not in graph:
-        raise ValueError("Search graph lacks its candidate collection snapshot.")
-    collection_record = graph[candidate_collection]
-    collection = StoredSnapshot(
-        kind=collection_record["kind"],
-        codec_version=collection_record["codec_version"],
-        scientific_id=collection_record["scientific_id"],
-        payload=collection_record["payload"],
-        dependencies=tuple(collection_record["dependencies"]),
-    )
-    if collection.kind != "candidate_collection":
-        raise ValueError("Search candidate dependency is not a CandidateCollection.")
-    values = []
-    for role, ordinal, content_id in collection.dependencies:
-        row = graph.get(content_id)
-        if role != "candidate" or not isinstance(row, Mapping) or row["kind"] != "interface_candidate":
-            raise ValueError("CandidateCollection references an invalid candidate occurrence.")
-        candidate_snapshot = StoredSnapshot(
-            kind=row["kind"], codec_version=row["codec_version"],
-            scientific_id=row["scientific_id"], payload=row["payload"],
-            dependencies=tuple(row["dependencies"]),
-        )
-        source_ids = {edge[0]: edge[2] for edge in candidate_snapshot.dependencies}
-        surface_a_value = decode_stored_record(
-            {"content_id": source_ids["surface_a"], "graph": graph}
-        )
-        surface_b_value = decode_stored_record(
-            {"content_id": source_ids["surface_b"], "graph": graph}
-        )
-        values.append(decode_candidate(candidate_snapshot, (surface_a_value, surface_b_value)))
-    if tuple(role for role, _ordinal, _cid in collection.dependencies) != ("candidate",) * len(values):
-        raise ValueError("CandidateCollection roles are invalid.")
-    if tuple(ordinal for _role, ordinal, _cid in collection.dependencies) != tuple(range(len(values))):
-        raise ValueError("CandidateCollection ordinals are invalid.")
-    return tuple(values)
-
-
 def encode_strain_partition_scan(
     scan: Any, *, dependency_content_ids: tuple[str | None, ...]
 ) -> StoredSnapshot:
@@ -2524,21 +2480,13 @@ def decode_stored_record(record: Mapping[str, Any], *, allow_unknown_raw: bool =
         elif snapshot.kind == "interface_search_result":
             if len(snapshot.dependencies) != 3:
                 raise ValueError("InterfaceSearchResult must reference ordered surfaces A/B and candidate collection.")
-            edge_by_role = {role: content_id for role, _ordinal, content_id in snapshot.dependencies}
-            if set(edge_by_role) != {"candidate_collection", "surface_a", "surface_b"}:
-                raise ValueError("InterfaceSearchResult dependency roles are invalid.")
-            surface_a = decode_stored_record({"content_id": edge_by_role["surface_a"], "graph": graph})
-            surface_b = decode_stored_record({"content_id": edge_by_role["surface_b"], "graph": graph})
-            candidate_values = decode_candidate_graph(snapshot, graph)
-            collection_row = graph[edge_by_role["candidate_collection"]]
-            if collection_row["kind"] != "candidate_collection":
-                raise ValueError("Search result candidate dependency has the wrong snapshot kind.")
-            collection_snapshot = StoredSnapshot(
-                kind=collection_row["kind"], codec_version=collection_row["codec_version"],
-                scientific_id=collection_row["scientific_id"], payload=collection_row["payload"],
-                dependencies=tuple(collection_row["dependencies"]),
-            )
-            collection = decode_candidate_collection(collection_snapshot, candidate_values)
+            collection, surface_a, surface_b = dependencies
+            if not isinstance(collection, CandidateCollection) or not all(
+                isinstance(surface, Surface) for surface in (surface_a, surface_b)
+            ):
+                raise ValueError("Search result dependencies must be a CandidateCollection and two Surfaces.")
+            # The memoized traversal already validated and decoded the
+            # collection, its candidates, and their shared source surfaces.
             value = decode_search_result(snapshot, surface_a, surface_b, collection)
         elif snapshot.kind == "interface":
             if len(snapshot.dependencies) != 3 or tuple(

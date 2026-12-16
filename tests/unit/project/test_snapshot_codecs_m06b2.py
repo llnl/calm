@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from collections import Counter
 
 import numpy as np
 import pytest
@@ -64,6 +65,90 @@ def _surface_dependencies(store, surfaces):
         store.write_snapshot(encode_surface(surface, material_content_id=material_id))
         for surface, material_id in zip(surfaces, material_ids, strict=True)
     )
+
+
+@pytest.fixture
+def saved_search(tmp_path, search_result):
+    from calm import open_project
+
+    with open_project(tmp_path / "search.calm") as project:
+        project.save(search_result, name="search")
+        yield project
+
+
+def test_search_load_decodes_each_unique_dependency_once_and_detaches(saved_search, monkeypatch):
+    from calm.project.storage import codecs
+
+    record = saved_search._store.read_snapshot("search")
+    expected = Counter(row["kind"] for row in record["graph"].values())
+    assert expected["interface_candidate"] == 8
+    assert expected["material"] == expected["surface"] == 2
+    calls = Counter()
+
+    def count(decode):
+        def wrapped(snapshot, *args, **kwargs):
+            calls[snapshot.kind] += 1
+            return decode(snapshot, *args, **kwargs)
+        return wrapped
+
+    for name in ("material", "surface", "candidate", "candidate_collection", "search_result"):
+        attr = f"decode_{name}"
+        monkeypatch.setattr(codecs, attr, count(getattr(codecs, attr)))
+    first = saved_search.load("search")
+    assert calls == expected
+    calls.clear()
+    second = saved_search.load("search")
+    assert calls == expected
+    assert first is not second and first[0] is not second[0]
+    before = second.to_dict()
+    atoms = first[0].surface_a.to_ase()
+    original_positions = atoms.positions.copy()
+    atoms.positions[:] += 1
+    np.testing.assert_array_equal(first[0].surface_a.to_ase().positions, original_positions)
+    first[0]._origin["rank"] = -1  # Simulate mutation of private scientific state.
+    assert not first.verify_identity()
+    assert second.verify_identity() and second.to_dict() == before
+
+
+@pytest.mark.parametrize(("damage", "message"), [
+    ("occurrence", "occurrence"),
+    ("candidate_role", "ordered surface_a and surface_b"),
+    ("candidate_source", "surface dependencies disagree"),
+    ("collection_ordinal", "dependency order"),
+    ("collection_order", "identity disagrees"),
+    ("search_role", "dependencies must be ordered"),
+    ("search_source", "Search request ID"),
+])
+def test_search_graph_rejects_malformed_bindings(saved_search, damage, message):
+    # Mutate the validated graph projection to exercise scientific decoding
+    # independently of the store's content-fingerprint guard.
+    record = saved_search._store.read_snapshot("search")
+    graph = record["graph"]
+    root = graph[record["content_id"]]
+    (_, _, collection_id), a, b = root["dependencies"]
+    collection = graph[collection_id]
+    members = list(collection["dependencies"])
+    candidate = graph[members[0][2]]
+    if damage == "occurrence":
+        candidate["payload"]["occurrence_id"] = "science:occurrence:v1:" + "0" * 64
+    elif damage == "candidate_role":
+        candidate["dependencies"] = (("wrong", 0, a[2]), b)
+    elif damage == "candidate_source":
+        candidate["dependencies"] = ((a[0], 0, b[2]), (b[0], 0, a[2]))
+    elif damage == "collection_ordinal":
+        members[0] = ("candidate", len(members), members[0][2])
+        collection["dependencies"] = tuple(members)
+    elif damage == "collection_order":
+        first, second = members[:2]
+        members[:2] = [("candidate", 0, second[2]), ("candidate", 1, first[2])]
+        collection["dependencies"] = tuple(members)
+    elif damage == "search_role":
+        root["dependencies"] = (("wrong", 0, collection_id), a, b)
+    elif damage == "search_source":
+        root["dependencies"] = (("candidate_collection", 0, collection_id),
+                                (a[0], 0, b[2]), (b[0], 0, a[2]))
+    with pytest.raises(ValueError, match=message):
+        decode_stored_record(record)
 
 
 def test_candidate_collection_search_graph_roundtrip_order_and_fresh_process(
