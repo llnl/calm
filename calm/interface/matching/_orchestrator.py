@@ -15,10 +15,16 @@ from typing import Any, Literal
 import numpy as np
 
 from calm.interface.matching.conditioning import DEFAULT_SUPERCELL_CONDITION_LIMIT
+from calm.math2d._exact_rank2 import (
+    Matrix2Tuple,
+    Matrix4x2Tuple,
+    ensure_np_int_tuple,
+    multiply2_tuple,
+)
 from calm.math2d.paired_lattice import (
-    PrimitivePairFactorization2D,
+    _PrimitivePairFactorizationTuple,
     _canonicalize_common_right_rank2_tuple,
-    primitiveize_pair_matrix_2d,
+    _primitiveize_pair_tuple_2d,
 )
 from calm.math2d.spd2x2 import cholesky2_spd, geodesic_spd
 from calm.symmetry.reduction import oriented_gauss_reduce_2d
@@ -115,19 +121,6 @@ def _determinant_2d(matrix: np.ndarray) -> int:
     return int(matrix[0, 0]) * int(matrix[1, 1]) - int(matrix[0, 1]) * int(matrix[1, 0])
 
 
-def _source_index_pair_from_provenance(
-    provenance: SourceMatchProvenance2D,
-) -> tuple[int, int]:
-    return (
-        abs(_determinant_2d(provenance.source_H_A)),
-        abs(_determinant_2d(provenance.source_H_B)),
-    )
-
-
-def _source_index_pair(candidate: PrimitiveMatchCandidate2D) -> tuple[int, int]:
-    return _source_index_pair_from_provenance(candidate.source_provenance)
-
-
 def _safe_atom_lower_bound(
     k_a: int,
     k_b: int,
@@ -178,30 +171,11 @@ def _admitted_d_cell_for_scoring(
     raise RuntimeError("primitive metrics violate the correspondence enumeration bound")
 
 
-def _matrix_key(matrix: np.ndarray) -> tuple[int, ...]:
-    return tuple(int(value) for value in np.asarray(matrix).ravel())
+def _matrix_key(matrix: np.ndarray) -> Matrix2Tuple:
+    """Flatten a validated integer member matrix to native Python integers."""
 
-
-def _candidate_rank(candidate: PrimitiveMatchCandidate2D) -> tuple[object, ...]:
-    provenance = candidate.source_provenance
-    return (
-        float(candidate.match_score),
-        float(candidate.ai_strain.d_cell),
-        int(candidate.atom_count),
-        float(candidate.d_size),
-        candidate.pair_canonicalization.key,
-        _source_index_pair(candidate),
-        int(provenance.repeat_index),
-        _matrix_key(provenance.source_H_A),
-        _matrix_key(provenance.source_H_B),
-        _matrix_key(provenance.source_N_A),
-        _matrix_key(provenance.source_N_B),
-        _matrix_key(provenance.correspondence_U_B),
-    )
-
-
-def _class_rank(match_class: PrimitiveMatchClass2D) -> tuple[object, ...]:
-    return (*_candidate_rank(match_class.representative), match_class.pair_key)
+    a, b, c, d = matrix.ravel().tolist()
+    return a, b, c, d
 
 
 def _alignment_gauge(
@@ -442,29 +416,34 @@ def _build_candidate_geometry(
     )
 
 
-def _build_source_provenance(
-    *,
-    member_a: SurfaceCellMember2D,
-    member_b: SurfaceCellMember2D,
-    correspondence_u_b: np.ndarray,
-    factorization: PrimitivePairFactorization2D,
-) -> SourceMatchProvenance2D:
-    """Materialize the exact source witness for one admitted correspondence."""
+@dataclass(frozen=True, slots=True)
+class _SourceDescription:
+    """Search-owned inputs for ranking a source before copying its witnesses."""
 
-    source_n_a = np.array(member_a.oriented_N, dtype=int, copy=True)
-    source_n_b = np.array(member_b.oriented_N, dtype=int, copy=True)
-    correspondence = np.array(correspondence_u_b, dtype=int, copy=True)
-    source_pair = np.vstack([source_n_a, source_n_b @ correspondence])
+    member_a: SurfaceCellMember2D
+    member_b: SurfaceCellMember2D
+    correspondence: Matrix2Tuple
+    source_pair: Matrix4x2Tuple
+    factorization: _PrimitivePairFactorizationTuple
+
+
+def _build_source_provenance(source: _SourceDescription) -> SourceMatchProvenance2D:
+    """Detach a full, validated witness for a representative or trace record."""
+
+    member_a, member_b = source.member_a, source.member_b
+    factorization = source.factorization
     return SourceMatchProvenance2D(
-        source_H_A=np.array(member_a.H, dtype=int, copy=True),
-        source_H_B=np.array(member_b.H, dtype=int, copy=True),
+        source_H_A=member_a.H.copy(),
+        source_H_B=member_b.H.copy(),
         source_orbit_key_A=member_a.surface_orbit_key,
         source_orbit_key_B=member_b.surface_orbit_key,
-        source_N_A=source_n_a,
-        source_N_B=source_n_b,
-        correspondence_U_B=correspondence,
-        source_pair_matrix=source_pair,
-        source_right_factor=factorization.source_right_factor,
+        source_N_A=member_a.oriented_N.copy(),
+        source_N_B=member_b.oriented_N.copy(),
+        correspondence_U_B=np.asarray(source.correspondence, dtype=int).reshape(2, 2),
+        source_pair_matrix=np.asarray(source.source_pair, dtype=int).reshape(4, 2),
+        source_right_factor=np.asarray(
+            factorization.source_right_factor, dtype=int
+        ).reshape(2, 2),
         repeat_index=factorization.repeat_index,
         maximal_minors=factorization.maximal_minors,
     )
@@ -474,7 +453,8 @@ def _candidate_rank_from_parts(
     *,
     geometry: _CandidateGeometry2D,
     pair_canonicalization: PairCanonicalization2D,
-    provenance: SourceMatchProvenance2D,
+    source: _SourceDescription,
+    source_index_pair: tuple[int, int],
 ) -> tuple[object, ...]:
     return (
         float(geometry.match_score),
@@ -482,13 +462,13 @@ def _candidate_rank_from_parts(
         int(geometry.atom_count),
         float(geometry.d_size),
         pair_canonicalization.key,
-        _source_index_pair_from_provenance(provenance),
-        int(provenance.repeat_index),
-        _matrix_key(provenance.source_H_A),
-        _matrix_key(provenance.source_H_B),
-        _matrix_key(provenance.source_N_A),
-        _matrix_key(provenance.source_N_B),
-        _matrix_key(provenance.correspondence_U_B),
+        source_index_pair,
+        source.factorization.repeat_index,
+        _matrix_key(source.member_a.H),
+        _matrix_key(source.member_b.H),
+        source.source_pair[:4],
+        _matrix_key(source.member_b.oriented_N),
+        source.correspondence,
     )
 
 
@@ -531,28 +511,41 @@ def _consider_candidate(
     representative_ranks: dict[tuple[int, ...], tuple[object, ...]],
     *,
     geometry: _CandidateGeometry2D,
-    provenance: SourceMatchProvenance2D,
+    source: _SourceDescription,
+    provenance: SourceMatchProvenance2D | None,
     pair_canonicalization: PairCanonicalization2D,
     pair_identity_policy: PairIdentityPolicy2D,
     weight: float,
 ) -> bool:
     pair_key = pair_canonicalization.key
-    source_index_pair = _source_index_pair_from_provenance(provenance)
-    repeat_index = provenance.repeat_index
+    # Each member validates k == abs(det(H)) at construction.
+    source_index_pair = (source.member_a.k, source.member_b.k)
+    repeat_index = source.factorization.repeat_index
     rank = _candidate_rank_from_parts(
         geometry=geometry,
         pair_canonicalization=pair_canonicalization,
-        provenance=provenance,
+        source=source,
+        source_index_pair=source_index_pair,
     )
     match_class = classes_by_key.get(pair_key)
+    if match_class is not None:
+        match_class.source_count += 1
+        match_class.source_index_pairs.add(source_index_pair)
+        match_class.repeat_indices.add(repeat_index)
+        if rank >= representative_ranks[pair_key]:
+            return False
+
+    if provenance is None:
+        provenance = _build_source_provenance(source)
+    candidate = _build_candidate(
+        geometry=geometry,
+        provenance=provenance,
+        pair_canonicalization=pair_canonicalization,
+        pair_identity_policy=pair_identity_policy,
+        weight=weight,
+    )
+    representative_ranks[pair_key] = rank
     if match_class is None:
-        candidate = _build_candidate(
-            geometry=geometry,
-            provenance=provenance,
-            pair_canonicalization=pair_canonicalization,
-            pair_identity_policy=pair_identity_policy,
-            weight=weight,
-        )
         classes_by_key[pair_key] = PrimitiveMatchClass2D(
             pair_key=pair_key,
             representative=candidate,
@@ -560,21 +553,9 @@ def _consider_candidate(
             source_index_pairs={source_index_pair},
             repeat_indices={repeat_index},
         )
-        representative_ranks[pair_key] = rank
         return True
 
-    match_class.source_count += 1
-    match_class.source_index_pairs.add(source_index_pair)
-    match_class.repeat_indices.add(repeat_index)
-    if rank < representative_ranks[pair_key]:
-        match_class.representative = _build_candidate(
-            geometry=geometry,
-            provenance=provenance,
-            pair_canonicalization=pair_canonicalization,
-            pair_identity_policy=pair_identity_policy,
-            weight=weight,
-        )
-        representative_ranks[pair_key] = rank
+    match_class.representative = candidate
     return False
 
 
@@ -724,7 +705,7 @@ class _CoupledMatchSearchState:
 
     audit: CoupledMatchEnumerationAudit | None
     build_cache: _BuildGaugeCache = field(default_factory=_BuildGaugeCache)
-    primitive_cache: dict[tuple[int, ...], PrimitivePairFactorization2D] = field(
+    primitive_cache: dict[Matrix4x2Tuple, _PrimitivePairFactorizationTuple] = field(
         default_factory=dict
     )
     identity_cache: dict[tuple[int, ...], PairCanonicalization2D] = field(
@@ -1033,21 +1014,18 @@ def _traverse_orbit_pair(
                     correspondence_stats["strain_admissible_states"],
                 )
 
+            if not enumeration.records:
+                continue
+            source_n_a = _matrix_key(member_a.oriented_N)
+            source_n_b = _matrix_key(member_b.oriented_N)
+            source_atoms = member_a.k * n_a + member_b.k * n_b
             for transform_key, enumerated_strains in enumeration.records:
-                correspondence_u_b = np.asarray(
-                    transform_key,
-                    dtype=int,
-                ).reshape(2, 2)
-                source_pair = np.vstack(
-                    [
-                        member_a.oriented_N,
-                        member_b.oriented_N @ correspondence_u_b,
-                    ]
-                ).astype(int)
-                source_key = _matrix_key(source_pair)
+                transformed_b = multiply2_tuple(source_n_b, transform_key)
+                ensure_np_int_tuple(transformed_b, name="source_N_B @ correspondence_U_B")
+                source_key = source_n_a + transformed_b
                 factorization = primitive_cache.get(source_key)
                 if factorization is None:
-                    factorization = primitiveize_pair_matrix_2d(source_pair)
+                    factorization = _primitiveize_pair_tuple_2d(source_key)
                     primitive_cache[source_key] = factorization
                     if audit is not None:
                         audit.pairs.increment(
@@ -1065,18 +1043,9 @@ def _traverse_orbit_pair(
                         "nonprimitive_repetitions",
                     )
 
-                primitive_matrix = np.asarray(
-                    factorization.primitive_matrix,
-                    dtype=int,
-                )
-                if (
-                    _primitive_atom_count(
-                        primitive_matrix,
-                        n_a=n_a,
-                        n_b=n_b,
-                    )
-                    > atom_limit
-                ):
+                # The unimodular correspondence preserves both source indices.
+                # Dividing by the common right factor reduces both by its index.
+                if source_atoms > atom_limit * factorization.repeat_index:
                     if audit is not None:
                         audit.pairs.increment(
                             audit_k,
@@ -1084,7 +1053,7 @@ def _traverse_orbit_pair(
                         )
                     continue
 
-                primitive_key = _matrix_key(primitive_matrix)
+                primitive_key = factorization.primitive_matrix
                 pair_canonicalization = identity_cache.get(primitive_key)
                 if pair_canonicalization is None:
                     pair_canonicalization = _canonicalize_primitive_pair_tuple_2d(
@@ -1096,7 +1065,7 @@ def _traverse_orbit_pair(
 
                 if primitive_key not in geometry_cache:
                     geometry_cache[primitive_key] = _build_candidate_geometry(
-                        primitive_matrix=primitive_matrix,
+                        primitive_matrix=np.asarray(primitive_key, dtype=int).reshape(4, 2),
                         build_cache=state.build_cache,
                         basis_a=basis_a,
                         basis_b=basis_b,
@@ -1117,17 +1086,20 @@ def _traverse_orbit_pair(
                         )
                     continue
 
-                provenance = _build_source_provenance(
+                source = _SourceDescription(
                     member_a=member_a,
                     member_b=member_b,
-                    correspondence_u_b=correspondence_u_b,
+                    correspondence=transform_key,
+                    source_pair=source_key,
                     factorization=factorization,
                 )
+                provenance = None
                 if audit is not None:
                     audit.pairs.increment(audit_k, "candidates_admitted")
                 audit_index = state.admitted_source_count
                 state.admitted_source_count += 1
                 if _admitted_match_trace_is_active():
+                    provenance = _build_source_provenance(source)
                     _emit_admitted_match_record(
                         _build_admitted_match_record(
                             audit_index=audit_index,
@@ -1149,6 +1121,7 @@ def _traverse_orbit_pair(
                     classes_by_key,
                     representative_ranks,
                     geometry=geometry,
+                    source=source,
                     provenance=provenance,
                     pair_canonicalization=pair_canonicalization,
                     pair_identity_policy=policy,
@@ -1200,7 +1173,9 @@ def _finalize_coupled_match_search(
     """Return deterministically ordered classes and validate audit accounting."""
 
     classes = list(state.classes_by_key.values())
-    classes.sort(key=_class_rank)
+    # The saved representative rank already includes the exact pair key and
+    # all source tie-breakers. Reuse it instead of rereading witness arrays.
+    classes.sort(key=lambda item: state.representative_ranks[item.pair_key])
     if state.audit is not None:
         search_space = state.audit.search_space
         if search_space is None:
@@ -1227,8 +1202,7 @@ def _finalize_coupled_match_search(
         admitted_source_count = sum(
             1
             for factorization in state.primitive_cache.values()
-            if _matrix_key(factorization.primitive_matrix)
-            in admitted_primitive_keys
+            if factorization.primitive_matrix in admitted_primitive_keys
         )
         common_right_keys = {
             _canonicalize_common_right_rank2_tuple(key).key

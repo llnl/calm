@@ -10,6 +10,7 @@ import pytest
 import calm.interface.matching._orchestrator as coupled
 import calm.interface.matching._surface_symmetry as surface_symmetry
 import calm.interface.matching.search as matching
+from calm.interface.matching._audit_trace import _capture_admitted_match_records
 from calm.interface.matching._correspondence import (
     CorrespondenceEnumerationLimitError,
     enumerate_basis_correspondences_2d,
@@ -588,6 +589,35 @@ def test_primitive_geometry_is_reused_and_candidates_are_materialized_lazily(
     assert counts["geometries"] == 52
     assert counts["geometries"] < source_count
     assert counts["candidates"] == len(classes) == 2
+
+
+def test_source_witnesses_are_lazy_except_when_tracing(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    with patch.object(
+        coupled, "_build_source_provenance", wraps=coupled._build_source_provenance,
+    ) as build:
+        classes = _run_square(k_max=5)
+        assert build.call_count == len(classes) == 2
+        source = build.call_args_list[0].args[0]
+        first = coupled._build_source_provenance(source)
+        second = coupled._build_source_provenance(source)
+        for name in (
+            "source_H_A", "source_H_B", "source_N_A", "source_N_B",
+            "correspondence_U_B", "source_pair_matrix", "source_right_factor",
+        ):
+            assert not np.shares_memory(getattr(first, name), getattr(second, name))
+        build.reset_mock()
+        with _capture_admitted_match_records() as records:
+            traced = _run_square(k_max=5)
+        assert build.call_count == len(records) == 92
+
+    assert [_representative_signature(item) for item in traced] == [
+        _representative_signature(item) for item in classes
+    ]
+    for plain, observed in zip(classes, traced, strict=True):
+        assert plain.source_count == observed.source_count
+        assert plain.source_index_pairs == observed.source_index_pairs
+        assert plain.repeat_indices == observed.repeat_indices
 
 
 def test_core_entrypoint_composes_preparation_traversal_and_finalization(
