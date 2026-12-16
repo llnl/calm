@@ -129,12 +129,15 @@ def test_supercell_recipe_requires_exact_index_and_explicit_reflection() -> None
 
 def test_common_build_gauge_reflects_only_an_orientation_reversed_side() -> None:
     primitive = np.vstack([np.eye(2, dtype=int), np.diag([-1, 1])])
-    build, right, rotation_a, rotation_b = coupled._common_right_build(
+    build, right, aligned_a, aligned_b = coupled._common_right_build(
         primitive,
         basis_a=np.eye(2),
         basis_b=np.eye(2),
     )
 
+    rotation_a, rotation_b = aligned_a.rotation, aligned_b.rotation
+    np.testing.assert_array_equal(aligned_a.physical, rotation_a @ build[:2, :])
+    np.testing.assert_array_equal(aligned_b.physical, rotation_b @ build[2:, :])
     assert round(np.linalg.det(right)) == 1
     assert np.array_equal(primitive @ right, build)
     assert round(np.linalg.det(rotation_a)) == 1

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 
 from calm.interface.matching import _correspondence as correspondence
+from calm.math2d.sym2x2 import eigvals2_spd
 
 
 def _exact_records(values: tuple[object, ...]) -> tuple[tuple[object, ...], ...]:
@@ -17,6 +20,58 @@ def _exact_records(values: tuple[object, ...]) -> tuple[tuple[object, ...], ...]
         )
         for item in values
     )
+
+
+def test_whitening_uses_the_exact_common_scale_across_probes_and_partners() -> None:
+    prepare = correspondence._prepare_correspondence_metric_2d
+    a = prepare("A", np.eye(2), tolerance=0.0)
+    b = prepare("B", np.diag([0.9, 1.0]), tolerance=0.0)
+    larger = prepare("B", np.diag([0.9, 1.25]), tolerance=0.0)
+    controls = dict(
+        eps_principal_max=0.2, orientation="all", metric_tolerance=0.0, entry_limit=None,
+    )
+    enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
+    correspondence._enumerate_cached.cache_clear()
+    with patch.object(
+        correspondence, "invsqrt_spd", wraps=correspondence.invsqrt_spd,
+    ) as whiten:
+        probe = enumerate_prepared(a, a, existence_only=True, **controls)
+        full = enumerate_prepared(a, a, **controls)
+        assert probe.records and set(probe.records) <= set(full.records)
+        assert enumerate_prepared(a, b, **controls).records
+        assert whiten.call_count == 1
+        result = enumerate_prepared(a, larger, **controls)
+        assert whiten.call_count == 2
+        np.testing.assert_array_equal(whiten.call_args.args[0], np.eye(2) / 1.25)
+        assert enumerate_prepared(a, b, **{**controls, "orientation": "proper"}).records
+        assert whiten.call_count == 2
+
+    strains = dict(result.records)[(1, 0, 0, 1)]
+    np.testing.assert_allclose(strains, 0.5 * np.log([0.9, 1.25]), atol=1e-15, rtol=0)
+
+
+def test_whitening_keys_preserve_signed_zero_and_survive_record_cache_hits() -> None:
+    prepare = correspondence._prepare_correspondence_metric_2d
+    positive = prepare("A", np.eye(2), tolerance=0.0)
+    negative = prepare("A", [[1.0, -0.0], [-0.0, 1.0]], tolerance=0.0)
+    controls = dict(
+        eps_principal_max=0.0, orientation="proper", metric_tolerance=0.0, entry_limit=1,
+    )
+    enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
+    correspondence._enumerate_cached.cache_clear()
+    records = enumerate_prepared(positive, positive, **controls)
+    assert enumerate_prepared(negative, positive, **controls) == records
+    assert correspondence._enumerate_cached.cache_info().misses == 2
+    fresh = prepare("A", np.eye(2), tolerance=0.0)
+    assert enumerate_prepared(fresh, positive, **controls) is records
+    assert correspondence._enumerate_cached.cache_info().hits == 1
+
+
+def test_whitened_spectrum_uses_both_off_diagonal_entries() -> None:
+    inverse = np.array([[1.25, 0.25], [0.25, 0.75]])
+    b = np.array([[1.0, 0.2], [0.20000000001, 1.2]])
+    expected = 0.5 * np.log(eigvals2_spd(inverse @ b @ inverse))
+    np.testing.assert_array_equal(correspondence._principal_strains(inverse, b), expected)
 
 
 @pytest.mark.parametrize("threshold", [1, 4096])

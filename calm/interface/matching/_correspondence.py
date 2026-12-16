@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
-from functools import lru_cache
+from dataclasses import dataclass, field
+from functools import cached_property, lru_cache
 from itertools import chain
 import math
 from struct import Struct
@@ -13,7 +13,7 @@ import numpy as np
 
 from calm.math2d._core import sym2
 from calm.math2d.spd2x2 import check_spd2, invsqrt_spd
-from calm.math2d.sym2x2 import eigvals2_spd
+from calm.math2d.sym2x2 import _symmetric_eigenvalues
 
 from calm.interface.config import CorrespondenceOrientation
 from calm.interface.matching._types import BasisCorrespondence2D
@@ -57,11 +57,37 @@ class CorrespondenceEnumerationLimitError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class _WhiteningMetric2D:
+    """Normalized A metric keyed only by its three exact float64 entries."""
+
+    key: bytes
+
+    @cached_property
+    def inverse_sqrt(self) -> np.ndarray:
+        # Compute only after the entry limit and the orbit probe's empty-domain
+        # checks. The bounded record cache retains no reference to the search.
+        inverse = invsqrt_spd(_metric_array(_METRIC_KEY.unpack(self.key)))
+        inverse.flags.writeable = False
+        return inverse
+
+
+@dataclass(frozen=True)
 class _PreparedCorrespondenceMetric2D:
     """One validated symmetric metric reusable within a coupled search."""
 
     values: _SymmetricMetric2D
     scale: float
+    _origins: dict[float, _WhiteningMetric2D] = field(
+        default_factory=dict, init=False, repr=False, compare=False,
+    )
+
+    def origin(self, common_scale: float) -> _WhiteningMetric2D:
+        """Reuse whitening across partners with the same pair normalization."""
+        origin = self._origins.get(common_scale)
+        if origin is None:
+            origin = _WhiteningMetric2D(_metric_key(self, common_scale=common_scale))
+            self._origins[common_scale] = origin
+        return origin
 
 
 @dataclass(frozen=True)
@@ -97,13 +123,14 @@ def _metric(
     matrix = np.asarray(value, dtype=float)
     if matrix.shape != (2, 2):
         raise ValueError(f"{name} must have shape (2, 2)")
-    if not np.all(np.isfinite(matrix)):
+    a, b, c, d = matrix.ravel().tolist()
+    if not (math.isfinite(a) and math.isfinite(b) and math.isfinite(c) and math.isfinite(d)):
         raise ValueError(f"{name} must contain only finite values")
 
-    scale = float(np.max(np.abs(matrix)))
+    scale = max(abs(a), abs(b), abs(c), abs(d))
     if scale <= 0.0:
         raise ValueError(f"{name} must be positive definite")
-    asymmetry = float(np.max(np.abs(matrix - matrix.T)))
+    asymmetry = abs(b - c)
     if asymmetry > tolerance * scale:
         raise ValueError(f"{name} must be symmetric within metric_tolerance")
 
@@ -231,9 +258,14 @@ def _principal_strains(
     metric_a_inverse_sqrt: np.ndarray,
     transformed_metric_b: np.ndarray,
 ) -> tuple[float, float] | None:
-    # eigvals2_spd symmetrizes the relative metric before diagonalizing it.
-    relative_metric = metric_a_inverse_sqrt @ transformed_metric_b @ metric_a_inverse_sqrt
-    eigenvalues = eigvals2_spd(relative_metric)
+    relative = metric_a_inverse_sqrt @ transformed_metric_b @ metric_a_inverse_sqrt
+    # Only the symmetric part enters the spectrum. Average the off-diagonal
+    # entries in the same order as sym2 without allocating a second matrix.
+    eigenvalues = _symmetric_eigenvalues(
+        float(relative[0, 0]),
+        0.5 * (float(relative[0, 1]) + float(relative[1, 0])),
+        float(relative[1, 1]),
+    )
     # Both eigenvalues must be positive and finite. Their logarithms are then
     # finite as well, including for subnormal float64 inputs.
     if not (0.0 < eigenvalues[0] < math.inf and 0.0 < eigenvalues[1] < math.inf):
@@ -257,14 +289,14 @@ def _append_admissible_pair(
     # solve the strain problem once and retain both distinct source witnesses.
     if first < (0, 0):
         return
-    transform = np.asarray(
-        [
-            [first[0], second[0]],
-            [first[1], second[1]],
-        ],
-        dtype=int,
-    )
-    transformed_metric = sym2(transform.T @ metric_b @ transform)
+    if first == (1, 0) and second == (0, 1):
+        # The normalized B metric is already symmetric in the identity basis.
+        transformed_metric = metric_b
+    else:
+        transform = np.asarray(
+            [[first[0], second[0]], [first[1], second[1]]], dtype=int,
+        )
+        transformed_metric = sym2(transform.T @ metric_b @ transform)
     strains = _principal_strains(metric_a_inverse_sqrt, transformed_metric)
     if strains is None:
         return
@@ -350,7 +382,7 @@ def _enumerate_vectorized_determinants(
 
 @lru_cache(maxsize=4096)
 def _enumerate_cached(
-    metric_a_key: bytes,
+    origin: _WhiteningMetric2D,
     metric_b_key: bytes,
     eps: float,
     orientation: CorrespondenceOrientation,
@@ -358,7 +390,7 @@ def _enumerate_cached(
     entry_limit: int | None,
     existence_only: bool,
 ) -> _CachedCorrespondenceEnumeration | _CorrespondenceProbe:
-    metric_a = _METRIC_KEY.unpack(metric_a_key)
+    metric_a = _METRIC_KEY.unpack(origin.key)
     metric_b = _METRIC_KEY.unpack(metric_b_key)
     effective_eps = eps + tolerance
 
@@ -429,7 +461,7 @@ def _enumerate_cached(
         pairs = chain((first_pair,), pairs)
 
     metric_b_array = _metric_array(metric_b)
-    metric_a_inverse_sqrt = invsqrt_spd(_metric_array(metric_a))
+    metric_a_inverse_sqrt = origin.inverse_sqrt
     strain_slack = _ROUND_OFF * max(1.0, effective_eps)
     output: list[_CorrespondenceRecord] = []
     unimodular_states_tested = 0
@@ -493,7 +525,7 @@ def _enumerate_basis_correspondence_records_prepared_2d(
         raise ValueError("correspondence statistics require complete enumeration")
     common_scale = max(metric_a.scale, metric_b.scale)
     cached = _enumerate_cached(
-        _metric_key(metric_a, common_scale=common_scale),
+        metric_a.origin(common_scale),
         _metric_key(metric_b, common_scale=common_scale),
         float(eps_principal_max),
         orientation,

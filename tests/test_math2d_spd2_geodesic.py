@@ -1,8 +1,9 @@
 from unittest.mock import patch
 
 import numpy as np
+import pytest
 
-from calm.math2d import sym2x2
+from calm.math2d import spd2x2, sym2x2
 from calm.math2d._core import sym2
 from calm.math2d.spd2x2 import geodesic_spd, invsqrt_spd, power_spd, sqrt_spd
 from reference.spd_reference import (
@@ -33,6 +34,33 @@ def test_geodesic_shares_one_spectrum_for_both_origin_roots() -> None:
         actual = geodesic_spd(a, b, 0.5)
     assert solve.call_count == 2  # origin and relative metric
     np.testing.assert_array_equal(actual, expected)
+
+
+def test_cached_midpoints_reuse_checked_inputs_and_exact_origin_roots() -> None:
+    cache = spd2x2._GeodesicCache2D()
+    a = np.array([[1.0, 1e-7], [1e-7, 1e-10]])
+    b = np.array([[1.25, -1e-7], [-1e-7, 2e-10]])
+    nearby = a.copy()
+    nearby[0, 0] = np.nextafter(1.0, 2.0)
+    pairs = [(a, b), (a.copy(), nearby), (nearby, b), (b, a)]
+    with (
+        patch.object(spd2x2, "_geodesic_roots", wraps=spd2x2._geodesic_roots) as roots,
+        patch.object(
+            spd2x2, "_check_spd2_scale_aware", wraps=spd2x2._check_spd2_scale_aware,
+        ) as check,
+    ):
+        results = [cache.midpoint(left, right) for left, right in pairs]
+        assert roots.call_count == check.call_count == 3
+    for (left, right), actual in zip(pairs, results, strict=True):
+        np.testing.assert_array_equal(actual, geodesic_spd(left, right, 0.5))
+
+    results[0][:] = 0.0
+    np.testing.assert_array_equal(cache.midpoint(a, b), geodesic_spd(a, b, 0.5))
+    with pytest.raises(ValueError, match="shape"):
+        cache.midpoint(a.ravel(), b)
+    b[1, 1] = 0.0
+    with pytest.raises(ValueError, match="not SPD"):
+        cache.midpoint(a, b)
 
 
 def test_geodesic_spd_endpoints_and_spd_property() -> None:

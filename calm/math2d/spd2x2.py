@@ -429,13 +429,67 @@ def _check_spd2_scale_aware(
     return A
 
 
+def _geodesic_roots(A: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Prepare both roots of a scale-checked geodesic origin."""
+    A = check_spd2(A)
+    w0, s0, s1 = _root_spectrum(A, "sqrt_spd")
+    return _sqrt_from_spectrum(A, w0, s0, s1), _invsqrt_from_roots(A, s0, s1)
+
+
+def _geodesic_from_roots(
+    roots: tuple[np.ndarray, np.ndarray],
+    B: np.ndarray,
+    t: float,
+    *,
+    clamp_tol: float,
+    eps: float,
+) -> np.ndarray:
+    """Interpolate from the prepared origin to a scale-checked target."""
+    A_sqrt, A_inv_sqrt = roots
+    M = sym2(A_inv_sqrt @ B @ A_inv_sqrt)
+    M_t = power_spd(M, power=t, clamp_tol=clamp_tol, eps=eps)
+    return sym2(A_sqrt @ M_t @ A_sqrt)
+
+
+_GEODESIC_CLAMP_TOL = 1e-14
+_GEODESIC_EPS = 1e-16
+
+
+class _GeodesicCache2D:
+    """Reuse checked metrics and roots for a sequence of default-tolerance midpoints."""
+
+    def __init__(self) -> None:
+        self._checked: dict[bytes, np.ndarray] = {}
+        self._roots: dict[bytes, tuple[np.ndarray, np.ndarray]] = {}
+
+    def _metric(self, key: bytes, matrix: np.ndarray, name: str) -> np.ndarray:
+        if key not in self._checked:
+            self._checked[key] = _check_spd2_scale_aware(
+                matrix, tol=_GEODESIC_CLAMP_TOL, name=name,
+            )
+        return self._checked[key]
+
+    def midpoint(self, A: np.ndarray, B: np.ndarray) -> np.ndarray:
+        """Compute the midpoint of two float64 2×2 Gram matrices."""
+        A = _as_2x2(A, dtype=float, name="geodesic_spd.G_A")
+        B = _as_2x2(B, dtype=float, name="geodesic_spd.G_B")
+        key = A.tobytes()
+        a = self._metric(key, A, "geodesic_spd.G_A")
+        b = self._metric(B.tobytes(), B, "geodesic_spd.G_B")
+        if key not in self._roots:
+            self._roots[key] = _geodesic_roots(a)
+        return _geodesic_from_roots(
+            self._roots[key], b, 0.5, clamp_tol=_GEODESIC_CLAMP_TOL, eps=_GEODESIC_EPS,
+        )
+
+
 def geodesic_spd(
     G_A: np.ndarray,
     G_B: np.ndarray,
     t: float,
     *,
-    clamp_tol: float = 1e-14,
-    eps: float = 1e-16,
+    clamp_tol: float = _GEODESIC_CLAMP_TOL,
+    eps: float = _GEODESIC_EPS,
 ) -> np.ndarray:
     """Affine-invariant geodesic interpolation on SPD(2).
 
@@ -464,15 +518,9 @@ def geodesic_spd(
 
     t_f = float(t)
 
-    # Both roots use the same spectrum. Keep the adjugate form for the
-    # inverse root to avoid cancellation for highly elongated cells.
-    A = check_spd2(A)
-    w0, s0, s1 = _root_spectrum(A, "sqrt_spd")
-    A_sqrt = _sqrt_from_spectrum(A, w0, s0, s1)
-    A_inv_sqrt = _invsqrt_from_roots(A, s0, s1)
-    M = sym2(A_inv_sqrt @ B @ A_inv_sqrt)
-    M_t = power_spd(M, power=t_f, clamp_tol=float(clamp_tol), eps=float(eps))
-    return sym2(A_sqrt @ M_t @ A_sqrt)
+    return _geodesic_from_roots(
+        _geodesic_roots(A), B, t_f, clamp_tol=float(clamp_tol), eps=float(eps),
+    )
 
 
 __all__ = [

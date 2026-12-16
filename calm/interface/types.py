@@ -131,7 +131,13 @@ class AffineInvariantStrain2D:
         G1s = sym2(np.asarray(G1, dtype=float))
         G2s = sym2(np.asarray(G2, dtype=float))
 
-        X = invsqrt_spd(G1s)
+        return cls._from_symmetric_grams(G1s, G2s, X=invsqrt_spd(G1s))
+
+    @classmethod
+    def _from_symmetric_grams(
+        cls, G1s: np.ndarray, G2s: np.ndarray, *, X: np.ndarray,
+    ) -> "AffineInvariantStrain2D":
+        """Compute strain with the inverse square root X of the first metric."""
         # I + X (G2 - G1) X is algebraically the same relative metric.
         # Forming the difference first preserves exact zero strain for equal
         # metrics instead of amplifying whitening roundoff by their condition.

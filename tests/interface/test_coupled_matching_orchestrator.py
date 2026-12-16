@@ -699,7 +699,7 @@ def test_core_entrypoint_composes_preparation_traversal_and_finalization(
     assert result is expected
 
 
-def test_build_gauges_reuse_exact_inputs_and_return_independent_arrays() -> None:
+def test_build_gauges_reuse_only_exact_inputs_and_protect_shared_arrays() -> None:
     cache = coupled._BuildGaugeCache()
     primitive = np.vstack([np.eye(2, dtype=int)] * 2)
     basis = np.eye(2)
@@ -712,19 +712,88 @@ def test_build_gauges_reuse_exact_inputs_and_return_independent_arrays() -> None
         )
 
     with (
-        patch.object(coupled, "geodesic_spd", wraps=coupled.geodesic_spd) as midpoint,
+        patch.object(cache.geodesics, "midpoint", wraps=cache.geodesics.midpoint) as midpoint,
         patch.object(coupled, "_alignment_gauge", wraps=coupled._alignment_gauge) as align,
     ):
-        _, right, rotation_a, rotation_b = build(basis)
-        assert not np.shares_memory(rotation_a, rotation_b)
-        right[:] = rotation_a[:] = rotation_b[:] = 0
+        _, right, aligned_a, aligned_b = build(basis)
+        assert aligned_a is aligned_b
+        for matrix in (right, aligned_a.rotation, aligned_a.physical):
+            with pytest.raises(ValueError, match="read-only"):
+                matrix[:] = 0
         rebuilt = build(basis)
+        assert rebuilt[1] is right
+        assert rebuilt[2] is aligned_a
         assert midpoint.call_count == align.call_count == 1
         build(nearby)
         assert midpoint.call_count == align.call_count == 2
     fresh = coupled._common_right_build(primitive, basis_a=basis, basis_b=basis)
-    for actual, expected in zip(rebuilt, fresh, strict=True):
+    for actual, expected in zip(rebuilt[:2], fresh[:2], strict=True):
         np.testing.assert_array_equal(actual, expected)
+    for actual, expected in zip(rebuilt[2:], fresh[2:], strict=True):
+        np.testing.assert_array_equal(actual.rotation, expected.rotation)
+        np.testing.assert_array_equal(actual.physical, expected.physical)
+
+
+def test_physical_basis_reuse_tracks_both_inputs_and_the_search() -> None:
+    cache = coupled._BuildGaugeCache()
+    basis = np.array([[1.25, 0.5], [0.0, 0.75]])
+    block = np.array([[1, 2], [-1, 1]])
+    initial = cache.physical_basis(basis, block)
+    np.testing.assert_array_equal(initial, basis @ block)
+    assert not initial.flags.writeable
+    assert cache.physical_basis(basis.copy(), block.copy()) is initial
+    assert coupled._BuildGaugeCache().physical_basis(basis, block) is not initial
+
+    basis[1, 0] = -0.0
+    assert cache.physical_basis(basis, block) is not initial
+    basis[0, 0] = np.nextafter(basis[0, 0], 2.0)
+    changed = cache.physical_basis(basis, block)
+    np.testing.assert_array_equal(changed, basis @ block)
+    block[0, 1] += 1
+    np.testing.assert_array_equal(cache.physical_basis(basis, block), basis @ block)
+    assert len(cache.physical_bases) == 4
+
+
+def test_materialized_build_transforms_are_independently_writable(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    with patch.object(coupled, "_build_candidate", wraps=coupled._build_candidate) as build:
+        classes = _run_square(k_max=5)
+    kwargs = build.call_args_list[0].kwargs
+    geometry = kwargs["geometry"]
+    original = classes[0].representative
+    other = coupled._build_candidate(**kwargs)
+    assert not np.shares_memory(original.build_R_A, original.build_R_B)
+    for name, cached in (
+        ("build_R_A", geometry.build_r_a),
+        ("build_R_B", geometry.build_r_b),
+        ("build_common_right_transform", geometry.build_right),
+    ):
+        matrix = getattr(original, name)
+        assert not np.shares_memory(matrix, cached)
+        assert not np.shares_memory(matrix, getattr(other, name))
+        matrix[:] = 0
+        np.testing.assert_array_equal(getattr(other, name), cached)
+
+
+def test_traversal_geometry_is_released_before_candidates_are_materialized(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    finalize = coupled._finalize_coupled_match_search
+    build = coupled._build_candidate
+
+    def check_finalization(state):
+        assert state.geometry_cache and state.build_cache.physical_bases
+
+        def check_materialization(**kwargs):
+            assert not state.geometry_cache
+            assert not state.build_cache.physical_bases
+            assert not state.build_cache.alignments
+            return build(**kwargs)
+
+        with patch.object(coupled, "_build_candidate", check_materialization):
+            return finalize(state)
+
+    monkeypatch.setattr(coupled, "_finalize_coupled_match_search", check_finalization)
+    assert len(_run_square(k_max=5)) == 2
 
 
 def test_alignment_reuses_directions_but_checks_each_basis() -> None:
@@ -736,10 +805,14 @@ def test_alignment_reuses_directions_but_checks_each_basis() -> None:
         coupled, "_alignment_rotation", wraps=coupled._alignment_rotation,
     ) as rotate:
         original = cache.alignment(basis)
-        original[:] = 0.0
-        np.testing.assert_allclose(cache.alignment(sheared), [[0.6, 0.8], [-0.8, 0.6]])
+        shear = cache.alignment(sheared)
+        assert original.rotation is shear.rotation
+        np.testing.assert_allclose(shear.rotation, [[0.6, 0.8], [-0.8, 0.6]])
+        np.testing.assert_array_equal(shear.physical, shear.rotation @ sheared)
         assert rotate.call_count == 1
-        np.testing.assert_allclose(cache.alignment(reflected), [[0.6, 0.8], [0.8, -0.6]])
+        reverse = cache.alignment(reflected)
+        np.testing.assert_allclose(reverse.rotation, [[0.6, 0.8], [0.8, -0.6]])
+        np.testing.assert_array_equal(reverse.physical, reverse.rotation @ reflected)
         assert rotate.call_count == 2
         with pytest.raises(RuntimeError, match="right-handed"):
             cache.alignment(np.array([[3.0, 0.0], [4.0, 0.0]]))
@@ -774,11 +847,32 @@ def test_affine_strain_reuse_preserves_metric_order_and_exact_bits() -> None:
     assert coupled._BuildGaugeCache().affine_strain(a, b) is not strain
 
 
+def test_affine_whitening_reuses_only_the_exact_origin_within_one_search() -> None:
+    cache = coupled._BuildGaugeCache()
+    a = np.array([[1.0, 0.25], [0.25, 0.75]])
+    b = np.array([[0.9, 0.2], [0.2, 0.8]])
+    nearby = a.copy()
+    nearby[1, 1] = np.nextafter(a[1, 1], 1.0)
+    pairs = [(a, b), (a.copy(), a), (a, 0.01 * b), (nearby, b), (b, a)]
+    with patch.object(coupled, "invsqrt_spd", wraps=coupled.invsqrt_spd) as whiten:
+        results = [cache.affine_strain(left, right) for left, right in pairs]
+        assert whiten.call_count == 3
+        coupled._BuildGaugeCache().affine_strain(a, b)
+        assert whiten.call_count == 4
+
+    for (left, right), actual in zip(pairs, results, strict=True):
+        expected = coupled.AffineInvariantStrain2D.from_grams(left, right)
+        for name in ("mu", "principal_strains", "E", "E_iso", "E_dev"):
+            np.testing.assert_array_equal(getattr(actual, name), getattr(expected, name))
+
+
 def test_shared_affine_strain_arrays_stay_private_to_search(monkeypatch) -> None:
     _install_square_group(monkeypatch)
     strain_type = coupled.AffineInvariantStrain2D
     with (
-        patch.object(strain_type, "from_grams", wraps=strain_type.from_grams) as solve,
+        patch.object(
+            strain_type, "_from_symmetric_grams", wraps=strain_type._from_symmetric_grams,
+        ) as solve,
         patch.object(coupled, "_build_candidate", wraps=coupled._build_candidate) as build,
     ):
         classes = _run_square(k_max=5)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass, field
-from math import gcd
+from math import gcd, isfinite
 from typing import Any, Literal
 
 import numpy as np
@@ -26,7 +26,8 @@ from calm.math2d.paired_lattice import (
     _canonicalize_common_right_rank2_tuple,
     _primitiveize_pair_tuple_2d,
 )
-from calm.math2d.spd2x2 import cholesky2_spd, geodesic_spd
+from calm.math2d._core import sym2
+from calm.math2d.spd2x2 import _GeodesicCache2D, cholesky2_spd, invsqrt_spd
 from calm.symmetry.reduction import oriented_gauss_reduce_2d
 
 from calm.interface.matching._correspondence import (
@@ -178,12 +179,20 @@ def _matrix_key(matrix: np.ndarray) -> Matrix2Tuple:
     return a, b, c, d
 
 
+@dataclass(frozen=True, slots=True)
+class _AlignedBasis2D:
+    """Search-owned alignment and the physical columns it produced."""
+
+    rotation: np.ndarray
+    physical: np.ndarray
+
+
 def _alignment_gauge(
     basis: np.ndarray,
     *,
     directions: dict[tuple[bytes, bool], np.ndarray] | None = None,
-) -> np.ndarray:
-    """Return an orthogonal gauge aligning a right-handed build basis."""
+) -> _AlignedBasis2D:
+    """Align a build basis and retain the matrix checked for handedness."""
 
     matrix = np.asarray(basis, dtype=float)
     if matrix.shape != (2, 2) or not np.all(np.isfinite(matrix)):
@@ -199,9 +208,11 @@ def _alignment_gauge(
         rotation = _alignment_rotation(first, reflected=reflected)
         if directions is not None:
             directions[key] = rotation
-    if float(np.linalg.det(rotation @ matrix)) <= 0.0:
+    aligned = rotation @ matrix
+    if float(np.linalg.det(aligned)) <= 0.0:
         raise RuntimeError("build alignment gauge must produce a right-handed basis")
-    return rotation
+    aligned.flags.writeable = False
+    return _AlignedBasis2D(rotation, aligned)
 
 
 def _alignment_rotation(first: np.ndarray, *, reflected: bool) -> np.ndarray:
@@ -222,6 +233,7 @@ def _alignment_rotation(first: np.ndarray, *, reflected: bool) -> np.ndarray:
     determinant = float(np.linalg.det(rotation))
     if not np.isclose(abs(determinant), 1.0, atol=1e-12, rtol=1e-12):
         raise RuntimeError("build alignment gauge has invalid determinant")
+    rotation.flags.writeable = False
     return rotation
 
 
@@ -230,12 +242,26 @@ class _BuildGaugeCache:
     """Reuse exact 2x2 build inputs within one search, never across searches."""
 
     right_by_grams: dict[tuple[bytes, bytes], np.ndarray] = field(default_factory=dict)
+    physical_bases: dict[tuple[bytes, bytes], np.ndarray] = field(default_factory=dict)
     metrics: dict[bytes, tuple[np.ndarray, float]] = field(default_factory=dict)
+    geodesics: _GeodesicCache2D = field(default_factory=_GeodesicCache2D)
+    strain_origins: dict[bytes, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
     directions: dict[tuple[bytes, bool], np.ndarray] = field(default_factory=dict)
-    rotations: dict[bytes, np.ndarray] = field(default_factory=dict)
+    alignments: dict[bytes, _AlignedBasis2D] = field(default_factory=dict)
     strain_by_grams: dict[tuple[bytes, bytes], AffineInvariantStrain2D] = field(
         default_factory=dict
     )
+
+    def physical_basis(self, basis: np.ndarray, block: np.ndarray) -> np.ndarray:
+        """Apply a 2×2 integer block once per exact float64 surface basis."""
+
+        key = (basis.tobytes(), block.tobytes())
+        physical = self.physical_bases.get(key)
+        if physical is None:
+            physical = basis @ block
+            physical.flags.writeable = False
+            self.physical_bases[key] = physical
+        return physical
 
     def metric(self, basis: np.ndarray) -> tuple[np.ndarray, float]:
         """Reuse the unscaled Gram matrix of one exact physical basis."""
@@ -252,15 +278,15 @@ class _BuildGaugeCache:
         gram_a, scale_a = self.metric(basis_a)
         gram_b, scale_b = self.metric(basis_b)
         metric_scale = max(scale_a, scale_b)
-        if not np.isfinite(metric_scale) or metric_scale <= 0.0:
+        if not isfinite(metric_scale) or metric_scale <= 0.0:
             raise RuntimeError("primitive physical metrics must have finite positive scale")
         return gram_a / metric_scale, gram_b / metric_scale
 
-    def alignment(self, basis: np.ndarray) -> np.ndarray:
+    def alignment(self, basis: np.ndarray) -> _AlignedBasis2D:
         key = basis.tobytes()
-        if key not in self.rotations:
-            self.rotations[key] = _alignment_gauge(basis, directions=self.directions)
-        return self.rotations[key].copy()
+        if key not in self.alignments:
+            self.alignments[key] = _alignment_gauge(basis, directions=self.directions)
+        return self.alignments[key]
 
     def affine_strain(
         self, scaled_a: np.ndarray, scaled_b: np.ndarray
@@ -269,8 +295,12 @@ class _BuildGaugeCache:
 
         key = (scaled_a.tobytes(), scaled_b.tobytes())
         if key not in self.strain_by_grams:
-            self.strain_by_grams[key] = AffineInvariantStrain2D.from_grams(
-                scaled_a, scaled_b
+            if key[0] not in self.strain_origins:
+                a = sym2(scaled_a)
+                self.strain_origins[key[0]] = a, invsqrt_spd(a)
+            a, inverse = self.strain_origins[key[0]]
+            self.strain_by_grams[key] = AffineInvariantStrain2D._from_symmetric_grams(
+                a, sym2(scaled_b), X=inverse,
             )
         return self.strain_by_grams[key]
 
@@ -281,43 +311,43 @@ def _common_right_build(
     basis_a: np.ndarray,
     basis_b: np.ndarray,
     cache: _BuildGaugeCache | None = None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Return one symmetric common-right primitive build gauge.
+) -> tuple[np.ndarray, np.ndarray, _AlignedBasis2D, _AlignedBasis2D]:
+    """Return the integer build and its search-owned gauges and aligned bases.
 
     The common integer basis is selected by reducing the affine-invariant
     midpoint of the two primitive physical metrics.  The same proper right
     transform is then applied to both integer blocks.  Independent orthogonal
     Cartesian gauges fix deterministic right-handed embeddings; a reflection
-    appears only for an explicitly orientation-reversed correspondence.
+    appears only for an explicitly orientation-reversed correspondence. The
+    right transform and both alignments are shared and read-only.
     """
 
     primitive = np.asarray(primitive_matrix, dtype=int)
-    primitive_a = primitive[:2, :]
-    primitive_b = primitive[2:, :]
-    physical_a = np.asarray(basis_a, dtype=float) @ primitive_a
-    physical_b = np.asarray(basis_b, dtype=float) @ primitive_b
     if cache is None:
         cache = _BuildGaugeCache()
+    basis_a = np.asarray(basis_a, dtype=float)
+    basis_b = np.asarray(basis_b, dtype=float)
+    physical_a = cache.physical_basis(basis_a, primitive[:2])
+    physical_b = cache.physical_basis(basis_b, primitive[2:])
     # The midpoint depends only on the ordered, scaled metrics. Keep the
     # exact float64 bits here, including signed zero and roundoff differences.
     scaled_a, scaled_b = cache.scaled_grams(physical_a, physical_b)
     key = (scaled_a.tobytes(), scaled_b.tobytes())
     if key not in cache.right_by_grams:
-        midpoint = geodesic_spd(scaled_a, scaled_b, 0.5)
+        midpoint = cache.geodesics.midpoint(scaled_a, scaled_b)
         midpoint_basis = cholesky2_spd(midpoint, upper=True)
         _reduced, right, _embedding = oriented_gauss_reduce_2d(midpoint_basis)
         right = np.asarray(right, dtype=int)
         if _determinant_2d(right) != 1:
             raise RuntimeError("common build transform must have determinant +1")
+        right.flags.writeable = False
         cache.right_by_grams[key] = right
-    right = cache.right_by_grams[key].copy()
+    right = cache.right_by_grams[key]
 
     build = primitive @ right
-    build_a = build[:2, :]
-    build_b = build[2:, :]
-    rotation_a = cache.alignment(np.asarray(basis_a, dtype=float) @ build_a)
-    rotation_b = cache.alignment(np.asarray(basis_b, dtype=float) @ build_b)
-    return build, right, rotation_a, rotation_b
+    aligned_a = cache.alignment(cache.physical_basis(basis_a, build[:2]))
+    aligned_b = cache.alignment(cache.physical_basis(basis_b, build[2:]))
+    return build, right, aligned_a, aligned_b
 
 
 def _primitive_atom_count(
@@ -333,7 +363,7 @@ def _primitive_atom_count(
     return determinant_a * n_a + determinant_b * n_b
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class _CandidateGeometry2D:
     """Primitive-pair geometry shared by every repeated source witness."""
 
@@ -375,17 +405,13 @@ def _build_candidate_geometry(
     if atom_count > atom_limit:
         return None
 
-    build_matrix, build_right, build_r_a, build_r_b = _common_right_build(
+    build_matrix, build_right, aligned_a, aligned_b = _common_right_build(
         primitive,
         basis_a=basis_a,
         basis_b=basis_b,
         cache=build_cache,
     )
-    build_n_a = build_matrix[:2, :]
-    build_n_b = build_matrix[2:, :]
-    physical_a = build_r_a @ (np.asarray(basis_a, dtype=float) @ build_n_a)
-    physical_b = build_r_b @ (np.asarray(basis_b, dtype=float) @ build_n_b)
-    scaled_a, scaled_b = build_cache.scaled_grams(physical_a, physical_b)
+    scaled_a, scaled_b = build_cache.scaled_grams(aligned_a.physical, aligned_b.physical)
     ai_strain = build_cache.affine_strain(scaled_a, scaled_b)
     admitted_d_cell = _admitted_d_cell_for_scoring(
         ai_strain,
@@ -406,11 +432,11 @@ def _build_candidate_geometry(
         primitive_matrix=primitive,
         build_matrix=build_matrix,
         build_right=build_right,
-        build_r_a=build_r_a,
-        build_r_b=build_r_b,
+        build_r_a=aligned_a.rotation,
+        build_r_b=aligned_b.rotation,
         ai_strain=ai_strain,
-        physical_a=physical_a,
-        physical_b=physical_b,
+        physical_a=aligned_a.physical,
+        physical_b=aligned_b.physical,
         atom_count=atom_count,
         d_size=d_size,
         match_score=match_score,
@@ -490,9 +516,11 @@ def _build_candidate(
         primitive_N_B=primitive_matrix[2:, :],
         build_N_A=build_matrix[:2, :],
         build_N_B=build_matrix[2:, :],
-        build_common_right_transform=geometry.build_right,
-        build_R_A=geometry.build_r_a,
-        build_R_B=geometry.build_r_b,
+        # The cached transforms can be shared by either side and many classes.
+        # Each returned representative owns independently writable matrices.
+        build_common_right_transform=geometry.build_right.copy(),
+        build_R_A=geometry.build_r_a.copy(),
+        build_R_B=geometry.build_r_b.copy(),
         pair_canonicalization=pair_canonicalization,
         pair_identity_policy=pair_identity_policy,
         source_provenance=provenance,
@@ -1197,7 +1225,19 @@ def _traverse_scheduled_index_pair(
 def _finalize_coupled_match_search(
     state: _CoupledMatchSearchState,
 ) -> list[PrimitiveMatchClass2D]:
-    """Return deterministically ordered classes and validate audit accounting."""
+    """Consume traversal caches and return deterministically ordered classes."""
+
+    # Pending classes retain the winning geometries. Only the admitted keys
+    # are needed from the other geometries for the final audit.
+    state.build_cache = _BuildGaugeCache()
+    admitted_primitive_keys: set[tuple[int, ...]] = set()
+    if state.audit is not None:
+        admitted_primitive_keys = {
+            key
+            for key, geometry in state.geometry_cache.items()
+            if geometry is not None
+        }
+    state.geometry_cache.clear()
 
     # Complete the ranking before constructing any diagnostic-only values.
     keys = sorted(state.classes_by_key, key=state.representative_ranks.__getitem__)
@@ -1220,11 +1260,6 @@ def _finalize_coupled_match_search(
                 "member_pairs_expanded"
             ],
         )
-        admitted_primitive_keys = {
-            key
-            for key, geometry in state.geometry_cache.items()
-            if geometry is not None
-        }
         admitted_source_count = sum(
             1
             for factorization in state.primitive_cache.values()
