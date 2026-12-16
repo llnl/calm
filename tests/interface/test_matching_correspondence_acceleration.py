@@ -31,7 +31,7 @@ def test_whitening_uses_the_exact_common_scale_across_probes_and_partners() -> N
         eps_principal_max=0.2, orientation="all", metric_tolerance=0.0, entry_limit=None,
     )
     enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     with patch.object(
         correspondence, "invsqrt_spd", wraps=correspondence.invsqrt_spd,
     ) as whiten:
@@ -58,13 +58,75 @@ def test_whitening_keys_preserve_signed_zero_and_survive_record_cache_hits() -> 
         eps_principal_max=0.0, orientation="proper", metric_tolerance=0.0, entry_limit=1,
     )
     enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     records = enumerate_prepared(positive, positive, **controls)
     assert enumerate_prepared(negative, positive, **controls) == records
     assert correspondence._enumerate_cached.cache_info().misses == 2
+    assert correspondence._whiten_metric.cache_info().misses == 2
     fresh = prepare("A", np.eye(2), tolerance=0.0)
     assert enumerate_prepared(fresh, positive, **controls) is records
     assert correspondence._enumerate_cached.cache_info().hits == 1
+
+
+def test_shared_transform_keys_keep_strains_and_public_arrays_independent() -> None:
+    prepare = correspondence._prepare_correspondence_metric_2d
+    a = prepare("A", np.eye(2), tolerance=0.0)
+    b = prepare("B", np.diag([1.0, 1.1]), tolerance=0.0)
+    controls = dict(
+        eps_principal_max=0.1, orientation="proper", metric_tolerance=0.0, entry_limit=2,
+    )
+    correspondence._clear_correspondence_caches()
+    enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
+    original = enumerate_prepared(a, a, **controls)
+    stretched = enumerate_prepared(a, b, **controls)
+    assert len(original.records) == len(stretched.records) == 4
+    for (u, unstrained), (v, strained) in zip(original.records, stretched.records, strict=True):
+        assert u is v
+        assert unstrained == (0.0, 0.0)
+        np.testing.assert_allclose(strained, (0.0, 0.5 * np.log(1.1)), atol=1e-15, rtol=0)
+
+    public = correspondence.enumerate_basis_correspondences_2d
+    first = public(np.eye(2), np.eye(2), **controls)
+    second = public(np.eye(2), np.eye(2), **controls)
+    for left, right in zip(first, second, strict=True):
+        assert not np.shares_memory(left.U_B, right.U_B)
+        assert not np.shares_memory(left.principal_strains, right.principal_strains)
+        assert not np.shares_memory(left.transformed_gram_B, right.transformed_gram_B)
+
+
+def test_eviction_preserves_exact_correspondences_and_domain_statistics() -> None:
+    prepare = correspondence._prepare_correspondence_metric_2d
+    enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
+    a = prepare("A", np.eye(2), tolerance=0.0)
+    controls = dict(
+        eps_principal_max=0.1, orientation="proper", metric_tolerance=0.0, entry_limit=2,
+    )
+    correspondence._clear_correspondence_caches()
+    original_stats = {}
+    original = enumerate_prepared(a, a, stats=original_stats, **controls)
+    assert len(original.records) == 4
+
+    # Each larger B supplies a distinct common scale for the same A. Both
+    # the complete record and its normalized inverse must eventually expire.
+    for i in range(1, 4097):
+        b = prepare("B", np.diag([1.0, 1.0 + i / 50000]), tolerance=0.0)
+        enumerate_prepared(a, b, **controls)
+
+    records = correspondence._enumerate_cached.cache_info()
+    roots = correspondence._whiten_metric.cache_info()
+    assert records.currsize == 4096
+    assert 0 < roots.currsize <= 1024
+    repeated_stats = {}
+    repeated = enumerate_prepared(a, a, stats=repeated_stats, **controls)
+    assert correspondence._enumerate_cached.cache_info().misses == records.misses + 1
+    assert correspondence._whiten_metric.cache_info().misses == roots.misses + 1
+    assert repeated == original
+    assert repeated_stats == original_stats
+
+    correspondence._clear_correspondence_caches()
+    assert correspondence._enumerate_cached.cache_info().currsize == 0
+    assert correspondence._whiten_metric.cache_info().currsize == 0
+    assert correspondence._signed_transform_keys.cache_info().currsize == 0
 
 
 def test_whitened_spectrum_uses_both_off_diagonal_entries() -> None:
@@ -79,7 +141,7 @@ def test_orbit_probe_stops_at_first_witness_without_truncating_full_search(
     monkeypatch, threshold,
 ) -> None:
     monkeypatch.setattr(correspondence, "_VECTOR_DETERMINANT_PAIR_THRESHOLD", threshold)
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     metric = correspondence._prepare_correspondence_metric_2d(
         "G", np.eye(2), tolerance=0.0,
     )
@@ -119,13 +181,14 @@ def test_orbit_probe_checks_limit_but_skips_whitening_without_unimodular_pairs(
         eps_principal_max=0.0, orientation="all", metric_tolerance=0.0, existence_only=True,
     )
     enumerate_prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     monkeypatch.setattr(
         correspondence, "invsqrt_spd", lambda _: pytest.fail("no pair to whiten"),
     )
     with pytest.raises(correspondence.CorrespondenceEnumerationLimitError):
         enumerate_prepared(a, b, entry_limit=1, **controls)
     assert not enumerate_prepared(a, b, entry_limit=2, **controls).records
+    assert correspondence._whiten_metric.cache_info().currsize == 0
 
 
 @pytest.mark.parametrize(("off_diagonal", "admitted"), [(0.25, True), (0.5, False)])
@@ -157,7 +220,7 @@ def test_opposite_transforms_share_strain_work_and_keep_both_records(
 
     monkeypatch.setattr(correspondence, "_principal_strains", counted)
     monkeypatch.setattr(correspondence, "_VECTOR_DETERMINANT_PAIR_THRESHOLD", threshold)
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     stats = {}
     metric = np.array([[2.0, -0.3], [-0.3, 1.5]])
     results = correspondence.enumerate_basis_correspondences_2d(
@@ -186,7 +249,7 @@ def test_vectorized_determinant_screen_matches_scalar_path_exactly(
         "entry_limit": None,
     }
 
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     vector_stats: dict[str, int] = {}
     vectorized = correspondence.enumerate_basis_correspondences_2d(
         np.eye(2),
@@ -201,7 +264,7 @@ def test_vectorized_determinant_screen_matches_scalar_path_exactly(
         "_VECTOR_DETERMINANT_PAIR_THRESHOLD",
         10**12,
     )
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     scalar_stats: dict[str, int] = {}
     scalar = correspondence.enumerate_basis_correspondences_2d(
         np.eye(2),
@@ -237,7 +300,7 @@ def test_large_frozen_correspondence_oracles_use_bounded_chunks() -> None:
     )
 
     for metric_a, metric_b, eps, orientation, pair_count, accepted in workloads:
-        correspondence._enumerate_cached.cache_clear()
+        correspondence._clear_correspondence_caches()
         stats: dict[str, int] = {}
         results = correspondence.enumerate_basis_correspondences_2d(
             metric_a,
@@ -279,7 +342,7 @@ def test_prepared_enumeration_matches_public_records_and_reuses_validation() -> 
         metric_b,
         tolerance=1e-12,
     )
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     prepared = correspondence._enumerate_basis_correspondence_records_prepared_2d(
         prepared_a,
         prepared_b,

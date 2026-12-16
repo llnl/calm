@@ -39,9 +39,10 @@ from calm.interface.matching._correspondence import (
 )
 from calm.interface.matching._pair_identity import (
     _PairIdentityContext2D,
+    _PairIdentityWitness,
     _PairOrbitCache,
-    _canonicalize_primitive_pair_tuple_2d,
     _prepare_pair_identity_context_2d,
+    _primitive_pair_witness,
 )
 from calm.interface.matching._surface_orbits import (
     _build_surface_cell_orbit_index_prepared,
@@ -479,7 +480,7 @@ def _build_source_provenance(source: _SourceDescription) -> SourceMatchProvenanc
 def _candidate_rank_from_parts(
     *,
     geometry: _CandidateGeometry2D,
-    pair_canonicalization: PairCanonicalization2D,
+    pair_canonicalization: _PairIdentityWitness,
     source: _SourceDescription,
     source_index_pair: tuple[int, int],
 ) -> tuple[object, ...]:
@@ -542,7 +543,7 @@ class _PendingMatchClass:
     geometry: _CandidateGeometry2D
     source: _SourceDescription
     provenance: SourceMatchProvenance2D | None
-    pair_canonicalization: PairCanonicalization2D
+    pair_canonicalization: _PairIdentityWitness
     pair_identity_policy: PairIdentityPolicy2D
     weight: float
     source_count: int = 0
@@ -558,7 +559,7 @@ class _PendingMatchClass:
             representative=_build_candidate(
                 geometry=self.geometry,
                 provenance=provenance,
-                pair_canonicalization=self.pair_canonicalization,
+                pair_canonicalization=self.pair_canonicalization.materialize(),
                 pair_identity_policy=self.pair_identity_policy,
                 weight=self.weight,
             ),
@@ -575,7 +576,7 @@ def _consider_candidate(
     geometry: _CandidateGeometry2D,
     source: _SourceDescription,
     provenance: SourceMatchProvenance2D | None,
-    pair_canonicalization: PairCanonicalization2D,
+    pair_canonicalization: _PairIdentityWitness,
     pair_identity_policy: PairIdentityPolicy2D,
     weight: float,
 ) -> bool:
@@ -635,13 +636,14 @@ def _copy_surface_audit(
 
 
 _MetricCacheKey = tuple[float, tuple[int, ...], bytes]
+_MetricCache = dict[_MetricCacheKey, _PreparedCorrespondenceMetric2D]
 
 
 def _prepared_correspondence_metric(
     metric: np.ndarray,
     *,
     metric_tolerance: float,
-    cache: dict[_MetricCacheKey, _PreparedCorrespondenceMetric2D],
+    cache: _MetricCache,
 ) -> _PreparedCorrespondenceMetric2D:
     """Prepare one search-owned metric once from its exact float payload."""
 
@@ -665,22 +667,20 @@ def _orbit_pair_prefilter_status(
     strain_limit: float,
     metric_tolerance: float,
     entry_limit: int | None,
-    metric_cache: (
-        dict[_MetricCacheKey, _PreparedCorrespondenceMetric2D] | None
-    ) = None,
+    metric_caches: tuple[_MetricCache, _MetricCache] | None = None,
 ) -> Literal["admitted", "rejected", "inconclusive"]:
     """Classify the optimization-only representative-shape prefilter."""
 
-    cache = {} if metric_cache is None else metric_cache
+    cache_a, cache_b = ({}, {}) if metric_caches is None else metric_caches
     metric_a = _prepared_correspondence_metric(
         orbit_a.representative.shape_gram,
         metric_tolerance=metric_tolerance,
-        cache=cache,
+        cache=cache_a,
     )
     metric_b = _prepared_correspondence_metric(
         orbit_b.representative.shape_gram,
         metric_tolerance=metric_tolerance,
-        cache=cache,
+        cache=cache_b,
     )
     try:
         enumeration = _enumerate_basis_correspondence_records_prepared_2d(
@@ -729,6 +729,17 @@ def _resolve_surface_groups(
     return tuple(resolution_a.operations), tuple(resolution_b.operations)
 
 
+def _primitive_indices_by_repeat(k_a: int, k_b: int) -> dict[int, tuple[int, int]]:
+    """A common right factor divides both absolute block determinants."""
+
+    common = gcd(k_a, k_b)
+    return {
+        repeat: (k_a // repeat, k_b // repeat)
+        for repeat in range(1, common + 1)
+        if common % repeat == 0
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class _CoupledMatchSearchPlan:
     """Validated search-wide inputs and catalogs for one coupled search."""
@@ -752,6 +763,19 @@ class _CoupledMatchSearchPlan:
     pair_identity_context: _PairIdentityContext2D
     d_size_max: float
     index_pairs: tuple[tuple[int, int], ...]
+    last_source_by_primitive: dict[tuple[int, int], tuple[int, int]]
+    last_source_by_surface_index: dict[int, tuple[int, int]]
+
+
+@dataclass(slots=True)
+class _PrimitiveIndexRecords:
+    """Reusable records for one ordered pair of primitive block determinants."""
+
+    identity_cache: dict[Matrix4x2Tuple, _PairIdentityWitness] = field(default_factory=dict)
+    pair_orbit_cache: _PairOrbitCache = field(default_factory=dict)
+    geometry_cache: dict[Matrix4x2Tuple, _CandidateGeometry2D | None] = field(
+        default_factory=dict
+    )
 
 
 @dataclass(slots=True)
@@ -763,16 +787,10 @@ class _CoupledMatchSearchState:
     primitive_cache: dict[Matrix4x2Tuple, _PrimitivePairFactorizationTuple] = field(
         default_factory=dict
     )
-    identity_cache: dict[tuple[int, ...], PairCanonicalization2D] = field(
+    primitive_records: dict[tuple[int, int], _PrimitiveIndexRecords] = field(
         default_factory=dict
     )
-    pair_orbit_cache: _PairOrbitCache = field(default_factory=dict)
-    geometry_cache: dict[tuple[int, ...], _CandidateGeometry2D | None] = field(
-        default_factory=dict
-    )
-    correspondence_metric_cache: dict[
-        _MetricCacheKey, _PreparedCorrespondenceMetric2D
-    ] = field(default_factory=dict)
+    correspondence_metric_cache: dict[int, _MetricCache] = field(default_factory=dict)
     classes_by_key: dict[tuple[int, ...], _PendingMatchClass] = field(
         default_factory=dict
     )
@@ -780,6 +798,24 @@ class _CoupledMatchSearchState:
         default_factory=dict
     )
     admitted_source_count: int = 0
+    unique_admitted_sources: int = 0
+    unique_admitted_primitives: int = 0
+    unique_common_right_classes: int = 0
+
+    def finish_primitive_indices(self, indices: tuple[int, int]) -> None:
+        """Count and release a group after its last scheduled source pair."""
+
+        records = self.primitive_records.pop(indices)
+        if self.audit is None:
+            return
+        # A common right unimodular action preserves both absolute block
+        # determinants. Its classes are therefore disjoint across groups.
+        common_right_keys = set()
+        for key, geometry in records.geometry_cache.items():
+            if geometry is not None:
+                self.unique_admitted_primitives += 1
+                common_right_keys.add(_canonicalize_common_right_rank2_tuple(key).key)
+        self.unique_common_right_classes += len(common_right_keys)
 
 
 def _prepare_coupled_match_search(
@@ -964,6 +1000,20 @@ def _prepare_coupled_match_search(
         pair_identity_context=pair_identity_context,
         d_size_max=_compute_d_size(float(atom_limit), n_a, n_b),
         index_pairs=index_pairs,
+        # Use the actual traversal order, including nonconsecutive multiples.
+        last_source_by_primitive={
+            primitive: source
+            for source in index_pairs
+            for primitive in _primitive_indices_by_repeat(*source).values()
+        },
+        # A surface index can occur on either side. Atom-pruned pairs never
+        # reach the orbit prefilter and cannot reuse a prepared metric.
+        last_source_by_surface_index={
+            index: source
+            for source in index_pairs
+            if _safe_atom_lower_bound(*source, n_a, n_b) <= atom_limit
+            for index in source
+        },
     )
     if _search_context_trace_is_active():
         _emit_search_context(_build_search_trace_context(plan))
@@ -976,12 +1026,14 @@ def _traverse_orbit_pair(
     *,
     orbit_a: SurfaceCellOrbit2D,
     orbit_b: SurfaceCellOrbit2D,
+    metric_caches: tuple[_MetricCache, _MetricCache],
+    records_by_repeat: dict[int, _PrimitiveIndexRecords],
     audit_k: int,
 ) -> None:
     """Traverse one admitted surface-orbit pair and aggregate its sources."""
 
     audit = state.audit
-    metric_cache = state.correspondence_metric_cache
+    cache_a, cache_b = metric_caches
     strain_limit = plan.strain_limit
     metric_tolerance = plan.metric_tolerance
     entry_limit = plan.entry_limit
@@ -1002,7 +1054,7 @@ def _traverse_orbit_pair(
         strain_limit=strain_limit,
         metric_tolerance=metric_tolerance,
         entry_limit=entry_limit,
-        metric_cache=metric_cache,
+        metric_caches=metric_caches,
     )
     if audit is not None:
         audit.pairs.increment(
@@ -1013,8 +1065,6 @@ def _traverse_orbit_pair(
         return
 
     primitive_cache = state.primitive_cache
-    identity_cache = state.identity_cache
-    geometry_cache = state.geometry_cache
     classes_by_key = state.classes_by_key
     representative_ranks = state.representative_ranks
     policy = plan.policy
@@ -1028,12 +1078,12 @@ def _traverse_orbit_pair(
             metric_a = _prepared_correspondence_metric(
                 member_a.oriented_gram,
                 metric_tolerance=metric_tolerance,
-                cache=metric_cache,
+                cache=cache_a,
             )
             metric_b = _prepared_correspondence_metric(
                 member_b.oriented_gram,
                 metric_tolerance=metric_tolerance,
-                cache=metric_cache,
+                cache=cache_b,
             )
             try:
                 enumeration = _enumerate_basis_correspondence_records_prepared_2d(
@@ -1079,6 +1129,7 @@ def _traverse_orbit_pair(
                 ensure_np_int_tuple(transformed_b, name="source_N_B @ correspondence_U_B")
                 source_key = source_n_a + transformed_b
                 factorization = primitive_cache.get(source_key)
+                new_source = factorization is None
                 if factorization is None:
                     factorization = _primitiveize_pair_tuple_2d(source_key)
                     primitive_cache[source_key] = factorization
@@ -1109,15 +1160,17 @@ def _traverse_orbit_pair(
                     continue
 
                 primitive_key = factorization.primitive_matrix
-                pair_canonicalization = identity_cache.get(primitive_key)
+                records = records_by_repeat[factorization.repeat_index]
+                pair_canonicalization = records.identity_cache.get(primitive_key)
                 if pair_canonicalization is None:
-                    pair_canonicalization = _canonicalize_primitive_pair_tuple_2d(
+                    pair_canonicalization = _primitive_pair_witness(
                         primitive_key,
                         context=pair_identity_context,
-                        orbit_cache=state.pair_orbit_cache,
+                        orbit_cache=records.pair_orbit_cache,
                     )
-                    identity_cache[primitive_key] = pair_canonicalization
+                    records.identity_cache[primitive_key] = pair_canonicalization
 
+                geometry_cache = records.geometry_cache
                 if primitive_key not in geometry_cache:
                     geometry_cache[primitive_key] = _build_candidate_geometry(
                         primitive_matrix=np.asarray(primitive_key, dtype=int).reshape(4, 2),
@@ -1151,6 +1204,8 @@ def _traverse_orbit_pair(
                 provenance = None
                 if audit is not None:
                     audit.pairs.increment(audit_k, "candidates_admitted")
+                    if new_source:
+                        state.unique_admitted_sources += 1
                 audit_index = state.admitted_source_count
                 state.admitted_source_count += 1
                 if _admitted_match_trace_is_active():
@@ -1168,7 +1223,7 @@ def _traverse_orbit_pair(
                             enumerated_principal_log_strains=enumerated_strains,
                             geometry=geometry,
                             provenance=provenance,
-                            pair_canonicalization=pair_canonicalization,
+                            pair_canonicalization=pair_canonicalization.materialize(),
                             pair_identity_policy=policy,
                         )
                     )
@@ -1211,6 +1266,15 @@ def _traverse_scheduled_index_pair(
             audit.pairs.increment(audit_k, "atom_lower_bound_rejected")
         return
 
+    indices_by_repeat = _primitive_indices_by_repeat(k_a, k_b)
+    records_by_repeat = {
+        repeat: state.primitive_records.setdefault(indices, _PrimitiveIndexRecords())
+        for repeat, indices in indices_by_repeat.items()
+    }
+    metric_caches = (
+        state.correspondence_metric_cache.setdefault(k_a, {}),
+        state.correspondence_metric_cache.setdefault(k_b, {}),
+    )
     for orbit_a in plan.orbit_index_a.get(k_a, ()):
         for orbit_b in plan.orbit_index_b.get(k_b, ()):
             _traverse_orbit_pair(
@@ -1218,8 +1282,20 @@ def _traverse_scheduled_index_pair(
                 state,
                 orbit_a=orbit_a,
                 orbit_b=orbit_b,
+                metric_caches=metric_caches,
+                records_by_repeat=records_by_repeat,
                 audit_k=audit_k,
             )
+
+    # The source matrix fixes (k_a, k_b) by its two absolute determinants.
+    # Only the saturated primitive can recur at another scheduled index pair.
+    state.primitive_cache.clear()
+    for index in (k_a, k_b):
+        if plan.last_source_by_surface_index[index] == (k_a, k_b):
+            state.correspondence_metric_cache.pop(index, None)
+    for indices in indices_by_repeat.values():
+        if plan.last_source_by_primitive[indices] == (k_a, k_b):
+            state.finish_primitive_indices(indices)
 
 
 def _finalize_coupled_match_search(
@@ -1227,17 +1303,8 @@ def _finalize_coupled_match_search(
 ) -> list[PrimitiveMatchClass2D]:
     """Consume traversal caches and return deterministically ordered classes."""
 
-    # Pending classes retain the winning geometries. Only the admitted keys
-    # are needed from the other geometries for the final audit.
+    # Pending classes retain the winning geometry, identity and factorization.
     state.build_cache = _BuildGaugeCache()
-    admitted_primitive_keys: set[tuple[int, ...]] = set()
-    if state.audit is not None:
-        admitted_primitive_keys = {
-            key
-            for key, geometry in state.geometry_cache.items()
-            if geometry is not None
-        }
-    state.geometry_cache.clear()
 
     # Complete the ranking before constructing any diagnostic-only values.
     keys = sorted(state.classes_by_key, key=state.representative_ranks.__getitem__)
@@ -1260,20 +1327,11 @@ def _finalize_coupled_match_search(
                 "member_pairs_expanded"
             ],
         )
-        admitted_source_count = sum(
-            1
-            for factorization in state.primitive_cache.values()
-            if factorization.primitive_matrix in admitted_primitive_keys
-        )
-        common_right_keys = {
-            _canonicalize_common_right_rank2_tuple(key).key
-            for key in admitted_primitive_keys
-        }
         state.audit.identity_reduction = CoupledIdentityReductionCounts(
             admitted_descriptions=pair_totals["candidates_admitted"],
-            unique_admitted_source_pairs=admitted_source_count,
-            unique_admitted_primitive_pairs=len(admitted_primitive_keys),
-            unique_admitted_common_right_classes=len(common_right_keys),
+            unique_admitted_source_pairs=state.unique_admitted_sources,
+            unique_admitted_primitive_pairs=state.unique_admitted_primitives,
+            unique_admitted_common_right_classes=state.unique_common_right_classes,
             unique_final_pair_classes=len(classes),
         )
         state.audit.validate()

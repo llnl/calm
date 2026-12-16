@@ -344,7 +344,7 @@ def run_workload_trial(
     measure_memory: bool,
 ) -> dict[str, Any]:
     if clear_cache:
-        correspondence._enumerate_cached.cache_clear()
+        correspondence._clear_correspondence_caches()
     stats: dict[str, int] = {}
     if measure_memory:
         tracemalloc.start()
@@ -402,7 +402,7 @@ def _profile(
     workload: CorrespondencePerformanceWorkload,
     output_directory: str | Path | None,
 ) -> dict[str, Any]:
-    correspondence._enumerate_cached.cache_clear()
+    correspondence._clear_correspondence_caches()
     artifact = None
     if output_directory is not None:
         artifact = (
@@ -474,7 +474,7 @@ def run_qualification(
             if measure_memory
             else ()
         )
-        correspondence._enumerate_cached.cache_clear()
+        correspondence._clear_correspondence_caches()
         for _ in range(warmup_runs):
             run_workload_trial(
                 workload,

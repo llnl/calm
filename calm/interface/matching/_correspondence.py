@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
-from functools import cached_property, lru_cache
+from dataclasses import dataclass
+from functools import lru_cache
 from itertools import chain
 import math
 from struct import Struct
@@ -36,6 +36,11 @@ _INT64_DETERMINANT_SAFE_COMPONENT = math.isqrt(int(np.iinfo(np.int64).max) // 2)
 _ROUND_OFF = 64.0 * np.finfo(float).eps
 _FLOAT_TINY = np.finfo(float).tiny
 _METRIC_KEY = Struct("3d")
+# Keep enough complete domains for repeated searches. Many domains share
+# a much smaller set of integer transforms and normalized inverse roots.
+_ENUMERATION_CACHE_SIZE = 4096
+_TRANSFORM_CACHE_SIZE = 64
+_WHITENING_CACHE_SIZE = 1024
 
 _SymmetricMetric2D = tuple[float, float, float]
 _TransformKey2D = tuple[int, int, int, int]
@@ -56,48 +61,25 @@ class CorrespondenceEnumerationLimitError(RuntimeError):
         )
 
 
-@dataclass(frozen=True)
-class _WhiteningMetric2D:
-    """Normalized A metric keyed only by its three exact float64 entries."""
-
-    key: bytes
-
-    @cached_property
-    def inverse_sqrt(self) -> np.ndarray:
-        # Compute only after the entry limit and the orbit probe's empty-domain
-        # checks. The bounded record cache retains no reference to the search.
-        inverse = invsqrt_spd(_metric_array(_METRIC_KEY.unpack(self.key)))
-        inverse.flags.writeable = False
-        return inverse
-
-
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class _PreparedCorrespondenceMetric2D:
     """One validated symmetric metric reusable within a coupled search."""
 
     values: _SymmetricMetric2D
     scale: float
-    _origins: dict[float, _WhiteningMetric2D] = field(
-        default_factory=dict, init=False, repr=False, compare=False,
-    )
-
-    def origin(self, common_scale: float) -> _WhiteningMetric2D:
-        """Reuse whitening across partners with the same pair normalization."""
-        origin = self._origins.get(common_scale)
-        if origin is None:
-            origin = _WhiteningMetric2D(_metric_key(self, common_scale=common_scale))
-            self._origins[common_scale] = origin
-        return origin
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class _CorrespondenceProbe:
     """A witness or an empty domain, without full enumeration statistics."""
 
     records: tuple[_CorrespondenceRecord, ...]
 
 
-@dataclass(frozen=True)
+_EMPTY_PROBE = _CorrespondenceProbe(())
+
+
+@dataclass(frozen=True, slots=True)
 class _CachedCorrespondenceEnumeration:
     records: tuple[_CorrespondenceRecord, ...]
     required_entry_bound: int
@@ -274,6 +256,16 @@ def _principal_strains(
     return float(values[0]), float(values[1])
 
 
+@lru_cache(maxsize=_TRANSFORM_CACHE_SIZE)
+def _signed_transform_keys(
+    first: tuple[int, int], second: tuple[int, int],
+) -> tuple[_TransformKey2D, _TransformKey2D]:
+    """Share immutable U and -U across domains, keeping strains per metric pair."""
+    a, c = first
+    b, d = second
+    return (a, b, c, d), (-a, -b, -c, -d)
+
+
 def _append_admissible_pair(
     output: list[_CorrespondenceRecord],
     metric_b: np.ndarray,
@@ -302,10 +294,9 @@ def _append_admissible_pair(
         return
     if max(abs(strains[0]), abs(strains[1])) > effective_eps + strain_slack:
         return
-    a, c = first
-    b, d = second
-    output.append(((a, b, c, d), strains))
-    output.append(((-a, -b, -c, -d), strains))
+    transform_key, opposite_key = _signed_transform_keys(first, second)
+    output.append((transform_key, strains))
+    output.append((opposite_key, strains))
 
 
 def _use_vectorized_determinants(
@@ -380,9 +371,17 @@ def _enumerate_vectorized_determinants(
             yield first_chunk[row], candidates_second[column]
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=_WHITENING_CACHE_SIZE)
+def _whiten_metric(metric_key: bytes) -> np.ndarray:
+    """Reuse only computed inverse roots, keyed by exact normalized entries."""
+    inverse = invsqrt_spd(_metric_array(_METRIC_KEY.unpack(metric_key)))
+    inverse.flags.writeable = False
+    return inverse
+
+
+@lru_cache(maxsize=_ENUMERATION_CACHE_SIZE)
 def _enumerate_cached(
-    origin: _WhiteningMetric2D,
+    metric_a_key: bytes,
     metric_b_key: bytes,
     eps: float,
     orientation: CorrespondenceOrientation,
@@ -390,7 +389,7 @@ def _enumerate_cached(
     entry_limit: int | None,
     existence_only: bool,
 ) -> _CachedCorrespondenceEnumeration | _CorrespondenceProbe:
-    metric_a = _METRIC_KEY.unpack(origin.key)
+    metric_a = _METRIC_KEY.unpack(metric_a_key)
     metric_b = _METRIC_KEY.unpack(metric_b_key)
     effective_eps = eps + tolerance
 
@@ -424,7 +423,7 @@ def _enumerate_cached(
         tolerance=tolerance,
     )
     if existence_only and not candidates_first:
-        return _CorrespondenceProbe(())
+        return _EMPTY_PROBE
     if metric_a[0] == metric_a[2]:
         candidates_second = candidates_first
     else:
@@ -457,11 +456,11 @@ def _enumerate_cached(
         # A representative with no unimodular pair needs no whitening.
         first_pair = next(pairs, None)
         if first_pair is None:
-            return _CorrespondenceProbe(())
+            return _EMPTY_PROBE
         pairs = chain((first_pair,), pairs)
 
     metric_b_array = _metric_array(metric_b)
-    metric_a_inverse_sqrt = origin.inverse_sqrt
+    metric_a_inverse_sqrt = _whiten_metric(metric_a_key)
     strain_slack = _ROUND_OFF * max(1.0, effective_eps)
     output: list[_CorrespondenceRecord] = []
     unimodular_states_tested = 0
@@ -475,7 +474,7 @@ def _enumerate_cached(
         if existence_only and output:
             return _CorrespondenceProbe(tuple(output))
     if existence_only:
-        return _CorrespondenceProbe(())
+        return _EMPTY_PROBE
 
     output.sort(key=lambda item: item[0])
     return _CachedCorrespondenceEnumeration(
@@ -487,6 +486,13 @@ def _enumerate_cached(
         unimodular_states_tested=unimodular_states_tested,
         determinant_chunks=determinant_chunks,
     )
+
+
+def _clear_correspondence_caches() -> None:
+    """Reset all memoized values for cold correspondence measurements."""
+    _enumerate_cached.cache_clear()
+    _whiten_metric.cache_clear()
+    _signed_transform_keys.cache_clear()
 
 
 def _update_enumeration_stats(
@@ -525,7 +531,7 @@ def _enumerate_basis_correspondence_records_prepared_2d(
         raise ValueError("correspondence statistics require complete enumeration")
     common_scale = max(metric_a.scale, metric_b.scale)
     cached = _enumerate_cached(
-        metric_a.origin(common_scale),
+        _metric_key(metric_a, common_scale=common_scale),
         _metric_key(metric_b, common_scale=common_scale),
         float(eps_principal_max),
         orientation,

@@ -591,6 +591,131 @@ def test_primitive_geometry_is_reused_and_candidates_are_materialized_lazily(
     assert counts["candidates"] == len(classes) == 2
 
 
+def test_primitive_records_survive_until_the_last_scheduled_multiple(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    expected = _run_square(k_max=5)
+    # The last multiple of two comes after an unrelated pair. The primitive
+    # identity also occurs before its own source index is visited.
+    order = (2, 3, 4, 1, 5)
+    monkeypatch.setattr(
+        coupled, "compute_valid_hnf_index_pairs",
+        lambda *args, **kwargs: np.array([(k, k) for k in order]),
+    )
+    traverse = coupled._traverse_scheduled_index_pair
+    retained = []
+
+    def observe(plan, state, *, k_a, k_b):
+        traverse(plan, state, k_a=k_a, k_b=k_b)
+        assert not state.primitive_cache
+        retained.append(set(state.primitive_records))
+
+    monkeypatch.setattr(coupled, "_traverse_scheduled_index_pair", observe)
+    with (
+        patch.object(
+            coupled, "_primitive_pair_witness", wraps=coupled._primitive_pair_witness,
+        ) as identify,
+        patch.object(
+            coupled, "_build_candidate_geometry", wraps=coupled._build_candidate_geometry,
+        ) as solve,
+    ):
+        actual = _run_square(k_max=5)
+
+    assert retained == [
+        {(1, 1), (2, 2)}, {(1, 1), (2, 2)}, {(1, 1)}, {(1, 1)}, set(),
+    ]
+    assert identify.call_count == solve.call_count == 52
+    assert sum(item.source_count for item in actual) == 92
+    assert [_representative_signature(item) for item in actual] == [
+        _representative_signature(item) for item in expected
+    ]
+
+
+def test_prepared_metrics_expire_after_last_usable_index_on_either_side(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    # Indices 1 and 2 swap sides after a gap. The last pair is atom-pruned
+    # and must not extend the lifetime of the metrics for index 1.
+    schedule = ((2, 1), (3, 3), (1, 2), (1, 4))
+    monkeypatch.setattr(
+        coupled, "compute_valid_hnf_index_pairs", lambda *args: np.array(schedule),
+    )
+    traverse = coupled._traverse_scheduled_index_pair
+    retained = []
+
+    def observe(plan, state, *, k_a, k_b):
+        traverse(plan, state, k_a=k_a, k_b=k_b)
+        caches = state.correspondence_metric_cache
+        assert all(caches.values())
+        retained.append(set(caches))
+
+    monkeypatch.setattr(coupled, "_traverse_scheduled_index_pair", observe)
+    slab = _square_slab()
+    assert coupled.enumerate_coupled_match_classes_core(
+        slab, slab, k_max=4, eps_principal_max=0.7, N_at_max=3,
+    )
+    assert retained == [{1, 2}, {1, 2}, set(), set()]
+
+
+def test_source_audit_counts_duplicates_once_and_excludes_atom_rejections(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    (expected,) = _run_square(k_max=5, atom_limit=2)
+    enumerate_records = coupled._enumerate_basis_correspondence_records_prepared_2d
+
+    def duplicate_sources(*args, **kwargs):
+        result = enumerate_records(*args, **kwargs)
+        if kwargs.get("existence_only"):
+            return result
+        for field in (
+            "column_pairs_tested", "unimodular_states_tested", "strain_admissible_states",
+        ):
+            kwargs["stats"][field] *= 2
+        return SimpleNamespace(records=result.records * 2)
+
+    monkeypatch.setattr(
+        coupled, "_enumerate_basis_correspondence_records_prepared_2d", duplicate_sources,
+    )
+    audit = coupled.CoupledMatchEnumerationAudit.empty(k_max=5)
+    slab = _square_slab()
+    (actual,) = coupled.enumerate_coupled_match_classes_core(
+        slab, slab, k_max=5, eps_principal_max=1.0e-10, N_at_max=2,
+        pair_symmetry_policy="full", correspondence_orientation="proper", audit=audit,
+    )
+    totals = audit.pairs.totals()
+    assert totals["unique_source_pairs_primitiveized"] == 92
+    assert totals["primitiveization_cache_hits"] == 92
+    assert totals["primitive_atom_rejected"] > 0
+    assert audit.identity_reduction is not None
+    assert audit.identity_reduction.unique_admitted_source_pairs == expected.source_count
+    assert audit.identity_reduction.admitted_descriptions == 2 * expected.source_count
+    assert actual.source_count == 2 * expected.source_count
+
+
+def test_identity_matrices_are_only_materialized_for_results_and_traces(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    materialize = coupled._PairIdentityWitness.materialize
+    witnesses = []
+
+    def observe(witness):
+        witnesses.append(witness)
+        return materialize(witness)
+
+    monkeypatch.setattr(coupled._PairIdentityWitness, "materialize", observe)
+    classes = _run_square(k_max=5)
+    assert len(witnesses) == len(classes) == 2
+    first = materialize(witnesses[0])
+    second = materialize(witnesses[0])
+    for name in (
+        "canonical_matrix", "point_operation_A", "point_operation_B", "common_right_transform",
+    ):
+        np.testing.assert_array_equal(getattr(first, name), getattr(second, name))
+        assert not np.shares_memory(getattr(first, name), getattr(second, name))
+
+    witnesses.clear()
+    with _capture_admitted_match_records() as records:
+        traced = _run_square(k_max=5)
+    assert len(records) == 92
+    assert len(witnesses) == len(records) + len(traced)
+
+
 def test_diagnostics_wait_for_final_representatives_even_with_tracing(monkeypatch) -> None:
     _install_square_group(monkeypatch)
     expected = _run_square(k_max=5)
@@ -781,10 +906,14 @@ def test_traversal_geometry_is_released_before_candidates_are_materialized(monke
     build = coupled._build_candidate
 
     def check_finalization(state):
-        assert state.geometry_cache and state.build_cache.physical_bases
+        assert not state.primitive_cache
+        assert not state.primitive_records
+        assert not state.correspondence_metric_cache
+        assert state.build_cache.physical_bases
 
         def check_materialization(**kwargs):
-            assert not state.geometry_cache
+            assert not state.primitive_cache
+            assert not state.primitive_records
             assert not state.build_cache.physical_bases
             assert not state.build_cache.alignments
             return build(**kwargs)
@@ -894,9 +1023,7 @@ def test_coupled_search_state_owns_fresh_search_scoped_caches() -> None:
 
     cache_names = (
         "primitive_cache",
-        "identity_cache",
-        "pair_orbit_cache",
-        "geometry_cache",
+        "primitive_records",
         "correspondence_metric_cache",
         "classes_by_key",
         "representative_ranks",
@@ -904,5 +1031,13 @@ def test_coupled_search_state_owns_fresh_search_scoped_caches() -> None:
     for name in cache_names:
         first_cache = getattr(first, name)
         second_cache = getattr(second, name)
+        assert first_cache == second_cache == {}
+        assert first_cache is not second_cache
+
+    first_records = coupled._PrimitiveIndexRecords()
+    second_records = coupled._PrimitiveIndexRecords()
+    for name in ("identity_cache", "pair_orbit_cache", "geometry_cache"):
+        first_cache = getattr(first_records, name)
+        second_cache = getattr(second_records, name)
         assert first_cache == second_cache == {}
         assert first_cache is not second_cache

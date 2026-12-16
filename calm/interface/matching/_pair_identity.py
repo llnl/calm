@@ -92,8 +92,8 @@ def restrict_surface_group_for_pair_identity(
 class _PairIdentityContext2D:
     """Validated search-scoped state for primitive-pair canonicalization."""
 
-    group_a_items: tuple[tuple[Matrix2Tuple, np.ndarray], ...]
-    group_b_items: tuple[tuple[Matrix2Tuple, np.ndarray], ...]
+    group_a: tuple[Matrix2Tuple, ...]
+    group_b: tuple[Matrix2Tuple, ...]
     exchange_modes: tuple[bool, ...]
     sign_pair_limit: int
 
@@ -103,10 +103,7 @@ class _PairIdentityContext2D:
 
         if True in self.exchange_modes:
             return 0
-        return _orbit_entry_limit(
-            tuple(key for key, _ in self.group_a_items),
-            tuple(key for key, _ in self.group_b_items),
-        )
+        return _orbit_entry_limit(self.group_a, self.group_b)
 
 
 def _orbit_entry_limit(
@@ -153,13 +150,13 @@ def _index_pair_orbit(
 
     denominator, numerator = _pair_map(canonical[:4], canonical[4:])
     inverses_b = []
-    for key, _ in context.group_b_items:
+    for key in context.group_b:
         a, b, c, d = key
         inverses_b.append((d, -b, -c, a) if det2_tuple(key) > 0 else (-d, b, c, -a))
-    operations_a = context.group_a_items
+    operations_a = context.group_a
     if context.sign_pair_limit:
         operations_a = operations_a[:len(operations_a) // 2]
-    for i, (operation_a, _) in enumerate(operations_a):
+    for i, operation_a in enumerate(operations_a):
         product = multiply2_tuple(numerator, operation_a)
         for j, inverse_b in enumerate(inverses_b):
             preimage = (denominator, multiply2_tuple(inverse_b, product))
@@ -205,19 +202,51 @@ def _prepare_pair_identity_context_2d(
     keys_a = tuple(_matrix_key(operation) for operation in group_a)
     keys_b = tuple(_matrix_key(operation) for operation in group_b)
     return _PairIdentityContext2D(
-        group_a_items=tuple(zip(keys_a, group_a, strict=True)),
-        group_b_items=tuple(zip(keys_b, group_b, strict=True)),
+        group_a=keys_a,
+        group_b=keys_b,
         exchange_modes=(False, True) if policy.identify_material_exchange else (False,),
         sign_pair_limit=_sign_pair_limit(keys_a, keys_b),
     )
 
 
-def _canonicalize_primitive_pair_tuple_2d(
+@dataclass(frozen=True, slots=True)
+class _PairIdentityWitness:
+    """Exact winning operations, without per-primitive NumPy copies."""
+
+    key: Matrix4x2Tuple
+    operation_a: Matrix2Tuple
+    operation_b: Matrix2Tuple
+    right_transform: Matrix2Tuple
+    pivot_rows: tuple[int, int]
+    exchanged: bool
+
+    def materialize(self) -> PairCanonicalization2D:
+        """Build an independent, validated witness for a result or trace."""
+        return PairCanonicalization2D(
+            key=self.key,
+            canonical_matrix=tuple_to_int_array(
+                self.key,
+                shape=(4, 2),
+                name="canonicalize_primitive_pair_2d(canonical_matrix)",
+            ),
+            point_operation_A=np.asarray(self.operation_a, dtype=np.int_).reshape(2, 2),
+            point_operation_B=np.asarray(self.operation_b, dtype=np.int_).reshape(2, 2),
+            common_right_transform=tuple_to_int_array(
+                self.right_transform,
+                shape=(2, 2),
+                name="canonicalize_primitive_pair_2d(common_right_transform)",
+            ),
+            pivot_rows=self.pivot_rows,
+            material_exchange_applied=self.exchanged,
+        )
+
+
+def _primitive_pair_witness(
     source: Matrix4x2Tuple,
     *,
     context: _PairIdentityContext2D,
     orbit_cache: _PairOrbitCache | None = None,
-) -> PairCanonicalization2D:
+) -> _PairIdentityWitness:
     """Canonicalize one validated tuple using search-scoped group state."""
 
     if _determinantal_divisor_tuple(source) != 1:
@@ -229,8 +258,8 @@ def _canonicalize_primitive_pair_tuple_2d(
     # (-A, -B) differs from (A, B) by the common right action -I. If both
     # operation sets contain their negatives, the first half of sorted A
     # wins every such tie, with all B operations still available.
-    operations_a = context.group_a_items
-    operations_b = context.group_b_items
+    operations_a = context.group_a
+    operations_b = context.group_b
     max_entry = max(map(abs, source))
     if max_entry <= context.sign_pair_limit:
         operations_a = operations_a[:len(operations_a) // 2]
@@ -243,16 +272,16 @@ def _canonicalize_primitive_pair_tuple_2d(
         if indices is not None:
             # Recompute the pivot and right witness in this source's basis.
             i, j = indices
-            operations_a = (context.group_a_items[i],)
-            operations_b = (context.group_b_items[j],)
+            operations_a = (context.group_a[i],)
+            operations_b = (context.group_b[j],)
             orbit_cache = None
     images_a = tuple(
-        (left_multiply2_tuple(key, block_a), operation)
-        for key, operation in operations_a
+        (left_multiply2_tuple(operation, block_a), operation)
+        for operation in operations_a
     )
     images_b = tuple(
-        (left_multiply2_tuple(key, block_b), operation)
-        for key, operation in operations_b
+        (left_multiply2_tuple(operation, block_b), operation)
+        for operation in operations_b
     )
     best = None
     for exchanged in context.exchange_modes:
@@ -276,23 +305,26 @@ def _canonicalize_primitive_pair_tuple_2d(
     if orbit_cache is not None:
         _index_pair_orbit(best.key, context, orbit_cache)
 
-    return PairCanonicalization2D(
+    return _PairIdentityWitness(
         key=best.key,
-        canonical_matrix=tuple_to_int_array(
-            best.key,
-            shape=(4, 2),
-            name="canonicalize_primitive_pair_2d(canonical_matrix)",
-        ),
-        point_operation_A=np.array(best_operation_a, dtype=np.int_, copy=True),
-        point_operation_B=np.array(best_operation_b, dtype=np.int_, copy=True),
-        common_right_transform=tuple_to_int_array(
-            best.right_transform,
-            shape=(2, 2),
-            name="canonicalize_primitive_pair_2d(common_right_transform)",
-        ),
+        operation_a=best_operation_a,
+        operation_b=best_operation_b,
+        right_transform=best.right_transform,
         pivot_rows=best.pivot_rows,
-        material_exchange_applied=best_exchanged,
+        exchanged=best_exchanged,
     )
+
+
+def _canonicalize_primitive_pair_tuple_2d(
+    source: Matrix4x2Tuple,
+    *,
+    context: _PairIdentityContext2D,
+    orbit_cache: _PairOrbitCache | None = None,
+) -> PairCanonicalization2D:
+    """Return the canonical pair and detached matrix witnesses."""
+    return _primitive_pair_witness(
+        source, context=context, orbit_cache=orbit_cache,
+    ).materialize()
 
 
 def canonicalize_primitive_pair_2d(
