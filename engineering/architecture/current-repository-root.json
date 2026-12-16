@@ -15,6 +15,8 @@
     "pytest.ini": "Pytest discovery, import-path, warning, and marker policy."
   },
   "owned_directories": {
+    ".agents": "Repository-local CALM skills for Codex.",
+    ".codex": "CALM model defaults and Codex reviewer definitions without personal settings or credentials.",
     ".github": "GitHub-hosted documentation workflow for repository mirrors.",
     "archive": "Deliberate historical evidence excluded from active package ownership.",
     "benchmarks": "Repository-only benchmark and qualification workloads.",

@@ -41,6 +41,8 @@ def test_repository_root_checker_accepts_the_current_tree() -> None:
         "pytest.ini",
     ]
     assert payload["effective_root_directories"] == [
+        ".agents",
+        ".codex",
         ".github",
         "archive",
         "benchmarks",

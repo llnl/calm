@@ -1,0 +1,3 @@
+interface:
+  display_name: "CALM Visual Interface"
+  short_description: "Inspect figures, tables, notebooks and terminal views"
