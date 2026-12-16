@@ -343,7 +343,8 @@ class _CandidateGeometry2D:
     build_r_a: np.ndarray
     build_r_b: np.ndarray
     ai_strain: AffineInvariantStrain2D
-    zm_strain: ZMStrain2D
+    physical_a: np.ndarray
+    physical_b: np.ndarray
     atom_count: int
     d_size: float
     match_score: float
@@ -401,7 +402,6 @@ def _build_candidate_geometry(
         _normalize_d_size(d_size, d_size_max),
         weight,
     )
-    zm_strain = ZMStrain2D.from_bases(physical_a, physical_b)
     return _CandidateGeometry2D(
         primitive_matrix=primitive,
         build_matrix=build_matrix,
@@ -409,7 +409,8 @@ def _build_candidate_geometry(
         build_r_a=build_r_a,
         build_r_b=build_r_b,
         ai_strain=ai_strain,
-        zm_strain=zm_strain,
+        physical_a=physical_a,
+        physical_b=physical_b,
         atom_count=atom_count,
         d_size=d_size,
         match_score=match_score,
@@ -480,7 +481,7 @@ def _build_candidate(
     pair_identity_policy: PairIdentityPolicy2D,
     weight: float,
 ) -> PrimitiveMatchCandidate2D:
-    """Materialize a candidate only when it can be a representative."""
+    """Materialize a final representative, including its reporting diagnostics."""
 
     primitive_matrix = geometry.primitive_matrix
     build_matrix = geometry.build_matrix
@@ -498,7 +499,7 @@ def _build_candidate(
         # The frozen strain object contains writable arrays. Detach them only
         # when a representative leaves the private geometry cache.
         ai_strain=deepcopy(geometry.ai_strain),
-        zm_strain=geometry.zm_strain,
+        zm_strain=ZMStrain2D.from_bases(geometry.physical_a, geometry.physical_b),
         atom_count=geometry.atom_count,
         d_size=geometry.d_size,
         match_score=geometry.match_score,
@@ -506,8 +507,41 @@ def _build_candidate(
     )
 
 
+@dataclass(slots=True)
+class _PendingMatchClass:
+    """Accumulate all sources while keeping only the current winner's inputs."""
+
+    geometry: _CandidateGeometry2D
+    source: _SourceDescription
+    provenance: SourceMatchProvenance2D | None
+    pair_canonicalization: PairCanonicalization2D
+    pair_identity_policy: PairIdentityPolicy2D
+    weight: float
+    source_count: int = 0
+    source_index_pairs: set[tuple[int, int]] = field(default_factory=set)
+    repeat_indices: set[int] = field(default_factory=set)
+
+    def materialize(self) -> PrimitiveMatchClass2D:
+        provenance = self.provenance
+        if provenance is None:
+            provenance = _build_source_provenance(self.source)
+        return PrimitiveMatchClass2D(
+            pair_key=self.pair_canonicalization.key,
+            representative=_build_candidate(
+                geometry=self.geometry,
+                provenance=provenance,
+                pair_canonicalization=self.pair_canonicalization,
+                pair_identity_policy=self.pair_identity_policy,
+                weight=self.weight,
+            ),
+            source_count=self.source_count,
+            source_index_pairs=self.source_index_pairs,
+            repeat_indices=self.repeat_indices,
+        )
+
+
 def _consider_candidate(
-    classes_by_key: dict[tuple[int, ...], PrimitiveMatchClass2D],
+    classes_by_key: dict[tuple[int, ...], _PendingMatchClass],
     representative_ranks: dict[tuple[int, ...], tuple[object, ...]],
     *,
     geometry: _CandidateGeometry2D,
@@ -528,35 +562,28 @@ def _consider_candidate(
         source_index_pair=source_index_pair,
     )
     match_class = classes_by_key.get(pair_key)
-    if match_class is not None:
-        match_class.source_count += 1
-        match_class.source_index_pairs.add(source_index_pair)
-        match_class.repeat_indices.add(repeat_index)
-        if rank >= representative_ranks[pair_key]:
-            return False
-
-    if provenance is None:
-        provenance = _build_source_provenance(source)
-    candidate = _build_candidate(
-        geometry=geometry,
-        provenance=provenance,
-        pair_canonicalization=pair_canonicalization,
-        pair_identity_policy=pair_identity_policy,
-        weight=weight,
-    )
-    representative_ranks[pair_key] = rank
+    created = match_class is None
     if match_class is None:
-        classes_by_key[pair_key] = PrimitiveMatchClass2D(
-            pair_key=pair_key,
-            representative=candidate,
-            source_count=1,
-            source_index_pairs={source_index_pair},
-            repeat_indices={repeat_index},
+        match_class = _PendingMatchClass(
+            geometry=geometry,
+            source=source,
+            provenance=provenance,
+            pair_canonicalization=pair_canonicalization,
+            pair_identity_policy=pair_identity_policy,
+            weight=weight,
         )
-        return True
-
-    match_class.representative = candidate
-    return False
+        classes_by_key[pair_key] = match_class
+        representative_ranks[pair_key] = rank
+    elif rank < representative_ranks[pair_key]:
+        match_class.geometry = geometry
+        match_class.source = source
+        match_class.provenance = provenance
+        match_class.pair_canonicalization = pair_canonicalization
+        representative_ranks[pair_key] = rank
+    match_class.source_count += 1
+    match_class.source_index_pairs.add(source_index_pair)
+    match_class.repeat_indices.add(repeat_index)
+    return created
 
 
 def _copy_surface_audit(
@@ -718,7 +745,7 @@ class _CoupledMatchSearchState:
     correspondence_metric_cache: dict[
         _MetricCacheKey, _PreparedCorrespondenceMetric2D
     ] = field(default_factory=dict)
-    classes_by_key: dict[tuple[int, ...], PrimitiveMatchClass2D] = field(
+    classes_by_key: dict[tuple[int, ...], _PendingMatchClass] = field(
         default_factory=dict
     )
     representative_ranks: dict[tuple[int, ...], tuple[object, ...]] = field(
@@ -1172,10 +1199,9 @@ def _finalize_coupled_match_search(
 ) -> list[PrimitiveMatchClass2D]:
     """Return deterministically ordered classes and validate audit accounting."""
 
-    classes = list(state.classes_by_key.values())
-    # The saved representative rank already includes the exact pair key and
-    # all source tie-breakers. Reuse it instead of rereading witness arrays.
-    classes.sort(key=lambda item: state.representative_ranks[item.pair_key])
+    # Complete the ranking before constructing any diagnostic-only values.
+    keys = sorted(state.classes_by_key, key=state.representative_ranks.__getitem__)
+    classes = [state.classes_by_key[key].materialize() for key in keys]
     if state.audit is not None:
         search_space = state.audit.search_space
         if search_space is None:

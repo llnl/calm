@@ -591,6 +591,49 @@ def test_primitive_geometry_is_reused_and_candidates_are_materialized_lazily(
     assert counts["candidates"] == len(classes) == 2
 
 
+def test_diagnostics_wait_for_final_representatives_even_with_tracing(monkeypatch) -> None:
+    _install_square_group(monkeypatch)
+    expected = _run_square(k_max=5)
+    # Visit repeated sources first so that the identity winner is replaced.
+    index_pairs = coupled.compute_valid_hnf_index_pairs
+    monkeypatch.setattr(
+        coupled, "compute_valid_hnf_index_pairs",
+        lambda *args, **kwargs: index_pairs(*args, **kwargs)[::-1],
+    )
+    with (
+        patch.object(
+            coupled.ZMStrain2D, "from_bases", wraps=coupled.ZMStrain2D.from_bases,
+        ) as diagnostic,
+        _capture_admitted_match_records() as records,
+    ):
+        actual = _run_square(k_max=5)
+
+    assert len(records) == 92
+    assert diagnostic.call_count == len(actual) == 2
+    for before, after in zip(expected, actual, strict=True):
+        assert _representative_signature(after) == _representative_signature(before)
+        assert after.representative.match_score == before.representative.match_score
+        assert after.representative.zm_strain == before.representative.zm_strain
+
+
+def test_diagnostic_uses_both_aligned_physical_bases(monkeypatch) -> None:
+    _install_group(monkeypatch, (np.eye(2, dtype=int),))
+    a = np.array([[1.0, 0.25], [0.0, 1.2]])
+    b = np.array([[1.1, 0.3], [0.0, 1.15]])
+    classes = coupled.enumerate_coupled_match_classes_core(
+        _slab_from_basis(a), _slab_from_basis(b),
+        k_max=3, eps_principal_max=0.2, correspondence_orientation="all",
+    )
+    assert classes
+    for item in classes:
+        candidate = item.representative
+        expected = coupled.ZMStrain2D.from_bases(
+            candidate.build_R_A @ (a @ candidate.build_N_A),
+            candidate.build_R_B @ (b @ candidate.build_N_B),
+        )
+        assert candidate.zm_strain == expected
+
+
 def test_source_witnesses_are_lazy_except_when_tracing(monkeypatch) -> None:
     _install_square_group(monkeypatch)
     with patch.object(

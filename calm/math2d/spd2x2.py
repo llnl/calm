@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from ._core import _as_2x2, det2, sym2
-from .sym2x2 import _eigh2_psd_clamp, eigh2_sym, eigvals2_spd
+from .sym2x2 import _eigh2_psd_clamp, _eigvals2_symmetric, eigh2_sym
 
 
 def _affine_combo_sym2(G: np.ndarray, alpha: float, beta: float) -> np.ndarray:
@@ -195,14 +195,12 @@ def log_spd(G: np.ndarray, *, eps: float | None = None) -> np.ndarray:
     """
     G = check_spd2(G, tol=0.0, symmetrize=True)
 
-    w = eigvals2_spd(G)
-
+    w = _eigvals2_symmetric(G)
+    w0, w1 = float(w[0]), float(w[1])
     if eps is None:
-        if np.any(w <= 0.0):
+        if w0 <= 0.0 or w1 <= 0.0:
             # Keep identical error contract to the prior implementation.
             raise ValueError(f"log_spd: G must be SPD; eigenvalues={w}")
-        w0c = float(w[0])
-        w1c = float(w[1])
     else:
         if eps <= 0.0:
             raise ValueError("log_spd: eps must be > 0 when provided")
@@ -211,20 +209,19 @@ def log_spd(G: np.ndarray, *, eps: float | None = None) -> np.ndarray:
         # even if the closed-form eigenvalues hit 0 due to cancellation.
         # If flooring is actually needed, fall back to the previous
         # eigendecomposition path to preserve edge-case behavior exactly.
-        if float(w[0]) < float(eps) or float(w[1]) < float(eps):
+        if w0 < float(eps) or w1 < float(eps):
             wf, Q = eigh2_sym(G, symmetrize=False)
             wf = np.maximum(wf, eps)
             return sym2((Q * np.log(wf)) @ Q.T)
 
-        w0c = float(w[0])
-        w1c = float(w[1])
+    return _log_spd_from_spectrum(G, w0, w1)
 
-    w0 = float(w[0])
-    w1 = float(w[1])
+
+def _log_spd_from_spectrum(G: np.ndarray, w0: float, w1: float) -> np.ndarray:
+    """Compute the log of a checked SPD matrix with known positive eigenvalues."""
+
     delta = w1 - w0
-
-    y0 = float(np.log(w0c))
-    y1 = float(np.log(w1c))
+    y0 = float(np.log(w0))
 
     if delta == 0.0:
         beta = 1.0 / w0
@@ -235,26 +232,29 @@ def log_spd(G: np.ndarray, *, eps: float | None = None) -> np.ndarray:
             ydiff = float(np.log1p(delta / w0))
             beta = ydiff / delta
         else:
-            beta = (y1 - y0) / delta
+            beta = (float(np.log(w1)) - y0) / delta
 
     alpha = y0 - beta * w0
     return _affine_combo_sym2(G, alpha, beta)
 
 
+def _root_spectrum(G: np.ndarray, name: str) -> tuple[float, float, float]:
+    """Return the lower eigenvalue and both principal roots for a checked matrix."""
+
+    w = _eigvals2_symmetric(G)
+    w0, w1 = float(w[0]), float(w[1])
+    if w0 <= 0.0 or w1 <= 0.0:
+        raise ValueError(f"{name}: G must be SPD; eigenvalues={w}")
+    return w0, float(np.sqrt(w0)), float(np.sqrt(w1))
+
+
 def sqrt_spd(G: np.ndarray) -> np.ndarray:
     """Principal matrix square root for 2×2 SPD (eigenvalue-only, no matmul)."""
     G = check_spd2(G, tol=0.0, symmetrize=True)
+    return _sqrt_from_spectrum(G, *_root_spectrum(G, "sqrt_spd"))
 
-    w = eigvals2_spd(G)
-    if np.any(w <= 0.0):
-        raise ValueError(f"sqrt_spd: G must be SPD; eigenvalues={w}")
 
-    w0 = float(w[0])
-    w1 = float(w[1])
-
-    s0 = float(np.sqrt(w0))
-    s1 = float(np.sqrt(w1))
-
+def _sqrt_from_spectrum(G: np.ndarray, w0: float, s0: float, s1: float) -> np.ndarray:
     # Stable divided difference for sqrt: (s1 - s0)/(w1 - w0) = 1/(s0 + s1)
     beta = 1.0 / (s0 + s1)
     alpha = s0 - beta * w0
@@ -265,15 +265,15 @@ def invsqrt_spd(G: np.ndarray) -> np.ndarray:
     """Inverse principal square root for 2×2 SPD without affine cancellation."""
     G = check_spd2(G, tol=0.0, symmetrize=True)
 
-    w = eigvals2_spd(G)
-    if np.any(w <= 0.0):
-        raise ValueError(f"invsqrt_spd: G must be SPD; eigenvalues={w}")
+    _, s0, s1 = _root_spectrum(G, "invsqrt_spd")
+    return _invsqrt_from_roots(G, s0, s1)
 
+
+def _invsqrt_from_roots(G: np.ndarray, s0: float, s1: float) -> np.ndarray:
     # G^(-1/2) = (adj(G) + sqrt(det(G))*I) /
     #            (sqrt(det(G)) * (sqrt(w0) + sqrt(w1))).
     # Unlike alpha*I + beta*G, both diagonal numerators are sums of
     # positive values, so elongated cells do not lose precision by cancellation.
-    s0, s1 = float(np.sqrt(w[0])), float(np.sqrt(w[1]))
     root_det = s0 * s1
     numerator = np.array(
         [
@@ -344,7 +344,8 @@ def _power_spd_nonnegative(
     clamp_tol: float,
 ) -> np.ndarray:
     """Evaluate a nonnegative power with the established PSD hygiene."""
-    if clamp_tol > 0.0 and np.any((eigenvalues < 0.0) & (eigenvalues >= -clamp_tol)):
+    w0, w1 = float(eigenvalues[0]), float(eigenvalues[1])
+    if clamp_tol > 0.0 and (-clamp_tol <= w0 < 0.0 or -clamp_tol <= w1 < 0.0):
         clamped, eigenvectors = _eigh2_psd_clamp(
             G,
             symmetrize=False,
@@ -352,15 +353,15 @@ def _power_spd_nonnegative(
         )
         return sym2((eigenvectors * (clamped**power)) @ eigenvectors.T)
 
-    if np.any(eigenvalues < 0.0):
+    if w0 < 0.0 or w1 < 0.0:
         raise ValueError(
             f"Matrix expected PSD but has negative eigenvalues: {eigenvalues}"
         )
 
     return _power_spd_from_spectrum(
         G,
-        w0=float(eigenvalues[0]),
-        w1=float(eigenvalues[1]),
+        w0=w0,
+        w1=w1,
         power=power,
     )
 
@@ -383,7 +384,7 @@ def power_spd(
     if power == 0.0:
         return np.eye(2, dtype=float)
 
-    eigenvalues = eigvals2_spd(G)
+    eigenvalues = _eigvals2_symmetric(G)
     if power < 0.0:
         return _power_spd_negative(
             G,
@@ -463,10 +464,12 @@ def geodesic_spd(
 
     t_f = float(t)
 
-    # sqrt_spd / invsqrt_spd are exact SPD(2) primitives; `eps` is handled
-    # by power_spd (and by the caller's own regularization policy).
-    A_sqrt = sqrt_spd(A)
-    A_inv_sqrt = invsqrt_spd(A)
+    # Both roots use the same spectrum. Keep the adjugate form for the
+    # inverse root to avoid cancellation for highly elongated cells.
+    A = check_spd2(A)
+    w0, s0, s1 = _root_spectrum(A, "sqrt_spd")
+    A_sqrt = _sqrt_from_spectrum(A, w0, s0, s1)
+    A_inv_sqrt = _invsqrt_from_roots(A, s0, s1)
     M = sym2(A_inv_sqrt @ B @ A_inv_sqrt)
     M_t = power_spd(M, power=t_f, clamp_tol=float(clamp_tol), eps=float(eps))
     return sym2(A_sqrt @ M_t @ A_sqrt)

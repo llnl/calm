@@ -71,4 +71,7 @@ def test_authoritative_scoring_does_not_consume_zur_mcgill_components() -> None:
     assert ".rel_da" not in source
     assert ".rel_db" not in source
     assert ".d_gamma_deg" not in source
-    assert source.index("match_score =") < source.index("ZMStrain2D.from_bases")
+    assert "match_score =" in source
+    assert "ZMStrain2D" not in source
+    assert "zm_strain" not in inspect.getsource(_coupled_matching._candidate_rank_from_parts)
+    assert "ZMStrain2D.from_bases" in inspect.getsource(_coupled_matching._build_candidate)

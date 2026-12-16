@@ -22,8 +22,8 @@ import numpy as np
 from calm.interface.matching.zur_mcgill import zur_mcgill_diagnostic_metadata
 
 from calm.math2d._core import sym2
-from calm.math2d.spd2x2 import invsqrt_spd, log_spd
-from calm.math2d.sym2x2 import eigvals2_spd
+from calm.math2d.spd2x2 import _log_spd_from_spectrum, check_spd2, invsqrt_spd
+from calm.math2d.sym2x2 import _eigvals2_symmetric
 
 
 @dataclass(frozen=True)
@@ -143,13 +143,17 @@ class AffineInvariantStrain2D:
             # through cancellation in I + relative_change.
             M = sym2(X @ G2s @ X)
 
-        mu = eigvals2_spd(M)
+        mu = _eigvals2_symmetric(M)
         if np.any(mu <= 0.0):
             raise ValueError(f"Relative metric M not SPD; eigenvalues={mu}")
 
         principal_strains = 0.5 * np.log(mu)
 
-        H = log_spd(M)
+        # M is already symmetric. Keep the SPD check and reuse the same
+        # eigenvalues for the tensor logarithm and the principal strains.
+        H = _log_spd_from_spectrum(
+            check_spd2(M, symmetrize=False), float(mu[0]), float(mu[1])
+        )
         E = 0.5 * H
         E_iso = 0.5 * np.trace(E) * np.eye(2)
         E_dev = E - E_iso

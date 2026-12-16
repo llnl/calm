@@ -1,6 +1,10 @@
+from unittest.mock import patch
+
 import numpy as np
 
-from calm.math2d.spd2x2 import geodesic_spd
+from calm.math2d import sym2x2
+from calm.math2d._core import sym2
+from calm.math2d.spd2x2 import geodesic_spd, invsqrt_spd, power_spd, sqrt_spd
 from reference.spd_reference import (
     airm_distance_reference,
     is_spd_reference,
@@ -15,6 +19,20 @@ def _random_spd(rng: np.random.Generator) -> np.ndarray:
     # Add a small diagonal for numerical safety.
     M = M + 0.5 * np.eye(2)
     return M
+
+
+def test_geodesic_shares_one_spectrum_for_both_origin_roots() -> None:
+    a = np.array([[1.0, 1e-7], [1e-7, 1e-10]])
+    b = np.array([[1.25, -1e-7], [-1e-7, 2e-10]])
+    root, inverse = sqrt_spd(a), invsqrt_spd(a)
+    relative = sym2(inverse @ b @ inverse)
+    expected = sym2(root @ power_spd(relative, 0.5, clamp_tol=1e-14) @ root)
+    with patch.object(
+        sym2x2, "_symmetric_eigenvalues", wraps=sym2x2._symmetric_eigenvalues,
+    ) as solve:
+        actual = geodesic_spd(a, b, 0.5)
+    assert solve.call_count == 2  # origin and relative metric
+    np.testing.assert_array_equal(actual, expected)
 
 
 def test_geodesic_spd_endpoints_and_spd_property() -> None:

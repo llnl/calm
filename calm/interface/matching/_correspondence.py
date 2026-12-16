@@ -231,9 +231,8 @@ def _principal_strains(
     metric_a_inverse_sqrt: np.ndarray,
     transformed_metric_b: np.ndarray,
 ) -> tuple[float, float] | None:
-    relative_metric = sym2(
-        metric_a_inverse_sqrt @ transformed_metric_b @ metric_a_inverse_sqrt
-    )
+    # eigvals2_spd symmetrizes the relative metric before diagonalizing it.
+    relative_metric = metric_a_inverse_sqrt @ transformed_metric_b @ metric_a_inverse_sqrt
     eigenvalues = eigvals2_spd(relative_metric)
     # Both eigenvalues must be positive and finite. Their logarithms are then
     # finite as well, including for subnormal float64 inputs.
