@@ -220,6 +220,21 @@ Create an environment using Python 3.10, 3.11, or 3.12. CALM currently declares 
 
 The core package is installed, but scientific atomistic dependencies are not. Activate the science environment or install the `science` extra.
 
+### spglib warns about `OLD_ERROR_HANDLING`
+
+If spglib reports `Set OLD_ERROR_HANDLING to false and catch the errors directly`,
+set `SPGLIB_OLD_ERROR_HANDLING=False` in the environment before starting Python.
+For example, from a CALM checkout on macOS or Linux:
+
+```bash
+SPGLIB_OLD_ERROR_HANDLING=False python -m pytest
+```
+
+This selects spglib's exception-based mode on versions that still default to
+legacy handling (including 2.7 and 2.8.0). spglib 2.6 does not use this setting.
+CALM handles both failure signals and does not change your environment or
+warning filters.
+
 ### `calm` imports from the wrong checkout
 
 Activate the intended environment and reinstall from the correct repository root:

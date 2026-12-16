@@ -22,6 +22,7 @@ from calm.structure.standardization import (
     validate_crystal_arrays,
     wrap_fractional_positions,
 )
+from calm.symmetry._spglib_errors import call_or_none
 from calm.symmetry.surface_group import (
     surface_metric_from_cell_rows,
     validate_surface_symmetry_group_2d,
@@ -91,7 +92,8 @@ def get_spacegroup(atoms: Atoms, *, symprec: float = 1e-5) -> str:
     """Return spglib's setting-dependent human-readable space-group label."""
 
     tolerance = _validated_symprec(symprec)
-    result = spglib.get_spacegroup(
+    result = call_or_none(
+        spglib.get_spacegroup,
         _ase_to_spglib_cell(atoms),
         symprec=tolerance,
         angle_tolerance=_fixed_angle_tolerance(),
@@ -109,7 +111,8 @@ def _pointgroup_rotations(
     """Return unique validated fractional point-group rotations."""
 
     tolerance = _validated_symprec(symprec)
-    symmetry = spglib.get_symmetry(
+    symmetry = call_or_none(
+        spglib.get_symmetry,
         _ase_to_spglib_cell(atoms),
         symprec=tolerance,
         angle_tolerance=_fixed_angle_tolerance(),
@@ -205,7 +208,8 @@ def get_standardized_cell_data(
     cell = _ase_to_spglib_cell(atoms)
 
     angle_tolerance = _fixed_angle_tolerance()
-    dataset = spglib.get_symmetry_dataset(
+    dataset = call_or_none(
+        spglib.get_symmetry_dataset,
         cell,
         symprec=tolerance,
         angle_tolerance=angle_tolerance,
@@ -213,14 +217,16 @@ def get_standardized_cell_data(
     if dataset is None:
         raise ValueError("spglib could not determine a symmetry dataset.")
 
-    conventional_cell = spglib.standardize_cell(
+    conventional_cell = call_or_none(
+        spglib.standardize_cell,
         cell,
         to_primitive=False,
         no_idealize=preserve_metric,
         symprec=tolerance,
         angle_tolerance=angle_tolerance,
     )
-    primitive_cell = spglib.standardize_cell(
+    primitive_cell = call_or_none(
+        spglib.standardize_cell,
         cell,
         to_primitive=True,
         no_idealize=preserve_metric,
