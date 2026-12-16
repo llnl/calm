@@ -73,10 +73,13 @@ def test_install_page_matches_supported_python_and_dependency_layers() -> None:
     assert pyproject["project"]["requires-python"] == ">=3.10,<3.13"
     for token in (
         "Python 3.10–3.12",
-        "**Science**",
+        "**Base**",
+        "**Science extra**",
+        "**Project extra**",
         "**Calculator provider**",
         "python -m pip install -e .",
         'python -m pip install -e ".[science]"',
+        'python -m pip install -e ".[science,project]"',
         "environments/calm-science.yml",
         "--profile science",
     ):

@@ -24,10 +24,11 @@ def test_source_facing_alpha_descriptions_use_target_metric_convention() -> None
     assert offenders == []
 
     owner = (
-        ROOT / "calm" / "project" / "application" / "prototype_analysis.py"
+        ROOT / "calm" / "interface" / "refinement" / "partition.py"
     ).read_text(encoding="utf-8")
-    assert "alpha=0 leaves A unstrained" in owner
-    assert "alpha=1 leaves B unstrained" in owner
+    owner = " ".join(owner.split())
+    assert "alpha=0 uses slab A as the target metric, leaving A unstrained" in owner
+    assert "alpha=1 uses slab B as the target metric, leaving B unstrained" in owner
 
 
 def test_finite_alpha_scan_declares_selection_and_failure_policies() -> None:

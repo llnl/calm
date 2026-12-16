@@ -18,7 +18,7 @@ MATERIAL_SERVICE_SOURCE = (
 )
 COLLECTION_SOURCE = ROOT / "calm" / "public" / "collections" / "base.py"
 SURFACE_COLLECTION_SOURCE = ROOT / "calm" / "public" / "collections" / "structures.py"
-SETTINGS_SOURCE = ROOT / "calm" / "public" / "inputs" / "settings.py"
+SETTINGS_SOURCE = ROOT / "calm" / "interface" / "settings.py"
 MODEL_SOURCE = ROOT / "calm" / "interface" / "model.py"
 MATCHING_SOURCE = ROOT / "calm" / "interface" / "matching" / "search.py"
 BUILD_KERNEL_SOURCE = ROOT / "calm" / "interface" / "building" / "_kernel.py"

@@ -1,4 +1,4 @@
-"""Guard the post-0336d interface, slab, and public package topology."""
+"""Guard the canonical interface, slab, and public package topology."""
 
 from __future__ import annotations
 
@@ -30,10 +30,12 @@ def test_interface_root_contains_only_shared_composition_modules() -> None:
     assert _python_names(interface) == {
         "__init__.py",
         "config.py",
+        "derived_interface_contract.py",
         "model.py",
         "pipeline.py",
         "results.py",
         "search.py",
+        "settings.py",
         "types.py",
     }
     assert {
@@ -72,6 +74,8 @@ def test_interface_implementation_owners_are_partitioned() -> None:
         "_kernel.py",
         "contract.py",
         "reference.py",
+        "relaxed_reference.py",
+        "result_contract.py",
         "standalone.py",
     }
     assert _python_names(interface / "refinement") == {
@@ -83,14 +87,16 @@ def test_interface_implementation_owners_are_partitioned() -> None:
         "registry.py",
         "registry_search.py",
         "relaxation.py",
+        "result_contract.py",
         "scan.py",
         "strain.py",
+        "strain_contract.py",
     }
 
 
 def test_oriented_slab_has_one_source_package() -> None:
     slab = PACKAGE / "slab"
-    assert _python_names(slab) == {"__init__.py", "slab.py", "surface.py"}
+    assert _python_names(slab) == {"__init__.py", "record_contract.py", "slab.py", "surface.py"}
     assert _python_names(slab / "oriented") == {
         "__init__.py",
         "_coordination.py",
@@ -111,9 +117,10 @@ def test_oriented_slab_has_one_source_package() -> None:
 
 
 def test_public_root_is_only_the_composition_boundary() -> None:
-    public = PACKAGE / "public"
-    assert _python_names(public) == {"__init__.py", "errors.py"}
-    assert {path.parent.name for path in public.glob("*/__init__.py")} == {"inputs"}
+    assert _python_names(PACKAGE) == {
+        "__init__.py", "_version.py", "api.py", "exceptions.py", "types.py",
+    }
+    assert not any((PACKAGE / "public").rglob("*.py"))
 
 
 def test_retired_flat_layout_is_not_imported_by_production() -> None:
@@ -145,14 +152,3 @@ def test_retired_flat_layout_is_not_imported_by_production() -> None:
             ):
                 offenders.append(f"{path.relative_to(ROOT)}: {imported}")
     assert offenders == [], "Retired flat-layout imports found:\n" + "\n".join(offenders)
-
-
-def test_public_input_and_projection_layers_do_not_start_workflows() -> None:
-    public = PACKAGE / "public"
-    offenders: list[str] = []
-    for owner in (public / "inputs", public / "projections"):
-        for path in owner.glob("*.py"):
-            for imported in _imported_modules(path):
-                if imported.startswith("calm.public.workflows"):
-                    offenders.append(f"{path.relative_to(ROOT)}: {imported}")
-    assert offenders == []

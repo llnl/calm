@@ -1,35 +1,34 @@
 from __future__ import annotations
 
-import ast
+import json
 import re
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKSPACE_SOURCE = ROOT / "calm" / "project" / "runtime" / "workspace.py"
+API_CONTRACT = ROOT / "engineering" / "architecture" / "current-public-contract.json"
 PUBLIC_PROSE_PATHS = (
     ROOT / "README.md",
     ROOT / "public_api.md",
     ROOT / "examples" / "README.md",
+    *sorted((ROOT / "docs" / "use").glob("*.md")),
+    *sorted((ROOT / "docs" / "learn").glob("*.md")),
 )
+PROJECT_CALL_RE = re.compile(r"\bproject\.([A-Za-z_]\w*)\s*\(")
 WORKSPACE_CALL_RE = re.compile(r"\bws\.([A-Za-z_]\w*)\s*\(")
 FORBIDDEN_WORKSPACE_PATTERNS = {
-    "slab_a_id=": "Workspace.start_prototype_search uses `slab_a` or positional arguments.",
-    "slab_b_id=": "Workspace.start_prototype_search uses `slab_b` or positional arguments.",
+    "slab_a_id=": "Use typed Surface inputs, not legacy Workspace IDs.",
+    "slab_b_id=": "Use typed Surface inputs, not legacy Workspace IDs.",
 }
 
 
-def _workspace_methods() -> set[str]:
-    tree = ast.parse(WORKSPACE_SOURCE.read_text(encoding="utf-8"))
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ClassDef) and node.name == "Workspace":
-            return {
-                item.name
-                for item in node.body
-                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and item.name != "__init__"
-            }
-    raise AssertionError(f"Could not find class Workspace in {WORKSPACE_SOURCE}")
+def _project_methods() -> set[str]:
+    import calm
+
+    contract = json.loads(API_CONTRACT.read_text(encoding="utf-8"))
+    methods = {row["name"] for row in contract["project_methods"]}
+    assert all(callable(getattr(calm.Project, name)) for name in methods)
+    return methods
 
 
 def _public_prose() -> tuple[Path, ...]:
@@ -38,21 +37,23 @@ def _public_prose() -> tuple[Path, ...]:
     return PUBLIC_PROSE_PATHS
 
 
-def test_public_prose_does_not_call_missing_workspace_methods() -> None:
-    methods = _workspace_methods()
+def test_public_prose_uses_supported_project_methods_not_workspace() -> None:
+    methods = _project_methods()
     offenders: list[str] = []
 
     for path in _public_prose():
         rel = path.relative_to(ROOT).as_posix()
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-            for match in WORKSPACE_CALL_RE.finditer(line):
+            for match in PROJECT_CALL_RE.finditer(line):
                 method = match.group(1)
                 if method not in methods:
                     offenders.append(
-                        f"{rel}:{line_number}: ws.{method}(...) is not implemented on Workspace"
+                        f"{rel}:{line_number}: project.{method}(...) is not a public Project method"
                     )
+            if WORKSPACE_CALL_RE.search(line):
+                offenders.append(f"{rel}:{line_number}: retired Workspace call")
 
-    assert offenders == [], "Public prose calls missing Workspace methods:\n" + "\n".join(offenders)
+    assert offenders == [], "Unsupported project calls in public prose:\n" + "\n".join(offenders)
 
 
 def test_public_prose_avoids_stale_workspace_signature_patterns() -> None:
