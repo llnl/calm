@@ -9,12 +9,66 @@ import pytest
 pytest.importorskip("sqlalchemy")
 
 from calm.project.storage import open_snapshot_store
+from calm.project.storage import store as storage
 from calm.project.storage.store import SCHEMA_ID, SnapshotSchemaError, StoredSnapshot
 from calm.exceptions import ProjectPersistenceError
 
 
 def _snapshot(value: str, dependencies=()) -> StoredSnapshot:
     return StoredSnapshot("synthetic", {"value": value}, dependencies=tuple(dependencies))
+
+
+def test_graph_normalizes_once_per_input_and_reuses_shared_dependencies(tmp_path, monkeypatch):
+    normalize = storage._normalize
+    child = _snapshot("child")
+    child_id = normalize(child)[2]
+    root = _snapshot("root", (("input", 1, child_id), ("input", 0, child_id)))
+    root_id = normalize(root)[2]
+    unused = _snapshot("unused")
+    unused_id = normalize(unused)[2]
+    calls = []
+
+    def counted(snapshot):
+        payload, dependencies, content_id = normalize(snapshot)
+        calls.append(content_id)
+        return payload, dependencies, content_id
+
+    with open_snapshot_store(tmp_path / "calm.sqlite") as store:
+        monkeypatch.setattr(storage, "_normalize", counted)
+        for name in ("first", "copy"):
+            calls.clear()
+            assert store.write_snapshot_graph(
+                (root, unused, child), root_content_id=root_id, name=name
+            ) == root_id
+            assert sorted(calls) == sorted((root_id, unused_id, child_id))
+        assert not store.contains_snapshot(unused_id)
+        assert store.names() == ("copy", "first")
+        assert store.read_snapshot("copy")["dependencies"] == (
+            ("input", 0, child_id), ("input", 1, child_id)
+        )
+
+
+def test_graph_writes_the_payload_that_was_fingerprinted(tmp_path, monkeypatch):
+    child = _snapshot("child")
+    child_id = storage._normalize(child)[2]
+    values = [1, 2]
+    root = StoredSnapshot("root", {"values": values}, dependencies=(("input", 0, child_id),))
+    root_id = storage._normalize(root)[2]
+    write_row = storage.SnapshotStore._write_snapshot_row
+
+    def mutate_after_validation(connection, tables, content_id, snapshot, payload):
+        if content_id == child_id:
+            values.append(3)
+        write_row(connection, tables, content_id, snapshot, payload)
+
+    with open_snapshot_store(tmp_path / "calm.sqlite") as store:
+        monkeypatch.setattr(store, "_write_snapshot_row", mutate_after_validation)
+        store.write_snapshot_graph((root, child), root_content_id=root_id, name="saved")
+        assert values == [1, 2, 3]
+        assert store.read_snapshot("saved")["payload"] == {"values": [1, 2]}
+        with pytest.raises(ValueError, match="Root content ID is missing"):
+            store.write_snapshot_graph((root, child), root_content_id=root_id, name="stale")
+        assert store.names() == ("saved",)
 
 
 def test_schema_initialization_reopen_dedup_and_ordered_edges(tmp_path):

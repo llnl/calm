@@ -620,8 +620,13 @@ class SnapshotStore:
 
         if not snapshots:
             raise ValueError("Snapshot graph must contain at least its root snapshot.")
-        normalized = { _normalize(item)[2]: item for item in snapshots }
-        if root_content_id not in normalized:
+        # Capture the exact payload and ordered edges used for each fingerprint.
+        # A frozen StoredSnapshot can still contain mutable nested values.
+        prepared = {}
+        for snapshot in snapshots:
+            payload, dependencies, content_id = _normalize(snapshot)
+            prepared[content_id] = snapshot, canonical_json(payload), dependencies
+        if root_content_id not in prepared:
             raise ValueError("Root content ID is missing from snapshot graph.")
         if name is not None:
             _validate_name(name)
@@ -634,13 +639,10 @@ class SnapshotStore:
                 raise ProjectPersistenceError("Snapshot dependency graph contains a cycle.")
             if content_id in ids:
                 return
-            snapshot = normalized.get(content_id)
-            if snapshot is None:
+            if content_id not in prepared:
                 raise ProjectPersistenceError(f"Snapshot dependency {content_id!r} is not in the supplied graph.")
             active.add(content_id)
-            _, dependencies, computed = _normalize(snapshot)
-            if computed != content_id:
-                raise ProjectPersistenceError("Snapshot graph content ID is inconsistent.")
+            _, _, dependencies = prepared[content_id]
             for _role, _ordinal, dependency_id in dependencies:
                 visit(dependency_id, active)
             active.remove(content_id)
@@ -651,14 +653,12 @@ class SnapshotStore:
         with self._engine.begin() as connection:
             # Insert the complete node set before its foreign-keyed edges.
             for content_id in ordered_ids:
-                snapshot = normalized[content_id]
-                payload, dependencies, _ = _normalize(snapshot)
+                snapshot, json_payload, _ = prepared[content_id]
                 self._write_snapshot_row(
-                    connection, t, content_id, snapshot, canonical_json(payload)
+                    connection, t, content_id, snapshot, json_payload
                 )
             for content_id in ordered_ids:
-                snapshot = normalized[content_id]
-                _payload, dependencies, _ = _normalize(snapshot)
+                _, _, dependencies = prepared[content_id]
                 edge_table = t["snapshot_edges"]
                 existing_edges = connection.execute(
                     edge_table.select().where(edge_table.c.owner_id == content_id)
