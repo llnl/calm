@@ -1,19 +1,11 @@
 from __future__ import annotations
 
-import inspect
-import json
-from pathlib import Path
-
-import pytest
-
-from calm.interface.energy.contract import UnsupportedReferenceWorkflowError
-from calm.exceptions import (
-    UnsupportedReferenceWorkflowError as PublicUnsupportedReferenceWorkflowError,
+from calm import (
+    EnergyConvention,
+    UnsupportedOperationError,
+    UnsupportedReferenceWorkflowError,
 )
-from calm.interface.settings import EnergyConvention, ReferenceEnergyCapability
-
-
-ROOT = Path(__file__).resolve().parents[2]
+from calm.types import ReferenceCapability
 
 
 def _convention(formula: str) -> EnergyConvention:
@@ -22,7 +14,7 @@ def _convention(formula: str) -> EnergyConvention:
 
 def test_reference_capability_contract_is_formula_specific() -> None:
     excess = _convention("interface_excess_strained_bulk").reference_capability()
-    assert isinstance(excess, ReferenceEnergyCapability)
+    assert isinstance(excess, ReferenceCapability)
     assert excess.calculated_references_supported
     assert not excess.manual_references_required
     assert excess.reference_kinds == ("strained_bulk_a", "strained_bulk_b")
@@ -55,8 +47,11 @@ def test_reference_capability_contract_is_formula_specific() -> None:
     assert "first-class calculated references" in adhesion.summary()
 
 
+def test_unsupported_reference_workflow_is_an_unsupported_operation() -> None:
+    assert issubclass(UnsupportedReferenceWorkflowError, UnsupportedOperationError)
+
+
 def test_relaxed_adhesion_formula_is_first_class() -> None:
-    assert PublicUnsupportedReferenceWorkflowError is UnsupportedReferenceWorkflowError
     capability = _convention(
         "work_of_adhesion_relaxed_surfaces"
     ).reference_capability()
