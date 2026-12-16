@@ -692,21 +692,22 @@ class InterfaceSearchResult:
         )
         if computed_population_digest != admitted_population_digest:
             raise ValueError("Population witness does not match its declared digest.")
+        normalized_identity_payload = _identity_tree(identity_payload)
+        digest = canonical_identity_digest_v2(
+            {
+                "schema": "calm.scientific_snapshot",
+                "version": 1,
+                "kind": "search",
+                "payload": normalized_identity_payload,
+            },
+            domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+        )
+        search_id = f"science:search:v1:{digest}"
         if any(
             candidate.origin.get("accepted_correspondences") != int(n_accepted_correspondences)
             or candidate.origin.get("retained_count") != self.n_retained
             or candidate.origin.get("population_digest") != admitted_population_digest
-            or candidate.origin.get("search_id")
-            != "science:search:v1:"
-            + canonical_identity_digest_v2(
-                {
-                    "schema": "calm.scientific_snapshot",
-                    "version": 1,
-                    "kind": "search",
-                    "payload": _identity_tree(identity_payload),
-                },
-                domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
-            )
+            or candidate.origin.get("search_id") != search_id
             or not candidate.occurrence_identity_valid
             for candidate in self._candidates
         ):
@@ -723,7 +724,7 @@ class InterfaceSearchResult:
         ):
             raise ValueError("Unsupported standalone search Pareto policy or version.")
         self.search_request_id = str(search_request_id)
-        self._identity_payload = _identity_tree(identity_payload)
+        self._identity_payload = normalized_identity_payload
         payload_digest = self._identity_payload.get("admitted_population_digest")
         payload_witness = self._identity_payload.get("admitted_population_witness")
         payload_admitted = self._identity_payload.get("admitted")
@@ -745,16 +746,7 @@ class InterfaceSearchResult:
 
         _validate_surface_identity_snapshot(self._surface_a)
         _validate_surface_identity_snapshot(self._surface_b)
-        envelope = {
-            "schema": "calm.scientific_snapshot",
-            "version": 1,
-            "kind": "search",
-            "payload": _identity_tree(identity_payload),
-        }
-        digest = canonical_identity_digest_v2(
-            envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
-        )
-        self.scientific_id = f"science:search:v1:{digest}"
+        self.scientific_id = search_id
         object.__setattr__(self, "_search_digest", digest)
         if not self._identity_evidence_consistent():
             raise ValueError("Completed search identity disagrees with result evidence.")

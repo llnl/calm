@@ -341,6 +341,36 @@ def _rebuild_search_result(result, **overrides):
     return type(result)(**values)
 
 
+@pytest.mark.parametrize("retained", [0, 1, 8])
+def test_result_constructor_hashes_search_identity_once(surfaces, monkeypatch, retained):
+    from calm.interface import results
+
+    result = search_interfaces(*surfaces, settings=SearchSettings(max_candidates=retained))
+    assert result.n_retained == retained
+    digest = results.canonical_identity_digest_v2
+    calls = 0
+
+    def count_search_digest(payload, *, domain):
+        nonlocal calls
+        if isinstance(payload, dict) and payload.get("kind") == "search":
+            assert domain is results.CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+            calls += 1
+        return digest(payload, domain=domain)
+
+    monkeypatch.setattr(results, "canonical_identity_digest_v2", count_search_digest)
+    rebuilt = _rebuild_search_result(result, candidates=result.candidates)
+    assert calls == 1
+    assert rebuilt.scientific_id == result.scientific_id
+    assert rebuilt.to_dict() == result.to_dict()
+
+
+def test_result_constructor_rejects_corrupted_candidate_occurrence(result, monkeypatch):
+    candidate = result[-1]
+    monkeypatch.setitem(candidate._origin, "search_id", "science:search:v1:" + "0" * 64)
+    with pytest.raises(ValueError, match="Candidate occurrence context differs"):
+        _rebuild_search_result(result, candidates=result.candidates)
+
+
 def test_zero_retention_rejects_requested_settings_that_resolve_differently(
     zero_retention_result,
 ):
