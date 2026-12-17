@@ -191,12 +191,13 @@ def _validate_supercell_matrix(name: str, value: Any) -> np.ndarray:
     return matrix
 
 
-def _validate_inplane_orthogonal_gauge(name: str, value: Any) -> np.ndarray:
+def _validate_inplane_orthogonal_gauge(
+    name: str, value: Any, *, for_placement: bool = False
+) -> np.ndarray:
     """Validate one orthogonal Cartesian gauge that preserves the z axis.
 
-    Matching canonicalization may return either determinant sign.  A reflected
-    orthogonal gauge is valid when its sign is paired with the signed integer
-    supercell map so the resulting physical in-plane basis is right-handed.
+    Shape comparisons permit either determinant sign. Physical placement
+    separately requires a proper rotation even for a signed supercell.
     """
 
     matrix = _finite_matrix(name, value, (3, 3))
@@ -206,6 +207,8 @@ def _validate_inplane_orthogonal_gauge(name: str, value: Any) -> np.ndarray:
     determinant = float(np.linalg.det(matrix))
     if not np.isclose(abs(determinant), 1.0, atol=tolerance, rtol=tolerance):
         raise ValueError(f"{name} must have determinant +1 or -1.")
+    if for_placement and determinant < 0:
+        raise ValueError(f"Physical atom placement must be a proper rotation. {name} is a reflection.")
     expected_z = np.array([0.0, 0.0, 1.0])
     if not np.allclose(matrix[:, 2], expected_z, atol=tolerance, rtol=0.0):
         raise ValueError(f"{name} must preserve the global Cartesian z axis.")
@@ -378,8 +381,8 @@ def _validated_build_inputs(
 
     N_A3m = _validate_supercell_matrix("N_A3", N_A3)
     N_B3m = _validate_supercell_matrix("N_B3", N_B3)
-    R_A3m = _validate_inplane_orthogonal_gauge("R_A3", R_A3)
-    R_B3m = _validate_inplane_orthogonal_gauge("R_B3", R_B3)
+    R_A3m = _validate_inplane_orthogonal_gauge("R_A3", R_A3, for_placement=True)
+    R_B3m = _validate_inplane_orthogonal_gauge("R_B3", R_B3, for_placement=True)
     F_Am = _validate_inplane_deformation("F_A", F_A)
     F_Bm = _validate_inplane_deformation("F_B", F_B)
     t1, t2 = _canonical_translation(translation_frac)

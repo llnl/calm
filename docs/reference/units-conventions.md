@@ -49,6 +49,11 @@ CALM stores basis vectors as **columns** in the equations used throughout this m
 
 ASE stores the same cell vectors as rows in `atoms.cell.array`. Transposing between these layouts changes the array convention; it does not rotate, stretch, or shear the crystal.
 
+Shape comparisons may identify reflected lattice bases. Rotations used
+to place atoms must be orthogonal with determinant +1. A signed basis
+change can restore a right-handed cell while leaving a motif mirrored.
+CALM rejects such physical placements.
+
 ### Surface and interface axes
 
 After surface orientation:
