@@ -55,7 +55,7 @@ file-backed model use `potential=` so CALM can check the files used for the
 calculation. A borrowed calculator without sufficient evidence cannot prove
 which weights it loaded.
 
-The scope applies to campaign cases, explicit saves and dataset dependencies.
+The scope applies to individual calculations, explicit saves and their dependencies.
 A conflicting or unidentified result is rejected without publishing a partial
 snapshot. You can still use a standalone calculator outside the project.
 
@@ -65,8 +65,7 @@ Start with `project.summary()` to see the scientific inventories and recorded
 outcomes. Counts include unnamed dependencies. Multiple names for one search
 increase the name count only. A candidate shared by two searches contributes
 one candidate identity and two occurrences. Results without a scientific
-identity count once per distinct saved snapshot. Individual attempts and
-campaign runs have separate status counts.
+identity count once per distinct saved snapshot. Attempts are counted by status.
 
 Reopen the geometry example above. The material and surface were retained
 automatically with the search. Follow them to the exact match without knowing
@@ -103,8 +102,6 @@ original order, ordinal and rank.
 | `candidates()` | Unique identities, or individual occurrences with `occurrences=True` |
 | `structures()` | Interfaces with stage `"built"` or `"relaxed"` |
 | `results()` | Saved calculations, status and convergence where available |
-| `datasets()` | Dataset names and declared population sizes |
-| `campaigns()` | Campaign names and numbers of cases |
 
 ### Compare geometry and composition
 
@@ -188,9 +185,9 @@ if reference.verify() == "match":
 ```
 
 Filter result inventories by `retention`, `history_steps` (including step zero),
-`has_forces` and `has_stress`. For campaigns, set the default for the current
+`has_forces` and `has_stress`. For managed relaxation, set the default for the current
 handle with `calm.open_project(path, retention="history")`. Override it with
-`campaign.run(retention="trajectory", trajectory_directory="scratch")`.
+`project.calculate(interface, operation="relax_interface", retention="final")`.
 An explicit calculation choice takes precedence. Opening a project leaves
 standalone calculations unaffected.
 
@@ -208,11 +205,6 @@ or remove external files independently of project cleanup.
 
 - Use `visibility="all"` (the default), `"named"` or `"unnamed"` to control
   which saved snapshots appear. Naming an input leaves its dependencies intact.
-- Use a campaign name as a study. For example, after running the
-  [campaign example](datasets-campaigns.md), `reader.datasets(study="cu-ni-study")`
-  includes datasets from committed stages. The scope follows the campaign's
-  declared inputs and committed checkpoints through their dependencies.
-  Sharing a surface with a different campaign does not include its other results.
 - Request `inventory.page(offset=0, limit=20)` while the project is open.
   Offsets start at zero. Limits range from 1 to 200. If `page.has_more` is
   true, the next offset is `page.offset + len(page)`. Inspect `page.to_rows()`
@@ -220,7 +212,7 @@ or remove external files independently of project cleanup.
   closing. Request a fresh inventory if a concurrent write makes the view stale.
 - An entry with `variants > 1` groups distinct saved evidence. Use
   `inventory.expand(entry).page()` to see the exact alternatives before
-  calling `reader.load(choice)`. A campaign search can have no name.
+  calling `reader.load(choice)`. A saved dependency can have no name.
   Pass its row directly to `reader.candidates(search=match)`. Loading a candidate
   from this page reads the selected occurrence without rebuilding the search.
 
@@ -279,8 +271,7 @@ Existing pages keep their original values.
 
 A query scoped to `search="cu-search"` stays within that search. A
 project-wide query can find new matches when you reopen it. Use
-`reader.lineage("low-strain")` to inspect explicit inputs, such as a search
-or campaign when specified. A matching row alone does not create a link.
+`reader.lineage("low-strain")` to inspect explicit inputs, such as a named search. A matching row alone does not create a link.
 
 Queries share the same names as other saved objects. Save changed criteria
 under a new name. Multiple names for the same definition contribute one
@@ -367,7 +358,7 @@ with calm.open_project("geometry.calm", read_only=True) as reader:
 ```
 
 Use `"min"` to qualify on the best rank or `"max"` to require even the
-worst rank to qualify. Choose one aggregate on a project or study inventory.
+worst rank to qualify. Choose one aggregate on a project inventory.
 The result has one row per identity. Expand that row in the originating view
 to inspect **all contributing occurrences**. Choose the exact occurrence for
 loading or building. An aggregate never recomputes a rank or a Pareto front.
@@ -409,15 +400,13 @@ tests aliases. Inventory-specific fields include the following.
 | Candidates | `strain`, `buildable`, `occurrence_id`, `rank`, `score`, `is_pareto`, `pareto_rank` |
 | Structures | `stage` |
 | Results | `status`, `converged`, `quantity`, `unit`, `total_energy_eV`, `value_J_per_m2` |
-| Datasets and campaigns | `members` on datasets, `cases` on campaigns |
 
-Use `("study", "==", name)` to combine campaign membership with other
-conditions. Use `upstream_of` to follow inputs of a named object or
+Use `upstream_of` to follow inputs of a named object or
 `downstream_of` to follow its uses. The named starting point is excluded.
 To require a single recorded operation to match several conditions,
 put them inside one `producer` (output) or `consumer` (input) condition.
-For example, `reader.results().where(("producer", ("and", ("operation", "==", "campaign.energy"), ("status", "==", "completed"))))`
-finds outputs of completed campaign energy stages. Explicitly saving a
+For example, `reader.results().where(("producer", ("and", ("operation", "==", "evaluate_energy"), ("status", "==", "completed"))))`
+finds outputs of completed energy calculations. Explicitly saving a
 standalone result does not create a recorded calculation attempt.
 
 ### Compare results
@@ -501,9 +490,6 @@ the original process has stopped, retry from the same saved inputs in a
 fresh, empty directory such as `outputs/retry-1/POSCAR`. Check the returned
 paths before using them. Existing paths cause a `FileExistsError`.
 
-Use `dataset.export()` for a validated dataset bundle with its splits and
-source evidence.
-
 ## Check reproducibility
 
 Export one saved result by name or inventory entry. Omit `result` for
@@ -521,7 +507,7 @@ for path in (single, full):
 
 The selected manifest includes the exact inputs, retained calculation
 evidence and relevant attempts. It identifies positions in originating
-searches and selections and the applicable campaign cases. Export the
+searches and selections. Export the
 full study to retain other members, prior versions and separate exports.
 
 Verify trusted files only. CALM checks internal fingerprints and file
@@ -563,75 +549,6 @@ CALM currently verifies the built-in ASE provider for reuse. Other providers
 run again. The calculation and its source attempt remain distinguishable in
 history. Reusing an existing trajectory keeps its original file and owner.
 
-## Run independent jobs
-
-Freeze an ordered list of standalone inputs. This example runs two
-independent jobs locally. Each worker needs `plan.json`, `inputs.zip`,
-the same CALM software environment and any required potential resources.
-Keep the project on the collection machine.
-
-```python
-variants = [search[0].build(gap=gap) for gap in (1.5, 1.7, 1.9, 2.1)]
-plan = calm.prepare_batch(
-    "cu-work", variants, operation="evaluate_energy", potential=potential, jobs=2
-)
-for job in range(2):
-    outcome = calm.run_job(plan, job)
-    print(outcome["path"], outcome["counts"], outcome["checkpoint_bytes"])
-```
-
-Jobs and input positions start at zero. Repeated inputs keep separate
-positions. Pass `operation="build"` for candidates or `"relax_interface"`
-for interfaces. Use the corresponding settings object and supply a
-potential for calculations or previously optimized inputs. Choose
-`"characterize"` for materials, surfaces or interfaces. Optional
-`requires={1: [0]}` blocks item 1 unless item 0 in the same job succeeds.
-
-A worker writes a new `.calmjob` file beside the plan. Set
-`output_directory` for another destination and `scratch` for large
-pending checkpoints. Requested trajectories are separate. The default
-checkpoint occurs after 20 results or 30 seconds, checked between items.
-Set `every` and `seconds` to tune these intervals. Use
-`checkpoint="result"` for each item or `checkpoint="end"` for one
-final write. An interrupted job can lose work since its last checkpoint.
-Use trusted local inputs and results. Checksums detect accidental changes.
-
-### Collect and recover jobs
-
-Stage the `.calmjob` files alongside the plan and input archive or specify
-`output_directory`. Inspect before collecting. Workers can arrive in any
-order. Run a single collector, which commits verified records incrementally.
-
-```python
-status = calm.batch_status(plan)
-print(status["counts"], status["issues"])
-with calm.open_project("cu-emt.calm") as project:
-    report = project.collect_batch(plan, jobs=[1, 0])
-    print(report["imported"], report["duplicates"], report["issues"])
-    print(project.collect_batch(plan)["imported"])  # 0
-    print(project.results().page())
-retry = calm.restart_batch(plan)
-print(retry)  # None when every job is complete
-```
-
-Use the returned `items` to find the original zero-based positions and any
-failure details. Project inventories hold scientific inputs and outputs.
-Each execution has an entry in `project.history()`, including characterization
-values and available scheduler identifiers. Collecting the same attempt
-again leaves the existing record intact. Inspect `issues` for invalid files,
-short writes and conflicts. Restore a missing input archive from the
-original preparation. Preserve earlier result files.
-
-After workers stop, the default restart covers missing and interrupted
-positions. For a deliberate retry use, for example,
-`calm.restart_batch(plan, statuses=["failed"], indices=[3], reason="Restored scratch space")`.
-Other explicit categories are `"unconverged"`, `"blocked"` and `"completed"`.
-Include an unsuccessful prerequisite when retrying a blocked item.
-The new plan keeps the original input positions and numbers its jobs
-from zero. Use its path for subsequent runs, inspection and collection.
-Previous attempts remain visible. Changing settings, inputs or the
-potential calls for a new `prepare_batch()`.
-
 ## Naming and lineage
 
 Use exact names that describe each structure or result. Saving identical
@@ -658,7 +575,7 @@ names and content IDs. Edge roles and zero-based ordinals distinguish ordered
 inputs. Check the actual termination, cell, convergence and energy convention
 before interpreting a result.
 
-`project.history()` shows recorded attempts and committed campaign stages.
+`project.history()` shows recorded attempts.
 Use an exact name or object to find producers with `direction="upstream"`
 and consumers with `direction="downstream"`. Omit the object to see the
 project's recorded activity. Repeated calculations can share an output and
@@ -668,9 +585,14 @@ prints an empty history even though the energy appears in downstream lineage.
 
 ## Inspect a project without writing
 
+Projects containing experimental campaign or learning dataset records
+require the build that created them. CALM refuses to open these projects
+in either mode. Existing imported calculation attempts remain available in
+the history of otherwise supported projects.
+
 Use `calm.open_project(path, read_only=True)` on an existing project.
 A missing database raises `FileNotFoundError`. Read-only handles reject
-saves, selection creation and refresh, dataset creation and campaign execution.
+saves, selection creation and refresh, managed calculations and cleanup.
 Keep the project open to request pages or selection history. Loaded scientific
 objects remain usable after closing. Inspection requires no calculator initialization.
 
@@ -707,8 +629,7 @@ with calm.open_project(trial.name, read_only=True) as reader:
 Review the exact names and `affected` counts. CALM preserves shared inputs
 and reports the consumers that need them in `protected`. If any requested
 target is in `blocked`, the whole batch is refused. Check its other names,
-recorded attempts, saved queries, selection history, datasets and campaign
-checkpoints. A surviving build also protects its originating search.
+recorded attempts, saved queries and selection history. A surviving build also protects its originating search.
 
 **Applying a preview permanently retires those names and removes their
 exclusive dependencies.** Retired names cannot be reused. CALM leaves
@@ -746,17 +667,16 @@ the workflow from retained scientific inputs in a new directory.
 ## Run CALM from a shell
 
 An installation with the science and project extras provides `calm`.
-Use `calm --help` or `calm prepare --help` for arguments. Commands print
+Use `calm --help` or `calm inspect --help` for arguments. Commands print
 JSON on standard output. Exit status 0 indicates success. Status 1 means
-some work is incomplete, failed or unverifiable. Inspect the report even
+a manifest check did not match. Inspect the report even
 when the command returns 1. A usage, data or execution error returns 2
-with details on standard error. Use trusted plans, worker files and manifests.
+with details on standard error. Use trusted manifests.
 
 ### Local example
 
 Start with the saved `geometry.calm` project above. Keep outputs outside
-the project directory. New files are protected against overwriting. These
-two jobs intentionally repeat a saved input so each attempt can be tracked.
+the project directory. New files are protected against overwriting.
 
 ```bash
 set -eu
@@ -766,76 +686,4 @@ calm validate geometry.calm
 calm export geometry.calm outputs/POSCAR --name cu-interface --metadata json
 calm export geometry.calm outputs/evidence.jsonl.gz --manifest
 calm validate --manifest outputs/evidence.jsonl.gz
-calm prepare geometry.calm local-work cu-interface cu-interface --operation characterize --jobs 2
-calm run local-work 0 --checkpoint result
-calm run local-work 1
-calm status local-work
-calm collect geometry.calm local-work
-calm restart local-work
 ```
-
-The final command returns a null plan when no items are missing or
-interrupted. Review `counts`, `issues` and `items` from status or collection
-to decide whether a retry is appropriate. The commands accept
-`--output-directory` if workers wrote to a separate location. Pass that same
-location when checking, collecting or restarting. Use repeated `--job`
-arguments for a subset of jobs in status or collection.
-
-For `prepare`, give names in work order. A saved selection preserves its
-positions, including repeats. A saved query freezes the current matches.
-A saved search supplies its retained candidates. Use `--operation build`
-with candidates and, for example, `--settings '{"gap":1.8}'` to set both
-gaps in Å. Use `evaluate_energy` or `relax_interface` for built interfaces in
-a project with a potential. The worker needs the same software and any
-required potential resources. The `--retention` option controls relaxation
-history. For the latter projects, use `calm validate PROJECT --manifest FILE`
-to check potential scope along with local resources.
-
-### SLURM array example
-
-These scripts assume CALM is on the execution path. Choose the account,
-partition, time, memory and working directory for your site. Run preparation
-where the project is available, then stage the entire plan directory on the
-cluster. Only the plan, shared inputs and any required model files need to
-reach workers. Two inputs here produce two zero-based jobs.
-
-```bash
-calm prepare geometry.calm cluster-work cu-interface cu-interface --operation characterize --jobs 2
-```
-
-Save the worker as `worker.sh` and run it from the directory containing
-`cluster-work`. Select a node-local scratch location when available.
-
-```bash
-#!/bin/bash
-#SBATCH --array=0-1
-set -eu
-calm run cluster-work "$SLURM_ARRAY_TASK_ID" --scratch "${SLURM_TMPDIR:-/tmp}"
-```
-
-Save the collector as `collect.sh`. Run it where the database and completed
-files are available. It imports verified attempts even when some jobs fail.
-Keep the exit status and the report. If the database stays on a laptop,
-transfer the result files back beside the original plan and run this
-collector locally after all workers stop.
-
-```bash
-#!/bin/bash
-set -eu
-calm collect geometry.calm cluster-work > collection.json
-```
-
-When the collector can access the project at the site, submit it with
-`afterany` so a failed job still leads to a report. Submission is a user action.
-
-```bash
-array_id=$(sbatch --parsable worker.sh)
-sbatch --dependency="afterany:${array_id%%;*}" collect.sh
-```
-
-Use `calm restart cluster-work` for missing or interrupted positions. For a
-deliberate retry of failed item 1, use
-`calm restart cluster-work --status failed --index 1 --reason "Input resource restored"`.
-Read the returned original indices and new job count. Pass the returned
-retry JSON path to `run`, `status` and `collect`. Number the new jobs from
-zero. Reusing the original plan would target the original results files.

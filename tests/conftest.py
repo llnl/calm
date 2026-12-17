@@ -221,21 +221,6 @@ def hydrogen_atoms_payload_factory():
 
 
 @pytest.fixture(scope="module")
-def cu_ni_surfaces():
-    """Unoptimized (100) inputs. Each campaign test owns its project."""
-    from calm.bulk.material import Material
-    from calm.slab.surface import generate_surfaces
-    from calm.structure.tutorials import tutorial_structure
-
-    cu = Material.from_ase(tutorial_structure("cu"))
-    ni = Material.from_ase(tutorial_structure("ni"))
-    return (
-        generate_surfaces(cu, miller=(1, 0, 0), layers=2, vacuum=8.).one(),
-        generate_surfaces(ni, miller=(1, 0, 0), layers=2, vacuum=8.).one(),
-    )
-
-
-@pytest.fixture(scope="module")
 def potential_candidate():
     """Immutable matched Cu/Ni candidate with both bulks optimized under one CPU EMT spec."""
     from calm.bulk.material import Material

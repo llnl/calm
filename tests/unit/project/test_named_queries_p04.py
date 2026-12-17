@@ -169,8 +169,6 @@ def test_missing_and_cross_project_scope_leave_no_names(tmp_path, pair):
             b.save(a.candidates(search="source"), name="foreign")
         with pytest.raises(KeyError):
             b.save(b.candidates(search="missing"), name="absent")
-        with pytest.raises(TypeError, match="campaign_declaration"):
-            b.save(b.materials(study="source"), name="study")
         with pytest.raises(TypeError):
             b.save(b.candidates().page(), name="page")
         with pytest.raises(ValueError, match="name"):
@@ -264,26 +262,14 @@ def test_reopened_study_query_finds_committed_energies(tmp_path, pair, monkeypat
 
     inputs = tuple(c.build() for c in pair[0])
     with calm.open_project(tmp_path, potential=calm.Potential("ase", "EMT")) as p:
-        campaign = p.create_campaign(
-            name="Cu-Ni",
-            cases=(
-                calm.CampaignCase(
-                    "case",
-                    inputs[0].surface_a,
-                    inputs[0].surface_b,
-                    initial_interfaces=inputs,
-                ),
-            ),
-            settings=calm.CampaignSettings(("energy",), potential=p.potential),
-        )
         query = (
-            p.results(study="Cu-Ni")
+            p.results()
             .where(
                 (
                     "producer",
                     (
                         "and",
-                        ("operation", "==", "campaign.energy"),
+                        ("operation", "==", "evaluate_energy"),
                         ("status", "==", "completed"),
                     ),
                 )
@@ -293,11 +279,7 @@ def test_reopened_study_query_finds_committed_energies(tmp_path, pair, monkeypat
         )
         p.save(query, name="totals")
         assert p.load("totals").count() == 0
-        report = campaign.run()
-        assert report.status == "completed"
-        expected = sorted(
-            row.total_energy_eV for row in report.cases[0].stages[-1].results
-        )
+        expected = sorted(p.calculate(item).total_energy_eV for item in inputs)
     monkeypatch.setattr(
         EMT, "__init__", lambda *args, **kwargs: pytest.fail("recreated calculator")
     )

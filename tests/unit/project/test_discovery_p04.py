@@ -43,7 +43,7 @@ def pair():
 def test_empty_lazy_and_errors(tmp_path, monkeypatch):
     with calm.open_project(tmp_path) as p:
         summary = p.summary()
-        assert summary["attempts"] == summary["campaign_runs"] == {}
+        assert summary["attempts"] == {}
         for kind in (
             "materials",
             "surfaces",
@@ -51,8 +51,6 @@ def test_empty_lazy_and_errors(tmp_path, monkeypatch):
             "candidates",
             "structures",
             "results",
-            "datasets",
-            "campaigns",
         ):
             assert summary[kind] == 0
             view = getattr(p, kind)()
@@ -66,7 +64,7 @@ def test_empty_lazy_and_errors(tmp_path, monkeypatch):
         for invalid in ({"limit": False}, {"limit": 0}, {"limit": 201}, {"offset": -1}):
             with pytest.raises(ValueError):
                 view.page(**invalid)
-        with pytest.raises(KeyError):
+        with pytest.raises(TypeError, match="study"):
             p.searches(study="absent").count()
         with monkeypatch.context() as patch:
             patch.setattr(p._store, "_reader", lambda: pytest.fail("eager read"))
@@ -197,61 +195,6 @@ def test_stale_inventory_preserves_selected_snapshot(tmp_path, pair):
                 view.count()
             assert reader.load(entry).occurrence_id == short[0].occurrence_id
             assert reader.searches().count() == 2
-
-
-def test_study_uses_only_campaign_closure_and_committed_outputs(tmp_path, pair):
-    short, full = pair
-    with calm.open_project(tmp_path, potential=calm.Potential("ase", "EMT")) as p:
-        for name, source in (("one", short), ("two", full)):
-            case = calm.CampaignCase(
-                name, source.surface_a, source.surface_b, initial_search=source
-            )
-            settings = calm.CampaignSettings(
-                ("build",),
-                build_selection=calm.CampaignBuildSelection("top", n=1, by="score"),
-            )
-            campaign = p.create_campaign(name=name, cases=(case,), settings=settings)
-            assert campaign.run().status == "completed"
-        with p._record():
-            with pytest.raises(ValueError):
-                calm.relax_interface(full[1].build(), potential=p.potential, steps=-1)
-            raw = calm.evaluate_energy(full[1].build(), potential=p.potential)
-        p.create_dataset(
-            "samples", (raw,), settings=calm.DatasetSettings("calm.raw_energy.v1")
-        )
-    with calm.open_project(tmp_path, read_only=True) as p:
-        assert p.summary()["campaign_runs"] == {"completed": 2}
-        assert p.summary()["attempts"]["failed"] == 1
-        assert {r.names for r in p.campaigns().page()} == {("one",), ("two",)}
-        assert p.materials(study="one").count() == 2
-        assert p.structures(study="one").count() == 1
-        assert p.candidates(study="one").count() == 3
-        assert p.candidates(study="two").count() == 4
-        assert p.results(study="one").count() == 0
-        (result,) = p.results().page()
-        assert result.details["status"] == "completed"
-        assert p.load(result).total_energy_eV == raw.total_energy_eV
-        (dataset,) = p.datasets().page()
-        assert dataset.details["members"] == len(p.load(dataset).members) == 1
-        (search_entry,) = p.searches(study="one").page()
-        assert not search_entry.names
-        assert search_entry.details["studies"] == ("one",)
-        candidates = p.candidates()
-        group = next(
-            row
-            for row in candidates.page()
-            if row.scientific_id == short[1].scientific_id
-        )
-        expanded = candidates.expand(group).page()
-        assert len(expanded) == 2
-        assert {r["studies"] for r in expanded.to_rows()} == {("one",), ("two",)}
-        for row in expanded:
-            (study,) = row.details["studies"]
-            assert study in row.label
-            result = {"one": short, "two": full}[study]
-            assert p.load(row).occurrence_id == result[row.ordinal].occurrence_id
-        item = p.candidates(search=search_entry).page(offset=1, limit=1)[0]
-        assert p.load(item).occurrence_id == short[1].occurrence_id
 
 
 @pytest.mark.parametrize("damage", ["delete", "swap", "redirect", "wrong_kind"])

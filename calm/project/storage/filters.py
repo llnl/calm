@@ -7,7 +7,7 @@ import json
 from math import isfinite
 from typing import Any
 
-from calm.project.storage import characterization, compact, history
+from calm.project.storage import characterization, compact
 from calm.structure.descriptors import FIELDS
 
 CONTEXT = ("rank", "score", "is_pareto", "pareto_rank")
@@ -19,7 +19,6 @@ _MISSING = ("is_missing", "is_present")
 @dataclass(frozen=True)
 class RelatedName:
     name: str
-    campaign: bool
 
 
 @dataclass(frozen=True)
@@ -169,10 +168,6 @@ def fields_for(family: str) -> dict[str, Field]:
             total_energy_eV=Field(expressions["total_energy_eV"], float, "eV"),
             value_J_per_m2=Field(expressions["value_J_per_m2"], float, "J/m²"),
         )
-    if family == "datasets":
-        fields["members"] = _json("declared_count", int)
-    if family == "campaigns":
-        fields["cases"] = Field("json_array_length(s.payload,'$.cases')", int)
     return fields
 
 
@@ -264,23 +259,17 @@ def _compile(term, query, fields, params, *, attempt=False):
             else "(e.role LIKE 'input:%' OR e.role LIKE 'source:%')"
         )
         return (
-            f"""(EXISTS (SELECT 1 FROM snapshot_edges e JOIN snapshots op ON op.content_id=e.owner_id
-            WHERE e.dependency_id=s.content_id AND {role} AND op.kind='operation_attempt' AND {inner})
-            OR s.content_id IN (SELECT op.content_id FROM ({history.campaign_attempt_sql(key)}) op
-                WHERE {inner}))""",
+            f"""EXISTS (SELECT 1 FROM snapshot_edges e JOIN snapshots op ON op.content_id=e.owner_id
+            WHERE e.dependency_id=s.content_id AND {role} AND op.kind='operation_attempt' AND {inner})""",
             False,
         )
-    if not attempt and key in ("study", "upstream_of", "downstream_of"):
+    if not attempt and key in ("upstream_of", "downstream_of"):
         if len(term) != 3 or term[1] != "==" or not isinstance(term[2], str):
             raise ValueError(f"Use {key} == a saved name.")
         param = f"related{len(params)}"
-        params[param] = RelatedName(term[2], key == "study")
+        params[param] = RelatedName(term[2])
         binding = ":" + param
-        source = (
-            study_members(binding)
-            if key == "study"
-            else _related(binding, key == "upstream_of")
-        )
+        source = _related(binding, key == "upstream_of")
         return f"s.content_id IN ({source})", False
     if not attempt and key == "name":
         if term[1] in _MISSING and len(term) == 2:
@@ -358,20 +347,6 @@ def occurrence_terms(query):
     return tuple(
         term for term in query.predicates if not _compile(term, query, fields, {})[1]
     )
-
-
-def study_members(binding: str) -> str:
-    """Follow declared and checkpoint inputs without walking to other studies."""
-    return f"""WITH RECURSIVE roots(cid) AS (
-        SELECT {binding} UNION
-        SELECT c.input_content_id FROM campaign_checkpoints c JOIN campaign_runs r USING(run_id)
-        WHERE r.campaign_id={binding} UNION
-        SELECT c.output_content_id FROM campaign_checkpoints c JOIN campaign_runs r USING(run_id)
-        WHERE r.campaign_id={binding}
-    ), study(cid) AS (
-        SELECT cid FROM roots WHERE cid IS NOT NULL UNION
-        SELECT e.dependency_id FROM snapshot_edges e JOIN study ON e.owner_id=study.cid
-    ) SELECT cid FROM study"""
 
 
 def _related(binding: str, upstream: bool) -> str:

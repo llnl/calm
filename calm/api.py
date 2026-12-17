@@ -122,21 +122,6 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "calm.interface.settings",
         "ReferenceEnergySettings",
     ),
-    "DatasetFeature": ("calm.project.dataset_settings", "DatasetFeature"),
-    "DatasetTarget": ("calm.project.dataset_settings", "DatasetTarget"),
-    "DatasetSplitSettings": (
-        "calm.project.dataset_settings",
-        "DatasetSplitSettings",
-    ),
-    "DatasetSettings": ("calm.project.dataset_settings", "DatasetSettings"),
-    "Dataset": ("calm.project.snapshot_dataset", "Dataset"),
-    "CampaignCase": ("calm.project.campaign_declarations", "CampaignCase"),
-    "CampaignSettings": ("calm.project.campaign_declarations", "CampaignSettings"),
-    "CampaignBuildSelection": ("calm.project.campaign_declarations", "CampaignBuildSelection"),
-    "Campaign": ("calm.project.campaign_declarations", "Campaign"),
-    "CampaignReport": ("calm.project.campaign_declarations", "CampaignReport"),
-    "CampaignComparison": ("calm.project.campaign_declarations", "CampaignComparison"),
-    "CampaignComparisonGroup": ("calm.project.campaign_declarations", "CampaignComparisonGroup"),
     # Catchable public workflow failures.
     "AmbiguousSelectionError": ("calm.slab.surface", "AmbiguousSelectionError"),
     "IncompleteSearchError": ("calm.interface.search", "IncompleteSearchError"),
@@ -155,13 +140,7 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "tutorial_structure": ("calm.structure.tutorials", "tutorial_structure"),
     "export": ("calm.operations.export", "export"),
     "verify_manifest": ("calm.project.manifest", "verify_manifest"),
-    "prepare_batch": ("calm.project.batch.plan", "prepare_batch"),
-    "run_job": ("calm.project.batch.worker", "run_job"),
-    "batch_status": ("calm.project.batch.collection", "batch_status"),
-    "restart_batch": ("calm.project.batch.restart", "restart_batch"),
     "plot": ("calm.viz.plot", "plot"),
-    "DatasetIdentityConflictError": ("calm.exceptions", "DatasetIdentityConflictError"),
-    "CampaignIdentityConflictError": ("calm.exceptions", "CampaignIdentityConflictError"),
 }
 
 PUBLIC_EXPORTS = tuple(_EXPORT_MAP)
@@ -169,13 +148,8 @@ __all__ = [name for name in PUBLIC_EXPORTS if name != "__version__"]
 
 # Supporting paths reuse canonical owners rather than defining parallel classes.
 _TYPE_EXPORTS = {
-    **{name: _EXPORT_MAP[name] for name in (
-        "ManualReferenceEvidence", "CampaignBuildSelection", "CampaignReport",
-        "CampaignComparison", "CampaignComparisonGroup",
-    )},
-    "LineageSummary": ("calm.project.snapshot_project", "LineageSummary"),
-    "CampaignCaseResult": ("calm.project.campaign_declarations", "CampaignCaseResult"),
-    "CampaignStageOutcome": ("calm.project.campaign_declarations", "CampaignStageOutcome"),
+    "ManualReferenceEvidence": _EXPORT_MAP["ManualReferenceEvidence"],
+    "LineageSummary": ("calm.project.discovery", "LineageSummary"),
     "StrainSample": ("calm.interface.refinement.scan", "StrainPartitionSample"),
     "RegistryProposal": ("calm.interface.refinement.registry_search", "RegistryTraceRecord"),
     "ReferenceCapability": ("calm.interface.settings", "ReferenceEnergyCapability"),

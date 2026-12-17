@@ -29,13 +29,12 @@
 - **Relaxation:** local optimizer evolution under a declared calculator and degrees of freedom.
 - **Reference calculation:** compatible bulk or isolated-surface calculation used in a declared energy convention.
 - **Derived quantity:** normalized energetic result calculated from raw and reference energies.
-- **Dataset:** ordered validated population assembled from exact result evidence.
-- **Campaign:** named declaration of cases and synchronous calculation stages.
+- **Selection:** saved, ordered membership that preserves exact chosen occurrences.
 - **Occurrence identifier (`occurrence_id`):** identifies one candidate's occurrence in one search population.
 - **Built interface:** a constructed but unrelaxed interface; it is a starting geometry, not a stable-structure prediction.
 - **Snapshot name:** immutable exact label bound to one stored scientific
   snapshot; use a new name when defining inputs change.
-- **Export:** detached structure, CSV, or dataset bundle for use outside CALM;
+- **Export:** detached structure, CSV, or manifest for use outside CALM;
   it does not replace the source object or snapshot.
 - **Legacy database:** an older or incompatible project store. It is unsupported;
   CALM rejects it without migration or modification.

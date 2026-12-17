@@ -30,9 +30,8 @@ def test_read_only_requires_existing_and_rejects_mutations(tmp_path):
         assert reader.lineage("Cu").nodes
         for invoke in (
             lambda: reader.save(material, name="again"),
-            lambda: reader.create_dataset("data", [], settings=None),
-            lambda: reader.create_campaign(name="job", cases=[], settings=None),
-            lambda: reader._run_campaign(None),
+            lambda: reader.create_selection("second", reader.materials()),
+            lambda: reader.apply_cleanup(reader.preview_cleanup()),
         ):
             with pytest.raises(ProjectPersistenceError, match="read-only"):
                 invoke()

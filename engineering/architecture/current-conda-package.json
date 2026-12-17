@@ -3,8 +3,7 @@
     "description_lines": [
       "CALM constructs periodic coherent interfaces from explicit bulk structures.",
       "The package base requires NumPy. Install atomistic dependencies for geometry;",
-      "install optional SQLAlchemy project support for snapshots, campaigns,",
-      "datasets."
+      "install optional SQLAlchemy project support for snapshots and saved queries."
     ],
     "dev_url": "https://czgitlab.llnl.gov/weitzner/calm",
     "doc_url": "https://czgitlab.llnl.gov/weitzner/calm/-/tree/main/docs",

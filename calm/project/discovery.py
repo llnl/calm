@@ -15,6 +15,26 @@ from calm.project.storage import discovery, filters
 from calm.project.storage.store import SnapshotStore, StoredSnapshot
 
 
+class LineageSummary(Plottable):
+    """Detached summary of the actual stored dependency nodes and edges."""
+
+    def __init__(self, root_content_id: str, graph: Mapping[str, Any]):
+        self.root_content_id = root_content_id
+        self.nodes = tuple({
+            "content_id": cid, "kind": row["kind"], "scientific_id": row["scientific_id"],
+            "status": row["status"], "names": tuple(row["names"]),
+            "occurrence_id": row["occurrence_id"], "rank": row["rank"],
+            "label": row["kind"].replace("_", " ").title() + " · " + (row["names"][0] if row["names"] else cid[-10:]),
+        } for cid, row in sorted(graph.items()))
+        self.edges = tuple({
+            "owner_id": cid, "role": role, "ordinal": ordinal, "dependency_id": dependency,
+        } for cid, row in sorted(graph.items())
+          for role, ordinal, dependency in row["dependencies"])
+
+    def to_rows(self) -> tuple[dict[str, Any], ...]:
+        return tuple(dict(row) for row in (*self.nodes, *self.edges))
+
+
 def _frozen(value):
     if isinstance(value, dict):
         return MappingProxyType({k: _frozen(v) for k, v in value.items()})
@@ -176,23 +196,6 @@ def _label(kind: str, names: tuple, details: dict, variants: int) -> str:
     return " · ".join((*names, title))
 
 
-def campaign_case_page(project, name: str, offset: int, limit: int) -> dict:
-    """Report the latest durable case statuses in declaration order."""
-    from calm.project.campaign_declarations import case_status, checkpoint_status
-
-    _check_page(offset, limit)
-    with project._store._reader() as conn:
-        run, settings, total, names, grouped = discovery.campaign_window(conn, name, offset, limit)
-    rows = []
-    for ordinal, case in enumerate(names, offset):
-        stages = {stage: checkpoint_status(grouped.get((ordinal, stage), ()))
-                  for stage in settings["stages"]}
-        rows.append(dict(case_name=case, status=case_status(stages.values(), settings["on_error"]),
-                         stages=stages))
-    return dict(run_id=run.run_id, status=run.status, offset=offset,
-                has_more=offset + limit < total, rows=rows)
-
-
 def _check_page(offset: int, limit: int) -> None:
     if type(offset) is not int or not 0 <= offset < 2**63:
         raise ValueError(
@@ -214,7 +217,6 @@ class Inventory(Plottable):
         q = self._query
         options = [f"visibility={q.visibility!r}"]
         for key in (
-            "study",
             "search",
             "aggregate",
             "predicates",
@@ -409,7 +411,7 @@ class Inventory(Plottable):
                 )
                 details[op + "_" + key] = value
                 details["contributors"] = row.variants
-                scope = f"study {query.study}" if query.study else "project"
+                scope = "project"
                 details["aggregate_scope"] = scope
                 label += f" · {op} {key} {value} across {row.variants} occurrence(s) in {scope}"
             if query.groups:
@@ -420,8 +422,6 @@ class Inventory(Plottable):
                 label += " · " + ", ".join(f"{k}={v}" for k, v in details["group"])
             if "group_size" in row._mapping:
                 details["group_size"] = row.group_size
-            if details.get("studies"):
-                label += " · " + " / ".join(details["studies"])
             if row.variants > 1:
                 label += f" · {row.scientific_id[-10:]}"
             if origins:
@@ -430,14 +430,13 @@ class Inventory(Plottable):
                         origin for origin in origins if origin[:2] == (root, ordinal)
                     ]
                 if len(origins) == 1:
-                    root, ordinal, aliases, studies = origins[0]
-                    details.update(search_names=aliases, studies=studies)
+                    root, ordinal, aliases = origins[0]
+                    details.update(search_names=aliases)
                     if source is None and len(aliases) == 1 and selection is None:
                         source = aliases[0]
                     parent = (
                         source
                         or " / ".join(aliases)
-                        or " / ".join(studies)
                         or "Unnamed search"
                     )
                     if not aliases:

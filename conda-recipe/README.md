@@ -16,7 +16,7 @@ numpy >=1.26,<3
 Science dependencies are not bundled. Install ASE, SciPy, and spglib separately
 for atomistic and crystallographic workflows, using a qualified CALM environment
 or an equivalent reviewed environment. SQLAlchemy is also optional; install the
-`project` extra only when named snapshots, campaigns, or datasets are needed.
+`project` extra only when named snapshots or saved queries are needed.
 
 `meta.yaml` is the sole build authority. It installs with:
 

@@ -15,7 +15,6 @@ if not relaxation.converged:
 | Interface relaxation is unconverged | Starting geometry, maximum steps, force threshold, calculator, and `converged`. Do not use a nonconverged result as a relaxed reference. | [Relax and evaluate](../use/relax-evaluate.md) |
 | Raw energy is unavailable | Confirm a completed evaluation for the exact structure and calculator. Raw total energy is not an interfacial quantity. | [Energetics](../understand/energetics.md) |
 | Reference calculation is rejected | Compare calculator identity, interface target, area, contact geometry, relaxation, and convention. | [Energy references](../understand/energetics.md) |
-| Dataset validation fails | Inspect the validation report, exact source samples, features, units, and leakage groups. | [Datasets and campaigns](../use/datasets-campaigns.md) |
 
 Technical calculator availability does not establish scientific suitability.
 Preserve external potential files and environment information needed to repeat

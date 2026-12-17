@@ -19,7 +19,7 @@ CALM separates installation into three layers.
 | --- | --- | --- |
 | **Base** | Import the API and use dependency-light numerical operations | NumPy |
 | **Science extra** | Construct atomistic structures, surfaces, searches, and interfaces | Base plus SciPy, ASE, and spglib |
-| **Project extra** | Optional named snapshots, campaigns, and datasets | SQLAlchemy |
+| **Project extra** | Optional named snapshots and saved queries | SQLAlchemy |
 | **Calculator provider** | Calculate energies, optimize, and relax | Science plus one registered provider stack and any external runtime or model files it needs |
 
 For atomistic interface construction, start with the **science** environment. The base install alone supports dependency-light objects and numerical operations, but not ASE structure construction.
@@ -55,7 +55,7 @@ Validate the environment:
 python environments/validate_environment.py --profile science
 ```
 
-This is the supported environment for the calculator-free tutorials and ASE baseline provider. Add the optional `project` extra to use snapshots, campaigns, and datasets.
+This is the supported environment for the calculator-free tutorials and ASE baseline provider. Add the optional `project` extra to use snapshots and saved queries.
 
 ### Alternative: install the science extra with pip
 
@@ -70,7 +70,7 @@ This route asks pip to resolve SciPy, ASE, and spglib. The maintained Conda scie
 
 ### Optional snapshot persistence
 
-The project extra is optional and is not installed by the science recipes. Add it only if you need snapshot persistence, campaigns, or datasets:
+The project extra is optional and is not installed by the science recipes. Add it only if you need snapshot persistence or saved queries:
 
 ```bash
 python -m pip install -e ".[science,project]"

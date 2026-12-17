@@ -22,9 +22,7 @@ def test_reviewed_symbols_resolve_to_their_owners():
             module, _, name = row["implementation"].rpartition(".")
             obj = getattr(namespace, row["name"])
             assert obj is getattr(importlib.import_module(module), name)
-    for name in ("CampaignBuildSelection", "CampaignReport", "CampaignComparison", "CampaignComparisonGroup",
-                 "ManualReferenceEvidence"):
-        assert getattr(calm, name) is getattr(types, name)
+    assert calm.ManualReferenceEvidence is types.ManualReferenceEvidence
     for name in ("CampaignDeclarationCase", "CampaignDeclarationSettings", "load_structure", "write_structure"):
         assert not hasattr(calm, name)
     assert set(types.ScientificObject.__args__) == {
@@ -34,7 +32,7 @@ def test_reviewed_symbols_resolve_to_their_owners():
         calm.ReferenceEnergySet, calm.InterfacialEnergyResult,
     }
     assert calm.Project.save.__annotations__["obj"] == "ScientificObject | Inventory"
-    assert calm.Project.load.__annotations__["return"] == "ScientificObject | Campaign | Dataset | Inventory | Selection"
+    assert calm.Project.load.__annotations__["return"] == "ScientificObject | Inventory | Selection"
     selection = get_type_hints(calm.Project.create_selection)["return"]
     assert selection.__name__ == "Selection"
     assert get_type_hints(selection.refresh) == {"name": str, "return": selection}
@@ -55,7 +53,7 @@ for package in ('sqlalchemy', 'matplotlib', 'pandas', 'mace', 'torch', 'matscipy
 """], check=True)
 
 
-@pytest.mark.parametrize("with_project", [False, True], ids=["science", "snapshot-campaign-dataset"])
+@pytest.mark.parametrize("with_project", [False, True], ids=["science", "snapshot"])
 def test_canonical_workflow_runs_with_obsolete_infrastructure_blocked(tmp_path, with_project):
     # Raise an AssertionError, not an ImportError that a fallback could swallow.
     subprocess.run([sys.executable, "-c", """
@@ -103,33 +101,17 @@ atoms.calc = EMT()
 assert abs(raw.total_energy_eV - atoms.get_potential_energy()) <= 1e-12
 
 if with_project:
-    from calm.types import LearningSample
 
     path = Path(sys.argv[2]) / 'study'
     with calm.open_project(path, potential=potential) as project:
         project.save(search, name='search')
         project.save(raw, name='raw')
         raw_id = project.lineage('raw').root_content_id
-        case = calm.CampaignCase('pair', surface, surface, initial_dataset_results=('raw',))
-        campaign = project.create_campaign(name='study', cases=(case,), settings=calm.CampaignSettings(
-            ('dataset',), dataset_source='explicit', dataset_settings=calm.DatasetSettings('calm.raw_energy.v1'),
-        ))
-        report = campaign.run()
-        assert report.status == 'completed'
-        assert report.cases[0].dataset.to_rows()[0]['source_content_id'] == raw_id
-        learning = project.create_dataset('learning', [LearningSample(relaxation, raw)], settings=calm.DatasetSettings(
-            'calm.interface_learning.v1', features=(calm.DatasetFeature('area', 'interface.area_A2'),),
-            targets=(calm.DatasetTarget('energy', 'raw_energy.total_energy_eV'),),
-            group_by=('lineage.prototype',), split=calm.DatasetSplitSettings(1, 0, 0),
-        ))
-        assert learning.validate_ml().valid
     with calm.open_project(path) as project:
+        assert project.lineage('raw').root_content_id == raw_id
+        assert project.load('raw').total_energy_eV == raw.total_energy_eV
         assert project.load('search').verify_identity()
         assert project.load('search').scientific_id == search.scientific_id
-        reopened, = project.load('study').reports()
-        assert reopened.to_rows() == report.to_rows()
-        assert reopened.cases[0].dataset.to_rows() == report.cases[0].dataset.to_rows()
-        assert project.load('learning').to_rows() == learning.to_rows()
 
 assert not blocker.attempts, blocker.attempts
 """, str(with_project), str(tmp_path)], check=True, timeout=60)
@@ -149,15 +131,8 @@ def test_public_science_and_snapshot_workflow(tmp_path):
     with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         assert type(project) is calm.Project
         project.save(raw, name="raw")
-        case = calm.CampaignCase("pair", surface, surface, initial_dataset_results=("raw",))
-        settings = calm.CampaignSettings(("dataset",), dataset_source="explicit",
-                                         dataset_settings=calm.DatasetSettings("calm.raw_energy.v1"))
-        campaign = project.create_campaign(name="study", cases=(case,), settings=settings)
-        assert isinstance(campaign, calm.Campaign)
-        report = campaign.run()
-        assert isinstance(report, types.CampaignReport)
-        assert report.status == "completed"
-        assert isinstance(report.cases[0].dataset, calm.Dataset)
     with calm.open_project(path) as project:
-        assert project.load("study").reports()[0].to_rows() == report.to_rows()
+        assert project.calculate(interface).total_energy_eV == raw.total_energy_eV
+        assert project.calculate(interface, reuse=True).total_energy_eV == raw.total_energy_eV
+        assert project.history()[-1]["reuse"]["source"]
         assert project.load("raw").total_energy_eV == raw.total_energy_eV

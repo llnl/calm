@@ -4,7 +4,7 @@ CALM searches coherent solid–solid interfaces from explicit bulk structures
 and surface terminations. Standalone operations cover bulk optimization,
 surface generation, candidate search, periodic bicrystal construction, strain
 partitioning, registry refinement, relaxation, and reference-based energetics.
-Snapshot projects, campaigns, and datasets are optional.
+Snapshot projects are optional.
 
 ```bash
 conda env create -f environments/calm-science.yml
@@ -18,12 +18,12 @@ python examples/tutorials/first_interface.py \
 The first tutorial uses package-owned LiF/Li₂O structures and no calculator.
 It saves a named snapshot and exports the constructed interface.
 Continue with the [three executable tutorials](docs/learn/first-interface.md),
-then [optional snapshot and dataset workflows](docs/use/projects.md).
+then [optional snapshot workflows](docs/use/projects.md).
 
 ## Install optional components
 
 The base package requires NumPy. Install `.[science]` for ASE-based geometry
-workflows and add `.[project]` when snapshots, campaigns, and datasets are
+workflows and add `.[project]` when snapshots and saved queries are
 needed. Optional dataframe and plotting helpers are `.[dataframe]` and
 `.[plot]`/`.[viz]`; registered calculator provider extras are `.[grace]`,
 `.[mace]`, and `.[chgnet]`. LAMMPS uses an external runtime and potential files.
@@ -35,7 +35,7 @@ external runtime and parameter files.
 ## Find documentation
 
 - Learn: [first interface](docs/learn/first-interface.md), [compare candidates](docs/learn/compare-candidates.md), [refine, relax, evaluate](docs/learn/refine-relax-evaluate.md).
-- Use: [materials](docs/use/materials.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [build/refine](docs/use/build-refine.md), [relax/evaluate](docs/use/relax-evaluate.md), [projects](docs/use/projects.md), [datasets/campaigns](docs/use/datasets-campaigns.md).
+- Use: [materials](docs/use/materials.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [build/refine](docs/use/build-refine.md), [relax/evaluate](docs/use/relax-evaluate.md), [projects](docs/use/projects.md).
 - Understand: [coherent matching](docs/understand/coherent-matching.md), [strain/registry](docs/understand/strain-registry.md), [energetics](docs/understand/energetics.md).
 
 Use ASE structures directly:

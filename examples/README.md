@@ -1,6 +1,6 @@
 # CALM examples
 
-Run the canonical tutorials, the dataset and campaign follow-ups, or the standalone analysis examples. See the [public API reference](../docs/reference/public-api.md) for supported operations.
+Run the canonical tutorials or the standalone analysis examples. See the [public API reference](../docs/reference/public-api.md) for supported operations.
 
 ## Canonical greenfield tutorials
 
@@ -124,22 +124,6 @@ separate prevents unlike units from being presented as one reduction funnel.
 The readers require an initialized snapshot project. Use the producer's saved
 names or pass `--search-name` for individual snapshots. Exact funnel counts
 require the v2 enumeration audit and the full retained candidate population.
-
-## Dataset and campaign follow-ups
-
-Run the Cu/Ni energetics tutorial first. The follow-ups take its snapshot project and a new output directory:
-
-```bash
-python examples/tutorials/refine_relax_evaluate.py --work-dir examples/work/refine-relax-evaluate
-project=examples/work/refine-relax-evaluate/refine-relax-evaluate.calm
-python examples/09_build_interface_dataset.py "$project" examples/work/learning
-python examples/10_run_interface_campaign.py "$project" examples/work/campaign
-```
-
-- `09_build_interface_dataset.py` joins the exact relaxation, raw energy and adhesion results, validates the learning dataset and exports its manifest and structure. The single prototype group is assigned to training only; there is no held-out assessment.
-- `10_run_interface_campaign.py` declares the saved adhesion result as the exact campaign input, then reopens the project to verify the report and export the resulting dataset. It also writes the case summary and ranked comparison as CSV.
-
-Use fresh output paths for a new run. The numbered Examples 01–08 have been retired in favor of the tutorials above.
 
 ## Low-index method comparison
 

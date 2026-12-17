@@ -9,8 +9,6 @@
 | `calm.UnsupportedOperationError` | The operation does not support the requested scientific state or capability. | [Build and refine interfaces](../../use/build-refine.md) | `CALMError`, `ValueError` |
 | `calm.ProjectPersistenceError` | Report that a directory-backed project cannot be opened or persisted safely. | [Projects](../../use/projects.md); [Geometry troubleshooting](../troubleshooting-geometry.md) | `CalmPublicAPIError` |
 | `calm.UnsupportedReferenceWorkflowError` | Report a thermodynamic reference workflow that CALM does not implement. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) | `UnsupportedOperationError` |
-| `calm.DatasetIdentityConflictError` | Reject conflicting deterministic project declarations. | [Datasets and campaigns](../../use/datasets-campaigns.md) | `CALMError`, `ValueError` |
-| `calm.CampaignIdentityConflictError` | Reject conflicting deterministic project declarations. | [Datasets and campaigns](../../use/datasets-campaigns.md) | `CALMError`, `ValueError` |
 
 ## `__version__` { #--version-- }
 
@@ -81,74 +79,3 @@ calm.verify_manifest(
     remap: Mapping | None = None,
 ) -> dict[str, Any]
 ```
-
-## `prepare_batch` { #prepare-batch }
-
-Import: `calm.prepare_batch`. Freeze scientific inputs and settings for independent jobs.
-
-```text
-calm.prepare_batch(
-    directory: str | Path,
-    items: Iterable[Any],
-    *,
-    operation: str,
-    jobs: int = 1,
-    settings: BuildSettings | RelaxSettings | EnergySettings | None = None,
-    potential: Potential | None = None,
-    retention: str = 'final',
-    requires: Mapping[int, Iterable[int]] | None = None,
-) -> Path
-```
-
-## `run_job` { #run-job }
-
-Import: `calm.run_job`. Run one job with incremental checkpoints and no project connection.
-
-```text
-calm.run_job(
-    plan: str | Path,
-    job: int,
-    *,
-    checkpoint: str = 'periodic',
-    every: int = 20,
-    seconds: float = 30.0,
-    output_directory: str | Path | None = None,
-    scratch: str | Path | None = None,
-) -> dict
-```
-
-## `batch_status` { #batch-status }
-
-Import: `calm.batch_status`. Inspect verified job outcomes and incomplete checkpoints.
-
-```text
-calm.batch_status(
-    plan: str | Path,
-    *,
-    output_directory: str | Path | None = None,
-    jobs: Iterable[int] | None = None,
-) -> dict
-```
-
-## `restart_batch` { #restart-batch }
-
-Import: `calm.restart_batch`. Prepare a new plan for missing, interrupted or explicitly selected work.
-
-```text
-calm.restart_batch(
-    plan: str | Path,
-    *,
-    statuses: Iterable[str] = ('missing', 'interrupted'),
-    indices: Iterable[int] | None = None,
-    reason: str | None = None,
-    output_directory: str | Path | None = None,
-) -> Path | None
-```
-
-## `DatasetIdentityConflictError` { #datasetidentityconflicterror }
-
-Import: `calm.DatasetIdentityConflictError`. Reject conflicting deterministic project declarations.
-
-## `CampaignIdentityConflictError` { #campaignidentityconflicterror }
-
-Import: `calm.CampaignIdentityConflictError`. Reject conflicting deterministic project declarations.

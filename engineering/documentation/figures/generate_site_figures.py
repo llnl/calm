@@ -26,7 +26,7 @@ from generate_scientific_figures import SVG  # noqa: E402
 def _workflow_map() -> SVG:
     svg = SVG(
         "CALM coherent-interface workflow",
-        "A project-centered workflow begins with bulk materials and explicit surfaces, continues through bounded coherent matching, candidate selection, and interface construction without a calculator, then optionally uses a calculator for refinement, relaxation, raw energies, and reference calculations. Datasets and campaigns form an optional study-management layer.",
+        "A project-centered workflow begins with bulk materials and explicit surfaces, continues through bounded coherent matching, candidate selection, and interface construction without a calculator, then optionally uses a calculator for refinement, relaxation, raw energies, and reference calculations. An optional project retains snapshots, selections and provenance.",
     )
     svg.text(56, 54, "One project connects geometry, calculator-backed results, and scientific interpretation", "title")
     svg.text(
@@ -86,7 +86,7 @@ def _workflow_map() -> SVG:
     # Optional study management layer.
     svg.rect(196, 628, 1048, 92, "panel", rx=18)
     svg.text(238, 666, "Optional study management", "panel-title")
-    svg.text(238, 695, "datasets · grouping and leakage control · campaigns · reproducible comparisons", "body")
+    svg.text(238, 695, "snapshots · queries · selections · provenance · reproducible exports", "body")
     svg.line(720, 592, 720, 620, "line", marker_end="arrow-muted")
     svg.text(1168, 680, "not required for every study", "small", anchor="end")
     return svg

@@ -2,8 +2,7 @@
 
 Scientific results come from their owning operations; their constructors are not part of the normal workflow.
 Use `to_rows()`
-for detached values and `write_table()` where supported. Use `Dataset.export()`
-for validated bundles. See [datasets and campaigns](../../use/datasets-campaigns.md).
+for detached values and `write_table()` where supported.
 
 ## `BulkOptimizationResult` { #bulkoptimizationresult }
 
@@ -167,87 +166,6 @@ Import: `calm.InterfacialEnergyResult`. Report convention-bound interface excess
 
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
-## `Dataset` { #dataset }
-
-Import: `calm.Dataset`. An immutable, ordered dataset with no live project or calculator binding.
-
-**Key attributes:** `name`, `settings`, `members`, `content_id`
-
-**Public operations**
-
-- `to_rows() -> tuple[dict[str, Any], ...]`
-- `validate() -> ValidationReport`
-- `validate_ml() -> ValidationReport`
-- `export(path: str | pathlib.Path, *, include_structures: bool = False, structure_format: str = 'extxyz') -> None`
-
-## `Campaign` { #campaign }
-
-Import: `calm.Campaign`. Immutable campaign declaration with execution and report access.
-
-**Key attributes:** `name`, `cases`, `settings`, `declaration_id`
-
-**Public operations**
-
-- `run(*, resume: bool = False, reuse: bool = True, retention: str | None = None, trajectory_directory: str | Path | None = None)`
-- `reports()`
-
-## `CampaignReport` { #campaignreport }
-
-Import: `calm.CampaignReport`. Detached report for one campaign attempt.
-
-**Key attributes:** `campaign_name`, `run_id`, `attempt`, `status`, `cases`, `reused`, `failures`
-
-**Public operations**
-
-- `comparison() -> CampaignComparison`
-- `to_rows() -> tuple[dict[str, Any], ...]`
-- `to_dataframe()`
-- `write_table(path: str | Path, *, overwrite: bool = False) -> None`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
-
-## `CampaignComparison` { #campaigncomparison }
-
-Import: `calm.CampaignComparison`. Detached comparison of campaign case summaries.
-
-**Public operations**
-
-- `to_rows() -> tuple[dict[str, Any], ...]`
-- `to_dataframe()`
-- `write_table(path: str | Path, *, overwrite: bool = False) -> None`
-- `group_by(*fields: str) -> tuple[CampaignComparisonGroup, ...]`
-- `rank_by(metric: str, *, ascending: bool = True, group_by: tuple[str, ...] = ()) -> CampaignComparison`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
-
-## `CampaignComparisonGroup` { #campaigncomparisongroup }
-
-Import: `calm.CampaignComparisonGroup`. One group of campaign comparisons.
-
-**Key attributes:** `fields`, `key`, `comparison`, `values`
-
-## `LearningSample` { #types-learningsample }
-
-Import: `calm.types.LearningSample`. Select exact relaxation and energy evidence, without running calculations.
-
-**Key attributes:** `relaxation`, `raw_energy`, `thermodynamic`
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `relaxation, raw_energy, thermodynamic` | Exact typed relaxation and raw-energy join; thermodynamic result is optional. The constituent energy result owns its units and convention. |
-
-## `ValidationReport` { #types-validationreport }
-
-Import: `calm.types.ValidationReport`. Detached dataset validation and realized partition counts.
-
-**Key attributes:** `valid`, `errors`, `warnings`, `n_requested`, `n_included`, `n_excluded`, `n_duplicates`, `content_fingerprint`, `split_counts`, `group_counts`
-
-**Public operations**
-
-- `raise_for_errors() -> None`
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `valid, errors, warnings, n_requested, n_included, n_excluded, n_duplicates, content_fingerprint, split_counts, group_counts` | Validation status, actionable messages, population counts and identity. Split/group counts are None where not applicable. Schema validity does not imply ML readiness. |
-
 ## `ManualReferenceEvidence` { #types-manualreferenceevidence }
 
 Import: `calm.types.ManualReferenceEvidence`. Typed structure, state, and calculation evidence for manual values.
@@ -263,57 +181,6 @@ Import: `calm.types.ManualReferenceEvidence`. Typed structure, state, and calcul
 
 Manual declarations are not independently verified energies. Numerical reference energies are separate ReferenceEnergySettings fields; evidence cannot be reused for a different target.
 
-## `CampaignBuildSelection` { #types-campaignbuildselection }
-
-Import: `calm.types.CampaignBuildSelection`. Declare how candidate occurrences are selected for construction.
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `mode, n, by, occurrence_ids` | Select top, Pareto/top, or exact occurrences. n is a count for ranked selection; occurrence_ids is for explicit selection. |
-
-## `CampaignReport` { #types-campaignreport }
-
-Import: `calm.types.CampaignReport`. Detached report for one campaign attempt.
-
-**Key attributes:** `campaign_name`, `run_id`, `attempt`, `status`, `cases`, `reused`, `failures`
-
-**Public operations**
-
-- `comparison() -> CampaignComparison`
-- `to_rows() -> tuple[dict[str, Any], ...]`
-- `to_dataframe()`
-- `write_table(path: str | Path, *, overwrite: bool = False) -> None`
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `campaign_name, run_id, attempt, status, cases, reused, source_run_ids, failures` | One attempt and ordered case evidence, including recorded reuse and failures. |
-
-## `CampaignComparison` { #types-campaigncomparison }
-
-Import: `calm.types.CampaignComparison`. Detached comparison of campaign case summaries.
-
-**Public operations**
-
-- `to_rows() -> tuple[dict[str, Any], ...]`
-- `to_dataframe()`
-- `write_table(path: str | Path, *, overwrite: bool = False) -> None`
-- `group_by(*fields: str) -> tuple[CampaignComparisonGroup, ...]`
-- `rank_by(metric: str, *, ascending: bool = True, group_by: tuple[str, ...] = ()) -> CampaignComparison`
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `rank_metric, rank_ascending, rank_groups` | Detached case-summary rows with optional ranking metric and grouping metadata. Rankings do not rewrite results. |
-
-## `CampaignComparisonGroup` { #types-campaigncomparisongroup }
-
-Import: `calm.types.CampaignComparisonGroup`. One group of campaign comparisons.
-
-**Key attributes:** `fields`, `key`, `comparison`, `values`
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `fields, key, comparison, values` | Group fields and corresponding values in declaration order, with detached comparison. |
-
 ## `LineageSummary` { #types-lineagesummary }
 
 Import: `calm.types.LineageSummary`. Detached summary of the actual stored dependency nodes and edges.
@@ -327,26 +194,6 @@ Import: `calm.types.LineageSummary`. Detached summary of the actual stored depen
 | Fields or access paths | Meaning and availability |
 | --- | --- |
 | `root_content_id, nodes, edges` | Snapshot root ID and recorded dependency nodes/edges, not an inferred provenance graph. |
-
-## `CampaignCaseResult` { #types-campaigncaseresult }
-
-Import: `calm.types.CampaignCaseResult`. Detached result for one case.
-
-**Key attributes:** `name`, `status`, `stages`, `dimensions`, `dataset`
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `case, resolved_settings, status, stages, reused, source_run_id, dataset` | Declared case, resolved controls, ordered stage results and optional reuse source and dataset. |
-
-## `CampaignStageOutcome` { #types-campaignstageoutcome }
-
-Import: `calm.types.CampaignStageOutcome`. Typed outcome and evidence for one campaign stage.
-
-**Key attributes:** `stage`, `status`, `inputs`, `results`, `failure`, `reused`, `source_run_id`
-
-| Fields or access paths | Meaning and availability |
-| --- | --- |
-| `stage, status, inputs, results, failure, reused, source_run_id` | Ordered evidence for one stage; failure and source attempt are None when absent. |
 
 ## `StrainSample` { #types-strainsample }
 
@@ -488,7 +335,7 @@ Import: `calm.types.ScientificObject`. Closed union of supported scientific snap
 | --- | --- |
 | `union members` | Material, Surface, SurfaceCollection, InterfaceCandidate, CandidateCollection, InterfaceSearchResult, Interface, BulkOptimizationResult, StrainPartitionScan, RegistrySearchResult, RelaxationResult, EnergyResult, ReferenceEnergySet and InterfacialEnergyResult. |
 
-A closed union for typing, not a superclass. LearningSample, Campaign and Dataset are not members of this union.
+A closed union for typing, not a superclass.
 
 ## `ReferenceSideEvidence` { #types-referencesideevidence }
 

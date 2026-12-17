@@ -51,15 +51,10 @@ GROUPS = {
         "tests/unit/project/test_snapshot_codecs_m06b2.py",
         "tests/unit/project/test_snapshot_project_m06c2.py",
     ),
-    "campaign": (
-        "tests/unit/project/test_campaign_declarations_m07a1.py",
-        "tests/unit/project/test_campaign_execution_qualification_m07a2.py",
-        "tests/unit/project/test_campaign_dataset_m07b4.py",
-    ),
-    "dataset": (
-        "tests/unit/project/test_snapshot_dataset_m07b1.py",
-        "tests/unit/project/test_snapshot_learning_m07b2a.py",
-        "tests/unit/project/test_snapshot_dataset_export_m07b3.py",
+    "project": (
+        "tests/unit/project/test_selections_p04.py",
+        "tests/unit/project/test_reuse_p08.py",
+        "tests/unit/project/test_release_scope.py",
     ),
 }
 

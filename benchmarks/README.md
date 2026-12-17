@@ -497,8 +497,8 @@ Roadmap PR 9 implements `C6` as an atomistic parity test across four independent
 observed layers:
 
 1. direct `calm.interface.pipeline.find_prototypes` execution;
-2. standalone `calm.search_interfaces` and the first committed campaign search;
-3. interrupted-campaign resume, checking the reused search and the rerun unfinished case; and
+2. standalone `calm.search_interfaces`;
+3. immediate snapshot retrieval; and
 4. a named search snapshot read after closing and reopening the project.
 
 Run the standard fixture matrix with:
@@ -530,9 +530,8 @@ Every comparison requires exact equality of:
 Floating ranking and mismatch diagnostics are compared separately using the
 declared absolute and relative tolerances. Search evidence must preserve the
 exact requested `SearchSettings`, ordered surface IDs, full admitted-population
-witness and `primitive_coupled_pair_v2` implementation identifier. The resumed
-attempt must reuse the committed checkpoint with its original source run ID
-and rerun only the unfinished case. Named, committed, resumed and reopened
+witness and `primitive_coupled_pair_v2` implementation identifier. Named,
+committed and reopened
 results must retain the same snapshot content ID.
 
 The standard matrix covers a high-symmetry LiF(100) homointerface, LiF/Li2O

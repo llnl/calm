@@ -245,53 +245,14 @@ def _energy(items, kind, x):
     )
 
 
-def _campaign(source, y):
-    rows = source.to_rows()
-    if not y:
-        y = next(
-            (
-                k
-                for k in (
-                    "energy_n_completed",
-                    "relax_n_converged",
-                    "refine_n_completed",
-                    "build_n_completed",
-                    "search_n_retained",
-                    "dataset_n_items",
-                )
-                if any(r.get(k) is not None for r in rows)
-            ),
-            None,
-        )
-    if not y or y not in rows[0] or not (y.startswith("energy_min_") or "_n_" in y):
-        raise ValueError("Choose an available case count or energy minimum with y.")
-    for row in rows:
-        row["group"] = (
-            row["case_name"] if y.startswith("energy_min_") else row["status"]
-        )
-    return _data(
-        "campaign",
-        rows,
-        rows,
-        "case_name",
-        y,
-        "Campaign comparison",
-        labels={
-            "case_name": "Case",
-            y: y.removesuffix("_eV_per_A2").replace("_", " ").capitalize(),
-        },
-        units={y: "eV/Å²" if y.startswith("energy_min_") else "count"},
-    )
-
-
 def observations(source, kind, x, y):
-    # Detached campaign tables are plottable with the plot extra alone.
+    # Detached provenance is drawable with just the plot extra.
     if (
-        getattr(source, "_plot_family", None) == "campaign"
-        and kind in (None, "campaign")
-        and x is None
+        hasattr(source, "nodes")
+        and hasattr(source, "edges")
+        and kind in (None, "provenance")
     ):
-        return _campaign(source, y)
+        return _lineage(source)
 
     from calm.bulk.optimization import BulkOptimizationResult
     from calm.interface.refinement.scan import StrainPartitionScan
@@ -463,12 +424,6 @@ def observations(source, kind, x, y):
             units={"x": "Å", "z": "Å"},
             labels={"x": "x", "z": "z"},
         )
-    if (
-        hasattr(source, "nodes")
-        and hasattr(source, "edges")
-        and kind in (None, "provenance")
-    ):
-        return _lineage(source)
     raise ValueError(
         "Unsupported plot kind or source. Supply a CALM scientific object or an ordered sequence of results."
     )

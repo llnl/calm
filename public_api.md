@@ -15,12 +15,6 @@ an ordered batch, a figure or a CSV table.
 [Plot scientific observations](docs/use/searches.md#plot-scientific-observations)
 with `calm.plot()` or the object's `plot()` method.
 
-Use [independent jobs](docs/use/projects.md#run-independent-jobs) to
-divide a list of calculations with `calm.prepare_batch()` and execute
-each part with `calm.run_job()`. Inspect `calm.batch_status()`, import
-verified attempts with `project.collect_batch()` and select retries with
-`calm.restart_batch()`.
-
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
 Reopening by path preserves the original scope in `project.potential`.
@@ -38,7 +32,7 @@ save a new evaluation while retaining the original membership.
 Inspect space and dependencies with [a cleanup preview](docs/use/projects.md#review-and-reclaim-project-space).
 Applying the preview permanently retires the requested names.
 A `calm.Project` supports immutable names, save/load, lineage, history,
-campaigns and datasets. It rejects incompatible legacy project directories
+queries and selections. It rejects incompatible legacy project directories
 without migrating them.
 Use `calm.open_project(path, read_only=True)` to inspect an existing project
 without allowing writes. Opening a handle never starts recording.
@@ -91,18 +85,6 @@ provides signatures and result attributes.
 | calm.EnergySettings | class | inputs | Control authoritative raw total-energy evaluation. |
 | calm.EnergyConvention | class | inputs | Declare the formula and normalization for a derived interfacial quantity. |
 | calm.ReferenceEnergySettings | class | inputs | Supply explicit thermodynamic reference energies with named units. |
-| calm.DatasetFeature | class | inputs | Declare one named machine-learning feature from a joined dataset row. |
-| calm.DatasetTarget | class | inputs | Declare one named supervised-learning target from a joined dataset row. |
-| calm.DatasetSplitSettings | class | inputs | Configure deterministic group-preserving train/validation/test assignment. |
-| calm.DatasetSettings | class | inputs | Configure authoritative dataset schema, validation, splitting, and export behavior. |
-| calm.Dataset | class | results | An immutable, ordered dataset with no live project or calculator binding. |
-| calm.CampaignCase | class | inputs | Declare one ordered surface pair, inputs, and overrides. |
-| calm.CampaignSettings | class | inputs | Declare ordered campaign stages and their settings. |
-| calm.CampaignBuildSelection | class | inputs | Declare how candidate occurrences are selected for construction. |
-| calm.Campaign | class | results | Immutable campaign declaration with execution and report access. |
-| calm.CampaignReport | class | results | Detached report for one campaign attempt. |
-| calm.CampaignComparison | class | results | Detached comparison of campaign case summaries. |
-| calm.CampaignComparisonGroup | class | results | One group of campaign comparisons. |
 | calm.AmbiguousSelectionError | class | errors | Raised when the requested surface selectors match multiple slabs. |
 | calm.IncompleteSearchError | class | errors | A finite matching domain could not be fully enumerated under the limits. |
 | calm.CalculationError | class | errors | Raised when a constructed calculator fails during scientific execution. |
@@ -113,13 +95,7 @@ provides signatures and result attributes.
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
 | calm.export | function | utilities | Write structures, figures and CSV tables with optional metadata and project tracking. |
 | calm.verify_manifest | function | utilities | Check a manifest against local software, calculator settings and file checksums. |
-| calm.prepare_batch | function | utilities | Freeze scientific inputs and settings for independent jobs. |
-| calm.run_job | function | utilities | Run one job with incremental checkpoints and no project connection. |
-| calm.batch_status | function | utilities | Inspect verified job outcomes and incomplete checkpoints. |
-| calm.restart_batch | function | utilities | Prepare a new plan for missing, interrupted or explicitly selected work. |
 | calm.plot | function | science | Plot existing scientific observations and inspect the underlying data. |
-| calm.DatasetIdentityConflictError | class | errors | Reject conflicting dataset declarations. |
-| calm.CampaignIdentityConflictError | class | errors | Reject conflicting campaign declarations. |
 <!-- public-api-table:end -->
 
 ## Supporting types
@@ -127,16 +103,8 @@ provides signatures and result attributes.
 <!-- supporting-type-table:begin -->
 | Import path | Kind | Purpose |
 | --- | --- | --- |
-| calm.types.LearningSample | class | Select exact relaxation and energy evidence, without running calculations. |
-| calm.types.ValidationReport | class | Detached dataset validation and realized partition counts. |
 | calm.types.ManualReferenceEvidence | class | Typed structure, state, and calculation evidence for manual values. |
-| calm.types.CampaignBuildSelection | class | Declare how candidate occurrences are selected for construction. |
-| calm.types.CampaignReport | class | Detached report for one campaign attempt. |
-| calm.types.CampaignComparison | class | Detached comparison of campaign case summaries. |
-| calm.types.CampaignComparisonGroup | class | One group of campaign comparisons. |
 | calm.types.LineageSummary | class | Detached summary of the actual stored dependency nodes and edges. |
-| calm.types.CampaignCaseResult | class | Detached result for one case. |
-| calm.types.CampaignStageOutcome | class | Typed outcome and evidence for one campaign stage. |
 | calm.types.StrainSample | class | One sampled interface and its raw-energy or reference-derived objective. |
 | calm.types.RegistryProposal | class | Standalone registry trace entry for the exact evaluated translation. |
 | calm.types.ReferenceCapability | class | Typed support contract for one thermodynamic reference formula. |
@@ -167,18 +135,13 @@ provides signatures and result attributes.
 | Project.candidates | queries_and_provenance | Inspect unique candidates or exact occurrences in search order. |
 | Project.structures | queries_and_provenance | Find built and relaxed interfaces by surface and stage. |
 | Project.results | queries_and_provenance | Browse saved calculation results and available status. |
-| Project.datasets | queries_and_provenance | Inspect dataset declarations and member counts. |
-| Project.campaigns | queries_and_provenance | Find campaign names and case counts for study navigation. |
 | Project.create_selection | queries_and_provenance | Save ordered inventory rows as a fixed or dynamic selection. |
 | Project.preview_cleanup | project | Inspect storage, protected references and potential savings before cleanup. |
 | Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
 | Project.export_manifest | project | Write reproducibility evidence for a selected result or a full project. |
-| Project.collect_batch | project | Validate and collect immutable job attempts and scientific results. |
 | Project.calculate | project | Run an energy evaluation or relaxation with optional verified reuse. |
-| Project.create_dataset | datasets | Save ordered results or a selection of compatible dataset sources. |
 | Project.lineage | queries_and_provenance | Trace scientific dependencies and downstream consumers. |
 | Project.history | queries_and_provenance | Inspect recorded attempts, settings and outcomes. |
-| Project.create_campaign | campaigns | Save an immutable managed campaign declaration. |
 | Project.close | project | Close project storage without invalidating detached results. |
 <!-- project-method-table:end -->
 
@@ -202,13 +165,6 @@ provides signatures and result attributes.
 | SurfaceReference | calm.interface.energy.standalone.SurfaceReference | Store an isolated surface-reference slab, total energy, effective vacuum cell, and optional relaxation evidence. |
 | ReferenceEnergySet | calm.interface.energy.standalone.ReferenceEnergySet | Bind calculated bulk or isolated-surface references to one exact interface and convention. |
 | InterfacialEnergyResult | calm.interface.energy.standalone.InterfacialEnergyResult | Report convention-bound interface excess, normalization, and units. |
-| Dataset | calm.project.snapshot_dataset.Dataset | An immutable, ordered dataset with no live project or calculator binding. |
-| Campaign | calm.project.campaign_declarations.Campaign | Immutable campaign declaration with execution and report access. |
-| CampaignReport | calm.project.campaign_declarations.CampaignReport | Detached report for one campaign attempt. |
-| CampaignComparison | calm.project.campaign_declarations.CampaignComparison | Detached comparison of campaign case summaries. |
-| CampaignComparisonGroup | calm.project.campaign_declarations.CampaignComparisonGroup | One group of campaign comparisons. |
 <!-- workflow-object-table:end -->
 
-Implementation modules are internal. `CampaignDeclarationCase` and
-`CampaignDeclarationSettings` have been replaced by `CampaignCase` and
-`CampaignSettings`, respectively.
+Implementation modules are internal.

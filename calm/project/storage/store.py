@@ -249,6 +249,22 @@ def _create_tables(metadata: Any) -> dict[str, Any]:
     }
 
 
+_UNSUPPORTED_RECORDS = """
+SELECT EXISTS(SELECT 1 FROM campaign_runs)
+OR EXISTS(SELECT 1 FROM campaign_checkpoints)
+OR EXISTS(SELECT 1 FROM snapshots
+    WHERE kind IN ('campaign_declaration','dataset_declaration','learning_sample')
+    OR (kind = 'query_definition' AND
+        json_extract(payload,'$.parameters.family') IN ('campaigns','datasets'))
+    OR (kind = 'selection_snapshot' AND
+        json_extract(payload,'$.family') IN ('campaigns','datasets')))
+"""
+_UNSUPPORTED_PROJECT = (
+    "Unsupported campaign or dataset project. Use the CALM build "
+    "that created it. No migration is available."
+)
+
+
 class SnapshotStore:
     """Transactional snapshot store with a versioned physical search codec."""
 
@@ -328,8 +344,8 @@ class SnapshotStore:
 
         try:
             # A plain mode=ro connection can create -wal and -shm files even
-            # for an incompatible database. Inspect only the file's marker
-            # and layout here. Recheck the live schema with normal locking
+            # for an incompatible database. Check the layout and unsupported records
+            # without creating those sidecars. Recheck the live schema with normal locking
             # in _validate_open before accepting the handle.
             connection = sqlite3.connect(f"{self.path.as_uri()}?mode=ro&immutable=1", uri=True)
             try:
@@ -363,6 +379,14 @@ class SnapshotStore:
                 for name, columns in _REQUIRED_COLUMNS.items():
                     if not columns <= required[name]:
                         raise SnapshotSchemaError(f"Snapshot table {name!r} is structurally incomplete.")
+                # A WAL database can create sidecars even on a read-only
+                # open. Inspect the checkpointed state before that happens.
+                # The locked live check also sees any subsequent WAL commits.
+                # Do not scan a changing or partially rolled-back main
+                # database. Let SQLite take its normal locks for that case.
+                if (not self.path.with_name(self.path.name + "-journal").exists()
+                        and connection.execute(_UNSUPPORTED_RECORDS).fetchone()[0]):
+                    raise SnapshotSchemaError(_UNSUPPORTED_PROJECT)
                 return True
             finally:
                 connection.close()
@@ -458,9 +482,25 @@ class SnapshotStore:
                 self.scope = ProjectScope.restore(row.project_scope, row.scope_digest)
             except Exception as exc:
                 raise SnapshotSchemaError(f"Invalid project scope: {exc}") from exc
+            self._check_supported_records(connection)
             fk = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
             if fk != 1:
                 raise SnapshotSchemaError("SQLite foreign-key enforcement is not enabled.")
+
+    @staticmethod
+    def _check_supported_records(conn: Any) -> None:
+        """Reject experimental v3 projects, including changes by an older writer.
+
+        data_version is local to a physical connection. Only reuse its check
+        there, never across pooled connections. Our own public writes cannot
+        introduce these records. Imported job attempts are ordinary history.
+        """
+        version = conn.exec_driver_sql("PRAGMA data_version").scalar_one()
+        if conn.info.get("calm_supported_version") == version:
+            return
+        if conn.exec_driver_sql(_UNSUPPORTED_RECORDS).scalar_one():
+            raise SnapshotSchemaError(_UNSUPPORTED_PROJECT)
+        conn.info["calm_supported_version"] = version
 
     def check_integrity(self) -> None:
         """Explicitly scan SQLite pages and foreign keys independently of a local read."""
@@ -528,6 +568,7 @@ class SnapshotStore:
                 ).first()
                 if marker != (SCHEMA_ID, self.scope.declaration, self.scope.digest):
                     raise SnapshotSchemaError("Project scope or database changed while open.")
+                self._check_supported_records(conn)
                 yield conn
         except OperationalError as exc:
             if "locked" in str(exc.orig) or "busy" in str(exc.orig):
@@ -675,6 +716,7 @@ class SnapshotStore:
         with self._engine.connect() as conn:
             # SQLite's legacy transaction mode does not begin on SELECT.
             conn.exec_driver_sql("BEGIN")
+            self._check_supported_records(conn)
             yield conn
 
     @staticmethod
@@ -736,7 +778,7 @@ class SnapshotStore:
 
     @classmethod
     def read_member(cls, conn: Any, binding: dict, ordinal: int) -> dict:
-        """Read one member of a named or campaign-produced search in this transaction."""
+        """Read one member of a saved search in this transaction."""
         name = binding.get("name")
         root = binding["content_id"]
         kind = conn.exec_driver_sql("SELECT kind FROM snapshots WHERE content_id=?", (root,)).scalar_one_or_none()
@@ -873,8 +915,7 @@ class SnapshotStore:
         return root_content_id
 
     def names(self) -> tuple[str, ...]:
-        self._ensure_open()
-        with self._engine.connect() as connection:
+        with self._reader() as connection:
             return tuple(connection.exec_driver_sql(
                 "SELECT name FROM names JOIN snapshots USING(content_id) WHERE kind!=? ORDER BY name",
                 (RETIRED_KIND,),
@@ -887,181 +928,6 @@ class SnapshotStore:
         with self._writer() as conn:
             self._bind_name(conn, content_id, name)
 
-    def write_campaign_run(
-        self,
-        *,
-        run_id: str,
-        campaign_id: str,
-        attempt: int,
-        started_at: str,
-        status: str,
-        ended_at: str | None = None,
-    ) -> None:
-        """Write raw run-schema evidence only; no campaign execution is provided."""
-        self._ensure_open()
-        if (
-            not isinstance(run_id, str)
-            or not run_id
-            or not isinstance(campaign_id, str)
-            or not _CONTENT_ID.fullmatch(campaign_id)
-            or not isinstance(started_at, str)
-            or not started_at.strip()
-            or not isinstance(status, str)
-            or not status
-        ):
-            raise ValueError("Campaign run identifiers, start time, and status are required.")
-        if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1:
-            raise ValueError("Campaign attempt must be a positive integer.")
-        table = self._tables["campaign_runs"]
-        try:
-            with self._writer() as connection:
-                connection.execute(
-                    table.insert().values(
-                        run_id=run_id,
-                        campaign_id=campaign_id,
-                        attempt=attempt,
-                        started_at=started_at,
-                        ended_at=ended_at,
-                        status=status,
-                    )
-                )
-        except Exception as exc:
-            raise ProjectPersistenceError(f"Could not insert campaign run row: {exc}") from exc
-
-    def campaign_runs(self, campaign_id: str) -> tuple[dict[str, Any], ...]:
-        """Return attempts for one declaration in ascending attempt order."""
-        self._ensure_open()
-        from sqlalchemy import select
-        table = self._tables["campaign_runs"]
-        with self._engine.connect() as connection:
-            rows = connection.execute(select(table).where(table.c.campaign_id == campaign_id)
-                                      .order_by(table.c.attempt)).all()
-        return tuple(dict(row._mapping) for row in rows)
-
-    def campaign_checkpoints(self, run_id: str) -> tuple[dict[str, Any], ...]:
-        """Return the committed checkpoint rows for one attempt in stable order."""
-        self._ensure_open()
-        from sqlalchemy import select
-        table = self._tables["campaign_checkpoints"]
-        with self._engine.connect() as connection:
-            rows = connection.execute(select(table).where(table.c.run_id == run_id)
-                                      .order_by(table.c.case_ordinal, table.c.stage, table.c.item_ordinal)).all()
-        values = []
-        for row in rows:
-            result = dict(row._mapping)
-            result["diagnostics"] = json.loads(result["diagnostics"])
-            values.append(result)
-        return tuple(values)
-
-    def campaign_checkpoints_by_stage(self, run_id: str, case_ordinal: int, stage: str) -> tuple[dict[str, Any], ...]:
-        self._ensure_open()
-        from sqlalchemy import select
-        table = self._tables["campaign_checkpoints"]
-        with self._engine.connect() as connection:
-            rows = connection.execute(select(table).where(
-                table.c.run_id == run_id,
-                table.c.case_ordinal == case_ordinal,
-                table.c.stage == stage,
-            ).order_by(table.c.item_ordinal)).all()
-        result = []
-        for row in rows:
-            value = dict(row._mapping)
-            value["diagnostics"] = json.loads(value["diagnostics"])
-            result.append(value)
-        return tuple(result)
-
-    def write_campaign_stage_checkpoint(
-        self, *, run_id: str, case_ordinal: int, stage: str,
-        checkpoints: tuple[dict[str, Any], ...],
-    ) -> None:
-        """Insert an ordered stage checkpoint batch in one transaction."""
-        self._ensure_open()
-        from sqlalchemy import select
-        for row in checkpoints:
-            if row.get("run_id") != run_id or row.get("case_ordinal") != case_ordinal or row.get("stage") != stage:
-                raise ValueError("Stage checkpoint batch contains an inconsistent scope.")
-        table = self._tables["campaign_checkpoints"]
-        try:
-            with self._writer() as connection:
-                exists = connection.execute(select(table.c.run_id).where(
-                    table.c.run_id == run_id, table.c.case_ordinal == case_ordinal,
-                    table.c.stage == stage,
-                )).first()
-                if exists:
-                    raise ProjectPersistenceError("Campaign stage checkpoint is already immutable.")
-                for row in checkpoints:
-                    connection.execute(table.insert().values(
-                        run_id=run_id, case_ordinal=case_ordinal, stage=stage,
-                        item_ordinal=row["item_ordinal"], status=row["status"],
-                        input_declaration_id=row.get("input_declaration_id"),
-                        input_content_id=row.get("input_content_id"),
-                        output_content_id=row.get("output_content_id"),
-                        diagnostics=canonical_json(_finite_json(row.get("diagnostics", {}))),
-                    ))
-        except ProjectPersistenceError:
-            raise
-        except Exception as exc:
-            raise ProjectPersistenceError(f"Could not insert campaign stage checkpoint: {exc}") from exc
-
-    def finish_campaign_run(self, *, run_id: str, status: str, ended_at: str) -> None:
-        self._ensure_open()
-        from sqlalchemy import update
-        table = self._tables["campaign_runs"]
-        with self._writer() as connection:
-            result = connection.execute(update(table).where(table.c.run_id == run_id).values(
-                status=status, ended_at=ended_at,
-            ))
-            if result.rowcount != 1:
-                raise KeyError(run_id)
-
-    def write_campaign_checkpoint(
-        self,
-        *,
-        run_id: str,
-        case_ordinal: int,
-        stage: str,
-        item_ordinal: int,
-        status: str,
-        diagnostics: Any,
-        input_declaration_id: str | None = None,
-        input_content_id: str | None = None,
-        output_content_id: str | None = None,
-    ) -> None:
-        """Write one finite JSON checkpoint row without executing a workflow."""
-        self._ensure_open()
-        for label, value in (("case_ordinal", case_ordinal), ("item_ordinal", item_ordinal)):
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError(f"{label} must be a nonnegative integer.")
-        if not isinstance(run_id, str) or not run_id or not isinstance(stage, str) or not stage or not isinstance(status, str) or not status:
-            raise ValueError("Checkpoint stage and status are required.")
-        for label, content_id in (
-            ("input_declaration_id", input_declaration_id),
-            ("input_content_id", input_content_id),
-            ("output_content_id", output_content_id),
-        ):
-            if content_id is not None and (
-                not isinstance(content_id, str) or not _CONTENT_ID.fullmatch(content_id)
-            ):
-                raise ValueError(f"{label} must be a snapshot content ID or None.")
-        diagnostics_json = canonical_json(_finite_json(diagnostics, path="$.diagnostics"))
-        table = self._tables["campaign_checkpoints"]
-        try:
-            with self._writer() as connection:
-                connection.execute(
-                    table.insert().values(
-                        run_id=run_id,
-                        case_ordinal=case_ordinal,
-                        stage=stage,
-                        item_ordinal=item_ordinal,
-                        status=status,
-                        input_declaration_id=input_declaration_id,
-                        input_content_id=input_content_id,
-                        output_content_id=output_content_id,
-                        diagnostics=diagnostics_json,
-                    )
-                )
-        except Exception as exc:
-            raise ProjectPersistenceError(f"Could not insert campaign checkpoint row: {exc}") from exc
 
 _TABLE_NAMES = (
     "schema_info", "snapshots", "snapshot_edges", "names", "campaign_runs", "campaign_checkpoints",

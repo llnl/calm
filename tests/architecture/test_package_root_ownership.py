@@ -69,49 +69,15 @@ def test_retired_root_module_paths_are_absent_from_current_python_sources() -> N
 
 
 def test_current_json_contract_is_the_shared_strict_serializer() -> None:
-    campaign = _source("calm/project/campaign_declarations.py")
-    dataset = _source("calm/project/dataset_contract.py")
     payloads = _source("calm/project/storage/store.py")
     owner = _source("calm/serialization/json.py")
 
-    for consumer in (dataset, payloads):
-        assert "calm.serialization.json" in consumer
-        assert "default=str" not in consumer
-    assert "default=str" not in campaign
+    assert "calm.serialization.json" in payloads
+    assert "default=str" not in payloads
+    assert "def canonical_json(" not in payloads
     assert "allow_nan=False" in owner
     assert "sort_keys=True" in owner
     assert "unsupported" in owner
-    assert "def canonical_json(" not in campaign
-    assert "def canonical_json(" not in dataset
-
-
-def test_retained_legacy_campaign_validator_uses_strict_json() -> None:
-    campaign = _source("calm/project/campaign_declarations.py")
-    assert "class CampaignCase" in campaign
-
-
-def test_dataset_contract_is_exact_current_schema_and_split_v2_only() -> None:
-    contract = _source("calm/project/dataset_contract.py")
-    settings = _source("calm/project/dataset_settings.py")
-    datasets = _source("calm/project/snapshot_dataset_export.py")
-
-    for retired in (
-        "_SCHEMA_ALIASES",
-        "DATASET_SPLIT_LEGACY_POLICY_VERSION",
-        "DATASET_SPLIT_V1_COMPARISON_POLICY",
-        "DATASET_SPLIT_LEGACY_STATUS",
-        "DATASET_SPLIT_COMPLETE_V1_STATUS",
-        "legacy_split_contract",
-    ):
-        assert retired not in contract
-        assert retired not in settings
-        assert retired not in datasets
-
-    assert "DATASET_SPLIT_POLICY_VERSION = 2" in contract
-    assert 'DATASET_SPLIT_COMPLETE_STATUS = "complete_v2"' in contract
-    assert "must declare policy_version=2" in contract
-    assert "Dataset split mappings must declare policy_version=2" in settings
-    assert "dataset_split_contract()" in datasets
 
 
 def test_zur_mcgill_contract_remains_explicitly_diagnostic_only() -> None:

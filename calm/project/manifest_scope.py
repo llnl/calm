@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-import json
 
 from calm.project.storage import compact, discovery, selections
 from calm.project.storage.store import (
@@ -12,11 +11,10 @@ from calm.project.storage.store import (
     SELECTION_KIND,
     SnapshotStore,
     SnapshotSchemaError,
-    _strict_object,
 )
 
 
-# A search, selection or campaign encountered as provenance is context, not a
+# A search or selection encountered as provenance is context, not a
 # request to export every member. A directly requested population is complete.
 _CLOSURE = """
 WITH RECURSIVE chosen(cid) AS (
@@ -24,16 +22,9 @@ WITH RECURSIVE chosen(cid) AS (
     UNION SELECT e.dependency_id FROM chosen c JOIN snapshot_edges e ON e.owner_id=c.cid
         JOIN snapshots s ON s.content_id=c.cid
         WHERE s.content_id=? OR s.kind NOT IN
-            ('campaign_declaration','selection_snapshot','interface_search_result')
+            ('selection_snapshot','interface_search_result')
     UNION SELECT e.owner_id FROM chosen c JOIN snapshot_edges e ON e.dependency_id=c.cid
         WHERE e.role LIKE 'output:%' OR e.role='terminal_interface'
-    UNION SELECT x.input_content_id FROM chosen c JOIN campaign_checkpoints x
-        ON x.output_content_id=c.cid WHERE x.input_content_id IS NOT NULL
-    UNION SELECT i.value FROM chosen c JOIN campaign_checkpoints x
-        ON x.output_content_id=c.cid JOIN json_each(x.diagnostics,'$.input_content_ids') i
-        WHERE i.type='text'
-    UNION SELECT r.campaign_id FROM chosen c JOIN campaign_checkpoints x
-        ON x.output_content_id=c.cid JOIN campaign_runs r ON x.run_id=r.run_id
 )
 SELECT chosen.cid, s.kind FROM chosen LEFT JOIN snapshots s ON s.content_id=chosen.cid
 """
@@ -92,22 +83,7 @@ def _context(conn, node, selected, sources):
             query=query,
             members=[(m, i) for i, m in enumerate(membership.members) if m in selected],
         )
-    payload = SnapshotStore._verified_node(conn, cid, node)["payload"]
-    indices = {
-        index
-        for index, output in conn.exec_driver_sql(
-            """
-        SELECT x.case_ordinal,x.output_content_id FROM campaign_runs r
-        JOIN campaign_checkpoints x USING(run_id) WHERE r.campaign_id=?""",
-            (cid,),
-        )
-        if output in selected
-    }
-    return dict(
-        name=payload["name"],
-        settings=payload["settings"],
-        cases=[(i, payload["cases"][i]) for i in sorted(indices)],
-    )
+    raise SnapshotSchemaError("Unexpected context type.")
 
 
 def _rows(conn, selected):
@@ -149,7 +125,7 @@ def records(conn, root):
         if (
             selected is not None
             and cid != root
-            and node.kind in (SELECTION_KIND, compact.SEARCH, "campaign_declaration")
+            and node.kind in (SELECTION_KIND, compact.SEARCH)
         ):
             yield dict(
                 record="context",
@@ -173,35 +149,3 @@ def records(conn, root):
         if row.kind != RETIRED_KIND:
             SnapshotStore.resolve_name(conn, row.name)
         yield dict(record="name", name=row.name, content_id=row.content_id)
-    runs = set()
-    for row in conn.exec_driver_sql(
-        "SELECT * FROM campaign_checkpoints ORDER BY rowid"
-    ).mappings():
-        if selected is not None and row["output_content_id"] not in selected:
-            continue
-        runs.add(row["run_id"])
-        item = dict(row)
-        diagnostics = json.loads(item["diagnostics"], object_pairs_hook=_strict_object)
-        ids = sorted(set(diagnostic_ids(diagnostics)))
-        for start in range(0, len(ids), 500):
-            batch = set(ids[start : start + 500])
-            matches = discovery._records(
-                conn, "SELECT content_id FROM snapshots WHERE content_id", batch
-            )
-            if batch != {cid for (cid,) in matches}:
-                raise SnapshotSchemaError(
-                    "Checkpoint diagnostic refers to missing evidence."
-                )
-        if selected is not None:
-            for field in ("outputs", "result_content_ids"):
-                if field in diagnostics:
-                    diagnostics[field] = [
-                        cid if cid in selected else None for cid in diagnostics[field]
-                    ]
-        item["diagnostics"] = diagnostics
-        yield dict(record="checkpoint", **item)
-    for row in conn.exec_driver_sql(
-        "SELECT * FROM campaign_runs ORDER BY rowid"
-    ).mappings():
-        if selected is None or row["run_id"] in runs:
-            yield dict(record="run", **row)

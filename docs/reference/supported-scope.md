@@ -21,7 +21,6 @@ Interpret every CALM result according to the stage that produced it:
 | Relaxation | A local optimizer result and convergence evidence under one calculator and protocol | The global minimum or experimental stability |
 | Raw energy | A calculator total energy for one exact structure and calculator identity | An interface excess energy by itself |
 | Derived quantity | A value under one explicit reference convention, area, and interface multiplicity | Convention-independent thermodynamic truth |
-| Dataset or campaign | A reproducible declaration, membership, split, execution, and comparison record | Statistical validity outside the declared population and assumptions |
 
 ## Exact behavior
 
@@ -41,8 +40,7 @@ CALM supports the following public workflow stages:
 10. run calculator-backed local structural relaxation;
 11. evaluate raw total energies and supported reference calculations;
 12. derive supported interfacial quantities under an explicit convention;
-13. assemble validated datasets and execute declared campaigns; and
-14. optionally preserve named snapshots and lineage in a project.
+13. optionally preserve named snapshots and lineage in a project.
 
 ### Geometric model assumptions
 
@@ -158,12 +156,6 @@ For relaxed-surface adhesion:
 - the surface relaxations remain local optimizations, not guarantees of globally stable surfaces.
 
 Variable-cell relaxed interfaces are outside the current relaxed-surface reference workflow.
-
-### Data and orchestration limitations
-
-Dataset validation checks the declared schema, membership, values, grouping, splits, required structures, and provenance relationships. It does not prove that the chosen features, targets, population, or split strategy answer the intended scientific question.
-
-Campaign execution records exact case settings and failures. A comparison table is scientifically meaningful only when cases report compatible quantities under compatible conventions.
 
 ### Execution and portability boundary
 

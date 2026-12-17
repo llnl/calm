@@ -158,29 +158,23 @@ def test_foreign_keys_enabled_and_incompatible_or_legacy_db_unchanged(tmp_path):
 def test_campaign_tables_enforce_declared_foreign_and_unique_constraints(tmp_path):
     store = open_snapshot_store(tmp_path / "campaign.sqlite")
     campaign_id = store.write_snapshot(_snapshot("campaign"))
-    store.write_campaign_run(
-        run_id="run-1", campaign_id=campaign_id, attempt=1,
-        started_at="2026-12-13T12:00:00Z", status="created",
-    )
-    store.write_campaign_checkpoint(
-        run_id="run-1", case_ordinal=0, stage="case", item_ordinal=0,
-        status="not_run", diagnostics={"reason": "synthetic"},
-        input_declaration_id=campaign_id,
-    )
-    with pytest.raises(ProjectPersistenceError):
-        store.write_campaign_checkpoint(
-            run_id="run-1", case_ordinal=0, stage="case", item_ordinal=0,
-            status="duplicate", diagnostics={},
-        )
-    with pytest.raises(ValueError, match="finite"):
-        store.write_campaign_checkpoint(
-            run_id="run-1", case_ordinal=1, stage="case", item_ordinal=0,
-            status="not_run", diagnostics={"bad": float("nan")},
-        )
+    store.close()
     with sqlite3.connect(tmp_path / "campaign.sqlite") as connection:
+        connection.execute("PRAGMA foreign_keys=ON")
+        insert = "INSERT INTO campaign_runs VALUES (?,?,1,'start',NULL,'running')"
+        connection.execute(insert, ("run-1", campaign_id))
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+            connection.execute(insert, ("run-2", campaign_id))
+        checkpoint = "INSERT INTO campaign_checkpoints VALUES (?,0,'case',0,'not_run',?,NULL,NULL,'{}')"
+        connection.execute(checkpoint, ("run-1", campaign_id))
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+            connection.execute(checkpoint, ("run-1", campaign_id))
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+            connection.execute(checkpoint, ("missing", campaign_id))
         assert connection.execute("SELECT count(*) FROM campaign_runs").fetchone()[0] == 1
         assert connection.execute("SELECT count(*) FROM campaign_checkpoints").fetchone()[0] == 1
-    store.close()
+    with pytest.raises(SnapshotSchemaError, match="Unsupported campaign"):
+        open_snapshot_store(tmp_path / "campaign.sqlite")
 
 
 def test_importing_standalone_api_does_not_import_sqlalchemy():

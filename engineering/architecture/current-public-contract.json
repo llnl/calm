@@ -1,7 +1,7 @@
 {
   "schema_version": "calm.public_api_contract.v4",
   "release_stage": "stable",
-  "scope": "Standalone scientific objects and operations with optional snapshot projects, campaigns, and datasets.",
+  "scope": "Standalone scientific objects and operations with optional snapshot projects.",
   "exports": [
     {
       "name": "__version__",
@@ -662,216 +662,6 @@
       ]
     },
     {
-      "name": "DatasetFeature",
-      "import_path": "calm.DatasetFeature",
-      "kind": "class",
-      "implementation": "calm.project.dataset_settings.DatasetFeature",
-      "group": "inputs",
-      "purpose": "Declare one named machine-learning feature from a joined dataset row.",
-      "members": [
-        "name",
-        "source",
-        "dtype",
-        "required",
-        "units",
-        "description",
-        "from_value",
-        "validate",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "DatasetTarget",
-      "import_path": "calm.DatasetTarget",
-      "kind": "class",
-      "implementation": "calm.project.dataset_settings.DatasetTarget",
-      "group": "inputs",
-      "purpose": "Declare one named supervised-learning target from a joined dataset row.",
-      "members": [
-        "name",
-        "source",
-        "dtype",
-        "required",
-        "units",
-        "description",
-        "from_value",
-        "validate",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "DatasetSplitSettings",
-      "import_path": "calm.DatasetSplitSettings",
-      "kind": "class",
-      "implementation": "calm.project.dataset_settings.DatasetSplitSettings",
-      "group": "inputs",
-      "purpose": "Configure deterministic group-preserving train/validation/test assignment.",
-      "members": [
-        "train_fraction",
-        "validation_fraction",
-        "test_fraction",
-        "seed",
-        "policy_version",
-        "from_value",
-        "validate",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "DatasetSettings",
-      "import_path": "calm.DatasetSettings",
-      "kind": "class",
-      "implementation": "calm.project.dataset_settings.DatasetSettings",
-      "group": "inputs",
-      "purpose": "Configure authoritative dataset schema, validation, splitting, and export behavior.",
-      "members": [
-        "schema_version",
-        "duplicate_policy",
-        "failure_policy",
-        "require_complete_provenance",
-        "features",
-        "targets",
-        "group_by",
-        "split",
-        "schema",
-        "is_learning_dataset",
-        "validate",
-        "to_dict"
-      ]
-    },
-    {
-      "name": "Dataset",
-      "import_path": "calm.Dataset",
-      "kind": "class",
-      "implementation": "calm.project.snapshot_dataset.Dataset",
-      "group": "results",
-      "purpose": "An immutable, ordered dataset with no live project or calculator binding.",
-      "members": [
-        "name",
-        "settings",
-        "members",
-        "content_id",
-        "to_rows",
-        "validate",
-        "validate_ml",
-        "export"
-      ]
-    },
-    {
-      "name": "CampaignCase",
-      "import_path": "calm.CampaignCase",
-      "kind": "class",
-      "implementation": "calm.project.campaign_declarations.CampaignCase",
-      "group": "inputs",
-      "purpose": "Declare one ordered surface pair, inputs, and overrides.",
-      "members": [
-        "name",
-        "surface_a",
-        "surface_b",
-        "dimensions",
-        "initial_search",
-        "initial_interfaces",
-        "initial_relaxations",
-        "initial_dataset_results",
-        "dataset_settings",
-        "dataset_source",
-        "dataset_name"
-      ]
-    },
-    {
-      "name": "CampaignSettings",
-      "import_path": "calm.CampaignSettings",
-      "kind": "class",
-      "implementation": "calm.project.campaign_declarations.CampaignSettings",
-      "group": "inputs",
-      "purpose": "Declare ordered campaign stages and their settings.",
-      "members": [
-        "stages",
-        "potential",
-        "dataset_settings",
-        "dataset_source",
-        "dataset_name_template",
-        "on_error"
-      ]
-    },
-    {
-      "name": "CampaignBuildSelection",
-      "import_path": "calm.CampaignBuildSelection",
-      "kind": "class",
-      "implementation": "calm.project.campaign_declarations.CampaignBuildSelection",
-      "group": "inputs",
-      "purpose": "Declare how candidate occurrences are selected for construction.",
-      "members": []
-    },
-    {
-      "name": "Campaign",
-      "import_path": "calm.Campaign",
-      "kind": "class",
-      "implementation": "calm.project.campaign_declarations.Campaign",
-      "group": "results",
-      "purpose": "Immutable campaign declaration with execution and report access.",
-      "members": [
-        "name",
-        "cases",
-        "settings",
-        "declaration_id",
-        "run",
-        "reports"
-      ]
-    },
-    {
-      "name": "CampaignReport",
-      "import_path": "calm.CampaignReport",
-      "kind": "class",
-      "implementation": "calm.project.campaign_declarations.CampaignReport",
-      "group": "results",
-      "purpose": "Detached report for one campaign attempt.",
-      "members": [
-        "campaign_name",
-        "run_id",
-        "attempt",
-        "status",
-        "cases",
-        "reused",
-        "failures",
-        "comparison",
-        "to_rows",
-        "to_dataframe",
-        "write_table",
-        "plot"
-      ]
-    },
-    {
-      "name": "CampaignComparison",
-      "import_path": "calm.CampaignComparison",
-      "kind": "class",
-      "implementation": "calm.project.campaign_declarations.CampaignComparison",
-      "group": "results",
-      "purpose": "Detached comparison of campaign case summaries.",
-      "members": [
-        "to_rows",
-        "to_dataframe",
-        "write_table",
-        "group_by",
-        "rank_by",
-        "plot"
-      ]
-    },
-    {
-      "name": "CampaignComparisonGroup",
-      "import_path": "calm.CampaignComparisonGroup",
-      "kind": "class",
-      "implementation": "calm.project.campaign_declarations.CampaignComparisonGroup",
-      "group": "results",
-      "purpose": "One group of campaign comparisons.",
-      "members": [
-        "fields",
-        "key",
-        "comparison",
-        "values"
-      ]
-    },
-    {
       "name": "AmbiguousSelectionError",
       "import_path": "calm.AmbiguousSelectionError",
       "kind": "class",
@@ -962,66 +752,12 @@
       "members": []
     },
     {
-      "name": "prepare_batch",
-      "import_path": "calm.prepare_batch",
-      "kind": "function",
-      "implementation": "calm.project.batch.plan.prepare_batch",
-      "group": "utilities",
-      "purpose": "Freeze scientific inputs and settings for independent jobs.",
-      "members": []
-    },
-    {
-      "name": "run_job",
-      "import_path": "calm.run_job",
-      "kind": "function",
-      "implementation": "calm.project.batch.worker.run_job",
-      "group": "utilities",
-      "purpose": "Run one job with incremental checkpoints and no project connection.",
-      "members": []
-    },
-    {
-      "name": "batch_status",
-      "import_path": "calm.batch_status",
-      "kind": "function",
-      "implementation": "calm.project.batch.collection.batch_status",
-      "group": "utilities",
-      "purpose": "Inspect verified job outcomes and incomplete checkpoints.",
-      "members": []
-    },
-    {
-      "name": "restart_batch",
-      "import_path": "calm.restart_batch",
-      "kind": "function",
-      "implementation": "calm.project.batch.restart.restart_batch",
-      "group": "utilities",
-      "purpose": "Prepare a new plan for missing, interrupted or explicitly selected work.",
-      "members": []
-    },
-    {
       "name": "plot",
       "import_path": "calm.plot",
       "kind": "function",
       "implementation": "calm.viz.plot.plot",
       "group": "science",
       "purpose": "Plot existing scientific observations and inspect the underlying data.",
-      "members": []
-    },
-    {
-      "name": "DatasetIdentityConflictError",
-      "import_path": "calm.DatasetIdentityConflictError",
-      "kind": "class",
-      "implementation": "calm.exceptions.DatasetIdentityConflictError",
-      "group": "errors",
-      "purpose": "Reject conflicting deterministic project declarations.",
-      "members": []
-    },
-    {
-      "name": "CampaignIdentityConflictError",
-      "import_path": "calm.CampaignIdentityConflictError",
-      "kind": "class",
-      "implementation": "calm.exceptions.CampaignIdentityConflictError",
-      "group": "errors",
-      "purpose": "Reject conflicting deterministic project declarations.",
       "members": []
     }
   ],
@@ -1077,16 +813,6 @@
       "purpose": "Browse saved calculation results and available status."
     },
     {
-      "name": "datasets",
-      "group": "queries_and_provenance",
-      "purpose": "Inspect dataset declarations and member counts."
-    },
-    {
-      "name": "campaigns",
-      "group": "queries_and_provenance",
-      "purpose": "Find campaign names and case counts for study navigation."
-    },
-    {
       "name": "create_selection",
       "group": "queries_and_provenance",
       "purpose": "Save ordered inventory rows as a fixed or dynamic selection."
@@ -1107,19 +833,9 @@
       "purpose": "Write reproducibility evidence for a selected result or a full project."
     },
     {
-      "name": "collect_batch",
-      "group": "project",
-      "purpose": "Validate and collect immutable job attempts and scientific results."
-    },
-    {
       "name": "calculate",
       "group": "project",
       "purpose": "Run an energy evaluation or relaxation with optional verified reuse."
-    },
-    {
-      "name": "create_dataset",
-      "group": "datasets",
-      "purpose": "Save ordered results or a selection of compatible dataset sources."
     },
     {
       "name": "lineage",
@@ -1130,11 +846,6 @@
       "name": "history",
       "group": "project",
       "purpose": "Inspect recorded attempts, settings and outcomes."
-    },
-    {
-      "name": "create_campaign",
-      "group": "campaigns",
-      "purpose": "Save an immutable managed campaign declaration."
     },
     {
       "name": "close",
@@ -1408,77 +1119,6 @@
         "components",
         "plot"
       ]
-    },
-    {
-      "name": "Dataset",
-      "implementation": "calm.project.snapshot_dataset.Dataset",
-      "role": "An immutable, ordered dataset with no live project or calculator binding.",
-      "members": [
-        "name",
-        "settings",
-        "members",
-        "content_id",
-        "to_rows",
-        "validate",
-        "validate_ml",
-        "export"
-      ]
-    },
-    {
-      "name": "Campaign",
-      "implementation": "calm.project.campaign_declarations.Campaign",
-      "role": "Immutable campaign declaration with execution and report access.",
-      "members": [
-        "name",
-        "cases",
-        "settings",
-        "declaration_id",
-        "run",
-        "reports"
-      ]
-    },
-    {
-      "name": "CampaignReport",
-      "implementation": "calm.project.campaign_declarations.CampaignReport",
-      "role": "Detached report for one campaign attempt.",
-      "members": [
-        "campaign_name",
-        "run_id",
-        "attempt",
-        "status",
-        "cases",
-        "reused",
-        "failures",
-        "comparison",
-        "to_rows",
-        "to_dataframe",
-        "write_table",
-        "plot"
-      ]
-    },
-    {
-      "name": "CampaignComparison",
-      "implementation": "calm.project.campaign_declarations.CampaignComparison",
-      "role": "Detached comparison of campaign case summaries.",
-      "members": [
-        "to_rows",
-        "to_dataframe",
-        "write_table",
-        "group_by",
-        "rank_by",
-        "plot"
-      ]
-    },
-    {
-      "name": "CampaignComparisonGroup",
-      "implementation": "calm.project.campaign_declarations.CampaignComparisonGroup",
-      "role": "One group of campaign comparisons.",
-      "members": [
-        "fields",
-        "key",
-        "comparison",
-        "values"
-      ]
     }
   ],
   "retired_top_level_exports": [
@@ -1538,48 +1178,6 @@
   },
   "supporting_types": [
     {
-      "name": "LearningSample",
-      "import_path": "calm.types.LearningSample",
-      "implementation": "calm.types.LearningSample",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "Select exact relaxation and energy evidence, without running calculations.",
-      "members": [
-        "relaxation",
-        "raw_energy",
-        "thermodynamic"
-      ],
-      "field_contract": {
-        "relaxation, raw_energy, thermodynamic": "Exact typed relaxation and raw-energy join; thermodynamic result is optional. The constituent energy result owns its units and convention."
-      },
-      "limitations": ""
-    },
-    {
-      "name": "ValidationReport",
-      "import_path": "calm.types.ValidationReport",
-      "implementation": "calm.types.ValidationReport",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "Detached dataset validation and realized partition counts.",
-      "members": [
-        "valid",
-        "errors",
-        "warnings",
-        "n_requested",
-        "n_included",
-        "n_excluded",
-        "n_duplicates",
-        "content_fingerprint",
-        "split_counts",
-        "group_counts",
-        "raise_for_errors"
-      ],
-      "field_contract": {
-        "valid, errors, warnings, n_requested, n_included, n_excluded, n_duplicates, content_fingerprint, split_counts, group_counts": "Validation status, actionable messages, population counts and identity. Split/group counts are None where not applicable. Schema validity does not imply ML readiness."
-      },
-      "limitations": ""
-    },
-    {
       "name": "ManualReferenceEvidence",
       "import_path": "calm.types.ManualReferenceEvidence",
       "implementation": "calm.interface.energy.standalone.ManualReferenceEvidence",
@@ -1598,84 +1196,9 @@
       "limitations": "Manual declarations are not independently verified energies. Numerical reference energies are separate ReferenceEnergySettings fields; evidence cannot be reused for a different target."
     },
     {
-      "name": "CampaignBuildSelection",
-      "import_path": "calm.types.CampaignBuildSelection",
-      "implementation": "calm.project.campaign_declarations.CampaignBuildSelection",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "Declare how candidate occurrences are selected for construction.",
-      "members": [],
-      "field_contract": {
-        "mode, n, by, occurrence_ids": "Select top, Pareto/top, or exact occurrences. n is a count for ranked selection; occurrence_ids is for explicit selection."
-      },
-      "limitations": ""
-    },
-    {
-      "name": "CampaignReport",
-      "import_path": "calm.types.CampaignReport",
-      "implementation": "calm.project.campaign_declarations.CampaignReport",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "Detached report for one campaign attempt.",
-      "members": [
-        "campaign_name",
-        "run_id",
-        "attempt",
-        "status",
-        "cases",
-        "reused",
-        "failures",
-        "comparison",
-        "to_rows",
-        "to_dataframe",
-        "write_table"
-      ],
-      "field_contract": {
-        "campaign_name, run_id, attempt, status, cases, reused, source_run_ids, failures": "One attempt and ordered case evidence, including recorded reuse and failures."
-      },
-      "limitations": ""
-    },
-    {
-      "name": "CampaignComparison",
-      "import_path": "calm.types.CampaignComparison",
-      "implementation": "calm.project.campaign_declarations.CampaignComparison",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "Detached comparison of campaign case summaries.",
-      "members": [
-        "to_rows",
-        "to_dataframe",
-        "write_table",
-        "group_by",
-        "rank_by"
-      ],
-      "field_contract": {
-        "rank_metric, rank_ascending, rank_groups": "Detached case-summary rows with optional ranking metric and grouping metadata. Rankings do not rewrite results."
-      },
-      "limitations": ""
-    },
-    {
-      "name": "CampaignComparisonGroup",
-      "import_path": "calm.types.CampaignComparisonGroup",
-      "implementation": "calm.project.campaign_declarations.CampaignComparisonGroup",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "One group of campaign comparisons.",
-      "members": [
-        "fields",
-        "key",
-        "comparison",
-        "values"
-      ],
-      "field_contract": {
-        "fields, key, comparison, values": "Group fields and corresponding values in declaration order, with detached comparison."
-      },
-      "limitations": ""
-    },
-    {
       "name": "LineageSummary",
       "import_path": "calm.types.LineageSummary",
-      "implementation": "calm.project.snapshot_project.LineageSummary",
+      "implementation": "calm.project.discovery.LineageSummary",
       "kind": "class",
       "group": "supporting",
       "purpose": "Detached summary of the actual stored dependency nodes and edges.",
@@ -1687,46 +1210,6 @@
       ],
       "field_contract": {
         "root_content_id, nodes, edges": "Snapshot root ID and recorded dependency nodes/edges, not an inferred provenance graph."
-      },
-      "limitations": ""
-    },
-    {
-      "name": "CampaignCaseResult",
-      "import_path": "calm.types.CampaignCaseResult",
-      "implementation": "calm.project.campaign_declarations.CampaignCaseResult",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "Detached result for one case.",
-      "members": [
-        "name",
-        "status",
-        "stages",
-        "dimensions",
-        "dataset"
-      ],
-      "field_contract": {
-        "case, resolved_settings, status, stages, reused, source_run_id, dataset": "Declared case, resolved controls, ordered stage results and optional reuse source and dataset."
-      },
-      "limitations": ""
-    },
-    {
-      "name": "CampaignStageOutcome",
-      "import_path": "calm.types.CampaignStageOutcome",
-      "implementation": "calm.project.campaign_declarations.CampaignStageOutcome",
-      "kind": "class",
-      "group": "supporting",
-      "purpose": "Typed outcome and evidence for one campaign stage.",
-      "members": [
-        "stage",
-        "status",
-        "inputs",
-        "results",
-        "failure",
-        "reused",
-        "source_run_id"
-      ],
-      "field_contract": {
-        "stage, status, inputs, results, failure, reused, source_run_id": "Ordered evidence for one stage; failure and source attempt are None when absent."
       },
       "limitations": ""
     },
@@ -1906,7 +1389,7 @@
       "field_contract": {
         "union members": "Material, Surface, SurfaceCollection, InterfaceCandidate, CandidateCollection, InterfaceSearchResult, Interface, BulkOptimizationResult, StrainPartitionScan, RegistrySearchResult, RelaxationResult, EnergyResult, ReferenceEnergySet and InterfacialEnergyResult."
       },
-      "limitations": "A closed union for typing, not a superclass. LearningSample, Campaign and Dataset are not members of this union."
+      "limitations": "A closed union for typing, not a superclass."
     },
     {
       "name": "ReferenceSideEvidence",

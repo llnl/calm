@@ -93,7 +93,7 @@ def test_generated_api_pages_are_renderable_and_link_to_greenfield_workflows() -
     }
     project = GENERATED_PAGES[(DOCS / "reference/api/project.md").resolve()]
     assert "../../use/projects.md" in project
-    assert "../../use/datasets-campaigns.md" in project
+    assert "../../use/datasets-campaigns.md" not in project
     for legacy in ("user-guide/", "scientific-background/", "how-to/"):
         assert legacy not in project
 

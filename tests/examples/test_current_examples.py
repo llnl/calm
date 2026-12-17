@@ -1,8 +1,6 @@
 """Check scientific results and exact lineage from the shipped executables."""
 
 import csv
-import hashlib
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +10,6 @@ import pytest
 from ase.io import read
 
 import calm
-from calm.types import LearningSample
 from engineering.qualification.run_numbered_examples import TUTORIALS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,9 +17,7 @@ EXAMPLES = ROOT / "examples"
 
 
 def test_example_inventory_is_exact():
-    assert {path.name for path in EXAMPLES.glob("[0-9][0-9]_*.py")} == {
-        "09_build_interface_dataset.py", "10_run_interface_campaign.py",
-    }
+    assert not list(EXAMPLES.glob("[0-9][0-9]_*.py"))
     assert {path.stem for path in (EXAMPLES / "tutorials").glob("*.py") if not path.name.startswith("_")} == set(TUTORIALS)
 
 
@@ -114,60 +109,3 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
         (ref.side, ref.total_energy_eV) for ref in refs]
     derived, = _rows(out / "work-of-adhesion.csv")
     assert float(derived["value_J_per_m2"]) == adhesion.value_J_per_m2
-
-
-def _manifest(bundle):
-    files = {}
-    for line in (bundle / "checksums.sha256").read_text().splitlines():
-        digest, name = line.split("  ", 1)
-        assert hashlib.sha256((bundle / name).read_bytes()).hexdigest() == digest
-        files[name] = digest
-    assert set(files) == {path.relative_to(bundle).as_posix() for path in bundle.rglob("*") if path.is_file()} - {
-        "checksums.sha256"}
-    return json.loads((bundle / "manifest.json").read_text())
-
-
-def test_example_09_exports_exact_learning_join(workflow):
-    with calm.open_project(workflow / "refine_relax_evaluate" / "refine-relax-evaluate.calm") as project:
-        dataset = project.load("learning")
-        adhesion = project.load("adhesion")
-        sample, = dataset.members
-        assert isinstance(sample, LearningSample)
-        assert project.lineage(sample.relaxation).root_content_id == project.lineage("relaxation").root_content_id
-        assert project.lineage(sample.thermodynamic).root_content_id == project.lineage("adhesion").root_content_id
-        assert project.lineage(sample.raw_energy).root_content_id == project.lineage(adhesion.energy).root_content_id
-    dataset.validate().raise_for_errors()
-    dataset.validate_ml().raise_for_errors()
-    bundle = workflow / "learning"
-    manifest = _manifest(bundle)
-    item, = manifest["items"]
-    assert manifest["declaration_content_id"] == dataset.content_id
-    assert item["features"] == {"area": adhesion.normalization_area_A2}
-    assert item["targets"] == {"adhesion": adhesion.value_J_per_m2}
-    assert item["split"] == "train" and item["group_by"] == {"lineage.prototype": item["lineage.prototype"]}
-    assert manifest["ml_validation"]["group_counts"] == {"train": 1, "validation": 0, "test": 0}
-    assert item["source_content_id"] == dataset.to_rows()[0]["source_content_id"]
-    atoms = read(bundle / item["structure_file"])
-    np.testing.assert_array_equal(atoms.numbers, sample.raw_energy.interface.to_ase().numbers)
-    np.testing.assert_allclose(atoms.positions, sample.raw_energy.interface.to_ase().positions, rtol=0, atol=5.1e-9)
-
-
-def test_example_10_reopens_campaign_report_and_exact_dataset(workflow):
-    with calm.open_project(workflow / "refine_relax_evaluate" / "refine-relax-evaluate.calm") as project:
-        campaign = project.load("adhesion-study")
-        report, = campaign.reports()
-        expected_id = project.lineage("adhesion").root_content_id
-    assert campaign.settings.stages == ("dataset",) and campaign.settings.dataset_source == "explicit"
-    assert report.status == "completed" and not report.failures
-    case, = report.cases
-    stage, = case.stages
-    assert stage.status == "completed"
-    assert case.dataset.to_rows()[0]["source_content_id"] == expected_id
-    root = workflow / "campaign"
-    row, = _rows(root / "campaign.csv")
-    assert row["case_name"] == case.name and row["status"] == "completed" and row["dataset_n_items"] == "1"
-    ranked, = _rows(root / "comparison.csv")
-    assert (ranked["rank_metric"], ranked["rank"], ranked["rank_value"]) == ("dataset_n_items", "1", "1")
-    manifest = _manifest(root / "dataset")
-    assert manifest["declaration_content_id"] == case.dataset.content_id
-    assert manifest["items"][0]["source_content_id"] == expected_id

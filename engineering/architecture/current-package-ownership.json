@@ -75,7 +75,7 @@
       ]
     },
     "project": {
-      "role": "Optional snapshot storage, campaign declarations, dataset configuration and project-specific identity.",
+      "role": "Optional snapshot storage, discovery, selections and project-specific identity.",
       "allowed_calm_import_roots": [
         "_version",
         "analysis",

@@ -179,7 +179,7 @@ def test_ambiguous_identity_and_stale_atomic_rollback(tmp_path, searches, monkey
         assert p.names() == ("addition", "chosen", "first", "second", "single", "third")
 
 
-def test_result_selection_freezes_dataset_and_export(tmp_path, pair, monkeypatch):
+def test_result_selection_freezes_membership_and_export(tmp_path, pair, monkeypatch):
     path = tmp_path / "results"
     potential = calm.Potential("ase", "EMT")
     with calm.open_project(path, potential=potential) as p:
@@ -195,60 +195,29 @@ def test_result_selection_freezes_dataset_and_export(tmp_path, pair, monkeypatch
         )
         selected = p.create_selection("energies", query, dynamic=True)
         ids = [row.content_id for row in selected.page()]
-        data = p.create_dataset(
-            "data", selected, settings=calm.DatasetSettings("calm.raw_energy.v1")
-        )
-        assert data.selection_id == selected.content_id
-        assert [row["source_content_id"] for row in data.to_rows()] == ids
         p.save(
             calm.evaluate_energy(pair[1][2].build(), potential=potential),
             name="energy-2",
         )
         updated = selected.refresh(name="more")
         assert updated.count() == 3
-        later = p.create_dataset(
-            "later", updated, settings=calm.DatasetSettings("calm.raw_energy.v1")
-        )
-        assert later.selection_id == updated.content_id and len(later.members) == 3
-        with pytest.raises(TypeError):
-            p.create_dataset(
-                "wrong", selected, settings=calm.DatasetSettings("calm.interface.v1")
-            )
-        assert "wrong" not in p.names()
     with calm.open_project(path, read_only=True) as p:
         monkeypatch.setattr(
             discovery.Query, "select", lambda *a, **kw: pytest.fail("replayed query")
         )
-        reopened = p.load("data")
-        assert reopened.selection_id == selected.content_id
-        assert [r["source_content_id"] for r in reopened.to_rows()] == ids
-        assert reopened.content_id == data.content_id
-        assert {
-            edge["dependency_id"]
-            for edge in p.lineage("data", direction="upstream").edges
-            if edge["role"] == "selection"
-        } == {selected.content_id}
-        assert p.load("later").selection_id == updated.content_id
-    reopened.export(tmp_path / "exported")
-    manifest = json.loads((tmp_path / "exported" / "manifest.json").read_text())
-    (node,) = [
-        node
-        for node in manifest["source_graph"]
-        if node["kind"] == "selection_snapshot"
-    ]
-    assert node["content_id"] == manifest["selection_id"] == selected.content_id
-    assert node["definition"]["dynamic"] is True
-    (query_id,) = [
-        cid for role, _, cid in node["dependencies"] if role == "source:query"
-    ]
-    (saved,) = [
-        row for row in manifest["source_graph"] if row["content_id"] == query_id
-    ]
+        reopened = p.load("energies")
+        assert reopened.content_id == selected.content_id
+        assert [row.content_id for row in reopened.page()] == ids
+        assert p.load("more").content_id == updated.content_id
+        exported = p.export_manifest(tmp_path / "selection.jsonl", result="energies")
+    records = [json.loads(line) for line in exported.read_text().splitlines()]
+    node, = [r for r in records if r.get("content_id") == selected.content_id and r["record"] == "snapshot"]
+    assert node["payload"]["dynamic"] is True
+    query_id, = [cid for role, _, cid in node["dependencies"] if role == "source:query"]
+    saved, = [r for r in records if r.get("content_id") == query_id and r["record"] == "snapshot"]
     assert saved["kind"] == "query_definition"
-    assert saved["definition"]["parameters"]["ordering"] == [["total_energy_eV", False]]
-    assert saved["definition"]["parameters"]["predicates"] == [
-        ["total_energy_eV", "is_present"]
-    ]
+    assert saved["payload"]["parameters"]["ordering"] == [["total_energy_eV", False]]
+    assert saved["payload"]["parameters"]["predicates"] == [["total_energy_eV", "is_present"]]
     assert [cid for role, _, cid in node["dependencies"] if role == "member"] == ids
 
 
@@ -384,10 +353,6 @@ def test_empty_refresh_limited_query_and_project_isolation(tmp_path, pair):
             other.create_selection("foreign", q)
         with pytest.raises(ValueError, match="originating"):
             other.create_selection("foreign", last.page())
-        with pytest.raises(ValueError, match="originating"):
-            other.create_dataset(
-                "foreign", last, settings=calm.DatasetSettings("calm.interface.v1")
-            )
         with pytest.raises(TypeError, match="ordered"):
             p.create_selection("set", set())
         with pytest.raises(ValueError, match="family"):
@@ -410,43 +375,3 @@ def test_corrupt_index_cannot_displace_limited_member(tmp_path, pair, field):
         with pytest.raises(ProjectPersistenceError, match="selection inputs"):
             p.create_selection("top", p.candidates(search="a").order_by(field).limit(1))
         assert p.names() == ("a",) and p.summary()["selections"] == 0
-
-
-def test_ordered_dataset_policies_and_exact_input_attestation(tmp_path, pair):
-    from calm.project import snapshot_dataset
-    from calm.project.storage.store import _normalize
-
-    with calm.open_project(tmp_path) as p:
-        for i in (0, 1):
-            p.save(pair[0][i].build(), name=str(i))
-        first, second = p.structures().page()
-        selection = p.create_selection("interfaces", [second, first, second])
-        settings = calm.DatasetSettings("calm.interface.v1", duplicate_policy="skip")
-        data = p.create_dataset("samples", selection, settings=settings)
-        assert data.declared_count == 3 and data.validate().n_duplicates == 1
-        assert [r["source_content_id"] for r in data.to_rows()] == [
-            second.content_id,
-            first.content_id,
-        ]
-        assert data.selection_id == selection.content_id
-        wrong = snapshot_dataset.declaration(
-            "swapped",
-            settings,
-            (first.content_id, second.content_id, second.content_id),
-            selection_id=selection.content_id,
-        )
-        graph = p._store.read_content(selection.content_id)["graph"]
-        payload, edges, root = _normalize(wrong)
-        graph[root] = dict(
-            kind=wrong.kind,
-            content_id=root,
-            codec_version=wrong.codec_version,
-            scientific_id=None,
-            payload=payload,
-            dependencies=edges,
-        )
-        with pytest.raises(ValueError, match="selection membership"):
-            codecs.decode_stored_record(dict(graph=graph, content_id=root))
-        assert "swapped" not in p.names()
-    with calm.open_project(tmp_path, read_only=True) as p:
-        assert p.load("samples").to_rows() == data.to_rows()

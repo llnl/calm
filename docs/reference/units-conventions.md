@@ -26,7 +26,6 @@ CALM uses the following primary units unless a public field states otherwise.
 | Registry translation | Fractional coordinates of the final common in-plane cell, reduced periodically to `[0, 1)` |
 | Fractional atomic position | Fraction of the corresponding cell vectors |
 | Miller orientation | Integer triplet `(h, k, l)` |
-| Dataset units | The explicit string declared for each feature or target |
 
 The energy-per-area conversion used by CALM is
 
@@ -142,10 +141,6 @@ The phrase `authoritative_interface_area` is an exact public enum value. In norm
 ### Formula units and composition
 
 Bulk-reference energies are expressed per reduced chemical formula unit where the selected convention requires them. Formula-unit counts must be exact integers for the supported strained-bulk workflow. CALM does not infer non-stoichiometric reservoir chemical potentials.
-
-### Dataset declarations
-
-Feature and target units are declared explicitly through `DatasetFeature.units` and `DatasetTarget.units`. CALM preserves those strings but does not perform general dimensional conversion between arbitrary dataset columns. Use one consistent unit for each declared quantity across all rows.
 
 ## Related workflow
 

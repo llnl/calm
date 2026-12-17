@@ -33,8 +33,6 @@ KINDS = {
         "reference_energy_set",
         "interfacial_energy_result",
     ),
-    "datasets": ("dataset_declaration",),
-    "campaigns": ("campaign_declaration",),
 }
 
 
@@ -67,11 +65,6 @@ def summary(conn: Any) -> dict:
             "WHERE kind='operation_attempt' GROUP BY 1 ORDER BY 1"
         ).all()
     )
-    totals["campaign_runs"] = dict(
-        conn.exec_driver_sql(
-            "SELECT status,count(*) FROM campaign_runs GROUP BY status ORDER BY status"
-        ).all()
-    )
     return totals
 
 
@@ -93,42 +86,12 @@ def _named(conn: Any, name: str, kind: str) -> str:
     return binding["content_id"]
 
 
-def campaign_window(conn: Any, name: str, offset: int, limit: int):
-    """Read one latest-attempt window without materializing scientific results."""
-    cid = _named(conn, name, "campaign_declaration")
-    run = conn.exec_driver_sql(
-        "SELECT run_id, status FROM campaign_runs WHERE campaign_id=? ORDER BY attempt DESC LIMIT 1",
-        (cid,),
-    ).first()
-    if run is None:
-        raise ValueError(f"Campaign {name!r} has no recorded attempts.")
-    settings, total = conn.exec_driver_sql(
-        "SELECT json_extract(payload,'$.settings'), json_array_length(payload,'$.cases') "
-        "FROM snapshots WHERE content_id=?", (cid,),
-    ).one()
-    cases = conn.exec_driver_sql(
-        "WITH RECURSIVE ordinals(i) AS (SELECT ? WHERE ? < ? "
-        "UNION ALL SELECT i+1 FROM ordinals WHERE i+1 < ?) "
-        "SELECT json_extract(s.payload,'$.cases[' || i || '].name') "
-        "FROM snapshots s, ordinals WHERE s.content_id=? ORDER BY i",
-        (offset, offset, total, min(total, offset + limit), cid),
-    ).scalars().all()
-    checkpoints = conn.exec_driver_sql(
-        "SELECT DISTINCT case_ordinal,stage,status,output_content_id IS NOT NULL "
-        "FROM campaign_checkpoints WHERE run_id=? AND case_ordinal>=? AND case_ordinal<?",
-        (run.run_id, offset, min(total, offset + limit)),
-    )
-    grouped = {}
-    for ordinal, stage, status, output in checkpoints:
-        grouped.setdefault((ordinal, stage), []).append((status, bool(output)))
-    return run, json.loads(settings), total, cases, grouped
-
-
 @dataclass(frozen=True)
 class Query:
     family: str
     visibility: str = "all"
-    study: str | None = None
+    # Preserve v3 query fingerprints, including the unused null field.
+    study: None = None
     search: str | None = None
     search_id: str | None = None
     parent_kind: str | None = None
@@ -149,6 +112,8 @@ class Query:
     across_groups: bool = False
 
     def __post_init__(self):
+        if self.study is not None:
+            raise ValueError("Campaign study queries are unsupported.")
         if self.family not in KINDS:
             raise ValueError("Unknown inventory family.")
         filters.compile_filters(self, {})
@@ -233,7 +198,6 @@ class Query:
         """Resolve explicit inputs only. A name comparison remains a dynamic filter."""
         edges = []
         for role, name, cid, kind in (
-            ("study", self.study, None, "campaign_declaration"),
             ("parent", self.parent_name, self.parent_id, self.parent_kind),
             ("search", self.search, self.search_id, compact.SEARCH),
         ):
@@ -254,11 +218,7 @@ class Query:
         related = 0
         for key, value in params.items():
             if isinstance(value, filters.RelatedName):
-                cid = (
-                    _named(conn, value.name, "campaign_declaration")
-                    if value.campaign
-                    else SnapshotStore.resolve_name(conn, value.name)["content_id"]
-                )
+                cid = SnapshotStore.resolve_name(conn, value.name)["content_id"]
                 params[key] = cid
                 edges.append(("related", related, cid))
                 related += 1
@@ -311,8 +271,6 @@ class Query:
         )
         if advanced:
             filters.register_functions(conn)
-        if self.study is not None:
-            conditions.append(f"s.content_id IN ({filters.study_members(':study')})")
         if self.parent_kind is not None:
             kind = self.parent_kind
             roles = (
@@ -357,7 +315,6 @@ class Query:
                 not stream
                 and not advanced
                 and limit is not None
-                and self.study is None
                 and self.visibility == "all"
                 and self.identity is None
             )
@@ -380,7 +337,6 @@ class Query:
                 if (
                     not advanced
                     and limit is None
-                    and self.study is None
                     and self.visibility == "all"
                     and self.identity is None
                 ):
@@ -391,7 +347,7 @@ class Query:
         grouped = not (
             self.exact
             or root is not None
-            or self.family in ("results", "datasets", "campaigns")
+            or self.family == "results"
         )
         group = " GROUP BY s.scientific_id" if grouped else ""
         if grouped and having:
@@ -603,21 +559,6 @@ def _geometry(conn: Any, details: dict[str, dict], family: str) -> None:
                 item[f"shift_{side}"] = face["termination_shift"]
 
 
-def _studies(conn: Any, roots: set[str]) -> dict[str, tuple[str, ...]]:
-    """Find campaign aliases for both supplied and computed searches."""
-    names = {}
-    for sql in (
-        """SELECT e.dependency_id,n.name FROM snapshot_edges e JOIN names n ON n.content_id=e.owner_id
-           WHERE e.role='case_initial_search' AND e.dependency_id""",
-        """SELECT c.output_content_id,n.name FROM campaign_checkpoints c
-           JOIN campaign_runs r USING(run_id) JOIN names n ON n.content_id=r.campaign_id
-           WHERE c.stage='search' AND c.output_content_id""",
-    ):
-        for root, name in _records(conn, sql, roots):
-            names.setdefault(root, set()).add(name)
-    return {root: tuple(sorted(values)) for root, values in names.items()}
-
-
 def project_page(
     conn: Any, family: str, rows: list, *, plot: bool = False
 ) -> dict[str, dict]:
@@ -695,21 +636,9 @@ def project_page(
                 details[cid].setdefault("origins", []).append(
                     (root, ordinal, tuple(sorted(json.loads(names))))
                 )
-            roots = {
-                root
-                for item in details.values()
-                for root, _, _ in item.get("origins", ())
-            }
-            studies = _studies(conn, roots)
-            for item in details.values():
-                item["origins"] = tuple(
-                    (root, ordinal, aliases, studies.get(root, ()))
-                    for root, ordinal, aliases in item.get("origins", ())
-                )
             if any("occurrence_id" not in item for item in details.values()):
                 raise ValueError("Missing retained candidate.")
         elif family == "searches":
-            studies = _studies(conn, ids)
             for cid, payload in _records(
                 conn, "SELECT content_id,payload FROM snapshots WHERE content_id", ids
             ):
@@ -717,7 +646,6 @@ def project_page(
                 details[cid].update(
                     n_admitted=header["n_admitted"],
                     n_retained=header["member_count"],
-                    studies=studies.get(cid, ()),
                 )
         elif family == "results":
             projection = ", ".join(
@@ -754,20 +682,13 @@ def project_page(
                 )
                 if row.quantity is not None and row.comparison_group is None:
                     raise ValueError("Missing energy comparison evidence.")
-        elif family in ("structures", "datasets", "campaigns"):
-            for cid, stage, size, cases in _records(
+        elif family == "structures":
+            for cid, stage in _records(
                 conn,
-                """
-                    SELECT content_id,json_extract(payload,'$.stage'),json_extract(payload,'$.declared_count'),
-                      json_array_length(payload,'$.cases') FROM snapshots WHERE content_id""",
+                "SELECT content_id,json_extract(payload,'$.stage') FROM snapshots WHERE content_id",
                 ids,
             ):
-                if family == "structures":
-                    details[cid]["stage"] = stage
-                elif family == "datasets":
-                    details[cid]["members"] = size
-                else:
-                    details[cid]["cases"] = cases
+                details[cid]["stage"] = stage
     except (ValueError, KeyError, IndexError, TypeError, zlib.error) as exc:
         raise SnapshotSchemaError(
             f"Invalid {family} inventory metadata: {exc}"

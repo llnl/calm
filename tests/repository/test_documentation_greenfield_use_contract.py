@@ -18,7 +18,6 @@ PAGES = {
     "searches": DOCS / "searches.md",
     "build-refine": DOCS / "build-refine.md",
     "relax-evaluate": DOCS / "relax-evaluate.md",
-    "datasets-campaigns": DOCS / "datasets-campaigns.md",
 }
 
 
@@ -31,7 +30,11 @@ def _contract() -> dict[str, object]:
 
 
 def test_use_pages_follow_one_predictable_anatomy() -> None:
-    anatomy = _contract()["page_anatomy"]["use"]
+    pages = {
+        row["path"] for group in _contract()["navigation"]
+        for row in group.get("children", ()) if row["path"].startswith("use/")
+    }
+    assert pages == {f"use/{page.name}" for page in PAGES.values()}
     for page in PAGES.values():
         text = page.read_text(encoding="utf-8")
         assert STUB_MARKER not in text
@@ -75,12 +78,6 @@ def test_each_workflow_has_one_primary_task_owner() -> None:
             "work_of_adhesion_relaxed_surfaces",
             "Raw potential energy",
             "reference",
-        ),
-        "datasets-campaigns": (
-            "group_by",
-            "validate().raise_for_errors()",
-            "CampaignCase",
-            "optional project extra",
         ),
     }
     for name, phrases in required.items():

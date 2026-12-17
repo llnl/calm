@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1440 780" data-calm-figure-version="2">
 <title id="title">CALM coherent-interface workflow</title>
-<desc id="desc">A project-centered workflow begins with bulk materials and explicit surfaces, continues through bounded coherent matching, candidate selection, and interface construction without a calculator, then optionally uses a calculator for refinement, relaxation, raw energies, and reference calculations. Datasets and campaigns form an optional study-management layer.</desc>
+<desc id="desc">A project-centered workflow begins with bulk materials and explicit surfaces, continues through bounded coherent matching, candidate selection, and interface construction without a calculator, then optionally uses a calculator for refinement, relaxation, raw energies, and reference calculations. An optional project retains snapshots, selections and provenance.</desc>
 <style>
   .canvas { fill: #fcfdff; }
   .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
@@ -121,7 +121,7 @@
 <text x="956" y="504" class="tiny">each layer preserves its assumptions</text>
 <rect x="196" y="628" width="1048" height="92" rx="18" class="panel" />
 <text x="238" y="666" class="panel-title">Optional study management</text>
-<text x="238" y="695" class="body">datasets · grouping and leakage control · campaigns · reproducible comparisons</text>
+<text x="238" y="695" class="body">snapshots · queries · selections · provenance · reproducible exports</text>
 <line x1="720" y1="592" x2="720" y2="620" class="line" marker-end="url(#arrow-muted)"/>
 <text x="1168" y="680" class="small" text-anchor="end">not required for every study</text>
 </svg>

@@ -148,9 +148,6 @@ def test_generated_table_reference_matches_scientific_and_snapshot_interfaces() 
         "InterfaceSearchResult": ("to_rows", "write_table"),
         "CandidateCollection": ("to_rows", "write_table"),
         "RegistrySearchResult": ("to_rows", "write_table"),
-        "CampaignReport": ("to_rows", "to_dataframe", "write_table"),
-        "CampaignComparison": ("to_rows", "to_dataframe", "write_table", "group_by", "rank_by"),
-        "Dataset": ("to_rows", "export"),
     }.items():
         owner = manifest._load_symbol(f"calm.{name}")
         section = page.split(f"## `{name}` {{", 1)[1].split("\n## ", 1)[0]
@@ -265,18 +262,13 @@ PRINCIPAL_WORKFLOW_METHODS = {
     "candidates",
     "structures",
     "results",
-    "datasets",
-    "campaigns",
     "create_selection",
     "preview_cleanup",
     "apply_cleanup",
     "export_manifest",
-    "collect_batch",
     "calculate",
     "lineage",
     "history",
-    "create_dataset",
-    "create_campaign",
     "close",
 }
 

@@ -36,7 +36,6 @@ nav:
       - Searches and candidates: use/searches.md
       - Build and refine interfaces: use/build-refine.md
       - Relax and evaluate: use/relax-evaluate.md
-      - Datasets and campaigns: use/datasets-campaigns.md
   - Understand:
       - Surface models: understand/surface-models.md
       - Molecular groups at a surface cut: understand/molecular-cuts.md

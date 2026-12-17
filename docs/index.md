@@ -21,7 +21,7 @@ CALM supports a connected scientific workflow:
 - construct one or more atomistic interfaces;
 - refine strain allocation and in-plane registry;
 - run optional calculator-backed relaxation and energy workflows; and
-- assemble reproducible datasets or campaigns from saved results.
+- save, query and export exact results with their provenance.
 
 Start with standalone scientific objects and operations:
 
@@ -34,14 +34,14 @@ surface = calm.generate_surfaces(material, miller=(1, 0, 0), layers=4).one(
 )
 ```
 
-Use `calm.open_project()` only when saved snapshots, campaigns, or datasets are useful.
+Use `calm.open_project()` only when saved snapshots or queries are useful.
 
 ## Workflow at a glance
 
 <figure class="calm-figure calm-figure--wide" markdown>
 
-[![CALM workflow from bulk materials through surfaces, coherent matching, candidate selection, interface construction, optional calculator-backed refinement and relaxation, energy references, and optional datasets and campaigns.](assets/figures/site/calm-workflow-map.svg)](assets/figures/site/calm-workflow-map.svg)
-  <figcaption>The geometry path through interface construction does not require a calculator. Refinement metrics based on energy, relaxation, raw energies, and calculated reference states require a compatible calculator. Datasets and campaigns are optional study-management layers rather than mandatory final stages.</figcaption>
+[![CALM workflow from bulk materials through surfaces, coherent matching, candidate selection, interface construction, optional calculator-backed refinement and relaxation, energy references, and optional snapshot projects.](assets/figures/site/calm-workflow-map.svg)](assets/figures/site/calm-workflow-map.svg)
+  <figcaption>The geometry path through interface construction does not require a calculator. Refinement metrics based on energy, relaxation, raw energies, and calculated reference states require a compatible calculator. A project can retain the exact inputs and provenance at each stage.</figcaption>
 </figure>
 
 The workflow has three distinct evidence layers:
@@ -85,7 +85,7 @@ The result is saved and buildable, but it is **constructed and unrelaxed**. Cont
 - **Learn CALM**<br>
   Follow three tested tutorials: [build an interface](learn/first-interface.md), [compare candidates](learn/compare-candidates.md), then [refine, relax, and evaluate](learn/refine-relax-evaluate.md).
 
-- **Use CALM**<br>Follow standalone workflows for [materials](use/materials.md), [surfaces](use/surfaces.md), [searches](use/searches.md), [construction and refinement](use/build-refine.md), or [relaxation and evaluation](use/relax-evaluate.md); then add [optional projects](use/projects.md) or [datasets and campaigns](use/datasets-campaigns.md).
+- **Use CALM**<br>Follow standalone workflows for [materials](use/materials.md), [surfaces](use/surfaces.md), [searches](use/searches.md), [construction and refinement](use/build-refine.md), or [relaxation and evaluation](use/relax-evaluate.md); then add [optional projects](use/projects.md).
 
 - **Understand the science**<br>
   Read the interpretation-oriented chapters on [surface models](understand/surface-models.md), [surface supercells](understand/surface-supercells.md), [coherent matching and strain](understand/coherent-matching.md), [strain partitioning and registry](understand/strain-registry.md), and [energy reference conventions](understand/energetics.md).

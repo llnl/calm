@@ -96,25 +96,6 @@ def test_emt_scope_and_no_conflicting_calculator_execution(
                     )
         with pytest.raises(ProjectPersistenceError, match="potential"):
             project.save(raw, name="other")
-        with pytest.raises(ProjectPersistenceError, match="potential"):
-            project.create_dataset(
-                "dataset",
-                (accepted, raw),
-                settings=calm.DatasetSettings("calm.raw_energy.v1"),
-            )
-        case = calm.CampaignCase(
-            "pair",
-            cu_ni_interface.surface_a,
-            cu_ni_interface.surface_b,
-            initial_interfaces=(cu_ni_interface,),
-            potential=other,
-        )
-        with pytest.raises(ProjectPersistenceError, match="potential"):
-            project.create_campaign(
-                name="wrong",
-                cases=(case,),
-                settings=calm.CampaignSettings(("energy",), potential=_emt()),
-            )
         assert len(project.history()) == 1
         assert project.names() == ("energy", "start")
         with pytest.raises(KeyError):
@@ -266,38 +247,6 @@ def test_damaged_scope_is_rejected_without_repair(tmp_path):
     with pytest.raises(ProjectPersistenceError, match="scope"):
         calm.open_project(tmp_path)
     assert before == (tmp_path / "calm.sqlite").read_bytes()
-
-
-def test_campaign_history_is_passive_and_tracks_exact_inputs_and_outputs(tmp_path):
-    built = _search()[0].build()
-    case = calm.CampaignCase(
-        "pair", built.surface_a, built.surface_b, initial_interfaces=(built,)
-    )
-    settings = calm.CampaignSettings(("energy",), potential=_emt())
-    with calm.open_project(tmp_path / "geometry") as project:
-        with pytest.raises(ProjectPersistenceError, match="geometry-only"):
-            project.create_campaign(name="work", cases=(case,), settings=settings)
-        assert project.names() == ()
-    with calm.open_project(tmp_path / "emt", potential=_emt()) as project:
-        campaign = project.create_campaign(
-            name="work", cases=(case,), settings=settings
-        )
-        assert project.history(campaign) == ()
-        with project._record():
-            result = campaign.run()
-        assert result.status == "completed"
-        energy = result.cases[0].stages[0].results[0]
-        project.save(energy, name="raw")
-    with calm.open_project(tmp_path / "emt", read_only=True) as project:
-        rows = project.history("work")
-        assert project.history() == project.history(project.load("work")) == rows
-        assert project.history(built, direction="downstream") == rows
-        assert project.history("raw", direction="upstream") == rows
-        assert project.history("raw", direction="downstream") == ()
-        (row,) = rows
-        assert row["operation"] == "campaign.energy"
-        assert row["case"] == "pair" and row["status"] == "completed"
-        assert row["settings"]["potential"] == _emt().to_spec()
 
 
 @pytest.mark.parametrize("observed", [True, False])

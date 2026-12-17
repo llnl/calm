@@ -7,6 +7,8 @@ import argparse
 import importlib.util
 import json
 import tempfile
+import subprocess
+import sys
 from importlib import metadata
 from pathlib import Path
 
@@ -30,6 +32,75 @@ def _assert_installed_module(module_path: str, forbidden_source_root: Path) -> N
         )
 
 
+def _page():
+    # A detached inventory page has no calculator or database dependency.
+    from calm.project.discovery import InventoryEntry, InventoryPage
+
+    entry = InventoryEntry("material", ("LiF",), "LiF", 1, "lif", "sample", {"formula": "LiF"})
+    return InventoryPage((entry,), 0, False)
+
+
+def _check_project_surface(calm, path: Path) -> None:
+    from calm import types
+
+    for module in (calm, calm.api, types):
+        for name in (
+            "Campaign", "CampaignCase", "CampaignSettings", "CampaignReport",
+            "CampaignComparison", "CampaignComparisonGroup", "CampaignBuildSelection",
+            "CampaignCaseResult", "CampaignStageOutcome", "CampaignIdentityConflictError",
+            "Dataset", "DatasetFeature", "DatasetTarget", "DatasetSettings", "DatasetSplitSettings",
+            "DatasetIdentityConflictError", "LearningSample", "ValidationReport", "DatasetValidationIssue",
+            "prepare_batch", "batch_status", "restart_batch", "run_job",
+        ):
+            if name in dir(module) or hasattr(module, name):
+                raise RuntimeError(f"Unexpected workflow export: {module.__name__}.{name}")
+    for method in ("create_campaign", "campaigns", "create_dataset", "datasets", "collect_batch"):
+        if hasattr(calm.Project, method):
+            raise RuntimeError(f"Unexpected project method: {method}")
+    if not callable(calm.Surface.diagnose_molecular_cut):
+        raise RuntimeError("Missing selected-cut diagnostic")
+    for method in ("calculate", "create_selection", "history", "lineage", "export_manifest"):
+        if not callable(getattr(calm.Project, method)):
+            raise RuntimeError(f"Missing project method: {method}")
+    # Exercise the same entry point in source tests and the actual console
+    # wrapper when installed. Never pick an unrelated executable from PATH.
+    command = [sys.executable, "-m", "calm.project.cli"]
+    if Path(calm.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):
+        executable = "calm.exe" if sys.platform == "win32" else "calm"
+        command = [str(Path(sys.executable).with_name(executable))]
+
+    def run(*args):
+        return subprocess.run([*command, *map(str, args)], text=True, capture_output=True, timeout=60)
+
+    for subcommand in ("prepare", "run", "status", "collect", "restart"):
+        result = run(subcommand, "--help")
+        if result.returncode != 2 or "invalid choice" not in result.stderr:
+            raise RuntimeError(f"Unexpected CLI command: {subcommand}")
+    for args in (("campaigns",), ("datasets",), ("materials", "--campaign", "x")):
+        result = run("inspect", path, *args)
+        if result.returncode != 2 or "usage:" not in result.stderr:
+            raise RuntimeError(f"Unexpected inspection arguments: {args}")
+    for args in (("summary", path), ("inspect", path, "materials"), ("validate", path),
+                 ("export", path, path.parent / "POSCAR", "--name", "LiF")):
+        result = run(*args)
+        result.check_returncode()
+        report = json.loads(result.stdout)
+        if args[0] == "summary" and report["materials"] != 1:
+            raise RuntimeError("Missing material in summary")
+        if args[0] == "inspect" and report["rows"][0]["names"] != ["LiF"]:
+            raise RuntimeError("Inspection lost the saved material")
+        if args[0] == "validate" and report["status"] != "verified":
+            raise RuntimeError("Project validation failed")
+        if args[0] == "export":
+            from ase.io import read
+
+            # VASP output groups F before Li, reversing this fixture.
+            target = path.parent / "POSCAR"
+            if report["paths"] != [str(target)]:
+                raise RuntimeError("Material export returned the wrong path")
+            _assert_same_atoms(_bulk_input()[[1, 0]], read(target, format="vasp"))
+
+
 def _base_smoke(
     expected_version: str, forbidden_source_root: Path
 ) -> dict[str, object]:
@@ -50,7 +121,7 @@ def _base_smoke(
             raise RuntimeError("missing ASE error lacks science installation guidance") from exc
     else:
         raise RuntimeError("base artifact unexpectedly resolved Material without ASE")
-    report = calm.CampaignReport("smoke", "run", 1, "completed", ())
+    report = _page()
     try:
         report.to_dataframe()
     except ImportError as exc:
@@ -157,6 +228,7 @@ def _project_smoke(
         if not isinstance(saved, calm.Material) or saved.scientific_id != material.scientific_id:
             raise RuntimeError("snapshot round-trip changed the material type or scientific identity")
         _assert_same_atoms(atoms, saved.to_ase())
+        _check_project_surface(calm, path)
 
     return {**result, "mode": "project", "scientific_id": saved.scientific_id,
             "sqlalchemy_version": metadata.version("sqlalchemy")}
@@ -179,22 +251,26 @@ def _extra_smoke(
     if extra == "dataframe":
         import pandas as pd
 
-        comparison = calm.CampaignComparison(("case_name",), ({"case_name": "smoke"},), ({},))
+        comparison = _page()
         frame = comparison.to_dataframe()
         if not isinstance(frame, pd.DataFrame) or frame.to_dict("records") != list(comparison.to_rows()):
-            raise RuntimeError("installed DataFrame conversion did not preserve the comparison row")
+            raise RuntimeError("installed DataFrame conversion did not preserve the inventory row")
     if extra in ("plot", "viz"):
         import matplotlib
 
         matplotlib.use("Agg")
         from matplotlib import pyplot
 
-        row = dict(case_name="control", status="completed", build_n_completed=2)
-        comparison = calm.CampaignComparison(tuple(row), (row,), ({},))
-        view = comparison.plot()
+        from calm.types import LineageSummary
+
+        graph = LineageSummary("cu", {"cu": {
+            "kind": "material", "names": ["Cu"], "scientific_id": "cu", "dependencies": (),
+            "status": None, "occurrence_id": None, "rank": None,
+        }})
+        view = graph.plot()
         try:
-            if view.points.tolist() != [[0.0, 2.0]]:
-                raise RuntimeError("Campaign plot changed the retained count")
+            if view.points.tolist() != [[0.0, 0.0]] or view.rows[0]["content_id"] != "cu":
+                raise RuntimeError("Provenance plot changed the material node")
             with tempfile.TemporaryDirectory() as directory:
                 path, = view.export(Path(directory) / "control.png")
                 if not path.read_bytes().startswith(b"\x89PNG"):

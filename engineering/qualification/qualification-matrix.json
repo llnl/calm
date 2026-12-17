@@ -154,7 +154,7 @@
       ]
     },
     "persistence": {
-      "description": "Schema, reopen, resume, joined-dataset, campaign, and snapshot storage contracts.",
+      "description": "Schema, reopen, scientific selections, calculation reuse and snapshot storage contracts.",
       "checks": [
         {
           "id": "persistence-reopen-resume-contracts",
@@ -165,14 +165,14 @@
             "-q",
             "tests/architecture/test_reporting_sidecar_retirement.py",
             "tests/unit/project/test_snapshot_storage_m06a.py",
-            "tests/public/test_dataset_model_expansion.py",
-            "tests/unit/project/test_campaign_declarations_m07a1.py",
+            "tests/unit/project/test_release_scope.py",
+            "tests/unit/project/test_reuse_p08.py",
             "tests/unit/project/test_snapshot_project_m06c2.py",
             "tests/unit/project/test_snapshot_codecs_m06b3b.py",
-            "tests/unit/project/test_campaign_execution_qualification_m07a2.py",
-            "tests/unit/project/test_snapshot_dataset_m07b1.py",
-            "tests/unit/project/test_snapshot_learning_m07b2a.py",
-            "tests/unit/project/test_snapshot_dataset_export_m07b3.py",
+            "tests/unit/project/test_named_queries_p04.py",
+            "tests/unit/project/test_selections_p04.py",
+            "tests/unit/project/test_cleanup_p04.py",
+            "tests/unit/project/test_manifest_p07.py",
             "tests/architecture/test_snapshot_public_api_m08a.py"
           ],
           "requires_modules": [
@@ -218,14 +218,14 @@
             "engineering/qualification/check_pytest_junit.py",
             "{report_dir}/science-junit.xml",
             "--minimum-tests",
-            "2640"
+            "2583"
           ],
           "timeout_seconds": 60
         }
       ]
     },
     "examples": {
-      "description": "Two independent passes of the canonical tutorials and their snapshot dataset and campaign follow-ups.",
+      "description": "Two independent passes of the three canonical tutorials.",
       "checks": [
         {
           "id": "numbered-examples-two-pass",

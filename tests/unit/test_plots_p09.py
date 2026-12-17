@@ -171,7 +171,7 @@ def test_convergence_and_energetic_compatibility(plt, potential_candidate, tmp_p
     assert path.read_bytes().startswith(b"%PDF")
 
 
-def test_inspection_and_campaign(plt, search, tmp_path):
+def test_inspection_and_lineage(plt, search, tmp_path):
     pytest.importorskip("sqlalchemy")
     interface = search[0].build()
     for item in (interface, interface.surface_a, interface.surface_a.material):
@@ -186,24 +186,6 @@ def test_inspection_and_campaign(plt, search, tmp_path):
         project.save(interface, name="interface")
         graph = project.lineage("interface")
         assert graph.plot().population == len(graph.nodes)
-        campaign = project.create_campaign(
-            name="study",
-            cases=(
-                calm.CampaignCase(
-                    "one",
-                    interface.surface_a,
-                    interface.surface_b,
-                    initial_interfaces=(interface,),
-                ),
-            ),
-            settings=calm.CampaignSettings(stages=("energy",), potential=p),
-        )
-        report = campaign.run()
-        assert report.plot().points[0, 1] == 1
-        assert (
-            report.comparison().plot(y="energy_n_completed").rows[0]["case_name"]
-            == "one"
-        )
 
 
 def test_search_context_and_material_grouping(plt, search, tmp_path):

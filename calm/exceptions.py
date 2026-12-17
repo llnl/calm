@@ -208,11 +208,3 @@ class CalmPublicAPIError(Exception):
 
 class ProjectPersistenceError(CalmPublicAPIError):
     """Raised when a directory-backed project cannot be opened safely."""
-
-
-class DatasetIdentityConflictError(CALMError, ValueError):
-    """A saved dataset name conflicts with a different declaration."""
-
-
-class CampaignIdentityConflictError(CALMError, ValueError):
-    """A saved campaign name conflicts with a different declaration."""

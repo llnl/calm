@@ -90,8 +90,6 @@ def test_units_page_tracks_runtime_units_and_coordinate_conventions() -> None:
         "authoritative_interface_area",
         "prototype_interface_area",
         "n_interfaces",
-        "DatasetFeature.units",
-        "DatasetTarget.units",
     ):
         assert token in text
     assert "alpha = 0" in text
@@ -114,8 +112,6 @@ def test_terminology_page_uses_the_compact_public_vocabulary() -> None:
         "**Raw energy:**",
         "**Reference calculation:**",
         "**Derived quantity:**",
-        "**Dataset:**",
-        "**Campaign:**",
         "**Occurrence identifier (`occurrence_id`):**",
     ):
         assert term in text

@@ -20,34 +20,28 @@
         "test": "test_auto_closure_gamma_scan_registry_and_fresh_process"
       }
     ],
-    "resume": [
-      {
-        "path": "tests/unit/project/test_campaign_execution_qualification_m07a2.py",
-        "test": "test_interrupted_process_lock_and_resume_after_committed_search_checkpoint"
-      }
-    ],
     "retry": [
       {
-        "path": "tests/unit/project/test_campaign_declarations_m07a1.py",
-        "test": "test_failed_refinement_retry_does_not_reuse_or_run_relaxation"
+        "path": "tests/unit/test_export_recovery.py",
+        "test": "test_interrupted_publication_and_safe_retry"
       }
     ],
     "failure": [
       {
-        "path": "tests/unit/project/test_campaign_declarations_m07a1.py",
-        "test": "test_managed_raw_energy_keeps_successes_after_item_failure"
+        "path": "tests/unit/project/test_recording_p03.py",
+        "test": "test_failed_publication_rolls_back_and_preserves_scientific_error"
       }
     ],
     "materialization": [
       {
-        "path": "tests/unit/project/test_campaign_execution_qualification_m07a2.py",
-        "test": "test_campaign_report_outputs_materialize_detached_in_fresh_process"
+        "path": "tests/unit/project/test_discovery_p04.py",
+        "test": "test_fresh_process_detaches_exact_nonfirst_member"
       }
     ],
     "export": [
       {
-        "path": "tests/unit/project/test_snapshot_dataset_export_m07b3.py",
-        "test": "test_export_exact_evidence_and_deterministic_bytes"
+        "path": "tests/unit/project/test_manifest_p07.py",
+        "test": "test_selected_and_full_manifest_use_one_snapshot"
       }
     ],
     "lineage": [
@@ -66,6 +60,18 @@
       {
         "path": "tests/unit/project/test_snapshot_storage_m06a.py",
         "test": "test_legacy_project_public_open_rejection_preserves_files"
+      }
+    ],
+    "reuse": [
+      {
+        "path": "tests/unit/project/test_reuse_p08.py",
+        "test": "test_individual_requires_opt_in_and_verified_identity"
+      }
+    ],
+    "experimental_project_refusal": [
+      {
+        "path": "tests/unit/project/test_release_scope.py",
+        "test": "test_foreign_writer_and_reopen_reject_before_mutation"
       }
     ]
   },

@@ -77,9 +77,9 @@ def test_generated_reference_has_complete_public_surface_coverage() -> None:
 
     for row in public["exports"]:
         assert f"calm.{row['name']}" in combined
-    assert {row["name"] for row in public["project_methods"]} == {"save", "load", "names", "lineage", "history", "create_dataset", "create_campaign", "close",
+    assert {row["name"] for row in public["project_methods"]} == {"save", "load", "names", "lineage", "history", "close",
                      "summary", "materials", "surfaces", "searches", "candidates", "structures",
-                     "results", "datasets", "campaigns", "create_selection", "preview_cleanup", "apply_cleanup", "export_manifest", "collect_batch", "calculate"}
+                     "results", "create_selection", "preview_cleanup", "apply_cleanup", "export_manifest", "calculate"}
     for row in public["workflow_objects"]:
         assert f"`{row['name']}`" in pages[Path("reference/api/returned-objects.md")]
 
@@ -108,7 +108,7 @@ def test_api_families_link_back_to_workflow_and_recovery_guidance() -> None:
 
     assert "../../use/projects.md" in project
     assert "Searches and candidates" not in returned
-    assert "../../use/datasets-campaigns.md" in inputs + returned
+    assert "../../use/datasets-campaigns.md" not in inputs + returned
 
     assert "| Exception | Meaning | Recovery guidance | Direct bases |" in errors
     assert "../troubleshooting-geometry.md" in errors

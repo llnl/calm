@@ -225,8 +225,8 @@ def test_entry_pages_use_the_single_project_api_without_overclaiming() -> None:
 
     readme = README.read_text(encoding="utf-8")
     lower = readme.lower()
-    assert "snapshot projects, campaigns, and datasets are optional" in lower
-    assert "optional snapshot and dataset workflows" in lower
+    assert "snapshot projects are optional" in lower
+    assert "optional snapshot workflows" in lower
     for phrase in (
         "release candidate",
         "production-ready",

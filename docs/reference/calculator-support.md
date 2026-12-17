@@ -88,7 +88,7 @@ A live ASE calculator can be passed directly to one standalone operation. A `Pot
 | Workflow | Calculator requirement |
 | --- | --- |
 | Standalone structures, surfaces, matching, and geometry | None |
-| Snapshot persistence, campaigns, and datasets | Optional project extra (`SQLAlchemy`) |
+| Snapshot persistence and saved queries | Optional project extra (`SQLAlchemy`) |
 | Material import | None |
 | Material optimization | Energy, forces, and any requested stress/cell behavior |
 | Surface generation | None |

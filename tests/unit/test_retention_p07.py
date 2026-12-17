@@ -211,33 +211,17 @@ def test_policy_precedence_and_no_scope_leak(tmp_path, built):
                 built, potential=POTENTIAL, steps=1, retention="final"
             )
             assert result.retained.level == "final"
-        case = calm.CampaignCase(
-            name="one",
-            surface_a=built.surface_a,
-            surface_b=built.surface_b,
-            initial_interfaces=(built,),
-        )
-        settings = calm.CampaignSettings(
-            stages=("relax",),
-            relax_settings=calm.RelaxSettings(fmax=10, steps=2),
-            potential=POTENTIAL,
-        )
-        c = p.create_campaign(name="study", cases=(case,), settings=settings)
-        assert c.run().cases[0].stages[0].results[0].retained.level == "history"
-        assert (
-            c.run(retention="final").cases[0].stages[0].results[0].retained.level
-            == "final"
-        )
-        folder = tmp_path / "external"
-        ref = (
-            c.run(retention="trajectory", trajectory_directory=folder)
-            .cases[0]
-            .stages[0]
-            .results[0]
-            .retained.trajectory
-        )
+        settings = calm.RelaxSettings(fmax=10, steps=2)
+        options = dict(operation="relax_interface", settings=settings)
+        assert p.calculate(built, **options).retained.level == "history"
+        assert p.calculate(built, retention="final", **options).retained.level == "final"
+    folder = tmp_path / "external"
+    with calm.open_project(tmp_path / "study", trajectory_directory=folder) as p:
+        result = p.calculate(built, retention="trajectory", **options)
+        p.save(result, name="trajectory")
+        ref = result.retained.trajectory
         assert ref.location().parent == folder and ref.verify() == "match"
-        assert c.reports()[-1].cases[0].stages[0].results[0].retained.trajectory == ref
+        assert p.load("trajectory").retained.trajectory == ref
         assert len(list(folder.iterdir())) == 1
     with pytest.raises(ValueError, match="outside"):
         calm.open_project(

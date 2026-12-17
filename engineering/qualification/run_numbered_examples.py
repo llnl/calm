@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run canonical tutorials and their dataset/campaign followups in isolated processes."""
+"""Run canonical tutorials in isolated processes."""
 
 from __future__ import annotations
 
@@ -57,11 +57,6 @@ def main(argv: list[str] | None = None) -> int:
         for name in TUTORIALS:
             _run(SOURCE_EXAMPLES / "tutorials" / f"{name}.py", cwd=root, timeout=args.timeout,
                  args=("--work-dir", str(root / name)))
-        project = root / "refine_relax_evaluate" / "refine-relax-evaluate.calm"
-        for script, output in (("09_build_interface_dataset.py", "learning"),
-                               ("10_run_interface_campaign.py", "campaign")):
-            _run(SOURCE_EXAMPLES / script, cwd=root, timeout=args.timeout,
-                 args=(str(project), str(root / output)))
     return 0
 
 

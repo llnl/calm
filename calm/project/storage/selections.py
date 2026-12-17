@@ -16,7 +16,7 @@ from calm.project.storage.store import (
     _normalize,
 )
 
-# The alias may be absent for a campaign search or one with several names.
+# The alias may be absent for an unnamed search or one with several names.
 Origin = tuple[str, str | None, int]
 
 
@@ -73,7 +73,7 @@ def read(conn, cid: str) -> Membership:
 
 
 def decode_membership(payload: dict, edges: tuple) -> Membership:
-    """Validate authenticated membership before display or dataset projection."""
+    """Validate authenticated membership before display or export."""
     try:
         if (
             set(payload)

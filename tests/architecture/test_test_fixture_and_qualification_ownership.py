@@ -42,7 +42,8 @@ def test_release_qualification_manifest_resolves_to_executable_tests() -> None:
     assert set(payload["lifecycle_coverage"]) == {
         "create",
         "reopen",
-        "resume",
+        "reuse",
+        "experimental_project_refusal",
         "retry",
         "failure",
         "materialization",

@@ -1,4 +1,4 @@
-"""Console results, exact work order and shell exit codes match Python."""
+"""Console results, exact selection order and shell exit codes match Python."""
 
 import csv
 import json
@@ -11,15 +11,13 @@ import pytest
 pytest.importorskip("sqlalchemy")
 
 import calm
-from calm.project.batch import worker
-from calm.project.batch.plan import read_plan
 from calm.project.cli import main
-from tests.unit import test_batch_worker_p08 as workers
+from tests.unit import project_inputs
 
 from tests.unit import test_plots_p09 as plots
 
-material = workers.material
-candidate = workers.candidate
+material = project_inputs.material
+candidate = project_inputs.candidate
 search = plots.search
 
 
@@ -45,15 +43,17 @@ def test_shell_help_and_usage():
         "inspect",
         "validate",
         "export",
-        "prepare",
-        "run",
-        "status",
-        "collect",
-        "restart",
     ):
         assert name in help_text
-    fail = subprocess.run(cli + ["run"], capture_output=True, text=True)
-    assert fail.returncode == 2 and "job" in fail.stderr
+    for cmd in ("prepare", "run", "status", "collect", "restart"):
+        fail = subprocess.run(cli + [cmd, "--help"], capture_output=True, text=True)
+        assert fail.returncode == 2 and "invalid choice" in fail.stderr
+
+
+def test_inspection_never_creates_missing_project(tmp_path, invoke):
+    missing = tmp_path / "typo"
+    assert invoke("summary", missing, code=2)["error"] == "FileNotFoundError"
+    assert not missing.exists()
 
 
 def test_inspection_validation_and_exports(tmp_path, material, invoke):
@@ -89,81 +89,6 @@ def test_inspection_validation_and_exports(tmp_path, material, invoke):
     assert invoke("inspect", directory, "materials", "--search", "x", code=2)["message"]
 
 
-def test_collection_never_creates_missing_project(tmp_path, invoke):
-    missing = tmp_path / "typo"
-    for command in (("summary", missing), ("collect", missing, "plan")):
-        assert invoke(*command, code=2)["error"] == "FileNotFoundError"
-    assert not missing.exists()
-
-
-def test_mixed_failures_explicit_retry_and_reimport(
-    tmp_path, material, invoke, monkeypatch
-):
-    project = tmp_path / "study"
-    with calm.open_project(project) as p:
-        p.save(material, name="Cu")
-    work = tmp_path / "work"
-    plan = invoke(
-        "prepare",
-        project,
-        work,
-        "Cu",
-        "Cu",
-        "Cu",
-        "Cu",
-        "--operation",
-        "characterize",
-        "--jobs",
-        2,
-    )
-    assert plan["indices"] == [0, 1, 2, 3] and plan["jobs"] == 2
-    outputs = tmp_path / "results"
-    opts = ("--output-directory", outputs)
-    execute = ("run", plan["plan"], 0, *opts, "--checkpoint", "result")
-    real = worker.run_one
-
-    def run(*args):
-        if not getattr(run, "failed", False):
-            run.failed = True
-            raise ValueError("synthetic failure")
-        return real(*args)
-
-    with monkeypatch.context() as m:
-        m.setattr(worker, "run_one", run)
-        failed = invoke(*execute, code=1)
-    assert Path(failed["path"]).is_file()
-    assert failed["items"][0]["failure"]["message"] == "synthetic failure"
-    report = invoke("status", work, *opts, code=1)
-    assert report == json.loads(
-        json.dumps(calm.batch_status(work, output_directory=outputs))
-    )
-    assert report["counts"] == {"completed": 1, "failed": 1, "missing": 2}
-    assert invoke("collect", project, work, *opts, code=1)["imported"] == 2
-    assert (
-        invoke("collect", project, work, *opts, "--job", 0, code=1)["duplicates"] == 2
-    )
-    retry = invoke("restart", work, *opts)
-    assert retry["indices"] == [2, 3]
-    explicit = invoke(
-        "restart",
-        work,
-        *opts,
-        "--status",
-        "failed",
-        "--index",
-        0,
-        "--reason",
-        "restored",
-    )
-    assert explicit["indices"] == [0]
-    for path in [retry["plan"], explicit["plan"]]:
-        invoke("run", path, 0, *opts)
-        assert invoke("collect", project, path, *opts)["imported"] > 0
-        assert invoke("restart", path, *opts)["plan"] is None
-    assert invoke("summary", project)["attempts"] == {"completed": 4, "failed": 1}
-    assert invoke(*execute, code=2)["error"] == "FileExistsError"
-
-
 def test_exact_selection_and_settings(tmp_path, invoke, search):
     result = search
     project = tmp_path / "project"
@@ -187,51 +112,6 @@ def test_exact_selection_and_settings(tmp_path, invoke, search):
     invoke("export", project, csv_path, "--name", "picked")
     with csv_path.open() as f:
         assert [int(r["ordinal"]) for r in csv.DictReader(f)] == [3, 0, 3]
-    args = (
-        "prepare",
-        project,
-        tmp_path / "jobs",
-        "picked",
-        "--operation",
-        "build",
-        "--settings",
-    )
-    assert "Duplicate" in invoke(*args, '{"gap":2,"gap":3}', code=2)["message"]
-    plan = invoke(*args, '{"gap":2.2}')["plan"]
-    work = read_plan(plan)[1]
-    assert work["inputs"] == [0, 1, 0]
-    assert work["controls"]["settings"]["gap"] == 2.2
-    assert invoke("run", plan, 0)["counts"] == {"completed": 3}
-
-
-def test_energy_inherits_project_potential(tmp_path, candidate, invoke):
-    project = tmp_path / "p"
-    with calm.open_project(project, potential=workers.EMT) as p:
-        p.save(candidate.build(), name="built")
-    plan = invoke(
-        "prepare", project, tmp_path / "work", "built", "--operation", "evaluate_energy"
-    )
-    assert invoke("run", plan["plan"], 0)["counts"] == {"completed": 1}
-    assert invoke("collect", project, plan["plan"])["imported"] == 1
-
-
-def test_changed_project_weights_are_rejected_before_preparing(
-    tmp_path, candidate, invoke
-):
-    weights = tmp_path / "local.model"
-    weights.write_bytes(b"first")
-    project = tmp_path / "p"
-    with calm.open_project(
-        project, potential=calm.Potential("mace", str(weights))
-    ) as p:
-        p.save(candidate.build(), name="built")
-    weights.write_bytes(b"changed")
-    work = tmp_path / "work"
-    response = invoke(
-        "prepare", project, work, "built", "--operation", "evaluate_energy", code=2
-    )
-    assert "resource" in response["message"].lower()
-    assert not work.exists()
 
 
 def test_mixed_inventory_and_lazy_structure_export(
@@ -241,7 +121,7 @@ def test_mixed_inventory_and_lazy_structure_export(
     from calm.project.snapshot_project import SnapshotProject
 
     project = tmp_path / "p"
-    with calm.open_project(project, potential=workers.EMT) as p:
+    with calm.open_project(project, potential=project_inputs.EMT) as p:
         a, b = [candidate.build(gap=gap) for gap in (1.8, 2.1)]
         p.save(a, name="a")
         p.save(b, name="b")

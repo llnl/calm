@@ -307,21 +307,6 @@ def test_history_rejects_redirected_search_binding(tmp_path, material):
             reader.history("search")
 
 
-def test_dataset_validation_does_not_replay_observed_calculations(tmp_path):
-    from tests.unit.project import test_snapshot_learning_m07b2a as learning
-
-    sample = learning.with_thermodynamic(learning.sample.__wrapped__())
-    with (
-        calm.open_project(tmp_path, potential=calm.Potential("ase", "EMT")) as project,
-        project._record(policy="comprehensive"),
-    ):
-        dataset = project.create_dataset(
-            "learning", [sample], settings=learning.settings()
-        )
-        assert project.load("learning").content_id == dataset.content_id
-        assert project.history() == ()
-
-
 def test_effective_seed_and_no_writer_held_during_calculation(
     tmp_path, cu_ni_interface
 ):

@@ -22,8 +22,7 @@ with calm.open_project("study.calm") as project:
     reopened = project.load("surface-pair-search")
 ```
 
-Use [Projects](../../use/projects.md) when named snapshots, campaigns, or
-datasets help organize a study.
+Use [Projects](../../use/projects.md) to organize saved results and selections.
 
 ## Exploring a saved project
 
@@ -35,8 +34,7 @@ has a descriptive label, names, a variant count and scientific details.
 Use `project.load(entry)` on an exact row. For several variants, first
 use `inventory.expand(entry).page()` to choose one.
 
-Visibility is `all`, `named` or `unnamed`. Set `study` to a saved campaign
-name to restrict an inventory to its inputs and committed results.
+Visibility is `all`, `named` or `unnamed`.
 Use the open project to request pages. A stale inventory raises
 `ProjectPersistenceError`. Request a fresh inventory after a write.
 
@@ -103,7 +101,6 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`preview_cleanup`](#project-preview-cleanup) | Inspect storage, protected references and potential savings before cleanup. |
 | [`apply_cleanup`](#project-apply-cleanup) | Confirm a cleanup preview, retire its names and compact the database. |
 | [`export_manifest`](#project-export-manifest) | Write reproducibility evidence for a selected result or a full project. |
-| [`collect_batch`](#project-collect-batch) | Validate and collect immutable job attempts and scientific results. |
 | [`calculate`](#project-calculate) | Run an energy evaluation or relaxation with optional verified reuse. |
 | [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
 | [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
@@ -122,25 +119,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`candidates`](#project-candidates) | Inspect unique candidates or exact occurrences in search order. |
 | [`structures`](#project-structures) | Find built and relaxed interfaces by surface and stage. |
 | [`results`](#project-results) | Browse saved calculation results and available status. |
-| [`datasets`](#project-datasets) | Inspect dataset declarations and member counts. |
-| [`campaigns`](#project-campaigns) | Find campaign names and case counts for study navigation. |
 | [`create_selection`](#project-create-selection) | Save ordered inventory rows as a fixed or dynamic selection. |
-
-### Datasets
-
-Workflow guidance: [Datasets and campaigns](../../use/datasets-campaigns.md).
-
-| Operation | Purpose |
-| --- | --- |
-| [`create_dataset`](#project-create-dataset) | Save ordered results or a selection of compatible dataset sources. |
-
-### Campaigns
-
-Workflow guidance: [Datasets and campaigns](../../use/datasets-campaigns.md).
-
-| Operation | Purpose |
-| --- | --- |
-| [`create_campaign`](#project-create-campaign) | Save a typed campaign declaration for synchronous execution. |
 
 ## Exact signatures
 
@@ -162,9 +141,7 @@ project.save(obj: ScientificObject | Inventory, *, name: str) -> None
 Reopen a query or selection by name, or load a scientific snapshot by name or exact entry.
 
 ```text
-project.load(
-    name: str | InventoryEntry,
-) -> ScientificObject | Campaign | Dataset | Inventory | Selection
+project.load(name: str | InventoryEntry) -> ScientificObject | Inventory | Selection
 ```
 
 #### `names` { #project-names }
@@ -210,19 +187,6 @@ project.export_manifest(path: str | Path, *, result: str | InventoryEntry | None
 **Returns:** `Path` — Absolute path of the completed manifest.
 
 **May raise:** `FileExistsError`, `ValueError`, `ProjectPersistenceError`
-
-#### `collect_batch` { #project-collect-batch }
-
-Validate and collect immutable job attempts and scientific results.
-
-```text
-project.collect_batch(
-    plan: str | Path,
-    *,
-    output_directory: str | Path | None = None,
-    jobs: Iterable[int] | None = None,
-) -> dict[str, Any]
-```
 
 #### `calculate` { #project-calculate }
 
@@ -281,7 +245,7 @@ project.summary() -> dict[str, Any]
 Browse source and optimized materials by formula and state.
 
 ```text
-project.materials(*, visibility: str = 'all', study: str | None = None) -> Inventory
+project.materials(*, visibility: str = 'all') -> Inventory
 ```
 
 #### `surfaces` { #project-surfaces }
@@ -296,7 +260,6 @@ project.surfaces(
     termination_top: str | None = None,
     termination_bottom: str | None = None,
     visibility: str = 'all',
-    study: str | None = None,
 ) -> Inventory
 ```
 
@@ -309,7 +272,6 @@ project.searches(
     *,
     surface: str | InventoryEntry | None = None,
     visibility: str = 'all',
-    study: str | None = None,
 ) -> Inventory
 ```
 
@@ -323,7 +285,6 @@ project.candidates(
     search: str | InventoryEntry | None = None,
     occurrences: bool = False,
     visibility: str = 'all',
-    study: str | None = None,
 ) -> Inventory
 ```
 
@@ -337,7 +298,6 @@ project.structures(
     surface: str | InventoryEntry | None = None,
     stage: str | None = None,
     visibility: str = 'all',
-    study: str | None = None,
 ) -> Inventory
 ```
 
@@ -346,23 +306,7 @@ project.structures(
 Browse saved calculation results and available status.
 
 ```text
-project.results(*, visibility: str = 'all', study: str | None = None) -> Inventory
-```
-
-#### `datasets` { #project-datasets }
-
-Inspect dataset declarations and member counts.
-
-```text
-project.datasets(*, visibility: str = 'all', study: str | None = None) -> Inventory
-```
-
-#### `campaigns` { #project-campaigns }
-
-Find campaign names and case counts for study navigation.
-
-```text
-project.campaigns(*, visibility: str = 'all') -> Inventory
+project.results(*, visibility: str = 'all') -> Inventory
 ```
 
 #### `create_selection` { #project-create-selection }
@@ -381,29 +325,3 @@ project.create_selection(
 **Returns:** `Selection` — The saved membership. Loading it never reruns the query.
 
 **May raise:** `TypeError`, `ValueError`, `ProjectPersistenceError`
-
-### Datasets
-
-See [Datasets and campaigns](../../use/datasets-campaigns.md) for normal workflow sequencing and
-scientific interpretation.
-
-#### `create_dataset` { #project-create-dataset }
-
-Save ordered results or a selection of compatible dataset sources.
-
-```text
-project.create_dataset(name: str, results, *, settings)
-```
-
-### Campaigns
-
-See [Datasets and campaigns](../../use/datasets-campaigns.md) for normal workflow sequencing and
-scientific interpretation.
-
-#### `create_campaign` { #project-create-campaign }
-
-Save a typed campaign declaration for synchronous execution.
-
-```text
-project.create_campaign(*, name: str, cases: Any, settings: Any)
-```

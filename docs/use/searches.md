@@ -117,7 +117,6 @@ zero-based positions with unavailable observations.
 | Registry search | `registry` shows evaluated fractional coordinates without interpolation. `registry_history` shows current and best raw energy per area. |
 | Bulk optimization or interface relaxation | `convergence` shows available maximum atomic force in eV/Å. Choose `y="energy_eV"` for total energy. Request `retention="history"` or `"trajectory"` when calculating. The atomic force alone cannot certify cell convergence. |
 | Ordered energy results | Use `calm.plot(results, "energy", x="area_A2")`. Other axes are `strain` for matching strain, `thickness_A` for the sum of the two slabs' normal atomic spans and `system` for the ordered materials. Use a separate plot for each quantity. Raw totals are in eV and derived values in J/m². |
-| Campaign report or comparison | `campaign` compares cases. Specify a count or a compatible energy minimum from `to_rows()` with `y`. |
 | Project lineage | `project.lineage(name).plot()` traces dependencies. Dashed arrows indicate source context such as membership in a search. |
 
 For a file-only session, select a headless backend with `MPLBACKEND=Agg`

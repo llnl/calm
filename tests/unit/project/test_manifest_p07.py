@@ -39,23 +39,6 @@ def studies(tmp_path_factory):
             p.save(energy, name="energy")
         p.save(calm.Material.from_ase(calm.tutorial_structure("lif")), name="unrelated")
         p.save(p.results().where("unit", "==", "eV"), name="totals")
-        case = calm.CampaignCase("cu-ni", a, b, initial_interfaces=(built,))
-        campaign = p.create_campaign(
-            name="runs",
-            cases=(
-                case,
-                calm.CampaignCase(
-                    "other", a, b, initial_interfaces=(item.build(gap=2.2),)
-                ),
-            ),
-            settings=calm.CampaignSettings(
-                ("relax",),
-                potential=EMT,
-                relax_settings=calm.RelaxSettings(fmax=0.1, steps=2),
-            ),
-        )
-        trial = campaign.run().cases[0].stages[0].results[0]
-        p.save(trial, name="trial")
     return path, item.occurrence_id
 
 
@@ -76,7 +59,6 @@ def test_selected_and_full_manifest_use_one_snapshot(studies, tmp_path, monkeypa
         (exact,) = p.results().where("name", "==", "energy").page()
         single = p.export_manifest(tmp_path / "energy.jsonl", result=exact)
         whole = p.export_manifest(tmp_path / "study.jsonl.gz")
-        trial = p.export_manifest(tmp_path / "trial.jsonl", result="trial")
         assert records(single)[0]["root"] == exact.content_id
         with pytest.raises(FileExistsError):
             p.export_manifest(single)
@@ -96,14 +78,10 @@ def test_selected_and_full_manifest_use_one_snapshot(studies, tmp_path, monkeypa
         "search",
         "built",
         "energy",
-        "runs",
-        "trial",
         "totals",
     }
     snapshots = [item for item in selected if item["record"] == "snapshot"]
     assert sum(r["kind"] == "interface_candidate" for r in snapshots) == 1
-    context = next(r for r in records(trial) if r.get("kind") == "campaign_declaration")
-    assert [idx for idx, _ in context["evidence"]["cases"]] == [0]
     assert any(
         r["kind"] == "interface_candidate"
         and r["payload"]["occurrence_id"] == occurrence
@@ -121,12 +99,9 @@ def test_selected_and_full_manifest_use_one_snapshot(studies, tmp_path, monkeypa
     assert any(
         r["kind"] == "material" and "structure" in r["payload"] for r in snapshots
     )
-    for file in (single, whole, trial):
+    for file in (single, whole):
         report = calm.verify_manifest(file, potential=EMT)
         assert report["status"] == "match"
-        if file != single:
-            assert report["counts"]["checkpoint"] == (2 if file == whole else 1)
-            assert report["counts"]["run"] == 1
         assert (
             calm.verify_manifest(file, potential=calm.Potential("ase", "LJ"))["status"]
             == "mismatch"

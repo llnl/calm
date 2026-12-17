@@ -115,14 +115,6 @@
           "purpose": "This chapter will explain calculator requirements, relaxation settings, convergence inspection, raw energies, reference structures, derived quantities, and scientific limitations.",
           "phase": "G4",
           "implemented": true
-        },
-        {
-          "label": "Datasets and campaigns",
-          "path": "use/datasets-campaigns.md",
-          "kind": "authored",
-          "purpose": "This optional advanced chapter will explain eligibility, features, targets, grouping, leakage prevention, splitting, export, campaign cases, and comparison.",
-          "phase": "G4",
-          "implemented": true
         }
       ]
     },
@@ -234,7 +226,7 @@
           "label": "Terminology",
           "path": "reference/terminology.md",
           "kind": "authored",
-          "purpose": "This page will define the compact user vocabulary used throughout the manual and distinguish names, identifiers, searches, candidates, interfaces, results, datasets, and campaigns.",
+          "purpose": "This page will define the compact user vocabulary used throughout the manual and distinguish names, identifiers, searches, candidates, interfaces, results and selections.",
           "phase": "G7",
           "implemented": true
         },
@@ -266,7 +258,7 @@
           "label": "Calculation and data troubleshooting",
           "path": "reference/troubleshooting-calculations.md",
           "kind": "authored",
-          "purpose": "This symptom index will route users to contextual remedies for calculator availability, relaxation, energies, references, datasets, exports, and campaigns.",
+          "purpose": "This symptom index will route users to contextual remedies for calculator availability, relaxation, energies, references, selections and exports.",
           "phase": "G7",
           "implemented": true
         }
@@ -274,7 +266,7 @@
     }
   ],
   "counts": {
-    "authored_pages": 25,
+    "authored_pages": 24,
     "generated_api_pages": 4,
     "top_level_destinations": 6
   },
@@ -671,10 +663,10 @@
     "signature_source": "runtime introspection of the live public API",
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
-      "top_level_exports": 69,
-      "project_operations": 23,
-      "returned_object_types": 20,
-      "supporting_types": 23,
+      "top_level_exports": 51,
+      "project_operations": 18,
+      "returned_object_types": 15,
+      "supporting_types": 15,
       "table_view_owners": 0
     },
     "presentation_rules": [

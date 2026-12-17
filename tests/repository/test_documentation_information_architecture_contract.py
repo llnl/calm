@@ -38,7 +38,7 @@ def test_greenfield_contract_defines_the_site_on_its_own_terms() -> None:
     assert contract["schema_version"] == "calm.documentation_site_contract.v1"
     assert contract["status"] == "editorial_integration_complete"
     assert contract["counts"] == {
-        "authored_pages": 25,
+        "authored_pages": 24,
         "generated_api_pages": 4,
         "top_level_destinations": 6,
     }
@@ -93,7 +93,7 @@ def test_contract_and_mkdocs_own_the_same_pages() -> None:
 
     assert committed == authored | generated
     assert nav_paths == authored | generated
-    assert len(authored) == 25
+    assert len(authored) == 24
     assert generated == {
         "reference/api/project.md",
         "reference/api/inputs-settings.md",
@@ -138,7 +138,7 @@ def test_completed_greenfield_sections_are_implemented_and_remaining_pages_are_s
         if relative in {
             "use/materials.md", "use/surfaces.md", "use/searches.md",
             "use/build-refine.md", "use/relax-evaluate.md",
-            "use/datasets-campaigns.md", "use/projects.md",
+            "use/projects.md",
             "reference/public-api.md", "reference/terminology.md",
             "reference/troubleshooting-geometry.md",
             "reference/troubleshooting-calculations.md",

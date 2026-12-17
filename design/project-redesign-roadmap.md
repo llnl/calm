@@ -1221,3 +1221,52 @@ bond count has no energy units and cannot rank surface stability.
   - **Next checks.** Rerun E01 and finish E03 on the chosen candidate after the release hold. E02 suggestions are outside the diagnostics-only scope. Keep the C02f/MOL11 distinction between registered shifts and all physical cuts. MOL10 diagnoses one chosen cut. Selection remains out of scope.
   - **External evidence.** After D06 rebuild and hash the chosen artifacts for D07. This requires authorized clean installs on both dependency tracks and a strict documentation build. E04 requires both E01 and D07 and has 0/6 qualified cells. The matrix requires clean Git and all six profiles per cell. E05 lacks all three participant observations. After E04, E06 needs a separate decision on exclusions or verification for Windows, HPC filesystems/schedulers, providers and untested durability conditions. Local scripts cannot supply that evidence.
   - **Verification.** Cross-checked `engineering/qualification/qualification-matrix.json` against the six E04 entries, `git status --short` and `git diff --name-only e2cb9d0 HEAD`. Architecture clarified sequencing. Both architecture and quality support the interim no-go. No performance changes. `python engineering/qualification/check_repository_root.py --show-current` passed.
+
+## 7. Release scope split after R07
+
+The owner deferred campaign declaration, execution, recovery and reporting,
+independent job orchestration, and learning datasets. The complete implementation
+and tests remain on `develop/campaigns` at `fd00b4ff98debb15fd18490a0d515e1a025a813a`.
+The following work on `fix/v1.1-release-scope` supersedes references to these
+features in the release checks above. Prior evidence remains historical.
+D06 and the release decision remain on hold. No version, migration or tag change.
+
+- [x] **Scope and storage.** Retain the three scientific tutorials, standalone
+  science, the chosen-cut diagnostic, projects with optional fixed potential,
+  exact selections, calculation reuse, provenance, plots, tables and exports.
+  The CLI offers summary, inspect, validate and export. Remove examples 09/10,
+  deferred execution modules and public bindings. Preserve the v3 layout, null
+  query scope, advisory cleanup lock, manifest verification and collected
+  operation history. Reject experimental declarations, samples, runs, queries
+  and selections before mutation. The schema check now scans snapshot kinds at
+  open and rechecks after another connection commits, with a per-connection
+  cache. No claim of unchanged cold-open performance on large projects.
+- [x] **Review and focused checks.** Used calm-milestone, calm-architecture,
+  calm-storage, calm-science and calm-quality. Independent reviewers
+  `science_scope`, `storage_scope` and `quality_scope` reviewed parity, storage
+  and installation respectively. Fixed stale names and cleanup checks, WAL
+  sidecar creation, CLI POSCAR order checks and optional dependency isolation.
+  Replaying the original Cu/Ni tutorial with examples 09 and 10 on separate
+  copies, a search-only campaign, an empty campaign query and an empty dynamic
+  dataset selection gave five rejected projects with identical files in both
+  modes. One imported Cu characterization retained its exact history.
+  Focused pytest runs passed 147 project/science checks, 197 architecture,
+  docs, parity and example checks after fixing stale projections, and 95
+  installation, query, manifest, cleanup, export and reuse checks. Counts
+  overlap. The strict docs build passed in a disposable environment.
+- [x] **Regression inventory.** Of 2,743 original node IDs, 2,569 are unchanged.
+  Fifteen retired files account for 148 IDs, including a lock check now using
+  an ordinary v3 project. Of 26 other retired IDs, seven have renamed retained
+  equivalents (snapshot, C6 parity, two cleanup, CLI inspection, selection
+  export and plotting). The other 19 are confined to deferred features.
+  Added eight scope checks including the lock replacement. Collection gives
+  2,584 tests including the opt-in EMT tutorial. The science profile now
+  requires all 2,583 ordinary tests, with unchanged skip, failure and duplicate
+  checks. C6 still verifies seven fixtures and 21 direct comparisons across
+  standalone, saved and reopened results. Campaign resume comparisons remain
+  on the campaign branch. The synthetic P01 storage benchmark is independent
+  of the removed production worker.
+- [ ] **Exact candidate.** Compare source and clean wheel on a separate
+  material pair. Verify the installed CLI, tutorials and optional profiles,
+  the complete retained inventory, scientific controls and strict docs.
+  This check does not qualify the release matrix or approve a release.

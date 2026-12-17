@@ -4,8 +4,8 @@ The qualification runs the same atomistic surface pair and ``SearchSettings``
 through independently observed layers:
 
 1. direct :func:`calm.interface.pipeline.find_prototypes` execution;
-2. standalone search and the first committed campaign search;
-3. reuse of that checkpoint on interrupted-campaign resume; and
+2. standalone search;
+3. immediate retrieval of the committed search; and
 4. a named search snapshot read after reopening the project.
 
 Pass/fail requires exact equality of policy-qualified pair identities, primitive
@@ -837,51 +837,6 @@ def _validate_search(
         raise ValueError("fixture expected a nonempty population")
 
 
-def _observe_campaign_searches(campaign, search_interfaces, *, resume):
-    """Count entries to the real search without changing its provenance."""
-    import inspect
-    import sys
-
-    class QualificationInterrupt(KeyboardInterrupt):
-        pass
-
-    # Campaign execution suspends normal operation recording. Observe
-    # the body, since @observed wrappers all share a code object.
-    search_code = inspect.unwrap(search_interfaces).__code__
-    calls = 0
-
-    def observe(frame, event, arg):
-        nonlocal calls
-        if event == "call" and frame.f_code is search_code:
-            calls += 1
-            if not resume and calls == 2:
-                raise QualificationInterrupt()
-
-    if sys.getprofile() is not None:
-        raise RuntimeError("Run C6 without an active profiler to observe campaign searches.")
-    sys.setprofile(observe)
-    try:
-        report = campaign.run(resume=resume)
-    except QualificationInterrupt:
-        return None, calls
-    finally:
-        sys.setprofile(None)
-    return report, calls
-
-
-def _interrupt_after_search_checkpoint(campaign, search_interfaces):
-    """Interrupt the second case, leaving the first search checkpoint committed."""
-    outcome, calls = _observe_campaign_searches(campaign, search_interfaces, resume=False)
-    if outcome is not None or calls != 2:
-        raise RuntimeError("C6 did not reach the second search case")
-    report, = campaign.reports()
-    first, second = (case.stages[0] for case in report.cases)
-    if ((report.status, first.status, second.status) != ("interrupted", "completed", "interrupted")
-            or len(first.results) != 1 or second.results):
-        raise RuntimeError("C6 interruption did not preserve the completed search checkpoint")
-    return report.run_id, first.results[0]
-
-
 @dataclass(frozen=True)
 class PublicApiParityArtifacts:
     manifest: Path
@@ -940,7 +895,7 @@ def run_public_api_parity_qualification(
 
     # Scientific imports are intentionally local to execution.
     from ase.io import read
-    from calm import CampaignCase, CampaignSettings, Material, SearchSettings, generate_surfaces, open_project, search_interfaces
+    from calm import Material, SearchSettings, generate_surfaces, open_project, search_interfaces
     from calm.interface.pipeline import find_prototypes
     from calm.interface.search import _matching_slab
 
@@ -968,42 +923,19 @@ def run_public_api_parity_qualification(
         )
         direct_inventory = _inventory_from_direct(direct_result)
         search = search_interfaces(surface_a, surface_b, settings=settings)
-        campaign_name = f"{fixture.fixture_id}:campaign"
         with open_project(project_dir) as project:
             project.save(search, name=fixture.fixture_id)
             content_id = project.lineage(fixture.fixture_id).root_content_id
-            campaign = project.create_campaign(
-                name=campaign_name,
-                cases=tuple(CampaignCase(name, surface_a, surface_b) for name in ("checkpoint", "interrupted")),
-                settings=CampaignSettings(("search",), search_settings=settings),
-            )
-            source_run_id, committed = _interrupt_after_search_checkpoint(campaign, search_interfaces)
+            committed = project.load(fixture.fixture_id)
             if project.lineage(committed).root_content_id != content_id:
-                raise ValueError("campaign search differs from the named standalone snapshot")
+                raise ValueError("saved search content identity changed")
 
-        with open_project(project_dir) as project:
+        with open_project(project_dir, read_only=True) as project:
             reopened_search = project.load(fixture.fixture_id)
-            campaign = project.load(campaign_name)
-            resumed, calls = _observe_campaign_searches(campaign, search_interfaces, resume=True)
-            first, second = (case.stages[0] for case in resumed.cases)
-            if (calls != 1 or resumed.status != "completed" or resumed.run_id == source_run_id
-                    or not first.reused or first.source_run_id != source_run_id or second.reused):
-                raise ValueError("resume did not reuse only the committed search checkpoint")
-            persisted_resume = campaign.reports()[-1]
-            persisted_first, persisted_second = (case.stages[0] for case in persisted_resume.cases)
-            for stage in (first, second, persisted_first, persisted_second):
-                if stage.status != "completed" or len(stage.results) != 1:
-                    raise ValueError("resume requires one completed search result per case")
-            if (persisted_resume.run_id != resumed.run_id or persisted_resume.status != "completed"
-                    or not persisted_first.reused or persisted_first.source_run_id != source_run_id
-                    or persisted_second.reused):
-                raise ValueError("reopened report lost the resumed checkpoint lineage")
-            for observed in (reopened_search, *first.results, *second.results,
-                             *persisted_first.results, *persisted_second.results):
-                if project.lineage(observed).root_content_id != content_id:
-                    raise ValueError("reopened or resumed search snapshot content identity changed")
+            if project.lineage(reopened_search).root_content_id != content_id:
+                raise ValueError("reopened search content identity changed")
 
-        for observed in (search, committed, first.results[0], second.results[0], reopened_search):
+        for observed in (search, committed, reopened_search):
             _validate_search(observed, fixture=fixture, surface_a=surface_a, surface_b=surface_b,
                              settings=settings, direct=direct_result)
 
@@ -1014,8 +946,6 @@ def run_public_api_parity_qualification(
             direct_inventory,
             _inventory_from_search(search, stage="standalone_search"),
             persisted_inventory,
-            _inventory_from_search(first.results[0], stage="project_resume"),
-            _inventory_from_search(second.results[0], stage="resumed_unfinished_case"),
             reopened_inventory,
         )
         inventories.extend(
@@ -1044,12 +974,12 @@ def run_public_api_parity_qualification(
                 "fixture": fixture.to_dict(),
                 "fixture_sha256": fixture.sha256(),
                 "surface_uids": {"surface_a": surface_a.scientific_id, "surface_b": surface_b.scientific_id},
-                "run_evidence": {"source_run_id": source_run_id, "resumed_run_id": resumed.run_id,
-                                 "search_content_id": content_id, "search_identity": search.scientific_id,
-                                 "search_request_id": search.search_request_id,
-                                 "admitted_population_digest": search.admitted_population_digest,
-                                 "resume_search_calls": calls,
-                                 "reused": first.reused, "unfinished_case_reused": second.reused},
+                "run_evidence": {
+                    "search_content_id": content_id,
+                    "search_identity": search.scientific_id,
+                    "search_request_id": search.search_request_id,
+                    "admitted_population_digest": search.admitted_population_digest,
+                },
                 "direct_candidate_count": direct_inventory[
                     "candidate_count"
                 ],
@@ -1116,7 +1046,7 @@ def run_public_api_parity_qualification(
         claim_id=ClaimId.C6_PUBLIC_API_PARITY,
         status=ClaimStatus.PASS if all_passed else ClaimStatus.FAIL,
         summary=(
-            "Direct kernel, standalone search, committed and resumed campaign searches, "
+            "Direct kernel, standalone search, saved search, "
             "and reopened snapshot inventories agree for every fixture."
             if all_passed
             else "One or more public-workflow fixtures disagree with the direct "
@@ -1150,7 +1080,7 @@ def run_public_api_parity_qualification(
         },
         notes=(
             "The same ordered Surface snapshots and SearchSettings are used for direct, "
-            "standalone, and campaign execution.",
+            "standalone, and saved search comparisons.",
             "Exact parity covers policy-qualified pair identity, primitive build "
             "recipes, bounded source provenance, candidate ordering, prototype and "
             "surface UIDs, and authoritative Pareto metadata.",
@@ -1175,7 +1105,7 @@ def run_public_api_parity_qualification(
         "pass_criterion": (
             "Exact pair-identity set and order, primitive recipes, source provenance, "
             "prototype/surface identities, Pareto metadata, and tolerance-qualified "
-            "metrics must agree between direct, project, resume, and reopened stages."
+            "metrics must agree between direct, standalone, project, and reopened stages."
         ),
         "fixtures": list(summary_rows),
     }

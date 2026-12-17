@@ -254,7 +254,7 @@ def test_public_api_fixture_profiles_cover_workflow_boundaries() -> None:
         )
 
 
-def test_public_api_parity_orchestrates_direct_persisted_resume_and_reopen(tmp_path) -> None:
+def test_public_api_parity_orchestrates_direct_persisted_and_reopen(tmp_path) -> None:
     import json
     from pathlib import Path
 
@@ -274,16 +274,16 @@ def test_public_api_parity_orchestrates_direct_persisted_resume_and_reopen(tmp_p
     summary = json.loads(artifacts.summary.read_text())
     fixtures = [json.loads(line) for line in artifacts.fixture_results.read_text().splitlines()]
     assert summary["fixture_count"] == len(fixtures) == 7
-    assert summary["comparison_count"] == len(comparisons) == 35
+    assert summary["comparison_count"] == len(comparisons) == 21
     assert {row["observed_stage"] for row in comparisons} == {
-        "standalone_search", "project_search", "project_resume", "resumed_unfinished_case", "reopened_project",
+        "standalone_search", "project_search", "reopened_project",
     }
     assert all(row["float_atol"] == row["float_rtol"] == 1e-12 for row in comparisons)
     for fixture in fixtures:
         evidence = fixture["run_evidence"]
-        assert evidence["source_run_id"] != evidence["resumed_run_id"]
-        assert evidence["reused"] is True and evidence["unfinished_case_reused"] is False
-        assert evidence["resume_search_calls"] == 1
+        assert evidence["search_identity"] and evidence["search_request_id"]
+        assert evidence["admitted_population_digest"]
+        assert fixture["direct_identity_set_sha256"] == fixture["project_identity_set_sha256"]
         assert evidence["search_content_id"]
         assert fixture["direct_identity_set_sha256"] == fixture["reopened_identity_set_sha256"]
     by_id = {row["fixture"]["fixture_id"]: row for row in fixtures}
@@ -291,18 +291,3 @@ def test_public_api_parity_orchestrates_direct_persisted_resume_and_reopen(tmp_p
     assert empty["direct_candidate_count"] == empty["reopened_candidate_count"] == 0
     truncated = by_id["lif_li2o_100_truncated"]
     assert truncated["direct_pareto_population_size"] > truncated["reopened_candidate_count"] == 1
-
-
-def test_search_observer_cleans_up_after_unexpected_failure():
-    import sys
-    from types import SimpleNamespace
-
-    from benchmarks.benchmarks.claims.public_api_parity import _observe_campaign_searches
-
-    def search():
-        raise LookupError("unexpected search failure")
-
-    campaign = SimpleNamespace(run=lambda resume: search())
-    with pytest.raises(LookupError, match="unexpected search failure"):
-        _observe_campaign_searches(campaign, search, resume=True)
-    assert sys.getprofile() is None

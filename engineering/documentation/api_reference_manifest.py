@@ -19,22 +19,16 @@ OUTPUT_ROOT = Path("reference/api")
 PROJECT_GROUPS = (
     "project",
     "queries_and_provenance",
-    "datasets",
-    "campaigns",
 )
 
 PROJECT_GROUP_TITLES = {
     "project": "Snapshot persistence and lineage",
     "queries_and_provenance": "Project discovery",
-    "datasets": "Datasets",
-    "campaigns": "Campaigns",
 }
 
 PROJECT_GROUP_GUIDES = {
     "project": (("Projects", "../../use/projects.md"),),
     "queries_and_provenance": (("Projects", "../../use/projects.md"),),
-    "datasets": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
-    "campaigns": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
 }
 
 EXCEPTION_GUIDES = {
@@ -52,15 +46,9 @@ EXCEPTION_GUIDES = {
         ("Searches and candidates", "../../use/searches.md"),
         ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
     ),
-    "DatasetIdentityConflictError": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
-    "CampaignIdentityConflictError": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
     "ProjectPersistenceError": (
         ("Projects", "../../use/projects.md"),
         ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
-    ),
-    "DatasetValidationError": (
-        ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
-        ("Calculation troubleshooting", "../troubleshooting-calculations.md"),
     ),
     "UnsupportedReferenceWorkflowError": (
         ("Relax and evaluate", "../../use/relax-evaluate.md"),
@@ -81,8 +69,6 @@ PROJECT_PURPOSE_OVERRIDES = {
     "names": "List saved names in sorted order.",
     "lineage": "Trace scientific dependencies and downstream consumers.",
     "history": "Inspect recorded attempts, settings and outcomes.",
-    "create_dataset": "Save ordered results or a selection of compatible dataset sources.",
-    "create_campaign": "Save a typed campaign declaration for synchronous execution.",
     "close": "Close project storage.",
 }
 
@@ -125,20 +111,6 @@ def _clean_public_text(text: str) -> str:
         ("Saved search records", "Saved searches"),
         ("relaxed-interface records", "relaxed interfaces"),
         ("whose records retain", "that retains"),
-        ("The project-bound authoritative dataset record", "The saved project dataset"),
-        ("The project-bound dataset record", "The saved project dataset"),
-        ("project-bound dataset record", "saved project dataset"),
-        ("The project-bound authoritative campaign record", "The saved project campaign"),
-        ("The project-bound campaign record", "The saved project campaign"),
-        ("project-bound campaign record", "saved project campaign"),
-        ("The matching campaign-run record", "The matching campaign run"),
-        ("matching campaign-run record", "matching campaign run"),
-        ("campaign-run record", "campaign run"),
-        ("The matching authoritative campaign record", "The matching saved campaign"),
-        ("The matching campaign record", "The matching saved campaign"),
-        ("matching campaign record", "matching saved campaign"),
-        ("Authoritative campaign/run records", "Campaign runs"),
-        ("Campaign/run records", "Campaign runs"),
         ("authoritative persisted ", "saved "),
         ("persisted authoritative ", "saved "),
         ("authoritative ", ""),
@@ -179,7 +151,6 @@ def _clean_public_text(text: str) -> str:
         ("target-specific seed from the run and interface identities", "target-specific seed from the selected run and interface"),
         ("joined-record path", "joined-result path"),
         ("stable public contract", "current public API"),
-        ("dataset contract", "dataset settings"),
         ("learning contract", "learning configuration"),
         ("scientific identity", "scientific inputs"),
         ("identity-construction", "implementation"),
@@ -187,7 +158,6 @@ def _clean_public_text(text: str) -> str:
         ("Campaign identity", "Campaign identifier"),
         ("Campaign-run identity", "Campaign run identifier"),
         ("Candidate identity and Pareto-policy provenance", "Candidate identifiers and Pareto status"),
-        ("Concise dataset identity", "Concise dataset identifiers"),
         ("Dataset identity", "Dataset identifiers"),
         ("Edge identity", "Edge identifier"),
         ("Concise identity and size summary", "Concise identifier and size summary"),
@@ -459,8 +429,7 @@ def render_project(payload: dict[str, Any]) -> str:
         '    reopened = project.load("surface-pair-search")',
         "```",
         "",
-        "Use [Projects](../../use/projects.md) when named snapshots, campaigns, or",
-        "datasets help organize a study.",
+        "Use [Projects](../../use/projects.md) to organize saved results and selections.",
         "",
         "## Exploring a saved project",
         "",
@@ -472,8 +441,7 @@ def render_project(payload: dict[str, Any]) -> str:
         "Use `project.load(entry)` on an exact row. For several variants, first",
         "use `inventory.expand(entry).page()` to choose one.",
         "",
-        "Visibility is `all`, `named` or `unnamed`. Set `study` to a saved campaign",
-        "name to restrict an inventory to its inputs and committed results.",
+        "Visibility is `all`, `named` or `unnamed`.",
         "Use the open project to request pages. A stale inventory raises",
         "`ProjectPersistenceError`. Request a fresh inventory after a write.",
         "",
@@ -668,8 +636,7 @@ def rendered_pages() -> dict[Path, str]:
             *[row for row in exports if row["group"] == "results"], *payload["supporting_types"]), (
                 "Scientific results come from their owning operations; their constructors are not part of the normal workflow.",
                 "Use `to_rows()`",
-                "for detached values and `write_table()` where supported. Use `Dataset.export()`",
-                "for validated bundles. See [datasets and campaigns](../../use/datasets-campaigns.md).", "")),
+                "for detached values and `write_table()` where supported.", "")),
         OUTPUT_ROOT / "exceptions-utilities.md": inventory("Exceptions and utilities", (
             row for row in exports if row["group"] in {"errors", "utilities", "metadata"}), recovery),
     }

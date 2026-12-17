@@ -18,7 +18,6 @@ _CATEGORICAL = {
     "miller_b",
     "termination",
     "system",
-    "case_name",
 }
 
 
@@ -266,7 +265,6 @@ class Plot(Interactive):
             "pareto",
             "structure",
             "energy",
-            "campaign",
         ):
             ax.legend(frameon=False, fontsize="small", loc="best")
 
@@ -325,10 +323,10 @@ def plot(
 
     Matching kinds are pareto, tradeoff, strain, mismatch, orientations,
     terminations and systems. Other kinds are partition, registry,
-    registry_history, convergence, energy, campaign, structure and provenance.
+    registry_history, convergence, energy, structure and provenance.
     Omit kind for the object's default. Choose numeric x and y for tradeoff,
-    x for energy (strain, area_A2, thickness_A or system), or y for a campaign
-    metric or convergence trace. Supply Matplotlib axes or a scoped style.
+    x for energy (strain, area_A2, thickness_A or system), or y for a
+    convergence trace. Supply Matplotlib axes or a scoped style.
     The view unpacks into figure and axes and exposes rows, points, units,
     groups, population and missing positions. Use full=True to draw all
     points. Candidate point plots support linked selection and full export.
