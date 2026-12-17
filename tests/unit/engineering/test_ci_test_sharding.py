@@ -59,3 +59,20 @@ def test_manifest_records_exact_file_inventory(tmp_path: Path) -> None:
         "file_count": 2,
         "files": ["tests/test_a.py", "tests/unit/test_b.py"],
     }
+
+
+def test_missing_project_extra_fails_before_collection(tmp_path):
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[3]
+    script = root / "engineering/ci/run_pytest_shard.py"
+    manifest = tmp_path / "absent.json"
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", str(script), "--index", "1", "--count", "3",
+         "--manifest", str(manifest), "--", "--collect-only"],
+        capture_output=True, text=True, cwd=tmp_path,
+    )
+    assert result.returncode == 2
+    assert "SQLAlchemy" in result.stderr and "project" in result.stderr
+    assert not manifest.exists()

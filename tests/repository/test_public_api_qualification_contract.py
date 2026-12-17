@@ -163,7 +163,7 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
     requirements = (
         ROOT / "engineering" / "ci" / "requirements-test-py311.txt"
     ).read_text(encoding="utf-8")
-    assert ".[science,dataframe,plot]" in requirements
+    assert ".[science,project,dataframe,plot]" in requirements
 
 
 def test_provider_qualification_remains_separate() -> None:

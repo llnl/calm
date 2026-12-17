@@ -1,7 +1,7 @@
 # Minimal Python 3.11 test/qualification environment.
 # Deliberately excludes Jupyter, Notebook, MkDocs, build, and Twine; those tools
 # belong to dedicated CI jobs and substantially enlarge resolver failure scope.
--e .[science,dataframe,plot]
+-e .[science,project,dataframe,plot]
 pytest>=7,<10
 pytest-cov>=4,<8
 pytest-timeout>=2.1,<3
