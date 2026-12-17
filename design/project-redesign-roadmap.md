@@ -701,6 +701,96 @@ The two audit drafts referenced above remain local.
   **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
   **Initial evidence** — Internal opt-in report on generated surfaces, with caller-verified primitive site IDs. Eight cases failed before implementation. Synthetic shifts 0/4 report 1/2 edges and opposite faces, other shifts none, across one/three repeats and zero, tiny and 5 Å padding. Public Zemann (010) reports four directed losses. Science requested signed ligand checks. UX found an exhausted iterator could return a false intact result, reproduced in six cases and corrected, with endpoint indices now verified through POSCAR permutation. Linear in slab atoms plus repeated edges, no default path cost. `python -m pytest -q --tb=short tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/architecture/test_{structure_and_utility_ownership,import_layout}.py tests/unit/test_exports_p07.py tests/unit/slab/test_surface_snapshot.py` passed 69, zero failures/skips. Ruff passed. No public binding for molecular declarations has been approved.
   **Verification (C02b-check)** — `python carbonate_check.py C02b` (local only) checked 2/0/4 severed edges in C01b order. Independent Cartesian projection of each verified primitive C–O vector, allowing lateral images only, agreed on both endpoints, directed image and faces before and after undoing POSCAR order. Input hashes unchanged. Science and UX accepted these bounded checks of the internal diagnostic. `python -m pytest -q --tb=short tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/unit/test_exports_p07.py` passed 43, zero failures/skips. Evidence only.
+
+- [x] **C02c · Specify molecular graph and fixture qualification.** Depends on: C02b. Define the algorithm checks and individually reviewable candidate controls below. This is a roadmap assignment. The proposed M tasks require separate implementation authorization. Keep existing C01–C05 gates, scientific defaults and public names unchanged.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+  **Evidence** — Catalog metadata reviewed, no new CIFs acquired. Internal synthetic shift 0 gave 1/1/2/2 directed records in `python edge_counts.py`, confirming the need for MOL02 before treating declarations as unique physical bonds. Science clarified long bonds and network rejection. Quality requested explicit counts and bounded oracles. `python -m pytest -q --tb=short tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/unit/bulk/test_cif_occupancy.py` passed 55, zero failures/skips. Planning only, no runtime changes. Next algorithm work is MOL01, then MOL02.
+
+#### Molecular crystals — proposed algorithm and regression tasks
+
+Build on `calm/structure/_molecular.py` and `calm/slab/_molecular.py`.
+All M tasks here use `$calm-milestone`, `$calm-science` and `$calm-quality`,
+with independent `calm_science` and `calm_quality` reviews and one commit each.
+The scope is a proposal alongside C02b. Retain the synthetic carbonate,
+Zemann and authorized local controls. Do not copy private inputs into fixtures.
+
+- [ ] **MOL01 · Verify group topology and directed evidence.** Depends on: C02a.
+  Use curated bonds and a checked mapping into the standardized primitive
+  motif. For ASE cell rows A, an edge (i,j,t) joins i to j+tA, with signed
+  integer t. Reverse traversal uses −t. Anchoring one site at image zero,
+  solve uⱼ−uᵢ=t. A connected component is finite exactly when every cycle
+  sum is zero. Check using independent spanning-tree paths and every chord,
+  including a contractible ring, reverse edges, an inconsistent chord and
+  a periodic self-image. Nonzero winding needs an explicit network interpretation
+  or rejection. Do not infer chemistry from topology.
+- [ ] **MOL02 · Count physical cuts once per face.** Depends on: MOL01, C02b.
+  Recover actual retained image labels after the selected cut. For a primitive
+  signed Miller covector h and a source image n, test membership of the
+  target order h·(n+t) in that site's retained orders. Allow arbitrary
+  in-plane lattice translations and no normal wrap. Compare with a separate
+  explicit integer tiling clipped in Cartesian space. Keep the selected
+  half-open interval [lower,upper), snap boundary ties consistently before
+  assignment, and test exactly on and just either side of the tolerance.
+  Keep the 2×10⁻⁸ Å reconstruction check separate from exact integer membership.
+  A cut leaves a source end and a complementary target end. Count each
+  distinct physical bond once on each affected face. Canonicalize reversal
+  and repeated declarations across groups while retaining the original
+  directed sites, signed shifts, occurrence and face evidence. Preserve
+  distinct shifts and physical repeats. For bonds longer than the slab
+  count severed ends at retained sites only. Exclude segments passing
+  through with both ends outside. Synthetic shift 0 must give one break
+  per face for forward, reversed, both and duplicate declarations of C–O1.
+  Bound the tiling oracle to small cases. Measure diagnostic visits to
+  confirm linear work in retained sites and repeated edges.
+- [ ] **MOL03 · Transport images through a change of representation.** Depends on: MOL02.
+  For x′ᵢ=xᵢ+sᵢA use t′=t+sᵢ−sⱼ. For A′=UA use t′=tU⁻¹ and h′=Uh
+  with row shifts and column indices. Check origin translations with the cut
+  transported, signed normal reversal with exchanged faces, unimodular basis
+  changes and a skew in-plane supercell of index d. Explicitly enumerate
+  cosets. Counts scale by d and per-area counts agree. Undo the POSCAR
+  permutation and verify both endpoint identities, distances, face labels,
+  composition, thickness and padding. Fail on dropped shifts or z wrapping.
+- [ ] **MOL04 · Exercise disorder and unsupported classification.** Depends on: C03b, C05a1.
+  Retain raw ASE occupancy metadata. Require an explicit ordered model for
+  partial occupancy or mixed species. Pair an ordered control with a split
+  site showing the same displayed element. Verify a valid cut with zero
+  breaks, invalid group input and unsupported classification remain distinguishable.
+
+**Admission for every candidate below.** Each task depends on MOL03 and
+MOL04 and can run independently once input acquisition is authorized. Use
+[COD's CC0 terms](https://www.crystallography.net/cod/) and credit the
+original authors. Proposed repository snapshot pins below are acquisition
+targets, not assertions about downloaded bytes. Before accepting a fixture,
+confirm its revision and license, record the exact source and SHA-256,
+verify the phase and experimental conditions, site occupancy, explicit H
+positions where relevant, symmetry operations and expanded composition.
+Independently derive the signed integer edge list and image oracle from the
+curated motif. Record the plane, two faces, cut shift, repeats, padding,
+per-face counts and expected Cartesian evidence before comparing to CALM.
+Reject or defer ambiguous chemistry, missing required H or unresolved disorder.
+Do not generate missing H atoms. No candidate has passed this admission step.
+
+- [ ] **MOL05 · Urea.** [COD 1008785](https://qiserver.ugr.es/cod/1008785.html), target r303130.
+  H. Guth, G. Heger, S. Klein, W. Treutmann and C. Scheringer.
+  Verify individual CO(NH₂)₂ molecules across images. Exclude intermolecular
+  hydrogen bonds. Compare a severed cut with an intact cut if available.
+- [ ] **MOL06 · Naphthalene.** [COD 2100606](https://qiserver.ugr.es/cod/2100606.html), target r303130.
+  F. P. A. Fabbiani, D. R. Allan, S. Parsons and C. R. Pulham.
+  Check both fused cycles and the shared C–C edge once per occurrence,
+  plus the C–H assignments. Record pressure and phase.
+- [ ] **MOL07 · Orthorhombic α-S₈.** [COD 9011362](https://www.crystallography.net/9011362.html), target r293656.
+  S. J. Rettig and J. Trotter. Verify eight distinct ring sites, closure
+  with zero winding and a negative control with one incorrect image.
+- [ ] **MOL08 · α-quartz network.** [COD 1011172](https://www.crystallography.net/cod/1011172.html), target r130149.
+  R. Brill, C. Hermann and C. Peters. Exhibit a nonzero Si–O cycle
+  translation and require rejection as a finite group even for a connected
+  motif. The winding witness and rejection replace finite-cut checks here.
+- [ ] **MOL09 · Calcium nitrate tetrahydrate (stretch).** [COD 1001741](https://www.crystallography.net/cod/1001741.html), target r303130.
+  A. Leclaire and J. C. Monier. Distinguish nitrate and water groups from
+  Ca coordination and intermolecular contacts. Require an ordered proton model.
+
+#### Continued release checks
+
 - [x] **C05a1 · Distinguish classification exhaustion from invalid geometry.** Depends on: C03b. Reproduce the triclinic (112) case at the existing order bound and rejected cuts on both carbonate structures. Verify finite geometry independently and return a specific exhaustion diagnostic. Keep known finite-order results and limits unchanged.
   **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
   **Initial evidence** — Three failed diagnostic controls before implementation. Independent projections give minimum residual 0.0239427 at 15 for triclinic (112), 0.00362984 at 34 and 0.00674841 at 50 for synthetic and Zemann (100). Finite two-repeat blocks agree on counts, height and area. Science accepted the bounded oracle. UX requested independent exception-type checks and conventional-frame guidance, added. Same 96-order limit, one running minimum. `python -m pytest -q --tb=short tests/test_oriented_slab_helpers.py tests/slab tests/unit/slab tests/unit/interface/test_interface_construction_invariants.py` passed 273, zero failures/skips. Ruff passed.
