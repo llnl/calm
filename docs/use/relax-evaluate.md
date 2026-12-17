@@ -48,13 +48,13 @@ CALM distinguishes three common quantities:
 - `work_of_adhesion_relaxed_surfaces`: energy relative to independently
   relaxed fixed-cell isolated surface slabs.
 
-These are different reference cycles. The isolated reference slabs preserve
-compatible in-plane cells and use vacuum to separate slab images. That vacuum
-is not the contact gap and is not the vacuum setting of the periodic interface.
-For a two-contact periodic bicrystal, set `n_interfaces=2` only when the
-scientific model justifies treating both junctions as equivalent. CALM reports
-the normalized average for that declared multiplicity; it does not infer
-equivalence.
+For separation and adhesion, `reference_vacuum` sets the positive finite padding
+in Å on each side of each isolated reference slab. It defaults to 10 Å per
+side, independently of `generate_surfaces(vacuum=...)` and both bicrystal gaps.
+Omit this argument for strained-bulk references.
+
+For a two-contact periodic bicrystal, `n_interfaces=2` reports an average over
+the two junctions. The junctions may have different terminations.
 
 Example for work of adhesion from a converged fixed-cell interface:
 
@@ -67,11 +67,17 @@ references = calm.evaluate_reference_energies(
     relaxation,
     convention=convention,
     potential=potential,
+    reference_vacuum=8.0,
     surface_relaxation=calm.RelaxSettings(fmax=0.03, steps=500, relax_cell=False),
 )
 thermodynamic = calm.derive_interfacial_energy(raw, references, convention=convention)
 print(thermodynamic.value_eV_per_A2, thermodynamic.value_J_per_m2)
 ```
+
+To test convergence with vacuum, reuse the same interface and raw energy.
+Recalculate the references and derived quantity at each padding. Inspect
+`references.reference_a.vacuum_padding_A` and `references.reference_b.vacuum_padding_A`
+to check the values applied at cleavage.
 
 The raw result and references must use compatible calculator identities and
 target structure. Missing, failed, unconverged, or incompatible references

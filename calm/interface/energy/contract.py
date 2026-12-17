@@ -78,12 +78,12 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
         "requirements": (
             "corrected two-contact periodic bicrystal",
             "exact fixed-cell target atom blocks",
-            "unrelaxed isolated side references with source-surface vacuum padding",
+            "unrelaxed isolated side references with positive reference vacuum per side",
             "same identified calculator as the target energy",
         ),
         "limitations": (
             "references are unrelaxed isolated surfaces",
-            "vacuum padding is taken from each source surface snapshot, not either interface contact gap",
+            "reference vacuum must be converged independently of the interface contact gaps",
             "equivalence of the two periodic junctions is not inferred",
         ),
     },
@@ -98,6 +98,7 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
             "converged fixed-cell calculator-relaxed interface",
             "exact terminal interface atom blocks",
             "independent fixed-cell relaxation of both cleaved slab blocks",
+            "positive reference vacuum per side at cleavage",
             "one calculator identity shared by interface and references",
             "explicit two-contact normalization",
         ),

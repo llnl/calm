@@ -26,6 +26,10 @@ from calm.interface.energy.contract import (
     derive_thermodynamic_quantity,
 )
 from calm.interface.settings import EnergyConvention, EnergySettings
+from calm.structure.standardization import positive_finite_float
+
+
+_DEFAULT_REFERENCE_VACUUM_A = 10.0
 
 
 def _require_resources(evidence: Mapping, other: Mapping) -> None:
@@ -331,8 +335,8 @@ class SurfaceReference:
     def __post_init__(self) -> None:
         if self.side not in {"a", "b"} or not isfinite(float(self.total_energy_eV)):
             raise ValueError("Surface reference requires a side and finite total energy.")
-        if self.vacuum_padding_A <= 0 or self.cell_height_A <= 0:
-            raise ValueError("Surface-reference vacuum and cell height must be positive.")
+        positive_finite_float("Surface-reference vacuum", self.vacuum_padding_A)
+        positive_finite_float("Surface-reference cell height", self.cell_height_A)
         if self.structure_fingerprint != _structure_fingerprint(self._atoms):
             raise ValueError("Surface reference geometry fingerprint is inconsistent.")
         object.__setattr__(self, "calculator_evidence", _freeze(self.calculator_evidence))
@@ -352,7 +356,7 @@ class SurfaceReference:
 
 @dataclass(frozen=True, slots=True)
 class ReferenceEnergySet(ObservableInput):
-    """A compatible, calculator-backed pair of strained-bulk references."""
+    """Ordered, compatible strained-bulk or isolated-surface references."""
 
     interface: Any
     target_interface_id: str
@@ -473,11 +477,13 @@ class InterfacialEnergyResult(Plottable):
 
 
 def _isolated_surface_atoms(
-    interface: Any, side: str, *, target_atoms: Any = None,
+    interface: Any, side: str, *, reference_vacuum: float = _DEFAULT_REFERENCE_VACUUM_A,
+    target_atoms: Any = None,
 ) -> tuple[Any, float, dict[str, Any]]:
-    """Separate one exact target atom block and restore its source-surface vacuum."""
+    """Isolate the exact target block with the requested reference padding."""
     from ase import Atoms
 
+    padding = positive_finite_float("reference_vacuum", reference_vacuum)
     candidate = interface.candidate
     surface = candidate.surface_a if side == "a" else candidate.surface_b
     indices = interface.side_a_indices if side == "a" else interface.side_b_indices
@@ -490,20 +496,18 @@ def _isolated_surface_atoms(
     if not isfinite(area) or area <= 0:
         raise ValueError("Target in-plane cell must have finite positive area.")
     normal /= area
-    source_per_side = float(surface.vacuum_per_side)
-    if not isfinite(source_per_side) or source_per_side <= 0:
-        raise ValueError(
-            f"Source surface {side.upper()} must define positive vacuum_per_side padding."
-        )
     positions = np.asarray(block.positions, dtype=np.float64).copy()
     height = positions @ normal
     span = float(np.max(height) - np.min(height))
     if not isfinite(span) or span <= 0:
         raise ValueError(f"Target side {side.upper()} has invalid normal atom span.")
-    cell_height = span + 2.0 * source_per_side
+    cell_height = span + 2.0 * padding
+    if not isfinite(cell_height) or cell_height <= span:
+        raise ValueError("reference_vacuum must give a finite cell taller than the slab.")
     cell = np.asarray(target.cell.array, dtype=np.float64).copy()
     cell[2] = normal * cell_height
-    positions += np.outer(source_per_side - float(np.min(height)), normal)
+    displacement = (padding - float(np.min(height))) * normal
+    positions += displacement
     isolated = Atoms(
         numbers=np.asarray(block.numbers, dtype=np.int64).copy(),
         positions=positions,
@@ -515,7 +519,7 @@ def _isolated_surface_atoms(
         raise ValueError(f"Separated side {side.upper()} changed atom membership.")
     if not np.allclose(
         isolated.positions - block.positions,
-        np.outer(source_per_side - float(np.min(height)), normal),
+        displacement,
         atol=1e-12,
         rtol=0,
     ):
@@ -525,14 +529,14 @@ def _isolated_surface_atoms(
         "source_material_id": surface.material.scientific_id,
         "target_side": side,
         "target_atom_indices": np.asarray(indices, dtype=np.int64).tolist(),
-        "vacuum_padding_per_side_A": source_per_side,
+        "vacuum_padding_per_side_A": padding,
         "normal_span_A": span,
         "cell_height_A": cell_height,
         "in_plane_cell_ASE_rows_A": cell[:2].tolist(),
         "normal_unit_vector": normal.tolist(),
         "separation_reference_mode": "actual_target_atom_block",
     }
-    return isolated, source_per_side, provenance
+    return isolated, padding, provenance
 
 
 def _relax_isolated_surface(
@@ -592,6 +596,7 @@ def _evaluate_surface_references(
     interface: Any,
     target: Any,
     convention: EnergyConvention,
+    reference_vacuum: float,
     surface_relaxation: Any,
     calculator: Any,
     potential: Any,
@@ -635,7 +640,9 @@ def _evaluate_surface_references(
 
     prepared = []
     for side in ("a", "b"):
-        atoms, vacuum, geometry = _isolated_surface_atoms(interface, side, target_atoms=target_atoms)
+        atoms, vacuum, geometry = _isolated_surface_atoms(
+            interface, side, reference_vacuum=reference_vacuum, target_atoms=target_atoms
+        )
         original_numbers = target_atoms.numbers[
             interface.side_a_indices if side == "a" else interface.side_b_indices
         ]
@@ -714,6 +721,7 @@ def _evaluate_surface_references(
             "area_source": convention.area_source,
             "normalization_area_A2": _finite_positive_area(interface, convention),
             "n_interfaces": 2,
+            "reference_vacuum_A": results[0].vacuum_padding_A,
             "calculator_uid": evidence["calculator_uid"],
             "target_relaxation": (
                 None
@@ -872,14 +880,32 @@ def _derive_surface_energy(
             raise ValueError(f"Surface reference {side.upper()} geometry evidence is inconsistent.")
         if not np.array_equal(observed_atoms.pbc, np.asarray([True, True, True])):
             raise ValueError(f"Surface reference {side.upper()} must be periodic in its isolated cell.")
-        initial, padding, cleavage = _isolated_surface_atoms(energy.interface, side, target_atoms=target_atoms)
+        geometry = references.compatibility["surface_reference_geometry"][side]
+        if references.origin == "calculated_isolated_surfaces":
+            # Earlier snapshots stored only the two per-side declarations.
+            if "reference_vacuum_A" in references.compatibility:
+                declared = positive_finite_float(
+                    "reference_vacuum", references.compatibility["reference_vacuum_A"]
+                )
+            else:
+                surface = energy.interface.surface_a if side == "a" else energy.interface.surface_b
+                declared = surface.vacuum_per_side
+            if reference.vacuum_padding_A != declared:
+                raise ValueError(f"Surface reference {side.upper()} vacuum differs from the calculation.")
+        initial, padding, cleavage = _isolated_surface_atoms(
+            energy.interface, side, reference_vacuum=geometry["vacuum_padding_per_side_A"],
+            target_atoms=target_atoms,
+        )
         _check_isolated_cell(
             observed_atoms, initial, side, padding, reference.vacuum_padding_A, reference.cell_height_A,
             relaxed=convention.formula == "work_of_adhesion_relaxed_surfaces",
         )
-        geometry = references.compatibility["surface_reference_geometry"][side]
-        if (not np.isclose(geometry["vacuum_padding_per_side_A"], padding, atol=1e-12, rtol=0)
-                or not np.isclose(geometry["cell_height_A"], reference.cell_height_A, atol=1e-9, rtol=0)):
+        if (convention.formula == "work_of_separation_unrelaxed_surfaces"
+                and not _periodic_positions_match(observed_atoms, initial)):
+            raise IncompatibleReferenceError(
+                f"Unrelaxed surface {side.upper()} geometry differs from the target cleavage."
+            )
+        if not np.isclose(geometry["cell_height_A"], reference.cell_height_A, atol=1e-9, rtol=0):
             raise ValueError(f"Surface reference {side.upper()} recorded vacuum or cell height differs.")
         if references.origin == "calculated_isolated_surfaces":
             for key in ("normal_span_A", "in_plane_cell_ASE_rows_A"):
@@ -1066,10 +1092,15 @@ def manual_reference_energies(
         kind = "unrelaxed_isolated_surfaces" if convention.formula == "work_of_separation_unrelaxed_surfaces" else "relaxed_isolated_surfaces"
         if evidence.reference_kind != kind:
             raise IncompatibleReferenceError("Manual surface convention requires matching isolated-surface geometry evidence.")
+        if evidence.vacuum_padding_A is None or len(evidence.vacuum_padding_A) != 2:
+            raise ValueError("Manual surface evidence requires vacuum padding for sides A and B.")
         refs = []
         for i, side in enumerate(("a", "b")):
             observed = evidence.reference_atoms[i]
-            initial, padding, _ = _isolated_surface_atoms(target, side, target_atoms=target_atoms)
+            initial, padding, _ = _isolated_surface_atoms(
+                target, side, reference_vacuum=evidence.vacuum_padding_A[i],
+                target_atoms=target_atoms,
+            )
             if not np.array_equal(observed.numbers, target_sides[i].numbers):
                 raise IncompatibleReferenceError(f"Manual surface side {side.upper()} membership differs from target.")
             if not np.array_equal(observed.pbc, [True, True, True]):
@@ -1078,8 +1109,6 @@ def manual_reference_energies(
                 raise IncompatibleReferenceError(f"Manual surface side {side.upper()} in-plane cell differs from target cleavage.")
             if kind == "unrelaxed_isolated_surfaces" and not _periodic_positions_match(observed, initial):
                 raise IncompatibleReferenceError(f"Manual surface side {side.upper()} intrablock geometry differs from target cleavage.")
-            if evidence.vacuum_padding_A is None or not isfinite(float(evidence.vacuum_padding_A[i])) or evidence.vacuum_padding_A[i] <= 0:
-                raise ValueError("Manual surface evidence requires positive per-side vacuum padding.")
             _check_isolated_cell(
                 observed, initial, side, padding, evidence.vacuum_padding_A[i],
                 float(np.linalg.norm(observed.cell.array[2])), relaxed=kind == "relaxed_isolated_surfaces",
@@ -1180,10 +1209,17 @@ def evaluate_reference_energies(
     potential: Any = None,
     calculator: Any = None,
     surface_relaxation: Any = None,
+    reference_vacuum: float | None = None,
     settings: EnergySettings | None = None,
     **controls: Any,
 ) -> ReferenceEnergySet:
-    """Calculate exact strained-bulk or isolated-surface references."""
+    """Calculate strained-bulk or isolated-surface references for one exact target.
+
+    For separation and adhesion, ``reference_vacuum`` is the positive finite
+    padding in Å on each side of each cleaved slab. Omit it (or pass None)
+    for 10 Å per side, independent of surface generation and both interface
+    gaps. The target is unchanged. Strained-bulk references reject padding.
+    """
     from calm.interface.model import Interface
     from calm.interface.refinement.relaxation import RelaxationResult
     from calm.calculators.exceptions import CalculatorExecutionError
@@ -1196,6 +1232,8 @@ def evaluate_reference_energies(
         raise TypeError("convention must be an EnergyConvention.")
     convention.validate()
     is_surface = convention.formula in surface_formulas
+    if reference_vacuum is not None and not is_surface:
+        raise ValueError("reference_vacuum is only supported for isolated-surface references.")
     if surface_relaxation is not None and (
         not is_surface or convention.formula != "work_of_adhesion_relaxed_surfaces"
     ):
@@ -1210,16 +1248,16 @@ def evaluate_reference_energies(
             raise ValueError("Relaxed-surface adhesion requires fixed-cell surface relaxation.")
         if surface_relaxation.fmax <= 0 or surface_relaxation.steps < 1:
             raise ValueError("Relaxed-surface adhesion requires positive fmax and step count.")
+    resolved_calculator = controls.pop("_resolved_calculator", None)
     if settings is not None and controls:
         raise TypeError("Use either settings= or energy controls, not both.")
-    effective_settings = EnergySettings(mode="single_point") if settings is None else settings
+    effective_settings = EnergySettings(**controls) if settings is None else settings
     if not isinstance(effective_settings, EnergySettings):
         raise TypeError("settings must be EnergySettings.")
     effective_settings.validate()
     convention.reference_capability().raise_for_calculated_references()
     if effective_settings.mode != "single_point":
         raise ValueError("Strained-bulk reference calculations require single_point energy mode.")
-    resolved_calculator = controls.pop("_resolved_calculator", None)
     if resolved_calculator is None:
         if (calculator is None) == (potential is None):
             raise ValueError("Provide exactly one of calculator= or potential=.")
@@ -1275,6 +1313,9 @@ def evaluate_reference_energies(
             interface=interface,
             target=target,
             convention=convention,
+            reference_vacuum=(
+                _DEFAULT_REFERENCE_VACUUM_A if reference_vacuum is None else reference_vacuum
+            ),
             surface_relaxation=surface_relaxation,
             calculator=calculator,
             potential=potential,
@@ -1456,8 +1497,12 @@ def _validate_manual_declaration(references: ReferenceEnergySet) -> None:
                 or not evidence.source_formula_counts or evidence.source_formula_counts[i] != ref.reduced_composition
             ):
                 raise ValueError("Manual bulk energy, formula or composition differs from the declaration.")
-        elif settings.get(f"surface_{ref.side}_total_energy_eV") != ref.total_energy_eV:
-            raise ValueError("Manual surface energy differs from the declaration.")
+        else:
+            if settings.get(f"surface_{ref.side}_total_energy_eV") != ref.total_energy_eV:
+                raise ValueError("Manual surface energy differs from the declaration.")
+            if (evidence.vacuum_padding_A is None or len(evidence.vacuum_padding_A) != 2
+                    or evidence.vacuum_padding_A[i] != ref.vacuum_padding_A):
+                raise ValueError("Manual surface vacuum differs from the declaration.")
 
 
 def _check_formula_count(count: int, recorded: int, expected: int, side: str) -> None:

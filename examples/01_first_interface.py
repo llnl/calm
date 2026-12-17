@@ -17,9 +17,9 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     # B's top meets A's bottom across the periodic boundary.
     lif = Material.from_ase(tutorial_structure("lif"))
     li2o = Material.from_ase(tutorial_structure("li2o"))
-    a = generate_surfaces(lif, miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+    a = generate_surfaces(lif, miller=(1, 0, 0), layers=4).one(
         termination_top="LiF", termination_shift=0)
-    b = generate_surfaces(li2o, miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+    b = generate_surfaces(li2o, miller=(1, 0, 0), layers=4).one(
         termination_bottom="O", termination_shift=1)
 
     search = search_interfaces(

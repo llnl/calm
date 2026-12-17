@@ -566,6 +566,10 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
 
 
 _SCIENTIFIC_NOTES = {
+    "evaluate_reference_energies": """For separation and adhesion, `reference_vacuum` sets positive finite
+padding in Å on each side of each isolated slab at cleavage. Omitting it
+or passing `None` uses 10 Å per side independently of the original surface
+padding. Strained-bulk references reject a vacuum value.""",
     "Material": """`single_point` evaluates only the requested properties on a detached copy.
 Request `properties=("energy",)` for an energy-only calculator. Values in
 `result["properties"]` are finite. Energy is a scalar in eV, forces are

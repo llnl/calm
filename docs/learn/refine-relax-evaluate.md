@@ -71,7 +71,7 @@ python -m pytest -q tests/examples/test_greenfield_tutorials.py
 
 The tutorial optimizes Cu and Ni with `relax_cell=False` and `steps=100`; the implemented bulk-force threshold is `fmax=0.03` eV/Å. It checks convergence before generating surfaces. This fixed-cell EMT preparation is a demonstration input, not evidence of converged lattice parameters or suitability for another material.
 
-The program prepares two-layer (100) slabs of Cu and Ni. The 8 Å of vacuum on each side is used only for the isolated slabs.
+The program prepares two-layer (100) slabs of Cu and Ni. Leave `vacuum` at its default here. You will choose the padding for the energy references in step 5.
 
 ### 2. Build a dense periodic bicrystal
 
@@ -97,7 +97,7 @@ The strain-partition scan evaluates three allocations:
 | `0.5` | Geometric midpoint of the strain-partition path, not necessarily equal elastic strain. |
 | `1.0` | Leave B (Ni) unstretched and deform A (Cu). |
 
-The target metric is raw potential-energy density in eV/Å². CALM then explores periodic in-plane registry translations using 16 steps, a translation step of `0.08`, and explicit seed `20260801`.
+The target metric is raw potential-energy density in eV/Å². CALM then explores periodic in-plane registry translations using 16 steps, a translation step of `0.08`, and explicit seed `20260801`. Changing only the vacuum around the input slabs leaves the sampling seed unchanged.
 
 The script saves the scan and registry results under the project names `strain` and `registry`.
 
@@ -132,7 +132,9 @@ EnergyConvention(
 )
 ```
 
-For this convention, CALM independently relaxes the two cleaved slab blocks at fixed cell using the same calculator identity and settings family. It then evaluates the relaxed interface and reference energies.
+For this convention, CALM separates the two slabs from the relaxed bicrystal. The argument `reference_vacuum=8.0` adds 8 Å to **each side** of each slab, leaving 16 Å between periodic images at cleavage. CALM then relaxes each isolated slab at fixed cell using the same EMT calculator specification.
+
+Try changing only `reference_vacuum` and evaluating the references again with the same `relaxation` and `raw` results. The default is 10 Å per side. Check convergence for your own system and calculator.
 
 The work of adhesion is
 
@@ -190,7 +192,7 @@ The outcome is one refined and relaxed Cu/Ni interface with work-of-adhesion res
 
 ```text
 Contact area A = 6.1952 Å²
-EMT demonstration work of adhesion = 2.0077 J/m²
+EMT demonstration work of adhesion = 2.0207 J/m²
 Inspect …/outputs/work-of-adhesion.csv
 ```
 

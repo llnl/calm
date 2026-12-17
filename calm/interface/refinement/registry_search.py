@@ -22,6 +22,9 @@ from calm.interface.settings import RegistrySettings
 from calm.exceptions import UnsupportedOperationError
 
 
+_SEED_POLICY = "calm.registry.scientific_operation.v2"
+
+
 @dataclass(frozen=True, slots=True)
 class RegistrySample:
     """One evaluated fractional translation and its realized interface."""
@@ -204,12 +207,30 @@ class RegistrySearchResult(Plottable):
         )
 
 
+def _registry_side(surface: Any, supercell: np.ndarray, rotation: np.ndarray) -> dict[str, Any]:
+    """Describe the selected crystal cut and build map before slab padding."""
+    return {
+        "material": surface.material.scientific_id,
+        "miller": surface.miller,
+        "layers": surface.layers,
+        "termination": surface.termination_pair_identity["digest"],
+        "shift": surface.termination_shift,
+        "basis_xy_col_A": surface.basis,
+        "supercell": supercell,
+        "rotation": rotation,
+    }
+
+
 def _registry_declaration(
     interface: Any, settings: RegistrySettings, calculator_uid: str
 ) -> dict[str, Any]:
+    # The exact surface and interface IDs include the isolated slab cells.
+    # Use the construction inputs to avoid hashing padding or roundoff from
+    # centering the slabs. Keep the exact source in the operation ID below.
+    candidate = interface.candidate
     return {
-        "schema": "calm.registry.scientific_operation.v1",
-        "version": 1,
+        "schema": _SEED_POLICY,
+        "version": 2,
         "operation": "search_registry",
         "protocol": {
             "id": "fractional_translation_torus_metropolis",
@@ -218,11 +239,16 @@ def _registry_declaration(
             "rng_version": 1,
             "temperature_eV_per_A2": 0.03,
         },
-        "inputs": (interface.scientific_id,),
+        "inputs": (
+            _registry_side(interface.surface_a, candidate._map_a, candidate._rotation_a),
+            _registry_side(interface.surface_b, candidate._map_b, candidate._rotation_b),
+        ),
         "settings": {
             "steps": settings.steps,
             "translation_step": settings.operational_translation_step,
             "objective": "unrelaxed_total_energy_density_eV_per_A2",
+            "alpha": interface.alpha,
+            "initial_translation": interface.translation,
             "contact_gaps_A": (interface.gap, interface.periodic_gap),
         },
         "calculator": {"status": "identified", "calculator_uid": calculator_uid},
@@ -245,7 +271,7 @@ def _registry_seed_base(
     return f"science:operation:v1:{digest}:registry"
 
 
-def _operation_id(seed_base: str, requested_seed: int | None) -> str:
+def _operation_id(seed_base: str, requested_seed: int | None, source_id: str) -> str:
     digest = canonical_identity_digest_v2(
         {
             "schema": "calm.scientific_snapshot",
@@ -253,6 +279,7 @@ def _operation_id(seed_base: str, requested_seed: int | None) -> str:
             "kind": "operation",
             "payload": {
                 "declaration_id": seed_base.removesuffix(":registry"),
+                "source_interface_id": source_id,
                 "requested_seed": requested_seed,
             },
         },
@@ -276,6 +303,9 @@ def search_registry(
     total potential-energy density, ``E_total / A`` in eV/Å². It is neither an
     interfacial excess energy nor a global optimizer. The source bulk structures
     must have identified optimizer evidence for the same calculator used here.
+    The effective seed combines the requested seed with the ordered crystal
+    cuts, build maps, strain partition, contact gaps, starting translation,
+    search controls and calculator. Isolated slab vacuum is excluded.
     """
     from calm.calculators.runtime import attach_calculator, clear_calculator_cache, resolve_calculator
     from calm.interface.pipeline import construct_candidate_interface
@@ -327,6 +357,7 @@ def search_registry(
             )
         seed_base = _registry_seed_base(interface, settings, str(calc_uid))
         effective_seed = stable_registry_seed(seed_base, settings.seed)
+        operation_id = _operation_id(seed_base, settings.seed, interface.scientific_id)
         area = float(interface.area_A2)
         evaluated: list[
             tuple[tuple[float, float], Any | None, float | None, float | None, str | None]
@@ -420,9 +451,9 @@ def search_registry(
                 ),
                 requested_seed=settings.seed,
                 effective_seed=effective_seed,
-                seed_base_policy="calm.registry.scientific_operation.v1",
+                seed_base_policy=_SEED_POLICY,
                 declaration_id=seed_base.removesuffix(":registry"),
-                operation_id=_operation_id(seed_base, settings.seed),
+                operation_id=operation_id,
                 calculator=dict(resolved.evidence),
                 samples=(
                     RegistrySample(
@@ -502,9 +533,9 @@ def search_registry(
         ),
         requested_seed=settings.seed,
         effective_seed=effective_seed,
-        seed_base_policy="calm.registry.scientific_operation.v1",
+        seed_base_policy=_SEED_POLICY,
         declaration_id=seed_base.removesuffix(":registry"),
-        operation_id=_operation_id(seed_base, settings.seed),
+        operation_id=operation_id,
         calculator=runtime_evidence,
         samples=tuple(records),
         best_point=best,

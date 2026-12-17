@@ -130,6 +130,8 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
     assert adhesion.energy.calculator_evidence["calculator_uid"] == uid
     assert adhesion.references.calculator_evidence["calculator_uid"] == uid
     refs = adhesion.references.references
+    assert adhesion.references.compatibility["reference_vacuum_A"] == 8.0
+    assert [ref.vacuum_padding_A for ref in refs] == [8.0, 8.0]
     assert all(ref.convergence_evidence["converged"] for ref in refs)
     assert adhesion.convention.formula == "work_of_adhesion_relaxed_surfaces" and adhesion.n_interfaces == 2
     expected = (sum(ref.total_energy_eV for ref in refs) - adhesion.energy.total_energy_eV) / (2 * relaxed.interface.area_A2)

@@ -68,6 +68,10 @@ specifies padding in Å **per side**. For example, `vacuum=5` gives
 images. A periodic bicrystal instead has two contacts across the repeat,
 including the one across the cell boundary.
 
+For isolated surface energies, `evaluate_reference_energies(reference_vacuum=...)`
+sets the padding per side in Å at cleavage. The default is 10 Å per side
+regardless of the value passed to `generate_surfaces`.
+
 For in-plane vectors \(\mathbf a\) and \(\mathbf b\), the realized interface area is
 
 \[

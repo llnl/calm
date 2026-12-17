@@ -123,6 +123,61 @@ def _input(candidate):
     )
 
 
+@pytest.mark.parametrize("seed", [None, 41])
+def test_registry_sampling_ignores_surface_vacuum_but_preserves_provenance(candidate, seed):
+    import calm
+
+    def refine(source):
+        return calm.search_registry(
+            source, calculator=_RegistryTestCalculator(), steps=10, seed=seed
+        )
+
+    original = _input(candidate)
+    baseline = refine(original)
+    assert baseline.status == "completed"
+    for padding in ((0.0, 0.0), (8.0, 15.0), (11.0, 3.5)):
+        surfaces = [
+            generate_surfaces(s.material, miller=s.miller, layers=s.layers, vacuum=v).one()
+            for s, v in zip((original.surface_a, original.surface_b), padding, strict=True)
+        ]
+        match = search_interfaces(
+            *surfaces, max_principal_strain=0.05, max_atoms=100, max_supercell_index=2,
+            max_candidates=1, surface_symmetry_mode="identity_only",
+        ).best
+        alternate = refine(_input(match))
+        assert alternate.source_interface.scientific_id != original.scientific_id
+        assert alternate.operation_id != baseline.operation_id
+        assert alternate.seed_base_policy == "calm.registry.scientific_operation.v2"
+        assert alternate.declaration_id == baseline.declaration_id
+        assert alternate.effective_seed == baseline.effective_seed
+        assert alternate.best_translation == baseline.best_translation
+        assert [(p.raw_proposed_translation, p.evaluated_translation, p.accepted) for p in alternate.trace] == [
+            (p.raw_proposed_translation, p.evaluated_translation, p.accepted) for p in baseline.trace
+        ]
+        np.testing.assert_allclose(
+            [s.objective_value for s in alternate.samples],
+            [s.objective_value for s in baseline.samples], atol=1e-12, rtol=0,
+        )
+        np.testing.assert_allclose(
+            alternate.best_interface.to_ase().positions,
+            baseline.best_interface.to_ase().positions, atol=1e-12, rtol=0,
+        )
+
+
+def test_registry_sampling_keeps_physical_build_controls(candidate):
+    from calm.interface.refinement.registry_search import _registry_seed_base
+
+    controls = dict(alpha=0.4, gap=2.6, periodic_gap=2.6, translation=(0.2, 0.3))
+    def declaration(**changes):
+        built = candidate.build(**{**controls, **changes})
+        return _registry_seed_base(built, RegistrySettings(steps=3), "calc:test")
+
+    assert len({
+        declaration(), declaration(alpha=0.6), declaration(gap=2.9),
+        declaration(periodic_gap=2.9), declaration(translation=(0.2, 0.4)),
+    }) == 5
+
+
 def test_standalone_registry_seeded_trace_geometry_and_objective(candidate):
     from calm.interface.refinement.registry_search import search_registry
 

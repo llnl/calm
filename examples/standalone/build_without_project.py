@@ -19,13 +19,11 @@ def main() -> None:
         tutorial_structure("lif"),
         miller=(1, 0, 0),
         layers=4,
-        vacuum=15.0,
     ).one(termination_top="LiF", termination_shift=0)
     surface_b = generate_surfaces(
         tutorial_structure("li2o"),
         miller=(1, 0, 0),
         layers=4,
-        vacuum=15.0,
     ).one(termination_bottom="O", termination_shift=1)
 
     # Bound the search by strain, supercell size and estimated atom count.

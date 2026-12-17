@@ -68,6 +68,11 @@ with calm.open_project("interface-study.calm") as project:
     project.save(surface_b, name="li2o-100-bottom-o")
 ```
 
-Surface vacuum belongs to the isolated slab representation. The periodic
-interface builder does not carry that vacuum into its bicrystal cell; it sets
-both interface contact separations explicitly.
+You can omit `vacuum` when preparing slabs for matching. The default of 10 Å
+per side applies to the standalone slab. The interface builder sets both
+contact separations independently. For isolated energy references, choose
+[`reference_vacuum` when evaluating the references](relax-evaluate.md#choose-and-calculate-references).
+
+Setting `vacuum=0` retains the oriented bulk repeat. For some orientations
+its third vector is tilted, and CALM requires a normal third vector for
+interface construction. Keep the default padding in that case.

@@ -142,6 +142,17 @@ Choose a metric consistent with the scientific objective. Geometric strain metri
 
 Control the number of steps, translation scale, temperature or acceptance policy where exposed, and random seed. Preserve these settings with the result so comparisons can be repeated.
 
+CALM combines the requested seed with the ordered crystal cuts, in-plane
+bases and supercell maps, rotations, strain partition, both contact gaps,
+starting translation, calculator and search settings. The same rule applies
+when the requested seed is omitted. The sampling declaration excludes slab
+padding. The operation still records the exact source interface, so two
+sources can share the same sampling sequence and have distinct provenance.
+
+The updated seed policy can produce a different sequence from earlier builds
+even with the same requested seed. Saved results retain their recorded seed,
+policy and trace.
+
 ### Initial gap and slab geometry
 
 Registry cannot repair a severely overlapping or chemically unintended starting interface. Contact terminations, both normal contact gaps, and slab thickness should be defensible before refinement begins. Surface-generation vacuum is not part of the assembled periodic bicrystal.

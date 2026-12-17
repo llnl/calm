@@ -100,7 +100,7 @@ These bounds are deliberately permissive enough for a first run. They are not re
 --8<-- "examples/01_first_interface.py:first-interface-build-export"
 ```
 
-CALM removes the 15 Å of vacuum from each side of the isolated slabs during assembly. The resulting bicrystal has **1.5 Å spacing at both interfaces** because `periodic_gap` defaults to `gap`.
+You can leave `vacuum` out of `generate_surfaces()`. CALM removes the isolated slabs' padding during assembly. The resulting bicrystal has **1.5 Å spacing at both interfaces** because `periodic_gap` defaults to `gap`.
 
 With the default `strain_partition="both"`, `alpha=0.5` selects the geometric midpoint of the strain-partition path. The translation `(0.0, 0.0)` leaves the in-plane registry unshifted.
 

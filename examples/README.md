@@ -83,6 +83,10 @@ ASE supplies the EMT calculator.
 It demonstrates the workflow. Validate a potential for your own system
 before drawing scientific conclusions.
 
+Only the surface reference calculation requests `reference_vacuum=8.0`.
+It adds 8 Å on each side of each separated slab. You can vary this padding
+without repeating the registry search or interface relaxation.
+
 In `examples/work/refine-relax-evaluate/outputs/`, check convergence in
 `relaxation-results.csv` first. Compare `raw-energies.csv` and
 `reference-energies.csv` with `work-of-adhesion.csv`. The latter reports

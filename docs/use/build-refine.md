@@ -72,6 +72,11 @@ The search varies only periodic in-plane translation. It keeps the common cell,
 strain partition, terminations, and both contact gaps fixed. Its objective is
 raw total potential energy per area, not an interfacial excess energy.
 
+With the same physical build, calculator and search settings, the sampling
+seed is independent of the vacuum on the standalone slabs. Changing the
+vacuum used later for surface energies requires only new references and a
+new derived energy.
+
 ## Save optional snapshots
 
 Use a project when the results should be named and reopened:

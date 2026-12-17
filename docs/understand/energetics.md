@@ -130,10 +130,16 @@ The standalone `evaluate_reference_energies()` and
 `derive_interfacial_energy()` operations support strained-bulk excess, work of
 separation, and work of adhesion. Strained-bulk references use the target
 deformation and unrelaxed scaled positions. Surface references use the exact
-target A/B atom blocks, preserve their in-plane cells and intrablock geometry,
-and use finite isolated slab cells with vacuum between slab images; the
-interface contact gaps do not provide this vacuum. Adhesion also requires converged
+target A/B atom blocks and preserve their in-plane cells and intrablock geometry
+at cleavage. Adhesion also requires converged
 fixed-cell relaxation of the target interface and each isolated slab.
+
+Each isolated reference cell starts with height \(h + 2v\), where \(h\) is
+the atomic span projected onto the interface normal and \(v\) is
+`reference_vacuum` in Å. The default is 10 Å per side, independent of the
+original surface padding and the interface gaps. For manually supplied
+surface references, declare the actual padding for A and B in that order
+in `ManualReferenceEvidence.vacuum_padding_A`.
 
 The supported standalone interface is a periodic bicrystal with two contact
 junctions. `n_interfaces` enters the normalization explicitly; setting it to two

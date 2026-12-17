@@ -303,7 +303,7 @@ class BuildSettings:
 class RegistrySettings:
     """Controls for persisted translation-only registry refinement.
 
-    The workflow holds strain partition, internal gap, and periodic vacuum fixed.
+    The workflow holds strain partition and both interface gaps fixed.
     It uses the versioned fractional-torus PCG64 protocol and the fixed score
     temperature ``0.03 eV/Å²``. Every field affects execution and authoritative
     run identity; fixed protocol constants are recorded in result provenance.
@@ -314,10 +314,9 @@ class RegistrySettings:
         translation_step: Positive proposal scale in fractional lattice
             coordinates. ``None`` selects the operational value ``0.08``.
             Default: ``None``.
-        seed: Non-negative explicit PCG64 seed. ``None`` derives a stable
-            target-specific seed from the canonical scientific registry-operation
-            declaration. The requested seed is combined with that declaration by
-            the versioned CALM seed helper.
+        seed: Optional non-negative integer combined with the physical build,
+            search controls and calculator to derive the PCG64 seed.
+            Isolated slab vacuum is excluded even when the seed is omitted.
             Default: ``None``.
     """
 

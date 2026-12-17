@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import warnings
 
 import numpy as np
@@ -68,20 +69,21 @@ def _separated_reference(target, side, padding):
     return Atoms(numbers=block.numbers, positions=positions, cell=cell, pbc=True)
 
 
-def test_unrelaxed_separation_uses_exact_target_blocks_and_two_contact_formula(interface):
+@pytest.mark.parametrize(("controls", "padding"), [({}, 10.0), ({"reference_vacuum": 6.25}, 6.25)])
+def test_unrelaxed_separation_uses_exact_target_blocks_and_two_contact_formula(interface, controls, padding):
     from calm.interface.energy.standalone import (
         derive_interfacial_energy, evaluate_reference_energies,
     )
 
     convention = _convention("work_of_separation_unrelaxed_surfaces")
     references = evaluate_reference_energies(
-        interface, convention=convention, calculator=EMT()
+        interface, convention=convention, calculator=EMT(), **controls
     )
     raw = evaluate_energy(interface, calculator=EMT())
+    assert interface.surface_a.vacuum_per_side == interface.surface_b.vacuum_per_side == 8.0
+    assert references.compatibility["reference_vacuum_A"] == padding
     independent = []
     for side, reference in zip(("a", "b"), references.references, strict=True):
-        material_surface = interface.surface_a if side == "a" else interface.surface_b
-        padding = material_surface.vacuum_per_side
         oracle = _separated_reference(interface, side, padding)
         oracle.calc = EMT()
         expected_energy = float(oracle.get_potential_energy())
@@ -120,6 +122,117 @@ def test_unrelaxed_separation_uses_exact_target_blocks_and_two_contact_formula(i
     })
 
 
+@pytest.mark.parametrize("value", [0, -1, np.nan, np.inf, -np.inf, True, "10", (8, 9)])
+def test_reference_vacuum_requires_a_positive_finite_length(interface, value):
+    import calm
+
+    with pytest.raises((TypeError, ValueError), match="reference_vacuum"):
+        calm.evaluate_reference_energies(
+            interface, convention=_convention("work_of_separation_unrelaxed_surfaces"),
+            calculator=EMT(), reference_vacuum=value,
+        )
+
+
+def test_no_unused_or_misspelled_reference_vacuum(interface):
+    import calm
+
+    with pytest.raises(ValueError, match="reference_vacuum"):
+        calm.evaluate_reference_energies(
+            interface, convention=_convention("interface_excess_strained_bulk"),
+            calculator=EMT(), reference_vacuum=12.0,
+        )
+    with pytest.raises(TypeError, match="vacuum"):
+        calm.evaluate_reference_energies(
+            interface, convention=_convention("work_of_separation_unrelaxed_surfaces"),
+            calculator=EMT(), vacuum=12.0,
+        )
+
+
+def test_reference_padding_is_independent_of_zero_or_mixed_source_vacuum(interface):
+    import calm
+
+    convention = _convention("work_of_separation_unrelaxed_surfaces")
+    for padding in ((0.0, 0.0), (4.0, 14.0)):
+        surfaces = [
+            generate_surfaces(s.material, miller=s.miller, layers=s.layers, vacuum=v).one()
+            for s, v in zip((interface.surface_a, interface.surface_b), padding, strict=True)
+        ]
+        candidate = search_interfaces(
+            *surfaces, max_principal_strain=0.05, max_atoms=100, max_supercell_index=2,
+            max_candidates=1, surface_symmetry_mode="identity_only",
+        ).best
+        target = candidate.build(gap=2.4)
+        raw = evaluate_energy(target, calculator=EMT())
+        refs = calm.evaluate_reference_energies(target, convention=convention, calculator=EMT())
+        for ref in refs.references:
+            assert ref.vacuum_padding_A == 10.0
+            expected = _separated_reference(target, ref.side, 10.0)
+            np.testing.assert_allclose(ref.atoms.cell.array, expected.cell.array, atol=1e-11, rtol=0)
+        result = calm.derive_interfacial_energy(raw, refs, convention=convention)
+        assert result.energy.interface is target
+
+
+def test_mixed_calculated_padding_and_shifted_motif_are_rejected(interface):
+    import calm
+    from calm.interface.energy.standalone import _structure_fingerprint
+
+    convention = _convention("work_of_separation_unrelaxed_surfaces")
+    raw = evaluate_energy(interface, calculator=EMT())
+    first, other = [
+        calm.evaluate_reference_energies(
+            interface, convention=convention, calculator=EMT(), mode="single_point",
+            reference_vacuum=v,
+        ) for v in (5.0, 7.0)
+    ]
+    geometry = first.compatibility["surface_reference_geometry"]
+    mixed = dict(geometry, b=other.compatibility["surface_reference_geometry"]["b"])
+    hybrid = replace(
+        first, references=(first.reference_a, other.reference_b),
+        compatibility=dict(first.compatibility, surface_reference_geometry=mixed),
+    )
+    with pytest.raises(ValueError, match="vacuum"):
+        calm.derive_interfacial_energy(raw, hybrid, convention=convention)
+
+    shifted = first.reference_b.atoms
+    shifted.positions[0, 0] += 0.01
+    fingerprint = _structure_fingerprint(shifted)
+    changed = replace(first.reference_b, _atoms=shifted, structure_fingerprint=fingerprint)
+    edited = dict(geometry, b=dict(geometry["b"], reference_structure_fingerprint=fingerprint))
+    incorrect = replace(
+        first, references=(first.reference_a, changed),
+        compatibility=dict(first.compatibility, surface_reference_geometry=edited),
+    )
+    with pytest.raises(calm.IncompatibleReferenceError, match="target cleavage"):
+        calm.derive_interfacial_energy(raw, incorrect, convention=convention)
+
+
+def test_manual_surfaces_use_their_own_ordered_padding(interface):
+    import calm
+    from calm.interface.energy.standalone import _structure_fingerprint
+    from tests.unit.interface.test_standalone_manual_references_m05c import _manual_evidence
+
+    convention = _convention("work_of_separation_unrelaxed_surfaces")
+    raw = evaluate_energy(interface, calculator=EMT())
+    slabs = (_separated_reference(interface, "a", 6.0), _separated_reference(interface, "b", 9.5))
+    evidence = replace(
+        _manual_evidence(interface, raw, convention), reference_atoms=slabs,
+        vacuum_padding_A=(6.0, 9.5),
+        reference_geometry_fingerprints=tuple(_structure_fingerprint(s) for s in slabs),
+    )
+    settings = calm.ReferenceEnergySettings(
+        surface_a_total_energy_eV=3.0, surface_b_total_energy_eV=4.0, reference_evidence=evidence,
+    )
+    refs = calm.manual_reference_energies(raw, convention=convention, settings=settings)
+    assert [r.vacuum_padding_A for r in refs.references] == [6.0, 9.5]
+    result = calm.derive_interfacial_energy(raw, refs, convention=convention)
+    assert result.numerator_eV == pytest.approx(7.0 - raw.total_energy_eV)
+    swapped = replace(evidence, vacuum_padding_A=(9.5, 6.0))
+    with pytest.raises(ValueError, match="geometry|vacuum"):
+        calm.manual_reference_energies(
+            raw, convention=convention, settings=replace(settings, reference_evidence=swapped)
+        )
+
+
 def test_adhesion_requires_converged_interface_and_both_fixed_cell_surfaces(interface):
     from calm.interface.energy.standalone import (
         derive_interfacial_energy, evaluate_reference_energies,
@@ -150,8 +263,13 @@ def test_adhesion_requires_converged_interface_and_both_fixed_cell_surfaces(inte
     assert relaxed_interface.converged
     refs = evaluate_reference_energies(
         relaxed_interface, convention=convention, calculator=EMT(),
+        reference_vacuum=7.5,
         surface_relaxation=RelaxSettings(fmax=0.5, steps=100, relax_cell=False),
     )
+    for ref in refs.references:
+        initial = _separated_reference(relaxed_interface.interface, ref.side, 7.5)
+        assert ref.vacuum_padding_A == 7.5
+        np.testing.assert_allclose(ref.atoms.cell.array, initial.cell.array, rtol=0, atol=1e-12)
     assert all(reference.convergence_evidence["converged"] for reference in refs.references)
     assert all(reference.atoms.cell.array.flags.writeable for reference in refs.references)
     raw = evaluate_energy(relaxed_interface.interface, calculator=EMT())

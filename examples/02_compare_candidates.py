@@ -13,9 +13,9 @@ def run(work_dir: Path, *, reset: bool = False, plot: bool = False) -> dict[str,
     name = "lif-li2o-candidate-comparison"
 
     # Recreate the same two faces so this lesson can run independently.
-    a = generate_surfaces(tutorial_structure("lif"), miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+    a = generate_surfaces(tutorial_structure("lif"), miller=(1, 0, 0), layers=4).one(
         termination_top="LiF", termination_shift=0)
-    b = generate_surfaces(tutorial_structure("li2o"), miller=(1, 0, 0), layers=4, vacuum=15.0).one(
+    b = generate_surfaces(tutorial_structure("li2o"), miller=(1, 0, 0), layers=4).one(
         termination_bottom="O", termination_shift=1)
 
     search = search_interfaces(

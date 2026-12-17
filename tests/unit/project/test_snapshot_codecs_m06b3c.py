@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from dataclasses import replace
 
 import pytest
 from ase.calculators.emt import EMT
@@ -215,9 +216,26 @@ def test_registry_save_reuses_the_candidate_and_its_surfaces(tmp_path, cu_ni_int
         assert project.load("registry").to_rows() == registry.to_rows()
 
 
-def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request):
+def _historical_registry(source, monkeypatch):
+    """Replay the 740f445 sampling declaration through the unchanged PCG64 kernel."""
+    from calm.interface.refinement import registry_search
+
+    declaration = "science:operation:v1:34a1ab1e837b0c6084d0db6f86548ee5ed208c4b232c2552f0cef8df5e96bf6c"
+    with monkeypatch.context() as patch:
+        patch.setattr(registry_search, "_registry_seed_base", lambda *_: declaration + ":registry")
+        old = search_registry(source, calculator=EMT(), steps=3, seed=17)
+    assert old.effective_seed == 2059022262
+    return replace(
+        old, seed_base_policy="calm.registry.scientific_operation.v1",
+        operation_id="science:operation:v1:1b63cb9bbc5edb23b2e1b45f69d850a515fd04160db695cd626ec77c5231b587",
+    )
+
+
+@pytest.mark.parametrize("historical", [True, False], ids=["seed-v1", "seed-v2"])
+def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request, historical, monkeypatch):
     source = request.getfixturevalue("cu_ni_interface")
-    registry = search_registry(source, calculator=EMT(), steps=3, seed=17)
+    registry = (_historical_registry(source, monkeypatch) if historical else
+                search_registry(source, calculator=EMT(), steps=3, seed=17))
     from tests.unit.interface.test_standalone_strain_partition_m05a1 import candidate as alpha_candidate
     alpha_source = alpha_candidate.__wrapped__().build()
     scan = scan_strain_partition(alpha_source, calculator=_AlwaysFailAlpha(),
@@ -230,7 +248,10 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request
         registry, dependency_content_ids=(source_id, *registry_ids)
     )
     registry_id = _normalize(registry_record)[2]
-    assert registry_id == "snapshot:v1:9f0e76f1b56f2574cd20cc8563a177d25f81b6c65bc61a8e743c9641a5d1505e"
+    if historical:
+        assert registry_id == "snapshot:v1:9f0e76f1b56f2574cd20cc8563a177d25f81b6c65bc61a8e743c9641a5d1505e"
+    else:
+        assert registry_id == "snapshot:v1:eda4aaa9463e4b4676f1b5811c80639661dc2ccb6eea24e810e71a0b97c64bc3"
     failed_states = [_interface_closure(store, sample.interface) if sample.interface is not None else None
                      for sample in scan.points]
     failed_ids = tuple(None if state is None else state[0] for state in failed_states)
@@ -248,6 +269,13 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request
     assert restored.settings.to_dict() == registry.settings.to_dict()
     assert restored.requested_seed == registry.requested_seed
     assert restored.effective_seed == registry.effective_seed
+    assert restored.seed_base_policy == registry.seed_base_policy
+    if not historical:
+        rerun = search_registry(restored.source_interface, calculator=EMT(), settings=restored.settings)
+        assert rerun.declaration_id == restored.declaration_id == registry.declaration_id
+        assert rerun.operation_id == restored.operation_id == registry.operation_id
+        assert rerun.effective_seed == restored.effective_seed
+        assert rerun.to_rows() == restored.to_rows()
     assert tuple(record.to_dict() for record in restored.proposal_trace) == tuple(
         record.to_dict() for record in registry.proposal_trace
     )

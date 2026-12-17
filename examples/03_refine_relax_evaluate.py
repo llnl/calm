@@ -24,7 +24,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         result = optimize_bulk(bulk, potential=potential, relax_cell=False, steps=100)
         if not result.converged:
             raise RuntimeError(f"Bulk optimization failed for {name}.")
-        surface = generate_surfaces(result.material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+        surface = generate_surfaces(result.material, miller=(1, 0, 0), layers=2).one()
         surfaces.append(surface)
 
     search = search_interfaces(
@@ -58,8 +58,10 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
 
     # Average the work of adhesion over both interfaces.
     convention = EnergyConvention(formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2)
+    # Isolate each cleaved slab with 8 Å of vacuum on each side.
     references = evaluate_reference_energies(
-        relaxation, convention=convention, potential=potential, surface_relaxation=fixed_cell,
+        relaxation, convention=convention, potential=potential,
+        reference_vacuum=8.0, surface_relaxation=fixed_cell,
     )
     raw = evaluate_energy(relaxation.interface, potential=potential)
     energy = derive_interfacial_energy(raw, references, convention=convention)

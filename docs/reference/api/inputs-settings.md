@@ -257,7 +257,7 @@ calm.RegistrySettings(
 | --- | --- |
 | `steps` | Number of Monte Carlo proposal steps attempted on the periodic translation torus. Must be at least one. Default: ``500``. |
 | `translation_step` | Positive proposal scale in fractional lattice coordinates. ``None`` selects the default value ``0.08``. Default: ``None``. |
-| `seed` | Non-negative explicit PCG64 seed. ``None`` derives a stable target-specific seed from the canonical scientific registry-operation declaration. The requested seed is combined with that declaration by the versioned CALM seed helper. Default: ``None``. |
+| `seed` | Optional non-negative integer combined with the physical build, search controls and calculator to derive the PCG64 seed. Isolated slab vacuum is excluded even when the seed is omitted. Default: ``None``. |
 
 **Key attributes:** `steps`, `translation_step`, `seed`, `operational_translation_step`
 
@@ -352,10 +352,16 @@ calm.evaluate_reference_energies(
     potential: Any = None,
     calculator: Any = None,
     surface_relaxation: Any = None,
+    reference_vacuum: float | None = None,
     settings: EnergySettings | None = None,
     **controls: Any,
 ) -> ReferenceEnergySet
 ```
+
+For separation and adhesion, `reference_vacuum` sets positive finite
+padding in Å on each side of each isolated slab at cleavage. Omitting it
+or passing `None` uses 10 Å per side independently of the original surface
+padding. Strained-bulk references reject a vacuum value.
 
 ## `manual_reference_energies` { #manual-reference-energies }
 
