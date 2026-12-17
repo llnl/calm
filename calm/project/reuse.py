@@ -102,32 +102,80 @@ def geometry_proof(stage, effective, inputs, outputs):
     return sha256(canonical_json(body).encode()).hexdigest()
 
 
-def geometry_eligible(project, campaign, index, stage, rows, current):
-    if not rows or any(
-        row["status"] != "completed"
-        or row["input_declaration_id"] != campaign.declaration_id
-        or row["item_ordinal"] != i
-        or row["diagnostics"] != rows[0]["diagnostics"]
+def _complete_batch(rows, declaration_id):
+    """Require contiguous completed items with the same declaration and evidence."""
+    return bool(rows) and all(
+        row["status"] == "completed"
+        and row["input_declaration_id"] == declaration_id
+        and row["item_ordinal"] == i
+        and row["diagnostics"] == rows[0]["diagnostics"]
         for i, row in enumerate(rows)
-    ):
-        return False
-    if stage == "search":
-        case = campaign.cases[index]
-        inputs = [
-            project._stored_content_id(surface)
-            for surface in (case.surface_a, case.surface_b)
-        ]
-    else:
-        inputs = [project._stored_content_id(current)]
-    details = rows[0]["diagnostics"]
-    outputs = [row["output_content_id"] for row in rows]
-    if stage == "build" and outputs != details.get("outputs"):
-        return False
-    return (
-        bool(details.get("proof"))
-        and geometry_proof(stage, campaign.effective_settings[index], inputs, outputs)
-        == details["proof"]
     )
+
+
+def _build_output_matches(project, candidate, interface, settings) -> bool:
+    from calm.interface.model import Interface
+    from calm.interface.pipeline import _effective_candidate_build_settings
+
+    if not isinstance(interface, Interface) or interface.candidate is None:
+        return False
+    effective = _effective_candidate_build_settings(settings)
+    # Compare JSON-native effective controls: storage represents translation
+    # tuples as arrays, and the builder resolves partition aliases and registry.
+    return (interface.candidate.scientific_id == candidate.scientific_id
+            and interface.candidate.occurrence_id == candidate.occurrence_id
+            and canonical_json(interface.settings.to_dict()) == canonical_json(effective.to_dict())
+            and interface.stage == "built"
+            and project._stored_content_id(interface) is not None)
+
+
+def resume_geometry(project, campaign, index, stage, source_id, run_id, search, rows):
+    """Verify the search or ordered build batch before writing a reuse checkpoint."""
+    from calm.project.campaign_declarations import CampaignStageOutcome
+
+    changed = "geometric input, output or implementation changed"
+    if not _complete_batch(rows, campaign.declaration_id):
+        return None, changed
+    case = campaign.cases[index]
+    effective = campaign.effective_settings[index]
+    details = rows[0]["diagnostics"]
+    output_ids = [row["output_content_id"] for row in rows]
+    if stage == "search":
+        inputs = (case.surface_a, case.surface_b)
+        input_ids = [project._stored_content_id(surface) for surface in inputs]
+        input_id = None
+    else:
+        if output_ids != details.get("outputs"):
+            return None, changed
+        input_id = project._stored_content_id(search)
+        input_ids = [input_id]
+    if not details.get("proof") or geometry_proof(stage, effective, input_ids, output_ids) != details["proof"]:
+        return None, changed
+    if stage == "build":
+        if input_id is None or any(row["input_content_id"] != input_id for row in rows):
+            return None, "exact upstream search content changed; build checkpoint reexecuted"
+        inputs = project._selection_for_search(search, effective.build_selection, effective.build_settings)
+        if details.get("selected_occurrence_ids") != [item.occurrence_id for item in inputs]:
+            return None, "source search/build selection differs; build checkpoint reexecuted"
+
+    outputs = tuple(codecs.decode_stored_record(project._store.read_content(cid)) for cid in output_ids)
+    if stage == "search":
+        if len(outputs) != 1:
+            raise ProjectPersistenceError("Successful search checkpoint does not contain exactly one result.")
+    elif len(outputs) != len(inputs) or any(
+        not _build_output_matches(project, candidate, built, effective.build_settings)
+        for candidate, built in zip(inputs, outputs, strict=True)
+    ):
+        return None, "saved built Interface differs from selected recipe"
+
+    project._write_stage_checkpoint(
+        run_id, index, stage, campaign.declaration_id,
+        input_id=input_id, outputs=tuple(output_ids), status="completed",
+        diagnostics=dict(details, reused_from_run=source_id),
+    )
+    return CampaignStageOutcome(
+        stage, "completed", inputs=inputs, results=outputs, reused=True, source_run_id=source_id,
+    ), None
 
 
 def _adequate(output, level):
@@ -306,21 +354,14 @@ def energy_targets(case, outcomes, build_inputs):
 
 
 def resume_stage(
-    project, campaign, case_index, stage, source_id, run_id, outcomes, build_inputs
+    project, campaign, case_index, stage, source_id, run_id, outcomes, build_inputs, rows
 ):
     from calm.project.campaign_declarations import CampaignStageOutcome
 
     case = campaign.cases[case_index]
     effective = campaign.effective_settings[case_index]
     store = project._store
-    rows = store.campaign_checkpoints_by_stage(source_id, case_index, stage)
-    if not rows or any(
-        row["status"] != "completed"
-        or row["input_declaration_id"] != campaign.declaration_id
-        or row["item_ordinal"] != i
-        or row["diagnostics"] != rows[0]["diagnostics"]
-        for i, row in enumerate(rows)
-    ):
+    if not _complete_batch(rows, campaign.declaration_id):
         return None, "incomplete or inconsistent stage; checkpoint reexecuted"
     details = rows[0]["diagnostics"]
     if not details.get("proof"):

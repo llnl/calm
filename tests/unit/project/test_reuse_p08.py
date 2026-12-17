@@ -144,6 +144,10 @@ def test_campaign_resume_validates_each_boundary(
             monkeypatch.setattr(
                 reuse, "runtime", lambda: dict(saved, implementation="changed")
             )
+        def unexpected_read(*args):
+            pytest.fail("Calculator recovery must consume the attempt snapshot")
+
+        monkeypatch.setattr(p._store, "campaign_checkpoints_by_stage", unexpected_read)
         resumed = campaign.run(
             resume=True,
             reuse=mode != "force",

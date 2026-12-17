@@ -9,7 +9,7 @@ storage contracts, public behavior and implementation fingerprint checks.
 - [x] R01 — Prove checkpoint rollback and reproduce the selection defect.
 - [x] R02 — Share campaign declaration encoding and respect case selections.
 - [x] R03 — Prepare reference geometry once and measure copies, time and memory.
-- [ ] R04 — Reuse ordered recovery rows within a single locked attempt.
+- [x] R04 — Reuse ordered recovery rows within a single locked attempt.
 - [ ] R05 — Name the source-to-primitive coordinate mapping.
 - [ ] R06 — Decompose identity validation behind the same envelope.
 - [ ] R07 — Give shared test inputs an owner and isolate mutable fixtures.
@@ -73,3 +73,20 @@ the change. Mutating calculator cells and positions leaves detached results inta
 and managed campaign reference checks passed 27 (33 deselected). Ruff passed.
 `calm_science` and `calm_performance` identified two further redundant copies,
 removed before the final measurements.
+
+## R04 — Campaign recovery
+
+One ordered attempt read under the campaign lock supplies immutable batches
+to geometry and calculator reuse checks. Both paths verify item order,
+declaration and common diagnostics. The existing proofs, attempt boundaries,
+writer and retention checks remain. The two-case interrupted Cu/Ni probe
+went from 7 to 5 checkpoint SELECTs including existence checks, eliminating
+two stage reads of three already-loaded rows. It still executed one search
+and two builds, with the first case's two exact occurrences reused.
+
+The new complete and partial tests first failed on redundant reads.
+`test_campaign_interruption.py` passed 6 including the added second-row
+input mismatch. Missing or mismatched rows recomputed both outputs with
+no reuse source. `test_reuse_p08.py` passed 9. Campaign declarations,
+execution qualification, datasets and queries passed 63. Ruff passed.
+Reviewed by `storage_review` (storage) and `calm_performance`.

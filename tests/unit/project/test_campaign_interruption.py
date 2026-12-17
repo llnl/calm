@@ -137,3 +137,69 @@ def test_explicit_skip_is_distinct_from_a_missing_checkpoint(tmp_path, monkeypat
     for report in (immediate, reloaded):
         assert report.cases[0].status == "skipped"
         assert [s.status for s in report.cases[0].stages] == ["failed", "not_run"]
+
+
+@pytest.mark.parametrize("fault", [None, "partial", "wrong_input"])
+def test_resume_reads_ordered_stage_batches_once(tmp_path, monkeypatch, fault):
+    a, b = (calm.generate_surfaces(calm.tutorial_structure(symbol), miller=(1, 0, 0),
+                                   layers=2, vacuum=8.).one() for symbol in ("cu", "ni"))
+    path = tmp_path / "batch.calm"
+    with calm.open_project(path) as project:
+        project.create_campaign(
+            name="trial", cases=(calm.CampaignCase("ab", a, b), calm.CampaignCase("ba", b, a)),
+            settings=calm.CampaignSettings(
+                stages=("search", "build"),
+                search_settings=calm.SearchSettings(
+                    max_supercell_index=2, max_principal_strain=.1, max_atoms=100,
+                    max_candidates=3, surface_symmetry_mode="identity_only",
+                ),
+                build_selection=calm.CampaignBuildSelection("top", n=2),
+            ),
+        )
+    subprocess.run([sys.executable, "-c", _INTERRUPT, str(path), "handled"], check=True, timeout=45)
+    with calm.open_project(path) as project:
+        first, = project.load("trial").reports()
+        assert first.status == "interrupted"
+        expected = tuple(item.candidate.occurrence_id for item in first.cases[0].stages[1].results)
+        assert len(set(expected)) == 2
+        if fault:
+            with project._store._writer() as conn:
+                where = " WHERE run_id=? AND case_ordinal=0 AND stage='build' AND item_ordinal=1"
+                if fault == "partial":
+                    changed = conn.exec_driver_sql(
+                        "DELETE FROM campaign_checkpoints" + where, (first.run_id,),
+                    )
+                else:
+                    changed = conn.exec_driver_sql(
+                        "UPDATE campaign_checkpoints SET input_content_id=output_content_id" + where,
+                        (first.run_id,),
+                    )
+                assert changed.rowcount == 1
+
+    with calm.open_project(path) as project:
+        campaign = project.load("trial")
+        reads = []
+        original = project._store.campaign_checkpoints
+
+        def read(run_id):
+            reads.append(run_id)
+            return original(run_id)
+
+        def unexpected(*args):
+            pytest.fail("Recovery re-read a stage already in the attempt snapshot")
+
+        monkeypatch.setattr(project._store, "campaign_checkpoints", read)
+        monkeypatch.setattr(project._store, "campaign_checkpoints_by_stage", unexpected)
+        report = campaign.run(resume=True)
+        assert reads == [first.run_id]
+        assert report.status == "completed"
+        assert [s.reused for s in report.cases[0].stages] == [True, fault is None]
+        assert not any(s.reused for s in report.cases[1].stages)
+
+    with calm.open_project(path, read_only=True) as project:
+        prior, resumed = project.load("trial").reports()
+        assert prior.run_id == first.run_id and prior.status == "interrupted"
+        built = resumed.cases[0].stages[1]
+        assert built.reused is (fault is None)
+        assert built.source_run_id == (first.run_id if fault is None else None)
+        assert tuple(item.candidate.occurrence_id for item in built.results) == expected

@@ -711,9 +711,9 @@ class SnapshotProject:
                                   source_checkpoints: tuple[dict[str, Any], ...], *, resume: bool):
         from calm.project.campaign_declarations import CampaignCaseResult, CampaignStageOutcome, CampaignReport
 
-        from calm.project.reuse import geometry_eligible, geometry_proof
+        from calm.project.reuse import geometry_proof, resume_geometry, resume_stage
 
-        source_by_case_stage = {(row["case_ordinal"], row["stage"]): row for row in source_checkpoints}
+        source_by_case_stage = _checkpoint_groups(source_checkpoints)
         case_reports: list[Any] = []
         failures: list[Exception] = []
         case_failed = False
@@ -728,7 +728,9 @@ class SnapshotProject:
                 halted = False
                 for stage in campaign.settings.stages:
                     resume_ineligible_reason = "deliberate recomputation" if resume and not source_checkpoints else None
-                    previous = source_by_case_stage.get((case_index, stage))
+                    previous_rows = source_by_case_stage.get((case_index, stage), ())
+                    # The terminal status controls routing. Reuse verifies the entire batch.
+                    previous = previous_rows[-1] if previous_rows else None
                     interrupted_prior = resume and previous is not None and previous["status"] in {
                         "interrupted", "failed", "nonconverged"
                     }
@@ -742,11 +744,9 @@ class SnapshotProject:
                         if stage == "dataset":
                             resume_ineligible_reason = "dataset population resolved again from current attempt"
                         elif stage in {"refine", "relax", "energy"}:
-                            from calm.project.reuse import resume_stage
-
                             restored, resume_ineligible_reason = resume_stage(
                                 self, campaign, case_index, stage, source_run["run_id"],
-                                run_id, outcomes, build_inputs,
+                                run_id, outcomes, build_inputs, previous_rows,
                             )
                             if restored is not None:
                                 outcomes.append(restored)
@@ -759,66 +759,16 @@ class SnapshotProject:
                                     build_inputs = tuple(item.interface for item in restored.results)
                                 continue
                         else:
-                            previous_rows = self._store.campaign_checkpoints_by_stage(
-                                source_run["run_id"], case_index, stage,
+                            restored, resume_ineligible_reason = resume_geometry(
+                                self, campaign, case_index, stage, source_run["run_id"],
+                                run_id, search_value, previous_rows,
                             )
-                            if not geometry_eligible(
-                                self, campaign, case_index, stage, previous_rows, search_value,
-                            ):
-                                resume_ineligible_reason = "geometric input, output or implementation changed"
-                            elif stage == "search":
-                                outputs = tuple(
-                                    codecs.decode_stored_record(self._store.read_content(row["output_content_id"]))
-                                    for row in previous_rows if row["output_content_id"] is not None
-                                )
-                                if len(outputs) != 1:
-                                    raise ProjectPersistenceError("Successful search checkpoint does not contain exactly one result.")
-                                stage_inputs = (case.surface_a, case.surface_b)
-                                input_cid = None
-                            else:  # build
-                                source_search = search_value or case.initial_search
-                                input_cid = (None if source_search is None
-                                             else self._stored_content_id(source_search))
-                                saved_search_id = (None if not previous_rows
-                                                   else previous_rows[0]["input_content_id"])
-                                if input_cid is None or input_cid != saved_search_id:
-                                    resume_ineligible_reason = "exact upstream search content changed; build checkpoint reexecuted"
-                                else:
-                                    stage_inputs = self._selection_for_search(
-                                        source_search, effective.build_selection, effective.build_settings,
-                                    )
-                                    outputs = tuple(
-                                        codecs.decode_stored_record(self._store.read_content(cid))
-                                        for cid in previous_rows[0]["diagnostics"].get("outputs", ())
-                                    )
-                                    if previous["diagnostics"].get("selected_occurrence_ids") != [
-                                        item.occurrence_id for item in stage_inputs
-                                    ]:
-                                        resume_ineligible_reason = "source search/build selection differs; build checkpoint reexecuted"
-                                    elif len(outputs) != len(stage_inputs) or any(
-                                        not _build_output_matches(self, candidate, built, effective.build_settings)
-                                        for candidate, built in zip(stage_inputs, outputs)
-                                    ):
-                                        resume_ineligible_reason = "saved built Interface differs from selected recipe"
-                            if resume_ineligible_reason is None:
+                            if restored is not None:
                                 if stage == "search":
-                                    search_value = outputs[0]
+                                    search_value = restored.results[0]
                                 else:
-                                    build_inputs = outputs
-                                output_ids = tuple(row["output_content_id"] for row in previous_rows)
-                                diagnostics = dict(previous["diagnostics"])
-                                diagnostics["reused_from_run"] = source_run["run_id"]
-                                if stage == "build":
-                                    diagnostics["outputs"] = list(output_ids)
-                                self._write_stage_checkpoint(
-                                    run_id, case_index, stage, campaign.declaration_id,
-                                    input_id=input_cid, outputs=output_ids, status="completed",
-                                    diagnostics=diagnostics,
-                                )
-                                outcomes.append(CampaignStageOutcome(
-                                    stage, "completed", inputs=stage_inputs, results=outputs,
-                                    reused=True, source_run_id=source_run["run_id"],
-                                ))
+                                    build_inputs = restored.results
+                                outcomes.append(restored)
                                 reused_any = True
                                 continue
                     if halted:
@@ -1375,46 +1325,6 @@ class SnapshotProject:
         self._store.write_campaign_stage_checkpoint(run_id=run_id, case_ordinal=case_index,
             stage=stage, checkpoints=rows)
 
-    def _restore_campaign_stage(self, checkpoint: Mapping[str, Any], campaign: Any, case: Any,
-                                source_run_id: str):
-        from calm.project.campaign_declarations import CampaignStageOutcome
-        if checkpoint["input_declaration_id"] != campaign.declaration_id:
-            raise ValueError("Resume checkpoint declaration identity does not match current campaign.")
-        rows = self._store.campaign_checkpoints_by_stage(
-            source_run_id, checkpoint["case_ordinal"], checkpoint["stage"]
-        )
-        search = None
-        if checkpoint["stage"] == "build" and rows:
-            search_id = rows[0]["input_content_id"]
-            if search_id is None:
-                raise ProjectPersistenceError("Build checkpoint is missing retained source search.")
-            search = codecs.decode_stored_record(self._store.read_content(search_id))
-            if type(search).__name__ != "InterfaceSearchResult":
-                raise ProjectPersistenceError("Build checkpoint source is not an InterfaceSearchResult.")
-        if checkpoint["stage"] == "build" and rows:
-            output_ids = rows[0]["diagnostics"].get("outputs", [])
-            materialized = tuple(codecs.decode_stored_record(self._store.read_content(cid)) for cid in output_ids)
-        else:
-            materialized = tuple(
-                codecs.decode_stored_record(self._store.read_content(row["output_content_id"]))
-                for row in rows if row["output_content_id"] is not None
-            )
-        inputs = ()
-        if checkpoint["stage"] == "search":
-            inputs = (case.surface_a, case.surface_b)
-        elif checkpoint["stage"] == "build":
-            source_search = search if checkpoint["stage"] == "build" and rows else next(
-                (item for item in materialized if type(item).__name__ == "InterfaceSearchResult"), None)
-            if source_search is None:
-                source_search = case.initial_search
-            if source_search is not None:
-                effective = campaign.effective_settings[checkpoint["case_ordinal"]]
-                inputs = tuple(self._selection_for_search(source_search,
-                    effective.build_selection, effective.build_settings))
-        return CampaignStageOutcome(
-            checkpoint["stage"], "completed", inputs=inputs, results=materialized, reused=True
-        )
-
     def _campaign_reports(self, campaign: Any):
         reports = []
         for run in self._store.campaign_runs(campaign.declaration_id):
@@ -1433,16 +1343,13 @@ class SnapshotProject:
         )
 
         rows = self._store.campaign_checkpoints(run["run_id"])
-        grouped = {}
-        for row in rows:
-            grouped.setdefault((row["case_ordinal"], row["stage"]), []).append(row)
+        grouped = _checkpoint_groups(rows)
         cases = []
         for index, case in enumerate(campaign.cases):
             outcomes = []
             effective = campaign.effective_settings[index]
             for stage in campaign.settings.stages:
-                stage_rows = sorted(grouped.get((index, stage), ()),
-                                    key=lambda item: item["item_ordinal"])
+                stage_rows = grouped.get((index, stage), ())
                 if not stage_rows:
                     outcomes.append(CampaignStageOutcome(stage, "unfinished"))
                     continue
@@ -1837,22 +1744,12 @@ def _successful_operation_result(stage: str, result: Any) -> bool:
     return False
 
 
-def _build_output_matches(project: SnapshotProject, candidate: Any, interface: Any,
-                          settings: Any) -> bool:
-    from calm.interface.model import Interface
-    from calm.interface.pipeline import _effective_candidate_build_settings
-    from calm.serialization.json import canonical_json
+def _checkpoint_groups(rows: tuple[dict[str, Any], ...]) -> dict[tuple[int, str], tuple[dict[str, Any], ...]]:
+    """Group one attempt in the store's (case, stage, item ordinal) order."""
+    from itertools import groupby
+    from operator import itemgetter
 
-    if not isinstance(interface, Interface) or interface.candidate is None:
-        return False
-    effective = _effective_candidate_build_settings(settings)
-    # Compare JSON-native effective controls: storage represents translation
-    # tuples as arrays, and the builder resolves partition aliases and registry.
-    return (interface.candidate.scientific_id == candidate.scientific_id
-            and interface.candidate.occurrence_id == candidate.occurrence_id
-            and canonical_json(interface.settings.to_dict()) == canonical_json(effective.to_dict())
-            and interface.stage == "built"
-            and project._stored_content_id(interface) is not None)
+    return {key: tuple(batch) for key, batch in groupby(rows, itemgetter("case_ordinal", "stage"))}
 
 
 def _campaign_declaration_record(
