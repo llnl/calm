@@ -10,6 +10,7 @@ from types import MappingProxyType
 from typing import Any
 
 from calm.exceptions import ProjectPersistenceError
+from calm.operations.plotting import Plottable
 from calm.project.storage import discovery, filters
 from calm.project.storage.store import SnapshotStore, StoredSnapshot
 
@@ -184,7 +185,7 @@ def _check_page(offset: int, limit: int) -> None:
         raise ValueError("limit must be an integer between 1 and 200.")
 
 
-class Inventory:
+class Inventory(Plottable):
     """A live query. The first count or page establishes its committed population."""
 
     def __init__(self, store: SnapshotStore, query: discovery.Query, generation=None):
@@ -318,6 +319,24 @@ class Inventory:
             rows, search_id = query.select(conn, offset=offset, limit=limit + 1)
             metadata = discovery.project_page(conn, query.family, rows[:limit])
         return self._render(rows, metadata, search_id, offset, limit)
+
+    def _plot_candidates(self):
+        """Order once, verify membership and read recipes in bounded batches."""
+        if self._query.family != "candidates":
+            raise ValueError("Choose a candidate inventory to plot.")
+        with self._store._reader() as conn:
+            self._check(conn)
+            rows, root = self._query.select(conn, limit=2**63 - 1)
+            entries = []
+            for offset in range(0, len(rows), 200):
+                batch = rows[offset : offset + 200]
+                if any(row.variants != 1 for row in batch):
+                    raise ValueError(
+                        "Choose a search or expand ambiguous candidate variants before plotting."
+                    )
+                metadata = discovery.project_page(conn, "candidates", batch, plot=True)
+                entries.extend(self._render(batch, metadata, root, offset, 200))
+        return tuple(entries)
 
     def _render(self, rows, metadata, search_id, offset, limit, *, selection=None):
         """Share detached entry construction with immutable, ordered selections."""

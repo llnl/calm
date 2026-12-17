@@ -7,7 +7,6 @@ from typing import Any
 
 import numpy as np
 
-
 from calm.serialization.json import canonical_json
 
 
@@ -295,6 +294,19 @@ def observations(source, kind, x, y):
     from calm.interface.results import InterfaceSearchResult
     from calm.slab.surface import SurfaceCollection
 
+    if hasattr(source, "_plot_candidates"):
+        items = source._plot_candidates()
+        rows = []
+        for entry in items:
+            row = dict(entry.details)
+            row.update(
+                search=(row["search_request_id"], row["population_digest"]),
+                ordinal=entry.ordinal,
+                system=_pair(row["formula_a"], row["formula_b"]),
+                termination=_pair(row["termination_a"], row["termination_b"]),
+            )
+            rows.append(row)
+        return matching_rows(items, rows, kind or "tradeoff", x, y)
     if isinstance(
         source, (InterfaceSearchResult, CandidateCollection, InterfaceCandidate)
     ):

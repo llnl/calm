@@ -7,13 +7,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from calm.exceptions import ProjectPersistenceError
+from calm.operations.plotting import Plottable
 from calm.project.discovery import Inventory, InventoryEntry, InventoryPage, _check_page
 from calm.project.storage import discovery, selections
 from calm.project.storage.store import SnapshotStore, _validate_name
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class Selection:
+class Selection(Plottable):
     """One immutable membership snapshot. Loading it never reruns its query."""
 
     name: str
@@ -51,30 +52,44 @@ class Selection:
         """Inspect up to 200 rows in saved order. Positions and offsets start at zero."""
         _check_page(offset, limit)
         with self._store._reader() as conn:
-            ids = self._membership.members[offset : offset + limit + 1]
-            rows = conn.exec_driver_sql(
-                """
-                SELECT s.kind,s.scientific_id,e.dependency_id AS content_id,1 AS variants,
-                       e.ordinal AS position,NULL AS ordinal,
-                       (SELECT json_group_array(name) FROM names WHERE content_id=s.content_id) AS aliases
-                FROM snapshot_edges e JOIN snapshots s ON s.content_id=e.dependency_id
-                WHERE e.owner_id=? AND e.role='member' AND e.ordinal>=?
-                ORDER BY e.ordinal LIMIT ?
-            """,
-                (self.content_id, offset, limit + 1),
-            ).all()
-            family = self._membership.family
-            if len(rows) != len(ids) or any(
-                row.content_id != ids[i]
-                or row.position != offset + i
-                or row.kind not in discovery.KINDS[family]
-                for i, row in enumerate(rows)
-            ):
-                raise ProjectPersistenceError("Missing or redirected selection member.")
-            details = discovery.project_page(conn, family, rows[:limit])
-            inventory = Inventory(
-                self._store, discovery.Query(family), discovery.generation(conn)
+            return self._page(conn, offset, limit)
+
+    def _plot_candidates(self):
+        if self._membership.family != "candidates":
+            raise ValueError("Choose a selection of candidates to plot.")
+        with self._store._reader() as conn:
+            self._verify(conn)
+            return tuple(
+                entry
+                for offset in range(0, self.count(), 200)
+                for entry in self._page(conn, offset, 200, plot=True)
             )
+
+    def _page(self, conn, offset, limit, *, plot=False):
+        ids = self._membership.members[offset : offset + limit + 1]
+        rows = conn.exec_driver_sql(
+            """
+            SELECT s.kind,s.scientific_id,e.dependency_id AS content_id,1 AS variants,
+                   e.ordinal AS position,NULL AS ordinal,
+                   (SELECT json_group_array(name) FROM names WHERE content_id=s.content_id) AS aliases
+            FROM snapshot_edges e JOIN snapshots s ON s.content_id=e.dependency_id
+            WHERE e.owner_id=? AND e.role='member' AND e.ordinal>=?
+            ORDER BY e.ordinal LIMIT ?
+        """,
+            (self.content_id, offset, limit + 1),
+        ).all()
+        family = self._membership.family
+        if len(rows) != len(ids) or any(
+            row.content_id != ids[i]
+            or row.position != offset + i
+            or row.kind not in discovery.KINDS[family]
+            for i, row in enumerate(rows)
+        ):
+            raise ProjectPersistenceError("Missing or redirected selection member.")
+        details = discovery.project_page(conn, family, rows[:limit], plot=plot)
+        inventory = Inventory(
+            self._store, discovery.Query(family), discovery.generation(conn)
+        )
         return inventory._render(rows, details, None, offset, limit, selection=self)
 
     def history(self) -> tuple[dict, ...]:

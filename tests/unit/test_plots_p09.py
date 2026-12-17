@@ -234,3 +234,162 @@ def test_two_fixed_cell_force_targets_are_separate(plt, potential_candidate):
     )
     atoms = values[0].interface.to_ase()
     assert view.points[0, 0] < np.linalg.norm(atoms.cell[2])
+
+
+def test_project_linked_order_saved_version_and_builds(plt, search, tmp_path):
+    with calm.open_project(tmp_path) as p:
+        p.save(search, name="s")
+        source = p.candidates(search="s").order_by("rank", descending=True)
+        figure, (left, right, table) = plt.subplots(3, 1, figsize=(7, 10))
+        trade = source.plot(ax=left)
+        front = calm.plot(source, "pareto", ax=right)
+        expected = tuple(reversed(tuple(search)))
+        np.testing.assert_array_equal(trade.points, calm.plot(expected).points)
+        np.testing.assert_array_equal(
+            front.points, calm.plot(expected, "pareto").points
+        )
+        trade.link(front).enable_selection(table_ax=table)
+        front.axes.set_xlim(-2, -1)
+        positions = np.flatnonzero(front.points[:, 0] <= np.median(front.points[:, 0]))
+        front.select_rectangle(np.median(front.points[:, 0]), 2, 0, 0)
+        assert trade.selected_indices == tuple(positions)
+        assert [r["position"] for r in trade.table] == list(positions)
+        assert table.tables[0][1, 0].get_text().get_text() == str(positions[0])
+        assert front.selected == trade.selected
+        fixed = trade.save_selection(p, "visual")
+        assert not fixed.dynamic
+        again = fixed.plot()
+        np.testing.assert_array_equal(again.points, trade.points[positions])
+        for i, entry in zip(positions, fixed.page(), strict=True):
+            assert entry.exact_id() == trade.data.sources[i].exact_id()
+            assert (
+                p.load(entry).build().candidate.occurrence_id
+                == expected[i].occurrence_id
+            )
+        trade.enable_selection("lasso")
+        front.clear_selection()
+        assert not trade.table and not table.tables
+        with pytest.raises(ValueError, match="same ordered"):
+            front.link(p.candidates(search="s").plot())
+        with pytest.raises(ValueError, match="candidate inventory"):
+            p.materials().plot()
+        with pytest.raises(ValueError, match="Select points"):
+            trade.save_selection(p, "empty")
+
+
+def test_lasso_and_exact_coincident_pick(plt, search, tmp_path):
+    with calm.open_project(tmp_path) as p:
+        p.save(search, name="s")
+        page = p.candidates(search="s").page()
+        fixed = p.create_selection("repeated", [page[5], page[0], page[5], page[2]])
+        plot = fixed.plot()
+        x, y = plot.points.T
+        plot.axes.set_ylim(-1, -0.5)
+        plot.select_point(x[0], y[0])
+        assert plot.selected_indices == tuple(np.flatnonzero((x == x[0]) & (y == y[0])))
+        assert {0, 2} <= set(plot.selected_indices)
+        restored = plot.save_selection(p, "again")
+        assert [r.exact_id() for r in restored.page()] == [
+            r.exact_id() for r in plot.selected
+        ]
+        plot.select_lasso([(0, 0), (40, 0), (0, 0.2)])
+        assert plot.selected_indices == tuple(np.flatnonzero(x / 40 + y / 0.2 <= 1))
+        plot.select_lasso([(0, 0), (x[0], 0), (x[0], y[0]), (0, y[0])])
+        assert plot.selected_indices == tuple(np.flatnonzero((x <= x[0]) & (y <= y[0])))
+        with pytest.raises(ValueError, match="vertices"):
+            plot.select_lasso([(0, 0), (1, 1)])
+        with pytest.raises(ValueError, match="finite"):
+            plot.select_point(np.nan, 0)
+        with pytest.raises(ValueError, match="point view"):
+            fixed.plot("strain").select_point(1, 2)
+
+
+def test_mouse_selection_zoom_and_detach(plt, search):
+    from matplotlib.backend_bases import MouseEvent
+
+    view = search.plot("tradeoff").enable_selection()
+    canvas = view.figure.canvas
+    canvas.draw()
+    point = view.points[0]
+    x, y = view.axes.transData.transform(point)
+
+    def emit(name, **kwargs):
+        canvas.callbacks.process(name, MouseEvent(name, canvas, x, y, **kwargs))
+
+    emit("motion_notify_event")
+    assert view._tooltip.get_visible()
+    emit("button_press_event", button=1)
+    assert 0 in view.selected_indices
+    width = np.ptp(view.axes.get_xlim())
+    emit("scroll_event", step=1)
+    assert np.ptp(view.axes.get_xlim()) < width
+    for mode in ("rectangle", "lasso"):
+        view.enable_selection(mode)
+        assert view._selector.active
+    view.disconnect()
+    view.clear_selection()
+    emit("button_press_event", button=1)
+    assert not view.selected
+
+
+def test_large_view_selects_undisplayed_points_and_exports(plt, search, tmp_path):
+    candidates = [search[0]] * 5001
+    candidates[4] = search[4]
+    view = calm.plot(candidates, "tradeoff")
+    assert view.displayed == 4000
+    assert not np.any(
+        np.all(view.axes.collections[0].get_offsets() == view.points[4], axis=1)
+    )
+    assert view.select_point(*view.points[4]) == (candidates[4],)
+    x, y = view.points[4]
+    view.axes.set_xlim(x - 0.01, x + 0.01)
+    view.axes.set_ylim(y - 1e-5, y + 1e-5)
+    assert view.displayed == 1
+    assert len(view.select_rectangle(0, 0, 1000, 1)) == len(candidates)
+    (path,) = view.export(tmp_path / "full.svg")
+    assert path.read_text().count("<use ") >= len(candidates)
+    assert view.displayed == 1
+    assert calm.plot(candidates, full=True).displayed == len(candidates)
+
+
+def test_sloping_lasso_includes_roundoff_at_boundary():
+    from calm.viz.interaction import _polygon_mask
+
+    points = np.array([[104 - 8 * i, i / 100] for i in range(8)] + [[96, 0.01000001]])
+    np.testing.assert_array_equal(
+        _polygon_mask(points, [(4, 0), (104, 0), (4, 0.125)]), np.arange(8)
+    )
+
+
+def test_orientation_events_resolve_cells_and_leave_empty_cells_unpicked(plt, search):
+    from matplotlib.backend_bases import MouseEvent
+    from calm.viz.plot import Plot
+    from calm.viz.observations import matching_rows
+
+    entries = tuple(search)
+    rows = [
+        dict(
+            search="s",
+            system="Cu / Ni",
+            occurrence_id=i,
+            miller_a=i % 2,
+            miller_b=i % 2,
+        )
+        for i in range(len(search))
+    ]
+    _, ax = plt.subplots()
+    view = Plot(matching_rows(entries, rows, "orientations", None, None), ax, False)
+    view.enable_selection()
+    canvas = ax.figure.canvas
+    canvas.draw()
+    for point, expected in (
+        ((0.39, 0.39), tuple(range(0, len(search), 2))),
+        ((0.6, 0.39), ()),
+    ):
+        view.clear_selection()
+        x, y = ax.transData.transform(point)
+        canvas.callbacks.process(
+            "button_press_event",
+            MouseEvent("button_press_event", canvas, x, y, button=1),
+        )
+        assert view.selected_indices == expected

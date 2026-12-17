@@ -587,7 +587,9 @@ def _studies(conn: Any, roots: set[str]) -> dict[str, tuple[str, ...]]:
     return {root: tuple(sorted(values)) for root, values in names.items()}
 
 
-def project_page(conn: Any, family: str, rows: list) -> dict[str, dict]:
+def project_page(
+    conn: Any, family: str, rows: list, *, plot: bool = False
+) -> dict[str, dict]:
     """Read scalar metadata in bounded batches, never reconstruct scientific objects."""
     details = {row.content_id: {} for row in rows if row.content_id is not None}
     ids = set(details)
@@ -623,6 +625,31 @@ def project_page(conn: Any, family: str, rows: list) -> dict[str, dict]:
                     is_pareto=origin["is_pareto"],
                     pareto_rank=origin["pareto_rank"],
                 )
+                if plot:
+                    details[cid]["search_request_id"] = body["search_request_id"]
+                    details[cid]["population_digest"] = origin["population_digest"]
+            if plot:
+                for block in _records(
+                    conn,
+                    """SELECT c.content_id,c.recipe,b.version,b.kind,b.data
+                       FROM candidate_occurrences c LEFT JOIN snapshot_blocks b ON b.digest=c.recipe
+                       WHERE c.content_id""",
+                    ids,
+                ):
+                    binary = compact._verify_block(block, block.recipe, "recipe")
+                    item = details[block.content_id]
+                    if (
+                        max(map(abs, compact._NUMBERS.unpack_from(binary)[-2:]))
+                        != item["strain"]
+                    ):
+                        raise ValueError(
+                            "Plotted strain disagrees with the stored recipe."
+                        )
+                    recipe = json.loads(binary[compact._NUMBERS.size :])
+                    item.update(
+                        n_atoms_estimate=recipe["n_atoms_estimate"],
+                        d_cell=recipe["metrics"]["d_cell"],
+                    )
             # A candidate can also be saved without its originating search.
             # Include the retained search context only when it exists.
             for cid, root, ordinal, names in _records(

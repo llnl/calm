@@ -124,11 +124,12 @@
       ]
     },
     "viz": {
-      "role": "Optional scientific visualization helpers.",
+      "role": "Optional scientific visualization and explicit figure export.",
       "allowed_calm_import_roots": [
         "analysis",
         "bulk",
         "interface",
+        "operations",
         "serialization",
         "slab"
       ]

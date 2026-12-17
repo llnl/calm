@@ -122,3 +122,49 @@ zero-based positions with unavailable observations.
 
 For a file-only session, select a headless backend with `MPLBACKEND=Agg`
 before starting Python. CALM leaves display and figure closing to the caller.
+
+## Select exact candidates across plots
+
+Keep the returned views while exploring. Link views of the same ordered
+occurrences. Use a candidate inventory to save a fixed selection in a project.
+The example makes a reproducible choice even in a headless script.
+
+```python
+with calm.open_project("visual-study") as project:
+    project.save(search, name="matching")
+    source = project.candidates(search="matching").order_by("strain")
+    figure, (left, right, table) = plt.subplots(1, 3, figsize=(14, 5), layout="constrained")
+    size = source.plot("tradeoff", ax=left)
+    distance = source.plot("pareto", ax=right)
+    size.link(distance).enable_selection("rectangle", table_ax=table)
+    distance.enable_selection("point")
+    size.select_point(*size.points[0])
+    print(size.selected_indices, distance.table)
+    saved = size.save_selection(project, "inspect")
+    interface = project.load(saved.page()[0]).build()
+    path, = size.export("plots/full-tradeoff.pdf")
+```
+
+For mouse input, use an interactive Matplotlib backend and call
+`plt.show()` before saving. Hover to see rank, size, strain and the number of
+coincident occurrences. Scroll to zoom. Choose `"point"`, `"rectangle"` or
+`"lasso"` when enabling a view. The first mode picks the nearest point
+within eight display pixels, or the clicked orientation cell, and includes
+every occurrence at that location.
+`disconnect()` releases the controls. The on-screen table previews ten rows.
+`view.table` contains the entire selection. A standalone search returns
+candidates in `view.selected` that can be built directly.
+
+In a script, call `select_point(x, y)` with exact data coordinates,
+`select_rectangle(x0, y0, x1, y1)` with opposite corners, or
+`select_lasso([(x0, y0), (x1, y1), (x2, y2)])` with three or more vertices.
+These include boundaries and replace the current selection. Use
+`clear_selection()` to clear all linked views. Histograms summarize
+distributions. Use candidate point views to select occurrences.
+
+Large candidate scatter plots show a deterministic sample of about 4,000
+visible points, updated on zoom. The displayed count is available as
+`view.displayed`. Selection always uses the original population. Use
+`full=True` when plotting to show every point. By default `view.export(path)`
+redraws the whole population on a fresh figure with default styling.
+Pass `full=False` to save the current figure including its zoom and annotations.

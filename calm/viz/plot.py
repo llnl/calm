@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from calm.viz.interaction import Interactive
 from calm.viz.observations import Observations, observations
 
 _COLORS = ("#176b87", "#c55b26", "#3b8060", "#74539e", "#8a6322", "#a34262")
@@ -38,7 +39,7 @@ def _label(data, key):
     return f"{name} ({unit})" if unit else name
 
 
-class Plot:
+class Plot(Interactive):
     """A figure and axes with their source observations in supplied order."""
 
     def __init__(self, data: Observations, axes, full):
@@ -61,7 +62,65 @@ class Plot:
         self.missing = tuple(map(int, np.flatnonzero(~finite)))
         self.points[~finite] = np.nan
         self.points.setflags(write=False)
+        self._init_selection()
+        self._samples = []
+        self.displayed = self.population - len(self.missing)
         self._draw(full)
+        if self._samples:
+            axes.update_datalim(self.points)
+            axes.autoscale_view()
+            self._notice = axes.text(
+                0.99,
+                0.01,
+                "",
+                ha="right",
+                va="bottom",
+                transform=axes.transAxes,
+                fontsize=9,
+                bbox=dict(facecolor="white", alpha=0.9, edgecolor="none"),
+            )
+            self._resample(axes)
+        for event in ("xlim_changed", "ylim_changed"):
+            axes.callbacks.connect(event, self._resample)
+
+    def _resample(self, axes):
+        self._pixels = None
+        self._update_highlight()
+        if not self._samples:
+            return
+        x, y = self.points.T
+        x0, x1 = sorted(axes.get_xlim())
+        y0, y1 = sorted(axes.get_ylim())
+        visible = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        count = 0
+        for artist, indices, limit in self._samples:
+            subset = indices[visible[indices]]
+            if len(subset) > limit:
+                subset = subset[np.linspace(0, len(subset) - 1, limit, dtype=int)]
+            artist.set_offsets(self.points[subset])
+            count += len(subset)
+        self.displayed = count
+        total = int(visible.sum())
+        self._notice.set_text(
+            f"Showing {count:,} of {total:,} visible points" if count < total else ""
+        )
+
+    def export(self, path, *, full: bool = True, metadata: str | None = None):
+        """Export a clean full-population figure, or this exact view with full=False."""
+        import matplotlib.pyplot as plt
+
+        from calm.operations.export import export
+
+        if not full:
+            return export(self.figure, path, metadata=metadata)
+        figure, axes = plt.subplots(
+            figsize=self.figure.get_size_inches(), layout="constrained"
+        )
+        try:
+            Plot(self.data, axes, True)
+            return export(figure, path, metadata=metadata)
+        finally:
+            plt.close(figure)
 
     def __iter__(self):
         yield self.figure
@@ -169,6 +228,12 @@ class Plot:
         if hist:
             ax.set_ylabel("Candidate occurrences")
             bins = np.histogram_bin_edges(x[np.isfinite(x)], bins="auto")
+        adaptive = (
+            not full
+            and not hist
+            and self.population > 4_000
+            and "occurrence_id" in self.rows[0]
+        )
         for j, (label, indices) in enumerate(positions.items()):
             color = _COLORS[j % len(_COLORS)]
             if self.kind == "pareto":
@@ -183,9 +248,9 @@ class Plot:
                     label=label,
                 )
             else:
-                ax.scatter(
-                    x[indices],
-                    y[indices],
+                artist = ax.scatter(
+                    [] if adaptive else x[indices],
+                    [] if adaptive else y[indices],
                     color=color,
                     s=105 if self.kind == "structure" else 30,
                     alpha=0.88,
@@ -194,6 +259,9 @@ class Plot:
                     label=label,
                     zorder=3 if label == "Pareto" else 2,
                 )
+                if adaptive:
+                    limit = max(2, 4000 * len(indices) // self.population)
+                    self._samples.append((artist, np.asarray(indices), limit))
         if len(positions) > 1 or self.kind in (
             "pareto",
             "structure",
@@ -263,7 +331,8 @@ def plot(
     metric or convergence trace. Supply Matplotlib axes or a scoped style.
     The view unpacks into figure and axes and exposes rows, points, units,
     groups, population and missing positions. Use full=True to draw all
-    points. Missing histories or incompatible quantities raise ValueError.
+    points. Candidate point plots support linked selection and full export.
+    Missing histories or incompatible quantities raise ValueError.
     """
     try:
         import matplotlib.pyplot as plt

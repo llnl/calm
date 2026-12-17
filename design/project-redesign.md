@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P08 implemented. P09–P11 remain.
+- **Status** — P01–P09 implemented. P10 and P11 remain.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
@@ -486,6 +486,7 @@ P03 enforces a permanent scope and immutable names. Both lineage and history
 are public. P04 uses chained filters and grouped Boolean conditions.
 P08 uses a JSON plan, a shared ZIP archive and one checksummed file per job.
 The initial configurable checkpoint defaults are 20 items or 30 seconds.
-Review the plotting and CLI interfaces at their owning milestones. Qualify scientific
+P09 uses Matplotlib for both static and interactive candidate plots.
+Review the CLI interface at P10. Qualify scientific
 definitions before enabling new descriptors. No additional dependencies,
 release designation, migration or production changes follow from this proposal.

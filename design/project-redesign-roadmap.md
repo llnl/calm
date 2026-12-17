@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P08 complete. P09 is in progress.
+- **Status** — P01–P09 complete. P10 and P11 remain.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P09–P11 are the remaining milestones. The
+P10 and P11 are the remaining milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -463,12 +463,31 @@ implementations cause recomputation.
 
 ### P09 — Explore and select visually
 
-**Static plot families implemented.** [Headless scientific controls](../tests/unit/test_plots_p09.py)
+**Implemented.** [Headless scientific controls](../tests/unit/test_plots_p09.py)
 cover matching, structure, refinement, relaxation, energy, comparison and
 provenance. They check units, ordered data, missing results, independent
 energy groups, optional imports, PDF and PNG exports.
 
-Cover all plot families in S09 with scientific fixtures. Compare object and
+Linked views share exact ordered occurrences, including repeated positions.
+The [interactive workflow](../docs/use/searches.md#select-exact-candidates-across-plots)
+covers passive exploration, mouse input, fixed selection and an exact build.
+The independent integer reference mask caught rounding at a sloping lasso
+edge. The final implementation includes boundary points and passed both
+sizes. Full selection and hover were measured before zooming.
+
+| Synthetic observations | Draw 4,000 (s) | Select all (s) | 20 hovers (s) | Lasso and redraw (s) | Selected | Full PNG (s) | Peak MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 0.073 | 0.033 | 0.036 | 0.024 | 4,771 | 0.062 | 83.8 |
+| 100,000 | 0.133 | 0.044 | 0.049 | 0.033 | 47,573 | 0.137 | 143.4 |
+
+Run `python -m benchmarks.project_storage.plots 10000` and repeat with
+`100000`. Each row is one local fresh Python 3.12 process on Agg. The
+render time includes observation construction, excluding imports and
+project I/O. Hover repeats one location. The lasso uses a partial viewport.
+Peak RSS includes mask validation and the fresh full-population export.
+These measurements characterize headless rendering only.
+
+**Acceptance criteria.** Cover all plot families in S09 with scientific fixtures. Compare object and
 module entry points, axes, labeled units, underlying points and headless file
 output. Exercise missing optional dependencies and missing histories. Verify
 point, rectangle and lasso selection against a full-resolution reference mask,
