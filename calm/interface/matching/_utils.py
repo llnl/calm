@@ -168,11 +168,19 @@ def compute_valid_hnf_index_pairs(
 
     kA = np.arange(1, kA_max + 1, dtype=np.float64)[:, None]
     kB = np.arange(1, kB_max + 1, dtype=np.float64)[None, :]
-    log_ratio = np.log(kA) + math.log(areaA) - np.log(kB) - math.log(areaB)
+    log_a, log_b = math.log(areaA), math.log(areaB)
+    log_ratio = np.log(kA) + log_a - np.log(kB) - log_b
 
     eps_area = 2.0 * eps
     lower = -eps_area + math.log1p(-rtol_f)
     upper = eps_area + math.log1p(rtol_f)
-    mask = (log_ratio >= lower) & (log_ratio <= upper)
+    # Nearly equal log areas can cancel to well above the requested
+    # strain. Allow for rounding of the logs and three additions at the
+    # scale of their operands, even when the user requests zero rtol.
+    # One scalar bounds the whole grid. Only the necessary prefilter
+    # widens here, leaving the principal strain decision unchanged.
+    scale = 1.0 + abs(log_a) + abs(log_b) + math.log(kA_max) + math.log(kB_max)
+    guard = 4.0 * np.finfo(float).eps * scale
+    mask = (log_ratio >= lower - guard) & (log_ratio <= upper + guard)
     iA, iB = np.where(mask)
     return np.column_stack((iA + 1, iB + 1)).astype(int, copy=False)
