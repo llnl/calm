@@ -177,6 +177,12 @@ def test_boundary_vacuum_persists_representation_provenance(monkeypatch):
     assert payload["vacuum_info"] == provenance
 
 
+def _orthogonal_001_result(block):
+    return SimpleNamespace(
+        block=block, transforms=SimpleNamespace(miller_primitive=(0, 0, 1)),
+    )
+
+
 def test_identify_terminations_uses_decorated_motif_not_stoichiometry(
     monkeypatch,
 ):
@@ -192,7 +198,7 @@ def test_identify_terminations_uses_decorated_motif_not_stoichiometry(
     )
     monkeypatch.setattr(
         "calm.slab.oriented.model.build_oriented_slab",
-        lambda *args, **kwargs: SimpleNamespace(block=block),
+        lambda *args, **kwargs: _orthogonal_001_result(block),
     )
     monkeypatch.setattr(
         enumeration,
@@ -201,7 +207,7 @@ def test_identify_terminations_uses_decorated_motif_not_stoichiometry(
     )
 
     candidates = enumeration.identify_unique_terminations(
-        SimpleNamespace(symprec=1e-5),
+        SimpleNamespace(symprec=1e-5, prim_cell=block.get_cell()),
         (0, 0, 1),
         layers=4,
         tolerance=1e-5,
@@ -233,14 +239,14 @@ def test_atom_reordering_does_not_change_identified_classes(monkeypatch):
     current = {"block": first}
     monkeypatch.setattr(
         "calm.slab.oriented.model.build_oriented_slab",
-        lambda *args, **kwargs: SimpleNamespace(block=current["block"]),
+        lambda *args, **kwargs: _orthogonal_001_result(current["block"]),
     )
     monkeypatch.setattr(
         enumeration,
         "_surface_symmetry_operations",
         lambda *args, **kwargs: _identity_symmetry_resolution(),
     )
-    bulk = SimpleNamespace(symprec=1e-5)
+    bulk = SimpleNamespace(symprec=1e-5, prim_cell=cell)
 
     ids_first = [
         item["termination_identity"]

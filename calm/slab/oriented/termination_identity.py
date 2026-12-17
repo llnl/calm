@@ -109,7 +109,11 @@ def stacking_translation_order(
     tolerance: float = 1e-8,
     max_order: int = 96,
 ) -> int:
-    """Return the finite order of a translation on the surface torus."""
+    """Return the first order within tolerance on the surface torus.
+
+    This bounds decorated classification. Exact bulk closure requires the
+    independent primitive metric certificate.
+    """
 
     tol = _positive_finite("stacking_tolerance_frac", tolerance)
     bound = _positive_integer("max_stacking_order", max_order)

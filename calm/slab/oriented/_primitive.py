@@ -22,7 +22,12 @@ from typing import Sequence
 import numpy as np
 
 from calm.exceptions import BoundedGaugeSearchError
-from calm.slab.oriented._lattice import _check_signed_range, _integer_triplet, _reduce_hkl
+from calm.slab.oriented._lattice import (
+    _check_signed_range,
+    _integer_rows,
+    _integer_triplet,
+    _reduce_hkl,
+)
 
 ArrayF = np.ndarray
 
@@ -325,6 +330,43 @@ def _as_lattice_matrix(name: str, value: np.ndarray) -> np.ndarray:
     if not np.all(np.isfinite(matrix)):
         raise ValueError(f"{name} must contain only finite values")
     return matrix
+
+
+@dataclass(frozen=True)
+class PrimitiveNormalRepeat:
+    """Shortest positive normal translation of the stored primitive lattice."""
+
+    order: int
+    translation_primitive: tuple[int, int, int]
+
+
+def primitive_normal_repeat(
+    A_prim: np.ndarray,
+    miller_primitive: Sequence[int] | np.ndarray,
+) -> PrimitiveNormalRepeat:
+    """Certify closure in the unrotated primitive cell (column vectors).
+
+    For the reduced covector m, A t is parallel to A^-T m precisely when
+    (A.T A) t is parallel to m. Clearing denominators of the inverse metric
+    direction and removing its gcd gives the shortest integer t. Its advance
+    m·t counts primitive stacking steps. The same t carries every labelled
+    primitive site to its own periodic image, preserving relative bond images.
+
+    Exactness refers to the supplied binary64 cell. The formal order may be
+    enormous for a rounded metric. Never use it as a search or allocation limit.
+    """
+    m = _reduce_hkl(miller_primitive, name="miller_primitive")
+    rows = _integer_rows(_as_lattice_matrix("A_prim", A_prim).T)
+    gram = rows @ rows.T
+    inverse = _fraction_inverse3([[Fraction(x) for x in row] for row in gram])
+    direction = _fraction_matvec(inverse, [Fraction(x) for x in m])
+    scale = lcm_multiple([x.denominator for x in direction])
+    integers = [int(x * scale) for x in direction]
+    divisor = gcd_multiple(integers)
+    i, j, k = (x // divisor for x in integers)
+    translation = (i, j, k)
+    order = sum(h * t for h, t in zip(m, translation))
+    return PrimitiveNormalRepeat(order, translation)
 
 
 def _integer_vector3(name: str, value: Sequence[int] | np.ndarray) -> np.ndarray:

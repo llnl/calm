@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
 
 import numpy as np
 
+from calm.slab.oriented._primitive import PrimitiveNormalRepeat, primitive_normal_repeat
 from calm.slab.oriented.termination_identity import (
     DecoratedLayerAtom,
     DecoratedPeriodicLayer,
@@ -314,6 +315,7 @@ def _identity_metadata(
     normal_period_A: float,
     stacking_translation: np.ndarray,
     stacking_order: int,
+    normal_repeat: PrimitiveNormalRepeat,
     layer_tolerance_A: float,
     position_tolerance_frac: float,
     stacking_tolerance_frac: float,
@@ -341,6 +343,11 @@ def _identity_metadata(
         "layers_per_stacking_translation": len(layers),
         "decorated_stacking_period_layers": len(layers) * stacking_order,
         "stacking_translation_order": int(stacking_order),
+        "stacking_translation_status": (
+            "exact" if stacking_order == normal_repeat.order else "near"
+        ),
+        "normal_repeat_order": normal_repeat.order,
+        "normal_repeat_translation_primitive": normal_repeat.translation_primitive,
         "stacking_translation_frac": [float(value) for value in stacking_translation],
         "normal_period_A": float(normal_period_A),
         "layer_tolerance_A": float(layer_tolerance_A),
@@ -366,7 +373,12 @@ def identify_unique_terminations(
     surface_angle_tolerance: float = 1e-8,
     surface_metric_tolerance: float = 1e-5,
 ) -> list[dict[str, Any]]:
-    """Identify version-2 decorated termination classes."""
+    """Identify version-2 decorated termination classes.
+
+    The bounded stacking order controls enumeration and identity. The
+    separate normal repeat certifies the standardized primitive lattice,
+    independently of the slab frame, cut, number of steps and vacuum.
+    """
 
     from calm.slab.oriented.model import build_oriented_slab
 
@@ -410,6 +422,9 @@ def identify_unique_terminations(
             f"Termination classification exhausted the stacking search for Miller indices {tuple(hkl)}. "
             f"{exc} This limit concerns repeat classification. It does not rule out finite slab geometry."
         ) from exc
+    normal_repeat = primitive_normal_repeat(
+        bulk.prim_cell.T, result.transforms.miller_primitive,
+    )
     classes = enumerate_decorated_termination_classes(
         periodic_layers,
         stacking_translation_frac=stacking_translation,
@@ -428,6 +443,7 @@ def identify_unique_terminations(
             normal_period_A=normal_period,
             stacking_translation=stacking_translation,
             stacking_order=stacking_order,
+            normal_repeat=normal_repeat,
             layer_tolerance_A=tolerance,
             position_tolerance_frac=position_tolerance_frac,
             stacking_tolerance_frac=stacking_tolerance_frac,

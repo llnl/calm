@@ -1,6 +1,6 @@
 # Slab thickness and periodic bicrystal construction
 
-**ST01 and ST02 approved** on `develop/v1.1` at `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+**ST01 and ST02 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
 ST03–ST08 remain proposed. The public API, scientific defaults, saved
 projects and release decisions are unchanged.
 
@@ -228,6 +228,36 @@ existing public entry points and keep the historical fixtures intact.
   `tests/slab/test_{centered_miller_transforms,negative_miller_semantics,stacking_limit}.py`
   passed 223 tests. Adding the ST01 file passed 263 with zero failures or
   skips. Ruff passed on the new test file.
+- [x] **ST02** added [37 normal-repeat controls](../tests/slab/test_normal_repeat.py).
+  In the standardized primitive column basis \(A\), the shortest integer
+  vector \(t\) along \((A^T A)^{-1}m\) for the reduced signed covector
+  \(m\) gives \(q=m^Tt\). The calculation uses the exact values stored
+  in the unrotated binary64 cell. A rounded cell can have an impractically
+  large formal order. CALM never expands a motif to that order on the
+  strength of this calculation. The bounded classifier still controls
+  enumeration and identities. Its internal metadata distinguishes exact
+  from near closure. Exhaustion still raises `StackingOrderExhausted`.
+  - Independent FCC/BCC enumeration verified the signed Cartesian vector
+    and minimum order, including Cu(100), (111) and (210) at 2, 3 and 10.
+    Li₂O(111) has three steps and nine planes per full repeat for each cut.
+    In a skew cell the same integer translation preserves a declared
+    carbonate's relative images. As the science review emphasized, this
+    assumes the declaration repeats on every primitive cell. Any additional
+    periodicity in a decoration needs separate verification before growth.
+  - A lateral step of ¼ + 2⁻³⁴ gives a near hit at four steps and a formal
+    order of 2³⁴. The quality review prompted a check that the same search
+    exhausts at four with a 10⁻¹² tolerance. A separate 128-step repeat
+    exceeds the 96-step classification bound even for a one-step slab.
+    ST03 should reuse one analysis across cuts and sizing attempts.
+  - Adding the ST02 file to the ST01 selection passed 300 tests with zero
+    failures or skips in `calm-science`. Nine public Cu, Ni and Li₂O cuts
+    matched `b71a158` exactly in scientific IDs, ordered termination
+    identities, species, cells and positions. Ruff passed on changed Python.
+  - The broader slab, symmetry, interface, regression, selected project
+    and material, public API, examples (including ASE/EMT), architecture
+    and repository run passed 1,615 tests with zero failures or skips.
+    The final inventory added only the tighter-tolerance case above,
+    which passed in the focused run.
 
 ## Baseline checks
 
