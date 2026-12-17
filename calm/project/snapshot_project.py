@@ -23,7 +23,7 @@ from calm.project.storage import cleanup, codecs, discovery, history, selections
 from calm.project.storage.store import SnapshotNameConflictError, SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
 
 if TYPE_CHECKING:
-    from calm.project.campaign_declarations import Campaign
+    from calm.project.campaign_declarations import Campaign, CampaignCase, CampaignSettings
     from calm.project.snapshot_dataset import Dataset
     from calm.types import ScientificObject
 
@@ -79,7 +79,6 @@ class SnapshotProject:
         """
         self._store.ensure_writable()
         try:
-            from calm.project.campaign_declarations import Campaign
             from calm.interface.results import InterfaceSearchResult
             if isinstance(obj, Inventory):
                 self._store.write_snapshot(obj._snapshot(self._store), name=name)
@@ -89,10 +88,7 @@ class SnapshotProject:
                     lambda publish: self._closure(obj, publish=publish)[1], name=name,
                 )
                 return
-            if isinstance(obj, Campaign):
-                nodes, root = _campaign_declaration_record(self, obj)
-            else:
-                nodes, root = self._closure(obj)
+            nodes, root = self._closure(obj)
             self._store.write_snapshot_graph(
                 tuple(nodes.values()), root_content_id=root, name=name,
             )
@@ -130,7 +126,7 @@ class SnapshotProject:
                     record = self._store._read_graph(conn, binding["content_id"])
                     record["binding"] = binding
             if record["kind"] == "campaign_declaration":
-                return self._attach_campaign(self._decode_campaign(record))
+                return self._decode_campaign(record)
             value = codecs.decode_stored_record(record)
             self._origins.remember(value, **record["binding"])
             return value
@@ -490,12 +486,9 @@ class SnapshotProject:
         from calm.project.campaign_api import create_campaign_declaration
 
         self._store.ensure_writable()
-        campaign = create_campaign_declaration(self, name=name, cases=cases, settings=settings)
-        object.__setattr__(campaign, "_project", self)
-        return campaign
+        return create_campaign_declaration(self, name=name, cases=cases, settings=settings)
 
     def _create_campaign_snapshot_declaration(self, *, name: str, cases: Any, settings: Any):
-        self._ensure_open()
         from calm.project.campaign_declarations import Campaign, CampaignCase, CampaignSettings
         from calm.project.campaign_dataset import dataset_name, validate_dataset_case, validate_explicit_source
         from calm.interface.model import Interface
@@ -516,19 +509,12 @@ class SnapshotProject:
             raise ValueError("Campaign case names must be unique.")
         self._check_campaign_scope(settings, case_values)
         resolved, searches, initial_interfaces, initial_relaxations = [], [], [], []
-        nodes: dict[str, StoredSnapshot] = {}
-        edges: list[tuple[str, int, str]] = []
 
         def resolve(value: Any, expected: type, field: str) -> Any:
             result = self.load(value) if isinstance(value, str) else value
             if not isinstance(result, expected):
                 raise TypeError(f"{field} must be {expected.__name__} or exact saved name of that type.")
             return result
-
-        def retain(value: Any, role: str, ordinal: int) -> None:
-            closure, content_id = self._closure(value)
-            nodes.update(closure)
-            edges.append((role, ordinal, content_id))
 
         from calm.project.campaign_declarations import effective_settings_for_case
         effective = tuple(effective_settings_for_case(case, settings) for case in case_values)
@@ -538,20 +524,12 @@ class SnapshotProject:
             case.validate()
             a = resolve(case.surface_a, Surface, f"case {case.name} surface_a")
             b = resolve(case.surface_b, Surface, f"case {case.name} surface_b")
-            retain(a, "case_surface_a", index)
-            retain(b, "case_surface_b", index)
             search = None if case.initial_search is None else resolve(case.initial_search, InterfaceSearchResult, "initial_search")
             if search is not None:
                 if "search" in settings.stages:
                     raise ValueError(f"Case {case.name} cannot combine initial_search and search stage.")
                 if (search.surface_a.scientific_id, search.surface_b.scientific_id) != (a.scientific_id, b.scientific_id):
                     raise ValueError(f"Case {case.name} search inputs are not the exact ordered surfaces.")
-                retain(search, "case_initial_search", index)
-                if effective[index].build_selection is not None and effective[index].build_selection.mode == "explicit":
-                    available = {candidate.occurrence_id for candidate in search.candidates}
-                    missing = set(effective[index].build_selection.occurrence_ids) - available
-                    if missing:
-                        raise ValueError(f"Case {case.name} selected absent candidate occurrences {sorted(missing)!r}.")
             states = tuple(resolve(v, Interface, "initial interface") for v in case.initial_interfaces)
             relaxations = tuple(resolve(v, RelaxationResult, "initial relaxation") for v in case.initial_relaxations)
             allow_unknown_raw = _allows_unknown_initial_dataset_raw(effective[index])
@@ -570,9 +548,8 @@ class SnapshotProject:
                 if output_name in dataset_names:
                     raise ValueError(f"Campaign dataset name {output_name!r} collides with another declaration name.")
                 dataset_names.add(output_name)
-                for ordinal, item in enumerate(explicit):
+                for item in explicit:
                     validate_explicit_source(item, effective[index].dataset_settings, a, b)
-                    retain(item, f"case_initial_dataset_result:{index}", ordinal)
                 if explicit:
                     self._prepare_dataset(output_name, explicit, effective[index].dataset_settings)
             if "build" in settings.stages and states:
@@ -601,17 +578,15 @@ class SnapshotProject:
                         raise ValueError(f"Case {case.name} gamma refinement needs an explicit convention.")
                     if any(surface.material.state != "optimized_bulk" for surface in (a, b)):
                         raise ValueError(f"Case {case.name} gamma refinement needs optimized source Materials.")
-            for ordinal, state in enumerate(states):
+            for state in states:
                 if (state.surface_a.scientific_id, state.surface_b.scientific_id) != (a.scientific_id, b.scientific_id):
                     raise ValueError(f"Case {case.name} initial Interface pair is incompatible.")
                 if "refine" in settings.stages and state.stage == "relaxed":
                     raise ValueError(f"Case {case.name} cannot refine a relaxed Interface.")
-                retain(state, "case_initial_interface", index * 10000 + ordinal)
-            for ordinal, relaxation in enumerate(relaxations):
+            for relaxation in relaxations:
                 if (relaxation.terminal_interface.surface_a.scientific_id,
                     relaxation.terminal_interface.surface_b.scientific_id) != (a.scientific_id, b.scientific_id):
                     raise ValueError(f"Case {case.name} initial relaxation pair is incompatible.")
-                retain(relaxation, "case_initial_relaxation", index * 10000 + ordinal)
             case_potential = case.potential if case.potential is not None else settings.potential
             resolved.append(CampaignCase(
                 name=case.name, surface_a=a, surface_b=b, dimensions=case.dimensions,
@@ -628,18 +603,9 @@ class SnapshotProject:
             searches.append(search)
             initial_interfaces.append(states)
             initial_relaxations.append(relaxations)
-        from calm.project.campaign_declarations import declaration_payload
-        payload = declaration_payload(name, tuple(resolved), settings, effective, tuple(sorted(edges)))
-        for index, case in enumerate(resolved):
-            payload["cases"][index].update({
-                "has_initial_search": case.initial_search is not None,
-                "initial_interfaces_count": len(case.initial_interfaces),
-                "initial_relaxations_count": len(case.initial_relaxations),
-            })
-        declaration = StoredSnapshot(kind="campaign_declaration", codec_version=1,
-            scientific_id=None, payload=payload, dependencies=tuple(edges))
-        content_id = _normalize(declaration)[2]
-        nodes[content_id] = declaration
+        nodes, content_id = _campaign_declaration_record(
+            self, name=name, cases=tuple(resolved), settings=settings, effective=effective,
+        )
         self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=content_id, name=name)
         campaign = Campaign(name, tuple(resolved), settings, effective, content_id,
                             tuple(searches), tuple(initial_interfaces), tuple(initial_relaxations))
@@ -653,12 +619,12 @@ class SnapshotProject:
         from calm.slab.surface import Surface
         settings = _campaign_settings_from_payload(record["payload"]["settings"])
         cases, searches, interfaces_by_case, relaxations_by_case, effective = [], [], [], [], []
-        edges = record["dependencies"]
+        edges = {(role, ordinal): cid for role, ordinal, cid in record["dependencies"]}
         for index, row in enumerate(record["payload"]["cases"]):
             resolved_settings = _campaign_settings_from_payload(row["effective_settings"])
 
             def get(role: str, ordinal: int, expected: type | None = None, *, allow_unknown_raw=False):
-                match = next((cid for r, o, cid in edges if r == role and o == ordinal), None)
+                match = edges.get((role, ordinal))
                 if match is None:
                     return None
                 value = codecs.decode_stored_record({"content_id": match, "graph": record["graph"]},
@@ -1570,7 +1536,11 @@ class SnapshotProject:
         from calm.project.campaign_declarations import Campaign
 
         if isinstance(root, Campaign):
-            return _campaign_declaration_record(self, root)
+            self._check_campaign_scope(root.settings, root.cases, root.effective_settings)
+            return _campaign_declaration_record(
+                self, name=root.name, cases=root.cases, settings=root.settings,
+                effective=root.effective_settings,
+            )
         return self._scientific_closure(root, publish=publish)
 
     @staticmethod
@@ -1885,9 +1855,13 @@ def _build_output_matches(project: SnapshotProject, candidate: Any, interface: A
             and project._stored_content_id(interface) is not None)
 
 
-def _campaign_declaration_record(project: SnapshotProject, campaign: Any) -> tuple[dict[str, StoredSnapshot], str]:
+def _campaign_declaration_record(
+    project: SnapshotProject, *, name: str, cases: tuple[CampaignCase, ...],
+    settings: CampaignSettings, effective: tuple[CampaignSettings, ...],
+) -> tuple[dict[str, StoredSnapshot], str]:
+    """Encode resolved inputs identically on creation and subsequent saves."""
     from calm.project.campaign_declarations import declaration_payload
-    project._check_campaign_scope(campaign.settings, campaign.cases, campaign.effective_settings)
+
     dependencies: list[tuple[str, int, str]] = []
     nodes: dict[str, StoredSnapshot] = {}
 
@@ -1896,25 +1870,27 @@ def _campaign_declaration_record(project: SnapshotProject, campaign: Any) -> tup
         nodes.update(closure)
         dependencies.append((role, ordinal, cid))
 
-    for index, case in enumerate(campaign.cases):
+    for case, controls in zip(cases, effective, strict=True):
+        selection = controls.build_selection
+        if case.initial_search is not None and selection is not None and selection.mode == "explicit":
+            missing = set(selection.occurrence_ids)
+            missing.difference_update(item.occurrence_id for item in case.initial_search.candidates)
+            if missing:
+                raise ValueError(f"Case {case.name} selected absent candidate occurrences {sorted(missing)!r}.")
+
+    for index, case in enumerate(cases):
         retain(case.surface_a, "case_surface_a", index)
         retain(case.surface_b, "case_surface_b", index)
         if case.initial_search is not None:
             retain(case.initial_search, "case_initial_search", index)
-            if campaign.settings.build_selection is not None and campaign.settings.build_selection.mode == "explicit":
-                available = {item.occurrence_id for item in case.initial_search.candidates}
-                absent = set(campaign.settings.build_selection.occurrence_ids) - available
-                if absent:
-                    raise ValueError(f"Campaign explicit occurrence IDs are absent: {sorted(absent)!r}.")
+        for ordinal, item in enumerate(case.initial_dataset_results):
+            retain(item, f"case_initial_dataset_result:{index}", ordinal)
         for ordinal, state in enumerate(case.initial_interfaces):
             retain(state, "case_initial_interface", index * 10000 + ordinal)
         for ordinal, state in enumerate(case.initial_relaxations):
             retain(state, "case_initial_relaxation", index * 10000 + ordinal)
-        for ordinal, item in enumerate(case.initial_dataset_results):
-            retain(item, f"case_initial_dataset_result:{index}", ordinal)
-    payload = declaration_payload(campaign.name, campaign.cases, campaign.settings,
-                                  campaign.effective_settings, tuple(sorted(dependencies)))
-    for index, case in enumerate(campaign.cases):
+    payload = declaration_payload(name, cases, settings, effective, tuple(sorted(dependencies)))
+    for index, case in enumerate(cases):
         payload["cases"][index].update({
             "has_initial_search": case.initial_search is not None,
             "initial_interfaces_count": len(case.initial_interfaces),

@@ -7,7 +7,7 @@ separate correctness and efficiency review. Keep scientific identities,
 storage contracts, public behavior and implementation fingerprint checks.
 
 - [x] R01 — Prove checkpoint rollback and reproduce the selection defect.
-- [ ] R02 — Share campaign declaration encoding and respect case selections.
+- [x] R02 — Share campaign declaration encoding and respect case selections.
 - [ ] R03 — Prepare reference geometry once and measure copies, time and memory.
 - [ ] R04 — Reuse ordered recovery rows within a single locked attempt.
 - [ ] R05 — Name the source-to-primitive coordinate mapping.
@@ -29,3 +29,16 @@ second case overrode the default. Land the public regression with R02.
 
 `python -m pytest -q tests/unit/project/test_campaign_execution_qualification_m07a2.py`
 passed 5 tests. The same early exception now fails the test. Changed-file Ruff passed.
+
+## R02 — Campaign selections
+
+The public two-case test failed before the fix on saving the original name.
+Creation and save now use one encoder for resolved cases. Both ordered selections
+(3 then 1) survive execution, the original binding and an alias after reopening.
+Invalid creation and invalid re-save leave the summary unchanged. A separate
+comparison to e4ab874 matched the declaration ID, all six ordered dependency
+triples and both occurrence IDs. The project still owns scope and publication.
+
+`agent_checks.py campaign` passed 59 tests. The final selection regression
+including the rejected re-save and `test_snapshot_public_api_m08a.py` passed
+6 together. Ruff passed. Reviewers were `calm_architecture` and `calm_performance`.

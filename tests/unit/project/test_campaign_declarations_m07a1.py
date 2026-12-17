@@ -88,6 +88,68 @@ def test_campaign_declaration_direct_and_exact_name_resolution_dedup_roundtrip(t
     assert result.stdout.strip().endswith("pair-1,pair-2")
 
 
+def test_save_campaign_respects_explicit_case_selections(tmp_path, surfaces):
+    from dataclasses import replace
+
+    a, b = surfaces
+
+    def search(first, second):
+        return calm.search_interfaces(
+            first, second, max_principal_strain=.1, max_atoms=100,
+            max_supercell_index=2, max_candidates=4, surface_symmetry_mode="identity_only",
+        )
+
+    ab, ba = search(a, b), search(b, a)
+    choices = tuple(
+        CampaignBuildSelection("explicit", occurrence_ids=(
+            result.candidates[3].occurrence_id, result.candidates[1].occurrence_id,
+        ))
+        for result in (ab, ba)
+    )
+    expected = tuple(choice.occurrence_ids for choice in choices)
+    assert set(expected[0]).isdisjoint(item.occurrence_id for item in ba.candidates)
+    cases = (
+        CampaignCase("ab", a, b, initial_search=ab),
+        CampaignCase("ba", b, a, initial_search=ba, build_selection=choices[1]),
+    )
+    settings = CampaignSettings(stages=("build",), build_selection=choices[0],
+                                build_settings=BuildSettings(gap=2.4, periodic_gap=2.8))
+    path = tmp_path / "selections.calm"
+    with calm.open_project(path) as project:
+        empty = project.summary()
+        invalid = replace(cases[1], build_selection=choices[0])
+        with pytest.raises(ValueError, match="ba selected absent candidate occurrences"):
+            project.create_campaign(name="bad", cases=(cases[0], invalid), settings=settings)
+        assert project.names() == ()
+        assert project.summary() == empty
+        campaign = project.create_campaign(name="study", cases=cases, settings=settings)
+        original_edges = project.lineage("study").edges
+
+    with calm.open_project(path) as project:
+        loaded = project.load("study")
+        report = loaded.run()
+        assert report.status == "completed"
+        assert tuple(
+            tuple(item.candidate.occurrence_id for item in case.stages[0].results)
+            for case in report.cases
+        ) == expected
+        before = project.summary()
+        invalid_controls = replace(loaded.effective_settings[0], build_selection=choices[1])
+        invalid = replace(loaded, effective_settings=(invalid_controls, loaded.effective_settings[1]))
+        with pytest.raises(ValueError, match="ab selected absent candidate occurrences"):
+            project.save(invalid, name="invalid")
+        assert project.summary() == before
+        project.save(loaded, name="study")
+        project.save(loaded, name="alias")
+
+    with calm.open_project(path, read_only=True) as project:
+        for name in ("study", "alias"):
+            saved = project.load(name)
+            assert saved.declaration_id == campaign.declaration_id
+            assert tuple(s.build_selection.occurrence_ids for s in saved.effective_settings) == expected
+            assert project.lineage(name).edges == original_edges
+
+
 def test_preflight_rejects_contradictions_unused_controls_and_missing_prerequisites(surfaces):
     a, b = surfaces
     case = CampaignCase(name="c", surface_a=a, surface_b=b)
