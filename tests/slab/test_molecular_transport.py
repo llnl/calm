@@ -11,12 +11,8 @@ import pytest
 import calm
 from calm.slab._molecular import severed_edges
 from calm.structure._molecular import ImageEdge, validate_group
-from tests.slab.test_carbonate_images import ATOL, BONDS, CELL, CUTS, carbonate
-
-IDS = ("C", "O1", "O2", "O3", "Li1", "Li2")
-SHIFTS = np.array([(1, -1, 2), (-2, 1, 0), (0, 1, -2), (-1, 0, 1), (0, 0, 0), (0, 0, 0)])
-SHEAR = np.array([[1, 1, 1], [0, 1, -1], [0, 0, 1]])
-INVERSE = np.array([[1, -1, -2], [0, 1, 1], [0, 0, 1]])
+from tests.slab.carbonate_oracle import ATOL, CUTS
+from tests.slab.crystal_inputs import BONDS, CELL, IDS, INVERSE, SHEAR, SHIFTS, carbonate
 
 
 def close(actual, expected):

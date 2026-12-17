@@ -11,10 +11,8 @@ import calm
 from calm.exceptions import ProjectPersistenceError
 from calm.project import reuse
 from tests.unit import test_batch_worker_p08 as workers
-from tests.unit.interface import test_standalone_strain_partition_m05a1 as strain
 
 candidate = workers.candidate
-potential_candidate = strain.potential_candidate
 potential = workers.EMT
 
 

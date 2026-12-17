@@ -140,9 +140,8 @@ def test_explicit_skip_is_distinct_from_a_missing_checkpoint(tmp_path, monkeypat
 
 
 @pytest.mark.parametrize("fault", [None, "partial", "wrong_input"])
-def test_resume_reads_ordered_stage_batches_once(tmp_path, monkeypatch, fault):
-    a, b = (calm.generate_surfaces(calm.tutorial_structure(symbol), miller=(1, 0, 0),
-                                   layers=2, vacuum=8.).one() for symbol in ("cu", "ni"))
+def test_resume_reads_ordered_stage_batches_once(tmp_path, monkeypatch, fault, cu_ni_surfaces):
+    a, b = cu_ni_surfaces
     path = tmp_path / "batch.calm"
     with calm.open_project(path) as project:
         project.create_campaign(

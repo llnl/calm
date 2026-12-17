@@ -12,7 +12,7 @@ storage contracts, public behavior and implementation fingerprint checks.
 - [x] R04 — Reuse ordered recovery rows within a single locked attempt.
 - [x] R05 — Name the source-to-primitive coordinate mapping.
 - [x] R06 — Decompose identity validation behind the same envelope.
-- [ ] R07 — Give shared test inputs an owner and isolate mutable fixtures.
+- [x] R07 — Give shared test inputs an owner and isolate mutable fixtures.
 
 ## R01 — Checkpoint rollback
 
@@ -121,3 +121,23 @@ IDs against e2f5040. Construction, identity, invariants, standalone relaxation
 and registry, snapshot codecs M06B2/B3 and layout checks passed 98 tests.
 Ruff passed. Review by `calm_science` and `calm_performance` led to preserving
 the original nonfinite metadata error path and strengthening the map oracle.
+
+## R07 — Test inputs and ownership
+
+Removed all ten imports between slab test modules. Shared immutable input
+data and fresh ASE builders live in `tests/slab/crystal_inputs.py`. The existing
+independent Cartesian vector check is separate in `carbonate_oracle.py`.
+The already tracked, public Zemann excerpt matched its original bytes. The
+184 initial case IDs are unchanged. Two new checks verify independent ASE
+and occupancy state and lazy diagnostics in a fresh checkout interpreter.
+
+Six direct calls through pytest's fixture wrapper now use module-scoped EMT
+setup. Unoptimized inputs remain separate, and projects remain test-local.
+The initial nested conftest shadowed the repository warning policy in four
+tests. Moving fixtures to the existing conftest fixed the same ordered probe
+(7 passed). Reviewers `calm_quality` and `calm_performance` checked both
+iterations. The final subprocess pins the checkout and verifies its import.
+
+The molecular, frame, stacking, input property, campaign, fixture ownership,
+warning and tier policy, strain partition, reuse, plot and fixed-cell adhesion
+selection passed 236 tests. Changed-file Ruff passed.

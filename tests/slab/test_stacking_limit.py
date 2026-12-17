@@ -5,26 +5,17 @@ from math import cos, radians, sin
 
 import numpy as np
 import pytest
-from ase import Atoms
 from ase.io import read
-from scipy.spatial.transform import Rotation
 
 import calm
 from calm.bulk.bulk import Bulk
 from calm.slab.oriented.model import build_oriented_slab
 from calm.slab.oriented.termination_identity import StackingOrderExhausted, stacking_translation_order
-from tests.slab.test_carbonate_images import CELL, carbonate
-from tests.slab.test_zemann_carbonate import ZEMANN
+from tests.slab.crystal_inputs import CELL, ZEMANN, carbonate, triclinic_input
 
 
 def triclinic():
-    cell = np.array([[3.7, 0., 0.], [1.3, 4.2, 0.], [-.73, 1.1, 5.9]])
-    rotation = Rotation.from_rotvec([.37, -.26, .31]).as_matrix()
-    atoms = Atoms("LiOFC", pbc=True, cell=cell @ rotation.T, scaled_positions=[
-        [.033, .17, .19], [.48, .45, .39], [.72, .91, .84], [.32, .73, .63],
-    ])
-    signs = np.diag([-1, 1, -1])
-    return atoms, signs @ cell @ signs, (1, 1, 2), [[1, -1, 0], [1, 1, -1], [1, 0, 0]], 15
+    return (*triclinic_input(), 15)
 
 
 def monoclinic():

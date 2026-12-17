@@ -8,9 +8,6 @@ import numpy as np
 import pytest
 
 import calm
-from tests.unit.interface import test_standalone_strain_partition_m05a1 as strain
-
-potential_candidate = strain.potential_candidate
 
 
 @pytest.fixture

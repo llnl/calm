@@ -82,38 +82,6 @@ def _optimized_bulk(element: str) -> Material:
     return optimized.material
 
 
-@pytest.fixture(scope="module")
-def potential_candidate():
-    potential = Potential(family="ase", model="EMT", device="cpu")
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        materials = [
-            optimize_bulk(
-                Material.from_ase(tutorial_structure(element)),
-                potential=potential,
-                relax_cell=False,
-                steps=50,
-            ).material
-            for element in ("cu", "ni")
-        ]
-        surfaces = [
-            generate_surfaces(material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
-            for material in materials
-        ]
-        result = search_interfaces(
-            *surfaces,
-            settings=SearchSettings(
-                max_principal_strain=0.05,
-                max_atoms=100,
-                max_supercell_index=2,
-                max_candidates=1,
-                surface_symmetry_mode="identity_only",
-            ),
-        )
-    assert result.best is not None
-    return result.best, potential
-
-
 def test_potential_backed_emt_gamma_scan_preserves_spec_identity(potential_candidate):
     from calm.calculators.identity import calculator_identity_evidence
     from calm.calculators.runtime import operation_calculator_identity

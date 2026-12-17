@@ -1,44 +1,22 @@
 """Disorder or missing evidence must never stand in for an intact cut."""
 
 from copy import deepcopy
-from io import BytesIO
 
 import numpy as np
 import pytest
-from ase import Atom
-from ase.io import read, write
 
 import calm
 from calm.slab._molecular import severed_edges
 from calm.slab.oriented.termination_identity import StackingOrderExhausted
 from calm.structure._molecular import ImageEdge, validate_group
-from tests.slab.test_carbonate_images import ATOL, carbonate, ligand_edges
-
-IDS = ("C", "O1", "O2", "O3", "Li1", "Li2")
-
-
-def _raw_carbonate(model):
-    atoms = carbonate()
-    if model == "split":
-        atoms.append(Atom("O", atoms.positions[1] + [.2, 0., 0.]))
-    atoms.new_array("spacegroup_kinds", np.arange(len(atoms)))
-    rows = {str(i): {symbol: 1.} for i, symbol in enumerate(atoms.symbols)}
-    if model != "ordered":
-        rows["1"] = {"O": .75}
-    if model == "mixed":
-        rows["1"]["F"] = .25
-    if model == "split":
-        rows["6"] = {"O": .25}
-    atoms.info["occupancy"] = rows
-    stream = BytesIO()
-    write(stream, atoms, format="cif")
-    return read(BytesIO(stream.getvalue()), format="cif", fractional_occupancies=True)
+from tests.slab.carbonate_oracle import ATOL, ligand_edges
+from tests.slab.crystal_inputs import IDS, raw_carbonate
 
 
 @pytest.mark.parametrize("model", ["partial", "mixed", "split"])
 def test_same_displayed_oxygen_needs_explicit_order(model):
-    ordered = _raw_carbonate("ordered")
-    source = _raw_carbonate(model)
+    ordered = raw_carbonate("ordered")
+    source = raw_carbonate(model)
     np.testing.assert_array_equal(source.numbers[:6], ordered.numbers)
     np.testing.assert_allclose(source.positions[:6], ordered.positions, rtol=0, atol=ATOL)
     rows = deepcopy(source.info["occupancy"])
@@ -59,7 +37,7 @@ def test_same_displayed_oxygen_needs_explicit_order(model):
 
 
 def test_ordered_zero_invalid_declaration_and_unsupported_classification():
-    source = _raw_carbonate("ordered")
+    source = raw_carbonate("ordered")
     occupancy = deepcopy(source.info["occupancy"])
     kinds = source.arrays["spacegroup_kinds"].copy()
     assert all(occupancy[str(k)] == {s: 1.} for k, s in zip(kinds, source.symbols, strict=True))
@@ -86,3 +64,13 @@ def test_ordered_zero_invalid_declaration_and_unsupported_classification():
     for atoms in (source, material.to_ase(), surface.material.to_ase()):
         assert atoms.info["occupancy"] == occupancy
         np.testing.assert_array_equal(atoms.arrays["spacegroup_kinds"], kinds)
+
+
+def test_raw_carbonate_inputs_are_independent():
+    original = raw_carbonate("ordered")
+    changed = raw_carbonate("ordered")
+    assert not np.shares_memory(original.positions, changed.positions)
+    assert not np.shares_memory(original.cell.array, changed.cell.array)
+    assert not np.shares_memory(original.arrays["spacegroup_kinds"], changed.arrays["spacegroup_kinds"])
+    changed.info["occupancy"]["1"]["O"] = .5
+    assert original.info["occupancy"]["1"] == {"O": 1.}

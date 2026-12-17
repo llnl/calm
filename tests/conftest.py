@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import importlib.util
-import json
 from pathlib import Path
 import warnings
 
@@ -219,3 +218,58 @@ def hydrogen_atoms_payload_factory():
         return {"atoms": atoms_to_dict(atoms)}
 
     return factory
+
+
+@pytest.fixture(scope="module")
+def cu_ni_surfaces():
+    """Unoptimized (100) inputs. Each campaign test owns its project."""
+    from calm.bulk.material import Material
+    from calm.slab.surface import generate_surfaces
+    from calm.structure.tutorials import tutorial_structure
+
+    cu = Material.from_ase(tutorial_structure("cu"))
+    ni = Material.from_ase(tutorial_structure("ni"))
+    return (
+        generate_surfaces(cu, miller=(1, 0, 0), layers=2, vacuum=8.).one(),
+        generate_surfaces(ni, miller=(1, 0, 0), layers=2, vacuum=8.).one(),
+    )
+
+
+@pytest.fixture(scope="module")
+def potential_candidate():
+    """Immutable matched Cu/Ni candidate with both bulks optimized under one CPU EMT spec."""
+    from calm.bulk.material import Material
+    from calm.bulk.optimization import optimize_bulk
+    from calm.calculators.potential import Potential
+    from calm.interface.search import search_interfaces
+    from calm.interface.settings import SearchSettings
+    from calm.slab.surface import generate_surfaces
+    from calm.structure.tutorials import tutorial_structure
+
+    potential = Potential(family="ase", model="EMT", device="cpu")
+    optimizations = [
+        optimize_bulk(
+            Material.from_ase(tutorial_structure(element)),
+            potential=potential,
+            relax_cell=False,
+            steps=50,
+        )
+        for element in ("cu", "ni")
+    ]
+    assert all(item.converged and item.material is not None for item in optimizations)
+    surfaces = [
+        generate_surfaces(item.material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+        for item in optimizations
+    ]
+    result = search_interfaces(
+        *surfaces,
+        settings=SearchSettings(
+            max_principal_strain=0.05,
+            max_atoms=100,
+            max_supercell_index=2,
+            max_candidates=1,
+            surface_symmetry_mode="identity_only",
+        ),
+    )
+    assert result.best is not None
+    return result.best, potential

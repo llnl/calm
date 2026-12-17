@@ -10,9 +10,8 @@ import pytest
 import calm
 from calm.slab._molecular import severed_edges
 from calm.structure._molecular import ImageEdge, validate_group
-from tests.slab.test_carbonate_images import carbonate
+from tests.slab.crystal_inputs import IDS, carbonate
 
-IDS = ("C", "O1", "O2", "O3", "Li1", "Li2")
 FORWARD = ImageEdge("C", "O1", (0, 0, 0))
 REVERSE = ImageEdge("O1", "C", (0, 0, 0))
 

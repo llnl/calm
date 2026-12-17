@@ -12,7 +12,7 @@ import calm
 from calm.bulk.bulk import Bulk
 from calm.interface.energy.reference import _strained_bulk_deformation
 from calm.slab.oriented.model import build_oriented_slab
-from tests.slab.test_stacking_limit import triclinic
+from tests.slab.crystal_inputs import triclinic_input
 
 
 def close(actual, expected):
@@ -21,7 +21,7 @@ def close(actual, expected):
 
 
 def test_noncommuting_strained_bulk_frame():
-    atoms, primitive, hkl, basis, _ = triclinic()
+    atoms, primitive, hkl, basis = triclinic_input()
     # Rows (1,-1,0), (1,1,-1) span (112). Their cross product
     # is the primitive covector, so the third row gives one normal step.
     vectors = np.array(basis) @ primitive

@@ -10,10 +10,7 @@ import numpy as np
 import pytest
 
 import calm
-from tests.slab.test_carbonate_images import CELL, carbonate
-from tests.slab.test_molecular_evidence import _raw_carbonate
-from tests.slab.test_molecular_transport import INVERSE, SHEAR, SHIFTS
-from tests.slab.test_zemann_carbonate import ZEMANN
+from tests.slab.crystal_inputs import CELL, INVERSE, SHEAR, SHIFTS, ZEMANN, carbonate, raw_carbonate
 
 ZERO = (0, 0, 0)
 GROUP = [(0, 1, ZERO), (0, 2, ZERO), (3, 0, ZERO)]
@@ -187,8 +184,8 @@ def test_unbound_source_cannot_give_zero(cuts, fault):
     elif fault == "stale":
         source.positions[1, 0] += .01
     else:
-        source = _raw_carbonate("mixed")
-        surface = calm.generate_surfaces(_raw_carbonate("ordered"), miller=(0, 0, 1),
+        source = raw_carbonate("mixed")
+        surface = calm.generate_surfaces(raw_carbonate("ordered"), miller=(0, 0, 1),
                                          layers=1).one(termination_shift=2)
     with pytest.raises(ValueError, match="occupancy" if fault == "mixed" else "source"):
         surface.diagnose_molecular_cut(source=source, groups={"carbonate": GROUP})
@@ -204,3 +201,27 @@ def test_unbound_source_cannot_give_zero(cuts, fault):
 def test_no_false_zero_for_missing_invalid_or_percolating_evidence(cuts, groups):
     with pytest.raises((TypeError, ValueError)):
         cuts.one(termination_shift=2).diagnose_molecular_cut(source=carbonate(), groups=deepcopy(groups))
+
+
+def test_generation_keeps_molecular_diagnostics_opt_in():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    program = """
+import sys
+from pathlib import Path
+import calm
+assert Path(calm.__file__).resolve().parent == Path.cwd() / "calm"
+modules = {"calm.slab._molecular", "calm.slab._molecular_report", "calm.structure._molecular"}
+assert modules.isdisjoint(sys.modules)
+from tests.slab.crystal_inputs import carbonate
+source = carbonate()
+slab = calm.generate_surfaces(source, miller=(0, 0, 1), layers=1, vacuum=5).one(termination_shift=0)
+assert modules.isdisjoint(sys.modules)
+report = slab.diagnose_molecular_cut(source=source, groups={"CO": [(0, 1, (0, 0, 0))]})
+assert report["counts"] == {"top": 1, "bottom": 1}
+assert modules.issubset(sys.modules)
+"""
+    subprocess.run([sys.executable, "-c", program], cwd=Path(__file__).resolve().parents[2],
+                   check=True, timeout=45)

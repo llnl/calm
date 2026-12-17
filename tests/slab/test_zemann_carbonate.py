@@ -13,27 +13,7 @@ import numpy as np
 from ase.io import read
 
 import calm
-
-ZEMANN = b"""data_zemann
-_space_group_IT_number 15
-_cell_length_a 8.39
-_cell_length_b 5
-_cell_length_c 6.21
-_cell_angle_alpha 90
-_cell_angle_beta 114.5
-_cell_angle_gamma 90
-loop_
-_atom_site_label
-_atom_site_type_symbol
-_atom_site_fract_x
-_atom_site_fract_y
-_atom_site_fract_z
-_atom_site_occupancy
-Li1 Li 0.203 0.45 0.84 1
-O2 O 0.145 -0.067 0.32 1
-C1 C 0 0.057 0.25 1
-O1 O 0 0.313 0.25 1
-"""
+from tests.slab.crystal_inputs import ZEMANN
 
 
 def oxygen_distances(atoms):

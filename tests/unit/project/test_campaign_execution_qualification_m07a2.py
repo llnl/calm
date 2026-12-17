@@ -117,18 +117,14 @@ print(r.status, r.cases[0].stages[0].results[0].n_retained)
     assert result.stdout.startswith("completed ")
 
 
-def test_reopen_retains_existing_campaign_lock_and_rejects_unrelated_files(tmp_path):
+def test_reopen_retains_existing_campaign_lock_and_rejects_unrelated_files(tmp_path, cu_ni_surfaces):
     import calm
     from calm.exceptions import ProjectPersistenceError
     from calm.project.campaign_declarations import CampaignCase, CampaignSettings
     from calm.project.snapshot_project import open_snapshot_project
-    from calm.bulk.material import Material
-    from calm.structure.tutorials import tutorial_structure
-    from calm.slab.surface import generate_surfaces
     from calm.interface.settings import SearchSettings
 
-    a = generate_surfaces(Material.from_ase(tutorial_structure("cu")), miller=(1,0,0), layers=2, vacuum=8).one()
-    b = generate_surfaces(Material.from_ase(tutorial_structure("ni")), miller=(1,0,0), layers=2, vacuum=8).one()
+    a, b = cu_ni_surfaces
     project_path = tmp_path / "lock-policy.calm"
     with open_snapshot_project(project_path) as project:
         campaign = project.create_campaign(name="ok", cases=(CampaignCase("pair", a, b),),
@@ -154,7 +150,7 @@ def test_reopen_retains_existing_campaign_lock_and_rejects_unrelated_files(tmp_p
     assert not (empty / "calm.sqlite").exists()
 
 
-def test_checkpoint_batch_rollback_when_one_output_reference_is_missing(tmp_path):
+def test_checkpoint_batch_rollback_when_one_output_reference_is_missing(tmp_path, cu_ni_surfaces):
     from sqlalchemy import event
     from sqlalchemy.exc import IntegrityError
 
@@ -162,8 +158,7 @@ def test_checkpoint_batch_rollback_when_one_output_reference_is_missing(tmp_path
     from calm.exceptions import ProjectPersistenceError
     from calm.project.storage.codecs import encode_material
 
-    a, b = (calm.generate_surfaces(calm.tutorial_structure(symbol), miller=(1, 0, 0),
-                                   layers=2, vacuum=8.).one() for symbol in ("cu", "ni"))
+    a, b = cu_ni_surfaces
     path = tmp_path / "rollback-checkpoint.calm"
     run_id = "checkpoint-rollback-test"
     scope = dict(run_id=run_id, case_ordinal=0, stage="search")
@@ -220,16 +215,12 @@ def test_checkpoint_batch_rollback_when_one_output_reference_is_missing(tmp_path
         ]
 
 
-def test_unexpected_programming_exception_is_not_downgraded_to_scientific_failure(tmp_path, monkeypatch):
+def test_unexpected_programming_exception_is_not_downgraded_to_scientific_failure(tmp_path, monkeypatch, cu_ni_surfaces):
     import calm
     import calm.interface.search as search_module
     from calm.project.campaign_declarations import CampaignCase, CampaignSettings
     from calm.interface.settings import SearchSettings
-    from calm.bulk.material import Material
-    from calm.structure.tutorials import tutorial_structure
-    from calm.slab.surface import generate_surfaces
-    a = generate_surfaces(Material.from_ase(tutorial_structure("cu")), miller=(1,0,0), layers=2, vacuum=8.).one()
-    b = generate_surfaces(Material.from_ase(tutorial_structure("ni")), miller=(1,0,0), layers=2, vacuum=8.).one()
+    a, b = cu_ni_surfaces
     project = calm.open_project(tmp_path / "unexpected.calm")
     campaign = project.create_campaign(
         name="unexpected", cases=(CampaignCase(name="case", surface_a=a, surface_b=b),),

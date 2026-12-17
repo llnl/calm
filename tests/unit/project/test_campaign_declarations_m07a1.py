@@ -18,21 +18,8 @@ from calm.exceptions import ProjectPersistenceError
 from calm.project.snapshot_project import SnapshotProject
 
 
-@pytest.fixture(scope="module")
-def surfaces():
-    from calm.bulk.material import Material
-    from calm.slab.surface import generate_surfaces
-    from calm.structure.tutorials import tutorial_structure
-    cu = Material.from_ase(tutorial_structure("cu"))
-    ni = Material.from_ase(tutorial_structure("ni"))
-    return (
-        generate_surfaces(cu, miller=(1, 0, 0), layers=2, vacuum=8.).one(),
-        generate_surfaces(ni, miller=(1, 0, 0), layers=2, vacuum=8.).one(),
-    )
-
-
-def test_typed_declarations_are_immutable_and_validate_build_modes(surfaces):
-    a, b = surfaces
+def test_typed_declarations_are_immutable_and_validate_build_modes(cu_ni_surfaces):
+    a, b = cu_ni_surfaces
     dimensions = {"orientation": "100"}
     case = CampaignCase(name="cu-ni", surface_a=a, surface_b=b, dimensions=dimensions,
                         build_settings=BuildSettings(gap=2.4))
@@ -50,8 +37,8 @@ def test_typed_declarations_are_immutable_and_validate_build_modes(surfaces):
         CampaignSettings(stages=("build",))
 
 
-def test_campaign_declaration_direct_and_exact_name_resolution_dedup_roundtrip(tmp_path, surfaces):
-    a, b = surfaces
+def test_campaign_declaration_direct_and_exact_name_resolution_dedup_roundtrip(tmp_path, cu_ni_surfaces):
+    a, b = cu_ni_surfaces
     path = tmp_path / "campaign.calm"
     settings = CampaignSettings(stages=("search",), search_settings=SearchSettings(max_atoms=100))
     case_a = CampaignCase(name="pair-1", surface_a=a, surface_b=b, dimensions={"batch": "x"})
@@ -88,10 +75,10 @@ def test_campaign_declaration_direct_and_exact_name_resolution_dedup_roundtrip(t
     assert result.stdout.strip().endswith("pair-1,pair-2")
 
 
-def test_save_campaign_respects_explicit_case_selections(tmp_path, surfaces):
+def test_save_campaign_respects_explicit_case_selections(tmp_path, cu_ni_surfaces):
     from dataclasses import replace
 
-    a, b = surfaces
+    a, b = cu_ni_surfaces
 
     def search(first, second):
         return calm.search_interfaces(
@@ -150,8 +137,8 @@ def test_save_campaign_respects_explicit_case_selections(tmp_path, surfaces):
             assert project.lineage(name).edges == original_edges
 
 
-def test_preflight_rejects_contradictions_unused_controls_and_missing_prerequisites(surfaces):
-    a, b = surfaces
+def test_preflight_rejects_contradictions_unused_controls_and_missing_prerequisites(cu_ni_surfaces):
+    a, b = cu_ni_surfaces
     case = CampaignCase(name="c", surface_a=a, surface_b=b)
     with pytest.raises(ValueError, match="explicit build_selection"):
         CampaignSettings(stages=("search", "build"))
@@ -166,8 +153,8 @@ def test_preflight_rejects_contradictions_unused_controls_and_missing_prerequisi
     assert case.name == "c"
 
 
-def test_creation_and_loading_do_not_initialize_potential_or_execute_calculations(tmp_path, surfaces, monkeypatch):
-    a, b = surfaces
+def test_creation_and_loading_do_not_initialize_potential_or_execute_calculations(tmp_path, cu_ni_surfaces, monkeypatch):
+    a, b = cu_ni_surfaces
     called = []
     def forbidden(*_args, **_kwargs):
         called.append(True)
@@ -184,11 +171,11 @@ def test_creation_and_loading_do_not_initialize_potential_or_execute_calculation
     assert called == []
 
 
-def test_campaign_search_build_execution_and_build_only_from_initial_search(tmp_path, surfaces):
+def test_campaign_search_build_execution_and_build_only_from_initial_search(tmp_path, cu_ni_surfaces):
     from calm.interface.search import search_interfaces
     from calm.interface.settings import BuildSettings
 
-    a, b = surfaces
+    a, b = cu_ni_surfaces
     search = search_interfaces(a, b, max_principal_strain=.1, max_atoms=100,
                                max_supercell_index=2, max_candidates=4,
                                surface_symmetry_mode="identity_only")
@@ -282,10 +269,10 @@ def test_managed_relaxation_explicit_input_parity_persistence_and_resume_guard(t
         assert len(project._store.campaign_runs(campaign.declaration_id)) == attempt_count
 
 
-def test_managed_relaxation_after_search_build_and_nonconvergence_evidence(tmp_path, surfaces):
+def test_managed_relaxation_after_search_build_and_nonconvergence_evidence(tmp_path, cu_ni_surfaces):
     from calm.interface.settings import BuildSettings, RelaxSettings
 
-    a, b = surfaces
+    a, b = cu_ni_surfaces
     potential = Potential("ase", "EMT", device=None, options={"asap_cutoff": False})
     case = CampaignCase(name="built-relax", surface_a=a, surface_b=b)
     settings = CampaignSettings(
@@ -486,14 +473,13 @@ def test_managed_partial_refinement_retains_evidence_and_halts_dependents(tmp_pa
         assert resumed.cases[0].stages[0].status == "failed"
 
 
-def test_resume_reexecutes_refinement_after_downstream_relaxation_failure(tmp_path, monkeypatch):
+def test_resume_reexecutes_refinement_after_downstream_relaxation_failure(tmp_path, monkeypatch, potential_candidate):
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import registry_search as registry_module
     from calm.interface.refinement import scan as scan_module
     from calm.interface.settings import RegistrySettings, RelaxSettings, StrainPartitionSettings
-    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
-    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    candidate, potential = potential_candidate
     interface = candidate.build()
     stage_settings = StrainPartitionSettings(
         "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0))
@@ -581,13 +567,12 @@ def _with_changed_raw_scan_minimum(scan):
     return replace(scan, points=points, best_point=best)
 
 
-def test_resume_recomputes_changed_refinement_and_relaxes_new_terminal(tmp_path, monkeypatch):
+def test_resume_recomputes_changed_refinement_and_relaxes_new_terminal(tmp_path, monkeypatch, potential_candidate):
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
     from calm.interface.settings import RelaxSettings, StrainPartitionSettings
-    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
-    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    candidate, potential = potential_candidate
     interface = candidate.build()
     scan_settings = StrainPartitionSettings(
         "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0))
@@ -629,15 +614,14 @@ def test_resume_recomputes_changed_refinement_and_relaxes_new_terminal(tmp_path,
         assert len(relaxed_ids) == 2
 
 
-def test_failed_refinement_retry_does_not_reuse_or_run_relaxation(tmp_path, monkeypatch):
+def test_failed_refinement_retry_does_not_reuse_or_run_relaxation(tmp_path, monkeypatch, potential_candidate):
     from dataclasses import replace
 
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
     from calm.interface.settings import RelaxSettings, StrainPartitionSettings
-    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
-    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    candidate, potential = potential_candidate
     interface = candidate.build()
     scan_settings = StrainPartitionSettings(
         "potential_energy_density_eV_per_A2", alphas=(0.0, .5, 1.0))
@@ -684,15 +668,14 @@ def _report_evidence(project, report):
 
 
 @pytest.mark.parametrize("retry_outcome", ["changed", "failed"])
-def test_resume_with_completed_downstream_checkpoint(tmp_path, monkeypatch, retry_outcome):
+def test_resume_with_completed_downstream_checkpoint(tmp_path, monkeypatch, retry_outcome, potential_candidate):
     from copy import deepcopy
 
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
     from calm.interface.settings import RelaxSettings, StrainPartitionSettings
-    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
-    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    candidate, potential = potential_candidate
     interface = candidate.build()
     cases = tuple(CampaignCase(name=name, surface_a=interface.surface_a,
                               surface_b=interface.surface_b, initial_interfaces=(interface,))
@@ -787,12 +770,10 @@ def test_resume_with_completed_downstream_checkpoint(tmp_path, monkeypatch, retr
         assert project._store.campaign_runs(campaign.declaration_id)[0] == prior_run
 
 
-def test_resume_reexecutes_completed_relaxation_in_interrupted_multicase_run(tmp_path, monkeypatch, surfaces):
+def test_resume_reexecutes_completed_relaxation_in_interrupted_multicase_run(tmp_path, monkeypatch, potential_candidate):
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.settings import RelaxSettings
-    potential = Potential("ase", "EMT", options={"asap_cutoff": False})
-    candidate, potential = __import__("tests.unit.interface.test_standalone_strain_partition_m05a1",
-        fromlist=["potential_candidate"]).potential_candidate.__wrapped__()
+    candidate, potential = potential_candidate
     first_interface = candidate.build()
     second_interface = first_interface.candidate.build(settings=calm.BuildSettings(translation=(.25, .35)))
     cases = (
@@ -840,13 +821,12 @@ def test_resume_reexecutes_completed_relaxation_in_interrupted_multicase_run(tmp
         assert "resource compatibility evidence" in rerun["diagnostics"]["resume_ineligible_reason"]
 
 
-def test_resume_reexecutes_nonconverged_relaxation_and_reexecutes_unknown_compatibility(tmp_path, monkeypatch):
+def test_resume_reexecutes_nonconverged_relaxation_and_reexecutes_unknown_compatibility(tmp_path, monkeypatch, potential_candidate):
     from calm.interface.refinement import relaxation as relaxation_module
     from calm.interface.refinement import scan as scan_module
     from calm.interface.settings import RelaxSettings
-    from tests.unit.interface import test_standalone_strain_partition_m05a1 as fixture_module
 
-    candidate, potential = fixture_module.potential_candidate.__wrapped__()
+    candidate, potential = potential_candidate
     interface = candidate.build()
     case = CampaignCase(name="retry-nonconverged", surface_a=interface.surface_a,
                         surface_b=interface.surface_b, initial_interfaces=(interface,))
@@ -916,12 +896,12 @@ def test_resume_reexecutes_nonconverged_relaxation_and_reexecutes_unknown_compat
     BuildSettings(strain_partition="a", alpha=.3, gap=2.4, periodic_gap=2.4,
                   translation=(1.25, -.5)),
 ], ids=["canonical", "normalized"])
-def test_persisted_report_retains_reused_status_and_source_attempt(tmp_path, surfaces, monkeypatch,
+def test_persisted_report_retains_reused_status_and_source_attempt(tmp_path, cu_ni_surfaces, monkeypatch,
                                                                    build_settings):
     from calm.interface.model import InterfaceCandidate
 
-    case = CampaignCase(name="reuse-provenance", surface_a=surfaces[0], surface_b=surfaces[1])
-    second_case = CampaignCase(name="retry-case", surface_a=surfaces[0], surface_b=surfaces[1])
+    case = CampaignCase(name="reuse-provenance", surface_a=cu_ni_surfaces[0], surface_b=cu_ni_surfaces[1])
+    second_case = CampaignCase(name="retry-case", surface_a=cu_ni_surfaces[0], surface_b=cu_ni_surfaces[1])
     settings = CampaignSettings(stages=("search", "build"),
         search_settings=SearchSettings(max_principal_strain=.1, max_atoms=100,
             max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only"),
@@ -967,15 +947,15 @@ def test_persisted_report_retains_reused_status_and_source_attempt(tmp_path, sur
         assert persisted.source_run_ids == (first.run_id,)
 
 
-def test_geometry_only_resume_does_not_initialize_calculator(tmp_path, surfaces, monkeypatch):
+def test_geometry_only_resume_does_not_initialize_calculator(tmp_path, cu_ni_surfaces, monkeypatch):
     from calm.interface.model import InterfaceCandidate
     from calm.interface.search import search_interfaces
     from calm.calculators.potential import Potential as PotentialSpec
     from calm.interface.settings import BuildSettings
 
-    search = search_interfaces(*surfaces, max_principal_strain=.1, max_atoms=100,
+    search = search_interfaces(*cu_ni_surfaces, max_principal_strain=.1, max_atoms=100,
         max_supercell_index=2, max_candidates=1, surface_symmetry_mode="identity_only")
-    case = CampaignCase(name="geometry-only", surface_a=surfaces[0], surface_b=surfaces[1],
+    case = CampaignCase(name="geometry-only", surface_a=cu_ni_surfaces[0], surface_b=cu_ni_surfaces[1],
                         initial_search=search)
     settings = CampaignSettings(stages=("build",), build_selection=CampaignBuildSelection("top", n=1),
         build_settings=BuildSettings(gap=2.4, periodic_gap=2.4))
@@ -1001,8 +981,8 @@ def test_geometry_only_resume_does_not_initialize_calculator(tmp_path, surfaces,
         assert len(attempts) == 2
 
 
-def test_campaign_failure_policies_empty_selection_and_missing_stage_input(surfaces):
-    a, b = surfaces
+def test_campaign_failure_policies_empty_selection_and_missing_stage_input(cu_ni_surfaces):
+    a, b = cu_ni_surfaces
     selection = CampaignBuildSelection("top", n=1)
     case = CampaignCase(name="failed-build", surface_a=a, surface_b=b)
     build = CampaignSettings(stages=("search", "build"), build_selection=selection,
@@ -1446,10 +1426,10 @@ def test_managed_calculated_reference_failure_preserves_evidence(tmp_path, raw_e
         assert _raw_energy_report_signature(project, reopened) == signature
 
 
-def test_campaign_comparison_summaries_are_equivalent_after_closure(tmp_path, surfaces, monkeypatch):
+def test_campaign_comparison_summaries_are_equivalent_after_closure(tmp_path, cu_ni_surfaces, monkeypatch):
     from calm.interface.model import InterfaceCandidate
 
-    a, b = surfaces
+    a, b = cu_ni_surfaces
     search = SearchSettings(max_candidates=1, max_atoms=100, max_supercell_index=2,
                             surface_symmetry_mode="identity_only")
     cases = (CampaignCase("ok", a, b, dimensions={"family": "A"}),
@@ -1595,9 +1575,9 @@ def test_campaign_comparison_checks_energy_conventions_within_ranked_population(
     assert [row["rank"] for row in comparison.rank_by(metric, group_by=("dimension_group",)).to_rows()] == [1, 1, 2, None, 1]
 
 
-def test_campaign_failure_handling_raise_record_skip_and_resume_reuses_search(tmp_path, surfaces, monkeypatch):
+def test_campaign_failure_handling_raise_record_skip_and_resume_reuses_search(tmp_path, cu_ni_surfaces, monkeypatch):
     import calm.interface.search as search_module
-    a, b = surfaces
+    a, b = cu_ni_surfaces
     case = CampaignCase(name="case", surface_a=a, surface_b=b)
     settings = CampaignSettings(stages=("search",), search_settings=SearchSettings(
         max_atoms=100, max_supercell_index=2, max_candidates=4,
@@ -1622,10 +1602,10 @@ def test_campaign_failure_handling_raise_record_skip_and_resume_reuses_search(tm
         assert campaign.reports()[1].status == "completed"
 
 
-def test_search_stage_failure_policies_and_interruption_resume(tmp_path, surfaces, monkeypatch):
+def test_search_stage_failure_policies_and_interruption_resume(tmp_path, cu_ni_surfaces, monkeypatch):
     import calm.interface.search as search_module
     original = search_module.search_interfaces
-    a, b = surfaces
+    a, b = cu_ni_surfaces
     case = CampaignCase(name="case", surface_a=a, surface_b=b)
     settings = CampaignSettings(stages=("search",), search_settings=SearchSettings(
         max_atoms=100, max_supercell_index=2, max_candidates=4,

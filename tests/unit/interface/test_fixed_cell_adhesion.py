@@ -9,11 +9,8 @@ from ase.optimize import BFGS
 
 import calm
 from calm.interface.energy.standalone import _structure_fingerprint
-from tests.unit.interface import test_standalone_strain_partition_m05a1 as strain
 from tests.unit.interface.test_standalone_manual_references_m05c import _manual_evidence
 from tests.unit.interface.test_standalone_surface_work_m05c import _separated_reference
-
-potential_candidate = strain.potential_candidate
 
 
 @pytest.fixture
