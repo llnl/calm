@@ -233,7 +233,11 @@ def _reference_atoms(interface: Any, side: str) -> tuple[Any, np.ndarray, dict[s
 
 @dataclass(frozen=True, slots=True)
 class StrainedBulkReference:
-    """One exact calculated bulk-reference snapshot."""
+    """A calculated or manually declared strained reference.
+
+    total_energy_eV covers the reference cell (reference_formula_units).
+    n_formula_units counts the corresponding target slab for subtraction.
+    """
 
     side: str
     total_energy_eV: float
@@ -1004,7 +1008,7 @@ def manual_reference_energies(
                 raise ValueError(f"Manual reference formula-unit evidence for side {side.upper()} is inconsistent.")
             refs.append(StrainedBulkReference(
                 side=side,
-                total_energy_eV=float(values[i]) * counts[i],
+                total_energy_eV=float(values[i]) * evidence.reference_formula_units[i],
                 energy_eV_per_formula_unit=float(values[i]),
                 n_formula_units=counts[i],
                 reference_formula_units=evidence.reference_formula_units[i],

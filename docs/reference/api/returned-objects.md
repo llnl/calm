@@ -132,7 +132,15 @@ Import: `calm.EnergyResult`. Associate a raw total potential energy with one exa
 
 ## `StrainedBulkReference` { #strainedbulkreference }
 
-Import: `calm.StrainedBulkReference`. Store one calculated strained-bulk reference with exact deformation and formula-unit evidence.
+Import: `calm.StrainedBulkReference`. A calculated or manually declared strained-bulk reference with exact deformation and formula-unit evidence.
+
+`total_energy_eV` is the energy of the reference cell in `atoms`. It equals
+`reference_formula_units * energy_eV_per_formula_unit`. The contribution
+subtracted for the target slab is `n_formula_units * energy_eV_per_formula_unit`.
+The two-contact normalization applies to the resulting excess. A saved manual
+record that substitutes the slab contribution for the reference-cell total
+fails validation. Recreate it from the original typed declaration under a
+fresh name. Loading never rewrites the stored evidence.
 
 **Key attributes:** `side`, `total_energy_eV`, `energy_eV_per_formula_unit`, `n_formula_units`, `reference_formula_units`, `reduced_composition`, `deformation_gradient_conventional`, `deformation_evidence`, `structure_fingerprint`, `calculator_evidence`, `atoms`
 

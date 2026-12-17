@@ -259,6 +259,14 @@ def test_manual_references_match_calculated_thermodynamics_for_all_formulas(inte
             for ref in manual.references
         )
         assert observed_values == pytest.approx(expected_mu)
+        if convention.formula == "interface_excess_strained_bulk":
+            for declared, computed in zip(manual.references, calculated.references, strict=True):
+                # Elemental Cu and Ni have one atom per reduced formula unit.
+                assert declared.reference_formula_units == len(declared.atoms)
+                assert declared.total_energy_eV == pytest.approx(computed.total_energy_eV, abs=2e-12)
+                assert declared.total_energy_eV == pytest.approx(
+                    len(declared.atoms) * declared.energy_eV_per_formula_unit, abs=2e-12
+                )
         assert derived_manual.numerator_eV == pytest.approx(derived_calc.numerator_eV, abs=2e-12)
         assert derived_manual.value_eV_per_A2 == pytest.approx(derived_calc.value_eV_per_A2, abs=2e-14)
         assert derived_manual.value_J_per_m2 == pytest.approx(derived_calc.value_J_per_m2, abs=2e-13)

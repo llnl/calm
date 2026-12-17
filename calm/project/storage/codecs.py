@@ -2178,6 +2178,14 @@ def _validate_manual_reference_set(
     rebuilt = manual_reference_energies(
         raw, convention=reference_set.convention, settings=settings
     )
+    if any(
+        isinstance(original, StrainedBulkReference) and original.total_energy_eV != expected.total_energy_eV
+        for original, expected in zip(reference_set.references, rebuilt.references, strict=True)
+    ):
+        raise ValueError(
+            "Manual reference-cell total conflicts with the typed declaration. "
+            "Recreate the references from the original per-formula-unit energies."
+        )
     if canonical_json(_identity_encode(rebuilt.compatibility)) != canonical_json(
         _identity_encode(reference_set.compatibility)
     ):
