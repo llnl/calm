@@ -446,6 +446,45 @@ It can omit later groups. Group sizes refer to the population before the cap.
 Call `view.refresh()` to evaluate the same criteria in a new committed view.
 Previously returned pages retain their original values.
 
+## Export files
+
+Use `calm.export()` for a single POSCAR, a batch of structures, a CSV table
+or a Matplotlib figure. Choose a path outside the project directory. The
+return value is a tuple of absolute paths, with the requested outputs first
+and any companions last. Existing files are protected.
+
+```python
+poscar, companion = calm.export(interface, "outputs/POSCAR", metadata="json")
+print(poscar, companion)
+with calm.open_project("geometry.calm") as project:
+    view = project.structures().order_by("area_A2").page()
+    table, = calm.export(view, "outputs/structures.csv")
+    batch = [project.load(entry) for entry in view]
+    files = calm.export(batch, "outputs/cells", metadata="yaml", track_in=project)
+    print(table, files, project.history("cu-interface")[-1]["files"])
+```
+
+A batch keeps the supplied order, including repeats. Filenames start at
+`000000.POSCAR`. Build candidates explicitly before exporting. Within a
+POSCAR, CALM groups atoms by species. Use the companion's zero-based
+`output_to_source` array to map each file position to its original atom.
+Check the cell, periodicity and supported constraints when transferring to
+another code. POSCAR cannot preserve arbitrary ASE arrays or nested metadata.
+
+Omit `metadata` to write only the requested files. With `"json"` or `"yaml"`,
+a batch has one `metadata.json` or `metadata.yaml` by default. Pass
+`per_member=True` for one companion per structure. Companions use relative
+filenames and include SHA-256 checksums. CSV exports use the supplied rows in
+order. Missing columns on a CALM page become empty cells. For a figure, use
+`calm.export(figure, "outputs/plot.pdf")` with the desired file extension.
+
+Tracking is optional. `track_in=project` logs paths, checksums and links
+to already saved inputs, including positions loaded from a selection.
+It leaves a single copy of each file at the destination. If the process
+is killed during publication, check which paths exist before retrying.
+Use `dataset.export()` for a validated dataset bundle with its splits and
+source evidence.
+
 ## Naming and lineage
 
 Use exact names that describe each structure or result. Saving identical

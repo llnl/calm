@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
-from hashlib import sha256
 from math import isfinite
 import os
 from pathlib import Path
@@ -18,6 +17,7 @@ import numpy as np
 from ase import Atoms
 from ase.calculators.calculator import compare_atoms
 
+from calm.operations.files import checksum, external_directory
 from calm.operations.observation import _owner
 
 _LEVELS = ("final", "history", "trajectory")
@@ -55,14 +55,6 @@ def owning_attempt(identifier):
         yield
     finally:
         _attempt.reset(token)
-
-
-def checksum(path: Path) -> str:
-    digest = sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,6 +329,7 @@ class Capture:
         if self.path is not None:
             from ase.io.trajectory import Trajectory
 
+            external_directory(self.path.parent)
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile(
                 dir=self.path.parent, delete=False, suffix=".traj"

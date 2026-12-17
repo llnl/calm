@@ -390,6 +390,11 @@ overrides, fresh-process relocation, changed checksums, ownership, failed
 publication and collision safety. The intrinsic scientific codecs retain
 their original fingerprints. Project result envelopes carry additional evidence.
 
+**Portable exports implemented.** [File controls](../tests/unit/test_exports_p07.py)
+exercise explicit paths, zero-based atom mappings, ordered repeats, headless
+plots, CSV pages, optional JSON and YAML companions, tracked history and
+failure handling before and after publication.
+
 - A counting calculator must receive zero additional requests for persistence.
   Check available and missing energy, forces and stress, all three retention
   levels and the calculation-over-campaign-over-project hierarchy. Export an

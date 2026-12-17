@@ -928,6 +928,15 @@
       "members": []
     },
     {
+      "name": "export",
+      "import_path": "calm.export",
+      "kind": "function",
+      "implementation": "calm.operations.export.export",
+      "group": "utilities",
+      "purpose": "Write structures, figures and CSV tables with optional metadata and project tracking.",
+      "members": []
+    },
+    {
       "name": "DatasetIdentityConflictError",
       "import_path": "calm.DatasetIdentityConflictError",
       "kind": "class",

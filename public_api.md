@@ -7,6 +7,8 @@ Call [`characterize()`](docs/use/materials.md#characterize-a-material-or-slab)
 on a material, surface, surface collection or interface for structural descriptors.
 Choose [optimization retention](docs/use/projects.md#choose-how-much-optimization-detail-to-keep)
 before execution. Read available final properties and history from `result.retained`.
+Use [`calm.export()`](docs/use/projects.md#export-files) for a structure,
+an ordered batch, a figure or a CSV table.
 
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
@@ -96,6 +98,7 @@ provides signatures and result attributes.
 | calm.ProjectPersistenceError | class | errors | Report that a directory-backed project cannot be opened or persisted safely. |
 | calm.UnsupportedReferenceWorkflowError | class | errors | Report a thermodynamic reference workflow that CALM does not implement. |
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
+| calm.export | function | utilities | Write structures, figures and CSV tables with optional metadata and project tracking. |
 | calm.DatasetIdentityConflictError | class | errors | Reject conflicting dataset declarations. |
 | calm.CampaignIdentityConflictError | class | errors | Reject conflicting campaign declarations. |
 <!-- public-api-table:end -->

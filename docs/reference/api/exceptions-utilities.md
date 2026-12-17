@@ -54,6 +54,21 @@ calm.tutorial_structure(name: str) -> Atoms
 
 **Related workflow:** [Build your first interface](../../learn/first-interface.md)
 
+## `export` { #export }
+
+Import: `calm.export`. Write structures, figures and CSV tables with optional metadata and project tracking.
+
+```text
+calm.export(
+    value: Any,
+    path: str | Path,
+    *,
+    metadata: str | None = None,
+    per_member: bool = False,
+    track_in: Any = None,
+) -> tuple[Path, ...]
+```
+
 ## `DatasetIdentityConflictError` { #datasetidentityconflicterror }
 
 Import: `calm.DatasetIdentityConflictError`. Reject conflicting deterministic project declarations.
