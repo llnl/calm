@@ -62,8 +62,9 @@ class _ScaledBlock:
     def set_scaled_positions(self, scaled_positions):
         self._scaled_positions = np.asarray(scaled_positions, dtype=float)
 
-    def wrap(self, *, eps):
+    def wrap(self, *, eps, pbc):
         del eps
+        assert pbc == (True, True, True)
         self.wrap_calls += 1
 
 

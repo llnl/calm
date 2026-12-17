@@ -19,7 +19,8 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
-from calm.slab.oriented.terminations import enumerate_all_terminations
+from calm.slab.oriented._thickness import _SlabSizing
+from calm.slab.oriented.terminations import _build_terminations
 from calm.slab.oriented.transforms import (
     ORIENTED_SLAB_TRANSFORMS_INFO_KEY,
     from_transforms_payload,
@@ -577,8 +578,7 @@ def generate_surfaces(
         requested_layers = resolved_layers
         target_thickness = None
         size_mode = "layers"
-        width_tol = 1e-4
-        max_n_layers = max(10, resolved_layers)
+        sizing = _SlabSizing(layers=resolved_layers)
     else:
         if isinstance(thickness, (bool, np.bool_)) or not isinstance(thickness, Real):
             raise TypeError("thickness must be a finite positive real number.")
@@ -587,20 +587,12 @@ def generate_surfaces(
             raise ValueError("thickness must be finite and positive.")
         requested_layers = None
         size_mode = "thickness"
-        width_tol = 1e-4
-        max_n_layers = 10
-        from calm.slab.oriented._thickness import plan_target_width_layers
 
         # Miller indices are defined in the standardized conventional basis,
         # matching the existing project slab path and the target-width kernel.
-        planner = plan_target_width_layers(
-            source_material.conventional_atoms().cell.array,
-            hkl,
-            target_width_A=target_thickness,
-            width_tolerance_A=width_tol,
-            max_n_layers=max_n_layers,
+        sizing = _SlabSizing.for_target_width(
+            source_material.conventional_atoms().cell.array, hkl, target_width_A=target_thickness,
         )
-        resolved_layers = planner.required_layers
     resolved_vacuum = nonnegative_finite_float("vacuum", vacuum)
 
     bulk = Bulk(
@@ -635,83 +627,64 @@ def generate_surfaces(
     if size_mode == "thickness":
         common["target_width_policy"] = "minimum_cartesian_atom_span"
         common["target_width_policy_version"] = 1
-        common["width_tolerance_A"] = width_tol
-        common["max_n_layers"] = max_n_layers
+        common["width_tolerance_A"] = sizing.width_tolerance_A
+        common["max_n_layers"] = sizing.max_n_layers
 
-    from calm.slab.oriented._thickness import SlabThicknessLimitError
-
-    while True:
-        generated = enumerate_all_terminations(
-            bulk,
-            hkl,
-            resolved_layers,
-            vacuum=resolved_vacuum,
-            reduce_inplane=True,
-            center_slab=True,
-            tolerance=common["layer_tolerance_A"],
-            position_tolerance_frac=common["position_tolerance_frac"],
-            stacking_tolerance_frac=common["stacking_tolerance_frac"],
-            max_stacking_order=common["max_stacking_order"],
-            **symmetry_settings,
+    generated = _build_terminations(
+        bulk,
+        hkl,
+        sizing,
+        vacuum=resolved_vacuum,
+        reduce_inplane=True,
+        center_slab=True,
+        tolerance=common["layer_tolerance_A"],
+        position_tolerance_frac=common["position_tolerance_frac"],
+        stacking_tolerance_frac=common["stacking_tolerance_frac"],
+        max_stacking_order=common["max_stacking_order"],
+        **symmetry_settings,
+    )
+    surfaces: list[Surface] = []
+    for item in generated:
+        atoms = item.slab
+        transform_payload = atoms.info.get(ORIENTED_SLAB_TRANSFORMS_INFO_KEY)
+        transform = from_transforms_payload(transform_payload).payload
+        metadata = dict(item.metadata)
+        top_identity = deepcopy(metadata["termination_top_identity"])
+        bottom_identity = deepcopy(metadata["termination_bottom_identity"])
+        pair_identity = deepcopy(metadata["termination_pair_identity"])
+        atoms.info["calm:termination_identity"] = {
+            "version": int(metadata["termination_identity_version"]),
+            "scheme": str(metadata["termination_identity_scheme"]),
+            "top": top_identity,
+            "bottom": bottom_identity,
+            "pair": pair_identity,
+            "shift": int(metadata["shift"]),
+        }
+        termination = {
+            "termination_top": str(metadata["top_composition"]),
+            "termination_bottom": str(metadata["bottom_composition"]),
+            "termination_shift": int(metadata["shift"]),
+            "termination_identity": deepcopy(metadata["termination_identity"]),
+            "termination_top_identity": top_identity,
+            "termination_bottom_identity": bottom_identity,
+            "termination_pair_identity": pair_identity,
+            "cut_fractional": float(metadata["cut_fractional"]),
+        }
+        surface = Surface._from_generated(
+            material=source_material,
+            atoms=atoms,
+            miller=tuple(int(value) for value in transform["hkl"]),
+            layers=metadata["layers"],
+            vacuum_per_side=resolved_vacuum,
+            size_mode=size_mode,
+            requested_layers=requested_layers,
+            target_thickness=target_thickness,
+            requested_miller=hkl,
+            termination=termination,
+            generation_common=common,
         )
-        surfaces: list[Surface] = []
-        spans: list[float] = []
-        for item in generated:
-            atoms = item.slab.copy()
-            atoms.info = deepcopy(item.slab.info)
-            transform_payload = atoms.info.get(ORIENTED_SLAB_TRANSFORMS_INFO_KEY)
-            transform = from_transforms_payload(transform_payload).payload
-            metadata = dict(item.metadata)
-            top_identity = deepcopy(metadata["termination_top_identity"])
-            bottom_identity = deepcopy(metadata["termination_bottom_identity"])
-            pair_identity = deepcopy(metadata["termination_pair_identity"])
-            atoms.info["calm:termination_identity"] = {
-                "version": int(metadata["termination_identity_version"]),
-                "scheme": str(metadata["termination_identity_scheme"]),
-                "top": top_identity,
-                "bottom": bottom_identity,
-                "pair": pair_identity,
-                "shift": int(metadata["shift"]),
-            }
-            termination = {
-                "termination_top": str(metadata["top_composition"]),
-                "termination_bottom": str(metadata["bottom_composition"]),
-                "termination_shift": int(metadata["shift"]),
-                "termination_identity": deepcopy(metadata["termination_identity"]),
-                "termination_top_identity": top_identity,
-                "termination_bottom_identity": bottom_identity,
-                "termination_pair_identity": pair_identity,
-                "cut_fractional": float(metadata["cut_fractional"]),
-            }
-            surface = Surface._from_generated(
-                material=source_material,
-                atoms=atoms,
-                miller=tuple(int(value) for value in transform["hkl"]),
-                layers=resolved_layers,
-                vacuum_per_side=resolved_vacuum,
-                size_mode=size_mode,
-                requested_layers=requested_layers,
-                target_thickness=target_thickness,
-                requested_miller=hkl,
-                termination=termination,
-                generation_common=common,
-            )
-            surfaces.append(surface)
-            spans.append(float((transform.get("vacuum_info") or {}).get(
-                "slab_thickness_z", surface.thickness
-            )))
-
-        if target_thickness is None or all(
-            span + width_tol >= target_thickness for span in spans
-        ):
-            return SurfaceCollection(surfaces)
-        next_layers = resolved_layers + 1
-        if next_layers > max_n_layers:
-            raise SlabThicknessLimitError(
-                "The selected surface terminations did not satisfy the requested "
-                f"thickness within max_n_layers={max_n_layers}."
-            )
-        resolved_layers = next_layers
+        surfaces.append(surface)
+    return SurfaceCollection(surfaces)
 
 
 def _geometry(atoms: Atoms) -> dict[str, np.ndarray]:

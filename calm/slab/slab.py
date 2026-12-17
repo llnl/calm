@@ -27,6 +27,7 @@ from ase.formula import Formula
 from calm.bulk.bulk import Bulk
 from calm.exceptions import SlabError
 from calm.slab.oriented._coordination import build_slab_coordination
+from calm.slab.oriented._thickness import _SlabSizing
 from calm.slab.oriented.transforms import (
     ORIENTED_SLAB_TRANSFORMS_INFO_KEY,
     OrientedSlabTransforms,
@@ -223,19 +224,6 @@ class Slab:
         self.is_stoichiometric: bool = False
         self.stoich_info: Dict[str, Any] = {}
 
-        target_width = None
-        width_tolerance = float(spec.width_tol)
-        max_n_layers = int(spec.max_n_layers)
-        if spec.target_width is not None:
-            target_width = float(spec.target_width)
-            self.Nlay = self._get_nlay_for_target_width(
-                bulk=self.bulk.conv,
-                hkl=self.hkl,
-                target_width=target_width,
-                max_n_layers=max_n_layers,
-                width_tol=width_tolerance,
-            )
-
         # Build slab via the modern oriented-slab pipeline.
         #
         # This path constructs the primitive surface cell directly from the
@@ -244,10 +232,6 @@ class Slab:
         # primitive-cell search in the slab Cartesian frame.
         from calm.slab.oriented.model import (
             build_oriented_slab as _build_oriented_slab,
-        )
-        from calm.slab.oriented._thickness import (
-            SlabThicknessLimitError,
-            target_width_is_satisfied,
         )
 
         def build_result(layer_count: int):
@@ -265,24 +249,39 @@ class Slab:
                 wrap=bool(self.spec.wrap),
             )
 
-        result = build_result(self.Nlay)
-        if target_width is not None:
-            while not target_width_is_satisfied(
-                self._get_width(result.block),
-                target_width_A=target_width,
-                width_tolerance_A=width_tolerance,
-            ):
-                if self.Nlay >= max_n_layers:
-                    measured = self._get_width(result.block)
-                    raise SlabThicknessLimitError(
-                        "The constructed slab did not satisfy target_width "
-                        f"within max_n_layers={max_n_layers}: measured "
-                        f"atom span={measured:.12g} angstrom, requested "
-                        f"target_width={target_width:.12g} angstrom with "
-                        f"width_tol={width_tolerance:.12g} angstrom."
-                    )
-                self.Nlay += 1
-                result = build_result(self.Nlay)
+        if spec.target_width is None:
+            result = build_result(self.Nlay)
+        else:
+            sizing = _SlabSizing.for_target_width(
+                bulk.conv.cell.array,
+                self.hkl,
+                target_width_A=spec.target_width,
+                width_tolerance_A=spec.width_tol,
+                max_n_layers=spec.max_n_layers,
+            )
+            one = build_result(1)
+            step = float(one.block.cell[2, 2])
+
+            def cut_span(built):
+                # This unregistered path can unwrap at the largest gap.
+                # Measure the same images as the final cut, before padding.
+                info = built.transforms.vacuum_info
+                return (
+                    float(info["slab_thickness_z"])
+                    if info
+                    else self._get_width(built.block)
+                )
+
+            span = cut_span(one)
+            while True:
+                size = sizing.plan(
+                    {0: span}, step_A=step, atoms_per_step=len(one.block)
+                )[0]
+                self.Nlay = size.layers
+                result = one if self.Nlay == 1 else build_result(self.Nlay)
+                if sizing.accepts(size, cut_span(result), shift=0):
+                    break
+                sizing = sizing.after_undershoot(self.Nlay)
 
         self.atoms = result.slab
 
@@ -314,9 +313,10 @@ class Slab:
             mm = float(spec.magmom)
             self.atoms.set_initial_magnetic_moments([mm] * len(self.atoms))
 
-        # Optional wrapping
+        # The builder has already selected the normal images. Wrapping z
+        # again can move the top plane through a very small padding gap.
         if bool(spec.wrap):
-            self.atoms.wrap()
+            self.atoms.wrap(pbc=(True, True, False))
 
         # Optional constraint policy
         if int(spec.fixed_layers) > 0:
@@ -655,33 +655,6 @@ class Slab:
             return int(h), int(k), int(l)
 
         raise SlabError("Invalid number of Miller indices provided (expected 3 or 4).")
-
-    @staticmethod
-    def _get_nlay_for_target_width(
-        bulk: Atoms,
-        hkl: Tuple[int, int, int],
-        target_width: float,
-        max_n_layers: int,
-        width_tol: float,
-    ) -> int:
-        """Return the authoritative initial target-width layer estimate.
-
-        ``target_width`` is a requested minimum Cartesian atom span for the
-        final finite slab before vacuum. The reciprocal-lattice plan supplies
-        an initial count; :class:`Slab` then verifies the measured atom span and
-        increments the count until the request is met or ``max_n_layers`` is
-        exhausted.
-        """
-        from calm.slab.oriented._thickness import plan_target_width_layers
-
-        plan = plan_target_width_layers(
-            np.asarray(bulk.cell.array, dtype=float),
-            hkl,
-            target_width_A=target_width,
-            width_tolerance_A=width_tol,
-            max_n_layers=max_n_layers,
-        )
-        return int(plan.required_layers)
 
     @staticmethod
     def _get_width(atoms: Atoms) -> float:

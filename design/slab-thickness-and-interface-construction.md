@@ -1,7 +1,7 @@
 # Slab thickness and periodic bicrystal construction
 
-**ST01 and ST02 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
-ST03–ST08 remain proposed. The public API, scientific defaults, saved
+**ST01–ST03 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+ST04–ST08 remain proposed. The public API, scientific defaults, saved
 projects and release decisions are unchanged.
 
 ## Scientific requirement
@@ -19,7 +19,7 @@ boundary of a finite cut was changed, or whether the atoms were sheared.
 The current finite-cut construction preserves the selected atomic positions.
 It cannot certify bulk periodicity from the shape of the returned cell.
 
-## Evidence from the current implementation
+## Evidence before ST03
 
 The unrelaxed Cu(111)/Ni(111) comparison used the tutorial bulks, three Ni
 stacking steps and a 2.4 Å gap at each contact. All four builds had the same
@@ -64,10 +64,10 @@ three different sizing problems.
   span 15.337190 Å. The current 7.5 Å request reaches the ten-step limit.
   An exact normal repeat can be too costly even for a cubic crystal.
 
-The current [width estimate](../calm/slab/oriented/_thickness.py) starts at
+The version-1 [width estimate](../calm/slab/oriented/_thickness.py) starts at
 `ceil((target − tolerance) / d_hkl) + 1` using the conventional cell.
-[Surface generation](../calm/slab/surface.py) increments one count until
-**all** cuts pass. The estimate can skip valid sizes for a multi-plane
+[Surface generation](../calm/slab/surface.py) previously incremented one count
+until **all** cuts passed. The estimate can skip valid sizes for a multi-plane
 motif. It also conflates conventional plane spacing and primitive stacking
 height for some centered lattices. The [termination code](../calm/slab/oriented/terminations.py)
 already measures a one-step normal period, lateral translation and stacking
@@ -258,6 +258,71 @@ existing public entry points and keep the historical fixtures intact.
     and repository run passed 1,615 tests with zero failures or skips.
     The final inventory added only the tighter-tolerance case above,
     which passed in the focused run.
+- [x] **ST03** added [cut planning and image controls](../tests/slab/test_cut_sizing.py).
+  The public path keeps the version-1 conventional count floor, a common
+  count across shifts, the 10-step width cap and the 0.0001 Å tolerance.
+  Explicit counts remain hard. The private planner measures the actual
+  one-step site heights at each cut. Each distinct count shares a periodic
+  block. The final span decides ties at the builder's fractional rounding
+  precision. At 9.0251 Å on Cu(100), the measured six-step span falls
+  about 4 × 10⁻¹² Å short after tolerance, so seven steps are required.
+  - The private exact-closure policy resolves 7 Å Li₂O(111) to 3, 6, 3
+    steps in shift order. The middle cut spans 14.777510 Å and overshoots by
+    7.777510 Å. A 10 Å upper bound rejects the collection before allocating
+    a repeated block. The supported call still returns 4, 4, 4. Exposing
+    different counts or new limits remains an owner decision.
+  - Science and quality reviews prompted checks of ordered images before
+    boundary replacement, upper-limit ties, independent mutable outputs
+    and near-boundary wrapping. The internal `Slab` path also uses the
+    planner, measures its own largest-gap cut when padded and preserves
+    selected normal images during final wrapping. With 10⁻⁷ Å per side on
+    two Cu(111) steps, the returned atom span now agrees with the 2.084234 Å
+    recorded width. Previously the final wrap left a 2 × 10⁻⁷ Å atom span.
+  - All 118 initial controls passed before and after changing the surface
+    path. The final ST02 selection plus `tests/slab/test_cut_sizing.py`
+    passed 322 tests including 22 new cases. The broader slab, interface,
+    symmetry, regression, identity, selected project and material, public,
+    examples (including ASE/EMT) and architecture selection passed 1,414
+    tests. Both runs had zero failures and skips. Ruff passed on changed
+    Python files.
+  - Compared 96 public requests with `0b7f0d0` across Cu(100), Cu(210),
+    Ni(−2,−2,−2), W(110), LiF(100) and Li₂O(111), (−1,−1,−1), (100).
+    Targets were 0.0001, 0.5, 4.168, 7, 9.0251 and 12 Å with 0 or 5 Å
+    padding per side. The 152 returned surfaces agreed exactly in count,
+    shift, scientific ID, span and positions. Both rejected the same four
+    Cu(210) requests at the ten-step limit.
+
+### ST03 performance
+
+Compared `0b7f0d0` with ST03 in separate source copies on Apple M1 Max,
+macOS arm64, in the baseline science environment below. Each case used
+five fresh processes per revision in alternating order, one first call
+then three warm calls per process. The values are medians ± median absolute
+deviation, with each process contributing its median warm call. The timed
+region starts with an existing ASE input for `calm.generate_surfaces` and
+includes material preparation. Vacuum was zero. OMP, OpenBLAS, MKL and
+Accelerate thread limits were one and `PYTHONHASHSEED=0`. Peak RSS uses
+macOS `ru_maxrss` divided by 2²⁰ for the whole process, including imports,
+calls and output checks. Counts of `builder.build_oriented_slab` include
+classification and were collected separately from timing.
+
+| Case | Builds before → after | First call (ms) | Warm call (ms) | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Cu(111), 4.168 Å | 3 → 2 | 111.14 ± 1.93 → 102.30 ± 0.61 | 68.83 ± 0.43 → 58.86 ± 0.52 | 86.23 ± 1.41 → 86.66 ± 0.27 |
+| Cu(100), 14 Å | 15 → 2 | 205.39 ± 1.34 → 103.85 ± 1.33 | 160.62 ± 1.09 → 59.42 ± 0.86 | 87.08 ± 1.02 → 87.80 ± 0.41 |
+| Cu(210), 7.5 Å, cap rejection | 15 → 1 | 206.12 ± 1.48 → 99.16 ± 0.62 | 162.05 ± 1.28 → 55.37 ± 0.29 | 87.38 ± 0.53 → 86.89 ± 0.81 |
+| Li₂O(111), 7 Å | 7 → 2 | 201.02 ± 1.14 → 152.37 ± 0.82 | 158.75 ± 0.40 → 108.23 ± 0.59 | 86.14 ± 0.80 → 86.81 ± 0.55 |
+| Li₂O(111), 3 steps | 7 → 2 | 201.27 ± 2.87 → 153.75 ± 0.50 | 158.81 ± 0.66 → 109.35 ± 0.63 | 87.03 ± 0.61 → 87.44 ± 0.72 |
+| Cu(111), 1 step | 3 → 1 | 114.05 ± 1.77 → 102.68 ± 0.63 | 68.56 ± 0.99 → 56.33 ± 1.17 | 86.61 ± 1.06 → 87.55 ± 1.16 |
+| Private Li₂O(111), 3/6/3 steps | 6 → 3 | 61.00 ± 0.82 → 27.24 ± 0.24 | 54.37 ± 0.65 → 21.95 ± 0.20 | 87.30 ± 1.17 → 86.83 ± 0.66 |
+
+Successful public calls matched in scientific IDs, termination pair identities,
+ordered species, cells and positions. Both Cu(210) runs raised the ten-step
+limit error. The private comparison starts from a prepared `Bulk`. The
+baseline built each preselected shift and count separately. ST03 planned
+and grouped the cuts from a 7 Å target. ASE numbers, cells, positions and
+metadata matched exactly. Median peak RSS rose by up to 0.94 MiB on the
+successful public cases. These small workloads show no general memory saving.
 
 ## Baseline checks
 

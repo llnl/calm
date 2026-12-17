@@ -1,15 +1,8 @@
-"""Import-light slab target-width contract.
-
-The public ``target_width`` control is a minimum Cartesian atom-span request for
-the final finite slab, evaluated before vacuum is added.  A reciprocal-lattice
-estimate supplies the initial layer count; the atomistic builder then increases
-the count until the measured span satisfies the request or the declared hard
-cap is reached.
-"""
+"""Plan finite cuts by their Cartesian atom span before adding vacuum."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import ceil, gcd, isfinite
 from numbers import Integral
 from typing import Iterable
@@ -23,7 +16,7 @@ SLAB_TARGET_WIDTH_POLICY_VERSION = 1
 
 
 class SlabThicknessLimitError(ValueError):
-    """Raised when ``max_n_layers`` prevents satisfying ``target_width``."""
+    """A requested slab exceeds a declared size limit."""
 
 
 def _positive_integer(name: str, value: object) -> int:
@@ -144,7 +137,10 @@ def plan_target_width_layers(
     hkl_reduced = reduce_miller_index(hkl)
     spacing = interplanar_spacing_A(cell_rows_A, hkl_reduced)
     effective_target = max(target - tolerance, 0.0)
-    required = max(1, int(ceil(effective_target / spacing)) + 1)
+    estimate = effective_target / spacing
+    if not isfinite(estimate):
+        raise SlabThicknessLimitError(f"target_width exceeds max_n_layers={cap}.")
+    required = max(1, int(ceil(estimate)) + 1)
     if required > cap:
         raise SlabThicknessLimitError(
             "target_width requires at least "
@@ -176,6 +172,173 @@ def target_width_is_satisfied(
     target = _finite_positive("target_width_A", target_width_A)
     tolerance = _finite_nonnegative("width_tolerance_A", width_tolerance_A)
     return actual + tolerance >= target
+
+
+@dataclass(frozen=True)
+class _CutSize:
+    layers: int
+    span_A: float
+    atom_count: int
+    overshoot_A: float
+
+
+@dataclass(frozen=True)
+class _SlabSizing:
+    """Private sizing inputs. The supported width policy keeps a common count."""
+
+    layers: int | None = None
+    target_width_A: float | None = None
+    width_tolerance_A: float = 1e-4
+    minimum_layers: int = 1
+    max_n_layers: int = 10
+    exact_closure: bool = False
+    max_span_A: float | None = None
+    max_atoms: int | None = None
+
+    @classmethod
+    def for_target_width(
+        cls,
+        cell_rows_A: np.ndarray,
+        hkl: Iterable[int],
+        *,
+        target_width_A: float,
+        width_tolerance_A: float = 1e-4,
+        max_n_layers: int = 10,
+    ) -> _SlabSizing:
+        """Preserve the conventional estimate as the version-1 count floor."""
+        plan = plan_target_width_layers(
+            cell_rows_A,
+            hkl,
+            target_width_A=target_width_A,
+            width_tolerance_A=width_tolerance_A,
+            max_n_layers=max_n_layers,
+        )
+        return cls(
+            target_width_A=plan.target_width_A,
+            width_tolerance_A=plan.width_tolerance_A,
+            minimum_layers=plan.required_layers,
+            max_n_layers=plan.max_n_layers,
+        )
+
+    def accepts(self, size: _CutSize, measured_A: float, *, shift: int) -> bool:
+        """Use the actual span for both limits, including rounding at a tie."""
+        if not isfinite(measured_A) or abs(measured_A - size.span_A) > 2e-8:
+            raise ValueError("The selected cut disagrees with its planned atom span.")
+        if self.max_span_A is not None and measured_A > self.max_span_A:
+            raise SlabThicknessLimitError(
+                f"Shift {shift} spans {measured_A:.12g} Å, exceeding max_span_A={self.max_span_A}."
+            )
+        return self.target_width_A is None or target_width_is_satisfied(
+            measured_A,
+            target_width_A=self.target_width_A,
+            width_tolerance_A=self.width_tolerance_A,
+        )
+
+    def after_undershoot(self, layers: int) -> _SlabSizing:
+        """Advance past a borderline count, retaining every cap and closure rule."""
+        return replace(self, minimum_layers=layers + 1)
+
+    def plan(
+        self,
+        spans_A: dict[int, float],
+        *,
+        step_A: float,
+        atoms_per_step: int,
+        normal_order: int | None = None,
+    ) -> dict[int, _CutSize]:
+        """Resolve all registered shifts before allocating a repeated block.
+
+        For a fixed cut, each additional step adds exactly one primitive
+        normal height to the atom span. Only the private exact-closure
+        policy rounds a minimum to a multiple of the certified order.
+        """
+        if (self.layers is None) == (self.target_width_A is None):
+            raise ValueError("Supply exactly one of layers or target_width_A.")
+        if not spans_A:
+            raise ValueError("At least one cut is required.")
+        step = _finite_positive("step_A", step_A)
+        atoms = _positive_integer("atoms_per_step", atoms_per_step)
+        spans = {k: _finite_nonnegative("span_A", w) for k, w in spans_A.items()}
+        limit = (
+            None
+            if self.max_span_A is None
+            else _finite_nonnegative("max_span_A", self.max_span_A)
+        )
+        budget = (
+            None
+            if self.max_atoms is None
+            else _positive_integer("max_atoms", self.max_atoms)
+        )
+        q = _positive_integer("normal_order", normal_order) if self.exact_closure else 1
+        target = self.target_width_A
+        if target is None:
+            count = _positive_integer("layers", self.layers)
+            if count % q:
+                lower = count - count % q
+                adjacent = (lower, lower + q) if lower else (q,)
+                raise ValueError(
+                    f"layers={count} must be a multiple of normal order {q}. "
+                    f"Adjacent compatible counts are {adjacent}."
+                )
+            counts = dict.fromkeys(spans, count)
+        else:
+            target = _finite_positive("target_width_A", target)
+            tol = _finite_nonnegative("width_tolerance_A", self.width_tolerance_A)
+            cap = _positive_integer("max_n_layers", self.max_n_layers)
+            floor = _positive_integer("minimum_layers", self.minimum_layers)
+            # The builder rounds scaled positions to 12 decimals. Within
+            # that uncertainty, measure the smaller count first. Never
+            # extend the tolerance on the final materialized slab.
+            uncertainty = _span_roundoff(cap, step)
+            counts = {}
+            for shift, span in spans.items():
+                needed = _minimum_steps(span, step, target, tol + uncertainty)
+                count = ((max(needed, floor) + q - 1) // q) * q
+                if count > cap:
+                    raise SlabThicknessLimitError(
+                        f"Shift {shift} requires {count} steps ({count * atoms} atoms), "
+                        f"exceeding max_n_layers={cap}."
+                    )
+                counts[shift] = count
+            if not self.exact_closure:
+                counts = dict.fromkeys(spans, max(counts.values()))
+
+        sizes = {}
+        for shift, count in counts.items():
+            span = spans[shift] + (count - 1) * step
+            if limit is not None and span > limit + _span_roundoff(count, step):
+                raise SlabThicknessLimitError(
+                    f"Shift {shift} needs {count} steps spanning {span:.9g} Å, "
+                    f"exceeding max_span_A={limit}."
+                )
+            if budget is not None and count * atoms > budget:
+                raise SlabThicknessLimitError(
+                    f"Shift {shift} needs {count} steps ({count * atoms} atoms), "
+                    f"exceeding max_atoms={budget}."
+                )
+            excess = 0.0 if target is None else max(0.0, span - target)
+            sizes[shift] = _CutSize(count, span, count * atoms, excess)
+        return sizes
+
+
+def _span_roundoff(count: int, step: float) -> float:
+    """Allow for both endpoints of the one-step and repeated blocks in Å."""
+    return min(2e-8, 2e-12 * count * step)
+
+
+def _minimum_steps(span: float, step: float, target: float, tolerance: float) -> int:
+    """Check the inclusive endpoint directly to avoid a rounded-up quotient."""
+    quotient = (target - tolerance - span) / step
+    if not isfinite(quotient):
+        raise SlabThicknessLimitError(
+            "The requested span exceeds the supported step count."
+        )
+    count = 1 + max(0, ceil(quotient))
+    if count > 1 and span + (count - 2) * step + tolerance >= target:
+        return count - 1
+    if span + (count - 1) * step + tolerance < target:
+        return count + 1
+    return count
 
 
 __all__ = [

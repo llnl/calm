@@ -13,12 +13,14 @@ model.
 from __future__ import annotations
 
 from collections import Counter
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
 
 import numpy as np
 
 from calm.slab.oriented._primitive import PrimitiveNormalRepeat, primitive_normal_repeat
+from calm.slab.oriented._thickness import _CutSize, _SlabSizing
 from calm.slab.oriented.termination_identity import (
     DecoratedLayerAtom,
     DecoratedPeriodicLayer,
@@ -33,6 +35,7 @@ from calm.slab.oriented.termination_identity import (
 if TYPE_CHECKING:
     from ase import Atoms
     from calm.bulk.bulk import Bulk
+    from calm.slab.oriented.model import OrientedSlabResult
 
 
 class LayerInfo(NamedTuple):
@@ -380,11 +383,39 @@ def identify_unique_terminations(
     independently of the slab frame, cut, number of steps and vacuum.
     """
 
+    if int(layers) <= 0:
+        raise ValueError("layers must be a positive integer")
+    _, candidates = _analyze_terminations(
+        bulk,
+        hkl,
+        tolerance=tolerance,
+        position_tolerance_frac=position_tolerance_frac,
+        stacking_tolerance_frac=stacking_tolerance_frac,
+        max_stacking_order=max_stacking_order,
+        surface_symmetry_mode=surface_symmetry_mode,
+        surface_symprec=surface_symprec,
+        surface_angle_tolerance=surface_angle_tolerance,
+        surface_metric_tolerance=surface_metric_tolerance,
+    )
+    return candidates
+
+
+def _analyze_terminations(
+    bulk: Bulk,
+    hkl: tuple[int, int, int],
+    tolerance: float = 0.3,
+    *,
+    position_tolerance_frac: float = 1e-6,
+    stacking_tolerance_frac: float = 1e-8,
+    max_stacking_order: int = 96,
+    surface_symmetry_mode: str = "discover",
+    surface_symprec: float | None = None,
+    surface_angle_tolerance: float = 1e-8,
+    surface_metric_tolerance: float = 1e-5,
+) -> tuple[OrientedSlabResult, list[dict[str, Any]]]:
+    """One periodic step and all registered cuts, independent of size."""
     from calm.slab.oriented.model import build_oriented_slab
 
-    repeat_count = int(layers)
-    if repeat_count <= 0:
-        raise ValueError("layers must be a positive integer")
     result = build_oriented_slab(
         bulk,
         hkl=hkl,
@@ -429,14 +460,16 @@ def identify_unique_terminations(
         periodic_layers,
         stacking_translation_frac=stacking_translation,
         normal_period_A=normal_period,
-        slab_repeat_count=repeat_count,
+        # A whole number of steps always puts the next layer after
+        # the top layer on the bottom, modulo the one-step motif.
+        slab_repeat_count=1,
         symmetry_operations=symmetry_operations,
         layer_tolerance_A=tolerance,
         position_tolerance_frac=position_tolerance_frac,
         stacking_tolerance_frac=stacking_tolerance_frac,
         max_stacking_order=max_stacking_order,
     )
-    return [
+    return result, [
         _identity_metadata(
             item,
             layers=periodic_layers,
@@ -486,7 +519,12 @@ def _shift_periodic_cut(
     block_fractional_cut = cut / repeats
     scaled[:, 2] = np.mod(scaled[:, 2] - block_fractional_cut, 1.0)
     shifted.set_scaled_positions(scaled)
-    shifted.wrap(eps=1e-5)
+    # Keep the original ASE arithmetic (including last bits in snapshot
+    # IDs) where wrapping z is a no-op. At the top seam it can instead
+    # move a selected site through the tilted c, so wrap only in plane.
+    eps = 1e-5
+    safe_z = bool(np.all(scaled[:, 2] < 1.0 - eps - 1e-12))
+    shifted.wrap(pbc=(True, True, safe_z), eps=eps)
     return shifted
 
 
@@ -560,12 +598,14 @@ def build_slab_with_termination(
 ) -> tuple[Atoms, str]:
     """Build a finite slab by selecting a canonical cleavage phase."""
 
-    from calm.slab.oriented.model import build_oriented_slab
-
-    candidates = identify_unique_terminations(
+    (item,) = _build_terminations(
         bulk,
         hkl,
-        layers=layers,
+        _SlabSizing(layers=layers),
+        termination_shift=termination_shift,
+        vacuum=vacuum,
+        reduce_inplane=reduce_inplane,
+        center_slab=center_slab,
         tolerance=tolerance,
         position_tolerance_frac=position_tolerance_frac,
         stacking_tolerance_frac=stacking_tolerance_frac,
@@ -575,27 +615,7 @@ def build_slab_with_termination(
         surface_angle_tolerance=surface_angle_tolerance,
         surface_metric_tolerance=surface_metric_tolerance,
     )
-    candidate = _candidate_for_shift(candidates, termination_shift)
-    result = build_oriented_slab(
-        bulk,
-        hkl=hkl,
-        layers=int(layers),
-        vacuum=None,
-        reduce_inplane=reduce_inplane,
-        center_slab=False,
-        wrap=True,
-    )
-    shifted = _shift_periodic_cut(
-        result.block,
-        float(candidate["cut_fractional"]),
-        repeat_count=int(layers),
-    )
-    slab = _add_boundary_vacuum(
-        shifted,
-        vacuum=vacuum,
-        center_slab=center_slab,
-    )
-    return slab, str(termination_label or candidate["label"])
+    return item.slab, str(termination_label or item.label)
 
 
 def enumerate_all_terminations(
@@ -617,10 +637,13 @@ def enumerate_all_terminations(
 ) -> list[EnumeratedTermination]:
     """Build every canonical decorated termination class."""
 
-    candidates = identify_unique_terminations(
+    return _build_terminations(
         bulk,
         hkl,
-        layers=layers,
+        _SlabSizing(layers=layers),
+        vacuum=vacuum,
+        reduce_inplane=reduce_inplane,
+        center_slab=center_slab,
         tolerance=tolerance,
         position_tolerance_frac=position_tolerance_frac,
         stacking_tolerance_frac=stacking_tolerance_frac,
@@ -630,37 +653,144 @@ def enumerate_all_terminations(
         surface_angle_tolerance=surface_angle_tolerance,
         surface_metric_tolerance=surface_metric_tolerance,
     )
-    results: list[EnumeratedTermination] = []
-    for candidate in candidates:
-        shift = int(candidate["shift"])
-        label = str(candidate["label"])
-        slab, actual_label = build_slab_with_termination(
-            bulk,
-            hkl,
-            layers,
-            termination_shift=shift,
-            termination_label=label,
-            vacuum=vacuum,
-            reduce_inplane=reduce_inplane,
-            center_slab=center_slab,
-            tolerance=tolerance,
-            position_tolerance_frac=position_tolerance_frac,
-            stacking_tolerance_frac=stacking_tolerance_frac,
-            max_stacking_order=max_stacking_order,
-            surface_symmetry_mode=surface_symmetry_mode,
-            surface_symprec=surface_symprec,
-            surface_angle_tolerance=surface_angle_tolerance,
-            surface_metric_tolerance=surface_metric_tolerance,
-        )
-        results.append(
-            EnumeratedTermination(
-                slab=slab,
-                label=actual_label,
-                shift=shift,
-                metadata=dict(candidate),
+
+
+def _verify_cut_images(
+    one: OrientedSlabResult,
+    repeated: OrientedSlabResult,
+    shifted: Atoms,
+    cut: float,
+    size: _CutSize,
+) -> None:
+    """Check every selected site against the one-step motif before padding.
+
+    ASE repeats in cell-major order. Undo the common fractional cut shift,
+    then recover each site's integer step and its in-plane lattice image.
+    A reduced c can differ from N one-step translations by a lattice vector.
+    """
+    n = size.layers
+    if len(shifted) != size.atom_count or not np.array_equal(
+        shifted.numbers, np.tile(one.block.numbers, n)
+    ):
+        raise ValueError("The cut does not preserve the ordered primitive species.")
+    frame = repeated.transforms.R_conv_to_slab @ one.transforms.R_slab_to_conv
+    motif = one.block.positions @ frame.T
+    step = frame @ one.block.cell[2]
+    cell = shifted.cell.array
+    expected_z = (repeated.block.positions[:, 2] - (cut / n) * cell[2, 2]) % cell[2, 2]
+    if not np.allclose(shifted.positions[:, 2], expected_z, atol=2e-8, rtol=0):
+        raise ValueError("The cut changed the order of the selected stacking images.")
+    delta = shifted.positions.reshape(n, -1, 3) + (cut / n) * cell[2] - motif
+    orders = np.rint(delta[:, :, 2] / step[2])
+    first = np.ceil(cut - motif[:, 2] / step[2])
+    expected = first + np.arange(n)[:, None]
+    if not np.array_equal(np.sort(orders, axis=0), expected):
+        raise ValueError("The selected cut has missing or incorrect stacking images.")
+    delta -= orders[:, :, None] * step
+    lateral = np.rint(delta[:, :, :2] @ np.linalg.inv(cell[:2, :2]))
+    # Same Cartesian image tolerance as the molecular cut diagnostic.
+    if not np.allclose(delta, lateral @ cell[:2], atol=2e-8, rtol=0):
+        raise ValueError("The selected cut has inconsistent primitive site images.")
+
+
+def _build_terminations(
+    bulk: Bulk,
+    hkl: tuple[int, int, int],
+    sizing: _SlabSizing,
+    *,
+    termination_shift: int | None = None,
+    vacuum: float = 10.0,
+    reduce_inplane: bool = True,
+    center_slab: bool = True,
+    **classification: Any,
+) -> list[EnumeratedTermination]:
+    """Build one periodic block per distinct count and retain canonical order."""
+    from calm.slab.oriented.model import build_oriented_slab
+
+    one, candidates = _analyze_terminations(bulk, hkl, **classification)
+    if termination_shift is not None:
+        candidates = [_candidate_for_shift(candidates, termination_shift)]
+    step = candidates[0]["normal_period_A"]
+    # Measure actual sites. A layer centroid can hide a corrugated face.
+    z = one.block.positions[:, 2]
+    spans = {
+        item["shift"]: float(np.ptp((z - item["cut_fractional"] * step) % step))
+        for item in candidates
+    }
+    order = candidates[0]["normal_repeat_order"]
+    sizes = sizing.plan(
+        spans,
+        step_A=step,
+        atoms_per_step=len(one.block),
+        normal_order=order,
+    )
+    groups: dict[int, list[dict[str, Any]]] = {}
+    for item in candidates:
+        groups.setdefault(sizes[item["shift"]].layers, []).append(item)
+    built = {}
+    while groups:
+        # Ascending counts let a borderline cut join a later group without
+        # rebuilding its block or retaining earlier blocks in memory.
+        count = min(groups)
+        group = groups.pop(count)
+        result = (
+            one
+            if count == 1 and reduce_inplane
+            else build_oriented_slab(
+                bulk,
+                hkl=hkl,
+                layers=count,
+                vacuum=None,
+                reduce_inplane=reduce_inplane,
+                center_slab=False,
+                wrap=True,
             )
         )
-    return results
+        missed = []
+        if not sizing.exact_closure:
+            group.sort(key=lambda item: sizes[item["shift"]].span_A)
+        for item in group:
+            shift = item["shift"]
+            cut = item["cut_fractional"]
+            size = sizes[shift]
+            shifted = _shift_periodic_cut(result.block, cut, repeat_count=count)
+            _verify_cut_images(one, result, shifted, cut, size)
+            measured = float(np.ptp(shifted.positions[:, 2]))
+            if not sizing.accepts(size, measured, shift=shift):
+                if not sizing.exact_closure:
+                    missed = group
+                    built.clear()
+                    break
+                missed.append(item)
+                continue
+            slab = _add_boundary_vacuum(shifted, vacuum=vacuum, center_slab=center_slab)
+            # ASE copies the info mapping shallowly. Sibling cuts must not
+            # share mutable transform payloads when they use the same block.
+            slab.info = deepcopy(slab.info)
+            excess = (
+                max(0.0, measured - sizing.target_width_A)
+                if sizing.target_width_A
+                else 0.0
+            )
+            built[shift] = EnumeratedTermination(
+                slab=slab,
+                label=item["label"],
+                shift=shift,
+                metadata={**item, "layers": count, "overshoot_A": excess},
+            )
+        if missed:
+            remaining = {item["shift"]: spans[item["shift"]] for item in missed}
+            sizes.update(
+                sizing.after_undershoot(count).plan(
+                    remaining,
+                    step_A=step,
+                    atoms_per_step=len(one.block),
+                    normal_order=order,
+                )
+            )
+            for item in missed:
+                groups.setdefault(sizes[item["shift"]].layers, []).append(item)
+    return [built[item["shift"]] for item in candidates]
 
 
 def has_multiple_enumerated_terminations(
