@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from calm.calculators.potential import Potential
 from calm.exceptions import ProjectPersistenceError
 from calm.operations.observation import observe_with, suspended
+from calm.operations import retention as retention_policy
 from calm.project.discovery import Inventory, InventoryEntry
 from calm.project.recording import Origins, POLICIES, Recorder
 from calm.project.selection import Selection, create as _create_selection
@@ -48,8 +49,9 @@ class LineageSummary:
 class SnapshotProject:
     """Project operations for immutable supported scientific snapshots."""
 
-    def __init__(self, store: SnapshotStore, path: Path):
+    def __init__(self, store: SnapshotStore, path: Path, *, retention_settings=("final", None)):
         self._store, self.path = store, path
+        self._retention = retention_settings
         self._origins = Origins()
 
     @contextmanager
@@ -58,7 +60,7 @@ class SnapshotProject:
         self._store.ensure_writable()
         if policy not in POLICIES:
             raise ValueError(f"Recording policy must be one of {POLICIES}.")
-        with observe_with(Recorder(self, policy)):
+        with observe_with(Recorder(self, policy)), retention_policy.using(self._retention, exclude=self.path):
             yield self
 
     @property
@@ -967,6 +969,10 @@ class SnapshotProject:
             "settings_signature": effective.relax_settings.to_dict(),
             "calculator_evidence": [dict(result.calculator_evidence) for result in relaxation_results],
             "result_content_ids": list(result_content_ids),
+            "trajectory_owners": [
+                result.retained.trajectory.owner if result.retained and result.retained.trajectory else None
+                for result in relaxation_results
+            ],
             "converged": [result.converged for result in relaxation_results],
             "resume_ineligible_reason": resume_ineligible_reason,
         }
@@ -1565,14 +1571,13 @@ class SnapshotProject:
                 if isinstance(obj, BulkOptimizationResult):
                     source = encode(obj.input_material)
                     output = None if obj.material is None else encode(obj.material)
-                    return add(codecs.encode_bulk_optimization_result(obj,
-                        input_material_content_id=source, output_material_content_id=output))
+                    deps = (source,) if output is None else (source, output)
+                    return add(codecs.encode_retained(obj, dependency_content_ids=deps))
                 if isinstance(obj, RelaxationResult):
-                    source, terminal = encode(obj.input_interface), encode(obj.terminal_interface)
-                    return add(codecs.encode_relaxation_result(obj, input_interface_content_id=source,
-                                                               terminal_interface_content_id=terminal))
+                    deps = encode(obj.input_interface), encode(obj.terminal_interface)
+                    return add(codecs.encode_retained(obj, dependency_content_ids=deps))
                 if isinstance(obj, EnergyResult):
-                    return add(codecs.encode_energy_result(obj, interface_content_id=encode(obj.interface)))
+                    return add(codecs.encode_retained(obj, dependency_content_ids=(encode(obj.interface),)))
                 if isinstance(obj, ReferenceEnergySet):
                     target = encode(obj.interface)
                     reference_nodes = codecs.encode_reference_snapshots(obj)
@@ -1598,8 +1603,8 @@ class SnapshotProject:
                         ref_id = add(ref_record)
                         gamma.append(ref_id)
                         if point.interfacial_energy is not None:
-                            raw_record = codecs.encode_energy_result(point.interfacial_energy.energy,
-                                                                    interface_content_id=target_id)
+                            raw_record = codecs.encode_retained(point.interfacial_energy.energy,
+                                                                dependency_content_ids=(target_id,))
                             raw_record = StoredSnapshot(kind="strain_scan_raw_energy",
                                 codec_version=raw_record.codec_version, scientific_id=None,
                                 payload=raw_record.payload, dependencies=raw_record.dependencies)
@@ -1624,7 +1629,10 @@ class SnapshotProject:
             encoded.clear()
             surfaces.clear()
 
-def open_snapshot_project(path: str | Path, *, potential: Potential | None = None, read_only: bool = False) -> SnapshotProject:
+def open_snapshot_project(
+    path: str | Path, *, potential: Potential | None = None, read_only: bool = False,
+    retention: str = "final", trajectory_directory: str | Path | None = None,
+) -> SnapshotProject:
     """Open a local project directory, creating it when needed in write mode.
 
     A new project without a potential stays geometry-only. Supply a CALM
@@ -1633,14 +1641,19 @@ def open_snapshot_project(path: str | Path, *, potential: Potential | None = Non
     Set read_only=True to inspect an existing project without creating files.
     A missing read-only database raises FileNotFoundError. Writes from that
     handle raise ProjectPersistenceError. Opening a project is passive.
+    Retention sets the default for this handle's managed optimizations only.
+    Choose final, history or trajectory with an external trajectory_directory.
     """
     if potential is not None and not isinstance(potential, Potential):
         raise TypeError("potential must be a CALM Potential or None.")
     if type(read_only) is not bool:
         raise TypeError("read_only must be a boolean.")
+    retention_settings = retention_policy.defaults(retention, trajectory_directory)
     if read_only:
         return open_existing_snapshot_project(path, potential=potential)
     directory = Path(path).expanduser().resolve()
+    if retention_settings[1] is not None and retention_settings[1].resolve().is_relative_to(directory):
+        raise ValueError("Choose a trajectory directory outside the project.")
     if directory.exists() and not directory.is_dir():
         raise ProjectPersistenceError("Snapshot project path must be a directory.")
     directory.mkdir(parents=True, exist_ok=True)
@@ -1654,7 +1667,8 @@ def open_snapshot_project(path: str | Path, *, potential: Potential | None = Non
     if ".campaign.lock" in existing and not database.exists():
         raise ProjectPersistenceError("Campaign lock exists but snapshot database is missing; refusing to initialize this directory.")
     try:
-        return SnapshotProject(open_snapshot_store(database, potential=potential), directory)
+        return SnapshotProject(open_snapshot_store(database, potential=potential), directory,
+                               retention_settings=retention_settings)
     except Exception as exc:
         if isinstance(exc, ProjectPersistenceError):
             raise

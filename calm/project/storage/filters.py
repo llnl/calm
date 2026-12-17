@@ -158,6 +158,10 @@ def fields_for(family: str) -> dict[str, Field]:
 
         expressions = result_fields()
         fields.update(
+            retention=_json("retained.level"),
+            has_forces=Field("json_type(s.payload,'$.retained.forces_eV_per_A')='array'", bool),
+            has_stress=Field("json_type(s.payload,'$.retained.stress_eV_per_A3')='array'", bool),
+            history_steps=Field("json_array_length(s.payload,'$.retained.history')", int),
             status=_json("status"),
             converged=_json("converged", bool),
             quantity=Field(expressions["quantity"]),

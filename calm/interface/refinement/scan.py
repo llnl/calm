@@ -245,6 +245,7 @@ def scan_strain_partition(
                     objective = energy / area
                 else:
                     from calm.interface.refinement.relaxation import EnergyResult
+                    from calm.operations.retention import final_values
                     from calm.interface.settings import EnergySettings
                     from calm.interface.energy.standalone import (
                         derive_interfacial_energy,
@@ -254,6 +255,7 @@ def scan_strain_partition(
                     raw_energy = EnergyResult(
                         interface=sample,
                         total_energy_eV=energy,
+                        _measurement=final_values(atoms, energy),
                         settings=EnergySettings(),
                         calculator_evidence=dict(resolved.evidence),
                     )

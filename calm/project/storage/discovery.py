@@ -665,17 +665,26 @@ def project_page(conn: Any, family: str, rows: list) -> dict[str, dict]:
             projection = ", ".join(
                 f"{expr} AS {key}" for key, expr in comparisons.result_fields().items()
             )
+            fields = filters.fields_for(family)
+            for key in ("retention", "has_forces", "has_stress", "history_steps"):
+                projection += f", {fields[key].sql} AS {key}"
             for row in _records(
                 conn,
                 f"""
                 SELECT s.content_id, json_extract(s.payload,'$.status') AS status,
-                     json_extract(s.payload,'$.converged') AS converged, {projection}
+                     json_extract(s.payload,'$.converged') AS converged,
+                     json_extract(s.payload,'$.retained.energy_eV') AS final_energy_eV, {projection}
                 FROM snapshots s {comparisons.result_source()} WHERE s.content_id""",
                 ids,
             ):
                 item = details[row.content_id]
                 item.update(
                     status=row.status,
+                    retention=row.retention,
+                    has_forces=fields["has_forces"].display(row.has_forces),
+                    has_stress=fields["has_stress"].display(row.has_stress),
+                    history_steps=row.history_steps,
+                    final_energy_eV=row.final_energy_eV,
                     converged=None if row.converged is None else bool(row.converged),
                     quantity=row.quantity,
                     unit=row.unit,

@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P06 complete. P07 is next.
+- **Status** — P01–P06 complete. P07 is in progress.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -382,6 +382,13 @@ Verify object, collection, query and table values agree with units and
 missing-value semantics.
 
 ### P07 — Retain results and export portable evidence
+
+**Retention implemented.** [Counting calculator and file controls](../tests/unit/test_retention_p07.py)
+compare all retention levels with independent ASE BFGS requests. Cover
+missing and evicted values, per-handle and campaign defaults, calculation
+overrides, fresh-process relocation, changed checksums, ownership, failed
+publication and collision safety. The intrinsic scientific codecs retain
+their original fingerprints. Project result envelopes carry additional evidence.
 
 - A counting calculator must receive zero additional requests for persistence.
   Check available and missing energy, forces and stress, all three retention

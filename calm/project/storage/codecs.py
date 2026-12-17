@@ -6,6 +6,7 @@ from typing import Any, Mapping
 
 import numpy as np
 from calm.operations.observation import suspended
+from calm.operations.retention import Retained
 from calm.serialization.json import canonical_json
 from ase import Atoms
 
@@ -1282,6 +1283,32 @@ def _check_bulk_transition(initial: Atoms, result: BulkOptimizationResult) -> No
         raise ValueError("Bulk result step count exceeds its effective settings.")
 
 
+def encode_retained(result, *, dependency_content_ids: tuple[str, ...]) -> StoredSnapshot:
+    """Enrich the intrinsic v1 scientific encoding at project publication only."""
+    from dataclasses import replace
+
+    record = encode_snapshot(result, dependency_content_ids=dependency_content_ids)
+    if result.retained is None:
+        return record
+    if not isinstance(result.retained, Retained):
+        raise ValueError("Invalid retained result.")
+    if isinstance(result, BulkOptimizationResult):
+        count, steps, energy = len(result.terminal_atoms), result.n_steps, result.final_energy_eV
+    elif isinstance(result, RelaxationResult):
+        count, steps, energy = result.terminal_interface.n_atoms, result.n_steps, None
+    else:
+        count, steps, energy = result.interface.n_atoms, 0, result.total_energy_eV
+    data = result.retained.to_dict()
+    Retained.restore(data, count=count, steps=steps, energy=energy)
+    return replace(record, payload={**record.payload, "retained": data})
+
+
+def _retained(payload, count, steps, energy=None):
+    if "retained" not in payload:
+        return None
+    return Retained.restore(payload["retained"], count=count, steps=steps, energy=energy)
+
+
 def encode_bulk_optimization_result(
     result: BulkOptimizationResult,
     *,
@@ -1338,7 +1365,7 @@ def decode_bulk_optimization_result(
 ) -> BulkOptimizationResult:
     if not isinstance(snapshot, StoredSnapshot) or snapshot.kind != "bulk_optimization_result" or snapshot.codec_version != CODEC_VERSION:
         raise ValueError("Unsupported BulkOptimizationResult snapshot kind or version.")
-    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _BULK_RESULT_FIELDS:
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) - {"retained"} != _BULK_RESULT_FIELDS:
         raise ValueError("BulkOptimizationResult payload fields are invalid.")
     converged = snapshot.payload["converged"]
     if type(converged) is not bool:
@@ -1377,6 +1404,8 @@ def decode_bulk_optimization_result(
         input_material=input_material,
         material=output_material,
         terminal_atoms=terminal_atoms,
+        retained=_retained(snapshot.payload, len(terminal_atoms), snapshot.payload["n_steps"],
+                           snapshot.payload["final_energy_eV"]),
         converged=converged,
         settings=settings,
         calculator=_tree_decode(snapshot.payload["calculator"]),
@@ -1442,7 +1471,7 @@ def decode_relaxation_result(
 ) -> RelaxationResult:
     if not isinstance(snapshot, StoredSnapshot) or snapshot.kind != "relaxation_result" or snapshot.codec_version != CODEC_VERSION:
         raise ValueError("Unsupported RelaxationResult snapshot kind or version.")
-    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _RELAX_RESULT_FIELDS:
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) - {"retained"} != _RELAX_RESULT_FIELDS:
         raise ValueError("RelaxationResult payload fields are invalid.")
     if tuple((role, ordinal) for role, ordinal, _ in snapshot.dependencies) != (
         ("input_interface", 0), ("terminal_interface", 0)
@@ -1464,6 +1493,7 @@ def decode_relaxation_result(
         input_interface=input_interface,
         interface=terminal_interface if converged else None,
         terminal_interface=terminal_interface,
+        retained=_retained(snapshot.payload, terminal_interface.n_atoms, snapshot.payload["n_steps"]),
         converged=converged,
         settings=settings,
         calculator_evidence=_tree_decode(snapshot.payload["calculator_evidence"]),
@@ -1535,7 +1565,7 @@ def encode_energy_result(result: EnergyResult, *, interface_content_id: str) -> 
 def decode_energy_result(snapshot: StoredSnapshot, interface: Interface, *, allow_unknown: bool = False) -> EnergyResult:
     if snapshot.kind not in {"energy_result", "strain_scan_raw_energy"} or snapshot.codec_version != CODEC_VERSION:
         raise ValueError("Unsupported EnergyResult snapshot kind or version.")
-    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) != _ENERGY_RESULT_FIELDS:
+    if not isinstance(snapshot.payload, Mapping) or set(snapshot.payload) - {"retained"} != _ENERGY_RESULT_FIELDS:
         raise ValueError("EnergyResult payload fields are invalid.")
     if snapshot.scientific_id is not None or snapshot.dependencies[0][:2] != ("interface", 0):
         raise ValueError("EnergyResult identity or target Interface dependency is invalid.")
@@ -1550,6 +1580,7 @@ def decode_energy_result(snapshot: StoredSnapshot, interface: Interface, *, allo
     result = EnergyResult(
         interface=interface,
         total_energy_eV=_finite_number(snapshot.payload["total_energy_eV"], "total_energy_eV"),
+        _measurement=_retained(snapshot.payload, interface.n_atoms, 0, snapshot.payload["total_energy_eV"]),
         settings=settings,
         calculator_evidence=evidence,
         status=snapshot.payload["status"],

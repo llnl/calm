@@ -21,6 +21,7 @@ from calm.interface.model import InterfaceCandidate
 from calm.interface.results import InterfaceSearchResult
 from calm.slab.surface import SurfaceCollection
 from calm.operations.observation import ObservableInput, suspended
+from calm.operations.retention import owning_attempt
 from calm.project.storage.history import ATTEMPT
 from calm.project.storage.store import SnapshotStore, StoredSnapshot, _normalize
 from calm.serialization.json import json_native
@@ -163,7 +164,8 @@ class Recorder:
         }
         self._stack.append(attempt["attempt_id"])
         try:
-            result = operation(*args, **kwargs)
+            with owning_attempt(attempt["attempt_id"]):
+                result = operation(*args, **kwargs)
         except ProjectPersistenceError:
             raise
         except Exception as error:

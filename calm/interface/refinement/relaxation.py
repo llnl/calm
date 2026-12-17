@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from calm.operations.observation import ObservableInput, observed
+from calm.operations.retention import Capture, Retained, final_values
 from calm.calculators.runtime import resolve_calculator
 from calm.interface.building._kernel import _embed_2x2_in_3x3
 from calm.bulk.relaxation_contract import (
@@ -52,6 +54,7 @@ class RelaxationResult(ObservableInput):
     constraints: dict[str, Any]
     status: str
     optimizer_protocol: dict[str, Any]
+    retained: Retained | None = None
 
     def __post_init__(self) -> None:
         if self.converged and self.interface is None:
@@ -82,8 +85,13 @@ class EnergyResult(ObservableInput):
     settings: EnergySettings
     calculator_evidence: dict[str, Any]
     status: str = "completed"
+    # A manually constructed or replaced scalar cannot claim calculator
+    # arrays from a different state. Only execution and reconstruction supply them.
+    _measurement: InitVar[Retained | None] = None
+    retained: Retained | None = field(init=False, default=None)
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, _measurement: Retained | None) -> None:
+        object.__setattr__(self, "retained", _measurement)
         if not np.isfinite(float(self.total_energy_eV)):
             raise ValueError("EnergyResult total_energy_eV must be finite.")
         if self.status != "completed":
@@ -217,9 +225,15 @@ def relax_interface(
     calculator: Any = None,
     potential: Any = None,
     settings: RelaxSettings | None = None,
+    retention: str | None = None,
+    trajectory: str | Path | None = None,
     **controls: Any,
 ) -> RelaxationResult:
-    """Relax a detached Interface; fixed-cell by default, or in-plane cell mask."""
+    """Relax a detached Interface with a fixed cell or an in-plane cell mask.
+
+    Choose final (default), history or trajectory retention. Supply a new
+    trajectory path for external ASE frames. No extra properties are requested.
+    """
     from ase.optimize import BFGS
 
     from calm.calculators.exceptions import CalculatorExecutionError
@@ -230,7 +244,9 @@ def relax_interface(
     effective = _resolved_settings(settings, controls)
     if (calculator is None) == (potential is None):
         raise ValueError("Provide exactly one of calculator= or potential=.")
-    with resolve_calculator(calculator=calculator, potential=potential) as resolved:
+    with Capture(retention, trajectory) as capture, resolve_calculator(
+        calculator=calculator, potential=potential
+    ) as resolved:
         expected = _optimized_calculator_ids(interface)
         uid = resolved.evidence.get("calculator_uid")
         if resolved.evidence.get("status") != "identified":
@@ -291,8 +307,11 @@ def relax_interface(
         }
         try:
             optimizer = BFGS(target, logfile=None)
+            capture.attach(optimizer, atoms)
             reported = bool(optimizer.run(fmax=effective.fmax, steps=effective.steps))
+            capture.remember(atoms)
             energy = float(atoms.get_potential_energy())
+            capture.remember(atoms)
             atomic_forces = np.asarray(atoms.get_forces(), dtype=np.float64)
             generalized_forces = np.asarray(
                 target.get_forces() if effective.relax_cell else atomic_forces,
@@ -375,6 +394,7 @@ def relax_interface(
             input_interface=interface,
             interface=terminal if completed else None,
             terminal_interface=terminal,
+            retained=capture.finish(atoms, n_steps, energy, atomic_forces),
             converged=completed,
             settings=effective,
             calculator_evidence=dict(resolved.evidence),
@@ -444,6 +464,7 @@ def evaluate_energy(
         return EnergyResult(
             interface=interface,
             total_energy_eV=energy,
+            _measurement=final_values(atoms, energy),
             settings=settings,
             calculator_evidence=dict(resolved.evidence),
         )

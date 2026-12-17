@@ -118,7 +118,8 @@
         "geometry_transition",
         "terminal_stress_eV_per_A3",
         "optimizer_reported_converged",
-        "status"
+        "status",
+        "retained"
       ]
     },
     {
@@ -409,7 +410,8 @@
         "termination_reason",
         "constraints",
         "status",
-        "optimizer_protocol"
+        "optimizer_protocol",
+        "retained"
       ]
     },
     {
@@ -433,7 +435,8 @@
         "total_energy_eV",
         "settings",
         "calculator_evidence",
-        "status"
+        "status",
+        "retained"
       ]
     },
     {
@@ -1065,7 +1068,8 @@
         "geometry_transition",
         "terminal_stress_eV_per_A3",
         "optimizer_reported_converged",
-        "status"
+        "status",
+        "retained"
       ]
     },
     {
@@ -1212,7 +1216,8 @@
         "termination_reason",
         "constraints",
         "status",
-        "optimizer_protocol"
+        "optimizer_protocol",
+        "retained"
       ]
     },
     {
@@ -1224,7 +1229,8 @@
         "total_energy_eV",
         "settings",
         "calculator_evidence",
-        "status"
+        "status",
+        "retained"
       ]
     },
     {

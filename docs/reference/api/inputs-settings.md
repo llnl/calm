@@ -79,6 +79,8 @@ calm.optimize_bulk(
     calculator: Any = None,
     potential: Any = None,
     settings: BulkOptimizationSettings | None = None,
+    retention: str | None = None,
+    trajectory: str | Path | None = None,
     **controls: Any,
 ) -> BulkOptimizationResult
 ```
@@ -281,6 +283,8 @@ calm.relax_interface(
     calculator: Any = None,
     potential: Any = None,
     settings: RelaxSettings | None = None,
+    retention: str | None = None,
+    trajectory: str | Path | None = None,
     **controls: Any,
 ) -> RelaxationResult
 ```

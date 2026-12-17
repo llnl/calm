@@ -148,6 +148,62 @@ with calm.open_project("cu-emt.calm", read_only=True) as reader:
     print(result.names, energy.total_energy_eV)
 ```
 
+### Choose how much optimization detail to keep
+
+`calm.optimize_bulk()` and `calm.relax_interface()` accept a `retention`
+level. Inspect `result.retained` for the actual evidence, including when
+the optimizer reaches its step limit. `calm.evaluate_energy()` keeps final
+values only. A manually supplied energy can lack a retained measurement.
+
+| Level | Evidence |
+| --- | --- |
+| `"final"` (default) | Terminal energy in eV, available raw Cartesian calculator forces in eV/Å and available stress in eV/Å³ |
+| `"history"` | Final evidence and per-step energy and maximum raw atomic force, starting at step zero |
+| `"trajectory"` | History and an external ASE trajectory including initial and terminal frames |
+
+Stress uses ASE Voigt order xx, yy, zz, yz, xz, xy. Raw forces precede
+constraint adjustments and can differ from the optimizer residual. Missing
+properties are `None`. Retention never asks the provider for another property.
+Choose the detail before running. Saving a result later preserves the
+evidence it already has.
+
+```python
+trial = calm.relax_interface(
+    interface, potential=potential, steps=3,
+    retention="trajectory", trajectory="scratch/cu.traj",
+)
+with calm.open_project("trial.calm", potential=potential) as project:
+    project.save(trial, name="relaxation")
+
+with calm.open_project("trial.calm", read_only=True) as reader:
+    runs = reader.results().where("has_forces", "==", True)
+    print(runs.page().to_rows())
+    detail = reader.load("relaxation").retained
+    print(detail.level, detail.history[-1])
+
+reference = detail.trajectory
+if reference.verify() == "match":
+    with reference.open() as frames:
+        print(len(frames), frames[-1].cell)
+```
+
+Filter result inventories by `retention`, `history_steps` (including step zero),
+`has_forces` and `has_stress`. For campaigns, set the default for the current
+handle with `calm.open_project(path, retention="history")`. Override it with
+`campaign.run(retention="trajectory", trajectory_directory="scratch")`.
+An explicit calculation choice takes precedence. Opening a project leaves
+standalone calculations unaffected.
+
+Choose a new trajectory path outside the project. Existing files are
+protected. The project stores an absolute external reference, owner, frame
+count and SHA-256 checksum. You can move the project and inspect final
+results without the file. If you moved the file too, pass the same
+`remap={old_directory: new_directory}` to `verify()` and `open()`. The old
+directory must match exactly. `verify()` reports `"missing"`, `"changed"`,
+`"unverified"` or `"match"`. Use `check=False` for an existence check only.
+`open()` verifies the checksum, ownership and frame order before use. Keep
+or remove external files independently of project cleanup.
+
 ### Browse larger studies
 
 - Use `visibility="all"` (the default), `"named"` or `"unnamed"` to control

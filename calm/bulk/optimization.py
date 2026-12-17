@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from calm.operations.observation import observed
+from calm.operations.retention import Capture, Retained
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +80,7 @@ class BulkOptimizationResult:
     geometry_transition: dict[str, Any]
     terminal_stress_eV_per_A3: Any | None = None
     optimizer_reported_converged: bool = False
+    retained: Retained | None = None
 
     def __post_init__(self) -> None:
         from copy import deepcopy
@@ -120,6 +123,8 @@ def optimize_bulk(
     calculator: Any = None,
     potential: Any = None,
     settings: BulkOptimizationSettings | None = None,
+    retention: str | None = None,
+    trajectory: str | Path | None = None,
     **controls: Any,
 ) -> BulkOptimizationResult:
     """Optimize a periodic bulk with an ASE calculator or Potential.
@@ -130,6 +135,8 @@ def optimize_bulk(
     calculator and optimization evidence. A finite but
     unconverged terminal structure is returned separately; it is never marked as
     an optimized Material. Providers and optimizers are existing ASE/CALM paths.
+    Choose final (default), history or trajectory retention. Supply a new
+    trajectory path for external ASE frames. No extra properties are requested.
     """
     import numpy as np
     from ase import Atoms
@@ -195,7 +202,7 @@ def optimize_bulk(
 
     def perform(resolved):
         nonlocal final_energy, max_atomic_force, optimizer_residual, certificate
-        nonlocal transition, stress, terminal
+        nonlocal transition, stress, terminal, retained
         calculator_evidence = dict(resolved.evidence)
         if calculator_evidence.get("status") == "unknown":
             raise CalculatorFingerprintError(
@@ -213,9 +220,14 @@ def optimize_bulk(
             cell_factor = float(len(terminal))
             target = FrechetCellFilter(terminal, exp_cell_factor=cell_factor)
         dynamics = Optimizer(target, logfile=None)
+        capture.attach(dynamics, terminal)
         optimizer_reported = bool(dynamics.run(fmax=effective.fmax, steps=effective.steps))
+        capture.remember(terminal)
         final_energy = float(terminal.get_potential_energy())
+        capture.remember(terminal)
         atomic_forces = np.asarray(terminal.get_forces(), dtype=np.float64)
+        if effective.relax_cell or terminal.constraints:
+            capture.remember(terminal)
         optimizer_forces = np.asarray(
             target.get_forces() if effective.relax_cell else atomic_forces,
             dtype=np.float64,
@@ -274,6 +286,10 @@ def optimize_bulk(
             if effective.relax_cell
             else None
         )
+        retained = capture.finish(
+            terminal, int(optimizer_step_count), final_energy,
+            None if terminal.constraints else atomic_forces, stress,
+        )
         return calculator_evidence
 
     calculator_evidence: dict[str, Any]
@@ -281,60 +297,58 @@ def optimize_bulk(
     certificate: dict[str, Any]
     transition: dict[str, Any]
     stress = None
+    retained = None
     terminal = source_atoms.copy()
 
-    try:
-        if potential is not None:
-            with resolve_calculator(potential=potential) as resolved:
+    with Capture(retention, trajectory) as capture:
+        try:
+            with resolve_calculator(potential=potential, calculator=calculator) as resolved:
                 calculator_evidence = perform(resolved)
                 terminal.calc = None
-        else:
-            with resolve_calculator(calculator=calculator) as resolved:
-                calculator_evidence = perform(resolved)
-                terminal.calc = None
-    except (CalculatorError, OptionalDependencyError):
-        terminal.calc = None
-        raise
-    except CalculatorFingerprintError:
-        terminal.calc = None
-        raise
-    except Exception as exc:
-        terminal.calc = None
-        raise CalculatorExecutionError(
-            f"Bulk optimization failed during ASE execution: {type(exc).__name__}: {exc}"
-        ) from exc
+        except (CalculatorError, OptionalDependencyError):
+            terminal.calc = None
+            raise
+        except CalculatorFingerprintError:
+            terminal.calc = None
+            raise
+        except Exception as exc:
+            terminal.calc = None
+            raise CalculatorExecutionError(
+                f"Bulk optimization failed during ASE execution: {type(exc).__name__}: {exc}"
+            ) from exc
 
-    settings_record = effective.to_dict()
+        settings_record = effective.to_dict()
 
-    optimization_evidence = {
-        "settings": settings_record,
-        "calculator": calculator_evidence,
-        "convergence_certificate": certificate,
-        "geometry_transition": transition,
-        "terminal_stress_eV_per_A3": None if stress is None else stress.tolist(),
-    }
-    optimized_material = (
-        Material._from_ase(
-            terminal,
-            parent=input_material,
-            optimization=optimization_evidence,
+        optimization_evidence = {
+            "settings": settings_record,
+            "calculator": calculator_evidence,
+            "convergence_certificate": certificate,
+            "geometry_transition": transition,
+            "terminal_stress_eV_per_A3": None if stress is None else stress.tolist(),
+        }
+        optimized_material = (
+            Material._from_ase(
+                terminal,
+                parent=input_material,
+                optimization=optimization_evidence,
+            )
+            if certificate["converged"]
+            else None
         )
-        if certificate["converged"]
-        else None
-    )
-    return BulkOptimizationResult(
-        input_material=input_material,
-        material=optimized_material,
-        terminal_atoms=terminal.copy(),
-        converged=bool(certificate["converged"]),
-        settings=effective,
-        calculator=calculator_evidence,
-        final_energy_eV=float(final_energy),
-        n_steps=int(certificate["n_steps"]),
-        max_atomic_force_eV_per_A=float(certificate["max_atomic_force_eV_per_A"]),
-        max_optimizer_residual=float(certificate["max_optimizer_residual"]),
-        termination_reason=str(certificate["termination_reason"]),
-        geometry_transition=transition,
-        terminal_stress_eV_per_A3=stress,
-        optimizer_reported_converged=bool(certificate["optimizer_reported_converged"]),
-    )
+        return BulkOptimizationResult(
+            input_material=input_material,
+            material=optimized_material,
+            terminal_atoms=terminal.copy(),
+            converged=bool(certificate["converged"]),
+            settings=effective,
+            calculator=calculator_evidence,
+            final_energy_eV=float(final_energy),
+            n_steps=int(certificate["n_steps"]),
+            max_atomic_force_eV_per_A=float(certificate["max_atomic_force_eV_per_A"]),
+            max_optimizer_residual=float(certificate["max_optimizer_residual"]),
+            termination_reason=str(certificate["termination_reason"]),
+            geometry_transition=transition,
+            terminal_stress_eV_per_A3=stress,
+            retained=retained,
+            optimizer_reported_converged=bool(certificate["optimizer_reported_converged"]),
+        )

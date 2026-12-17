@@ -9,7 +9,7 @@ for validated bundles. See [datasets and campaigns](../../use/datasets-campaigns
 
 Import: `calm.BulkOptimizationResult`. Report bulk optimization outcome, terminal geometry, and stopping evidence.
 
-**Key attributes:** `input_material`, `material`, `terminal_atoms`, `converged`, `settings`, `calculator`, `final_energy_eV`, `n_steps`, `max_atomic_force_eV_per_A`, `max_optimizer_residual`, `termination_reason`, `geometry_transition`, `terminal_stress_eV_per_A3`, `optimizer_reported_converged`, `status`
+**Key attributes:** `input_material`, `material`, `terminal_atoms`, `converged`, `settings`, `calculator`, `final_energy_eV`, `n_steps`, `max_atomic_force_eV_per_A`, `max_optimizer_residual`, `termination_reason`, `geometry_transition`, `terminal_stress_eV_per_A3`, `optimizer_reported_converged`, `status`, `retained`
 
 ## `Surface` { #surface }
 
@@ -99,13 +99,13 @@ Import: `calm.RegistrySearchResult`. Store standalone registry-search samples, o
 
 Import: `calm.RelaxationResult`. Store terminal or converged interface geometry with optimizer evidence.
 
-**Key attributes:** `input_interface`, `interface`, `terminal_interface`, `converged`, `settings`, `calculator_evidence`, `n_steps`, `max_force_eV_per_A`, `optimizer_residual_eV_per_A`, `optimizer_reported_converged`, `termination_reason`, `constraints`, `status`, `optimizer_protocol`
+**Key attributes:** `input_interface`, `interface`, `terminal_interface`, `converged`, `settings`, `calculator_evidence`, `n_steps`, `max_force_eV_per_A`, `optimizer_residual_eV_per_A`, `optimizer_reported_converged`, `termination_reason`, `constraints`, `status`, `optimizer_protocol`, `retained`
 
 ## `EnergyResult` { #energyresult }
 
 Import: `calm.EnergyResult`. Associate a raw total potential energy with one exact interface state.
 
-**Key attributes:** `interface`, `total_energy_eV`, `settings`, `calculator_evidence`, `status`
+**Key attributes:** `interface`, `total_energy_eV`, `settings`, `calculator_evidence`, `status`, `retained`
 
 ## `StrainedBulkReference` { #strainedbulkreference }
 
@@ -152,7 +152,7 @@ Import: `calm.Campaign`. Immutable campaign declaration with execution and repor
 
 **Public operations**
 
-- `run(*, resume: bool = False)`
+- `run(*, resume: bool = False, retention: str | None = None, trajectory_directory: str | Path | None = None)`
 - `reports()`
 
 ## `CampaignReport` { #campaignreport }

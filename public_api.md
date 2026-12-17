@@ -5,6 +5,8 @@ Use `import calm` for standalone science and optional snapshot management.
 second workflow API. Read and write external atomistic structures with ASE.
 Call [`characterize()`](docs/use/materials.md#characterize-a-material-or-slab)
 on a material, surface, surface collection or interface for structural descriptors.
+Choose [optimization retention](docs/use/projects.md#choose-how-much-optimization-detail-to-keep)
+before execution. Read available final properties and history from `result.retained`.
 
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
