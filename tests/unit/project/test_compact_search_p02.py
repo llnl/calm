@@ -449,3 +449,43 @@ def test_reject_unrecognized_file_without_initializing_or_creating_sidecars(
         calm.open_project(tmp_path)
     assert path.read_bytes() == before
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_signed_layers_survive_build_and_replay(tmp_path):
+    from ase import Atoms
+
+    def side(symbols, top, bottom):
+        source = Atoms(symbols, pbc=True, cell=[3, 5, 6], scaled_positions=[
+            [.17, .41, .09], [.72, .34, .43], [.51, .86, .73],
+        ])
+        return calm.generate_surfaces(source, miller=(0, 0, 1), layers=2, vacuum=6).one(
+            termination_top=top, termination_bottom=bottom,
+        )
+
+    a = side("LiON", "Li", "O")
+    b = side("MgFC", "Mg", "F")
+    search = calm.search_interfaces(a, b, max_supercell_index=1, max_principal_strain=.001)
+    selected = search[0]
+    built = selected.build(gap=2, translation=(.3, .5))
+
+    def verify(interface):
+        atoms = interface.to_ase()
+        assert atoms.pbc.all() and len(atoms) == 12
+        # Start at .43 and walk toward +z through .73 then 1.09.
+        # Each slab spans 1.66 * 6 Å. Both contacts add 2 Å.
+        relative = np.array([0., 1.8, 3.96, 6., 7.8, 9.96])
+        for indices, labels, base in (
+            (interface.side_a_indices, ["O", "N", "Li"], 0.),
+            (interface.side_b_indices, ["F", "C", "Mg"], 11.96),
+        ):
+            slab = atoms[indices]
+            order = np.argsort(slab.positions[:, 2])
+            assert list(slab.symbols[order]) == labels * 2
+            np.testing.assert_allclose(slab.positions[order, 2], base + relative, atol=2e-9, rtol=0)
+        assert atoms.cell[2, 2] == pytest.approx(23.92, abs=2e-9, rel=0)
+
+    verify(built)
+    with calm.open_project(tmp_path) as project:
+        project.save(built, name="ordered")
+    with calm.open_project(tmp_path, read_only=True) as project:
+        verify(project.load("ordered"))
