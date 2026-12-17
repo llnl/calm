@@ -19,6 +19,14 @@ Import: `calm.Material`. Immutable validated snapshot of one periodic bulk-mater
 - `characterize(*, frame: str = 'source') -> dict[str, Any]`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
+`single_point` evaluates only the requested properties on a detached copy.
+Request `properties=("energy",)` for an energy-only calculator. Values in
+`result["properties"]` are finite. Energy is a scalar in eV, forces are
+N×3 in eV/Å with fixed sites zeroed, and stress is a six-vector in eV/Å³
+in ASE order xx, yy, zz, yz, xz, xy. ASE accepts either this form or a 3×3
+stress tensor. Missing, malformed or nonfinite requested outputs raise
+`CalculatorExecutionError`. CALM checks forces before applying `FixAtoms`.
+
 ## `Potential` { #potential }
 
 Import: `calm.Potential`. Typed calculator or machine-learned interatomic-potential input.

@@ -258,8 +258,11 @@ class Material(Plottable, ObservableInput):
         a fresh provider runtime for this call. Evaluation uses a detached ASE
         copy, never attaches mutable calculators to this immutable Material, and
         returns available configuration/provenance plus the computed values.
-        Unknown calculator identity is reported as unknown rather than inferred
-        from a class name.
+        Energy is a scalar in eV. Forces have shape (N, 3) in eV/Å with
+        FixAtoms applied. Stress is in eV/Å³ in ASE order xx, yy, zz, yz,
+        xz, xy. ASE converts a 3×3 stress tensor to this six-vector.
+        Missing, nonfinite or malformed requested values raise
+        CalculatorExecutionError. Unknown calculator identity stays unknown.
         """
         if (calculator is None) == (potential is None):
             raise ValueError("Provide exactly one of calculator= or potential=.")
@@ -289,11 +292,30 @@ class Material(Plottable, ObservableInput):
         results = {}
         for name in properties:
             try:
-                results[name] = (
-                    float(atoms.get_potential_energy()) if name == "energy"
-                    else np.asarray(atoms.get_forces(), dtype=np.float64).copy() if name == "forces"
-                    else np.asarray(atoms.get_stress(), dtype=np.float64).copy()
-                )
+                if name == "energy":
+                    raw, shapes = atoms.get_potential_energy(), ((),)
+                elif name == "forces":
+                    # Validate before FixAtoms can hide a nonfinite component.
+                    raw, shapes = atoms.get_forces(apply_constraint=False), ((len(atoms), 3),)
+                else:
+                    # Validate and promote before ASE averages tensor shear
+                    # pairs. The only supported constraint is FixAtoms.
+                    raw, shapes = atoms.calc.get_stress(atoms), ((6,), (3, 3))
+                array = np.asarray(raw)
+                if array.shape not in shapes or array.dtype.kind not in "iuf":
+                    raise ValueError(f"Expected real numeric shape in {shapes}, got {array.shape} ({array.dtype}).")
+                with np.errstate(over="raise", invalid="raise"):
+                    value = array.astype(np.float64, copy=True)
+                    if name == "stress" and value.ndim == 2:
+                        from ase.stress import full_3x3_to_voigt_6_stress
+
+                        value = full_3x3_to_voigt_6_stress(value)
+                if not np.isfinite(value).all():
+                    raise ValueError("Requested property must contain only finite values.")
+                if name == "forces":
+                    for constraint in atoms.constraints:
+                        constraint.adjust_forces(atoms, value)
+                results[name] = float(value) if name == "energy" else value
             except Exception as exc:
                 raise CalculatorExecutionError(
                     f"Calculator failed while evaluating Material {name}: {type(exc).__name__}: {exc}"
