@@ -89,10 +89,15 @@ changes. Existing legacy project databases are unsupported; CALM rejects them
 without modifying them. Create a new snapshot project and rerun from retained
 scientific inputs instead of attempting an in-place conversion.
 
-For direct structure exchange, use the normal ASE interface:
+Export the geometry and per-atom arrays with ASE. The example omits
+nested construction metadata that extended XYZ cannot represent. Keep
+the project snapshot for the exact build recipe.
 
 ```python
-interface.to_ase().write("exports/interface.extxyz")
+from pathlib import Path
+
+Path("exports").mkdir(exist_ok=True)
+interface.to_ase().write("exports/interface.extxyz", write_info=False)
 ```
 
 ## Interpretation

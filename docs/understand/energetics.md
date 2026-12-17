@@ -155,7 +155,13 @@ evidence, terminal structure, status, and convergence diagnostics. Use
 
 `EnergyConvention.reference_capability()` describes the required reference kinds, calculated-reference support, and current limitations for the selected formula.
 
-For `work_of_adhesion_relaxed_surfaces`, CALM can construct two isolated surface blocks from the selected fixed-cell relaxed interface, relax them independently at fixed cell, and verify calculator and area compatibility before deriving the quantity.
+For `work_of_adhesion_relaxed_surfaces`, CALM constructs two isolated blocks
+from the selected fixed-cell relaxed interface and relaxes each at fixed
+cell. CALM verifies calculator identity, atom membership, cell and area
+compatibility before deriving the quantity. The recorded
+`vacuum_padding_A` is the per-side padding applied at cleavage. The cell
+height stays fixed as the ions move. Slab thickness and the space between
+periodic images may change during relaxation.
 
 When required references are missing, failed, or incompatible, CALM should report the derived result as unavailable rather than silently combine unrelated values.
 

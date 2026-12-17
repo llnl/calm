@@ -266,7 +266,11 @@ class StrainedBulkReference:
 
 @dataclass(frozen=True, slots=True)
 class SurfaceReference:
-    """One isolated constituent-slab reference for separation or adhesion."""
+    """One isolated constituent-slab reference for separation or adhesion.
+
+    vacuum_padding_A is the per-side padding at cleavage. The cell stays
+    fixed during ionic relaxation, which can change the slab thickness.
+    """
 
     side: str
     total_energy_eV: float
@@ -689,6 +693,25 @@ def _evaluate_surface_references(
     )
 
 
+def _check_isolated_cell(
+    observed: Any, initial: Any, side: str, padding: float, declared: float,
+    height: float, *, relaxed: bool,
+) -> None:
+    """Check the cleavage cell independently of ionic motion inside it."""
+    expected = initial.cell.array
+    normal = expected[2] / np.linalg.norm(expected[2])
+    span = float(np.ptp(observed.positions @ normal))
+    if (
+        not np.isclose(declared, padding, atol=1e-12, rtol=0)
+        or not np.isclose(height, np.linalg.norm(expected[2]), atol=1e-9, rtol=0)
+        or not np.allclose(observed.cell.array, expected, atol=1e-9, rtol=0)
+        or not isfinite(span)
+        or span >= height
+        or (not relaxed and not np.isclose(height, span + 2 * padding, atol=1e-9, rtol=0))
+    ):
+        raise ValueError(f"Surface reference {side.upper()} vacuum/cell-height evidence is incompatible.")
+
+
 def _derive_surface_energy(
     energy: Any,
     references: ReferenceEnergySet,
@@ -792,19 +815,21 @@ def _derive_surface_energy(
             raise ValueError(f"Surface reference {side.upper()} geometry evidence is inconsistent.")
         if not np.array_equal(observed_atoms.pbc, np.asarray([True, True, True])):
             raise ValueError(f"Surface reference {side.upper()} must be periodic in its isolated cell.")
-        normal = np.cross(observed_atoms.cell.array[0], observed_atoms.cell.array[1])
-        normal /= np.linalg.norm(normal)
-        heights = observed_atoms.positions @ normal
-        padding = float(reference.vacuum_padding_A)
-        expected_height = float(np.ptp(heights)) + 2.0 * padding
-        if not np.isclose(
-            float(np.linalg.norm(observed_atoms.cell.array[2])),
-            expected_height,
-            atol=1e-9,
-            rtol=0,
-        ):
-            raise ValueError(f"Surface reference {side.upper()} vacuum/cell-height evidence is incompatible.")
+        initial, padding, cleavage = _isolated_surface_atoms(energy.interface, side)
+        _check_isolated_cell(
+            observed_atoms, initial, side, padding, reference.vacuum_padding_A, reference.cell_height_A,
+            relaxed=convention.formula == "work_of_adhesion_relaxed_surfaces",
+        )
         geometry = references.compatibility["surface_reference_geometry"][side]
+        if (not np.isclose(geometry["vacuum_padding_per_side_A"], padding, atol=1e-12, rtol=0)
+                or not np.isclose(geometry["cell_height_A"], reference.cell_height_A, atol=1e-9, rtol=0)):
+            raise ValueError(f"Surface reference {side.upper()} recorded vacuum or cell height differs.")
+        if references.origin == "calculated_isolated_surfaces":
+            for key in ("normal_span_A", "in_plane_cell_ASE_rows_A"):
+                if (np.shape(geometry.get(key)) != np.shape(cleavage[key])
+                        or geometry.get(key) is None
+                        or not np.allclose(geometry[key], cleavage[key], atol=1e-9, rtol=0)):
+                    raise ValueError(f"Surface reference {side.upper()} cleavage {key} differs.")
         if reference.structure_fingerprint != geometry["reference_structure_fingerprint"]:
             raise ValueError(f"Surface reference {side.upper()} is incompatible with recorded geometry.")
         if tuple(geometry["target_atom_indices"]) != tuple(np.asarray(indices).tolist()):
@@ -980,10 +1005,9 @@ def manual_reference_energies(
         if evidence.reference_kind != kind:
             raise IncompatibleReferenceError("Manual surface convention requires matching isolated-surface geometry evidence.")
         refs = []
-        initial_surface_atoms = tuple(_isolated_surface_atoms(target, side)[0] for side in ("a", "b"))
         for i, side in enumerate(("a", "b")):
             observed = evidence.reference_atoms[i]
-            initial = initial_surface_atoms[i]
+            initial, padding, _ = _isolated_surface_atoms(target, side)
             if not np.array_equal(observed.numbers, target_sides[i].numbers):
                 raise IncompatibleReferenceError(f"Manual surface side {side.upper()} membership differs from target.")
             if not np.array_equal(observed.pbc, [True, True, True]):
@@ -994,13 +1018,10 @@ def manual_reference_energies(
                 raise IncompatibleReferenceError(f"Manual surface side {side.upper()} intrablock geometry differs from target cleavage.")
             if evidence.vacuum_padding_A is None or not isfinite(float(evidence.vacuum_padding_A[i])) or evidence.vacuum_padding_A[i] <= 0:
                 raise ValueError("Manual surface evidence requires positive per-side vacuum padding.")
-            normal = np.cross(observed.cell.array[0], observed.cell.array[1])
-            normal /= np.linalg.norm(normal)
-            if not np.isclose(np.linalg.norm(observed.cell.array[2]), np.ptp(observed.positions @ normal) + 2 * evidence.vacuum_padding_A[i], atol=1e-9, rtol=0):
-                raise ValueError(f"Manual surface side {side.upper()} vacuum/cell geometry is incompatible.")
-            expected, padding, _ = _isolated_surface_atoms(target, side)
-            if not np.isclose(padding, evidence.vacuum_padding_A[i], atol=1e-12, rtol=0):
-                raise ValueError(f"Manual surface side {side.upper()} vacuum does not match source-surface setting.")
+            _check_isolated_cell(
+                observed, initial, side, padding, evidence.vacuum_padding_A[i],
+                float(np.linalg.norm(observed.cell.array[2])), relaxed=kind == "relaxed_isolated_surfaces",
+            )
             relaxation_row = None if evidence.surface_relaxations is None else evidence.surface_relaxations[i]
             if convention.formula == "work_of_adhesion_relaxed_surfaces":
                 if relaxation_row is None:
@@ -1009,6 +1030,13 @@ def manual_reference_energies(
                     raise ValueError("Manual surface relaxation evidence target/calculator is incompatible.")
                 if not relaxation_row.get("converged") or relaxation_row.get("cell_fixed") is not True or relaxation_row.get("settings", {}).get("relax_cell"):
                     raise ValueError("Manual adhesion requires converged fixed-cell surface relaxations.")
+                for key, expected in (
+                    ("atom_numbers", initial.numbers),
+                    ("initial_cell_ASE_rows_A", initial.cell.array),
+                    ("terminal_cell_ASE_rows_A", observed.cell.array),
+                ):
+                    if key in relaxation_row and not np.array_equal(relaxation_row[key], expected):
+                        raise ValueError(f"Manual surface relaxation {key} differs from supplied geometry.")
                 if relaxation_row.get("initial_structure_fingerprint") != _structure_fingerprint(initial):
                     raise ValueError("Manual surface relaxation initial structure is not target cleavage geometry.")
                 if relaxation_row.get("terminal_structure_fingerprint") != _structure_fingerprint(observed):
