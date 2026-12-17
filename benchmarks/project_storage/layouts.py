@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from hashlib import sha256
 import json
 import sqlite3
@@ -45,6 +46,53 @@ def encode(value) -> str:
     return json.dumps(
         value, ensure_ascii=True, sort_keys=True, allow_nan=False, separators=(",", ":")
     )
+
+
+def flat_reference(project, root: Path) -> Path:
+    """Expand the small, validated v2 fixture for the original P01 replay inputs.
+
+    Only the disposable reference uses flat JSON. The production control
+    stays in its own project and is always reopened through CALM.
+    """
+    folder = root / "control.calm"
+    folder.mkdir(exist_ok=True)
+    target = folder / "calm.sqlite"
+    target.touch(exist_ok=False)
+    with (
+        closing(connect_readonly(project.path / "calm.sqlite")) as source,
+        closing(sqlite3.connect(target)) as dest,
+        dest,
+    ):
+        for (ddl,) in source.execute(
+            "SELECT sql FROM sqlite_schema WHERE type='table' AND name IN "
+            "('schema_info','snapshots','snapshot_edges','names','campaign_runs','campaign_checkpoints')"
+        ):
+            dest.execute(ddl)
+        dest.execute("PRAGMA foreign_keys=ON")
+        dest.execute("INSERT INTO schema_info VALUES (1,'disposable.p01.flat','1')")
+        seen = set()
+        for name in project.names():
+            record = project._store.read_snapshot(name)
+            for cid, node in record["graph"].items():
+                if cid in seen:
+                    continue
+                seen.add(cid)
+                dest.execute(
+                    "INSERT INTO snapshots VALUES (?,?,?,?,?)",
+                    (
+                        cid,
+                        node["kind"],
+                        node["codec_version"],
+                        node["scientific_id"],
+                        encode(node["payload"]),
+                    ),
+                )
+                dest.executemany(
+                    "INSERT INTO snapshot_edges VALUES (?,?,?,?)",
+                    [(cid, *edge) for edge in node["dependencies"]],
+                )
+            dest.execute("INSERT INTO names VALUES (?,?)", (name, record["content_id"]))
+    return target
 
 
 def copy_schema(

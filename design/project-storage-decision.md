@@ -8,9 +8,9 @@ and detect a changed parent manifest relative to a trusted digest. The
 300 ms direct-build target was missed on a heavily loaded host. Keep it
 provisional.
 
-This review recommends a logical contract for P02. Adopting a production
-format requires a separate decision. The production schema, project files,
-public API and standalone scientific path are unchanged.
+This review recommended a logical contract for P02. The studies used
+disposable projects. The later [P02 decision and results](project-storage-v2.md)
+record the production format and the internal retrieval scope.
 
 ## Evidence and choices
 
@@ -222,7 +222,6 @@ covered campaign and energy tests before the final reader experiment.
 - **Recommended for later work.** Recheck selective structure compression
   at other atom counts. Use periodic incremental batch output and a final
   flush. Determine thresholds from real workloads and site measurements.
-- **Production decision still required.** Agree on the on-disk identifier
-  and policy for provisional development stores before changing production
-  persistence. Review any new public spelling separately. The next bounded
-  assignment is the [P02 save and exact retrieval slice](project-redesign-roadmap.md#p02--persist-a-compact-search-and-build-from-it).
+- **Subsequent production decision.** Use `calm.snapshot_project.v2`
+  for new projects and reject older and unknown formats unchanged. Keep
+  the exact read internal in the [P02 save and exact retrieval slice](project-redesign-roadmap.md#p02--persist-a-compact-search-and-build-from-it).

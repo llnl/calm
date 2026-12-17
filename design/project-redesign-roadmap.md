@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01 complete, [storage decision and technical review](project-storage-decision.md), 16 December 2026
+- **Status** — P01 and the [P02 compact search slice](project-storage-v2.md) complete, 16 December 2026
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P02–P11 remain proposed follow-on milestones. The
+P03–P11 remain proposed follow-on milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -173,7 +173,8 @@ layouts for every workload.
 met the write, discovery, structure and recovery targets. The 300 ms
 direct-build target was missed on a busy host. Cluster filesystems and integrated
 production performance remain unqualified. The [recommended contract](project-storage-decision.md#review-outcome)
-closes P01. Production schema adoption requires a separate decision before P02.
+closes P01. The subsequent P02 decision adopted `calm.snapshot_project.v2`
+for new projects and rejected incompatible files without migration.
 
 ## 3. Implementation acceptance criteria
 
@@ -193,6 +194,11 @@ the standalone scientific path. Version and validate all stored evidence.
 - Inject invalid inputs, corrupt references and commit failures. Verify no
   partial graph or name escapes. Opening an unknown schema leaves its original
   bytes intact. Geometry-only use requires no storage dependency.
+
+**Implementation.** The [P02 report](project-storage-v2.md) records the
+production format, fresh-process checks, qualification and limits. The
+single-member operation stays internal by maintainer decision. Public
+`project.load(name)` continues to load the complete named object.
 
 ### P03 — Record operations and protect history
 

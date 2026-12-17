@@ -12,6 +12,7 @@ import numpy as np
 
 import calm
 from calm.project.snapshot_project import open_existing_snapshot_project
+from .layouts import flat_reference
 
 
 def searches(*, reduced: bool = False):
@@ -197,13 +198,15 @@ def prepare(root: Path, reduced: bool = False) -> dict:
         else:
             raise ValueError("Fixture has no shared candidate at different ranks")
     start = perf_counter()
-    with calm.open_project(root / "control.calm") as project:
+    (root / "production.calm").mkdir(exist_ok=False)
+    with calm.open_project(root / "production.calm") as project:
         opened = perf_counter() - start
         saves = {}
         for name, search in results.items():
             start = perf_counter()
             project.save(search, name=name)
             saves[name] = perf_counter() - start
+        flat_reference(project, root)
     return dict(
         oracle=oracle,
         builds=builds,
@@ -225,7 +228,7 @@ def target(oracle: dict, builds: dict) -> tuple[str, int]:
 def production_member(root: Path, oracle: dict, builds: dict) -> dict:
     name, ordinal = target(oracle, builds)
     start = perf_counter()
-    with open_existing_snapshot_project(root / "control.calm") as project:
+    with open_existing_snapshot_project(root / "production.calm") as project:
         opened = perf_counter()
         candidate = project.load(name).candidates[ordinal]
         fetched = perf_counter()
@@ -249,7 +252,7 @@ def production_member(root: Path, oracle: dict, builds: dict) -> dict:
 
 def reopen(root: Path, oracle: dict) -> dict:
     start = perf_counter()
-    with open_existing_snapshot_project(root / "control.calm") as project:
+    with open_existing_snapshot_project(root / "production.calm") as project:
         opened = perf_counter()
         loads = {}
         for name, reference in oracle.items():

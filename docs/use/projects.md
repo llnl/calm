@@ -35,8 +35,10 @@ with calm.open_project("interface-study.calm") as project:
     print(project.lineage("cu-ni-interface").to_rows())
 ```
 
-Opening the same path later reopens saved snapshots. Legacy databases are
-unsupported; CALM rejects them without migration or modification. Preserve the
+Opening the same path later reopens saved snapshots. New projects use
+`calm.snapshot_project.v2`. Legacy databases are unsupported, including
+earlier development projects. CALM rejects incompatible files without
+migration or modification. Preserve the
 original and rerun supported operations from retained scientific inputs into a
 new snapshot project.
 

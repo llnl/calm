@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
@@ -15,9 +16,10 @@ from calm.keys._canonical_v2 import (
     canonical_identity_digest_v2,
 )
 from calm.exceptions import ProjectPersistenceError
+from calm.project.storage import compact
 from calm.serialization.json import canonical_json, json_native
 
-SCHEMA_ID = "calm.snapshot_project.v1"
+SCHEMA_ID = "calm.snapshot_project.v2"
 SNAPSHOT_SCHEMA = "calm.stored_snapshot"
 SNAPSHOT_VERSION = 1
 CODEC_VERSION = 1
@@ -128,6 +130,9 @@ def _create_tables(metadata: Any) -> dict[str, Any]:
         Column,
         ForeignKey,
         Integer,
+        Index,
+        Float,
+        LargeBinary,
         MetaData,
         String,
         Table,
@@ -165,6 +170,34 @@ def _create_tables(metadata: Any) -> dict[str, Any]:
         Column("name", String(collation="BINARY"), primary_key=True),
         Column("content_id", String, ForeignKey("snapshots.content_id"), nullable=False),
     )
+    blocks = Table(
+        "snapshot_blocks", metadata,
+        Column("digest", LargeBinary, primary_key=True),
+        Column("kind", String, nullable=False),
+        Column("version", Integer, nullable=False),
+        Column("data", LargeBinary, nullable=False),
+    )
+    occurrences = Table(
+        "candidate_occurrences", metadata,
+        Column("content_id", String, ForeignKey("snapshots.content_id"), primary_key=True),
+        Column("recipe", LargeBinary, ForeignKey("snapshot_blocks.digest"), nullable=False),
+        Column("surfaces", LargeBinary, ForeignKey("snapshot_blocks.digest"), nullable=False),
+        Column("occurrence_id", String, nullable=False),
+        Column("rank", Integer, nullable=False),
+        Column("score", Float, nullable=False),
+        Column("strain", Float, nullable=False),
+        Column("orientation", String, nullable=False),
+        Column("buildable", Integer, nullable=False),
+    )
+    bindings = Table(
+        "search_bindings", metadata,
+        Column("name", String, ForeignKey("names.name"), primary_key=True),
+        Column("digest", LargeBinary, nullable=False),
+    )
+    Index("snapshot_science", snapshots.c.scientific_id)
+    Index("snapshot_downstream", snapshot_edges.c.dependency_id)
+    Index("candidate_strain", occurrences.c.strain)
+    Index("candidate_orientation", occurrences.c.orientation)
     campaign_runs = Table(
         "campaign_runs", metadata,
         Column("run_id", String, primary_key=True),
@@ -195,13 +228,16 @@ def _create_tables(metadata: Any) -> dict[str, Any]:
         "snapshots": snapshots,
         "snapshot_edges": snapshot_edges,
         "names": names,
+        "snapshot_blocks": blocks,
+        "candidate_occurrences": occurrences,
+        "search_bindings": bindings,
         "campaign_runs": campaign_runs,
         "campaign_checkpoints": campaign_checkpoints,
     }
 
 
 class SnapshotStore:
-    """Transactional six-table snapshot store; no scientific codecs are implied."""
+    """Transactional snapshot store with a versioned physical search codec."""
 
     def __init__(self, path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False):
         try:
@@ -217,8 +253,7 @@ class SnapshotStore:
             raise ValueError("busy_timeout_ms must be nonnegative.")
         if not read_only:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-        existing_nonempty = self.path.exists() and self.path.stat().st_size > 0
-        initialized = self._validate_existing_readonly(existing_nonempty)
+        initialized = self._validate_existing_readonly(self.path.exists())
         if read_only and not initialized:
             raise SnapshotSchemaError(f"No initialized snapshot database at {self.path}.")
         self._tables = _create_tables(None)
@@ -259,22 +294,18 @@ class SnapshotStore:
         import sqlite3
 
         try:
-            # Inspect persistent contents without replaying a legacy WAL or
-            # journaling state into the original database on open.
-            connection = sqlite3.connect(":memory:")
+            # A plain mode=ro connection can create -wal and -shm files even
+            # for an incompatible database. Inspect only the file's marker
+            # and layout here. Recheck the live schema with normal locking
+            # in _validate_open before accepting the handle.
+            connection = sqlite3.connect(f"{self.path.as_uri()}?mode=ro&immutable=1", uri=True)
             try:
-                source = sqlite3.connect(f"{self.path.as_uri()}?mode=ro", uri=True)
-                try:
-                    source.backup(connection)
-                finally:
-                    source.close()
+                connection.execute("PRAGMA query_only=ON")
                 tables = {
                     row[0] for row in connection.execute(
                         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
                     )
                 }
-                if not tables:
-                    return False
                 # Historical project tables may coexist but are never
                 # reinterpreted as snapshot content or modified by this store.
                 if "schema_version" in tables:
@@ -283,7 +314,7 @@ class SnapshotStore:
                     )
                 if tables != set(_TABLE_NAMES):
                     raise SnapshotSchemaError(
-                        "Existing SQLite database is not a calm.snapshot_project.v1 store; refusing to modify it."
+                        "Existing SQLite database is not a calm.snapshot_project.v2 store; refusing to modify it."
                     )
                 row = connection.execute(
                     "SELECT schema_id FROM schema_info WHERE singleton=1"
@@ -299,9 +330,6 @@ class SnapshotStore:
                 for name, columns in _REQUIRED_COLUMNS.items():
                     if not columns <= required[name]:
                         raise SnapshotSchemaError(f"Snapshot table {name!r} is structurally incomplete.")
-                foreign_key_violations = connection.execute("PRAGMA foreign_key_check").fetchall()
-                if foreign_key_violations:
-                    raise SnapshotSchemaError("Snapshot database contains foreign-key violations.")
                 return True
             finally:
                 connection.close()
@@ -320,12 +348,21 @@ class SnapshotStore:
             "snapshots": ["content_id"],
             "snapshot_edges": ["owner_id", "role", "ordinal"],
             "names": ["name"],
+            "snapshot_blocks": ["digest"],
+            "candidate_occurrences": ["content_id"],
+            "search_bindings": ["name"],
             "campaign_runs": ["run_id"],
             "campaign_checkpoints": ["run_id", "case_ordinal", "stage", "item_ordinal"],
         }
         expected_foreign_keys = {
             "snapshot_edges": {("owner_id", "snapshots", "content_id"), ("dependency_id", "snapshots", "content_id")},
             "names": {("content_id", "snapshots", "content_id")},
+            "candidate_occurrences": {
+                ("content_id", "snapshots", "content_id"),
+                ("recipe", "snapshot_blocks", "digest"),
+                ("surfaces", "snapshot_blocks", "digest"),
+            },
+            "search_bindings": {("name", "names", "name")},
             "campaign_runs": {("campaign_id", "snapshots", "content_id")},
             "campaign_checkpoints": {
                 ("run_id", "campaign_runs", "run_id"),
@@ -367,7 +404,7 @@ class SnapshotStore:
         inspector = inspect(self._engine)
         tables = set(inspector.get_table_names())
         if tables != set(_TABLE_NAMES):
-            raise SnapshotSchemaError("Snapshot database does not have the exact six-table schema.")
+            raise SnapshotSchemaError("Snapshot database does not have the expected v2 schema.")
         actual = {
             name: {column["name"] for column in inspector.get_columns(name)}
             for name in _TABLE_NAMES
@@ -387,6 +424,11 @@ class SnapshotStore:
             fk = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
             if fk != 1:
                 raise SnapshotSchemaError("SQLite foreign-key enforcement is not enabled.")
+
+    def check_integrity(self) -> None:
+        """Explicitly scan SQLite pages and foreign keys independently of a local read."""
+        self._ensure_open()
+        with self._engine.connect() as connection:
             violations = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
             if violations:
                 raise SnapshotSchemaError("Snapshot database contains foreign-key violations.")
@@ -431,192 +473,238 @@ class SnapshotStore:
         self.close()
 
     def write_snapshot(self, snapshot: StoredSnapshot, *, name: str | None = None) -> str:
-        """Atomically insert a snapshot closure and optionally bind one exact name."""
+        """Insert a snapshot whose dependencies have already been stored."""
         self._ensure_open()
-        from sqlalchemy import select
-
         if name is not None:
             _validate_name(name)
-        payload, dependencies, content_id = _normalize(snapshot)
-        json_payload = canonical_json(payload)
-        t = self._tables
-        # Deduplicate closures by content; caller supplies dependencies by ID.
-        with self._engine.begin() as connection:
-            self._write_snapshot_row(connection, t, content_id, snapshot, json_payload)
-            for role, ordinal, dependency_id in dependencies:
-                if dependency_id == content_id:
-                    raise ProjectPersistenceError("Snapshot dependency graph cannot contain a self-cycle.")
-                if connection.execute(
-                    t["snapshots"].select().where(t["snapshots"].c.content_id == dependency_id)
+        payload, edges, cid = _normalize(snapshot)
+        with self._engine.begin() as conn:
+            for _, _, child in edges:
+                if child == cid or conn.exec_driver_sql(
+                    "SELECT 1 FROM snapshots WHERE content_id=?", (child,)
                 ).first() is None:
-                    raise ProjectPersistenceError(f"Missing dependency snapshot {dependency_id!r}.")
-                edge_table = t["snapshot_edges"]
-                edge = connection.execute(
-                    edge_table.select().where(
-                        edge_table.c.owner_id == content_id,
-                        edge_table.c.role == role,
-                        edge_table.c.ordinal == ordinal,
-                    )
-                ).first()
-                if edge is None:
-                    connection.execute(
-                        edge_table.insert().values(
-                            owner_id=content_id,
-                            dependency_id=dependency_id,
-                            role=role,
-                            ordinal=ordinal,
-                        )
-                    )
-                elif edge.dependency_id != dependency_id:
-                    raise ProjectPersistenceError(
-                        "Stored snapshot dependency edge conflicts with its content fingerprint."
-                    )
-            stored_edges = tuple(
-                connection.execute(
-                    t["snapshot_edges"].select()
-                    .where(t["snapshot_edges"].c.owner_id == content_id)
-                    .order_by(t["snapshot_edges"].c.role, t["snapshot_edges"].c.ordinal)
-                ).all()
-            )
-            if tuple((edge.role, edge.ordinal, edge.dependency_id) for edge in stored_edges) != dependencies:
-                raise ProjectPersistenceError(
-                    "Stored snapshot dependency edges do not match its content fingerprint."
-                )
+                    raise ProjectPersistenceError(f"Missing dependency snapshot {child!r}.")
+            with self._publication(conn) as publish:
+                publish(snapshot, payload, edges, cid)
             if name is not None:
-                existing = connection.execute(
-                    select(t["names"].c.content_id, t["snapshots"].c.kind)
-                    .select_from(t["names"].join(
-                        t["snapshots"],
-                        t["names"].c.content_id == t["snapshots"].c.content_id,
-                    ))
-                    .where(t["names"].c.name == name)
-                ).first()
-                if existing is not None:
-                    if existing.content_id != content_id:
-                        raise ProjectPersistenceError(
-                            f"Name {name!r} is already bound to different snapshot content."
-                        )
-                    if existing.kind != snapshot.kind:
-                        raise ProjectPersistenceError(
-                            f"Name {name!r} is already bound to a different snapshot kind."
-                        )
-                if existing is None:
-                    connection.execute(t["names"].insert().values(name=name, content_id=content_id))
-        return content_id
+                self._bind_name(conn, cid, name)
+        return cid
 
     @staticmethod
-    def _write_snapshot_row(connection: Any, tables: dict[str, Any], content_id: str, snapshot: StoredSnapshot, payload: str) -> None:
-        from sqlalchemy import select
-
+    def _write_snapshot_row(connection: Any, tables: dict[str, Any], content_id: str,
+                            snapshot: StoredSnapshot, payload: str | bytes) -> None:
         snapshots = tables["snapshots"]
         row = connection.execute(
-            select(snapshots).where(snapshots.c.content_id == content_id)
+            snapshots.select().where(snapshots.c.content_id == content_id)
         ).first()
         if row is None:
             connection.execute(
                 snapshots.insert().values(
-                    content_id=content_id,
-                    kind=snapshot.kind,
-                    codec_version=CODEC_VERSION,
-                    scientific_id=snapshot.scientific_id,
+                    content_id=content_id, kind=snapshot.kind,
+                    codec_version=CODEC_VERSION, scientific_id=snapshot.scientific_id,
                     payload=payload,
                 )
             )
         elif (
-            row.kind != snapshot.kind
-            or row.codec_version != CODEC_VERSION
+            row.kind != snapshot.kind or row.codec_version != CODEC_VERSION
             or row.scientific_id != snapshot.scientific_id
-            or row.payload != payload
+            or (not compact.same_payload(row.payload, payload)
+                if isinstance(payload, bytes) else row.payload != payload)
         ):
             raise ProjectPersistenceError(f"Snapshot content-ID collision for {content_id!r}.")
 
+    @staticmethod
+    def _bind_name(conn: Any, cid: str, name: str) -> None:
+        kind = conn.exec_driver_sql(
+            "SELECT kind FROM snapshots WHERE content_id=?", (cid,)
+        ).scalar_one_or_none()
+        if kind is None:
+            raise ProjectPersistenceError("Cannot name an unstored snapshot content ID.")
+        previous = conn.exec_driver_sql(
+            "SELECT content_id FROM names WHERE name=?", (name,)
+        ).scalar_one_or_none()
+        if previous is not None:
+            if previous != cid:
+                raise SnapshotNameConflictError(f"Name {name!r} is already bound to different snapshot content.")
+            if kind == compact.SEARCH:
+                compact.verify_binding(conn, name, cid)
+            return
+        conn.exec_driver_sql("INSERT INTO names(name,content_id) VALUES (?,?)", (name, cid))
+        if kind == compact.SEARCH:
+            compact.bind(conn, name, cid)
+
+    @contextmanager
+    def _publication(self, conn: Any):
+        """Accept normalized nodes in dependency order, flushing before each parent."""
+        candidates = compact.CandidateBatch(conn)
+        pending: dict[str, tuple] = {}
+
+        def flush() -> None:
+            if not pending:
+                return
+            candidates.flush()
+            marks = ",".join("?" for _ in pending)
+            existing: dict[str, list] = {}
+            for owner, role, ordinal, child in conn.exec_driver_sql(
+                f"SELECT owner_id,role,ordinal,dependency_id FROM snapshot_edges "
+                f"WHERE owner_id IN ({marks}) ORDER BY owner_id,role,ordinal", tuple(pending)
+            ):
+                existing.setdefault(owner, []).append((role, ordinal, child))
+            batch = []
+            sql = "INSERT INTO snapshot_edges(owner_id,role,ordinal,dependency_id) VALUES (?,?,?,?)"
+            for owner, edges in pending.items():
+                if owner in existing:
+                    if tuple(existing[owner]) != edges:
+                        raise ProjectPersistenceError("Existing stored edges conflict with snapshot graph.")
+                    continue
+                for edge in edges:
+                    batch.append((owner, *edge))
+                    if len(batch) == compact.WIDTH:
+                        conn.exec_driver_sql(sql, batch)
+                        batch = []
+            if batch:
+                conn.exec_driver_sql(sql, batch)
+            pending.clear()
+
+        def publish(snapshot: StoredSnapshot, body: dict, edges: tuple, cid: str) -> None:
+            kind = snapshot.kind
+            if kind == compact.CANDIDATE:
+                candidates.add(cid, snapshot.scientific_id, snapshot.codec_version, body)
+            else:
+                flush()
+                if kind in (compact.COLLECTION, compact.SEARCH):
+                    payload = compact.encode_parent(conn, cid, kind, body, edges)
+                else:
+                    payload = canonical_json(body)
+                self._write_snapshot_row(conn, self._tables, cid, snapshot, payload)
+            pending[cid] = edges
+            if len(pending) >= compact.WIDTH:
+                flush()
+
+        yield publish
+        flush()
+
+    def write_search(self, capture: Any, *, name: str) -> None:
+        """Publish a validated scientific search without staging every candidate."""
+        self._ensure_open()
+        _validate_name(name)
+        with self._engine.begin() as conn:
+            with self._publication(conn) as publish:
+                root = capture(publish)
+            self._bind_name(conn, root, name)
+
     def read_snapshot(self, content_id_or_name: str) -> dict[str, Any]:
-        """Return one validated stored snapshot, with its ordered direct edges."""
+        """Validate every reachable node, including all ordered population chunks."""
         self._ensure_open()
         if not isinstance(content_id_or_name, str):
             raise TypeError("Snapshot name or content ID must be a string.")
-        from sqlalchemy import select
+        with self._engine.connect() as conn:
+            conn.exec_driver_sql("BEGIN")
+            named = conn.exec_driver_sql(
+                "SELECT n.content_id,b.digest FROM names n LEFT JOIN search_bindings b "
+                "ON b.name=n.name WHERE n.name=?", (content_id_or_name,)
+            ).first()
+            record = self._read_graph(conn, named.content_id if named else content_id_or_name)
+            if named and (record["kind"] == compact.SEARCH or named.digest is not None):
+                try:
+                    compact.verify_binding(conn, content_id_or_name, named.content_id)
+                except ValueError as exc:
+                    raise SnapshotSchemaError(str(exc)) from exc
+            return record
 
-        t = self._tables
-        with self._engine.connect() as connection:
-            with connection.begin():
-                name_row = connection.execute(
-                    select(t["names"].c.content_id).where(t["names"].c.name == content_id_or_name)
-                ).first()
-                content_id = name_row[0] if name_row else content_id_or_name
-                row = connection.execute(
-                    select(t["snapshots"]).where(t["snapshots"].c.content_id == content_id)
-                ).first()
-                if row is None:
-                    raise KeyError(content_id_or_name)
-                memo: dict[str, dict[str, Any]] = {}
-                visiting: set[str] = set()
-
-                def validate_node(node_id: str) -> dict[str, Any]:
-                    if node_id in memo:
-                        return memo[node_id]
-                    if node_id in visiting:
-                        raise SnapshotSchemaError("Stored snapshot dependency graph contains a cycle.")
-                    visiting.add(node_id)
-                    node = connection.execute(
-                        select(t["snapshots"]).where(t["snapshots"].c.content_id == node_id)
-                    ).first()
-                    if node is None:
-                        raise SnapshotSchemaError(f"Stored dependency {node_id!r} is missing.")
-                    try:
-                        payload = json.loads(
-                            node.payload,
-                            object_pairs_hook=_strict_object,
-                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)),
-                        )
-                        payload = json_native(payload, path="$.payload")
-                    except Exception as exc:
-                        raise SnapshotSchemaError(f"Stored snapshot {node_id!r} has invalid JSON payload: {exc}") from exc
-                    edges = connection.execute(
-                        select(t["snapshot_edges"])
-                        .where(t["snapshot_edges"].c.owner_id == node_id)
-                        .order_by(t["snapshot_edges"].c.role, t["snapshot_edges"].c.ordinal)
-                    ).all()
-                    dependencies = tuple(
-                        (edge.role, edge.ordinal, edge.dependency_id) for edge in edges
-                    )
-                    try:
-                        snapshot = StoredSnapshot(
-                            kind=node.kind,
-                            codec_version=node.codec_version,
-                            scientific_id=node.scientific_id,
-                            payload=payload,
-                            dependencies=dependencies,
-                        )
-                        _payload, _deps, computed_id = _normalize(snapshot)
-                    except Exception as exc:
-                        raise SnapshotSchemaError(f"Stored snapshot {node_id!r} is invalid: {exc}") from exc
-                    if computed_id != node_id:
-                        raise SnapshotSchemaError(f"Stored snapshot {node_id!r} failed its content fingerprint.")
-                    result = {
-                        "content_id": node_id,
-                        "kind": node.kind,
-                        "codec_version": node.codec_version,
-                        "scientific_id": node.scientific_id,
-                        "payload": payload,
-                        "dependencies": dependencies,
-                    }
-                    for _role, _ordinal, dependency_id in dependencies:
-                        validate_node(dependency_id)
-                    visiting.remove(node_id)
-                    memo[node_id] = result
-                    return result
-
-                record = validate_node(content_id)
-                record["graph"] = memo
+    def read_candidate(self, name: str, ordinal: int) -> dict[str, Any]:
+        """Resolve only an exact saved search name and a zero-based retained ordinal."""
+        self._ensure_open()
+        _validate_name(name)
+        if type(ordinal) is not int or ordinal < 0:
+            raise ValueError("Candidate ordinal must be a nonnegative integer.")
+        with self._engine.connect() as conn:
+            # SQLite's legacy transaction mode does not begin on SELECT.
+            conn.exec_driver_sql("BEGIN")
+            row = conn.exec_driver_sql(
+                "SELECT s.content_id,s.kind FROM names n JOIN snapshots s "
+                "ON n.content_id=s.content_id WHERE n.name=?", (name,)
+            ).first()
+            if row is None:
+                raise KeyError(name)
+            if row.kind != compact.SEARCH:
+                raise TypeError(f"Saved name {name!r} is not an interface search.")
+            try:
+                cid, sid, surfaces, search = compact.member(conn, name, row.content_id, ordinal)
+                record = self._read_graph(conn, cid)
+                payload = record["payload"]
+                origin = payload["origin"]
+                if (
+                    record["kind"] != compact.CANDIDATE or record["scientific_id"] != sid
+                    or payload["scientific_id"] != sid or record["dependencies"] != surfaces
+                    or origin["ordinal"] != ordinal or origin["search_id"] != search["scientific_id"]
+                    or payload["search_request_id"] != search["search_request_id"]
+                    or origin["retained_count"] != search["member_count"]
+                    or origin["population_digest"] != search["admitted_population_digest"]
+                ):
+                    raise ValueError("Candidate origin disagrees with its saved search.")
                 return record
+            except (SnapshotSchemaError, IndexError):
+                raise
+            except Exception as exc:
+                raise SnapshotSchemaError(f"Invalid candidate membership: {exc}") from exc
+
+    @staticmethod
+    def _read_graph(conn: Any, root: str) -> dict[str, Any]:
+        memo: dict[str, dict[str, Any]] = {}
+        visiting: set[str] = set()
+
+        def validate_node(cid: str) -> dict[str, Any]:
+            if cid in memo:
+                return memo[cid]
+            if cid in visiting:
+                raise SnapshotSchemaError("Stored snapshot dependency graph contains a cycle.")
+            visiting.add(cid)
+            node = conn.exec_driver_sql(
+                "SELECT kind,codec_version,scientific_id,payload FROM snapshots WHERE content_id=?",
+                (cid,),
+            ).first()
+            if node is None:
+                if cid == root:
+                    raise KeyError(cid)
+                raise SnapshotSchemaError(f"Stored dependency {cid!r} is missing.")
+            edges = tuple(tuple(edge) for edge in conn.exec_driver_sql(
+                "SELECT role,ordinal,dependency_id FROM snapshot_edges "
+                "WHERE owner_id=? ORDER BY role,ordinal", (cid,)
+            ))
+            try:
+                if node.kind in (compact.CANDIDATE, compact.COLLECTION, compact.SEARCH):
+                    payload = compact.restore(conn, cid, node.kind, node.payload, edges)
+                else:
+                    payload = json.loads(node.payload, object_pairs_hook=_strict_object)
+            except Exception as exc:
+                raise SnapshotSchemaError(
+                    f"Stored snapshot {cid!r} has invalid JSON or compact evidence: {exc}"
+                ) from exc
+            try:
+                snapshot = StoredSnapshot(node.kind, payload, node.scientific_id, node.codec_version, edges)
+                payload, _, computed = _normalize(snapshot)
+            except Exception as exc:
+                raise SnapshotSchemaError(f"Stored snapshot {cid!r} is invalid: {exc}") from exc
+            if computed != cid:
+                raise SnapshotSchemaError(f"Stored snapshot {cid!r} failed its content fingerprint.")
+            result = dict(content_id=cid, kind=node.kind, codec_version=node.codec_version,
+                          scientific_id=node.scientific_id, payload=payload, dependencies=edges)
+            for _, _, child in edges:
+                validate_node(child)
+            visiting.remove(cid)
+            memo[cid] = result
+            return result
+
+        record = validate_node(root)
+        record["graph"] = memo
+        return record
 
     def write_snapshot_graph(
         self, snapshots: tuple[StoredSnapshot, ...], *, root_content_id: str, name: str | None = None
     ) -> str:
         """Atomically write a complete pre-encoded dependency closure and root name."""
         self._ensure_open()
-        from sqlalchemy import select
 
         if not snapshots:
             raise ValueError("Snapshot graph must contain at least its root snapshot.")
@@ -625,12 +713,11 @@ class SnapshotStore:
         prepared = {}
         for snapshot in snapshots:
             payload, dependencies, content_id = _normalize(snapshot)
-            prepared[content_id] = snapshot, canonical_json(payload), dependencies
+            prepared[content_id] = snapshot, payload, dependencies
         if root_content_id not in prepared:
             raise ValueError("Root content ID is missing from snapshot graph.")
         if name is not None:
             _validate_name(name)
-        t = self._tables
         ids: set[str] = set()
         ordered_ids: list[str] = []
 
@@ -650,38 +737,12 @@ class SnapshotStore:
             ordered_ids.append(content_id)
 
         visit(root_content_id, set())
-        with self._engine.begin() as connection:
-            # Insert the complete node set before its foreign-keyed edges.
-            for content_id in ordered_ids:
-                snapshot, json_payload, _ = prepared[content_id]
-                self._write_snapshot_row(
-                    connection, t, content_id, snapshot, json_payload
-                )
-            for content_id in ordered_ids:
-                _, _, dependencies = prepared[content_id]
-                edge_table = t["snapshot_edges"]
-                existing_edges = connection.execute(
-                    edge_table.select().where(edge_table.c.owner_id == content_id)
-                ).all()
-                actual = {(edge.role, edge.ordinal): edge.dependency_id for edge in existing_edges}
-                expected = {(role, ordinal): dependency for role, ordinal, dependency in dependencies}
-                if actual and actual != expected:
-                    raise ProjectPersistenceError("Existing stored edges conflict with snapshot graph.")
-                for role, ordinal, dependency_id in dependencies:
-                    if not actual:
-                        connection.execute(edge_table.insert().values(
-                            owner_id=content_id, role=role, ordinal=ordinal,
-                            dependency_id=dependency_id,
-                        ))
+        with self._engine.begin() as conn:
+            with self._publication(conn) as publish:
+                for cid in ordered_ids:
+                    publish(*prepared[cid], cid)
             if name is not None:
-                existing = connection.execute(
-                    select(t["names"].c.content_id)
-                    .where(t["names"].c.name == name)
-                ).first()
-                if existing is not None and existing.content_id != root_content_id:
-                    raise SnapshotNameConflictError(f"Name {name!r} is already bound to different snapshot content.")
-                if existing is None:
-                    connection.execute(t["names"].insert().values(name=name, content_id=root_content_id))
+                self._bind_name(conn, root_content_id, name)
         return root_content_id
 
     def names(self) -> tuple[str, ...]:
@@ -695,23 +756,8 @@ class SnapshotStore:
         """Atomically bind a new exact name to an existing immutable snapshot."""
         self._ensure_open()
         _validate_name(name)
-        from sqlalchemy import select
-
-        with self._engine.begin() as connection:
-            exists = connection.execute(
-                select(self._tables["snapshots"].c.content_id).where(
-                    self._tables["snapshots"].c.content_id == content_id
-                )
-            ).first()
-            if exists is None:
-                raise ProjectPersistenceError("Cannot name an unstored snapshot content ID.")
-            previous = connection.execute(
-                select(self._tables["names"].c.content_id).where(self._tables["names"].c.name == name)
-            ).first()
-            if previous is not None and previous.content_id != content_id:
-                raise ProjectPersistenceError(f"Name {name!r} is already bound to different snapshot content.")
-            if previous is None:
-                connection.execute(self._tables["names"].insert().values(name=name, content_id=content_id))
+        with self._engine.begin() as conn:
+            self._bind_name(conn, content_id, name)
 
     def write_campaign_run(
         self,
@@ -890,13 +936,18 @@ class SnapshotStore:
             raise ProjectPersistenceError(f"Could not insert campaign checkpoint row: {exc}") from exc
 
 _TABLE_NAMES = (
-    "schema_info", "snapshots", "snapshot_edges", "names", "campaign_runs", "campaign_checkpoints"
+    "schema_info", "snapshots", "snapshot_edges", "names", "campaign_runs", "campaign_checkpoints",
+    "snapshot_blocks", "candidate_occurrences", "search_bindings",
 )
 _REQUIRED_COLUMNS = {
     "schema_info": {"singleton", "schema_id", "writer_version"},
     "snapshots": {"content_id", "kind", "codec_version", "scientific_id", "payload"},
     "snapshot_edges": {"owner_id", "dependency_id", "role", "ordinal"},
     "names": {"name", "content_id"},
+    "snapshot_blocks": {"digest", "kind", "version", "data"},
+    "candidate_occurrences": {"content_id", "recipe", "surfaces", "occurrence_id", "rank",
+                              "score", "strain", "orientation", "buildable"},
+    "search_bindings": {"name", "digest"},
     "campaign_runs": {"run_id", "campaign_id", "attempt", "started_at", "ended_at", "status"},
     "campaign_checkpoints": {"run_id", "case_ordinal", "stage", "item_ordinal", "status", "input_declaration_id", "input_content_id", "output_content_id", "diagnostics"},
 }

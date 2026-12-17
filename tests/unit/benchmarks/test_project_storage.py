@@ -20,6 +20,7 @@ from benchmarks.project_storage.layouts import (
     Reader,
     Writer,
     connect_readonly,
+    flat_reference,
     initialize,
     membership_digest,
 )
@@ -46,9 +47,10 @@ def study(tmp_path_factory):
     pytest.importorskip("sqlalchemy")
     root = tmp_path_factory.mktemp("p01")
     results = dict(islice(searches(), 2))
-    with calm.open_project(root / "control.calm") as project:
+    with calm.open_project(root / "production.calm") as project:
         for name, search in results.items():
             project.save(search, name=name)
+        flat_reference(project, root)
     for layout in LAYOUTS:
         replay(root, layout, batch_size=7)
     return root, results

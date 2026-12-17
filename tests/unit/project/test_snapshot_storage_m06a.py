@@ -77,6 +77,7 @@ def test_schema_initialization_reopen_dedup_and_ordered_edges(tmp_path):
     assert set(store.tables) == {
         "schema_info", "snapshots", "snapshot_edges", "names",
         "campaign_runs", "campaign_checkpoints",
+        "snapshot_blocks", "candidate_occurrences", "search_bindings",
     }
     child0 = store.write_snapshot(_snapshot("child0"))
     child1 = store.write_snapshot(_snapshot("child1"))

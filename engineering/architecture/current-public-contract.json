@@ -1343,7 +1343,7 @@
     "Project.structures"
   ],
   "persistence": {
-    "database_schema_version": "calm.snapshot_project.v1",
+    "database_schema_version": "calm.snapshot_project.v2",
     "compatibility_policy": "exact_snapshot_only",
     "automatic_migration": false,
     "in_place_repair": false

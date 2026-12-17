@@ -1005,6 +1005,17 @@ def decode_candidate(
         occurrence_witness=_tree_decode(occurrence["source_witness"]),
         intrinsic_candidate_id=snapshot.scientific_id,
     )
+    # Construction defaults to buildable. Restore the retained restriction
+    # before sealing the occurrence, without re-evaluating the search.
+    buildable, reason = recipe["buildable"], recipe["buildability_reason"]
+    if (
+        type(buildable) is not bool
+        or (buildable and reason is not None)
+        or (not buildable and (not isinstance(reason, str) or not reason.strip()))
+    ):
+        raise ValueError("Candidate buildability and reason are inconsistent.")
+    candidate._buildable = buildable
+    candidate._buildability_reason = reason
     candidate._bind_population_context(
         accepted_correspondences=_exact_nonnegative_int(origin["accepted_correspondences"], "accepted_correspondences"),
         retained_count=_exact_nonnegative_int(origin["retained_count"], "retained_count"),

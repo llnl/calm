@@ -49,6 +49,12 @@ class SnapshotProject:
         self._ensure_open()
         try:
             from calm.project.campaign_declarations import Campaign
+            from calm.interface.results import InterfaceSearchResult
+            if isinstance(obj, InterfaceSearchResult):
+                self._store.write_search(
+                    lambda publish: self._closure(obj, publish=publish)[1], name=name
+                )
+                return
             if isinstance(obj, Campaign):
                 nodes, root = _campaign_declaration_record(self, obj)
                 self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=root, name=name)
@@ -74,6 +80,15 @@ class SnapshotProject:
             raise
         except Exception as exc:
             raise ProjectPersistenceError(f"Could not load scientific snapshot {name!r}: {exc}") from exc
+
+    def _load_candidate(self, name: str, *, ordinal: int) -> codecs.InterfaceCandidate:
+        """Detach one retained occurrence without materializing the full named search."""
+        self._ensure_open()
+        record = self._store.read_candidate(name, ordinal)
+        try:
+            return codecs.decode_stored_record(record)
+        except Exception as exc:
+            raise ProjectPersistenceError(f"Invalid candidate {ordinal} of {name!r}: {exc}") from exc
 
     def names(self) -> tuple[str, ...]:
         """List exact saved names in sorted order."""
@@ -1158,15 +1173,18 @@ class SnapshotProject:
         if self._store.closed:
             raise ProjectPersistenceError("Snapshot Project is closed.")
 
-    def _closure(self, root: Any) -> tuple[dict[str, StoredSnapshot], str]:
+    def _closure(self, root: Any, *, publish=None) -> tuple[dict[str, StoredSnapshot], str]:
         nodes: dict[str, StoredSnapshot] = {}
         active: set[int] = set()
         encoded: dict[int, tuple[Any, str]] = {}
         surfaces: dict[tuple[str, str], tuple[codecs.Surface, str]] = {}
 
         def add(record: StoredSnapshot) -> str:
-            cid = _normalize(record)[2]
-            nodes[cid] = record
+            payload, edges, cid = _normalize(record)
+            if publish is None:
+                nodes[cid] = record
+            else:
+                publish(record, payload, edges, cid)
             return cid
 
         def encode(obj: Any) -> str:

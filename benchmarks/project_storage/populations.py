@@ -11,7 +11,7 @@ import sqlite3
 import calm
 
 from . import evidence
-from .layouts import connect_readonly, copy_schema, encode, one
+from .layouts import connect_readonly, copy_schema, encode, flat_reference, one
 from .workload import expected, orientation_searches, searches
 
 TUPLE = "__calm_identity_tuple_v1__"
@@ -31,7 +31,7 @@ def seed_project(root: Path, mixed: bool = False) -> Path:
         for name, search in inputs.items():
             if expected(project.load(name)) != expected(search):
                 raise ValueError(f"Template {name} changed on reopening")
-    return path / "calm.sqlite"
+        return flat_reference(project, root)
 
 
 def token(role: str, index: int, seed: int) -> str:

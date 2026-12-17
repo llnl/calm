@@ -2,7 +2,7 @@
 
 Supply a disposable project directory or its calm.sqlite file. Reading every
 payload can take time. File bytes include free pages, indexes and other tables.
-The per-kind payload totals only count stored JSON bytes.
+Snapshot payload totals exclude separately shared binary blocks.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 import sqlite3
 
 # Keep this reader independent of CALM imports and their optional dependencies.
-SUPPORTED_SCHEMA = "calm.snapshot_project.v1"
+SUPPORTED_SCHEMA = "calm.snapshot_project.v2"
 
 
 def measure(source: Path) -> dict[str, object]:
@@ -37,7 +37,14 @@ def measure(source: Path) -> dict[str, object]:
             "SELECT kind, COUNT(*), SUM(length(CAST(payload AS BLOB))) "
             "FROM snapshots GROUP BY kind ORDER BY kind"
         )
+        blocks = db.execute(
+            "SELECT kind,COUNT(*),SUM(length(data)) FROM snapshot_blocks GROUP BY kind ORDER BY kind"
+        )
         return {
+            "blocks": {
+                kind: {"count": count, "payload_bytes": size}
+                for kind, count, size in blocks
+            },
             "schema": SUPPORTED_SCHEMA,
             "file_bytes": path.stat().st_size,
             "free_page_bytes": page_size * free_pages,

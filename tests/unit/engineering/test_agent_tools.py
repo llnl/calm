@@ -65,8 +65,10 @@ def test_snapshot_counts_encoded_bytes_without_creating_files(tmp_path, capsys):
         db.executescript(
             """
             CREATE TABLE schema_info(schema_id TEXT);
-            INSERT INTO schema_info VALUES ('calm.snapshot_project.v1');
+            INSERT INTO schema_info VALUES ('calm.snapshot_project.v2');
             CREATE TABLE snapshots(kind TEXT, payload TEXT);
+            CREATE TABLE snapshot_blocks(kind TEXT, data BLOB);
+            INSERT INTO snapshot_blocks VALUES ('recipe', x'0001FF');
             CREATE TABLE snapshot_edges(role TEXT);
             INSERT INTO snapshot_edges VALUES ('input');
             """
@@ -82,6 +84,7 @@ def test_snapshot_counts_encoded_bytes_without_creating_files(tmp_path, capsys):
     assert report == snapshot_size.measure(path)
     assert report["file_bytes"] == len(original)
     assert report["edges"] == 1
+    assert report["blocks"] == {"recipe": {"count": 1, "payload_bytes": 3}}
     assert report["snapshots"] == {
         "sample": {"count": 2, "payload_bytes": sum(len(v.encode()) for v in values)}
     }

@@ -21,6 +21,10 @@ Run from the checkout root in the science environment. These standalone
 P01 experiments create temporary SQLite databases and print JSON to standard
 output. The first command checks real scientific results. The second measures
 storage growth using synthetic populations derived from the index-12 tutorial.
+The production control now uses the v2 schema. The harness expands its
+validated logical records into a separate temporary JSON reference for the
+three P01 replays. The historical v1 timings remain tied to their recorded
+revision.
 
 ```sh
 python -m benchmarks.project_storage --trials 3 --samples 21
@@ -61,6 +65,18 @@ digest preparation are timed separately.
 
 ```sh
 SPGLIB_OLD_ERROR_HANDLING=False python -m benchmarks.project_storage.direct_study
+```
+
+The [P02 search study](../design/project-storage-v2.md) compares the full
+public search load and an internal exact read on the same three real
+searches. The binding study times hashing ordered membership pages, publishing
+name bindings and checking a single retained reference across ten searches.
+It uses synthetic membership data and omits candidate and geometry payloads.
+This isolates the integrity checks from scientific decoding and construction.
+
+```sh
+SPGLIB_OLD_ERROR_HANDLING=False python -m benchmarks.project_storage.search_study
+python -m benchmarks.project_storage.binding_study
 ```
 
 ### Structure and calculator-result storage

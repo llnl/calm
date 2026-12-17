@@ -14,7 +14,7 @@ import numpy as np
 
 import calm
 
-from .layouts import Reader, connect_readonly, one
+from .layouts import Reader, connect_readonly, flat_reference, one
 from .measure import replay
 from .structures import INSERT, capture, initialize_states, pack, read_state
 
@@ -146,7 +146,8 @@ def prepare_control(root: Path):
     search, interface = build_control()
     build_s = perf_counter() - start
     states, report = {}, {}
-    path = root / "control.calm"
+    path = root / "production.calm"
+    path.mkdir(exist_ok=False)
     with calm.open_project(path) as project:
         project.save(search, name=SEARCH)
         for i, (name, steps) in enumerate(CASES.items()):
@@ -176,6 +177,7 @@ def prepare_control(root: Path):
                 natoms=state.natoms,
             )
             states[name] = state
+        flat_reference(project, root)
     repeat, repeat_s = repeated_control(interface, states["single"])
     write = replay(root, "blocks")
     with closing(sqlite3.connect(root / "blocks.sqlite")) as db:
@@ -210,7 +212,7 @@ def verify_control(root: Path, states: dict):
             "calm.interface.search.find_prototypes",
             side_effect=AssertionError("Repeated search"),
         ),
-        calm.open_project(root / "control.calm") as project,
+        calm.open_project(root / "production.calm") as project,
         closing(connect_readonly(root / "blocks.sqlite")) as db,
     ):
         reader = Reader(db, "blocks")

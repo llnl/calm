@@ -10,11 +10,11 @@ the search. The same code should work for a calculation that never opens a
 project. A cluster job should be able to return results without opening the
 researcher's database.
 
-The requirements below capture the maintainer's choices. The proposed mechanisms,
-names and milestone boundaries need review before implementation. The
-[P01 technical review](project-storage-decision.md) records the completed
-disposable database studies. This specification authorizes no production
-implementation, migration or release.
+The requirements below capture the maintainer's choices. The
+[P01 technical review](project-storage-decision.md) records the disposable
+database studies. The [P02 report](project-storage-v2.md) describes the
+approved and implemented compact search slice. Subsequent mechanisms,
+names and milestone boundaries need review before implementation.
 
 | To review | Start here |
 | --- | --- |
@@ -30,9 +30,8 @@ The scientific baseline is `v1.0.0` (`682e096`). The comparison point is
 `develop/v1.1` at `fc46916`. At that point the [public inventory](../public_api.md)
 and [snapshot project](../calm/project/snapshot_project.py) support explicit
 save and load, names, dependency lineage, campaigns and datasets. The
-[store](../calm/project/storage/store.py) uses `calm.snapshot_project.v1`.
-These describe existing behavior. No new feature below should be inferred
-from a prior design sketch.
+store at that commit used `calm.snapshot_project.v1`. The
+[current store](../calm/project/storage/store.py) uses `calm.snapshot_project.v2`.
 
 Retain [CALM-D01 through D15](design-principles.md), the [domain
 model](domain-model.md) and the scientific boundaries in the
@@ -45,7 +44,7 @@ to this proposal wherever earlier designs differ.
 | PM05, section 4 | Keep typed cases and exact selection. Add portable jobs, configurable checkpoints and category-specific restarts. A failed calculation requires deliberate retry. |
 | PM06–PM07, section 5 | Keep explicit immutable dataset memberships, validation, grouped splits and checksummed exports. A dynamic query can supply a frozen input population. |
 | [Public API](public-api.md) and [workflows](user-workflows.md) | Extend discovery, ASE input preservation, characterization, plotting and export. Maintain a single implementation per scientific operation. |
-| [Earlier roadmap](implementation-roadmap.md) R01–R02 and M06–M09 | No v1 Python compatibility layer or legacy project migration is required. Reject incompatible stores before writing. Package version, future schema identifier and handling of provisional development stores remain separate review decisions. |
+| [Earlier roadmap](implementation-roadmap.md) R01–R02 and M06–M09 | No v1 Python compatibility layer or legacy project migration is required. Reject incompatible stores before writing, including earlier development snapshots. Package version remains a separate decision. |
 
 ### Reference workflows
 
@@ -385,8 +384,8 @@ selection of lossless compressed blocks and the primary qualification range
 of 10,000–100,000 returned candidate occurrences per project.
 The [P01 review](project-storage-decision.md#review-outcome) recommends
 local budgets, a logical schema, indexes, numerical encodings and a
-checkpoint policy. The production format, handling of provisional stores
-and precise checkpoint thresholds remain open. Review context activation and
+checkpoint policy. P02 adopted the v2 format and keeps exact occurrence
+retrieval internal. Precise checkpoint thresholds remain open. Review context activation and
 nesting, query syntax, revision resolution, batch interchange and the specific
 plotting and CLI interfaces at their owning milestones. Qualify scientific
 definitions before enabling new descriptors. No additional dependencies,
