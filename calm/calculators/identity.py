@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from hashlib import sha256
 from pathlib import Path
@@ -202,6 +203,55 @@ def calculator_identity_evidence(
     return _spec_evidence(spec, {})
 
 
+_FILE_OPTIONS = ("files", "parameters_file", "model_path", "model_paths", "weights", "weights_path")
+
+
+def matching_resources(first: Mapping, second: Mapping) -> bool:
+    """Compare recorded resources offline, independently of the calculator UID.
+
+    A specification names a configuration, not the contents of its files.
+    UID-only manual evidence can confirm a resource-free ASE calculation.
+    Other providers need attestations for their external resources.
+    """
+    digests = first.get("resource_sha256", {})
+    if not isinstance(digests, Mapping) or digests != second.get("resource_sha256", {}):
+        return False
+    if any(
+        not isinstance(path, str) or not path or not isinstance(value, str)
+        or not re.fullmatch("[0-9a-f]{64}", value)
+        for path, value in digests.items()
+    ):
+        return False
+    spec = first.get("spec")
+    if not isinstance(spec, Mapping):
+        return False
+    options = spec.get("options", {})
+    if not isinstance(options, Mapping):
+        return False
+    required = set()
+    for key in _FILE_OPTIONS:
+        values = options.get(key, ())
+        if isinstance(values, str):
+            values = (values,)
+        if not isinstance(values, (tuple, list)) or any(not isinstance(v, str) for v in values):
+            return False
+        required.update(values)
+    family = spec.get("family")
+    model = spec.get("model")
+    if family == "ase":
+        from .registry import ASEProvider
+
+        return model in ASEProvider.VALID_MODELS and not required and not digests
+    if not isinstance(model, str):
+        return False
+    # For LAMMPS the model is a label and resources are declared in options.
+    # A bare filename is otherwise indistinguishable from a provider alias
+    # during offline replay. Auxiliary files cannot attest to that model.
+    if family != "lammps":
+        required.add(model)
+    return bool(required) and required == digests.keys()
+
+
 def resource_digests(spec: CalculatorSpec) -> dict[str, str]:
     """Identify explicitly supplied local weight and parameter files by content."""
     if spec.family == "ase":
@@ -210,7 +260,7 @@ def resource_digests(spec: CalculatorSpec) -> dict[str, str]:
     paths = []
     if spec.family != "lammps" and Path(spec.model).expanduser().is_file():
         paths.append(spec.model)
-    for key in ("files", "parameters_file", "model_path", "model_paths", "weights", "weights_path"):
+    for key in _FILE_OPTIONS:
         values = options.get(key, [])
         if isinstance(values, str):
             paths.append(values)

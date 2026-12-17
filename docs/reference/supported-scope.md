@@ -125,6 +125,19 @@ capability.raise_for_calculated_references()
 
 All three current formulas provide a first-class calculated-reference path. Explicit manual references remain available through `ReferenceEnergySettings` when their meaning and provenance are independently defensible.
 
+Derived energies require matching calculator configurations and recorded
+resource checksums for the target and both references. CALM compares the
+saved checksums offline. Keep files unchanged during calculator construction
+and use. A borrowed calculator cannot attest to the bytes it previously loaded.
+
+ASE EMT, Lennard-Jones and Morse need no external files. These support
+UID-only manual reference evidence. Other providers require verified local
+model and parameter files for derivation. For LAMMPS, declare the input
+files explicitly. For other external providers the model itself must be
+a verified file, even when auxiliary files have checksums. A provider alias
+or an unverified borrowed model can still supply raw energies but cannot
+establish a derived quantity.
+
 For relaxed-surface adhesion:
 
 - the interface must be calculator-relaxed with a fixed cell;

@@ -18,12 +18,18 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
+from calm.calculators.identity import matching_resources
 from calm.calculators.runtime import resolve_calculator
 from calm.interface.energy.contract import (
     INTERFACE_EXCESS_STRAINED_BULK_FORMULA,
     derive_thermodynamic_quantity,
 )
 from calm.interface.settings import EnergyConvention, EnergySettings
+
+
+def _require_resources(evidence: Mapping, other: Mapping) -> None:
+    if not matching_resources(evidence, other):
+        raise IncompatibleReferenceError("Calculator resource evidence is missing or inconsistent.")
 
 
 def _freeze(value: Any) -> Any:
@@ -330,6 +336,9 @@ class ReferenceEnergySet(ObservableInput):
             raise ValueError("Calculated reference set requires identified calculator evidence.")
         if any(item.calculator_evidence.get("calculator_uid") != calc_uid for item in self.references):
             raise ValueError("Reference pair has inconsistent calculator or geometry evidence.")
+        if self.origin != "manual_reference_settings":
+            for item in self.references:
+                _require_resources(self.calculator_evidence, item.calculator_evidence)
         if any(
             item.structure_fingerprint != _structure_fingerprint(item._atoms)
             for item in self.references
@@ -605,6 +614,7 @@ def _evaluate_surface_references(
             target_uid = target.calculator_evidence.get("calculator_uid")
             if target.calculator_evidence.get("status") != "identified" or target_uid != evidence["calculator_uid"]:
                 raise ValueError("Interface relaxation and surface references require the same identified calculator.")
+            _require_resources(evidence, target.calculator_evidence)
         source_ids = set()
         for surface in (interface.surface_a, interface.surface_b):
             optimization = surface.material.optimization
@@ -613,6 +623,7 @@ def _evaluate_surface_references(
                 source_id = calculator_evidence.get("calculator_uid")
                 if calculator_evidence.get("status") != "identified" or not source_id:
                     raise ValueError("Optimized source material lacks identified calculator evidence.")
+                _require_resources(evidence, calculator_evidence)
                 source_ids.add(source_id)
         if source_ids and source_ids != {evidence["calculator_uid"]}:
             raise ValueError("Surface reference calculator must match optimized source-bulk calculators.")
@@ -942,6 +953,10 @@ def manual_reference_energies(
         or energy.calculator_evidence.get("calculator_uid") != uid
     ):
         raise IncompatibleReferenceError("Manual reference evidence and target energy require one identified calculator.")
+    # The snapshot codec replays this declaration from its UID alone.
+    # Derivation always checks the actual target energy's full evidence.
+    if energy.calculator_evidence.get("spec") is not None or energy.calculator_evidence.get("resource_sha256"):
+        _require_resources(energy.calculator_evidence, {})
     if evidence.normal_contact_convention != "periodic_bicrystal_two_contacts":
         raise ValueError("Manual evidence does not identify the supported periodic bicrystal.")
     area = _finite_positive_area(target, convention)
@@ -1271,6 +1286,10 @@ def evaluate_reference_energies(
         evidence = dict(resolved.evidence)
         if evidence.get("status") != "identified" or not isinstance(evidence.get("calculator_uid"), str):
             raise ValueError("Calculated references require identified calculator evidence.")
+        if isinstance(target, RelaxationResult):
+            if target.calculator_evidence.get("calculator_uid") != evidence["calculator_uid"]:
+                raise IncompatibleReferenceError("Relaxation and references require the same identified calculator.")
+            _require_resources(evidence, target.calculator_evidence)
         source_ids = set()
         optimized_sides = []
         for surface in (interface.surface_a, interface.surface_b):
@@ -1283,6 +1302,7 @@ def evaluate_reference_energies(
                 uid = source_calc.get("calculator_uid")
                 if source_calc.get("status") != "identified" or not isinstance(uid, str) or not uid:
                     raise ValueError("Optimized source material lacks identified calculator evidence.")
+                _require_resources(evidence, source_calc)
                 source_ids.add(uid)
         if any(optimized_sides) and (
             not all(optimized_sides) or len(source_ids) != 1
@@ -1408,6 +1428,9 @@ def derive_interfacial_energy(
     if not isinstance(convention, EnergyConvention):
         raise TypeError("convention must be an EnergyConvention.")
     convention.validate()
+    # Preserve the formula-specific diagnostics for unrelated specifications.
+    if energy.calculator_evidence.get("calculator_uid") == references.calculator_evidence.get("calculator_uid"):
+        _require_resources(energy.calculator_evidence, references.calculator_evidence)
     if convention.formula != INTERFACE_EXCESS_STRAINED_BULK_FORMULA:
         if convention.formula not in {
             "work_of_separation_unrelaxed_surfaces",
