@@ -56,6 +56,13 @@ slab = calm.generate_surfaces(parent, miller=(1, 0, 0), layers=2).one()
 print(slab.material.to_ase().get_tags())
 ```
 
+CALM requires full occupancy by one element at each site. Keep ASE’s
+fractional occupancy information and site kinds when reading CIFs.
+CALM rejects mixed sites, vacancies and inconsistent occupancy records
+under both property policies. Supply an explicit ordered model for
+a disordered material. Removing the occupancy information can hide a
+partial site from subsequent checks.
+
 Original inputs support nested finite JSON metadata with string keys,
 Boolean and integer arrays, 32-bit and 64-bit floating-point arrays, and
 `FixAtoms` groups with nonnegative indices. Metadata stays on the original

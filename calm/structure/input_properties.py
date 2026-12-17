@@ -44,10 +44,53 @@ def _check_json(value, path, ancestors):
     ancestors.remove(id(value))
 
 
+def validate_occupancy(atoms: Atoms) -> None:
+    """Verify ASE CIF site kinds before standardization loses the decoration."""
+    def full(value):
+        return type(value) in (int, float) and value == 1
+
+    message = (
+        "CALM requires full occupancy by one element per site. "
+        "Supply an explicitly ordered structure with consistent site kinds."
+    )
+    if "_atom_site_occupancy" in atoms.info:
+        values = atoms.info["_atom_site_occupancy"]
+        if not isinstance(values, list) or not values or not all(map(full, values)):
+            raise ValueError(message)
+    for key in ("occupancy", "occupancies"):
+        values = atoms.arrays.get(key)
+        if values is not None and (
+            values.shape != (len(atoms),) or values.dtype.kind not in "fiu" or not np.all(values == 1)
+        ):
+            raise ValueError(message)
+    if "occupancy" not in atoms.info:
+        return
+
+    table = atoms.info["occupancy"]
+    kinds = atoms.arrays.get("spacegroup_kinds")
+    if (
+        type(table) is not dict or not table
+        or kinds is None or kinds.shape != (len(atoms),) or kinds.dtype.kind not in "iu"
+    ):
+        raise ValueError(message)
+    # ASE's CIF reader may display only the dominant species of a mixture.
+    # Check all rows, including alternatives omitted by symmetry expansion.
+    for key, row in table.items():
+        if (
+            type(key) is not str or not key.isdecimal()
+            or type(row) is not dict or len(row) != 1 or not full(next(iter(row.values())))
+        ):
+            raise ValueError(message)
+    for kind, symbol in zip(kinds, atoms.symbols, strict=True):
+        if symbol not in table.get(str(int(kind)), {}):
+            raise ValueError(message)
+
+
 def validate(atoms: Atoms) -> None:
     """Reject unsupported input state before ASE copying or serialization."""
     if type(atoms.info) is not dict:
         raise TypeError("ASE Atoms.info must be a dictionary.")
+    validate_occupancy(atoms)
     _check_json(atoms.info, "ASE Atoms.info", set())
     if np.any(atoms.get_celldisp()):
         raise ValueError("Material requires zero ASE cell display displacement.")
