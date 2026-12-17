@@ -66,12 +66,9 @@ Their in-plane area is
 A_{hkl}=\|\mathbf s_1\times\mathbf s_2\|.
 \]
 
-CALM orients the slab so that the surface normal is the nonperiodic stacking direction. The finite atomistic model then adds:
-
-- a layer count or target thickness;
-- an ordered top/bottom termination pair;
-- vacuum normal to the surface; and
-- a deterministic origin and wrapping convention.
+CALM aligns the surface normal with the stacking axis. The finite slab
+has a layer count or target thickness, an ordered pair of terminations,
+optional vacuum and a deterministic origin and wrapping convention.
 
 A termination is not just the species in the outermost plane. It is the periodic surface motif produced by a particular cleavage shift, including its ordered top and bottom faces.
 
@@ -133,7 +130,16 @@ A layer count gives direct crystallographic control. A target physical thickness
 
 ### Vacuum
 
-Vacuum separates periodic slab images normal to the surface. Too little vacuum can couple the repeated slabs. The required amount depends on the calculator, electrostatics, and property being calculated.
+The ASE slab remains periodic along all three axes. With `vacuum=5`,
+CALM adds 5 Å on each side, leaving 10 Å between the outermost atom
+planes across the periodic boundary. Exporting a POSCAR preserves this
+cell. ASE reads it back as periodic in all three directions.
+
+When checking whether a molecule survived cleavage, allow images in the
+surface plane and exclude images across the normal boundary. For a
+periodic simulation, check convergence with increasing vacuum. Interactions
+between images depend on the calculator, electrostatics and property of
+interest.
 
 ### Termination enumeration
 

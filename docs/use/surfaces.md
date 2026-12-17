@@ -15,13 +15,15 @@ surfaces = calm.generate_surfaces(
     vacuum=15.0,
 )
 surface_a = surfaces.one(termination_top="LiF", termination_shift=0)
-print(surface_a.miller, surface_a.termination_top, surface_a.vacuum)
+print(surface_a.miller, surface_a.termination_top)
+print(surface_a.vacuum_per_side, surface_a.vacuum)
 ```
 
 `layers` selects the finite slab repeat count. `thickness` can be used instead
 when a target normal span is preferable. They are alternative sizing modes.
-`vacuum` separates periodic slab images normal to the surface and is expressed
-in Å. Its adequacy depends on the calculator and calculated property.
+Here `vacuum=15.0` adds 15 Å on each side. The last line reports that
+padding and the 30 Å total gap between periodic slab images. Check that
+the gap is sufficient for your calculator and calculated property.
 
 For an A/B interface, CALM uses the selected **top face of A** and the selected
 **bottom face of B** as one contact. Choose both faces explicitly:

@@ -56,11 +56,18 @@ CALM rejects such physical placements.
 
 ### Surface and interface axes
 
-After surface orientation:
+The first two cell vectors span the surface plane. Their cross product
+defines the positive stacking normal. Use the projection of the third
+vector onto this normal to measure the repeat height.
 
-- the first two cell directions span the periodic surface plane;
-- the third cell direction is the stacking direction normal to the surface; and
-- slab models are nonperiodic in the stacking direction unless a specific exported structure states otherwise.
+`Surface.to_ase()` returns a slab with `pbc=(True, True, True)`, including
+when the cell contains vacuum. POSCAR stores the full periodic cell and
+has no per-axis PBC flags. In `calm.generate_surfaces`, positive `vacuum`
+specifies padding in Å **per side**. For example, `vacuum=5` gives
+`surface.vacuum_per_side == 5` and a total normal gap
+(`surface.vacuum`) of 10 Å between the outermost atom planes of successive
+images. A periodic bicrystal instead has two contacts across the repeat,
+including the one across the cell boundary.
 
 For in-plane vectors \(\mathbf a\) and \(\mathbf b\), the realized interface area is
 

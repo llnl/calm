@@ -118,6 +118,8 @@ def test_labeled_carbonate_cuts_and_poscar(tmp_path, layers, images):
         shift = surface.termination_shift
         cut, top, bottom = CUTS[shift]
         assert (surface.termination_top, surface.termination_bottom) == (top, bottom)
+        assert surface.vacuum_per_side == 5
+        assert surface.vacuum == pytest.approx(10, abs=ATOL, rel=0)
         slab = surface.to_ase()
         check_cut(slab, cut, layers)
         check_cut(slab.repeat((2, 2, 1)), cut, layers, tiles=2)
@@ -125,6 +127,11 @@ def test_labeled_carbonate_cuts_and_poscar(tmp_path, layers, images):
         permutation = json.loads(metadata.read_text())["members"][0]["output_to_source"]
         assert sorted(permutation) == list(range(len(slab)))
         replay = read(path, format="vasp")
+        for atoms in (slab, replay):
+            np.testing.assert_array_equal(atoms.pbc, [True, True, True])
+            z = atoms.positions[:, 2]
+            padding = [z.min(), atoms.cell[2, 2] - z.max()]
+            np.testing.assert_allclose(padding, [5, 5], atol=ATOL, rtol=0)
         np.testing.assert_array_equal(replay.numbers, slab.numbers[permutation])
         np.testing.assert_allclose(replay.positions, slab.positions[permutation], rtol=0, atol=ATOL)
         check_cut(replay, cut, layers)
