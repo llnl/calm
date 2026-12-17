@@ -134,6 +134,21 @@ and its exported periodic cell unchanged.
 - Zero severed bonds covers only the chosen group definition. Counts do
   not establish stability or give a surface energy.
 
+### When atomic symmetry hides a cut
+
+CALM groups geometrically equivalent terminations. A bond assignment can
+have a longer repeat than the atomic sites. Consider identical layers at
+1, 3, 5 and 7 Å in an 8 Å repeat, with dimers connecting only 1 to 3 Å
+and 5 to 7 Å. Translating by 2 Å reproduces the layers but changes which
+neighbors are paired. The dimer pattern repeats every 4 Å.
+
+Take a slab spanning \([c,c+8\,\text{Å})\), where \(c\) is a physical
+height in Å. CALM's `termination_shift` is an index. Cuts at 2 or 6 Å sever one dimer
+per face. Cuts at 0 or 4 Å leave every dimer intact. A single geometric
+representative can therefore miss both intact positions. Finding no intact
+cut among the registered shifts cannot rule out an intact physical shift
+that was never assessed.
+
 ## Related workflow
 
 - [Surfaces and terminations](../use/surfaces.md) covers explicit selection.

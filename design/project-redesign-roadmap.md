@@ -824,6 +824,20 @@ requires a calculator or project, or blocks independent lattice tasks.
   and state the set actually checked. Never replace a requested cut, alter
   stoichiometry or infer stability from counts. An approved implementation
   needs separate acceptance tests for ties, none, one and partial evidence.
+  This registered-only scope cannot rule out intact physical shifts that
+  atom-only symmetry removed. Do not claim a complete search.
+
+  **Acceptance case for MOL11 and E02.** Keep identical layers at z = 1, 3,
+  5 and 7 Å in an 8 Å repeat. Protect only the 1–3 and 5–7 dimers, repeated
+  every 8 Å. Translating by 2 Å preserves the sites but exchanges protected
+  and unprotected intervals. For [c,c+8), c = 0 and 4 Å expose no ends,
+  while c = 2 and 6 Å sever one protected bond per face. Checking a single
+  atom-only representative could discard both intact choices. Preserve all
+  existing atom-only IDs. Any future claim of completeness must assess the
+  physical phases before geometry deduplication or quotient only by operations
+  preserving the declared graph, including image shifts. Require the same
+  result under origin transport and independent integer tiling. If the
+  larger chemical repeat cannot be represented, report that limitation.
 
 Defer whole-molecule repositioning and automatic bond inference. Either would
 require a separate scientific choice and independent controls. A protected
@@ -832,6 +846,9 @@ bond count has no energy units and cannot rank surface stability.
 - [x] **C02e · Explain molecular cuts in the public scientific manual.** Depends on: C02d. Link the chapter from MkDocs and surface guidance. Describe verified behavior and limits without promising an API. Check the navigation contract, links, examples and strict build availability.
   **Review:** `calm_architecture`, `calm_ux`. **Skills:** `$calm-architecture`, `$calm-ux`.
   **Evidence** — Added `docs/understand/molecular-cuts.md`. Two inventory checks failed before navigation and ownership updates. Architecture accepted scope, UX clarified conventional versus primitive indices. Executed the chapter's Python block in calm-science. Shifts 0/2/4 gave 2/3/1 intact bonds. `python -m pytest -q --tb=short tests/repository/test_documentation_{greenfield_understand_contract,information_architecture_contract,scientific_attribution_and_glossary_contract,mathematical_navigation_contract,site_integrity,public_content,greenfield_entry_contract}.py tests/slab/test_{signed_frames,carbonate_images}.py` passed 80, zero failures/skips. Ruff passed. No production cost. `python -m mkdocs build --strict --site-dir <scratch>` could not run because MkDocs is absent. Rendering and strict build remain open under D02/D07.
+- [x] **C02f · Document the limitation of canonical shifts for a decorated repeat.** Depends on: C02e. Verify the MOL11 dimer example independently and restrict conclusions to the cuts actually assessed.
+  **Review:** `calm_science`, `calm_quality`, `calm_ux`. **Skills:** `$calm-science`, `$calm-quality`, `$calm-ux`.
+  **Evidence** — Local `python dimer_oracle.py` tiled four integer repeats. Ends per face at 0/2/4/6 Å were 0/1/0/1. Science accepted, quality and UX clarified the 4 Å protected repeat and physical height versus shift index. `python -m pytest -q --tb=short tests/repository/test_documentation_{greenfield_understand_contract,information_architecture_contract,scientific_attribution_and_glossary_contract,mathematical_navigation_contract,site_integrity,public_content,greenfield_entry_contract}.py tests/slab/test_group_topology.py` passed 58, zero failures/skips. Strict rendering still unavailable. No search, identity or performance change.
 - [x] **C05a1 · Distinguish classification exhaustion from invalid geometry.** Depends on: C03b. Reproduce the triclinic (112) case at the existing order bound and rejected cuts on both carbonate structures. Verify finite geometry independently and return a specific exhaustion diagnostic. Keep known finite-order results and limits unchanged.
   **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
   **Initial evidence** — Three failed diagnostic controls before implementation. Independent projections give minimum residual 0.0239427 at 15 for triclinic (112), 0.00362984 at 34 and 0.00674841 at 50 for synthetic and Zemann (100). Finite two-repeat blocks agree on counts, height and area. Science accepted the bounded oracle. UX requested independent exception-type checks and conventional-frame guidance, added. Same 96-order limit, one running minimum. `python -m pytest -q --tb=short tests/test_oriented_slab_helpers.py tests/slab tests/unit/slab tests/unit/interface/test_interface_construction_invariants.py` passed 273, zero failures/skips. Ruff passed.
@@ -897,7 +914,7 @@ bond count has no energy units and cannot rank surface stability.
 
 - [ ] **E01 · Replay the public science and recovery workflows.** Depends on: A01, A03–A06, B01–B04, C01a–C05h, D01–D04. On an identified candidate, replay bulk→surface→POSCAR, matching→exact off-front selection→build→export→save/reopen, analytic reference energies, changed resources, and batch/campaign interruption. Verify signed normals, both faces, registry, gaps and lineage. Replay the primitive-plane and decorated-lattice oracles and the independently enumerated 82-match/6-Pareto control; verify total deformation, handedness and selected occurrence. Capture command results separately from inference.
   **Review:** `calm_science`, `calm_storage`, `calm_quality`. **Skills:** `$calm-science`, `$calm-storage`, `$calm-quality`.
-- [ ] **E02 · Decide whether to suggest intact cuts.** Depends on: E01. Decide or defer based on real and synthetic diagnostics. If approved, scope a new task with explicit user selection, both faces, thickness, composition and ties. Never silently replace a user’s cut; suggestion UI is not required to fix the defect.
+- [ ] **E02 · Decide whether to suggest intact cuts.** Depends on: E01. Decide or defer based on real and synthetic diagnostics. Apply the MOL11 dimer control and distinguish the registered set from a complete search of physical phases. If approved, scope a new task with explicit user selection, both faces, thickness, composition and ties. Never silently replace a user’s cut. A suggestion UI is optional.
   **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
 - [ ] **E03 · Recheck matched performance and determinism.** Depends on: E01. Record peak RSS, time and ordered results with fixed inputs and stated seeds, dependency builds and thread limits. Re-run the bounded matching cases and applicable P11 storage/lookup budgets. Investigate capped-retention intermediate memory and any material regression before declaring the gate passed.
   **Review:** `calm_performance`, `calm_quality`. **Skills:** `$calm-performance`, `$calm-quality`.
