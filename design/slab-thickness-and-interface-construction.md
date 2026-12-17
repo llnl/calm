@@ -1,0 +1,246 @@
+# Slab thickness and periodic bicrystal construction
+
+**ST01 and ST02 approved** on `develop/v1.1` at `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+ST03–ST08 remain proposed. The public API, scientific defaults, saved
+projects and release decisions are unchanged.
+
+## Scientific requirement
+
+Changing the thickness of a model for a convergence study should add bulk
+material in its interior while preserving **both interfaces**. Check the
+contact inside the cell (A top with B bottom) and the contact across the cell
+boundary (B top with A bottom). Equal gaps and identical face labels alone
+cannot establish equal atomic arrangements.
+
+Require a right-handed final cell with **c** perpendicular to **a** and **b**.
+The in-plane vectors may be oblique. Track separately whether a vector normal
+to the surface is a translation of the undeformed bulk, whether only the
+boundary of a finite cut was changed, or whether the atoms were sheared.
+The current finite-cut construction preserves the selected atomic positions.
+It cannot certify bulk periodicity from the shape of the returned cell.
+
+## Evidence from the current implementation
+
+The unrelaxed Cu(111)/Ni(111) comparison used the tutorial bulks, three Ni
+stacking steps and a 2.4 Å gap at each contact. All four builds had the same
+integer maps, rotations and strain partition. Translating Ni aligned the first contact.
+Coordinates below are fractional B minus A in the common surface basis,
+modulo integer translations. Each outer plane in this control has one site.
+
+| Cu steps | Cu atom span (Å) | First contact | Boundary contact |
+| ---: | ---: | --- | --- |
+| 3 | 4.168469 | (⅓, ⅓) | (−⅓, −⅓) |
+| 4 | 6.252703 | (⅓, ⅓) | (0, 0) |
+| 6 | 10.421172 | (⅓, ⅓) | (−⅓, −⅓) |
+| 7 | 12.505407 | (⅓, ⅓) | (0, 0) |
+
+To reproduce, use `vacuum=0` and search with `max_supercell_index=1`,
+`max_principal_strain=0.05`, `max_atoms=30` and
+`surface_symmetry_mode="identity_only"`. Build the best match at
+`alpha=0.5` with zero translation. Measure the first offset \(D\) from the
+outermost sites. Rebuild with translation \(((1/3,1/3)-D)\bmod 1\).
+The table rounds the measured offsets within \(2\times10^{-8}\) in
+fractional coordinates to allow for registry quantization. In a general
+multi-site surface compare the entire decorated motif.
+
+The three- and four-step Cu slabs have the same ordered termination digest.
+Each full surface snapshot has its own identity. In a thickness series started
+at four steps, the next compatible count is seven. Rounding to six would
+switch the boundary contact. This result follows independently from the ABC
+sequence of FCC (111) planes. One step advances the lateral stacking by a
+third of a lattice translation in each fractional coordinate, up to sign.
+
+Other measured controls using `calm.generate_surfaces(..., vacuum=0)` expose
+three different sizing problems.
+
+* A 4.168 Å minimum returns three steps for Cu(111) and four for Ni(111).
+  At three steps their spans are 4.168469 and 4.064546 Å. Resolve each
+  material and orientation independently.
+* At three steps Li₂O(111) has three registered cuts. The O/Li and Li/O
+  top/bottom pairs span 7.388755 Å. Li/Li spans 6.717050 Å. A 7 Å request
+  currently returns four steps for all three. The first two already met the
+  minimum at three. A common count can hide a change of stacking phase.
+* Cu(210) closes after ten primitive steps. Ten span 7.264985 Å and twenty
+  span 15.337190 Å. The current 7.5 Å request reaches the ten-step limit.
+  An exact normal repeat can be too costly even for a cubic crystal.
+
+The current [width estimate](../calm/slab/oriented/_thickness.py) starts at
+`ceil((target − tolerance) / d_hkl) + 1` using the conventional cell.
+[Surface generation](../calm/slab/surface.py) increments one count until
+**all** cuts pass. The estimate can skip valid sizes for a multi-plane
+motif. It also conflates conventional plane spacing and primitive stacking
+height for some centered lattices. The [termination code](../calm/slab/oriented/terminations.py)
+already measures a one-step normal period, lateral translation and stacking
+order. Reuse that evidence.
+
+## Proposed sizing rules
+
+| Request | Resolution | Incompatible request |
+| --- | --- | --- |
+| Explicit `layers=N` | Keep exactly N primitive stacking steps, including the complete motif in each step. Report the number of atomic planes separately. | If exact bulk closure is required, show the nearest compatible counts, spans and atom counts. Never silently round, strain or replace the selected cut. |
+| New minimum `thickness` in Å | Find the smallest admissible count for each registered cut. Prefer an exact normal bulk repeat for a new study. Report the actual span and overshoot before matching. | Enforce the approved maximum span, step and atom limits. Report the limiting constraint and the next possible count. Preserve evidence for every cut. |
+| Growth from an existing model | Lock the signed orientation, cut, decorated stacking phase, in-plane maps, deformation and both contacts. Grow each side independently by complete compatible periods. | If any invariant changes, flag a different model. Do not pool it into a convergence series. |
+
+An explicit finite slab can be physically meaningful even when its bulk
+continuation would need a lateral shift. Preserve that distinction in results.
+Increasing the count changes the exact structure ID and total composition.
+For a comparable series require the same boundary motifs, the expected
+integer addition of the bulk formula per surface cell, and no changed
+termination excess. Require one common origin for comparing both faces.
+
+### Discrete calculation
+
+1. Use the existing primitive basis and transported signed Miller covector.
+   Write one stacking translation as \(d\hat n+A_\parallel u\), with
+   \(d>0\) in Å and fractional \(u\) in the primitive surface basis.
+   Seek the least positive integer \(q\) with \(qu\in\mathbb Z^2\).
+   Subtract the integer in-plane translation and verify the remaining
+   Cartesian vector is normal. Verify that the species-labelled motif and
+   any supported site or declared group mapping repeat. Extend the period
+   if the decoration requires it. Use the verified full period for growth.
+2. Distinguish an exact lattice certificate, a numerical near coincidence
+   and an exhausted search. For cubic conventional cells, a translation
+   along the reduced Miller direction provides a constructive upper bound.
+   Check smaller translations admitted by the primitive lattice. Require
+   a metric check in the actual standardized cell. A nearly cubic metric
+   or a fractional residual below tolerance alone cannot certify exactness.
+   With a general metric there may be no finite exact period.
+3. For one fixed half-open cut, measure the one-step atom span \(w_1\)
+   from actual projected site heights. Complete steps give
+   \(w(N)=w_1+(N-1)d\). The bulk repeat height is \(Nd\).
+   Exclude both contact gaps and all vacuum from the target. With span
+   tolerance \(\epsilon\), the lower bound is
+   \(N_{min}=1+\max(0,\lceil(T-\epsilon-w_1)/d\rceil)\).
+4. For a new exactly closing model take the first multiple of \(q\) at
+   least \(N_{min}\). For growth from \(N_0\), take the first
+   \(N_0+kq\), \(k\geq0\), satisfying the bound. An anchor in a different
+   stacking phase stays in that phase. Recheck the selected geometry, the
+   previous admissible count, both face motifs and the actual span. A single plane
+   has zero atom span and still needs a positive cell height.
+5. Enforce limits before allocating atoms. Count atoms again after applying
+   the selected in-plane supercells. If a cap rules out a selected candidate,
+   report that result without silently substituting another match.
+
+## Implementation sequence
+
+Each item is a separate review and local test checkpoint. Start with the
+existing public entry points and keep the historical fixtures intact.
+
+1. **ST01 — Establish independent controls.** Turn the Cu/Ni and Li₂O cases
+   above into executable tests. Check FCC and BCC conventional versus
+   primitive inputs, signed and noncoprime indices, multiple species,
+   cut translations, one plane, tolerance boundaries and cap exhaustion.
+   Compare fixed maps and site images, including a deliberate one-step
+   phase error. Preserve the current behavior as baseline evidence.
+2. **ST02 — Certify the normal repeat.** Extend the existing
+   [primitive basis](../calm/slab/oriented/_primitive.py) and
+   [stacking order](../calm/slab/oriented/termination_identity.py) evidence.
+   Cross-check minimality with independent small integer enumeration.
+   Require Cu(100), Cu(111) and Cu(210) orders of 2, 3 and 10. Keep the
+   96-step classification bound separate from the size budget. Exhaustion
+   establishes only that classification failed within the bound.
+3. **ST03 — Resolve size and cut together.** Implement one private planner
+   shared by the supported surface path and relevant internal callers.
+   Reuse the one-step analysis across cuts. Compute admissible counts
+   arithmetically and group builds by distinct count. Materialize and
+   verify the chosen images before replacing any boundary. Test the
+   current 10-step target cap and 0.0001 Å span tolerance explicitly.
+   A 7 Å Li₂O(111) request under exact closure gives three steps on shifts
+   0 and 2 and six on shift 1. The latter spans 14.777510 Å. Flag the
+   overshoot and reject it if outside the user's upper bound. Measure build counts,
+   elapsed time and peak memory against the current retry loop. Gate changes
+   to public defaults and collection behavior on the decisions below.
+4. **ST04 — Verify both contacts at construction.** Transport the original
+   build maps and translation into the new basis. An identical numerical
+   translation in a different origin can select a different registry.
+   Compare ordered, species-resolved surface and subsurface sites in one
+   matched frame modulo in-plane lattice translations. Verify 3→6 and
+   4→7 preserve both contacts, and 3→4 changes one. Vary B independently,
+   test unequal gaps and reverse the ordered pair. Keep matching and
+   registry optimization separate from fixed-geometry comparisons.
+5. **ST05 — Qualify an explicit low-symmetry approximation.** For a
+   classified cut lacking a practical exact repeat, minimize the residual
+   in-plane vector \(r\) of the chosen bulk repeat using integer translations.
+   Reuse [the shear implementation](../calm/slab/oriented/builder.py).
+   In the slab frame with normal height \(H\), apply
+   \(F_c=I-r\otimes\hat n/H\) to the lattice and selected atomic images
+   before any padding. Require \(\det F_c=1\), unchanged in-plane vectors,
+   normal **c**, and verified site and cut correspondence. Report
+   \(\|r\|/H\) and principal logarithmic strains separately from matching
+   strain. Require explicit consent and an approved limit. Freeze the
+   derivative lattice and deformation for a series. Re-optimizing shear
+   with thickness changes the reference material. Verify the derivative
+   repeat, both faces and declared bond images after deformation. Keep
+   unclassified cuts blocked pending a separate scientific decision.
+6. **ST06 — Verify deformation and energy together.** Exercise nonzero
+   construction shear through public construction and evaluation. In one
+   Cartesian frame compose each side's construction, matching and any
+   homogeneous relaxation maps in physical order,
+   \(F_{total}=F_{relax}F_{match}F_c\). Verify the total map
+   against transformed sites and conventional strained-bulk references.
+   For adhesion, separate the actual target blocks and relax them under the
+   declared reference convention. Test analytic position- and cell-sensitive
+   energies, correct composition, area and contact count. Division by
+   \(2A\) gives a two-contact average, with no assumption of equivalent
+   contacts. Check convergence only among comparable models.
+7. **ST07 — Simplify spacing and verify replay.** Keep `build(gap=...)`
+   for both initial contacts, with `periodic_gap` as the explicit asymmetric
+   override. Keep `reference_vacuum` independent at 10 Å per side by
+   default. Test 2.4 Å at both contacts and 16 Å between reference images
+   for 8 Å per side. Remove standalone slab padding from the ordinary
+   interface workflow once approved. Keep padding for isolated export
+   independent. Verify
+   candidate maps, registry trials, snapshot IDs, exact reopen and POSCAR
+   site order. Include the sizing rule, achieved span, cut, phase, closure
+   evidence and any physical deformation in scientific provenance before
+   exposing new behavior. Reject incompatible reuse.
+8. **ST08 — Qualify and document.** Run the seven-crystal-system matrix,
+   matching fixtures, molecular cut checks, ASE EMT workflow, project
+   replay, all three tutorials, Ruff and strict MkDocs. Include worked
+   examples of a thickness series and a rejected request in the local docs.
+   Report changes in atom count, candidate retention, runtime and memory.
+   Review scientific correctness and efficiency before each implementation
+   commit. No release action is part of this plan.
+
+## Decisions for the owner before public behavior changes
+
+* **Sizing.** Recommend keeping exact counts hard, resolving a minimum
+  separately for each cut, and showing a size preview with optional upper
+  limits. Confirm whether new thickness requests should require exact bulk
+  closure and how to handle impractical overshoot or differing counts.
+* **Approximation.** Recommend no automatic shear. Agree on the permitted
+  shear measure and limit, eligibility and failure behavior before ST05.
+* **API and saved results.** Decide how users anchor a thickness series,
+  request isolated slab padding and inspect sizing evidence. Decide how
+  changed scientific identities and saved models are handled before
+  exposing new behavior. No implicit migration or reclassification.
+
+## Implementation evidence
+
+- [x] **ST01** added [40 crystallographic controls](../tests/slab/test_thickness_identity.py).
+  The science and quality reviews prompted additional area, rotation,
+  single-plane, shift, identity and explicit-count checks. Shared Cu and Ni
+  cuts are prepared once per step count. The aligned boundary offsets for
+  3→4→6→7 Cu steps follow the table above, including a changed second
+  contact despite equal termination digests. Translation of the Li₂O input
+  can renumber the shifts, so the test also compares actual motifs.
+  In `calm-science` the baseline command below plus
+  `tests/slab/test_{centered_miller_transforms,negative_miller_semantics,stacking_limit}.py`
+  passed 223 tests. Adding the ST01 file passed 263 with zero failures or
+  skips. Ruff passed on the new test file.
+
+## Baseline checks
+
+The following selection passed 215 tests with no skips in `calm-science`
+on Python 3.12.16, NumPy 2.5.5, ASE 3.30.0 and spglib 2.8.0. These checks
+cover the existing implementation. The separate Cu/Ni contact probe above
+passed, as did direct span comparisons at \(q,q+1,2q\) for Cu(100), Cu(111),
+Cu(210) and all three Li₂O(111) shifts within \(10^{-9}\) Å.
+
+```bash
+export SPGLIB_OLD_ERROR_HANDLING=False
+python -m pytest -q -p no:cacheprovider --tb=short \
+  tests/unit/slab/test_{target_width_contract,surface_snapshot,decorated_termination_enumeration,bounded_surface_gauges,interface_ready_cell_contract,oriented_slab_construction_invariants}.py \
+  tests/slab/test_{zero_vacuum_surfaces,interface_ready_crystal_system_matrix,decorated_termination_integration,molecular_transport}.py \
+  tests/unit/interface/test_{interface_construction_invariants,standalone_registry_search_m05a2,standalone_strained_bulk_excess_m05c,standalone_surface_work_m05c}.py
+```
