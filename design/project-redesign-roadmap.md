@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01, [P02](project-storage-v2.md) and [P03](#p03--record-operations-and-protect-history) complete. P04 is next.
+- **Status** — P01, [P02](project-storage-v2.md), [P03](#p03--record-operations-and-protect-history) and [P04](#p04--find-select-and-maintain-a-study) complete. P05 is next.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P04–P11 remain proposed follow-on milestones. The
+P05–P11 are the remaining milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -285,17 +285,75 @@ outside this qualification.
 
 ### P04 — Find, select and maintain a study
 
-- Navigate a reopened project from summary to a named result, a material
-  hierarchy and a custom study. Discover indexed dependencies with and
-  without visibility filters. Demonstrate lazy paging, optional DataFrames
-  and detached selection after close.
-- Return one identity and three occurrences for the ranks 3, 17, 8 example.
-  Reject unscoped rank filtering. Validate explicit aggregates and same-row
-  predicates against a reference loop. Preserve grouped comparisons.
-- Add a search after saving both fixed and dynamic selections. Only the
-  refreshed dynamic version acquires new members. Earlier calculations and
-  datasets retain exact inputs. A stale cleanup preview cannot delete newly
-  referenced data. Verify actual reclaimed space and surviving lineage.
+**Discovery implemented.** The [project guide](../docs/use/projects.md#find-a-saved-result)
+walks from `project.summary()` through separate domain inventories to a named
+result, an unnamed material and surface, and one exact retained occurrence.
+The maintainer selected existing campaigns as studies and deferred independent
+groups and tags. Study membership follows declared inputs, committed
+checkpoints and their dependencies. The v3 format is unchanged.
+
+[Discovery controls](../tests/unit/project/test_discovery_p04.py) cover
+aliases, opposite terminations, shared candidate identities, campaign
+isolation, visibility filters, optional DataFrames, stale pages and exact
+detached loading in a fresh process. A separate LiF/Li₂O check browsed
+ordinal 428 of 429, reading one retained membership chunk with zero candidate
+decodes. Loading the selected non-Pareto member decoded one candidate and
+reproduced the standalone build after close. This checks the selected page.
+It does not establish large-project performance budgets.
+
+**Scientific queries implemented.** The [query guide](../docs/use/projects.md#query-a-study)
+covers chained filters, Boolean groups, units, limits, ordering, provenance
+and explicit refresh. The [query controls](../tests/unit/project/test_queries_p04.py)
+use three LiF/Li₂O searches. At supercell limits 10, 10 and 12 and mismatch
+weights 1, 0 and 0.85, one identity has saved ranks 3, 17 and 8.
+Its minimum rank qualifies for the top five. Restricting contributors to
+scores above 0.52 leaves only rank 17, which fails. A reference loop checks
+the filtered population. A separate fresh reader selects ordinals 428, 128
+and 127 across membership chunks and builds the selected occurrence after close.
+
+[Campaign controls](../tests/unit/project/test_campaign_queries_p04.py) check
+repeated, completed and failed stages against history.
+[Cu/Ni EMT controls](../tests/unit/project/test_comparisons_p04.py) check
+raw totals, excess and separation energies, and distinct relaxation settings.
+Comparison groups conservatively retain exact reference identities and areas.
+
+**Named queries implemented.** [Persistence controls](../tests/unit/project/test_named_queries_p04.py)
+check immutable names, aliases, scoped lineage, cross-project rejection,
+version and parameter validation, stale pages and changed results after
+adding a search. A read-only fresh process reopens a scoped query without
+decoding a search, loads one occurrence and builds after close. The v3
+binding index also protects query names, using a separate digest domain.
+Saving a definition retains no matched population.
+
+**Selection history implemented.** The [selection guide](../docs/use/projects.md#save-a-fixed-or-dynamic-selection)
+uses `project.create_selection()` and `selection.refresh(name=...)` to
+compare a copper shortlist with an updated watchlist after a Cu/Ni search.
+[Selection controls](../tests/unit/project/test_selections_p04.py)
+check fixed and dynamic membership across added searches, explicit refresh
+and history, ordered duplicates, removed and moved positions, conflicts,
+stale views and corrupted evidence. One Cu/Ni case grows from three to seven
+occurrences. Both original snapshots and an earlier recorded build retain
+their inputs. A LiF/Li₂O case captures 301 of 429 candidates and independently
+reopens positions corresponding to search ordinals 428, 128, 127 and 128.
+
+A dataset records the exact source selection before applying duplicate and
+failure policies. Its export includes the membership and originating query
+evidence. Reading earlier data does not evaluate a new population.
+
+**Protected cleanup implemented.** [Cleanup controls](../tests/unit/project/test_cleanup_p04.py)
+exercise read-only previews, new references between preview and confirmation,
+immutable names, rollback, recorded inputs, shared blocks, checkpoints,
+selection and dataset lineage, interrupted compaction and detached builds.
+The [project guide](../docs/use/projects.md#review-and-reclaim-project-space)
+demonstrates both steps on a temporary project.
+
+A disposable LiF/Li₂O check retired the 429-occurrence index-20 search
+while keeping an index-10 search of the same pair. The database decreased
+from 2,195,456 to 286,720 bytes. All retained occurrence IDs in order and
+the surviving upstream lineage matched the originals. In one local run,
+preview took 0.80 s and confirmation including compaction took 0.036 s.
+Preview checks every stored envelope. Allow for workload-dependent read
+cost and temporary SQLite space during compaction.
 
 ### P05 — Preserve original ASE inputs
 
@@ -406,11 +464,10 @@ skips and unavailable backends separately.
 | Storage and recovery | [Store](../tests/unit/project/test_snapshot_storage_m06a.py), [fresh-process retrieval](../tests/unit/project/test_snapshot_project_m06c2.py), [campaign execution](../tests/unit/project/test_campaign_execution_qualification_m07a2.py) |
 | Dataset and public boundaries | [Dataset export](../tests/unit/project/test_snapshot_dataset_export_m07b3.py), [learning samples](../tests/unit/project/test_snapshot_learning_m07b2a.py), [public API](../tests/architecture/test_snapshot_public_api_m08a.py) |
 
-The existing [environment validator](../environments/validate_environment.py)
-calls the retired `summary()` API in its project smoke test at the comparison
-point. In P02 check actual save, close, reopen and retrieval. In P04 test the
-new summary separately. Record this pre-existing issue independently of
-scientific regressions.
+The [environment validator](../environments/validate_environment.py)
+previously failed on the missing `summary()` method. Its P04 project smoke
+test checks a new project's summary, closes it and verifies the same summary
+and empty material inventory after read-only reopen.
 
 ## 5. Decision coverage
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import errno
 import hashlib
+import json
 import os
 import sys
 import uuid
@@ -228,6 +229,12 @@ def export_dataset(dataset: Dataset, path: str | Path, *, include_structures: bo
                       "thermodynamic.normalization_area_A2": "angstrom^2", "thermodynamic.denominator_A2": "angstrom^2",
                       "thermodynamic.value_eV_per_A2": "eV/angstrom^2", "thermodynamic.value_J_per_m2": "J/m^2"},
         }
+        if dataset._selection_evidence is not None:
+            manifest["selection_id"] = dataset.selection_id
+            evidence = json.loads(dataset._selection_evidence)
+            for node in manifest["source_graph"]:
+                if node["content_id"] in evidence:
+                    node["definition"] = evidence[node["content_id"]]
         with output(stage_fd, "manifest.json") as stream:
             stream.write(canonical_json(manifest) + "\n")
         checksums = "".join(f"{_sha256(*files[relative])}  {relative}\n" for relative in sorted(files))

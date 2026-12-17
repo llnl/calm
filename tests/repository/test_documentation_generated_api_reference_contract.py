@@ -255,6 +255,18 @@ PRINCIPAL_WORKFLOW_METHODS = {
     "save",
     "load",
     "names",
+    "summary",
+    "materials",
+    "surfaces",
+    "searches",
+    "candidates",
+    "structures",
+    "results",
+    "datasets",
+    "campaigns",
+    "create_selection",
+    "preview_cleanup",
+    "apply_cleanup",
     "lineage",
     "history",
     "create_dataset",
@@ -316,6 +328,6 @@ def test_public_settings_document_every_field_and_default() -> None:
 def test_principal_workflows_document_arguments_returns_and_exceptions() -> None:
     payload = _payload()
     names = {row["name"] for row in payload["project_methods"]}
-    assert names == {"save", "load", "names", "lineage", "history", "create_dataset", "create_campaign", "close"}
+    assert names == PRINCIPAL_WORKFLOW_METHODS
     for name in names:
         assert f"`{name}`" in manifest.rendered_pages()[Path("reference/api/project.md")]

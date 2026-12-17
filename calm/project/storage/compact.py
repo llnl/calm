@@ -256,6 +256,14 @@ def _header(kind: str, data: bytes) -> tuple[dict, list]:
     return body, pages
 
 
+def population_blocks(kind: str, data: bytes) -> Iterator[bytes]:
+    """List the population blocks referenced by an authenticated parent."""
+    body, _ = _header(kind, data)
+    for _, parent, key, _ in _arrays(kind, body):
+        for digest, _ in parent[key]["chunks"]:
+            yield bytes.fromhex(digest)
+
+
 def restore(conn: Any, cid: str, kind: str, data: bytes, edges: tuple) -> dict:
     """Reconstruct the canonical payload before checking its logical fingerprint."""
     body, pages = _header(kind, data)
@@ -410,9 +418,16 @@ def verify_binding(conn: Any, name: str, root: str) -> tuple:
     return tuple(parents)
 
 
-def member(conn: Any, name: str, root: str, ordinal: int) -> tuple:
-    """Verify the named root, one ordered collection page and one retained-ID chunk."""
-    sid, header, collection, other, surfaces = verify_binding(conn, name, root)
+def membership(conn: Any, name: str | None, root: str) -> tuple:
+    """Check both compact headers, verifying a name binding whenever available."""
+    if name is None:
+        name = conn.exec_driver_sql(
+            "SELECT name FROM names WHERE content_id=? ORDER BY name LIMIT 1", (root,)
+        ).scalar_one_or_none()
+    if name is None:
+        _, sid, header, collection, other, surfaces = _parents(conn, "", root)
+    else:
+        sid, header, collection, other, surfaces = verify_binding(conn, name, root)
     search, _ = _header(SEARCH, header)
     members, pages = _header(COLLECTION, other)
     count = search["member_count"]
@@ -422,11 +437,13 @@ def member(conn: Any, name: str, root: str, ordinal: int) -> tuple:
         or search["scientific_id"] != sid
     ):
         raise ValueError("Search and collection metadata disagree.")
-    if ordinal >= count:
-        raise IndexError(
-            f"Ordinal {ordinal} is outside the {count} retained candidates."
-        )
-    index, offset = divmod(ordinal, WIDTH)
+    return collection, surfaces, search, pages
+
+
+def member_page(conn: Any, root: str, headers: tuple, index: int) -> tuple:
+    """Verify a page's exact ordered edges and retained scientific identities."""
+    collection, _, search, pages = headers
+    count = search["member_count"]
     start = index * WIDTH
     edges = tuple(
         tuple(e)
@@ -440,4 +457,68 @@ def member(conn: Any, name: str, root: str, ordinal: int) -> tuple:
         raise ValueError("Selected collection membership page changed.")
     refs = search["identity_payload"]["retained_candidate_ids"][_TUPLE]["chunks"]
     retained = _chunk(conn, root, "retained", count, refs, index)
-    return edges[offset][2], retained[offset], surfaces, search
+    return tuple((edge[2], sid) for edge, sid in zip(edges, retained, strict=True))
+
+
+def member(conn: Any, name: str | None, root: str, ordinal: int) -> tuple:
+    """Verify one ordered collection page and one retained-ID chunk."""
+    headers = membership(conn, name, root)
+    _, surfaces, search, _ = headers
+    count = search["member_count"]
+    if ordinal >= count:
+        raise IndexError(
+            f"Ordinal {ordinal} is outside the {count} retained candidates."
+        )
+    index, offset = divmod(ordinal, WIDTH)
+    cid, sid = member_page(conn, root, headers, index)[offset]
+    return cid, sid, surfaces, search
+
+
+def verify_candidate_index(
+    conn: Any, root: str | None, *, strain: bool, context: bool
+) -> None:
+    """Check filter inputs before a limit can hide an incorrectly excluded row.
+
+    Read only the relevant evidence. A strain-only query needs the binary
+    strain pair, while rank and score need only the occurrence header.
+    """
+    columns = ["c.content_id"]
+    joins = ""
+    where = "s.kind='interface_candidate'"
+    params = ()
+    if root is not None:
+        joins += """ JOIN snapshot_edges m ON m.dependency_id=s.content_id AND m.role='candidate'
+                     JOIN snapshot_edges h ON h.dependency_id=m.owner_id AND h.role='candidate_collection'"""
+        where += " AND h.owner_id=?"
+        params = (root,)
+    if strain:
+        columns.extend(("c.strain", "c.recipe", "b.version", "b.kind", "b.data"))
+        joins += " LEFT JOIN snapshot_blocks b ON b.digest=c.recipe"
+    if context:
+        columns.extend(
+            ("s.payload", "c.rank", "c.score", "c.occurrence_id", "c.buildable")
+        )
+    sql = f"""SELECT {",".join(columns)} FROM snapshots s
+        LEFT JOIN candidate_occurrences c ON c.content_id=s.content_id {joins} WHERE {where}"""
+    with conn.exec_driver_sql(sql, params) as rows:
+        for row in rows:
+            if row.content_id is None:
+                raise ValueError("Missing candidate occurrence evidence.")
+            if strain:
+                binary = _verify_block(row, row.recipe, "recipe")
+                if (
+                    len(binary) < _NUMBERS.size
+                    or max(map(abs, _NUMBERS.unpack_from(binary)[-2:])) != row.strain
+                ):
+                    raise ValueError("Indexed strain disagrees with the stored recipe.")
+            if context:
+                body, _ = _header(CANDIDATE, row.payload)
+                if (
+                    body["rank"],
+                    body["origin"]["score"],
+                    body["occurrence_id"],
+                    body["context"]["buildable"],
+                ) != (row.rank, row.score, row.occurrence_id, row.buildable):
+                    raise ValueError(
+                        "Candidate index disagrees with the stored occurrence."
+                    )

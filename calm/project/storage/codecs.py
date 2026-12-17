@@ -2526,7 +2526,12 @@ def decode_stored_record(record: Mapping[str, Any], *, allow_unknown_raw: bool =
             payload=row["payload"],
             dependencies=tuple(row["dependencies"]),
         )
-        dependencies = tuple(decode_node(dep_id) for _role, _ordinal, dep_id in snapshot.dependencies)
+        # Dataset selections attest to source order. Their query and history
+        # links are metadata and must not trigger scientific reconstruction.
+        dependencies = tuple(
+            decode_node(dep_id) for role, _, dep_id in snapshot.dependencies
+            if snapshot.kind != "dataset_declaration" or role == "source"
+        )
         if snapshot.kind == "dataset_declaration":
             from calm.project.snapshot_dataset import decode_dataset
 

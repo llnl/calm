@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import uuid
@@ -13,8 +13,10 @@ from typing import TYPE_CHECKING, Any
 from calm.calculators.potential import Potential
 from calm.exceptions import ProjectPersistenceError
 from calm.operations.observation import observe_with, suspended
+from calm.project.discovery import Inventory, InventoryEntry
 from calm.project.recording import Origins, POLICIES, Recorder
-from calm.project.storage import codecs, history
+from calm.project.selection import Selection, create as _create_selection
+from calm.project.storage import cleanup, codecs, discovery, history, selections
 from calm.project.storage.store import SnapshotNameConflictError, SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
 
 if TYPE_CHECKING:
@@ -65,12 +67,19 @@ class SnapshotProject:
         return self._store.scope.potential
 
     @suspended()
-    def save(self, obj: ScientificObject, *, name: str) -> None:
-        """Bind one exact name to compatible content. A conflict requires another name."""
+    def save(self, obj: ScientificObject | Inventory, *, name: str) -> None:
+        """Bind one exact name to a scientific snapshot or an inventory definition.
+
+        Saving a query retains its scope, criteria and ordering in this project.
+        Matches are evaluated on demand. Changed content requires a new name.
+        """
         self._store.ensure_writable()
         try:
             from calm.project.campaign_declarations import Campaign
             from calm.interface.results import InterfaceSearchResult
+            if isinstance(obj, Inventory):
+                self._store.write_snapshot(obj._snapshot(self._store), name=name)
+                return
             if isinstance(obj, InterfaceSearchResult):
                 self._store.write_search(
                     lambda publish: self._closure(obj, publish=publish)[1], name=name,
@@ -91,17 +100,37 @@ class SnapshotProject:
             raise ProjectPersistenceError(f"Could not save scientific snapshot {name!r}: {exc}") from exc
 
     @suspended()
-    def load(self, name: str) -> ScientificObject | Campaign | Dataset:
-        """Load the typed snapshot bound to an exact name without rerunning science."""
+    def load(self, name: str | InventoryEntry) -> ScientificObject | Campaign | Dataset | Inventory | Selection:
+        """Load one exact name or inventory entry without rerunning science.
+
+        An ambiguous entry requires inventory.expand(entry) first. An exact
+        selection keeps its original content even after new results arrive.
+        A named query returns a fresh inventory. Its first count or page
+        evaluates the saved criteria against committed data. A selection
+        always returns its saved membership, even when dynamic.
+        """
         self._ensure_open()
+        if isinstance(name, InventoryEntry):
+            name.exact_id()
         try:
-            record = self._store.read_named(name)
+            with self._store._reader() as conn:
+                if isinstance(name, InventoryEntry):
+                    record = name._resolve(conn, load=True)
+                else:
+                    binding, kind = self._store.name_binding(conn, name)
+                    if kind == discovery.QUERY_KIND:
+                        return Inventory(self._store, discovery.read_query(conn, binding["content_id"]))
+                    if kind == discovery.SELECTION_KIND:
+                        cid = binding["content_id"]
+                        return Selection(name, cid, selections.read(conn, cid), self._store)
+                    record = self._store._read_graph(conn, binding["content_id"])
+                    record["binding"] = binding
             if record["kind"] == "campaign_declaration":
                 return self._attach_campaign(self._decode_campaign(record))
             value = codecs.decode_stored_record(record)
             self._origins.remember(value, **record["binding"])
             return value
-        except KeyError:
+        except (KeyError, ProjectPersistenceError):
             raise
         except Exception as exc:
             raise ProjectPersistenceError(f"Could not load scientific snapshot {name!r}: {exc}") from exc
@@ -123,11 +152,186 @@ class SnapshotProject:
         self._ensure_open()
         return self._store.names()
 
-    def create_dataset(self, name: str, results, *, settings):
-        """Persist an explicit ordered population of supported scientific results."""
+    def summary(self) -> dict[str, Any]:
+        """Count identities, retained occurrences and recorded statuses in one committed view.
+
+        Includes unnamed scientific inputs, distinct named queries and selection
+        snapshots. Aliases only increase the name count.
+        Results without a scientific identity are counted by exact saved content.
+        Individual attempts and campaign runs have separate status counts.
+        """
+        with self._store._reader() as conn:
+            return discovery.summary(conn)
+
+    def _inventory(self, family, *, parent_kind=None, parent=None, **options):
+        self._ensure_open()
+        if parent is not None:
+            if isinstance(parent, InventoryEntry):
+                if parent.kind != parent_kind:
+                    raise TypeError(f"Expected a {parent_kind} inventory entry.")
+                options["parent_id"] = parent.exact_id()
+            else:
+                options["parent_name"] = parent
+            options["parent_kind"] = parent_kind
+        return Inventory(self._store, discovery.Query(family, **options))
+
+    def materials(self, *, visibility: str = "all", study: str | None = None) -> Inventory:
+        """Browse saved bulks by formula and state, including unnamed dependencies.
+
+        For every inventory, visibility is "all", "named" or "unnamed".
+        Study is an exact campaign name. Use page() or count() while open.
+        """
+        return self._inventory("materials", visibility=visibility, study=study)
+
+    def surfaces(self, *, material: str | InventoryEntry | None = None,
+                 miller: tuple[int, int, int] | None = None, termination_top: str | None = None,
+                 termination_bottom: str | None = None, visibility: str = "all",
+                 study: str | None = None) -> Inventory:
+        """Browse exact surface terminations by source material, Miller indices and face labels.
+
+        Pass an exact material name or a single entry from materials().
+        Visibility and study behave as in materials().
+        """
+        return self._inventory("surfaces", parent_kind="material", parent=material, miller=miller,
+                               termination_top=termination_top, termination_bottom=termination_bottom,
+                               visibility=visibility, study=study)
+
+    def searches(self, *, surface: str | InventoryEntry | None = None,
+                 visibility: str = "all", study: str | None = None) -> Inventory:
+        """Browse ordered searches using a surface on either side, by name or exact row.
+
+        Pages show the A-top and B-bottom contacts and admitted and retained counts.
+        """
+        return self._inventory("searches", parent_kind="surface", parent=surface,
+                               visibility=visibility, study=study)
+
+    def candidates(self, *, search: str | InventoryEntry | None = None, occurrences: bool = False,
+                   visibility: str = "all", study: str | None = None) -> Inventory:
+        """Browse unique candidate identities or exact occurrences in one search.
+
+        A search name or entry preserves the original zero-based order.
+        Set occurrences=True for individual snapshots across searches.
+        Expand a grouped row before loading.
+        """
+        search_id = None
+        if isinstance(search, InventoryEntry):
+            if search.kind != "interface_search_result":
+                raise TypeError("Expected a search inventory entry.")
+            search_id = search.exact_id()
+            search = search.names[0] if len(search.names) == 1 else None
+        return self._inventory("candidates", search=search, search_id=search_id, exact=occurrences,
+                               visibility=visibility, study=study)
+
+    def structures(self, *, surface: str | InventoryEntry | None = None, stage: str | None = None,
+                   visibility: str = "all", study: str | None = None) -> Inventory:
+        """Browse candidate-built interfaces, optionally by surface and built or relaxed stage."""
+        return self._inventory("structures", parent_kind="surface", parent=surface, stage=stage,
+                               visibility=visibility, study=study)
+
+    def results(self, *, visibility: str = "all", study: str | None = None) -> Inventory:
+        """Browse saved calculator, refinement and energy results including their status."""
+        return self._inventory("results", visibility=visibility, study=study)
+
+    def datasets(self, *, visibility: str = "all", study: str | None = None) -> Inventory:
+        """Browse dataset declarations and population sizes without loading their members."""
+        return self._inventory("datasets", visibility=visibility, study=study)
+
+    def campaigns(self, *, visibility: str = "all") -> Inventory:
+        """Browse campaigns and case counts. Use a campaign name as a study filter."""
+        return self._inventory("campaigns", visibility=visibility)
+
+    def create_selection(
+        self, name: str, source: Inventory | Iterable[InventoryEntry], *, dynamic: bool = False,
+    ) -> Selection:
+        """Save exact membership in order, including repeated entries.
+
+        Args:
+            name: Immutable name in this writable project.
+            source: An inventory or a nonempty ordered iterable of exact entries
+                from one inventory family in this project. An inventory includes
+                all matching rows up to its query limit, even across pages.
+            dynamic: Defaults to False for a fixed selection. True requires an
+                inventory and enables explicit refresh under a new name.
+
+        Returns:
+            (Selection): The saved membership. Loading it never reruns the query.
+
+        Raises:
+            TypeError: The source or dynamic flag has an unsupported type.
+            ValueError: The name is invalid or the entries are ambiguous, mixed
+                across families or from another project.
+            ProjectPersistenceError: The view is stale, the name conflicts with
+                an existing snapshot or the project cannot be written.
+        """
+        return _create_selection(self._store, name, source, dynamic=dynamic)
+
+    def preview_cleanup(self, *, names: Iterable[str] = ()) -> cleanup.CleanupPreview:
+        """Inspect project space and the effect of retiring exact names without writing.
+
+        Pass names together to remove their exclusive dependencies as a batch.
+        Any protected target blocks the whole batch. Omit names to inspect
+        storage and preview compaction alone. Available in read-only projects.
+
+        Returns:
+            (CleanupPreview): Requested names, protected references, affected
+                counts and estimated bytes by category.
+
+        Raises:
+            KeyError: A requested name is unknown or already retired.
+            ProjectPersistenceError: Stored provenance failed verification.
+        """
+        return cleanup.preview(self._store, names)
+
+    def apply_cleanup(self, preview: cleanup.CleanupPreview) -> cleanup.CleanupResult:
+        """Confirm a reviewed preview and permanently retire its names.
+
+        Use a writable handle to the same project. All references are checked
+        again under the writer lock. A retired name cannot be reused.
+        SQLite compacts the file after commit. Check compaction_error if
+        compaction could not finish. No exported files are removed.
+
+        Returns:
+            (CleanupResult): Retired names, database sizes and net bytes reclaimed.
+
+        Raises:
+            ValueError: The preview belongs to another project.
+            ProjectPersistenceError: The preview is stale or blocked, or the
+                project cannot be written safely.
+        """
         self._store.ensure_writable()
+        # Campaign outputs can be persisted before their checkpoint commits.
+        with _campaign_lock(self.path / ".campaign.lock"):
+            return cleanup.apply(self._store, preview)
+
+    def create_dataset(self, name: str, results, *, settings):
+        """Persist exact ordered results or the current membership of a saved selection."""
+        self._store.ensure_writable()
+        if isinstance(results, Selection):
+            return self._dataset_from_selection(name, results, settings)
         dataset, nodes = self._prepare_dataset(name, results, settings)
         self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=dataset.content_id, name=name)
+        return dataset
+
+    def _dataset_from_selection(self, name, selection, settings):
+        from calm.project import snapshot_dataset
+        from calm.project.storage.store import _validate_name
+
+        _validate_name(name)
+        selection._require_project(self._store)
+        snapshot_dataset.check_settings(settings)
+        if selection._membership.family not in ("structures", "results"):
+            raise TypeError("Select saved structures or results compatible with the dataset settings.")
+        declaration = snapshot_dataset.declaration(
+            name, settings, selection._membership.members, selection_id=selection.content_id,
+        )
+        payload, edges, root = _normalize(declaration)
+        with self._store._reader() as conn:
+            selection._verify(conn)
+            graph = self._store._read_graph(conn, selection.content_id)["graph"]
+        graph[root] = dict(content_id=root, kind=declaration.kind, codec_version=declaration.codec_version,
+                           scientific_id=None, payload=payload, dependencies=edges)
+        dataset = codecs.decode_stored_record({"content_id": root, "graph": graph})
+        self._store.write_snapshot(declaration, name=name)
         return dataset
 
     def _prepare_dataset(self, name, results, settings):
@@ -161,6 +365,11 @@ class SnapshotProject:
         from calm.project.campaign_declarations import Campaign
         from calm.project.snapshot_dataset import Dataset
 
+        if isinstance(obj, Selection):
+            obj._require_project(self._store)
+            return obj.content_id
+        if isinstance(obj, Inventory):
+            return _normalize(obj._snapshot(self._store))[2]
         if isinstance(obj, Campaign):
             return obj.declaration_id
         if isinstance(obj, Dataset):
@@ -171,12 +380,14 @@ class SnapshotProject:
     def _inspection(self, obj_or_name: Any):
         self._ensure_open()
         cid = None
-        if obj_or_name is not None and not isinstance(obj_or_name, str):
+        if obj_or_name is not None and not isinstance(obj_or_name, (str, InventoryEntry)):
             cid = self._inspection_id(obj_or_name)
         with self._store._reader() as conn:
             if isinstance(obj_or_name, str):
                 cid = self._store.resolve_name(conn, obj_or_name)["content_id"]
-            elif cid is not None and not conn.exec_driver_sql(
+            elif isinstance(obj_or_name, InventoryEntry):
+                cid = obj_or_name._resolve(conn, load=False)
+            if cid is not None and not conn.exec_driver_sql(
                 "SELECT 1 FROM snapshots WHERE content_id=?", (cid,)
             ).first():
                 raise KeyError(cid)

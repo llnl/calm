@@ -943,12 +943,12 @@
     {
       "name": "save",
       "group": "project",
-      "purpose": "Bind an exact name to a scientific snapshot and its dependencies."
+      "purpose": "Bind an immutable name to a scientific snapshot or a query definition."
     },
     {
       "name": "load",
       "group": "project",
-      "purpose": "Read the typed snapshot bound to an exact name."
+      "purpose": "Reopen a query or selection by name, or load a scientific snapshot by name or exact entry."
     },
     {
       "name": "names",
@@ -956,9 +956,69 @@
       "purpose": "List saved names in sorted order."
     },
     {
+      "name": "summary",
+      "group": "queries_and_provenance",
+      "purpose": "Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes."
+    },
+    {
+      "name": "materials",
+      "group": "queries_and_provenance",
+      "purpose": "Browse source and optimized materials by formula and state."
+    },
+    {
+      "name": "surfaces",
+      "group": "queries_and_provenance",
+      "purpose": "Find surfaces by material, Miller indices and termination labels."
+    },
+    {
+      "name": "searches",
+      "group": "queries_and_provenance",
+      "purpose": "Inspect ordered surface pairs and search population sizes."
+    },
+    {
+      "name": "candidates",
+      "group": "queries_and_provenance",
+      "purpose": "Inspect unique candidates or exact occurrences in search order."
+    },
+    {
+      "name": "structures",
+      "group": "queries_and_provenance",
+      "purpose": "Find built and relaxed interfaces by surface and stage."
+    },
+    {
+      "name": "results",
+      "group": "queries_and_provenance",
+      "purpose": "Browse saved calculation results and available status."
+    },
+    {
+      "name": "datasets",
+      "group": "queries_and_provenance",
+      "purpose": "Inspect dataset declarations and member counts."
+    },
+    {
+      "name": "campaigns",
+      "group": "queries_and_provenance",
+      "purpose": "Find campaign names and case counts for study navigation."
+    },
+    {
+      "name": "create_selection",
+      "group": "queries_and_provenance",
+      "purpose": "Save ordered inventory rows as a fixed or dynamic selection."
+    },
+    {
+      "name": "preview_cleanup",
+      "group": "project",
+      "purpose": "Inspect storage, protected references and potential savings before cleanup."
+    },
+    {
+      "name": "apply_cleanup",
+      "group": "project",
+      "purpose": "Confirm a cleanup preview, retire its names and compact the database."
+    },
+    {
       "name": "create_dataset",
       "group": "datasets",
-      "purpose": "Save an explicit ordered population of scientific results."
+      "purpose": "Save ordered results or a selection of compatible dataset sources."
     },
     {
       "name": "lineage",
@@ -1346,8 +1406,7 @@
     "Project.energies",
     "Project.strain_partition_scan_plot",
     "Project.registry_search_plot",
-    "Project.plot_pareto",
-    "Project.structures"
+    "Project.plot_pareto"
   ],
   "persistence": {
     "database_schema_version": "calm.snapshot_project.v3",

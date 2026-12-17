@@ -75,6 +75,62 @@ def attempts(conn: Any, content_id: str | None, direction: str) -> tuple[dict, .
     return tuple(result)
 
 
+def campaign_attempt_sql(direction: str) -> str:
+    """Select one (content_id, payload) per related committed campaign stage.
+
+    Mirror _campaign_stages without loading reports. A failure on any item
+    applies to the whole stage. Keep the attempt ID so repeated runs with
+    identical inputs or outputs remain distinct after deduplicating links.
+    """
+    if direction == "producer":
+        links = """
+            SELECT first_id, output_content_id AS content_id FROM items
+            UNION
+            SELECT i.first_id, e.dependency_id FROM items i
+            JOIN snapshot_edges e ON e.owner_id=i.output_content_id
+            WHERE e.role='terminal_interface'
+        """
+    elif direction == "consumer":
+        links = """
+            SELECT first_id, campaign_id AS content_id FROM stages
+            UNION
+            SELECT a.first_id, e.dependency_id FROM stages a
+            JOIN snapshot_edges e ON e.owner_id=a.campaign_id
+            WHERE a.stage='search' AND e.ordinal=a.case_ordinal
+                AND e.role IN ('case_surface_a','case_surface_b')
+            UNION
+            SELECT a.first_id, j.value FROM stages a, json_each(a.sources) j
+            WHERE a.stage!='search'
+            UNION
+            SELECT i.first_id, i.input_content_id FROM items i
+            JOIN stages a USING(first_id)
+            WHERE a.stage!='search' AND a.sources IS NULL
+                AND (a.stage='energy' OR i.item_id=i.first_id)
+        """
+    else:
+        raise ValueError("Expected 'producer' or 'consumer'.")
+    return f"""
+        WITH items AS (
+            SELECT rowid AS item_id, input_content_id, output_content_id,
+                   min(rowid) OVER stage_items AS first_id,
+                   max(status='failed') OVER stage_items AS failed
+            FROM campaign_checkpoints WHERE status!='not_run'
+            WINDOW stage_items AS (PARTITION BY run_id, case_ordinal, stage)
+        ), stages AS (
+            SELECT i.first_id, r.campaign_id, c.stage, c.case_ordinal,
+                   json_extract(c.diagnostics,'$.input_content_ids') AS sources,
+                   json_object('operation','campaign.' || c.stage,
+                       'attempt_id',c.run_id || '/' || c.case_ordinal || '/' || c.stage,
+                       'status',CASE WHEN i.failed THEN 'failed' ELSE c.status END) AS payload
+            FROM items i JOIN campaign_checkpoints c ON c.rowid=i.first_id
+            JOIN campaign_runs r ON r.run_id=c.run_id
+            WHERE i.item_id=i.first_id
+        ), links AS ({links})
+        SELECT links.content_id, stages.payload FROM links JOIN stages USING(first_id)
+        WHERE links.content_id IS NOT NULL
+    """
+
+
 def _campaign_stages(conn: Any, content_id: str | None, direction: str):
     """Read each committed stage once, even when it has several output rows."""
     from itertools import groupby

@@ -7,9 +7,20 @@ second workflow API. Read and write external atomistic structures with ASE.
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
 Reopening by path preserves the original scope in `project.potential`.
+Start with `project.summary()` and a paged inventory such as `project.searches()`.
+Use [scientific queries](docs/use/projects.md#query-a-study) to filter, group,
+sort and limit rows. Choose a search or an explicit aggregate for ranks.
+Save an inventory with `project.save(query, name="low-strain")` and use
+`project.load("low-strain")` for a fresh view of the current project.
+Keep the exact matches with `project.create_selection("shortlist", query)`.
+For [dynamic selections](docs/use/projects.md#save-a-fixed-or-dynamic-selection),
+pass `dynamic=True` and use `selection.refresh(name="shortlist-2")` to
+save a new evaluation while retaining the original membership.
+Inspect space and dependencies with [a cleanup preview](docs/use/projects.md#review-and-reclaim-project-space).
+Applying the preview permanently retires the requested names.
 A `calm.Project` supports immutable names, save/load, lineage, history,
-campaigns and datasets. It
-rejects incompatible legacy project directories without migrating them.
+campaigns and datasets. It rejects incompatible legacy project directories
+without migrating them.
 Use `calm.open_project(path, read_only=True)` to inspect an existing project
 without allowing writes. Opening a handle never starts recording.
 Calculators, project persistence, and table conversion are only needed for
@@ -120,10 +131,22 @@ provides signatures and result attributes.
 <!-- project-method-table:begin -->
 | Method | Group | Purpose |
 | --- | --- | --- |
-| Project.save | project | Bind an exact name to a scientific snapshot and its dependencies. |
-| Project.load | project | Read the typed snapshot bound to an exact name. |
+| Project.save | project | Bind an immutable name to a scientific snapshot or a query definition. |
+| Project.load | project | Reopen a query or selection by name, or load a scientific snapshot by name or exact entry. |
 | Project.names | project | List saved names in sorted order. |
-| Project.create_dataset | datasets | Save an explicit ordered population of scientific results. |
+| Project.summary | queries_and_provenance | Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes. |
+| Project.materials | queries_and_provenance | Browse source and optimized materials by formula and state. |
+| Project.surfaces | queries_and_provenance | Find surfaces by material, Miller indices and termination labels. |
+| Project.searches | queries_and_provenance | Inspect ordered surface pairs and search population sizes. |
+| Project.candidates | queries_and_provenance | Inspect unique candidates or exact occurrences in search order. |
+| Project.structures | queries_and_provenance | Find built and relaxed interfaces by surface and stage. |
+| Project.results | queries_and_provenance | Browse saved calculation results and available status. |
+| Project.datasets | queries_and_provenance | Inspect dataset declarations and member counts. |
+| Project.campaigns | queries_and_provenance | Find campaign names and case counts for study navigation. |
+| Project.create_selection | queries_and_provenance | Save ordered inventory rows as a fixed or dynamic selection. |
+| Project.preview_cleanup | project | Inspect storage, protected references and potential savings before cleanup. |
+| Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
+| Project.create_dataset | datasets | Save ordered results or a selection of compatible dataset sources. |
 | Project.lineage | queries_and_provenance | Trace scientific dependencies and downstream consumers. |
 | Project.history | queries_and_provenance | Inspect recorded attempts, settings and outcomes. |
 | Project.create_campaign | campaigns | Save an immutable managed campaign declaration. |

@@ -7,6 +7,7 @@ import math
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -23,6 +24,9 @@ from calm.project.storage import compact
 from calm.serialization.json import canonical_json, json_native
 
 SCHEMA_ID = "calm.snapshot_project.v3"
+QUERY_KIND = "query_definition"
+SELECTION_KIND = "selection_snapshot"
+RETIRED_KIND = "retired_name"
 SNAPSHOT_SCHEMA = "calm.stored_snapshot"
 SNAPSHOT_VERSION = 1
 CODEC_VERSION = 1
@@ -58,6 +62,12 @@ class StoredSnapshot:
     scientific_id: str | None = None
     codec_version: int = CODEC_VERSION
     dependencies: tuple[tuple[str, int, str], ...] = ()
+
+
+def _scope_binding(kind: str, name: str, cid: str) -> bytes:
+    """Keep the existing query domain and distinguish named membership snapshots."""
+    domain = "calm.query.binding" if kind == QUERY_KIND else "calm.selection.binding"
+    return sha256(canonical_json([domain, 1, name, cid]).encode()).digest()
 
 
 def _validate_name(name: str) -> str:
@@ -541,7 +551,8 @@ class SnapshotStore:
 
     @staticmethod
     def _write_snapshot_row(connection: Any, tables: dict[str, Any], content_id: str,
-                            snapshot: StoredSnapshot, payload: str | bytes) -> None:
+                            snapshot: StoredSnapshot, payload: str | bytes) -> bool:
+        """Write one non-batched snapshot and report whether it already existed."""
         snapshots = tables["snapshots"]
         row = connection.execute(
             snapshots.select().where(snapshots.c.content_id == content_id)
@@ -561,6 +572,7 @@ class SnapshotStore:
                 if isinstance(payload, bytes) else row.payload != payload)
         ):
             raise ProjectPersistenceError(f"Snapshot content-ID collision for {content_id!r}.")
+        return row is not None
 
     @staticmethod
     def _bind_name(conn: Any, cid: str, name: str) -> None:
@@ -570,30 +582,37 @@ class SnapshotStore:
         if kind is None:
             raise ProjectPersistenceError("Cannot name an unstored snapshot content ID.")
         previous = conn.exec_driver_sql(
-            "SELECT content_id FROM names WHERE name=?", (name,)
-        ).scalar_one_or_none()
+            "SELECT n.content_id,s.kind FROM names n JOIN snapshots s USING(content_id) WHERE name=?", (name,)
+        ).first()
         if previous is not None:
-            if previous != cid:
+            if previous.kind == RETIRED_KIND:
+                raise SnapshotNameConflictError(f"Name {name!r} was retired by cleanup. Choose a new name.")
+            if previous.content_id != cid:
                 raise SnapshotNameConflictError(f"Name {name!r} is already bound to different snapshot content. Choose a new name.")
-            if kind == compact.SEARCH:
-                compact.verify_binding(conn, name, cid)
+            if kind in (compact.SEARCH, QUERY_KIND, SELECTION_KIND):
+                SnapshotStore.resolve_name(conn, name)
             return
         conn.exec_driver_sql("INSERT INTO names(name,content_id) VALUES (?,?)", (name, cid))
         if kind == compact.SEARCH:
             compact.bind(conn, name, cid)
+        elif kind in (QUERY_KIND, SELECTION_KIND):
+            conn.exec_driver_sql("INSERT INTO search_bindings(name,digest) VALUES (?,?)",
+                                 (name, _scope_binding(kind, name, cid)))
 
     @contextmanager
     def _publication(self, conn: Any):
         """Accept normalized nodes in dependency order, flushing before each parent."""
         candidates = compact.CandidateBatch(conn)
         pending: dict[str, tuple] = {}
+        reused: set[str] = set()
 
         def flush() -> None:
             if not pending:
                 return
             candidates.flush()
             marks = ",".join("?" for _ in pending)
-            existing: dict[str, list] = {}
+            # An existing parent with no surviving edges must not be silently repaired.
+            existing: dict[str, list] = {cid: [] for cid in reused}
             for owner, role, ordinal, child in conn.exec_driver_sql(
                 f"SELECT owner_id,role,ordinal,dependency_id FROM snapshot_edges "
                 f"WHERE owner_id IN ({marks}) ORDER BY owner_id,role,ordinal", tuple(pending)
@@ -614,6 +633,7 @@ class SnapshotStore:
             if batch:
                 conn.exec_driver_sql(sql, batch)
             pending.clear()
+            reused.clear()
 
         def publish(snapshot: StoredSnapshot, body: dict, edges: tuple, cid: str) -> None:
             kind = snapshot.kind
@@ -626,7 +646,8 @@ class SnapshotStore:
                     payload = compact.encode_parent(conn, cid, kind, body, edges)
                 else:
                     payload = canonical_json(body)
-                self._write_snapshot_row(conn, self._tables, cid, snapshot, payload)
+                if self._write_snapshot_row(conn, self._tables, cid, snapshot, payload):
+                    reused.add(cid)
             pending[cid] = edges
             if len(pending) >= compact.WIDTH:
                 flush()
@@ -653,19 +674,29 @@ class SnapshotStore:
 
     @staticmethod
     def resolve_name(conn: Any, name: str, *, verify: bool = True) -> dict:
+        return SnapshotStore.name_binding(conn, name, verify=verify)[0]
+
+    @staticmethod
+    def name_binding(conn: Any, name: str, *, verify: bool = True) -> tuple[dict, str]:
+        """Resolve the exact target and its kind before choosing a decoder."""
         _validate_name(name)
         row = conn.exec_driver_sql(
             "SELECT s.content_id,s.kind,b.digest FROM names n JOIN snapshots s ON s.content_id=n.content_id "
             "LEFT JOIN search_bindings b ON b.name=n.name WHERE n.name=?", (name,)
         ).first()
-        if row is None:
+        if row is None or row.kind == RETIRED_KIND:
             raise KeyError(name)
-        if verify and (row.kind == compact.SEARCH or row.digest is not None):
+        if verify and row.kind in (QUERY_KIND, SELECTION_KIND):
+            if row.digest != _scope_binding(row.kind, name, row.content_id):
+                label = "query" if row.kind == QUERY_KIND else "selection"
+                raise SnapshotSchemaError(f"Named {label} binding failed its integrity check.")
+        elif verify and (row.kind == compact.SEARCH or row.digest is not None):
             try:
                 compact.verify_binding(conn, name, row.content_id)
             except ValueError as exc:
                 raise SnapshotSchemaError(str(exc)) from exc
-        return dict(name=name, content_id=row.content_id, label=row.kind.replace("_", " ").title() + " · " + name)
+        binding = dict(name=name, content_id=row.content_id, label=row.kind.replace("_", " ").title() + " · " + name)
+        return binding, row.kind
 
     def read_named(self, name: str) -> dict:
         with self._reader() as conn:
@@ -696,37 +727,71 @@ class SnapshotStore:
             raise ValueError("Candidate ordinal must be a nonnegative integer.")
         with self._reader() as conn:
             binding = self.resolve_name(conn, name, verify=False)
-            root = binding["content_id"]
-            kind = conn.exec_driver_sql("SELECT kind FROM snapshots WHERE content_id=?", (root,)).scalar_one()
-            if kind != compact.SEARCH:
-                raise TypeError(f"Saved name {name!r} is not an interface search.")
-            try:
-                cid, sid, surfaces, search = compact.member(conn, name, root, ordinal)
-                record = self._read_graph(conn, cid)
-                record["binding"] = binding
-                payload = record["payload"]
-                origin = payload["origin"]
-                if (
-                    record["kind"] != compact.CANDIDATE or record["scientific_id"] != sid
-                    or payload["scientific_id"] != sid or record["dependencies"] != surfaces
-                    or origin["ordinal"] != ordinal or origin["search_id"] != search["scientific_id"]
-                    or payload["search_request_id"] != search["search_request_id"]
-                    or origin["retained_count"] != search["member_count"]
-                    or origin["population_digest"] != search["admitted_population_digest"]
-                ):
-                    raise ValueError("Candidate origin disagrees with its saved search.")
-                return record
-            except (SnapshotSchemaError, IndexError):
-                raise
-            except Exception as exc:
-                raise SnapshotSchemaError(f"Invalid candidate membership: {exc}") from exc
+            return self.read_member(conn, binding, ordinal)
+
+    @classmethod
+    def read_member(cls, conn: Any, binding: dict, ordinal: int) -> dict:
+        """Read one member of a named or campaign-produced search in this transaction."""
+        name = binding.get("name")
+        root = binding["content_id"]
+        kind = conn.exec_driver_sql("SELECT kind FROM snapshots WHERE content_id=?", (root,)).scalar_one_or_none()
+        if kind is None:
+            raise SnapshotSchemaError("The selected search is missing from this project.")
+        if kind != compact.SEARCH:
+            raise TypeError(f"Saved name {name!r} is not an interface search.")
+        try:
+            cid, sid, surfaces, search = compact.member(conn, name, root, ordinal)
+            record = cls._read_graph(conn, cid)
+            record["binding"] = binding
+            payload = record["payload"]
+            origin = payload["origin"]
+            if (
+                record["kind"] != compact.CANDIDATE or record["scientific_id"] != sid
+                or payload["scientific_id"] != sid or record["dependencies"] != surfaces
+                or origin["ordinal"] != ordinal or origin["search_id"] != search["scientific_id"]
+                or payload["search_request_id"] != search["search_request_id"]
+                or origin["retained_count"] != search["member_count"]
+                or origin["population_digest"] != search["admitted_population_digest"]
+            ):
+                raise ValueError("Candidate origin disagrees with its saved search.")
+            return record
+        except (SnapshotSchemaError, IndexError):
+            raise
+        except Exception as exc:
+            raise SnapshotSchemaError(f"Invalid candidate membership: {exc}") from exc
+
+    @staticmethod
+    def _verified_node(conn: Any, cid: str, node: Any) -> dict[str, Any]:
+        """Check a single stored envelope and its ordered edges without descending."""
+        edges = tuple(tuple(edge) for edge in conn.exec_driver_sql(
+            "SELECT role,ordinal,dependency_id FROM snapshot_edges "
+            "WHERE owner_id=? ORDER BY role,ordinal", (cid,)
+        ))
+        try:
+            if node.kind in (compact.CANDIDATE, compact.COLLECTION, compact.SEARCH):
+                payload = compact.restore(conn, cid, node.kind, node.payload, edges)
+            else:
+                payload = json.loads(node.payload, object_pairs_hook=_strict_object)
+        except Exception as exc:
+            raise SnapshotSchemaError(
+                f"Stored snapshot {cid!r} has invalid JSON or compact evidence: {exc}"
+            ) from exc
+        try:
+            snapshot = StoredSnapshot(node.kind, payload, node.scientific_id, node.codec_version, edges)
+            payload, _, computed = _normalize(snapshot)
+        except Exception as exc:
+            raise SnapshotSchemaError(f"Stored snapshot {cid!r} is invalid: {exc}") from exc
+        if computed != cid:
+            raise SnapshotSchemaError(f"Stored snapshot {cid!r} failed its content fingerprint.")
+        return dict(content_id=cid, kind=node.kind, codec_version=node.codec_version,
+                      scientific_id=node.scientific_id, payload=payload, dependencies=edges)
 
     @staticmethod
     def _read_graph(conn: Any, root: str) -> dict[str, Any]:
         memo: dict[str, dict[str, Any]] = {}
         visiting: set[str] = set()
 
-        def validate_node(cid: str) -> dict[str, Any]:
+        def validate_node(cid: str, *, metadata_only: bool = False) -> dict[str, Any]:
             if cid in memo:
                 return memo[cid]
             if cid in visiting:
@@ -740,30 +805,15 @@ class SnapshotStore:
                 if cid == root:
                     raise KeyError(cid)
                 raise SnapshotSchemaError(f"Stored dependency {cid!r} is missing.")
-            edges = tuple(tuple(edge) for edge in conn.exec_driver_sql(
-                "SELECT role,ordinal,dependency_id FROM snapshot_edges "
-                "WHERE owner_id=? ORDER BY role,ordinal", (cid,)
-            ))
-            try:
-                if node.kind in (compact.CANDIDATE, compact.COLLECTION, compact.SEARCH):
-                    payload = compact.restore(conn, cid, node.kind, node.payload, edges)
-                else:
-                    payload = json.loads(node.payload, object_pairs_hook=_strict_object)
-            except Exception as exc:
-                raise SnapshotSchemaError(
-                    f"Stored snapshot {cid!r} has invalid JSON or compact evidence: {exc}"
-                ) from exc
-            try:
-                snapshot = StoredSnapshot(node.kind, payload, node.scientific_id, node.codec_version, edges)
-                payload, _, computed = _normalize(snapshot)
-            except Exception as exc:
-                raise SnapshotSchemaError(f"Stored snapshot {cid!r} is invalid: {exc}") from exc
-            if computed != cid:
-                raise SnapshotSchemaError(f"Stored snapshot {cid!r} failed its content fingerprint.")
-            result = dict(content_id=cid, kind=node.kind, codec_version=node.codec_version,
-                          scientific_id=node.scientific_id, payload=payload, dependencies=edges)
-            for _, _, child in edges:
-                validate_node(child)
+            result = SnapshotStore._verified_node(conn, cid, node)
+            edges = result["dependencies"]
+            for role, _, child in edges:
+                # Include the query definition for exports without visiting
+                # past snapshots or an entire originating search population.
+                selection = node.kind == SELECTION_KIND
+                if metadata_only or (selection and role in ("source:previous", "source:search")):
+                    continue
+                validate_node(child, metadata_only=selection and role == "source:query")
             visiting.remove(cid)
             memo[cid] = result
             return result
@@ -819,10 +869,11 @@ class SnapshotStore:
 
     def names(self) -> tuple[str, ...]:
         self._ensure_open()
-        from sqlalchemy import select
-
         with self._engine.connect() as connection:
-            return tuple(connection.execute(select(self._tables["names"].c.name).order_by(self._tables["names"].c.name)).scalars())
+            return tuple(connection.exec_driver_sql(
+                "SELECT name FROM names JOIN snapshots USING(content_id) WHERE kind!=? ORDER BY name",
+                (RETIRED_KIND,),
+            ).scalars())
 
     def bind_existing_snapshot_name(self, content_id: str, name: str) -> None:
         """Atomically bind a new exact name to an existing immutable snapshot."""

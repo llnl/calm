@@ -9,7 +9,8 @@ from calm.interface.energy.standalone import InterfacialEnergyResult
 from calm.interface.model import Interface
 from calm.interface.refinement.relaxation import EnergyResult, RelaxationResult
 from calm.project.learning_projection import assign_learning_splits, project_learning, validate_projection_settings
-from calm.project.storage.store import CODEC_VERSION, StoredSnapshot
+from calm.project.storage.store import CODEC_VERSION, QUERY_KIND, SELECTION_KIND, StoredSnapshot
+from calm.serialization.json import canonical_json
 from calm.project.dataset_settings import DatasetSettings
 from calm.types import DatasetValidationIssue, LearningSample, ValidationReport
 
@@ -99,7 +100,11 @@ def _project_source(source: Any) -> tuple[dict[str, Any], str | None]:
 
 @dataclass(frozen=True)
 class Dataset:
-    """An immutable, ordered dataset with no live project or calculator binding."""
+    """An immutable, ordered dataset with no live project or calculator binding.
+
+    selection_id identifies the frozen input selection before dataset policies
+    were applied. It is None for directly supplied sources.
+    """
 
     name: str
     settings: DatasetSettings
@@ -110,6 +115,8 @@ class Dataset:
     _validation: ValidationReport
     _ml_validation: ValidationReport | None = None
     _source_graph: tuple[tuple[Any, ...], ...] = ()
+    selection_id: str | None = None
+    _selection_evidence: str | None = None
 
     def to_rows(self) -> tuple[dict[str, Any], ...]:
         """Return detached scalar projections of the retained population."""
@@ -143,20 +150,45 @@ def _copy_mappings(value, factory):
     return value
 
 
-def declaration(name: str, settings: DatasetSettings, source_ids: tuple[str, ...]) -> StoredSnapshot:
+def declaration(
+    name: str, settings: DatasetSettings, source_ids: tuple[str, ...], *,
+    selection_id: str | None = None,
+) -> StoredSnapshot:
+    selection = () if selection_id is None else (("selection", 0, selection_id),)
     return StoredSnapshot(kind="dataset_declaration", codec_version=CODEC_VERSION, scientific_id=None, payload={
         "name": name, "settings": settings.to_dict(), "projection_version": PROJECTION,
         "declared_count": len(source_ids),
-    }, dependencies=tuple(("source", i, cid) for i, cid in enumerate(source_ids)))
+    }, dependencies=selection + tuple(("source", i, cid) for i, cid in enumerate(source_ids)))
 
 
 def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_id: str, graph: Mapping[str, Any]) -> Dataset:
     payload = snapshot.payload
+    source_edges = snapshot.dependencies
+    selection_id = None
+    selection_evidence = None
+    if source_edges and source_edges[0][:2] == ("selection", 0):
+        selection_id = source_edges[0][2]
+        source_edges = source_edges[1:]
+        node = graph.get(selection_id)
+        if not isinstance(node, Mapping) or node.get("kind") != SELECTION_KIND:
+            raise ValueError("Dataset requires a frozen selection snapshot.")
+        from calm.project.storage.selections import decode_membership
+
+        population = decode_membership(node["payload"], tuple(node["dependencies"]))
+        if population.members != tuple(cid for _, _, cid in source_edges):
+            raise ValueError("Dataset sources disagree with the frozen selection membership.")
+        evidence = {selection_id: node["payload"]}
+        if population.query_id is not None:
+            query = graph.get(population.query_id)
+            if not isinstance(query, Mapping) or query["kind"] != QUERY_KIND:
+                raise ValueError("Missing originating selection query.")
+            evidence[population.query_id] = query["payload"]
+        selection_evidence = canonical_json(evidence)
     if (snapshot.codec_version != CODEC_VERSION or snapshot.scientific_id is not None
             or set(payload) != {"name", "settings", "projection_version", "declared_count"}
             or payload["projection_version"] != PROJECTION
             or type(payload["declared_count"]) is not int or payload["declared_count"] != len(sources)
-            or tuple(edge[:2] for edge in snapshot.dependencies) != tuple(("source", i) for i in range(len(sources)))):
+            or tuple(edge[:2] for edge in source_edges) != tuple(("source", i) for i in range(len(sources)))):
         raise ValueError("Invalid dataset declaration or ordered source dependencies.")
     from calm.project.storage.store import _validate_name
 
@@ -168,7 +200,7 @@ def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_i
     members, rows, issues = [], [], []
     signature = None
     valid = 0
-    for index, (source, (_, _, cid)) in enumerate(zip(sources, snapshot.dependencies, strict=True)):
+    for index, (source, (_, _, cid)) in enumerate(zip(sources, source_edges, strict=True)):
         check_source(settings, source)
         duplicate = cid in seen
         if isinstance(source, LearningSample):
@@ -245,4 +277,4 @@ def decode_dataset(snapshot: StoredSnapshot, sources: tuple[Any, ...], content_i
                          for cid, node in sorted(graph.items()) if cid != content_id)
     return Dataset(name, settings, tuple(members), len(sources), content_id,
                    tuple(_copy_mappings({key: row.get(key) for key in fields}, MappingProxyType) for row in rows),
-                   report, ml_report, source_graph)
+                   report, ml_report, source_graph, selection_id=selection_id, _selection_evidence=selection_evidence)

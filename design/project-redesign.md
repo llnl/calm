@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P03 implemented. P04–P11 proposed for review.
+- **Status** — P01–P04 implemented. P05–P11 remain.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
@@ -239,28 +239,49 @@ latest version exist. Keep the exact stored inputs and occurrence identities
 on every recorded use. Repeating a calculation creates a distinct attempt
 even if the output is identical.
 
-**Cleanup.** Report space by category
-and provide an explicit dry run showing affected items, protected references
-and estimated reclaimable bytes. Protect dependencies of surviving results,
-attempts, selections, checkpoints, named objects and datasets. Recheck references
-under the writer lock before applying confirmed cleanup. Never automatically
-prune scientific results or remove user-owned files.
+**P04 cleanup implemented.** `project.preview_cleanup(names=[...])` checks
+the stored evidence and reports payload space by category, affected counts,
+protected references and estimated reclaimable bytes. Only the requested
+names and their exclusive dependencies are eligible. A protected name
+blocks the whole batch. Shared dependencies survive. An empty name list
+requests compaction only.
+
+`project.apply_cleanup(preview)` confirms one review. It excludes campaign
+execution, rechecks the database identity, references and contents under the
+writer lock and checks surviving evidence before commit. A reserved name
+cannot be reused. SQLite compaction follows commit and reports measured
+sizes or an explicit failure. User files are outside this operation.
 
 ## 4. Discovery and scientific analysis
 
 ### S06 — Browse, query and compare
 
-Start with a compact overview of materials, surfaces, searches, retained
-candidates, structures, datasets, campaigns and attempt status. Offer drill-down
-by material pair, orientation, termination, search and stage, or by named study,
-label and tag. A researcher can locate a result without knowing an ID.
+**Implemented P04 discovery.** Start with `project.summary()` and separate
+inventories for materials, surfaces, searches, candidates, structures,
+results, datasets and campaigns. Follow exact inventory entries through the
+material hierarchy, search order and interface stage. Show generated labels,
+both sides of a contact, aliases and recorded status counts. A campaign name
+defines the current study filter. Custom groups and tags are deferred.
 
-Provide domain-specific entry points, chainable filters and advanced Boolean
-predicates across related objects, operations and campaigns. Include ranges,
-units, missing-value tests, sorting, limits, grouping and provenance traversal.
-Persist reusable query definitions with their version and parameters. Reevaluate
-on request against committed data. Unsupported fields and incompatible units
-must produce an actionable diagnostic.
+The first count or page fixes the inventory's view. An intervening addition
+or cleanup requires a fresh inventory. A selected exact entry continues to
+identify its saved content while it survives.
+
+**Implemented P04 scientific queries.** Chain `where()`, `order_by()`,
+`group_by()` and `limit()` on an inventory. Boolean groups, typed ranges,
+units, missing values, study and provenance relationships and individual
+producer or consumer attempts are supported. Select one `aggregate()`
+minimum or maximum for contextual candidate comparisons. Apply occurrence
+criteria together before the aggregate. Grouped rows keep access to every
+contributing occurrence. The [project guide](../docs/use/projects.md#query-a-study)
+lists fields and comparison rules.
+
+**Implemented named queries.** Use `project.save(inventory, name=...)` to
+store the versioned definition, parameter values and links to explicit scope
+inputs. The name is immutable and follows the same conflict rules as a
+scientific snapshot. The stored definition carries no matched membership.
+`project.load(name)` and `inventory.refresh()` produce fresh live inventories.
+Evaluation starts with the first count or page. Prior pages remain detached.
 
 Use lazy typed collections. Push filters, sorting, aggregation and paging to
 storage when supported. Preserve deterministic ordering with a stable tie
@@ -298,6 +319,22 @@ snapshots and expose membership differences. Use a distinct name when naming
 a changed snapshot. Explicitly freeze the snapshot, ordered
 members and originating evidence consumed by a calculation, export or dataset.
 Dynamic definitions cannot silently change earlier results.
+
+**P04 selection history implemented.** Use `project.create_selection(name, source)`
+for a fixed selection from an inventory or ordered exact rows from a single
+family. Repeated positions survive. Use `dynamic=True` with an inventory to
+enable explicit reevaluation with `selection.refresh(name=...)`.
+A grouped identity requires an exact choice. A query-backed snapshot links
+to its definition and preserves the original search context. A fixed
+selection cannot refresh. A dynamic refresh with changed membership adds
+a predecessor link under a new name. Unchanged membership can reuse the
+same snapshot. Compare positions by exact content, pairing repetitions in
+order. History follows the chosen branch from oldest to newest.
+
+Recorded operations retain the input position and selection ID alongside
+search evidence. Dataset declarations bind the ordered source IDs and the
+selection before any duplicate or failure policy. Exports include this
+order and the query definition where present. Plot-based selection belongs to P09.
 
 ### S08 — Characterization
 
@@ -436,8 +473,8 @@ local budgets, a logical schema, indexes, numerical encodings and a
 checkpoint policy. P02 adopted the v2 format and keeps exact occurrence
 retrieval internal. P03 keeps scoped recording internal and rejects nesting.
 P03 enforces a permanent scope and immutable names. Both lineage and history
-are public. Precise checkpoint thresholds remain open. Review
-query syntax, batch interchange and the specific
+are public. P04 uses chained filters and grouped Boolean conditions.
+Precise checkpoint thresholds remain open. Review batch interchange and the specific
 plotting and CLI interfaces at their owning milestones. Qualify scientific
 definitions before enabling new descriptors. No additional dependencies,
 release designation, migration or production changes follow from this proposal.

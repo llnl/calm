@@ -59,6 +59,306 @@ The scope applies to campaign cases, explicit saves and dataset dependencies.
 A conflicting or unidentified result is rejected without publishing a partial
 snapshot. You can still use a standalone calculator outside the project.
 
+## Find a saved result
+
+Start with `project.summary()` to see the scientific inventories and recorded
+outcomes. Counts include unnamed dependencies. Multiple names for one search
+increase the name count only. A candidate shared by two searches contributes
+one candidate identity and two occurrences. Results without a scientific
+identity count once per distinct saved snapshot. Individual attempts and
+campaign runs have separate status counts.
+
+Reopen the geometry example above. The material and surface were retained
+automatically with the search. Follow them to the exact match without knowing
+a saved name.
+
+```python
+with calm.open_project("geometry.calm", read_only=True) as reader:
+    print(reader.summary())
+    materials = reader.materials().page()
+    print(materials)
+    copper, = [row for row in materials if row.details["formula"] == "Cu"]
+    face, = reader.surfaces(material=copper, miller=(1, 0, 0)).page()
+    match, = reader.searches(surface=face).page()
+    print(match.names, match.details["n_retained"])
+    choices = reader.candidates(search=match)
+    page = choices.page(offset=0, limit=10)
+    print(page)
+    selected = reader.load(page[0])
+
+rebuilt = selected.build()
+```
+
+The single-item assignments above check that the example has just one matching
+surface and search. For a larger study, inspect the page before choosing.
+Surface rows show both termination labels and the shift. Search rows show
+A's top face and B's bottom face in order. A selected search preserves its
+original order, ordinal and rank.
+
+| Inventory | What to inspect |
+| --- | --- |
+| `materials()` | Reduced formulas and bulk optimization states |
+| `surfaces()` | Exact material, Miller indices, top and bottom terminations |
+| `searches()` | Ordered surface pairs, admitted and retained counts |
+| `candidates()` | Unique identities, or individual occurrences with `occurrences=True` |
+| `structures()` | Interfaces with stage `"built"` or `"relaxed"` |
+| `results()` | Saved calculations, status and convergence where available |
+| `datasets()` | Dataset names and declared population sizes |
+| `campaigns()` | Campaign names and numbers of cases |
+
+To find a named energy result in the EMT project, use its inventory.
+
+```python
+with calm.open_project("cu-emt.calm", read_only=True) as reader:
+    results = reader.results(visibility="named")
+    print(results.count())
+    result, = results.page()
+    energy = reader.load(result)
+    print(result.names, energy.total_energy_eV)
+```
+
+### Browse larger studies
+
+- Use `visibility="all"` (the default), `"named"` or `"unnamed"` to control
+  which saved snapshots appear. Naming an input leaves its dependencies intact.
+- Use a campaign name as a study. For example, after running the
+  [campaign example](datasets-campaigns.md), `reader.datasets(study="cu-ni-study")`
+  includes datasets from committed stages. The scope follows the campaign's
+  declared inputs and committed checkpoints through their dependencies.
+  Sharing a surface with a different campaign does not include its other results.
+- Request `inventory.page(offset=0, limit=20)` while the project is open.
+  Offsets start at zero. Limits range from 1 to 200. If `page.has_more` is
+  true, the next offset is `page.offset + len(page)`. Inspect `page.to_rows()`
+  or use `page.to_dataframe()` with pandas installed. Pages remain usable after
+  closing. Request a fresh inventory if a concurrent write makes the view stale.
+- An entry with `variants > 1` groups distinct saved evidence. Use
+  `inventory.expand(entry).page()` to see the exact alternatives before
+  calling `reader.load(choice)`. A campaign search can have no name.
+  Pass its row directly to `reader.candidates(search=match)`. Loading a candidate
+  from this page reads the selected occurrence without rebuilding the search.
+
+## Query a study
+
+Start with a scientific question. To find buildable candidates with at most
+5% absolute principal Hencky strain, preserve their search order for ties and
+inspect the ten least strained, reopen the geometry project above.
+
+```python
+with calm.open_project("geometry.calm", read_only=True) as reader:
+    choices = reader.candidates(search="cu-search")
+    low_strain = (
+        choices.where("strain", "<=", 0.05)
+        .where("buildable", "==", True)
+        .order_by("strain")
+        .limit(10)
+    )
+    print(low_strain.page().to_rows())
+```
+
+Each method returns a new inventory. The original `choices` still contains
+the entire saved search. Use `where("strain", "<=", 5, unit="%")` for the
+same cutoff. Strain defaults to a dimensionless fraction. A negative principal
+strain contributes its absolute magnitude.
+
+### Save and reopen a query
+
+Give the inventory a name in its own project. For example, use a
+project-wide query to check for low-strain candidates as searches arrive.
+
+```python
+with calm.open_project("geometry.calm") as project:
+    query = (
+        project.candidates()
+        .where("strain", "<=", 5, unit="%")
+        .where("buildable", "==", True)
+        .order_by("strain")
+        .limit(10)
+    )
+    project.save(query, name="low-strain")
+
+with calm.open_project("geometry.calm", read_only=True) as reader:
+    print(reader.names(), reader.summary()["queries"])
+    reopened = reader.load("low-strain")
+    print(reopened.count())
+    print(reopened.page())
+```
+
+CALM saves the versioned definition, including the scope, filter values,
+units, grouping, order and limit. Saving does not evaluate the query or
+copy the matches. `load()` returns a fresh inventory. Its first `count()` or
+`page()` uses the data committed at that time. A later write can make the
+view stale. Use `reopened.refresh()` or load the name again for a new view.
+Existing pages keep their original values.
+
+A query scoped to `search="cu-search"` stays within that search. A
+project-wide query can find new matches when you reopen it. Use
+`reader.lineage("low-strain")` to inspect explicit inputs, such as a search
+or campaign when specified. A matching row alone does not create a link.
+
+Queries share the same names as other saved objects. Save changed criteria
+under a new name. Multiple names for the same definition contribute one
+query to `summary()["queries"]`. A read-only project can reopen saved queries.
+
+### Save a fixed or dynamic selection
+
+Use a selection to keep the exact rows you chose. A **fixed** selection
+always keeps those rows. A **dynamic** selection also lets you run the same
+query again and save the result separately. Loading either kind returns the
+original rows in their saved order.
+
+Start with the copper search above. Use `occurrences=True` to keep each
+match tied to its search, even when several searches find the same candidate.
+
+```python
+with calm.open_project("geometry.calm") as project:
+    query = (
+        project.candidates(occurrences=True)
+        .where("strain", "<=", 5, unit="%")
+        .order_by("strain")
+    )
+    fixed = project.create_selection("shortlist", query)
+    dynamic = project.create_selection("watchlist", query, dynamic=True)
+    print(fixed.count(), dynamic.count())
+```
+
+Add a copper–nickel search. Reopen the watchlist and explicitly refresh it
+under a new name. The original shortlist and watchlist each keep one match.
+The updated watchlist has two.
+
+```python
+nickel = calm.generate_surfaces(
+    calm.tutorial_structure("ni"), miller=(1, 0, 0), layers=2
+).one()
+more = calm.search_interfaces(surface, nickel, max_supercell_index=1)
+
+with calm.open_project("geometry.calm") as project:
+    project.save(more, name="cu-ni-search")
+    dynamic = project.load("watchlist")
+    updated = dynamic.refresh(name="watchlist-2")
+    print([snapshot["count"] for snapshot in updated.history()])
+    print(updated.diff(dynamic))
+    rows = updated.page()
+    handpicked = project.create_selection("build-order", [rows[1], rows[0]])
+    candidate = project.load(handpicked.page()[0])
+
+cu_ni_interface = candidate.build()
+```
+
+Here `history()` gives counts of 1 and 2, oldest first. The difference
+reports position 1 as added. Positions start at zero. Removed positions
+refer to the earlier selection and moves are `(old, new)` pairs. If a
+refresh leaves membership and order unchanged, the new name refers to the
+same snapshot and history gains no extra step.
+
+An inventory captures all matches up to the query limit. For a handpicked
+fixed selection, pass a nonempty page or an ordered list of exact rows from
+one inventory family. CALM preserves repeats. Expand ambiguous rows before
+choosing. If the inventory became stale after a write, inspect
+`query.refresh()` before saving from the new view. A dynamic selection
+requires the inventory itself so CALM can repeat the query.
+
+### Choose the scope of a rank
+
+CALM preserves the saved **zero-based** rank. The top five have `rank < 5`.
+Rank, score, Pareto membership and Pareto rank depend on the search.
+A candidate with ranks 3, 17 and 8 qualifies in the first search only.
+A project-wide filter needs an explicit rule even when browsing occurrences.
+
+```python
+with calm.open_project("geometry.calm", read_only=True) as reader:
+    local = reader.candidates(search="cu-search").where("rank", "<", 5)
+    best = (
+        reader.candidates()
+        .aggregate("rank", "min")
+        .where("rank", "<", 5)
+        .order_by("rank")
+    )
+    print(local.page())
+    for entry in best.page():
+        print(entry.details["min_rank"], entry.details["contributors"])
+        print(best.expand(entry).page())
+```
+
+Use `"min"` to qualify on the best rank or `"max"` to require even the
+worst rank to qualify. Choose one aggregate on a project or study inventory.
+The result has one row per identity. Expand that row in the originating view
+to inspect **all contributing occurrences**. Choose the exact occurrence for
+loading or building. An aggregate never recomputes a rank or a Pareto front.
+
+Other predicates constrain each occurrence **before** aggregation. For example,
+`best.where("score", ">", 0.52)` first keeps occurrences with scores above
+0.52. If only the occurrence ranked 17 survives, its identity fails the
+top-five test. A high score from another search cannot qualify the occurrence
+ranked 3. Use separate `where()` calls for aggregate and occurrence predicates.
+
+### Combine filters
+
+Chained `where()` calls require every condition. Use `"=="`, `"!="`, `"<"`,
+`"<="`, `">"`, `">="` or inclusive `"between"`. Use `"is_missing"` and
+`"is_present"` without a value. Missing numeric values are never treated as
+zero. Group alternatives with nested `"or"`, `"and"` and `"not"` tuples.
+
+```python
+with calm.open_project("geometry.calm", read_only=True) as reader:
+    choices = reader.candidates(search="cu-search")
+    subset = choices.where((
+        "or",
+        ("is_pareto", "==", True),
+        ("and", ("rank", "<", 5), ("strain", "between", (0, 3), "%")),
+    ))
+    print(subset.group_by("buildable").order_by("rank").page())
+    print(reader.surfaces().where("upstream_of", "==", "cu-interface").page())
+```
+
+Use `kind`, `scientific_id` or `content_id` throughout. A `name` condition
+tests aliases. Inventory-specific fields include the following.
+
+| Inventory | Fields |
+| --- | --- |
+| Materials | `formula`, `state` |
+| Surfaces | `formula`, `miller` as three integers, `layers`, `termination_top`, `termination_bottom`, `termination_shift` |
+| Searches, candidates and structures | `formula_a`, `formula_b`, `miller_a`, `miller_b`, `termination_a` (top), `termination_b` (bottom) |
+| Searches | `n_admitted`, `n_retained` |
+| Candidates | `strain`, `buildable`, `occurrence_id`, `rank`, `score`, `is_pareto`, `pareto_rank` |
+| Structures | `stage` |
+| Results | `status`, `converged`, `quantity`, `unit`, `total_energy_eV`, `value_J_per_m2` |
+| Datasets and campaigns | `members` on datasets, `cases` on campaigns |
+
+Use `("study", "==", name)` to combine campaign membership with other
+conditions. Use `upstream_of` to follow inputs of a named object or
+`downstream_of` to follow its uses. The named starting point is excluded.
+To require a single recorded operation to match several conditions,
+put them inside one `producer` (output) or `consumer` (input) condition.
+For example, `reader.results().where(("producer", ("and", ("operation", "==", "campaign.energy"), ("status", "==", "completed"))))`
+finds outputs of completed campaign energy stages. Explicitly saving a
+standalone result does not create a recorded calculation attempt.
+
+### Compare results
+
+```python
+with calm.open_project("cu-emt.calm", read_only=True) as reader:
+    totals = reader.results().where("total_energy_eV", "is_present")
+    for row in totals.order_by("total_energy_eV").page():
+        print(row.label, row.details["comparison_group"])
+```
+
+Raw cell totals use `total_energy_eV` in eV. Derived interfacial quantities
+use `value_J_per_m2` in J/m². Supply the matching unit if specifying one.
+The two fields stay separate. Energy sorting keeps compatible rows together.
+The group label follows the row across pages. Inspect `comparison_group` for
+the quantity, model, composition, reference states, normalization and
+relaxation protocol. Exact reference identities and areas can separate
+otherwise similar results. To deliberately order one energy field across
+its labeled groups, pass `across_groups=True` to `order_by()`.
+
+Use `group_by(*fields)` for contiguous rows with their key and group size.
+Additional `order_by()` calls break ties, with `descending=True` for high
+values first. Missing values sort last. `limit(n)` caps the whole ordered
+population across pages, including when a group spans a page boundary.
+It can omit later groups. Group sizes refer to the population before the cap.
+Call `view.refresh()` to evaluate the same criteria in a new committed view.
+Previously returned pages retain their original values.
+
 ## Naming and lineage
 
 Use exact names that describe each structure or result. Saving identical
@@ -97,14 +397,65 @@ prints an empty history even though the energy appears in downstream lineage.
 
 Use `calm.open_project(path, read_only=True)` on an existing project.
 A missing database raises `FileNotFoundError`. Read-only handles reject
-saves, dataset creation and campaign execution. Loaded objects remain usable
-after closing. Inspection requires no calculator initialization.
+saves, selection creation and refresh, dataset creation and campaign execution.
+Keep the project open to request pages or selection history. Loaded scientific
+objects remain usable after closing. Inspection requires no calculator initialization.
 
 Keep each project in its own directory on a local filesystem. Several readers
 can inspect committed results while one process writes. If the database stays
 locked for five seconds, wait for the competing writer to finish and retry.
 After an interrupted write, leave the journal in place and reopen normally
 with write access so SQLite can recover the last committed state.
+
+## Review and reclaim project space
+
+Inspect the project with `project.preview_cleanup()`. Its `space` rows show
+payload bytes and counts by category. The total `database_bytes` includes
+indexes, links, page overhead and `free_bytes` already available for reuse.
+The preview reads and checks the stored evidence, so allow time for a large study.
+
+Try the two steps on a disposable copy of the copper example. This example
+creates a temporary project and saves a single trial search in it.
+
+```python
+from tempfile import TemporaryDirectory
+
+trial = TemporaryDirectory()
+with calm.open_project(trial.name) as project:
+    project.save(search, name="trial-search")
+
+with calm.open_project(trial.name, read_only=True) as reader:
+    preview = reader.preview_cleanup(names=["trial-search"])
+    print(preview.space, preview.affected)
+    print(preview.protected, preview.blocked)
+    print(preview.estimated_reclaimable_bytes)
+```
+
+Review the exact names and `affected` counts. CALM preserves shared inputs
+and reports the consumers that need them in `protected`. If any requested
+target is in `blocked`, the whole batch is refused. Check its other names,
+recorded attempts, saved queries, selection history, datasets and campaign
+checkpoints. A surviving build also protects its originating search.
+
+**Applying a preview permanently retires those names and removes their
+exclusive dependencies.** Retired names cannot be reused. CALM leaves
+user files alone. Only confirm a preview whose effects you have reviewed.
+
+```python
+with calm.open_project(trial.name) as project:
+    result = project.apply_cleanup(preview)
+    print(result.names, result.before_bytes, result.after_bytes)
+    print(result.reclaimed_bytes, result.compaction_error)
+trial.cleanup()
+```
+
+A stale preview is rejected. Inspect a fresh one after any intervening write.
+After a successful commit, SQLite compacts the database. The estimate counts
+free pages and exclusive payloads. Actual savings depend on page layout and
+can be zero. If compaction fails, retirement has already committed.
+Check `compaction_error` for details. A missing final measurement gives
+`None` for `after_bytes` and `reclaimed_bytes`. To retry compaction alone,
+review and apply a new preview with no names.
 
 ## Incompatible projects
 

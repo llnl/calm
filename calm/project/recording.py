@@ -22,7 +22,7 @@ from calm.interface.results import InterfaceSearchResult
 from calm.slab.surface import SurfaceCollection
 from calm.operations.observation import ObservableInput, suspended
 from calm.project.storage.history import ATTEMPT
-from calm.project.storage.store import StoredSnapshot, _normalize
+from calm.project.storage.store import SnapshotStore, StoredSnapshot, _normalize
 from calm.serialization.json import json_native
 
 POLICIES = ("explicit", "completed", "default", "comprehensive")
@@ -204,6 +204,18 @@ class Recorder:
         try:
             events = [self._prepare(*call) for call in self._pending]
             with store._writer() as conn, store._publication(conn) as publish:
+                for data, _, _ in events:
+                    for origin in data["sources"].values():
+                        if origin.get("name") is None:
+                            continue
+                        try:
+                            binding = SnapshotStore.resolve_name(conn, origin["name"])
+                        except KeyError as exc:
+                            raise ProjectPersistenceError(
+                                "Recorded input was retired. Reload the input before recording."
+                            ) from exc
+                        if binding["content_id"] != origin["content_id"]:
+                            raise ProjectPersistenceError("Recorded input binding changed.")
                 output_ids = [self._publish(publish, *event) for event in events]
         except ProjectPersistenceError:
             raise
@@ -265,6 +277,14 @@ class Recorder:
             _, cid = self.project._closure(value, publish=publish)
             links.append((f"input:{role}", 0, cid))
             origin = data["sources"].get(role)
+            if origin is not None and "selection_id" in origin:
+                links.append(
+                    (
+                        f"source:selection:{role}",
+                        origin["selection_position"],
+                        origin["selection_id"],
+                    )
+                )
             if origin is not None and "ordinal" in origin:
                 links.append(
                     (f"source:{role}", origin["ordinal"], origin["content_id"])
