@@ -518,6 +518,39 @@ results or establish authorship.
 Review metadata, paths and diagnostics before sharing. CALM refuses common
 credential patterns, but arbitrary user text can still contain sensitive data.
 
+## Run independent jobs
+
+Freeze an ordered list of standalone inputs. This example runs two
+independent jobs locally. Each worker needs `plan.json`, `inputs.zip`,
+the same CALM software environment and any required potential resources.
+Keep the project on the collection machine.
+
+```python
+variants = [search[0].build(gap=gap) for gap in (1.5, 1.7, 1.9, 2.1)]
+plan = calm.prepare_batch(
+    "cu-work", variants, operation="evaluate_energy", potential=potential, jobs=2
+)
+for job in range(2):
+    outcome = calm.run_job(plan, job)
+    print(outcome["path"], outcome["counts"], outcome["checkpoint_bytes"])
+```
+
+Jobs and input positions start at zero. Repeated inputs keep separate
+positions. Pass `operation="build"` for candidates or `"relax_interface"`
+for interfaces. Use the corresponding settings object and supply a
+potential for calculations or previously optimized inputs. Choose
+`"characterize"` for materials, surfaces or interfaces. Optional
+`requires={1: [0]}` blocks item 1 unless item 0 in the same job succeeds.
+
+A worker writes a new `.calmjob` file beside the plan. Set
+`output_directory` for another destination and `scratch` for large
+pending checkpoints. Requested trajectories are separate. The default
+checkpoint occurs after 20 results or 30 seconds, checked between items.
+Set `every` and `seconds` to tune these intervals. Use
+`checkpoint="result"` for each item or `checkpoint="end"` for one
+final write. An interrupted job can lose work since its last checkpoint.
+Use trusted local inputs and results. Checksums detect accidental changes.
+
 ## Naming and lineage
 
 Use exact names that describe each structure or result. Saving identical

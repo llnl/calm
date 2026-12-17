@@ -12,6 +12,10 @@ an ordered batch, a figure or a CSV table.
 [Check reproducibility](docs/use/projects.md#check-reproducibility) with
 `project.export_manifest()` and `calm.verify_manifest()`.
 
+Use [independent jobs](docs/use/projects.md#run-independent-jobs) to
+divide a list of calculations with `calm.prepare_batch()` and execute
+each part with `calm.run_job()`.
+
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
 Reopening by path preserves the original scope in `project.potential`.
@@ -102,6 +106,8 @@ provides signatures and result attributes.
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
 | calm.export | function | utilities | Write structures, figures and CSV tables with optional metadata and project tracking. |
 | calm.verify_manifest | function | utilities | Check a manifest against local software, calculator settings and file checksums. |
+| calm.prepare_batch | function | utilities | Freeze scientific inputs and settings for independent jobs. |
+| calm.run_job | function | utilities | Run one job with incremental checkpoints and no project connection. |
 | calm.DatasetIdentityConflictError | class | errors | Reject conflicting dataset declarations. |
 | calm.CampaignIdentityConflictError | class | errors | Reject conflicting campaign declarations. |
 <!-- public-api-table:end -->

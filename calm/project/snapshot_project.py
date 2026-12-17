@@ -1492,6 +1492,15 @@ class SnapshotProject:
 
     @suspended()
     def _closure(self, root: Any, *, publish=None) -> tuple[dict[str, StoredSnapshot], str]:
+        from calm.project.campaign_declarations import Campaign
+
+        if isinstance(root, Campaign):
+            return _campaign_declaration_record(self, root)
+        return self._scientific_closure(root, publish=publish)
+
+    @staticmethod
+    def _scientific_closure(root: Any, *, publish=None) -> tuple[dict[str, StoredSnapshot], str]:
+        """Encode typed scientific dependencies without opening a project."""
         nodes: dict[str, StoredSnapshot] = {}
         active: set[int] = set()
         encoded: dict[int, tuple[Any, str]] = {}
@@ -1575,11 +1584,6 @@ class SnapshotProject:
                     collection = encode(obj.candidates)
                     return add(codecs.encode_search_result(obj, surface_a_content_id=a,
                         surface_b_content_id=b, candidate_collection_content_id=collection))
-                from calm.project.campaign_declarations import Campaign
-                if isinstance(obj, Campaign):
-                    campaign_nodes, campaign_id = _campaign_declaration_record(self, obj)
-                    nodes.update(campaign_nodes)
-                    return campaign_id
                 if isinstance(obj, Interface):
                     if obj.candidate is None:
                         raise ValueError("Interface codec requires its retained candidate correspondence.")

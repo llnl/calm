@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P07 complete. P08 is next.
+- **Status** — P01–P07 complete. P08 is in progress.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -416,6 +416,16 @@ names, interrupted publication and checksums.
   splits and export contracts intact.
 
 ### P08 — Run independently and recover safely
+
+**Independent workers implemented.** The [local trial](../benchmarks/project_batch/worker.py)
+repeated one Cu material 10,000 times with SQLite access forbidden. Preparation
+took 0.089 s. Executing 100 jobs serially in one process took 3.29 s at
+88.0 MiB peak RSS. The plan and archive used 70,652 bytes. The 100 files
+used 1,570,475 bytes across 500 checkpoints averaging 3,133 bytes each.
+[Separate controls](../tests/unit/test_batch_worker_p08.py) cover ordered Cu/Ni
+builds, EMT energies, unconverged relaxation, trajectories, all three write
+policies, interruption and integrity. These measurements exclude scheduling,
+site storage latency and worker startup.
 
 - Prepare 100 independent jobs from 10,000 work items. Use deterministic
   inexpensive work for the scale test and separate small scientific controls.

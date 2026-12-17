@@ -82,6 +82,41 @@ calm.verify_manifest(
 ) -> dict[str, Any]
 ```
 
+## `prepare_batch` { #prepare-batch }
+
+Import: `calm.prepare_batch`. Freeze scientific inputs and settings for independent jobs.
+
+```text
+calm.prepare_batch(
+    directory: str | Path,
+    items: Iterable[Any],
+    *,
+    operation: str,
+    jobs: int = 1,
+    settings: BuildSettings | RelaxSettings | EnergySettings | None = None,
+    potential: Potential | None = None,
+    retention: str = 'final',
+    requires: Mapping[int, Iterable[int]] | None = None,
+) -> Path
+```
+
+## `run_job` { #run-job }
+
+Import: `calm.run_job`. Run one job with incremental checkpoints and no project connection.
+
+```text
+calm.run_job(
+    plan: str | Path,
+    job: int,
+    *,
+    checkpoint: str = 'periodic',
+    every: int = 20,
+    seconds: float = 30.0,
+    output_directory: str | Path | None = None,
+    scratch: str | Path | None = None,
+) -> dict
+```
+
 ## `DatasetIdentityConflictError` { #datasetidentityconflicterror }
 
 Import: `calm.DatasetIdentityConflictError`. Reject conflicting deterministic project declarations.

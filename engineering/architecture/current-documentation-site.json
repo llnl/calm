@@ -663,7 +663,7 @@
     "signature_source": "runtime introspection of the live public API",
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
-      "top_level_exports": 64,
+      "top_level_exports": 66,
       "project_operations": 21,
       "returned_object_types": 20,
       "supporting_types": 23,

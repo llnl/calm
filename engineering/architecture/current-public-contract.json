@@ -946,6 +946,24 @@
       "members": []
     },
     {
+      "name": "prepare_batch",
+      "import_path": "calm.prepare_batch",
+      "kind": "function",
+      "implementation": "calm.project.batch.plan.prepare_batch",
+      "group": "utilities",
+      "purpose": "Freeze scientific inputs and settings for independent jobs.",
+      "members": []
+    },
+    {
+      "name": "run_job",
+      "import_path": "calm.run_job",
+      "kind": "function",
+      "implementation": "calm.project.batch.worker.run_job",
+      "group": "utilities",
+      "purpose": "Run one job with incremental checkpoints and no project connection.",
+      "members": []
+    },
+    {
       "name": "DatasetIdentityConflictError",
       "import_path": "calm.DatasetIdentityConflictError",
       "kind": "class",
