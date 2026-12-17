@@ -791,6 +791,46 @@ Do not generate missing H atoms. No candidate has passed this admission step.
 
 #### Continued release checks
 
+- [x] **C02d · Separate diagnosis from optional intact-cut selection.** Depends on: C02c. Specify the proposed user decisions below, reserving names and public contracts for approval.
+  **Review:** `calm_architecture`, `calm_ux`. **Skills:** `$calm-architecture`, `$calm-ux`.
+  **Evidence** — No public binding found. `python -m pytest -q --tb=short tests/unit/test_exports_p07.py tests/slab/test_group_topology.py` passed 19, zero failures/skips. Architecture requested one topology validation per declaration. UX clarified fixed shifts, scope of zero counts and explicit comparison. Design only. MOL10 requires the mapping controls and a public API decision. MOL11 remains proposed under E02.
+
+The next two proposals use `calm_architecture` and `calm_ux` review with
+`$calm-architecture` and `$calm-ux`. Neither changes current generation,
+requires a calculator or project, or blocks independent lattice tasks.
+
+- [ ] **MOL10 · Approve or defer a standalone diagnostic contract.** Depends on: MOL03, MOL04.
+  Bind curated edges to the ordered source and verify their transport to
+  the selected surface. Reuse C02a/b for that exact cut. Expose both faces,
+  entered direction and image, retained endpoint indices, unique per-face
+  counts and the mapping to exported sites on demand. Inspect only this
+  cut, with no file writes. A zero result covers only declared bonds.
+  Require a valid declaration.
+  Missing evidence, disorder requiring an ordered model, invalid mapping,
+  networks and exhausted classification cannot yield a zero-break result.
+  Preserve selection, coordinates, labels, cell, ordering and composition.
+  Demonstrate on intact and severed controls. Require owner approval before
+  public naming or implementation.
+- [ ] **MOL11 · Decide on opt-in intact termination selection under E02.** Depends on: MOL10, E01.
+  Keep a fixed shift fixed. Compare alternatives only on explicit request.
+  Validate topology once and recheck image transport for each cut.
+  Only consider already registered, successfully classified terminations
+  satisfying the user's constraints. Require zero severed protected bonds
+  on **both** faces. Present every eligible tie in deterministic order,
+  with shift, ordered faces, layers, thickness, formula, atom counts,
+  area and differences from the requested cut. Require explicit selection.
+  Require a choice even for one alternative. List excluded and unresolved
+  cuts separately. Distinguish “no registered intact cut” from incomplete classification
+  and state the set actually checked. Never replace a requested cut, alter
+  stoichiometry or infer stability from counts. An approved implementation
+  needs separate acceptance tests for ties, none, one and partial evidence.
+
+Defer whole-molecule repositioning and automatic bond inference. Either would
+require a separate scientific choice and independent controls. A protected
+bond count has no energy units and cannot rank surface stability.
+
+- [ ] **C02e · Explain molecular cuts in the public scientific manual.** Depends on: C02d. Link the chapter from MkDocs and surface guidance. Describe verified behavior and limits without promising an API. Check the navigation contract, links, examples and strict build availability.
+  **Review:** `calm_architecture`, `calm_ux`. **Skills:** `$calm-architecture`, `$calm-ux`.
 - [x] **C05a1 · Distinguish classification exhaustion from invalid geometry.** Depends on: C03b. Reproduce the triclinic (112) case at the existing order bound and rejected cuts on both carbonate structures. Verify finite geometry independently and return a specific exhaustion diagnostic. Keep known finite-order results and limits unchanged.
   **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
   **Initial evidence** — Three failed diagnostic controls before implementation. Independent projections give minimum residual 0.0239427 at 15 for triclinic (112), 0.00362984 at 34 and 0.00674841 at 50 for synthetic and Zemann (100). Finite two-repeat blocks agree on counts, height and area. Science accepted the bounded oracle. UX requested independent exception-type checks and conventional-frame guidance, added. Same 96-order limit, one running minimum. `python -m pytest -q --tb=short tests/test_oriented_slab_helpers.py tests/slab tests/unit/slab tests/unit/interface/test_interface_construction_invariants.py` passed 273, zero failures/skips. Ruff passed.
