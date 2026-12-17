@@ -50,7 +50,12 @@ def test_understand_figure_inventory_and_page_ownership_are_exact() -> None:
 def test_understand_figures_are_deterministic_accessible_vector_assets(tmp_path: Path) -> None:
     tool = _load_tool()
     first = tool.rendered_figures()
-    second = tool.rendered_figures()
+    import matplotlib as mpl
+
+    with mpl.rc_context({"font.family": "monospace", "svg.fonttype": "none",
+                         "figure.dpi": 82, "savefig.pad_inches": .4}):
+        second = tool.rendered_figures()
+        assert mpl.rcParams["svg.fonttype"] == "none"
     assert first == second
 
     assert tool.main(["--output-dir", str(tmp_path)]) == 0

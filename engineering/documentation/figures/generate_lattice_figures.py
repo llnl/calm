@@ -37,9 +37,20 @@ def _svg_tag(name: str) -> str:
 
 
 def render_svg(recipe: FigureRecipe) -> str:
-    """Render one recipe as an accessible, vector-only SVG document."""
+    """Render one recipe as an accessible, vector-only SVG document.
 
-    with mpl.rc_context({"svg.hashsalt": "calm-lattice-figures-v1"}):
+    The checked drawings use Matplotlib 3.11.2, FreeType 2.15.0 and
+    bundled DejaVu Sans. SVG glyph identifiers and constrained layout
+    vary by renderer version even for identical lattice coordinates.
+    """
+    with mpl.rc_context():
+        mpl.rcdefaults()
+        mpl.rcParams.update({
+            "font.sans-serif": ["DejaVu Sans"],
+            "mathtext.fontset": "dejavusans",
+            "svg.fonttype": "path",
+            "svg.hashsalt": "calm-lattice-figures-v1",
+        })
         figure = recipe.build()
         try:
             stream = BytesIO()

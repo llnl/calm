@@ -21,7 +21,7 @@ A coherent interface forces both slabs into one in-plane cell. The total mismatc
   <span class="calm-figure__scroll-hint">Scroll horizontally to inspect the complete figure.</span>
 
 [![Three panels show the common interface cell at alpha zero, one half, and one. Side A is unstrained at alpha zero, both sides are strained at one half, and side B is unstrained at alpha one.](../assets/figures/understand/strain-partition-path.svg)](../assets/figures/understand/strain-partition-path.svg)
-  <figcaption>The partition coordinate moves the common metric between the two candidate metrics. The endpoints leave one side unstrained; intermediate values share the mismatch.</figcaption>
+  <figcaption>The partition coordinate moves the common metric between the two candidate metrics. The endpoints leave one side unstrained. Intermediate values share the mismatch. At each cell corner the square covers the circle where both projected nets coincide.</figcaption>
 </figure>
 
 Once the common cell is fixed, registry changes only the relative in-plane translation of the slabs. Periodic translations differing by a complete common-cell vector are physically equivalent, so registry coordinates live on a two-dimensional torus.

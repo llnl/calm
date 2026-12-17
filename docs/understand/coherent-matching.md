@@ -20,7 +20,7 @@ A candidate is one coupled object: an A supercell, a B supercell, and the mappin
   <span class="calm-figure__scroll-hint">Scroll horizontally to inspect the complete figure.</span>
 
 [![Three panels show a candidate supercell from surface A, a candidate supercell from surface B, and both transformed nets overlaid in one common periodic cell.](../assets/figures/understand/coupled-common-cell.svg)](../assets/figures/understand/coupled-common-cell.svg)
-  <figcaption>A coherent candidate couples two surface supercells and their mappings into one periodic cell. The pair must be interpreted together.</figcaption>
+  <figcaption>A coherent candidate couples two surface supercells and their mappings into one periodic cell. At the corners of the common cell, the square and circle overlap because both nets have a site there.</figcaption>
 </figure>
 
 The mismatch can involve isotropic area change, anisotropic shape change, or both. Principal logarithmic strains express the required stretch and compression along the two principal in-plane directions without depending on the particular basis used to describe the cells.
