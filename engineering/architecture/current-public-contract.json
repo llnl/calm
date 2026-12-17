@@ -50,7 +50,8 @@
         "conventional_atoms",
         "primitive_atoms",
         "single_point",
-        "characterize"
+        "characterize",
+        "plot"
       ]
     },
     {
@@ -119,7 +120,8 @@
         "terminal_stress_eV_per_A3",
         "optimizer_reported_converged",
         "status",
-        "retained"
+        "retained",
+        "plot"
       ]
     },
     {
@@ -144,7 +146,8 @@
         "miller",
         "generation",
         "to_ase",
-        "characterize"
+        "characterize",
+        "plot"
       ]
     },
     {
@@ -157,7 +160,8 @@
       "members": [
         "one",
         "where",
-        "characterize"
+        "characterize",
+        "plot"
       ]
     },
     {
@@ -197,7 +201,8 @@
         "top",
         "where",
         "to_rows",
-        "write_table"
+        "write_table",
+        "plot"
       ]
     },
     {
@@ -212,7 +217,8 @@
         "occurrence_id",
         "origin",
         "buildable",
-        "build"
+        "build",
+        "plot"
       ]
     },
     {
@@ -227,7 +233,8 @@
         "top",
         "pareto",
         "to_rows",
-        "write_table"
+        "write_table",
+        "plot"
       ]
     },
     {
@@ -244,7 +251,8 @@
         "candidate",
         "area_A2",
         "to_ase",
-        "characterize"
+        "characterize",
+        "plot"
       ]
     },
     {
@@ -303,7 +311,8 @@
         "status",
         "convention",
         "objective",
-        "samples"
+        "samples",
+        "plot"
       ]
     },
     {
@@ -377,7 +386,8 @@
         "write_table",
         "objective",
         "objective_units",
-        "protocol"
+        "protocol",
+        "plot"
       ]
     },
     {
@@ -411,7 +421,8 @@
         "constraints",
         "status",
         "optimizer_protocol",
-        "retained"
+        "retained",
+        "plot"
       ]
     },
     {
@@ -436,7 +447,8 @@
         "settings",
         "calculator_evidence",
         "status",
-        "retained"
+        "retained",
+        "plot"
       ]
     },
     {
@@ -569,7 +581,8 @@
         "denominator_A2",
         "value_eV_per_A2",
         "value_J_per_m2",
-        "components"
+        "components",
+        "plot"
       ]
     },
     {
@@ -823,7 +836,8 @@
         "comparison",
         "to_rows",
         "to_dataframe",
-        "write_table"
+        "write_table",
+        "plot"
       ]
     },
     {
@@ -838,7 +852,8 @@
         "to_dataframe",
         "write_table",
         "group_by",
-        "rank_by"
+        "rank_by",
+        "plot"
       ]
     },
     {
@@ -979,6 +994,15 @@
       "implementation": "calm.project.batch.restart.restart_batch",
       "group": "utilities",
       "purpose": "Prepare a new plan for missing, interrupted or explicitly selected work.",
+      "members": []
+    },
+    {
+      "name": "plot",
+      "import_path": "calm.plot",
+      "kind": "function",
+      "implementation": "calm.viz.plot.plot",
+      "group": "science",
+      "purpose": "Plot existing scientific observations and inspect the underlying data.",
       "members": []
     },
     {
@@ -1138,7 +1162,8 @@
         "terminal_stress_eV_per_A3",
         "optimizer_reported_converged",
         "status",
-        "retained"
+        "retained",
+        "plot"
       ]
     },
     {
@@ -1151,7 +1176,8 @@
         "miller",
         "generation",
         "to_ase",
-        "characterize"
+        "characterize",
+        "plot"
       ]
     },
     {
@@ -1161,7 +1187,8 @@
       "members": [
         "one",
         "where",
-        "characterize"
+        "characterize",
+        "plot"
       ]
     },
     {
@@ -1180,7 +1207,8 @@
         "top",
         "where",
         "to_rows",
-        "write_table"
+        "write_table",
+        "plot"
       ]
     },
     {
@@ -1192,7 +1220,8 @@
         "occurrence_id",
         "origin",
         "buildable",
-        "build"
+        "build",
+        "plot"
       ]
     },
     {
@@ -1204,7 +1233,8 @@
         "top",
         "pareto",
         "to_rows",
-        "write_table"
+        "write_table",
+        "plot"
       ]
     },
     {
@@ -1218,7 +1248,8 @@
         "candidate",
         "area_A2",
         "to_ase",
-        "characterize"
+        "characterize",
+        "plot"
       ]
     },
     {
@@ -1235,7 +1266,8 @@
         "status",
         "convention",
         "objective",
-        "samples"
+        "samples",
+        "plot"
       ]
     },
     {
@@ -1264,7 +1296,8 @@
         "write_table",
         "objective",
         "objective_units",
-        "protocol"
+        "protocol",
+        "plot"
       ]
     },
     {
@@ -1286,7 +1319,8 @@
         "constraints",
         "status",
         "optimizer_protocol",
-        "retained"
+        "retained",
+        "plot"
       ]
     },
     {
@@ -1299,7 +1333,8 @@
         "settings",
         "calculator_evidence",
         "status",
-        "retained"
+        "retained",
+        "plot"
       ]
     },
     {
@@ -1368,7 +1403,8 @@
         "denominator_A2",
         "value_eV_per_A2",
         "value_J_per_m2",
-        "components"
+        "components",
+        "plot"
       ]
     },
     {
@@ -1414,7 +1450,8 @@
         "comparison",
         "to_rows",
         "to_dataframe",
-        "write_table"
+        "write_table",
+        "plot"
       ]
     },
     {
@@ -1426,7 +1463,8 @@
         "to_dataframe",
         "write_table",
         "group_by",
-        "rank_by"
+        "rank_by",
+        "plot"
       ]
     },
     {

@@ -12,6 +12,9 @@ an ordered batch, a figure or a CSV table.
 [Check reproducibility](docs/use/projects.md#check-reproducibility) with
 `project.export_manifest()` and `calm.verify_manifest()`.
 
+[Plot scientific observations](docs/use/searches.md#plot-scientific-observations)
+with `calm.plot()` or the object's `plot()` method.
+
 Use [independent jobs](docs/use/projects.md#run-independent-jobs) to
 divide a list of calculations with `calm.prepare_batch()` and execute
 each part with `calm.run_job()`. Inspect `calm.batch_status()`, import
@@ -114,6 +117,7 @@ provides signatures and result attributes.
 | calm.run_job | function | utilities | Run one job with incremental checkpoints and no project connection. |
 | calm.batch_status | function | utilities | Inspect verified job outcomes and incomplete checkpoints. |
 | calm.restart_batch | function | utilities | Prepare a new plan for missing, interrupted or explicitly selected work. |
+| calm.plot | function | science | Plot existing scientific observations and inspect the underlying data. |
 | calm.DatasetIdentityConflictError | class | errors | Reject conflicting dataset declarations. |
 | calm.CampaignIdentityConflictError | class | errors | Reject conflicting campaign declarations. |
 <!-- public-api-table:end -->

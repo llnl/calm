@@ -10,6 +10,7 @@ from typing import Any, Mapping
 
 import numpy as np
 
+from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
 from calm.exceptions import IncompatibleReferenceError, UnsupportedOperationError
 
@@ -404,7 +405,7 @@ class ManualReferenceEvidence:
 
 
 @dataclass(frozen=True, slots=True)
-class InterfacialEnergyResult:
+class InterfacialEnergyResult(Plottable):
     """Derived interfacial excess quantity tied to exact raw and reference states."""
 
     energy: Any

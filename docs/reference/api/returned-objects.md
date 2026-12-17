@@ -11,6 +11,10 @@ Import: `calm.BulkOptimizationResult`. Report bulk optimization outcome, termina
 
 **Key attributes:** `input_material`, `material`, `terminal_atoms`, `converged`, `settings`, `calculator`, `final_energy_eV`, `n_steps`, `max_atomic_force_eV_per_A`, `max_optimizer_residual`, `termination_reason`, `geometry_transition`, `terminal_stress_eV_per_A3`, `optimizer_reported_converged`, `status`, `retained`
 
+**Public operations**
+
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+
 ## `Surface` { #surface }
 
 Import: `calm.Surface`. A realized, detached finite slab derived from one bulk ``Material``.
@@ -21,6 +25,7 @@ Import: `calm.Surface`. A realized, detached finite slab derived from one bulk `
 
 - `to_ase() -> Atoms`
 - `characterize() -> dict[str, Any]`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `SurfaceCollection` { #surfacecollection }
 
@@ -31,6 +36,7 @@ Import: `calm.SurfaceCollection`. Small immutable ordered result sequence from s
 - `one(*, termination_top: str | None = None, termination_bottom: str | None = None, termination_shift: int | None = None) -> Surface`
 - `where(*, material: Material | str | None = None, miller: tuple[int, int, int] | None = None, termination_top: str | None = None, termination_bottom: str | None = None, termination_shift: int | None = None) -> SurfaceCollection`
 - `characterize() -> list[dict[str, Any]]`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `InterfaceSearchResult` { #interfacesearchresult }
 
@@ -44,6 +50,7 @@ Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalo
 - `where(**filters: Any) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `InterfaceCandidate` { #interfacecandidate }
 
@@ -54,6 +61,7 @@ Import: `calm.InterfaceCandidate`. Immutable scientific view of one exact couple
 **Public operations**
 
 - `build(*, settings: Any = None, **controls: Any)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `CandidateCollection` { #candidatecollection }
 
@@ -66,6 +74,7 @@ Import: `calm.CandidateCollection`. Small ordered finite candidate sequence for 
 - `pareto(*, scope: Literal[search, collection]) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `Interface` { #interface }
 
@@ -77,12 +86,17 @@ Import: `calm.Interface`. Immutable atomistic interface state from one exact can
 
 - `to_ase()`
 - `characterize() -> dict[str, Any]`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `StrainPartitionScan` { #strainpartitionscan }
 
 Import: `calm.StrainPartitionScan`. Store ordered standalone strain-partition samples, including sampled states, failures, effective settings, and deterministic best-state selection.
 
 **Key attributes:** `source_interface`, `settings`, `points`, `best_point`, `best_interface`, `calculator`, `status`, `convention`, `objective`, `samples`
+
+**Public operations**
+
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `RegistrySearchResult` { #registrysearchresult }
 
@@ -94,6 +108,7 @@ Import: `calm.RegistrySearchResult`. Store standalone registry-search samples, o
 
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str | Path, *, overwrite: bool = False) -> Path`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `RelaxationResult` { #relaxationresult }
 
@@ -101,11 +116,19 @@ Import: `calm.RelaxationResult`. Store terminal or converged interface geometry 
 
 **Key attributes:** `input_interface`, `interface`, `terminal_interface`, `converged`, `settings`, `calculator_evidence`, `n_steps`, `max_force_eV_per_A`, `optimizer_residual_eV_per_A`, `optimizer_reported_converged`, `termination_reason`, `constraints`, `status`, `optimizer_protocol`, `retained`
 
+**Public operations**
+
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+
 ## `EnergyResult` { #energyresult }
 
 Import: `calm.EnergyResult`. Associate a raw total potential energy with one exact interface state.
 
 **Key attributes:** `interface`, `total_energy_eV`, `settings`, `calculator_evidence`, `status`, `retained`
+
+**Public operations**
+
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `StrainedBulkReference` { #strainedbulkreference }
 
@@ -130,6 +153,10 @@ Import: `calm.ReferenceEnergySet`. Bind calculated bulk or isolated-surface refe
 Import: `calm.InterfacialEnergyResult`. Report convention-bound interface excess, normalization, and units.
 
 **Key attributes:** `energy`, `references`, `convention`, `quantity`, `numerator_eV`, `normalization_area_A2`, `n_interfaces`, `denominator_A2`, `value_eV_per_A2`, `value_J_per_m2`, `components`
+
+**Public operations**
+
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `Dataset` { #dataset }
 
@@ -167,6 +194,7 @@ Import: `calm.CampaignReport`. Detached report for one campaign attempt.
 - `to_rows() -> tuple[dict[str, Any], ...]`
 - `to_dataframe()`
 - `write_table(path: str | Path, *, overwrite: bool = False) -> None`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `CampaignComparison` { #campaigncomparison }
 
@@ -179,6 +207,7 @@ Import: `calm.CampaignComparison`. Detached comparison of campaign case summarie
 - `write_table(path: str | Path, *, overwrite: bool = False) -> None`
 - `group_by(*fields: str) -> tuple[CampaignComparisonGroup, ...]`
 - `rank_by(metric: str, *, ascending: bool = True, group_by: tuple[str, ...] = ()) -> CampaignComparison`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `CampaignComparisonGroup` { #campaigncomparisongroup }
 

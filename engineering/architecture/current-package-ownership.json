@@ -18,6 +18,7 @@
         "calculators",
         "exceptions",
         "keys",
+        "operations",
         "structure",
         "symmetry"
       ]
@@ -41,6 +42,7 @@
         "exceptions",
         "keys",
         "math2d",
+        "operations",
         "project",
         "serialization",
         "slab",
@@ -62,6 +64,16 @@
       "role": "Dependency-light two-dimensional lattice and matrix kernels.",
       "allowed_calm_import_roots": []
     },
+    "operations": {
+      "role": "Observation scopes, retention, external export, implementation identity and optional plotting dispatch.",
+      "allowed_calm_import_roots": [
+        "_version",
+        "project",
+        "serialization",
+        "structure",
+        "viz"
+      ]
+    },
     "project": {
       "role": "Optional snapshot storage, campaign declarations, dataset configuration and project-specific identity.",
       "allowed_calm_import_roots": [
@@ -73,6 +85,7 @@
         "interface",
         "keys",
         "math2d",
+        "operations",
         "serialization",
         "slab",
         "structure",
@@ -90,6 +103,7 @@
         "bulk",
         "exceptions",
         "keys",
+        "operations",
         "serialization",
         "structure",
         "symmetry"
@@ -112,7 +126,11 @@
     "viz": {
       "role": "Optional scientific visualization helpers.",
       "allowed_calm_import_roots": [
-        "analysis"
+        "analysis",
+        "bulk",
+        "interface",
+        "serialization",
+        "slab"
       ]
     }
   },

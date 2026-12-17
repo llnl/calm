@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from calm.operations.plotting import Plottable
 from calm.operations.observation import observed
 from calm.interface.refinement.contract import stable_registry_seed
 from calm.interface.refinement.registry import RegistryProposalRecord
@@ -92,7 +93,7 @@ class RegistryTraceRecord:
 
 
 @dataclass(frozen=True, slots=True)
-class RegistrySearchResult:
+class RegistrySearchResult(Plottable):
     """Finite translation-torus search trace and its best sampled interface."""
 
     source_interface: Any

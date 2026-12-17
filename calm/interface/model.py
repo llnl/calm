@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from numbers import Integral, Real
 from typing import TYPE_CHECKING, Any, Literal, Mapping
 
+from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
 
 if TYPE_CHECKING:
@@ -865,7 +866,7 @@ class _CandidateSource:
         _validate_surface_slab_binding(self.surface, self.slab)
 
 
-class InterfaceCandidate(ObservableInput):
+class InterfaceCandidate(Plottable, ObservableInput):
     """Immutable scientific view of one exact coupled correspondence.
 
     This object binds an ordered pair of actual surfaces and the exact coupled
@@ -1427,7 +1428,7 @@ def _validate_surface_slab_binding(surface: Any, slab: Any) -> None:
         raise ValueError("Searched slab source identity seal does not match Surface.")
 
 
-class CandidateCollection(Sequence[InterfaceCandidate]):
+class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
     """Small ordered finite candidate sequence for initial matching results."""
 
     __slots__ = ("_candidates", "_sealed", "_selection_evidence", "_search_evidence")
@@ -2459,7 +2460,7 @@ def _interface_identity_envelope(
     }
 
 
-class Interface(ObservableInput):
+class Interface(Plottable, ObservableInput):
     """Immutable atomistic interface state from one exact candidate recipe."""
 
     __slots__ = (

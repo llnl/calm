@@ -159,6 +159,7 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "run_job": ("calm.project.batch.worker", "run_job"),
     "batch_status": ("calm.project.batch.collection", "batch_status"),
     "restart_batch": ("calm.project.batch.restart", "restart_batch"),
+    "plot": ("calm.viz.plot", "plot"),
     "DatasetIdentityConflictError": ("calm.exceptions", "DatasetIdentityConflictError"),
     "CampaignIdentityConflictError": ("calm.exceptions", "CampaignIdentityConflictError"),
 }

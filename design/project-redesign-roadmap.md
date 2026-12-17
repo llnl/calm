@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P08 complete. P09 is next.
+- **Status** — P01–P08 complete. P09 is in progress.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -462,6 +462,11 @@ implementations cause recomputation.
   and verified campaign resume separately.
 
 ### P09 — Explore and select visually
+
+**Static plot families implemented.** [Headless scientific controls](../tests/unit/test_plots_p09.py)
+cover matching, structure, refinement, relaxation, energy, comparison and
+provenance. They check units, ordered data, missing results, independent
+energy groups, optional imports, PDF and PNG exports.
 
 Cover all plot families in S09 with scientific fixtures. Compare object and
 module entry points, axes, labeled units, underlying points and headless file

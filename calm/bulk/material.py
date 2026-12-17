@@ -11,6 +11,7 @@ from ase import Atoms
 from ase.data import chemical_symbols
 from ase.formula import Formula
 
+from calm.operations.plotting import Plottable
 from calm.bulk.bulk import Bulk
 from calm.bulk.provenance import get_bulk_canonicalization_transforms
 from calm.keys._canonical_v2 import (
@@ -26,7 +27,7 @@ _MATERIAL_SNAPSHOT_SCHEMA = "calm.scientific_snapshot"
 _MATERIAL_SNAPSHOT_VERSION = 1
 
 
-class Material(ObservableInput):
+class Material(Plottable, ObservableInput):
     """An immutable snapshot of one periodic bulk geometry state.
 
     ``to_ase()`` returns the submitted geometry (ASE row-cell convention),

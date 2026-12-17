@@ -10,6 +10,7 @@ import fcntl
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from calm.operations.plotting import Plottable
 from calm.calculators.potential import Potential
 from calm.exceptions import ProjectPersistenceError
 from calm.operations.observation import observe_with, suspended
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
     from calm.types import ScientificObject
 
 
-class LineageSummary:
+class LineageSummary(Plottable):
     """Detached summary of the actual stored dependency nodes and edges."""
 
     def __init__(self, root_content_id: str, graph: Mapping[str, Any]):

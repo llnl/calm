@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, overload
 import numpy as np
 
 
+from calm.operations.plotting import Plottable
 from calm.symmetry.surface_group import SurfaceSymmetryProvenance
 from calm.analysis.pareto import (
     STRAIN_SIZE_PARETO_POLICY,
@@ -588,7 +589,7 @@ class PrototypeSearchResult:
         return out
 
 
-class InterfaceSearchResult:
+class InterfaceSearchResult(Plottable):
     """Immutable result of one completed standalone interface search."""
 
     __slots__ = (

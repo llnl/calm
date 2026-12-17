@@ -47,6 +47,7 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         "interface",
         "keys",
         "math2d",
+        "operations",
         "project",
         "serialization",
         "slab",
@@ -61,6 +62,7 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         "interface",
         "keys",
         "math2d",
+        "operations",
         "serialization",
         "slab",
         "structure",
@@ -70,7 +72,7 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         allowed = payload["top_level_packages"][package][
             "allowed_calm_import_roots"
         ]
-        if package not in {"bulk", "interface", "calculators"}:
+        if package not in {"bulk", "interface", "calculators", "operations"}:
             assert "project" not in allowed
         assert "types" not in allowed
 
@@ -105,7 +107,7 @@ def test_package_organization_projection_is_machine_readable() -> None:
         "exceptions.py",
         "types.py",
     ]
-    assert len(projection["top_level_packages"]) == 12
+    assert len(projection["top_level_packages"]) == 13
 
     contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
     retirement = contract["retirement"]
@@ -128,4 +130,30 @@ def test_package_organization_projection_is_machine_readable() -> None:
         ),
         "retired_source_tree_count": len(retirement["retired_source_trees"]),
         "runtime_import_probe_count": len(retirement["runtime_import_probes"]),
+    }
+
+
+def test_operation_project_imports_remain_local_to_explicit_export_tracking():
+    """Observation, retention and lazy plotting stay independent of storage."""
+    import ast
+
+    project_imports = []
+    for path in (ROOT / "calm" / "operations").rglob("*.py"):
+        module = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(module):
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+                if node.module == "calm":
+                    names.extend("calm." + item.name for item in node.names)
+            elif isinstance(node, ast.Import):
+                names = [item.name for item in node.names]
+            else:
+                continue
+            for name in names:
+                if name == "calm.project" or name.startswith("calm.project."):
+                    assert node not in module.body
+                    project_imports.append((path.name, name))
+    assert set(project_imports) == {
+        ("export.py", "calm.project.export_history"),
+        ("export.py", "calm.project.snapshot_project"),
     }

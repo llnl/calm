@@ -14,6 +14,7 @@ from string import Formatter
 from types import MappingProxyType
 from typing import Any
 
+from calm.operations.plotting import Plottable
 from calm.calculators.potential import Potential
 from calm.interface.settings import (
     BuildSettings, EnergyConvention, EnergySettings, ReferenceEnergySettings,
@@ -486,7 +487,7 @@ class CampaignComparisonGroup:
 
 
 @dataclass(frozen=True)
-class CampaignComparison:
+class CampaignComparison(Plottable):
     """Detached case summaries; ranking changes only the order of this view."""
 
     _columns: tuple[str, ...]
@@ -495,6 +496,8 @@ class CampaignComparison:
     rank_metric: str | None = None
     rank_ascending: bool = True
     rank_groups: tuple[str, ...] = ()
+
+    _plot_family = "campaign"
 
     def to_rows(self) -> tuple[dict[str, Any], ...]:
         """Return fresh scalar dictionaries in stable column and view order."""
@@ -584,7 +587,7 @@ class CampaignComparison:
 
 
 @dataclass(frozen=True)
-class CampaignReport:
+class CampaignReport(Plottable):
     campaign_name: str
     run_id: str
     attempt: int
@@ -597,6 +600,8 @@ class CampaignReport:
     @property
     def failures(self) -> tuple[CampaignCaseResult, ...]:
         return tuple(item for item in self.cases if item.status in {"failed", "skipped"})
+
+    _plot_family = "campaign"
 
     def to_rows(self) -> tuple[dict[str, Any], ...]:
         return self.comparison().to_rows()

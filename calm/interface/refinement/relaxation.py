@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
 from calm.operations.retention import Capture, Retained, final_values
 from calm.calculators.runtime import resolve_calculator
@@ -37,7 +38,7 @@ def _freeze_evidence(value: Any) -> Any:
     return value
 
 @dataclass(frozen=True, slots=True)
-class RelaxationResult(ObservableInput):
+class RelaxationResult(Plottable, ObservableInput):
     """Calculator-backed interface relaxation evidence and terminal geometry."""
 
     input_interface: Any
@@ -77,7 +78,7 @@ class RelaxationResult(ObservableInput):
 
 
 @dataclass(frozen=True, slots=True)
-class EnergyResult(ObservableInput):
+class EnergyResult(Plottable, ObservableInput):
     """One raw total potential energy tied to an exact Interface snapshot."""
 
     interface: Any

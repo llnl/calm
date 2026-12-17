@@ -17,6 +17,7 @@ Import: `calm.Material`. Immutable validated snapshot of one periodic bulk-mater
 - `primitive_atoms() -> Atoms`
 - `single_point(*, calculator: Any = None, potential: Any = None, properties: tuple[str, ...] = ('energy', 'forces')) -> dict[str, Any]`
 - `characterize(*, frame: str = 'source') -> dict[str, Any]`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `Potential` { #potential }
 
@@ -694,4 +695,21 @@ calm.CampaignBuildSelection(
     by: str = 'score',
     occurrence_ids: tuple[str, ...] = (),
 ) -> None
+```
+
+## `plot` { #plot }
+
+Import: `calm.plot`. Plot existing scientific observations and inspect the underlying data.
+
+```text
+calm.plot(
+    source: Any,
+    kind: str | None = None,
+    *,
+    x: str | None = None,
+    y: str | None = None,
+    ax: Any = None,
+    style: Any = None,
+    full: bool = False,
+) -> Plot
 ```

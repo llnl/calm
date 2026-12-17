@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from calm.operations.plotting import Plottable
 from calm.operations.observation import observed
 from calm.operations.retention import Capture, Retained
 
@@ -52,7 +53,7 @@ class BulkOptimizationSettings:
 
 
 @dataclass(frozen=True, slots=True)
-class BulkOptimizationResult:
+class BulkOptimizationResult(Plottable):
     """Terminal diagnostics for one standalone bulk optimization attempt.
 
     ``material`` exists only when the optimizer-space residual meets ``fmax``.

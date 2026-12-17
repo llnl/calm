@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 from ase import Atoms
 
+from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
 from calm.bulk.bulk import Bulk
 from calm.bulk.material import Material
@@ -35,7 +36,7 @@ class AmbiguousSelectionError(LookupError):
     """Raised when the requested surface selectors match multiple slabs."""
 
 
-class Surface(ObservableInput):
+class Surface(Plottable, ObservableInput):
     """A realized, detached finite slab derived from one bulk ``Material``.
 
     The output ASE cell uses row vectors. ``basis`` exposes the first two
@@ -345,7 +346,7 @@ class Surface(ObservableInput):
     __str__ = __repr__
 
 
-class SurfaceCollection(Sequence[Surface]):
+class SurfaceCollection(Plottable, Sequence[Surface]):
     """Small immutable ordered result sequence from surface generation."""
 
     __slots__ = ("_surfaces",)

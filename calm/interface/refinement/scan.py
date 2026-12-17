@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from calm.operations.plotting import Plottable
 from calm.operations.observation import observed
 from calm.exceptions import UnsupportedOperationError
 
@@ -45,7 +46,7 @@ class StrainPartitionSample:
 
 
 @dataclass(frozen=True, slots=True)
-class StrainPartitionScan:
+class StrainPartitionScan(Plottable):
     """Completed or partial standalone scan over strain-partition states."""
 
     source_interface: Any
