@@ -68,6 +68,7 @@ def test_interface_implementation_owners_are_partitioned() -> None:
     }
     assert _python_names(interface / "building") == {
         "__init__.py",
+        "_contacts.py",
         "_geometry.py",
         "_kernel.py",
     }

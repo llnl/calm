@@ -27,6 +27,7 @@ def test_embed_2x2_in_3x3_is_single_interface_owner() -> None:
         name for name, source in sources.items() if "_embed_2x2_in_3x3" in source
     }
     assert references == {
+        "building/_contacts.py",
         "building/_kernel.py",
         "energy/_kernel.py",
         "pipeline.py",

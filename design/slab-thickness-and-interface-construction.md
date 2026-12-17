@@ -1,7 +1,7 @@
 # Slab thickness and periodic bicrystal construction
 
-**ST01–ST03 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
-ST04–ST08 remain proposed. The public API, scientific defaults, saved
+**ST01–ST04 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+ST05–ST08 remain proposed. The public API, scientific defaults, saved
 projects and release decisions are unchanged.
 
 ## Scientific requirement
@@ -291,6 +291,56 @@ existing public entry points and keep the historical fixtures intact.
     padding per side. The 152 returned surfaces agreed exactly in count,
     shift, scientific ID, span and positions. Both rejected the same four
     Cu(210) requests at the ten-step limit.
+- [x] **ST04** added a [private thickness comparison](../calm/interface/building/_contacts.py)
+  and [fixed-contact regressions](../tests/unit/interface/test_fixed_contacts.py).
+  An unrelaxed public candidate build supplies the ordered materials,
+  signed orientations, registered cuts, maps, rotations, strain and gaps.
+  The comparison builds the supplied surfaces once without another match
+  or registry search. It creates no new candidate or stored identity.
+  - For each side, certify the unimodular map \(U\) satisfying
+    \(Q B_{new} U=B_{old}\), with \(Q\) a proper change of slab frame.
+    A common basis change \(W\) gives \(N_{new}=U N_{old} W\) and
+    \(R_{new}=R_{old}Q\). If \(d_A,d_B\) are the old minus new
+    Cartesian positions of corresponding sites at the first contact,
+    transport \(Xq+d_B-d_A\) to the new common basis \(XW\).
+    Use the same origin correction \(d_A\) at both contacts.
+  - Compare species and each primitive site's images through all steps
+    available in both slabs, working inward from each face. Check heights
+    within 2 × 10⁻⁸ Å and lateral positions modulo the common cell within
+    2 × 10⁻⁸ fractional units. For index \(k\), in-plane copies have
+    fractional offsets in multiples of \(1/k\) by the integer adjugate
+    formula. Comparing their distinct residues avoids all-pairs distances.
+  - Cu(111)/Ni(111) at 2.4 and 3.1 Å preserves both contacts for 3→6
+    and 4→7. For 4→7 Cu steps with Ni fixed at three steps and
+    \(\alpha=0.37\), the transported translation changes from
+    (0.23, 0.67) to (0.24785714, 0.75928571). A one-step change preserves
+    the aligned first contact and changes the boundary. Growing from 3/3
+    to 4/5 cancels the *relative* boundary offset change while both
+    boundary motifs move in the shared frame. The comparison flags both.
+  - Science review caught amplified rounding under a shear of the
+    coordinate basis. Quantize once in the anchor frame and transport
+    the integer grid exactly. Quality review caught a stale height
+    counterexample. Measure both gaps from the returned ASE cell and
+    coordinates and verify the final basis, periodicity and membership.
+    The 3/4-index Li₂O/LiF control detects a single wrong subsurface
+    species, depth, lateral displacement or duplicate image.
+  - A separate check covered 108 (−2,−2,−2) Cu/Ni cases in both orders at
+    \(\alpha=0,0.37,1\), with 2.4 and 1.7 Å gaps and a common unimodular
+    basis change. Each side agreed with the analytical FCC stacking period.
+    Six more Cu/Ni checks grew Cu from three steps by either one step or
+    a full repeat on (100), (110) and (210), with periods 2, 2 and 10.
+    Twelve Li₂O(111)/LiF(111) checks covered all three Li₂O cuts at
+    three and four initial steps, adding one or three steps. Only growth
+    by a full repeat preserved the boundary in these 18 checks.
+  - The first wider run passed 1,434 tests and caught one missing entry
+    in the matrix helper's caller list. Registering the new caller keeps
+    the build kernel as the sole owner of the transform.
+  - In `calm-science`, 117 focused tests passed. The wider rerun passed
+    1,435 tests including 21 new contact tests, slab, symmetry, interface,
+    regression, identity, selected project and material checks, public
+    workflows, all three tutorials (ASE/EMT enabled) and architecture.
+    Both final runs had zero failures and skips. Ruff passed on the four
+    changed Python files.
 
 ### ST03 performance
 
