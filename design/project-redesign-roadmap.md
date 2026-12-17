@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P10 complete. P11 remains.
+- **Status** — P01–P10 complete. P11 has local qualification evidence. User observation remains open.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P11 is the remaining milestone. The
+[P11 qualification](project-redesign-qualification.md) records local results and external evidence gaps. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -515,7 +515,12 @@ live job submission is required for local checks.
 
 ### P11 — Qualify the integrated workflows
 
-Repeat the P01 matrix with approved budgets. Report changes in time, memory,
+**Local evidence collected.** The [qualification report](project-redesign-qualification.md)
+separates P01 matched replays from v3 public workflows and records the
+remaining participant observations. The automated controls do not settle
+the release decision.
+
+**Acceptance criteria.** Repeat the P01 matrix with approved budgets. Report changes in time, memory,
 storage and transferred bytes. Retain failed or incomplete cases in the report.
 Use fresh processes and optional-dependency profiles to check standalone,
 project, plotting and CLI installations.

@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P10 implemented. P11 remains.
+- **Status** — P01–P10 implemented. [P11 local results](project-redesign-qualification.md) are available. User observation remains open.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 

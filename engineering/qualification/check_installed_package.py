@@ -183,6 +183,24 @@ def _extra_smoke(
         frame = comparison.to_dataframe()
         if not isinstance(frame, pd.DataFrame) or frame.to_dict("records") != list(comparison.to_rows()):
             raise RuntimeError("installed DataFrame conversion did not preserve the comparison row")
+    if extra in ("plot", "viz"):
+        import matplotlib
+
+        matplotlib.use("Agg")
+        from matplotlib import pyplot
+
+        row = dict(case_name="control", status="completed", build_n_completed=2)
+        comparison = calm.CampaignComparison(tuple(row), (row,), ({},))
+        view = comparison.plot()
+        try:
+            if view.points.tolist() != [[0.0, 2.0]]:
+                raise RuntimeError("Campaign plot changed the retained count")
+            with tempfile.TemporaryDirectory() as directory:
+                path, = view.export(Path(directory) / "control.png")
+                if not path.read_bytes().startswith(b"\x89PNG"):
+                    raise RuntimeError("Headless plot export failed")
+        finally:
+            pyplot.close(view.figure)
     return {
         "mode": extra,
         "version": calm.__version__,

@@ -163,7 +163,9 @@ main(sys.argv[1:])
     assert result.returncode == 0, result.stderr
     report = json.loads(output.read_text())
     assert report["mode"] == "base"
-    assert len(report["public_exports"]) == 62
+    contract = REPO_ROOT / "engineering/architecture/current-public-contract.json"
+    exports = json.loads(contract.read_text(encoding="utf-8"))["exports"]
+    assert report["public_exports"] == [item["name"] for item in exports]
     assert report["checked_optional_errors"] == ["ase", "pandas"]
 
 
@@ -228,3 +230,18 @@ def test_artifact_work_root_rejection_precedes_mutation() -> None:
 
     assert exc_info.value.code == 2
     assert not work_root.exists()
+
+
+def test_plot_only_profile_draws_without_science_or_project(tmp_path: Path) -> None:
+    pytest.importorskip("matplotlib")
+    script = """
+import sys
+from pathlib import Path
+for module in ("ase", "spglib", "scipy", "pandas", "sqlalchemy"):
+    sys.modules[module] = None
+import calm
+from engineering.qualification.check_installed_package import _extra_smoke
+report = _extra_smoke("plot", calm.__version__, Path(sys.argv[1]))
+assert report["mode"] == "plot"
+"""
+    subprocess.run([sys.executable, "-c", script, str(tmp_path)], check=True, timeout=30)

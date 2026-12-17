@@ -1,6 +1,7 @@
 """Local 1,000-position recovery scenario. Two real EMT controls supply replay data."""
 
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import resource
 import sys
@@ -16,6 +17,8 @@ from calm.project.scope import ProjectScope
 
 
 def scenario(root):
+    if not __debug__:
+        raise RuntimeError("Recovery checks require assertions enabled.")
     root = Path(root)
     a, b = [
         calm.generate_surfaces(
@@ -47,6 +50,8 @@ def scenario(root):
             examples[cid] = _evidence(
                 r, "relax_interface", ids, ProjectScope.create(potential)
             )
+    inputs_bytes = plan.stat().st_size + (root / "inputs.zip").stat().st_size
+    started = perf_counter()
     stamp = datetime.now(timezone.utc).isoformat()
     for j, indices in enumerate(work["jobs"]):
         with (root / output_name(key, j)).open("xb") as stream:
@@ -77,6 +82,10 @@ def scenario(root):
                     )
                     if writer.count == 20:
                         writer.flush()
+    checkpoint_s = perf_counter() - started
+    initial_files = list(root.glob("*.calmjob"))
+    assert len(initial_files) == len(work["jobs"])
+    returned_bytes = sum(p.stat().st_size for p in initial_files)
     expected = {"completed": 800, "interrupted": 100, "failed": 60, "unconverged": 40}
     report = calm.batch_status(plan)
     assert report["counts"] == expected, report["counts"]
@@ -95,12 +104,15 @@ def scenario(root):
             first["counts"],
             first["issues"][:3],
         )
+        initial_db_bytes = (root / "project" / "calm.sqlite").stat().st_size
         start = perf_counter()
         second = project.collect_batch(plan)
         duplicate_time = perf_counter() - start
         assert second["imported"] == 0 and second["duplicates"] == 900
-        assert calm.run_job(retry, 0)["counts"] == {"completed": 1}
-        assert project.collect_batch(retry)["imported"] == 1
+        retried = calm.run_job(retry, 0)
+        collected = project.collect_batch(retry)
+        assert retried["counts"] == {"completed": 1}
+        assert collected["imported"] == 1
         history = project.history()
         pair = [row for row in history if row["index"] == 901]
         assert len(history) == 901 and [r["status"] for r in pair] == [
@@ -110,6 +122,10 @@ def scenario(root):
         assert pair[-1]["previous"]["attempt_id"] == pair[0]["attempt_id"]
     return dict(
         counts=expected,
+        input_bytes=inputs_bytes,
+        initial_result_bytes=returned_bytes,
+        checkpoint_s=checkpoint_s,
+        initial_db_bytes=initial_db_bytes,
         collect_s=elapsed,
         reimport_s=duplicate_time,
         db_bytes=(root / "project" / "calm.sqlite").stat().st_size,
@@ -121,4 +137,4 @@ def scenario(root):
 
 if __name__ == "__main__":
     with TemporaryDirectory() as folder:
-        print(scenario(folder))
+        print(json.dumps(scenario(folder)))

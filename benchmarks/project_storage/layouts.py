@@ -49,7 +49,7 @@ def encode(value) -> str:
 
 
 def flat_reference(project, root: Path) -> Path:
-    """Expand the small, validated v2 fixture for the original P01 replay inputs.
+    """Expand the small, validated CALM fixture for the original P01 replay inputs.
 
     Only the disposable reference uses flat JSON. The production control
     stays in its own project and is always reopened through CALM.
@@ -63,9 +63,15 @@ def flat_reference(project, root: Path) -> Path:
         closing(sqlite3.connect(target)) as dest,
         dest,
     ):
+        # Keep the benchmark's original flat schema independent of the
+        # permanent project scope added to production databases in v3.
+        dest.execute("""CREATE TABLE schema_info (
+            singleton INTEGER PRIMARY KEY CHECK (singleton=1),
+            schema_id VARCHAR NOT NULL, writer_version VARCHAR NOT NULL
+        )""")
         for (ddl,) in source.execute(
             "SELECT sql FROM sqlite_schema WHERE type='table' AND name IN "
-            "('schema_info','snapshots','snapshot_edges','names','campaign_runs','campaign_checkpoints')"
+            "('snapshots','snapshot_edges','names','campaign_runs','campaign_checkpoints')"
         ):
             dest.execute(ddl)
         dest.execute("PRAGMA foreign_keys=ON")

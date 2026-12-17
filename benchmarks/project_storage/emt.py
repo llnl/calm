@@ -148,7 +148,7 @@ def prepare_control(root: Path):
     states, report = {}, {}
     path = root / "production.calm"
     path.mkdir(exist_ok=False)
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         project.save(search, name=SEARCH)
         for i, (name, steps) in enumerate(CASES.items()):
             result, final, cache, elapsed = calculate(interface, steps)

@@ -285,6 +285,14 @@ def _campaign(source, y):
 
 
 def observations(source, kind, x, y):
+    # Detached campaign tables are plottable with the plot extra alone.
+    if (
+        getattr(source, "_plot_family", None) == "campaign"
+        and kind in (None, "campaign")
+        and x is None
+    ):
+        return _campaign(source, y)
+
     from calm.bulk.optimization import BulkOptimizationResult
     from calm.interface.refinement.scan import StrainPartitionScan
     from calm.interface.refinement.registry_search import RegistrySearchResult
@@ -323,12 +331,6 @@ def observations(source, kind, x, y):
         and y is None
     ):
         return _energy((source,), "energy", x or "strain")
-    if (
-        getattr(source, "_plot_family", None) == "campaign"
-        and kind in (None, "campaign")
-        and x is None
-    ):
-        return _campaign(source, y)
     if (
         isinstance(source, (RelaxationResult, BulkOptimizationResult))
         and kind in (None, "convergence")
