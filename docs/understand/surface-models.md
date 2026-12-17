@@ -120,6 +120,14 @@ The [Surfaces and terminations](../use/surfaces.md) chapter shows how to enumera
 
 ### Orientation
 
+Pass three exact integers in the standardized conventional basis.
+CALM divides by their positive greatest common divisor, preserving the
+sign of the normal. The all-zero triple is invalid. Both the reduced
+conventional and primitive indices must fit the signed integer range
+in both orientations, from \(-(2^{63}-1)\) through \(2^{63}-1\) on
+64-bit builds. This is a representation limit. Large indices can still
+exceed construction or classification limits.
+
 Choose Miller indices that represent the scientific case of interest. CALM can construct a requested orientation; it does not decide which facet is stable, exposed, or experimentally prevalent. CALM does not infer the physically correct termination.
 
 ### Thickness

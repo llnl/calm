@@ -22,6 +22,7 @@ from typing import Sequence
 import numpy as np
 
 from calm.exceptions import BoundedGaugeSearchError
+from calm.slab.oriented._lattice import _check_signed_range, _integer_triplet, _reduce_hkl
 
 ArrayF = np.ndarray
 
@@ -327,12 +328,9 @@ def _as_lattice_matrix(name: str, value: np.ndarray) -> np.ndarray:
 
 
 def _integer_vector3(name: str, value: Sequence[int] | np.ndarray) -> np.ndarray:
-    raw = np.asarray(value)
-    if raw.shape != (3,):
-        raise ValueError(f"{name} must have shape (3,), got {raw.shape}")
-    if not np.issubdtype(raw.dtype, np.integer):
-        raise ValueError(f"{name} must contain integers")
-    return raw.astype(int, copy=False)
+    values = _integer_triplet(name, value)
+    _check_signed_range(name, values)
+    return np.asarray(values, dtype=int)
 
 
 def _normalized_lattice_metric(matrix: np.ndarray) -> np.ndarray:
@@ -367,9 +365,8 @@ def primitive_miller_from_conventional(
 
     conventional = _as_lattice_matrix("A_conv", A_conv)
     primitive = _as_lattice_matrix("A_prim", A_prim)
-    h_array = _integer_vector3("h_conv", h_conv)
-    if not np.any(h_array):
-        raise ValueError("Miller indices cannot all be zero")
+    # Remove a common multiplier in Python integers before any NumPy cast.
+    h_array = np.asarray(_reduce_hkl(h_conv, name="h_conv"), dtype=int)
 
     try:
         transform = np.linalg.solve(primitive, conventional)
@@ -421,9 +418,8 @@ def primitive_miller_from_conventional(
             "Rationalized primitive Miller vector is zero; inspect the basis "
             "transform and Miller indices."
         )
-    primitive_miller = np.array(
-        [numerator // divisor for numerator in numerators],
-        dtype=int,
+    primitive_miller = _integer_vector3(
+        "Primitive Miller index", [numerator // divisor for numerator in numerators],
     )
     if np.gcd.reduce(np.abs(primitive_miller)) != 1:
         raise ValueError("Primitive Miller vector failed gcd reduction")

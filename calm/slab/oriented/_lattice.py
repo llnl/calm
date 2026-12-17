@@ -12,7 +12,7 @@ from __future__ import annotations
 from fractions import Fraction
 import math
 from numbers import Integral, Real
-from typing import Any, Sequence
+from typing import Any, Iterable, Sequence
 
 import numpy as np
 
@@ -27,10 +27,12 @@ def _gcd3(a: int, b: int, c: int) -> int:
 
 
 def _integer_triplet(name: str, value: Sequence[int]) -> tuple[int, int, int]:
+    if isinstance(value, np.ndarray) and value.shape != (3,):
+        raise ValueError(f"{name} must have shape (3,), got {value.shape}")
     raw = tuple(value)
     if len(raw) != 3:
         raise ValueError(f"{name} must contain exactly three integers")
-    if not all(isinstance(item, (Integral, np.integer)) for item in raw):
+    if not all(isinstance(item, Integral) and not isinstance(item, bool) for item in raw):
         raise ValueError(f"{name} must contain integers")
     return tuple(int(item) for item in raw)  # type: ignore[return-value]
 
@@ -84,23 +86,31 @@ def _normal_sign(value: int) -> int:
     return int(value)
 
 
-def _reduce_hkl(hkl: tuple[int, int, int]) -> tuple[int, int, int]:
-    h, k, ell = _integer_triplet("hkl", hkl)
+def _check_signed_range(name: str, values: Iterable[int]) -> None:
+    # Both orientations must be representable, including after negation.
+    limit = np.iinfo(int).max
+    if any(abs(value) > limit for value in values):
+        raise ValueError(f"{name} exceeds the signed integer range [-{limit}, {limit}].")
+
+
+def _reduce_hkl(hkl: Sequence[int], *, name: str = "hkl") -> tuple[int, int, int]:
+    h, k, ell = _integer_triplet(name, hkl)
     divisor = _gcd3(h, k, ell)
     if divisor == 0:
-        raise ValueError("Invalid Miller index (0,0,0).")
-    return (h // divisor, k // divisor, ell // divisor)
+        raise ValueError("Invalid Miller index (0,0,0). Miller indices cannot all be zero.")
+    reduced = (h // divisor, k // divisor, ell // divisor)
+    _check_signed_range(f"Reduced {name}", reduced)
+    return reduced
 
 
 def _right_reduce_row_to_hnf(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    raw = np.asarray(h)
-    if raw.shape != (3,):
-        raise ValueError("h must be shape (3,)")
-    if not np.issubdtype(raw.dtype, np.integer):
-        raise ValueError("h must contain integers")
-    h_work = raw.astype(int, copy=True)
+    values = _integer_triplet("h", h)
+    _check_signed_range("h", values)
+    # A product of two representable Bezout steps can exceed the
+    # storage range. Work with Python integers until both steps finish.
+    h_work = np.array(values, dtype=object)
 
-    transform = np.eye(3, dtype=int)
+    transform = np.eye(3, dtype=object)
 
     if h_work[0] == 0:
         if h_work[1] != 0:
@@ -128,7 +138,7 @@ def _right_reduce_row_to_hnf(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         divisor = old_r
         coefficient_leading = old_s if leading >= 0 else -old_s
         coefficient_trailing = old_t if trailing >= 0 else -old_t
-        step = np.eye(3, dtype=int)
+        step = np.eye(3, dtype=object)
         step[0, 0] = coefficient_leading
         step[0, column] = -trailing // divisor
         step[column, 0] = coefficient_trailing
@@ -137,12 +147,13 @@ def _right_reduce_row_to_hnf(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         transform = transform @ step
 
     if h_work[0] < 0:
-        step = np.eye(3, dtype=int)
+        step = np.eye(3, dtype=object)
         step[0, 0] = -1
         h_work = h_work @ step
         transform = transform @ step
 
-    return h_work, transform
+    _check_signed_range("Miller basis transform", transform.flat)
+    return h_work.astype(int), transform.astype(int)
 
 
 def surface_basis_S_from_hkl(hkl: tuple[int, int, int]) -> np.ndarray:
@@ -164,7 +175,7 @@ def surface_basis_S_from_hkl(hkl: tuple[int, int, int]) -> np.ndarray:
             f"det(S)={determinant} for hkl={hkl_reduced.tolist()}"
         )
     if not np.array_equal(
-        hkl_reduced @ surface_basis,
+        hkl_reduced.astype(object) @ surface_basis,
         np.array([0, 0, 1], dtype=int),
     ):
         raise RuntimeError("Construction error: hkl @ S != (0,0,1).")

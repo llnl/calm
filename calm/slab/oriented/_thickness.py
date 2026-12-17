@@ -16,6 +16,8 @@ from typing import Iterable
 
 import numpy as np
 
+from calm.slab.oriented._lattice import _check_signed_range
+
 SLAB_TARGET_WIDTH_POLICY = "minimum_cartesian_atom_span"
 SLAB_TARGET_WIDTH_POLICY_VERSION = 1
 
@@ -60,6 +62,7 @@ def reduce_miller_index(hkl: Iterable[object]) -> tuple[int, int, int]:
         raise ValueError("hkl=(0, 0, 0) is invalid.")
     divisor = gcd(gcd(abs(h), abs(k)), abs(miller_l)) or 1
     reduced = (h // divisor, k // divisor, miller_l // divisor)
+    _check_signed_range("Reduced hkl", reduced)
     for value in reduced:
         if value:
             if value < 0:
