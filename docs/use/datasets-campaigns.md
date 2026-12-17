@@ -6,7 +6,7 @@
 
 Datasets and campaigns require the optional project extra. A dataset declaration
 specifies source population, schema, grouping, units, split, and failure policy.
-the project checks every source against its fixed potential. These examples
+The project checks every source against its fixed potential. These examples
 reopen the EMT project saved in [Relax and evaluate](relax-evaluate.md).
 Even a dataset with relaxed completeness requirements must have enough
 calculator evidence to verify the project potential.
@@ -63,12 +63,21 @@ with calm.open_project("cu-ni-emt.calm") as project:
             on_error="raise",
         ),
     )
-    report = declaration.run(resume=True)
+    report = declaration.run()
 ```
 
 Campaign names are immutable for their declarations. Use a new name if the
 ordered cases, stages, settings, or calculator changes. Check each case status
 and failure before interpreting aggregate comparisons.
+
+To recover an interrupted, failed or partial campaign, reopen the project,
+load its declaration and call `declaration.run(resume=True)`. Inspect
+`stage.reused` and `stage.source_run_id` on each case's stage outcomes.
+Verified successful stages retain their original results. Changed inputs,
+settings, software or unavailable evidence require a fresh calculation.
+Calculator reuse currently covers built-in ASE calculations. Pass
+`resume=True, reuse=False` to deliberately recompute the stages.
+Use `declaration.reports()` to compare attempts after reopening.
 
 ## Exports and compatibility
 

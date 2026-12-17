@@ -1087,6 +1087,11 @@
       "purpose": "Validate and collect immutable job attempts and scientific results."
     },
     {
+      "name": "calculate",
+      "group": "project",
+      "purpose": "Run an energy evaluation or relaxation with optional verified reuse."
+    },
+    {
       "name": "create_dataset",
       "group": "datasets",
       "purpose": "Save ordered results or a selection of compatible dataset sources."

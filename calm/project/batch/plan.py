@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from calm.calculators.potential import Potential
 from calm.interface.settings import BuildSettings, EnergySettings, RelaxSettings
 from calm.operations.files import staged_files
-from calm.operations.retention import software_versions
+from calm.operations.implementation import runtime
 from calm.project.manifest import _line
 from calm.serialization.json import canonical_json
 from calm.project.scope import ProjectScope
@@ -38,25 +38,6 @@ def pack(data):
 
 def digest(data):
     return sha256(pack(data)).hexdigest()
-
-
-@lru_cache(maxsize=1)
-def runtime():
-    """Fail closed on implementation changes, including editable checkouts."""
-    import scipy
-    import spglib
-
-    root = Path(__file__).resolve().parents[2]
-    files = {
-        p.relative_to(root).as_posix(): sha256(p.read_bytes()).hexdigest()
-        for p in sorted(root.rglob("*.py"))
-    }
-    return dict(
-        **software_versions(),
-        scipy=scipy.__version__,
-        spglib=spglib.__version__,
-        implementation=digest(files),
-    )
 
 
 def controls(operation, settings, potential, retention):

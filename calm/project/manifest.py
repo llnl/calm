@@ -211,6 +211,15 @@ def _read_manifest(path):
                 dependencies.add(row["campaign_id"])
             elif kind == "checkpoint":
                 checkpoints.add(row["run_id"])
+                proof = row["diagnostics"].get("proof")
+                if (
+                    row["status"] == "completed"
+                    and isinstance(proof, dict)
+                    and proof.get("software")
+                    and row["output_content_id"]
+                ):
+                    software.add(tuple(sorted(proof["software"].items())))
+                    documented.add(row["output_content_id"])
                 dependencies.update(diagnostic_ids(row["diagnostics"]))
                 for key in (
                     "input_declaration_id",

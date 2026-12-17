@@ -21,6 +21,8 @@ verified attempts with `project.collect_batch()` and select retries with
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
 Reopening by path preserves the original scope in `project.potential`.
+For [individual calculations](docs/use/projects.md#reuse-a-verified-calculation),
+`project.calculate()` uses that potential and supports opt-in reuse.
 Start with `project.summary()` and a paged inventory such as `project.searches()`.
 Use [scientific queries](docs/use/projects.md#query-a-study) to filter, group,
 sort and limit rows. Choose a search or an explicit aggregate for ranks.
@@ -168,6 +170,7 @@ provides signatures and result attributes.
 | Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
 | Project.export_manifest | project | Write reproducibility evidence for a selected result or a full project. |
 | Project.collect_batch | project | Validate and collect immutable job attempts and scientific results. |
+| Project.calculate | project | Run an energy evaluation or relaxation with optional verified reuse. |
 | Project.create_dataset | datasets | Save ordered results or a selection of compatible dataset sources. |
 | Project.lineage | queries_and_provenance | Trace scientific dependencies and downstream consumers. |
 | Project.history | queries_and_provenance | Inspect recorded attempts, settings and outcomes. |

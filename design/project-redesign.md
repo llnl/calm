@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P07 implemented. P08–P11 remain.
+- **Status** — P01–P08 implemented. P09–P11 remain.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
@@ -484,7 +484,8 @@ checkpoint policy. P02 adopted the v2 format and keeps exact occurrence
 retrieval internal. P03 keeps scoped recording internal and rejects nesting.
 P03 enforces a permanent scope and immutable names. Both lineage and history
 are public. P04 uses chained filters and grouped Boolean conditions.
-Precise checkpoint thresholds remain open. Review batch interchange and the specific
-plotting and CLI interfaces at their owning milestones. Qualify scientific
+P08 uses a JSON plan, a shared ZIP archive and one checksummed file per job.
+The initial configurable checkpoint defaults are 20 items or 30 seconds.
+Review the plotting and CLI interfaces at their owning milestones. Qualify scientific
 definitions before enabling new descriptors. No additional dependencies,
 release designation, migration or production changes follow from this proposal.

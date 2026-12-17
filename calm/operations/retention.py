@@ -61,6 +61,11 @@ def using(settings, *, retention=None, trajectory_directory=None, exclude=None):
         _defaults.reset(token)
 
 
+def requested_level():
+    context = _defaults.get()
+    return context[1][0] if context and context[0] == _owner() else "final"
+
+
 @contextmanager
 def owning_attempt(identifier):
     token = _attempt.set((_owner(), identifier))

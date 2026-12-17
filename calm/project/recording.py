@@ -116,7 +116,9 @@ def _arguments(
 class Recorder:
     """Observe one execution context. Never hold a writer while running science."""
 
-    def __init__(self, project: Any, policy: str):
+    def __init__(self, project: Any, policy: str, *, decision=None, previous=None):
+        self.decision = decision
+        self.previous = previous
         self.project = project
         self.policy = policy
         self._stack: list[str] = []
@@ -162,10 +164,16 @@ class Recorder:
             "operation": operation.__qualname__,
             "started_at": datetime.now(timezone.utc).isoformat(),
         }
+        if self.decision is not None and not self._stack:
+            attempt["reuse"] = self.decision
         self._stack.append(attempt["attempt_id"])
         try:
             with owning_attempt(attempt["attempt_id"]):
-                result = operation(*args, **kwargs)
+                result = (
+                    self.previous
+                    if self.previous is not None
+                    else operation(*args, **kwargs)
+                )
         except ProjectPersistenceError:
             raise
         except Exception as error:
@@ -275,6 +283,9 @@ class Recorder:
         self, publish: Callable, data: dict, inputs: dict, result: Any
     ) -> str | None:
         links = []
+        origin = data.get("reuse", {}).get("source")
+        if origin:
+            links.append(("source:reuse", 0, origin))
         for role, value in inputs.items():
             _, cid = self.project._closure(value, publish=publish)
             links.append((f"input:{role}", 0, cid))

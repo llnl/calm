@@ -344,6 +344,23 @@ class SnapshotProject:
 
         return inspect_batch(plan, output_directory, jobs, self._store)
 
+    def calculate(self, interface: Any, *, operation: str = "evaluate_energy",
+                  settings: Any = None, reuse: bool = False,
+                  retention: str | None = None) -> Any:
+        """Evaluate or relax an interface using this project's fixed potential.
+
+        Choose evaluate_energy with EnergySettings for total energy in eV
+        or relax_interface with RelaxSettings for a detached optimized state.
+        Retention follows the project unless overridden for relaxation.
+        Reuse is opt-in and requires a verified compatible success. History
+        records the decision, reason and source attempt when available.
+        Requires a writable potential project. Invalid controls raise ValueError
+        or TypeError. Calculation errors propagate after recording.
+        """
+        from calm.project.reuse import calculate
+
+        return calculate(self, interface, operation, settings, reuse, retention)
+
     def create_dataset(self, name: str, results, *, settings):
         """Persist exact ordered results or the current membership of a saved selection."""
         self._store.ensure_writable()
@@ -672,7 +689,7 @@ class SnapshotProject:
         self._store.close()
 
     @suspended()
-    def _run_campaign(self, campaign: Any, *, resume: bool = False):
+    def _run_campaign(self, campaign: Any, *, resume: bool = False, reuse: bool = True):
         """Execute snapshot campaign stages, including calculated and manual energetics."""
         self._store.ensure_writable()
         self._check_campaign_scope(campaign.settings, campaign.cases, campaign.effective_settings)
@@ -702,7 +719,8 @@ class SnapshotProject:
                 if not history or history[-1]["status"] not in {"running", "interrupted", "failed", "partial"}:
                     raise ValueError("resume=True requires the latest attempt to be failed, partial, or interrupted.")
                 source_run = history[-1]
-                source_checkpoints = self._store.campaign_checkpoints(source_run["run_id"])
+                if reuse:
+                    source_checkpoints = self._store.campaign_checkpoints(source_run["run_id"])
             attempt = (history[-1]["attempt"] + 1) if history else 1
             run_id = f"campaign-run:{uuid.uuid4().hex}"
             self._store.write_campaign_run(run_id=run_id, campaign_id=campaign.declaration_id,
@@ -725,6 +743,8 @@ class SnapshotProject:
                                   source_checkpoints: tuple[dict[str, Any], ...], *, resume: bool):
         from calm.project.campaign_declarations import CampaignCaseResult, CampaignStageOutcome, CampaignReport
 
+        from calm.project.reuse import geometry_eligible, geometry_proof
+
         source_by_case_stage = {(row["case_ordinal"], row["stage"]): row for row in source_checkpoints}
         case_reports: list[Any] = []
         failures: list[Exception] = []
@@ -739,7 +759,7 @@ class SnapshotProject:
                 case_failure = None
                 halted = False
                 for stage in campaign.settings.stages:
-                    resume_ineligible_reason = None
+                    resume_ineligible_reason = "deliberate recomputation" if resume and not source_checkpoints else None
                     previous = source_by_case_stage.get((case_index, stage))
                     interrupted_prior = resume and previous is not None and previous["status"] in {
                         "interrupted", "failed", "nonconverged"
@@ -754,15 +774,31 @@ class SnapshotProject:
                         if stage == "dataset":
                             resume_ineligible_reason = "dataset population resolved again from current attempt"
                         elif stage in {"refine", "relax", "energy"}:
-                            resume_ineligible_reason = (
-                                "calculator provider does not expose verifiable runtime "
-                                "resource compatibility evidence; checkpoint reexecuted"
+                            from calm.project.reuse import resume_stage
+
+                            restored, resume_ineligible_reason = resume_stage(
+                                self, campaign, case_index, stage, source_run["run_id"],
+                                run_id, outcomes, build_inputs,
                             )
+                            if restored is not None:
+                                outcomes.append(restored)
+                                reused_any = True
+                                if stage == "refine":
+                                    build_inputs = self._refinement_terminal_interfaces(
+                                        restored.results, effective, len(restored.inputs),
+                                    )
+                                elif stage == "relax":
+                                    build_inputs = tuple(item.interface for item in restored.results)
+                                continue
                         else:
                             previous_rows = self._store.campaign_checkpoints_by_stage(
                                 source_run["run_id"], case_index, stage,
                             )
-                            if stage == "search":
+                            if not geometry_eligible(
+                                self, campaign, case_index, stage, previous_rows, search_value,
+                            ):
+                                resume_ineligible_reason = "geometric input, output or implementation changed"
+                            elif stage == "search":
                                 outputs = tuple(
                                     codecs.decode_stored_record(self._store.read_content(row["output_content_id"]))
                                     for row in previous_rows if row["output_content_id"] is not None
@@ -801,7 +837,7 @@ class SnapshotProject:
                                     search_value = outputs[0]
                                 else:
                                     build_inputs = outputs
-                                output_ids = tuple(self._stored_content_id(value) for value in outputs)
+                                output_ids = tuple(row["output_content_id"] for row in previous_rows)
                                 diagnostics = dict(previous["diagnostics"])
                                 diagnostics["reused_from_run"] = source_run["run_id"]
                                 if stage == "build":
@@ -887,6 +923,9 @@ class SnapshotProject:
                                                            results=(search_value,))
                             self._write_stage_checkpoint(run_id, case_index, stage, campaign.declaration_id,
                                 input_id=None, outputs=output_ids, status="completed", diagnostics={
+                                    "proof": geometry_proof(stage, effective, [
+                                        self._stored_content_id(item) for item in (case.surface_a, case.surface_b)
+                                    ], output_ids),
                                     "n_admitted": search_value.n_admitted, "n_retained": search_value.n_retained,
                                     "scientific_id": search_value.scientific_id,
                                 })
@@ -903,10 +942,12 @@ class SnapshotProject:
                             build_inputs = tuple(selected)
                             built = tuple(candidate.build(settings=effective.build_settings) for candidate in selected)
                             output_ids = self._persist_campaign_results(built)
+                            source_id = self._stored_content_id(search_source)
                             outcome = CampaignStageOutcome(stage, "completed", inputs=tuple(selected), results=built)
                             self._write_stage_checkpoint(run_id, case_index, stage, campaign.declaration_id,
-                                input_id=self._stored_content_id(search_source), outputs=output_ids, status="completed",
-                                diagnostics={"selected_occurrence_ids": [candidate.occurrence_id for candidate in selected],
+                                input_id=source_id, outputs=output_ids, status="completed",
+                                diagnostics={"proof": geometry_proof(stage, effective, [source_id], output_ids),
+                                             "selected_occurrence_ids": [candidate.occurrence_id for candidate in selected],
                                              "outputs": list(output_ids)})
                             outcomes.append(outcome)
                             # The build output Interfaces, not candidate recipes,
@@ -1015,6 +1056,11 @@ class SnapshotProject:
             "converged": [result.converged for result in relaxation_results],
             "resume_ineligible_reason": resume_ineligible_reason,
         }
+        from calm.project.reuse import stage_proof
+
+        diagnostics["proof"] = stage_proof(
+            self, "relax", effective, diagnostics["input_content_ids"], result_content_ids,
+        ) if converged else None
         self._write_stage_checkpoint(
             run_id, case_index, "relax", campaign.declaration_id,
             input_id=self._stored_content_id(targets[0]), outputs=result_content_ids,
@@ -1106,6 +1152,9 @@ class SnapshotProject:
             "message": "One or more refinement operations did not produce a completed best state.",
             "items": failures_by_item,
         }
+        from calm.project.reuse import stage_proof
+
+        input_ids = [self._stored_content_id(item) for item in targets]
         self._write_stage_checkpoint(
             run_id, case_index, "refine", campaign.declaration_id,
             input_id=self._stored_content_id(targets[0]), outputs=output_ids,
@@ -1119,7 +1168,8 @@ class SnapshotProject:
                 "strain_convention": (None if effective.strain_convention is None
                                       else effective.strain_convention.to_dict()),
                 "input_interface_ids": [item.scientific_id for item in targets],
-                "input_content_ids": [self._stored_content_id(item) for item in targets],
+                "input_content_ids": input_ids,
+                "proof": stage_proof(self, "refine", effective, input_ids, output_ids) if completed else None,
                 "settings_signature": {
                     "strain": None if effective.strain_settings is None else effective.strain_settings.to_dict(),
                     "registry": None if effective.registry_settings is None else effective.registry_settings.to_dict(),
@@ -1152,12 +1202,9 @@ class SnapshotProject:
         from calm.interface.refinement.relaxation import RelaxationResult, evaluate_energy
         from calm.project.campaign_declarations import CampaignStageOutcome
 
-        for upstream in reversed(outcomes):
-            if upstream.stage in {"build", "refine", "relax"} and upstream.status == "completed":
-                targets = build_inputs if upstream.stage == "refine" else upstream.results
-                break
-        else:
-            targets = case.initial_relaxations or case.initial_interfaces
+        from calm.project.reuse import energy_targets, stage_proof
+
+        targets = energy_targets(case, outcomes, build_inputs)
         if not targets:
             raise ValueError("energy stage requires eligible current or explicitly declared inputs")
 
@@ -1210,9 +1257,12 @@ class SnapshotProject:
             failure = {"type": item_failures[0]["type"], "message": item_failures[0]["message"],
                        "items": item_failures}
         diagnostics = {"failure": failure, "resume_ineligible_reason": resume_ineligible_reason}
-        if convention is not None:
-            # Several output rows may share an input; keep its declared multiplicity.
-            diagnostics["input_content_ids"] = input_ids
+        # Several output rows may share an input. Keep its declared multiplicity.
+        diagnostics["input_content_ids"] = input_ids
+        if failure is None:
+            diagnostics["proof"] = stage_proof(
+                self, "energy", effective, input_ids, [row["output_content_id"] for row in rows],
+            )
         self._store.write_campaign_stage_checkpoint(
             run_id=run_id, case_ordinal=case_index, stage="energy",
             checkpoints=tuple({**row, "diagnostics": diagnostics} for row in rows),
@@ -1236,14 +1286,15 @@ class SnapshotProject:
 
     def _calculator_checkpoint_ineligibility(self, stage: str, checkpoint: Mapping[str, Any],
                                              outputs: tuple[Any, ...], effective: Any, case: Any,
-                                             inputs: tuple[Any, ...]) -> str:
+                                             inputs: tuple[Any, ...], *, verified_ids=None) -> str:
         potential = case.potential if case.potential is not None else effective.potential
         if potential is None:
             return "calculator specification is absent"
         if not outputs or any(not _successful_operation_result(stage, result) for result in outputs):
             return "checkpoint does not contain successful scientific results"
         diagnostics = checkpoint["diagnostics"]
-        expected_content_ids = tuple(self._stored_content_id(value) for value in inputs)
+        expected_content_ids = (tuple(verified_ids[0]) if verified_ids is not None
+                                else tuple(self._stored_content_id(value) for value in inputs))
         recorded_content_ids = tuple(diagnostics.get("input_content_ids", ()))
         if None in expected_content_ids or recorded_content_ids != expected_content_ids:
             return "exact scientific input content identity differs or is unavailable"
@@ -1260,10 +1311,16 @@ class SnapshotProject:
         expected_spec = potential.to_spec()
         if diagnostics.get("potential_spec") != expected_spec:
             return "calculator specification differs"
-        # Existing CALM providers currently expose only spec-derived identity;
-        # there is no authoritative runtime/resource compatibility contract.
-        # Therefore no calculator-backed checkpoint can be reused safely yet.
-        return "calculator provider does not expose verifiable runtime resource compatibility evidence; checkpoint reexecuted"
+        from calm.project.reuse import UNKNOWN, stage_proof
+
+        proof = diagnostics.get("proof")
+        if not proof:
+            return UNKNOWN
+        output_ids = (verified_ids[1] if verified_ids is not None
+                      else [self._stored_content_id(value) for value in outputs])
+        if proof != stage_proof(self, stage, effective, expected_content_ids, output_ids):
+            return "implementation or output evidence differs; checkpoint reexecuted"
+        return ""
 
     def _calculator_checkpoint_eligible(self, stage: str, checkpoint: Mapping[str, Any],
                                         outputs: tuple[Any, ...], effective: Any, case: Any,

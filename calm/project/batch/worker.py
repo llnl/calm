@@ -12,9 +12,10 @@ from zipfile import ZipFile, BadZipFile
 
 from calm.interface.refinement.relaxation import evaluate_energy, relax_interface
 from calm.operations.files import external_directory
+from calm.operations.implementation import runtime
 from calm.operations.observation import suspended
 from calm.project.batch.checkpoints import Writer
-from calm.project.batch.plan import Inputs, TYPES, digest, encode, read_plan, runtime
+from calm.project.batch.plan import Inputs, TYPES, digest, encode, read_plan
 from calm.project.scope import ProjectScope
 from calm.serialization.json import canonical_json
 

@@ -152,7 +152,7 @@ Import: `calm.Campaign`. Immutable campaign declaration with execution and repor
 
 **Public operations**
 
-- `run(*, resume: bool = False, retention: str | None = None, trajectory_directory: str | Path | None = None)`
+- `run(*, resume: bool = False, reuse: bool = True, retention: str | None = None, trajectory_directory: str | Path | None = None)`
 - `reports()`
 
 ## `CampaignReport` { #campaignreport }

@@ -104,6 +104,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`apply_cleanup`](#project-apply-cleanup) | Confirm a cleanup preview, retire its names and compact the database. |
 | [`export_manifest`](#project-export-manifest) | Write reproducibility evidence for a selected result or a full project. |
 | [`collect_batch`](#project-collect-batch) | Validate and collect immutable job attempts and scientific results. |
+| [`calculate`](#project-calculate) | Run an energy evaluation or relaxation with optional verified reuse. |
 | [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
 | [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
 | [`close`](#project-close) | Close project storage. |
@@ -221,6 +222,21 @@ project.collect_batch(
     output_directory: str | Path | None = None,
     jobs: Iterable[int] | None = None,
 ) -> dict[str, Any]
+```
+
+#### `calculate` { #project-calculate }
+
+Run an energy evaluation or relaxation with optional verified reuse.
+
+```text
+project.calculate(
+    interface: Any,
+    *,
+    operation: str = 'evaluate_energy',
+    settings: Any = None,
+    reuse: bool = False,
+    retention: str | None = None,
+) -> Any
 ```
 
 #### `lineage` { #project-lineage }

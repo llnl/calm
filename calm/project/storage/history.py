@@ -283,6 +283,7 @@ def scientific_graph(conn: Any, root: str, direction: str) -> dict:
                         for input_role, ordinal, source in dependencies:
                             if (
                                 input_role.startswith(("input:", "source:"))
+                                and input_role != "source:reuse"
                                 and source != output
                             ):
                                 if (output if forward else source) in batch:

@@ -345,15 +345,18 @@ class Campaign:
         if len(self.cases) != len(self.effective_settings):
             raise ValueError("Campaign effective settings must align with ordered cases.")
 
-    def run(self, *, resume: bool = False, retention: str | None = None,
+    def run(self, *, resume: bool = False, reuse: bool = True, retention: str | None = None,
             trajectory_directory: str | Path | None = None):
         """Run synchronously with optional final, history or trajectory retention.
 
         The campaign overrides this open project's optimization defaults.
-        Store ASE trajectories in an external directory.
+        Store ASE trajectories in an external directory. Resuming an unfinished
+        run reuses verified successful stages. Pass reuse=False to recompute.
         """
         from calm.operations.retention import using
 
+        if type(reuse) is not bool:
+            raise TypeError("reuse must be Boolean.")
         project = getattr(self, "_project", None)
         if project is None:
             raise RuntimeError("Campaign.run requires the open Project from which this campaign was loaded or created.")
@@ -361,7 +364,7 @@ class Campaign:
             raise ValueError("Choose a trajectory directory outside the project.")
         with using(project._retention, retention=retention, trajectory_directory=trajectory_directory,
                    exclude=project.path):
-            return project._run_campaign(self, resume=resume)
+            return project._run_campaign(self, resume=resume, reuse=reuse)
 
     def reports(self):
         """Return detached reports for persisted attempts of this declaration."""

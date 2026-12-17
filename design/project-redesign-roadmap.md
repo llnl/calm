@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P07 complete. P08 is in progress.
+- **Status** — P01–P08 complete. P09 is next.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P08–P11 are the remaining milestones. The
+P09–P11 are the remaining milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -437,6 +437,13 @@ reimport took 1.20 s with zero additions. Default restart selected exactly
 typed graph validation and has a different payload from the P01 transport
 trial. [Regression cases](../tests/unit/project/test_batch_collection_p08.py)
 include missing inputs, dependency conflicts and rollback.
+
+**Verified reuse implemented.** [Execution controls](../tests/unit/project/test_reuse_p08.py)
+cover opt-in calculations and resumed stages, including redirected searches,
+different runtime implementations, requested retention, missing or changed
+trajectories, preserved seeds and original attempts. Only the built-in ASE
+provider is eligible for calculator reuse. Unknown providers and wrapped
+implementations cause recomputation.
 
 - Prepare 100 independent jobs from 10,000 work items. Use deterministic
   inexpensive work for the scale test and separate small scientific controls.

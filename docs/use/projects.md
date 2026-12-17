@@ -518,6 +518,32 @@ results or establish authorship.
 Review metadata, paths and diagnostics before sharing. CALM refuses common
 credential patterns, but arbitrary user text can still contain sensitive data.
 
+## Reuse a verified calculation
+
+Use `project.calculate()` to run one calculation with the project's fixed
+potential and record the outcome. It evaluates a raw total energy in eV by
+default. Ask for reuse on a later call and inspect the decision in history.
+
+```python
+with calm.open_project("cu-emt.calm") as project:
+    target = project.load("cu-interface")
+    first = project.calculate(target)
+    second = project.calculate(target, reuse=True)
+    print(first.total_energy_eV, second.total_energy_eV)
+    print(project.history(second)[-1]["reuse"]["reason"])
+```
+
+Use `operation="relax_interface"` with `settings=calm.RelaxSettings(...)`
+for relaxation. The default `reuse=False` runs a fresh calculation.
+A verified match requires the exact input, settings, implementation,
+calculator and requested retention. A missing or changed trajectory prevents
+reuse at that retention level. Failed and unconverged calculations remain
+in history. A saved standalone result lacks a managed execution record.
+
+CALM currently verifies the built-in ASE provider for reuse. Other providers
+run again. The calculation and its source attempt remain distinguishable in
+history. Reusing an existing trajectory keeps its original file and owner.
+
 ## Run independent jobs
 
 Freeze an ordered list of standalone inputs. This example runs two
