@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import InitVar, dataclass, field
 from numbers import Integral
 from types import MappingProxyType
@@ -70,8 +70,16 @@ def validate_group(
     return GroupTopology(tuple(sites), tuple(edges), periodic=periodic)
 
 
+def check_shared_sites(groups: Sequence[GroupTopology]) -> None:
+    """Overlapping finite declarations can jointly imply a periodic network."""
+    ids = tuple(dict.fromkeys(site for group in groups for site in group.sites))
+    if len(ids) < sum(len(group.sites) for group in groups):
+        bonds = tuple(edge for group in groups for edge in group.edges)
+        _lift_images(ids, bonds, periodic=False, connected=False)
+
+
 def _lift_images(
-    ids: tuple[str, ...], bonds: tuple[ImageEdge, ...], *, periodic: bool
+    ids: tuple[str, ...], bonds: tuple[ImageEdge, ...], *, periodic: bool, connected: bool = True
 ) -> tuple[Mapping[str, Image] | None, Image]:
     if type(periodic) is not bool:
         raise TypeError("periodic must be a boolean.")
@@ -90,24 +98,31 @@ def _lift_images(
         x, y, z = edge.shift
         adjacency[edge.target].append((edge.source, (-x, -y, -z)))
 
-    images = {ids[0]: _ORIGIN}
-    pending = [ids[0]]
+    images = {}
     winding = _ORIGIN
-    while pending:
-        source = pending.pop()
-        x, y, z = images[source]
-        for target, (dx, dy, dz) in adjacency[source]:
-            image = (x + dx, y + dy, z + dz)
-            if target not in images:
-                images[target] = image
-                pending.append(target)
-            elif image != images[target] and winding == _ORIGIN:
-                a, b, c = images[target]
-                winding = (image[0] - a, image[1] - b, image[2] - c)
-    if len(images) != len(ids):
-        raise ValueError("Group site IDs must form one connected component.")
+    for root in ids:
+        if root in images:
+            continue
+        if images and connected:
+            raise ValueError("Group site IDs must form one connected component.")
+        images[root] = _ORIGIN
+        pending = [root]
+        while pending:
+            source = pending.pop()
+            x, y, z = images[source]
+            for target, (dx, dy, dz) in adjacency[source]:
+                image = (x + dx, y + dy, z + dz)
+                if target not in images:
+                    images[target] = image
+                    pending.append(target)
+                elif image != images[target] and winding == _ORIGIN:
+                    a, b, c = images[target]
+                    winding = (image[0] - a, image[1] - b, image[2] - c)
     if winding != _ORIGIN and not periodic:
-        raise ValueError(f"Finite group has nonzero winding {winding}. Check image shifts or declare a network.")
+        raise ValueError(
+            f"Finite group has nonzero winding {winding}. Check signed image shifts. "
+            "A periodic network cannot be checked as a finite molecule."
+        )
     if periodic and winding == _ORIGIN:
         raise ValueError("A connected group with zero winding is finite.")
     return (None if periodic else MappingProxyType(images)), winding

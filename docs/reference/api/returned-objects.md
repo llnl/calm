@@ -25,6 +25,7 @@ Import: `calm.Surface`. A realized, detached finite slab derived from one bulk `
 
 - `to_ase() -> Atoms`
 - `characterize() -> dict[str, Any]`
+- `diagnose_molecular_cut(*, source: Atoms, groups: Mapping[str, Sequence[tuple[int, int, tuple[int, int, int]]]], include_poscar_indices: bool = False) -> dict[str, Any]`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
 ## `SurfaceCollection` { #surfacecollection }

@@ -596,8 +596,9 @@ accepts breaking changes from v1.0.0. Maintain the scientific comparator.
 Release approval, numbering and provisional store decisions remain on hold.
 No migration, backport, notice or publication is authorized. Continue
 diagnosis of caller-declared bonds on a chosen cut one task at a time.
-Continue through MOL03, MOL04 and opt-in reporting under MOL10. Keep
-geometric generation unchanged and respect the public naming decision.
+The owner approved `surface.diagnose_molecular_cut(...)` under MOL10 and
+redistributable, independently verified public controls. Keep geometric
+generation unchanged. Do not distribute private inputs.
 Molecular cleavage, automatic bond assignment, repair and suggestions
 are future work.
 
@@ -812,7 +813,7 @@ controls. Do not copy private inputs into fixtures.
     `python -m ruff check calm/slab/_molecular.py tests/slab/test_molecular_cut_counts.py`
     and `python engineering/qualification/check_public_api_consistency.py` passed.
     `python -m mkdocs build --strict --site-dir <scratch>` could not start
-    because MkDocs is absent. Next is MOL03, then MOL04 before MOL10.
+    because MkDocs is absent.
 - [x] **MOL03 · Transport images through a change of representation.** Depends on: MOL02.
   For x′ᵢ=xᵢ+sᵢA use t′=t+sᵢ−sⱼ. For A′=UA use t′=tU⁻¹ and h′=Uh
   with row shifts and column indices. Check origin translations with the cut
@@ -902,11 +903,11 @@ Do not generate missing H atoms. No candidate has passed this admission step.
   **Review:** `calm_architecture`, `calm_ux`. **Skills:** `$calm-architecture`, `$calm-ux`.
   **Evidence** — No public binding found. `python -m pytest -q --tb=short tests/unit/test_exports_p07.py tests/slab/test_group_topology.py` passed 19, zero failures/skips. Architecture requested one topology validation per declaration. UX clarified fixed shifts, scope of zero counts and explicit comparison. Design only. MOL10 requires the mapping controls and a public API decision. MOL11 remains proposed under E02.
 
-The next two proposals use `calm_architecture` and `calm_ux` review with
+The next two tasks use `calm_architecture` and `calm_ux` review with
 `$calm-architecture` and `$calm-ux`. Neither changes current generation,
 requires a calculator or project, or blocks independent lattice tasks.
 
-- [ ] **MOL10 · Approve or defer a standalone diagnostic contract.** Depends on: MOL03, MOL04.
+- [x] **MOL10 · Approve or defer a standalone diagnostic contract.** Depends on: MOL03, MOL04.
   Bind curated edges to the ordered source and verify their transport to
   the selected surface. Reuse C02a/b for that exact cut. Expose both faces,
   entered direction and image, retained endpoint indices, unique per-face
@@ -918,6 +919,41 @@ requires a calculator or project, or blocks independent lattice tasks.
   Preserve selection, coordinates, labels, cell, ordering and composition.
   Demonstrate on intact and severed controls. Require owner approval before
   public naming or implementation.
+  **Evidence** — `git log -1 --grep='^MOL10:'`. Approved and implemented
+  `surface.diagnose_molecular_cut(source=bulk, groups=groups)`. On 489e2fa
+  all 24 initial public tests failed for the missing method. The documented
+  standalone example now gives 1/0/2 breaks per face for shifts 0/2/4.
+  The published Zemann control gives four, including translated aliases
+  without double counting. Commands below used local calm-science.
+  - A private control initially failed at 2.69 × 10⁻⁸ Å bulk idealization.
+    The source must match the input exactly. Apply the material's existing
+    unique-site criterion at symprec to that source, report the maximum
+    residual and keep 2 × 10⁻⁸ Å for primitive-to-slab reconstruction.
+    A perturbed Zemann control independently enumerates the source images.
+    Local `python mol10_carbonate.py C02b` verified 2/0/4 breaks per face,
+    retained identities and POSCAR controls. Input hashes unchanged.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality`,
+    `$calm-performance`, `$calm-architecture` and `$calm-ux`. Following
+    read-only reviews, checked each centered directed vector (`calm_science`),
+    folded aliases and winding across groups (`calm_quality`), multilayer
+    POSCAR indices (`calm_architecture`) and actionable group errors and
+    both index pairs in the example (`calm_ux`). `calm_performance` identified
+    the cost of rebuilding source mappings. The report is opt-in and
+    export sorting runs only for requested, nonempty breaks.
+  - `python m10bench.py <source repeats> <layers> <include POSCAR 0/1>`,
+    macOS arm64, one BLAS thread, three fresh processes each, prepared
+    carbonate shift 0. Median first call / warm median (21 calls) in ms
+    and median process peak MiB including setup were 5.24/0.57 and 88.3
+    at 1/1/0, 5.15/0.67 and 90.7 at 1/64/0, 7.25/1.03 and 90.4 at
+    1/64/1, 5.44/0.70 and 89.6 at 8/1/0. At 64 layers the warm ranges
+    were 0.67–0.73 and 0.99–1.38 ms respectively. No prior public method.
+  - `python -m pytest -q --tb=short tests/slab/test_molecular_report.py` passed 26.
+    `python -m pytest -q --tb=short tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/slab/test_{stacking_limit,signed_frames}.py tests/unit/bulk/test_cif_occupancy.py tests/unit/slab/test_surface_snapshot.py tests/unit/interface/test_m02d_reduced_b05.py tests/unit/test_exports_p07.py tests/architecture/test_{structure_and_utility_ownership,interface_slab_public_layout,import_layout}.py tests/repository/test_documentation_{greenfield_understand_contract,site_integrity,public_content}.py tests/architecture/test_{public_api_consistency,single_public_api_contract,api_export_ownership,public_internal_boundary_guardrails,import_guard,structure_conversion_failure_policy}.py tests/repository/test_documentation_{greenfield_api_reference_contract,mathematical_navigation_contract,scientific_attribution_and_glossary_contract}.py`
+    passed 243 including the focused cases, zero failures/skips.
+    `python -m ruff check calm/slab/surface.py calm/slab/_molecular_report.py calm/structure/_molecular.py calm/structure/io.py calm/operations/export.py tests/slab/test_molecular_report.py tests/architecture/test_interface_slab_public_layout.py` and
+    `python engineering/qualification/check_public_api_consistency.py` passed.
+    Ran the updated MkDocs Python example. Strict build unavailable
+    (`python -m mkdocs build --strict --site-dir <scratch>`, MkDocs absent).
 - [ ] **MOL11 · Decide on opt-in intact termination selection under E02.** Depends on: MOL10, E01.
   Keep a fixed shift fixed. Compare alternatives only on explicit request.
   Validate topology once and recheck image transport for each cut.
@@ -1072,8 +1108,8 @@ bond count has no energy units and cannot rank surface stability.
   **Review:** `calm_storage`, `calm_ux`. **Skills:** `$calm-storage`, `$calm-ux`.
 - [ ] **E07 · Record release go/no-go.** Depends on: A02, E01–E06. Require resolved release-blocking defects, exact tested clean candidate, artifact hashes, complete required matrix, verified evidence and explicit dispositions for remaining risks, optional follow-ups and unqualified claims. If evidence is missing the decision is no-go. Do not tag, push, publish or announce under this task.
   **Review:** `calm_quality`, `calm_architecture`. **Skills:** `$calm-quality`, `$calm-architecture`.
-  **Open** — **NO-GO** on the local evidence. The last source tested end to end is e2cb9d0 (E01). MOL01 and MOL02 used focused regressions. D07 identifies the two disposable artifacts. Their version conflicts with v1.0.0. Neither artifact qualifies for distribution.
+  **Open** — **NO-GO** on the local evidence. The last source tested end to end is e2cb9d0 (E01). MOL01–MOL04 and MOL10 used focused regressions. D07 identifies the two disposable artifacts. Their version conflicts with v1.0.0. Neither artifact qualifies for distribution.
   - **Owner decisions.** See the scope update above. A02 records no v1 action, C05a2 is deferred and D06 stays on hold.
-  - **Next checks.** Rerun E01 and finish E03 on the chosen candidate after the release hold. E02 suggestions are outside the diagnostics-only scope. Keep the C02f/MOL11 distinction between registered shifts and all physical cuts. No automatic selection or new molecular API.
+  - **Next checks.** Rerun E01 and finish E03 on the chosen candidate after the release hold. E02 suggestions are outside the diagnostics-only scope. Keep the C02f/MOL11 distinction between registered shifts and all physical cuts. MOL10 diagnoses one chosen cut. Selection remains out of scope.
   - **External evidence.** After D06 rebuild and hash the chosen artifacts for D07. This requires authorized clean installs on both dependency tracks and a strict documentation build. E04 requires both E01 and D07 and has 0/6 qualified cells. The matrix requires clean Git and all six profiles per cell. E05 lacks all three participant observations. After E04, E06 needs a separate decision on exclusions or verification for Windows, HPC filesystems/schedulers, providers and untested durability conditions. Local scripts cannot supply that evidence.
   - **Verification.** Cross-checked `engineering/qualification/qualification-matrix.json` against the six E04 entries, `git status --short` and `git diff --name-only e2cb9d0 HEAD`. Architecture clarified sequencing. Both architecture and quality support the interim no-go. No performance changes. `python engineering/qualification/check_repository_root.py --show-current` passed.

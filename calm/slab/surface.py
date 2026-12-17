@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from copy import deepcopy
 from math import isfinite
 from numbers import Integral, Real
@@ -322,6 +322,35 @@ class Surface(Plottable, ObservableInput):
             self.termination_bottom, self.termination_shift, self.layers,
             self.thickness, self.vacuum,
         )
+
+    def diagnose_molecular_cut(
+        self,
+        *,
+        source: Atoms,
+        groups: Mapping[str, Sequence[tuple[int, int, tuple[int, int, int]]]],
+        include_poscar_indices: bool = False,
+    ) -> dict[str, Any]:
+        """Report severed declared bonds on this cut without changing it.
+
+        Supply the ordered ASE bulk used to generate this surface. Positions
+        and cell (Å), images, species order and periodicity must match. Each
+        named finite group lists directed bonds (i, j, shift) in zero-based
+        source order. The partner is at positions[j] + shift @ cell for a
+        signed triple of integers. Bonds repeat by primitive translations.
+
+        The detached report contains the cut identity, checked groups,
+        source_mapping (bulk tolerance and maximum site residual in Å),
+        unique counts by face and breaks with top and bottom indices in
+        to_ase() order. Set include_poscar_indices=True for additional
+        zero-based indices in calm.export order. No file is written.
+        declared_bonds_intact applies only to the supplied bonds.
+
+        Invalid or missing declarations, periodic networks, disorder and
+        unverifiable source mappings raise TypeError or ValueError.
+        """
+        from calm.slab._molecular_report import diagnose
+
+        return diagnose(self, source, groups, include_poscar_indices)
 
     def to_ase(self) -> Atoms:
         """Return a mutable ASE copy with detached nested metadata."""

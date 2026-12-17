@@ -15,9 +15,8 @@ from calm.serialization.json import json_native
 
 
 def _poscar(value, output, *, describe):
-    import numpy as np
     from ase.io import write
-    from calm.structure.io import _prepare_atoms_for_write
+    from calm.structure.io import _ordered_poscar, _prepare_atoms_for_write
     from calm.structure.validation import validate_atoms
 
     if not callable(getattr(value, "to_ase", None)):
@@ -27,11 +26,9 @@ def _poscar(value, output, *, describe):
     atoms = value.to_ase()
     validate_atoms(atoms, context="POSCAR export")
     if describe:
-        key = "calm:export_order"
-        while atoms.has(key):
-            key += "_"
-        atoms.new_array(key, np.arange(len(atoms)))
-    sorted_atoms = _prepare_atoms_for_write(atoms, format="vasp")
+        sorted_atoms, order = _ordered_poscar(atoms)
+    else:
+        sorted_atoms = _prepare_atoms_for_write(atoms, format="vasp")
     write(output, sorted_atoms, format="vasp", sort=False, parallel=False)
     if not describe:
         return dict(
@@ -45,7 +42,7 @@ def _poscar(value, output, *, describe):
         format="POSCAR",
         source_type=type(value).__name__,
         scientific_id=value.scientific_id,
-        output_to_source=sorted_atoms.arrays[key].tolist(),
+        output_to_source=order,
         species=sorted_atoms.get_chemical_symbols(),
         pbc=atoms.pbc.tolist(),
         units={"cell": "Å", "positions": "Å"},

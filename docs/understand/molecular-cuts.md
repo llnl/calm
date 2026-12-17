@@ -63,14 +63,16 @@ declaration before interpreting the chemistry.
 
 ## How CALM uses it
 
-`calm.generate_surfaces` makes geometric cuts. It neither determines chemical
-bonds nor moves molecules to repair a cut. CALM has no public molecular
-group argument or automatic intact-termination selector.
+`calm.generate_surfaces` makes geometric cuts. After selecting a surface,
+call `surface.diagnose_molecular_cut(...)` to check bonds you specify.
+CALM leaves the structure and termination unchanged. It does not infer
+bonds, choose another cut or move molecules.
 
 For a known group, the geometric check uses the actual site images in a
 selected slab. The `miller` argument to `calm.generate_surfaces` uses
-the standardized conventional basis. The image shifts use the primitive
-basis. For the equation below use the corresponding reduced integer column
+the standardized conventional basis. Enter image shifts in the **original
+bulk** basis. CALM maps sites and shifts to the standardized primitive
+cell. For the equation below use the corresponding reduced integer column
 \(\mathbf h\) from `surface.transforms["miller_primitive"]`. These two
 triples can differ in a centered lattice.
 A source in image \(\mathbf n\) needs a target in normal repeat
@@ -96,10 +98,10 @@ that passes through the slab with both ends outside contributes none.
 
 ## What the user controls
 
-Choose the plane, thickness and termination explicitly. This small
-synthetic motif has one carbon and three specified oxygen partners at
-1.28 Å. It illustrates how to check a known geometry using ASE. The
-distance check is specific to this example.
+Choose the plane, thickness and termination explicitly. This synthetic
+motif has one carbon and three specified oxygen partners at 1.28 Å.
+The input positions already place all three oxygens next to their carbon,
+so their image shifts are zero. Two oxygens lie below the cell origin.
 
 ```python
 import numpy as np
@@ -115,24 +117,59 @@ bulk = Atoms("CO3Li2", cell=cell, pbc=True, positions=[
     [2.3, 2.1, 3.16], [2.8, 4.5, 5.9],
 ])
 surfaces = calm.generate_surfaces(bulk, miller=(0, 0, 1), layers=1, vacuum=5)
+groups = {"carbonate": [(0, j, (0, 0, 0)) for j in (1, 2, 3)]}
 for shift in (0, 2, 4):
     surface = surfaces.one(termination_shift=shift)
-    slab = surface.to_ase()
-    slab.pbc = (True, True, False)  # Only for this finite-slab check
-    carbon, = np.flatnonzero(slab.numbers == 6)
-    oxygen = np.flatnonzero(slab.numbers == 8)
-    lengths = slab.get_distances(carbon, oxygen, mic=True)
-    intact = np.isclose(lengths, 1.28, atol=2e-8, rtol=0)
-    print(shift, surface.termination_top, surface.termination_bottom, intact.sum())
+    report = surface.diagnose_molecular_cut(
+        source=bulk, groups=groups, include_poscar_indices=True
+    )
+    print(shift, report["counts"], report["declared_bonds_intact"])
+    for loss in report["breaks"]:
+        print("ASE top/bottom", loss["top_index"], loss["bottom_index"])
+        print("POSCAR top/bottom", loss["top_poscar_index"], loss["bottom_poscar_index"])
+        print(loss["declarations"])
 ```
 
-Shifts 0, 2 and 4 retain two, three and one C–O bonds respectively.
-Changing the PBC flags on the detached ASE copy leaves the CALM surface
-and its exported periodic cell unchanged.
+Shifts 0, 2 and 4 give **one, zero and two** severed bonds per face.
+At shift 0 carbon is exposed on top and the first oxygen on the bottom.
+At shift 4 the other two oxygens are exposed on top and carbon on the
+bottom. Only shift 2 preserves all three declared bonds in this comparison.
+
+## Reading the report
+
+Give each connected group a name and a nonempty list of
+`(source_index, target_index, (a, b, c))` bonds. All indices start at zero.
+Supply the original ordered ASE bulk with the same cell, positions, images,
+species order and periodicity used for the surface. If you wrap an oxygen
+by adding one bulk c vector before generation, subtract one from the third
+shift component of its incoming bond. The intended vector stays the same.
+
+- `surface_id`, `miller`, `layers`, `termination_shift`, `termination_top`
+  and `termination_bottom` identify the selected slab. `groups` records
+  every checked declaration, including intact bonds.
+- `source_mapping` gives the bulk standardization tolerance `symprec_A`
+  and largest site displacement `max_site_residual_A` in Å. Each source
+  site must match exactly one standardized primitive site of its species
+  within that tolerance. Reconstructing the slab from those standardized
+  sites uses a separate 2 × 10⁻⁸ Å tolerance.
+- `counts["top"]` and `counts["bottom"]` count exposed bonds per surface
+  cell. Each row in `breaks` pairs the two complementary ends. Its
+  `top_index` and `bottom_index` refer to `surface.to_ase()`.
+- Each entry in a row's `declarations` gives the group, bond index, entered
+  bulk source and target indices, signed shift and face for each end.
+  Reversing a declaration swaps those faces without increasing the count.
+- With `include_poscar_indices=True`, the row also contains
+  `top_poscar_index` and `bottom_poscar_index` in `calm.export` order.
+  The check writes no files. These indices exclude the POSCAR header.
 
 ## Assumptions and limitations
 
 - Use an explicitly ordered model for mixed or partial occupancies.
+- Each bond applies to all primitive translations. An assignment with a
+  larger repeat than the primitive motif needs a different model. CALM
+  rejects a group that folds distinct sites onto one primitive site.
+  Unverifiable image mappings, disconnected groups and nonzero winding
+  raise errors. A failed check never returns an intact result.
 - With several equivalent atoms, distances alone can assign the wrong
   partner. Track site identity, signed images and the atom permutation
   on export. Transport the signed normal when changing basis.

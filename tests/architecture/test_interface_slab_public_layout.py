@@ -99,10 +99,18 @@ def test_interface_implementation_owners_are_partitioned() -> None:
 def test_oriented_slab_has_one_source_package() -> None:
     slab = PACKAGE / "slab"
     assert _python_names(slab) == {
-        "__init__.py", "_molecular.py", "record_contract.py", "slab.py", "surface.py",
+        "__init__.py", "_molecular.py", "_molecular_report.py",
+        "record_contract.py", "slab.py", "surface.py",
     }
     # Cut diagnostics consume the shared graph and remain opt-in.
     assert "calm.structure._molecular" in _imported_modules(slab / "_molecular.py")
+    assert "calm.slab._molecular" in _imported_modules(slab / "_molecular_report.py")
+    tree = ast.parse((slab / "surface.py").read_text(encoding="utf-8"))
+    imports = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+               and node.module == "calm.slab._molecular_report"]
+    method, = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+               and node.name == "diagnose_molecular_cut"]
+    assert len(imports) == 1 and imports[0] in method.body
     for module in (slab / "__init__.py", slab / "surface.py", slab / "slab.py",
                    PACKAGE / "api.py", PACKAGE / "__init__.py"):
         assert not any(name.split(".")[-1] == "_molecular" for name in _imported_modules(module))

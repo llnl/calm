@@ -147,6 +147,7 @@
         "generation",
         "to_ase",
         "characterize",
+        "diagnose_molecular_cut",
         "plot"
       ]
     },
@@ -1177,6 +1178,7 @@
         "generation",
         "to_ase",
         "characterize",
+        "diagnose_molecular_cut",
         "plot"
       ]
     },
