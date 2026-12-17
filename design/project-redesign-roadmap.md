@@ -1254,11 +1254,12 @@ D06 and the release decision remain on hold. No version, migration or tag change
   docs, parity and example checks after fixing stale projections, and 95
   installation, query, manifest, cleanup, export and reuse checks. Counts
   overlap. The strict docs build passed in a disposable environment.
-- [x] **Regression inventory.** Of 2,743 original node IDs, 2,569 are unchanged.
+- [x] **Regression inventory.** Of 2,743 original node IDs, 2,567 are unchanged.
   Fifteen retired files account for 148 IDs, including a lock check now using
-  an ordinary v3 project. Of 26 other retired IDs, seven have renamed retained
+  an ordinary v3 project. Of 28 other retired IDs, nine have renamed retained
   equivalents (snapshot, C6 parity, two cleanup, CLI inspection, selection
-  export and plotting). The other 19 are confined to deferred features.
+  export, plotting, tutorial inventory and typed follow-up calls). The other
+  19 are confined to deferred features.
   Added eight scope checks including the lock replacement. Collection gives
   2,584 tests including the opt-in EMT tutorial. The science profile now
   requires all 2,583 ordinary tests, with unchanged skip, failure and duplicate
@@ -1266,7 +1267,29 @@ D06 and the release decision remain on hold. No version, migration or tag change
   standalone, saved and reopened results. Campaign resume comparisons remain
   on the campaign branch. The synthetic P01 storage benchmark is independent
   of the removed production worker.
-- [ ] **Exact candidate.** Compare source and clean wheel on a separate
-  material pair. Verify the installed CLI, tutorials and optional profiles,
-  the complete retained inventory, scientific controls and strict docs.
-  This check does not qualify the release matrix or approve a release.
+- [x] **Local controls on 18fc1f2.** On macOS arm64 with Python 3.12.16,
+  artifact inspection, strict MkDocs and isolated base, science, project,
+  dataframe, plot and viz wheel checks passed. All three tutorials ran from
+  outside the checkout in a combined installation. The Cu/Ni result agreed
+  with the two-contact reference formula at 0.05627315916010206 eV/Å².
+  All 37 energy checks passed. Adding a material to a copy of the earlier
+  worker project preserved its operation history after reopening.
+  Ag(001)/Au(001) with conventional lattice parameters 4.08/4.12 Å, three
+  and four planes, index 1 and a 0.02 strain limit gave one candidate with
+  both principal strains ln(4.12/4.08). The endpoint areas were 8.3232 and
+  8.4872 Å². At registry (0.13, 0.37) the two gaps were 1.7 and 2.3 Å.
+  The baseline, source and installed wheel agreed on selection, content IDs,
+  coordinates and repeated POSCAR hashes. The largest deviation from ideal
+  layer heights was 4.1 × 10⁻¹² Å, within the existing fractional rounding
+  bound. Each manifest verified.
+- [x] **Repository checks.** The first full run on 18fc1f2 passed 2,581,
+  failed two and deselected the EMT opt-in. Replaced the obsolete numbered
+  script and campaign-stage checks with exact tutorial inventory and typed
+  interface checks through project calculation and the refinement tutorial.
+  Independent review by `quality_scope` confirmed retained coverage including
+  both dispatch paths in the runtime reuse tests. All ten affected checks
+  and Ruff passed.
+
+Record the final commit, fresh artifact hashes, exact collected and executed
+test IDs, EMT opt-in and installed checks together in the qualification
+handoff. These local checks do not qualify an E04 cell or authorize release.

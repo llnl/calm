@@ -6,22 +6,40 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "calm" / "project" / "snapshot_project.py"
+REUSE = PROJECT.with_name("reuse.py")
+TUTORIAL = ROOT / "examples" / "tutorials" / "refine_relax_evaluate.py"
 
 
-def test_managed_atomistic_followups_pass_typed_snapshots_to_standalone_operations() -> None:
+def _arguments(node: ast.AST, action: str) -> list[list[str]]:
+    return [
+        [ast.unparse(arg) for arg in call.args]
+        for call in ast.walk(node)
+        if isinstance(call, ast.Call) and ast.unparse(call.func) == action
+    ]
+
+
+def test_project_and_tutorial_pass_typed_interfaces_to_standalone_operations() -> None:
     tree = ast.parse(PROJECT.read_text(encoding="utf-8"))
     project = next(node for node in tree.body if isinstance(node, ast.ClassDef)
                    and node.name == "SnapshotProject")
     methods = {node.name: node for node in project.body if isinstance(node, ast.FunctionDef)}
-    def calls(name):
-        return [node for node in ast.walk(methods[name]) if isinstance(node, ast.Call)]
+    assert _arguments(methods["load"], "codecs.decode_stored_record")
+    assert _arguments(methods["calculate"], "calculate") == [
+        ["self", "interface", "operation", "settings", "reuse", "retention"]
+    ]
+    reuse = ast.parse(REUSE.read_text(encoding="utf-8"))
+    calculate = next(node for node in reuse.body if isinstance(node, ast.FunctionDef) and node.name == "calculate")
+    assert _arguments(calculate, "function") == [["interface"]]
+    assert {
+        ast.unparse(node.value) for node in ast.walk(calculate)
+        if isinstance(node, ast.Assign) and any(ast.unparse(target) == "function" for target in node.targets)
+    } == {"relaxation.evaluate_energy", "relaxation.relax_interface"}
 
-    assert any(ast.unparse(call.func) == "codecs.decode_stored_record" for call in calls("load"))
-    for method, action, argument in (
-        ("_execute_refinement_stage", "scan_strain_partition", "current"),
-        ("_execute_refinement_stage", "search_registry", "current"),
-        ("_execute_relaxation_stage", "relax_interface", "interface"),
-        ("_execute_energy_stage", "evaluate_energy", "interface"),
+    tutorial = ast.parse(TUTORIAL.read_text(encoding="utf-8"))
+    for action, argument in (
+        ("scan_strain_partition", "interface"),
+        ("search_registry", "strain.best_interface"),
+        ("relax_interface", "registry.best_interface"),
+        ("evaluate_energy", "relaxation.interface"),
     ):
-        selected = [call for call in calls(method) if ast.unparse(call.func) == action]
-        assert [ast.unparse(call.args[0]) for call in selected] == [argument]
+        assert _arguments(tutorial, action) == [[argument]]

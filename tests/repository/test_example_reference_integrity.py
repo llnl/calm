@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 PUBLIC_PROSE = (ROOT / "README.md", EXAMPLES / "README.md")
 EXAMPLE_PATH_RE = re.compile(r"(?P<path>(?:\.\.?/)*examples/[A-Za-z0-9_.\-/]+\.py)")
-INVENTORY_ENTRY_RE = re.compile(r"`(?P<name>[0-9]{2}_[A-Za-z0-9_.-]+\.py)`")
+TUTORIAL_COMMAND_RE = re.compile(r"^python examples/tutorials/([A-Za-z0-9_.-]+\.py)\b", re.MULTILINE)
 
 
 def _required_public_prose() -> tuple[Path, ...]:
@@ -38,16 +38,17 @@ def test_public_prose_example_script_references_exist() -> None:
     assert offenders == [], "\n".join(offenders)
 
 
-def test_examples_readme_inventory_matches_numbered_scripts() -> None:
+def test_examples_readme_inventory_matches_canonical_tutorials() -> None:
     readme = EXAMPLES / "README.md"
     text = readme.read_text(encoding="utf-8")
 
-    shipped = {path.name for path in EXAMPLES.glob("[0-9][0-9]_*.py")}
-    documented = set(INVENTORY_ENTRY_RE.findall(text))
+    shipped = {path.name for path in (EXAMPLES / "tutorials").glob("*.py") if not path.name.startswith("_")}
+    documented = set(TUTORIAL_COMMAND_RE.findall(text))
 
-    assert shipped, "Expected numbered example scripts under examples/"
+    assert shipped == {"first_interface.py", "compare_candidates.py", "refine_relax_evaluate.py"}
+    assert not list(EXAMPLES.glob("[0-9][0-9]_*.py"))
     assert documented == shipped, (
-        "examples/README.md inventory drifted from shipped numbered scripts.\n"
+        "examples/README.md inventory drifted from shipped tutorials.\n"
         f"Missing from README: {sorted(shipped - documented)}\n"
         f"Stale README entries: {sorted(documented - shipped)}"
     )
