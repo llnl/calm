@@ -723,3 +723,100 @@ the workflow from retained scientific inputs in a new directory.
 - [Opening projects, lineage and history](../reference/api/project.md)
 - [Returned objects and lineage summaries](../reference/api/returned-objects.md)
 - [Public exceptions](../reference/api/exceptions-utilities.md)
+
+## Run CALM from a shell
+
+An installation with the science and project extras provides `calm`.
+Use `calm --help` or `calm prepare --help` for arguments. Commands print
+JSON on standard output. Exit status 0 indicates success. Status 1 means
+some work is incomplete, failed or unverifiable. Inspect the report even
+when the command returns 1. A usage, data or execution error returns 2
+with details on standard error. Use trusted plans, worker files and manifests.
+
+### Local example
+
+Start with the saved `geometry.calm` project above. Keep outputs outside
+the project directory. New files are protected against overwriting. These
+two jobs intentionally repeat a saved input so each attempt can be tracked.
+
+```bash
+set -eu
+calm summary geometry.calm
+calm inspect geometry.calm candidates --search cu-search --limit 5
+calm validate geometry.calm
+calm export geometry.calm outputs/POSCAR --name cu-interface --metadata json
+calm export geometry.calm outputs/evidence.jsonl.gz --manifest
+calm validate --manifest outputs/evidence.jsonl.gz
+calm prepare geometry.calm local-work cu-interface cu-interface --operation characterize --jobs 2
+calm run local-work 0 --checkpoint result
+calm run local-work 1
+calm status local-work
+calm collect geometry.calm local-work
+calm restart local-work
+```
+
+The final command returns a null plan when no items are missing or
+interrupted. Review `counts`, `issues` and `items` from status or collection
+to decide whether a retry is appropriate. The commands accept
+`--output-directory` if workers wrote to a separate location. Pass that same
+location when checking, collecting or restarting. Use repeated `--job`
+arguments for a subset of jobs in status or collection.
+
+For `prepare`, give names in work order. A saved selection preserves its
+positions, including repeats. A saved query freezes the current matches.
+A saved search supplies its retained candidates. Use `--operation build`
+with candidates and, for example, `--settings '{"gap":1.8}'` to set both
+gaps in Å. Use `evaluate_energy` or `relax_interface` for built interfaces in
+a project with a potential. The worker needs the same software and any
+required potential resources. The `--retention` option controls relaxation
+history. For the latter projects, use `calm validate PROJECT --manifest FILE`
+to check potential scope along with local resources.
+
+### SLURM array example
+
+These scripts assume CALM is on the execution path. Choose the account,
+partition, time, memory and working directory for your site. Run preparation
+where the project is available, then stage the entire plan directory on the
+cluster. Only the plan, shared inputs and any required model files need to
+reach workers. Two inputs here produce two zero-based jobs.
+
+```bash
+calm prepare geometry.calm cluster-work cu-interface cu-interface --operation characterize --jobs 2
+```
+
+Save the worker as `worker.sh` and run it from the directory containing
+`cluster-work`. Select a node-local scratch location when available.
+
+```bash
+#!/bin/bash
+#SBATCH --array=0-1
+set -eu
+calm run cluster-work "$SLURM_ARRAY_TASK_ID" --scratch "${SLURM_TMPDIR:-/tmp}"
+```
+
+Save the collector as `collect.sh`. Run it where the database and completed
+files are available. It imports verified attempts even when some jobs fail.
+Keep the exit status and the report. If the database stays on a laptop,
+transfer the result files back beside the original plan and run this
+collector locally after all workers stop.
+
+```bash
+#!/bin/bash
+set -eu
+calm collect geometry.calm cluster-work > collection.json
+```
+
+When the collector can access the project at the site, submit it with
+`afterany` so a failed job still leads to a report. Submission is a user action.
+
+```bash
+array_id=$(sbatch --parsable worker.sh)
+sbatch --dependency="afterany:${array_id%%;*}" collect.sh
+```
+
+Use `calm restart cluster-work` for missing or interrupted positions. For a
+deliberate retry of failed item 1, use
+`calm restart cluster-work --status failed --index 1 --reason "Input resource restored"`.
+Read the returned original indices and new job count. Pass the returned
+retry JSON path to `run`, `status` and `collect`. Number the new jobs from
+zero. Reusing the original plan would target the original results files.

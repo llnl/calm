@@ -96,6 +96,9 @@ grace = ["tensorpotential"]
 mace = ["mace-torch"]
 chgnet = ["chgnet"]
 
+[project.scripts]
+calm = "calm.project.cli:main"
+
 [project.urls]
 Homepage = "https://czgitlab.llnl.gov/weitzner/calm"
 Repository = "https://czgitlab.llnl.gov/weitzner/calm"

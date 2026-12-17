@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P09 implemented. P10 and P11 remain.
+- **Status** — P01–P10 implemented. P11 remains.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
@@ -487,6 +487,6 @@ are public. P04 uses chained filters and grouped Boolean conditions.
 P08 uses a JSON plan, a shared ZIP archive and one checksummed file per job.
 The initial configurable checkpoint defaults are 20 items or 30 seconds.
 P09 uses Matplotlib for both static and interactive candidate plots.
-Review the CLI interface at P10. Qualify scientific
+P10 provides the `calm` command with JSON output and explicit exit codes. Qualify scientific
 definitions before enabling new descriptors. No additional dependencies,
 release designation, migration or production changes follow from this proposal.

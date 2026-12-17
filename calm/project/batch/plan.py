@@ -134,9 +134,17 @@ def prepare_batch(
     job that must succeed. The plan and shared inputs must travel together.
     No project or calculator is opened. Existing outputs are protected.
     """
-    directory = Path(directory).expanduser().absolute()
     config = controls(operation, settings, potential, retention)
+    return _write_plan(directory, items, config, jobs, requires)
+
+
+def _write_plan(directory, items, config, jobs, requires, *, expected_scope=None):
+    """Publish only after checking the exact controls frozen into the plan."""
+    directory = Path(directory).expanduser().absolute()
+    operation = config["operation"]
     scope = ProjectScope(canonical_json(config["scope"]))
+    if expected_scope is not None and expected_scope != scope:
+        raise ValueError("Potential resources differ from the originating project.")
     dependencies = {}
     for i, parents in (requires or {}).items():
         if type(i) is not int:

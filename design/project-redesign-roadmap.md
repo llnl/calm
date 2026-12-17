@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P09 complete. P10 and P11 remain.
+- **Status** — P01–P10 complete. P11 remains.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P10 and P11 are the remaining milestones. The
+P11 is the remaining milestone. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -498,7 +498,15 @@ different results remain in labeled groups.
 
 ### P10 — Expose the same workflows in scripts and the CLI
 
-Check command help, exit codes, failure details, exported paths, result counts
+**Implemented.** The [console interface](../docs/use/projects.md#run-calm-from-a-shell)
+uses the Python services for inspection, validation, export and job handling.
+[Command checks](../tests/unit/project/test_cli_p10.py) cover success,
+partial collection, explicit retries, changed resource identity, missing
+projects and exact repeated positions. The local shell tutorial ran from a
+freshly built wheel. Two simulated array tasks produced two verified imports.
+The submission example passed Bash syntax checking. No scheduler was used.
+
+**Acceptance criteria.** Check command help, exit codes, failure details, exported paths, result counts
 and restart selections against Python operations. Cover summary, inspection,
 validation, export, preparation, status, collection and recovery. Demonstrate a
 local shell run and document equivalent user-controlled SLURM scripts.
