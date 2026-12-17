@@ -840,11 +840,28 @@ controls. Do not copy private inputs into fixtures.
     `python -m pytest -q --tb=short tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/slab/test_{stacking_limit,signed_frames}.py tests/unit/bulk/test_cif_occupancy.py tests/unit/slab/test_surface_snapshot.py tests/unit/interface/test_m02d_reduced_b05.py tests/unit/test_exports_p07.py tests/architecture/test_{structure_and_utility_ownership,interface_slab_public_layout,import_layout}.py tests/repository/test_documentation_{greenfield_understand_contract,site_integrity,public_content}.py`
     passed 184 including those nine, zero failures/skips.
     `python -m ruff check tests/slab/test_molecular_transport.py` passed.
-- [ ] **MOL04 · Exercise disorder and unsupported classification.** Depends on: C03b, C05a1.
+- [x] **MOL04 · Exercise disorder and unsupported classification.** Depends on: C03b, C05a1.
   Retain raw ASE occupancy metadata. Require an explicit ordered model for
   partial occupancy or mixed species. Pair an ordered control with a split
   site showing the same displayed element. Verify a valid cut with zero
   breaks, invalid group input and unsupported classification remain distinguishable.
+  **Evidence** — `git log -1 --grep='^MOL04:'`. On 2ffba69 the existing
+  occupancy, stacking and carbonate tests passed 51. Added raw ASE CIF
+  controls for 75% O, O/F sharing a position and two O sites separated
+  by 0.2 Å with 75/25 occupancy. Material and surface creation require
+  an ordered model. The ordered motif retained all three signed vectors
+  on (001) shift 2. An unknown declared site failed separately. On (100)
+  all 96 order residuals exceed 0.001, best at 34. Verified the specific
+  classification failure and retained occupancy and kind metadata.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality` and
+    `$calm-performance`. Post-implementation reviewers `calm_science`,
+    `calm_quality` and `calm_performance` confirmed the projection, distinct
+    outcomes and bounded in-memory controls. No production change or
+    timing comparison needed.
+  - `python -m pytest -q --tb=short tests/slab/test_molecular_evidence.py tests/unit/bulk/test_cif_occupancy.py tests/slab/test_stacking_limit.py tests/slab/test_carbonate_images.py`
+    passed 55. `python -m pytest -q --tb=short tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/slab/test_{stacking_limit,signed_frames}.py tests/unit/bulk/test_cif_occupancy.py tests/unit/slab/test_surface_snapshot.py tests/unit/interface/test_m02d_reduced_b05.py tests/unit/test_exports_p07.py tests/architecture/test_{structure_and_utility_ownership,interface_slab_public_layout,import_layout}.py tests/repository/test_documentation_{greenfield_understand_contract,site_integrity,public_content}.py`
+    passed 188 including the focused cases, zero failures/skips.
+    `python -m ruff check tests/slab/test_molecular_evidence.py` passed.
 
 **Admission for every candidate below.** Each task depends on MOL03 and
 MOL04 and can run independently once input acquisition is authorized. Use
