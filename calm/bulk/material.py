@@ -71,13 +71,15 @@ class Material(Plottable, ObservableInput):
         cells. An ambiguous merge raises ValueError when that cell is requested.
         Choose "original_only" to retain properties on the submitted state
         and use geometry alone for standardized cells and slab generation.
-        Metadata belongs to the original state. Unsupported data raise before
+        ASE CIF symmetry becomes descriptive JSON. CIF site kinds alone
+        stay with the original input. Unsupported data raise before
         copying. The caller's atoms and calculator are never modified.
         """
         if not isinstance(atoms, Atoms):
             raise TypeError(f"atoms must be ase.Atoms, got {type(atoms).__name__}.")
         if property_policy not in ("map", "original_only"):
             raise ValueError("property_policy must be 'map' or 'original_only'.")
+        atoms = input_properties.normalize_symmetry(atoms)
         input_properties.validate(atoms)
         invalid_species = [
             int(number)

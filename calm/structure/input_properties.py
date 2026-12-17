@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
+from copy import copy as shallow_copy, deepcopy
 from itertools import product
 from math import isfinite
 
@@ -11,6 +11,7 @@ from ase import Atoms
 from ase.constraints import FixAtoms
 
 _REQUIRED = {"numbers", "positions"}
+_SPACEGROUP_SCHEMA = "calm.ase_spacegroup.v1"
 # These are calculator outputs. ASE initial conditions have distinct names.
 _RESULTS = {"magmoms", "charges", "forces", "energies", "stresses"}
 _DTYPES = {
@@ -44,6 +45,28 @@ def _check_json(value, path, ancestors):
     ancestors.remove(id(value))
 
 
+def normalize_symmetry(atoms: Atoms) -> Atoms:
+    """Expose ASE CIF symmetry as descriptive JSON without changing the input."""
+    if type(atoms.info) is not dict or "spacegroup" not in atoms.info:
+        return atoms
+    from ase.spacegroup import Spacegroup
+
+    group = atoms.info["spacegroup"]
+    if type(group) is not Spacegroup:
+        return atoms
+    # CIFs can specify operations explicitly. A space group number and
+    # setting alone need not describe the supplied operation list.
+    metadata = {
+        "schema": _SPACEGROUP_SCHEMA,
+        "number": group.no, "setting": group.setting, "symbol": group.symbol,
+        "centrosymmetric": group.centrosymmetric, "subtrans": group.subtrans.tolist(),
+        "rotations": group.rotations.tolist(), "translations": group.translations.tolist(),
+    }
+    view = shallow_copy(atoms)
+    view.info = {**atoms.info, "spacegroup": metadata}
+    return view
+
+
 def validate_occupancy(atoms: Atoms) -> None:
     """Verify ASE CIF site kinds before standardization loses the decoration."""
     def full(value):
@@ -63,15 +86,16 @@ def validate_occupancy(atoms: Atoms) -> None:
             values.shape != (len(atoms),) or values.dtype.kind not in "fiu" or not np.all(values == 1)
         ):
             raise ValueError(message)
+    kinds = atoms.arrays.get("spacegroup_kinds")
+    if kinds is not None and (
+        kinds.shape != (len(atoms),) or kinds.dtype.kind not in "iu" or np.any(kinds < 0)
+    ):
+        raise ValueError("ASE spacegroup_kinds must give one nonnegative integer per atom for occupancy.")
     if "occupancy" not in atoms.info:
         return
 
     table = atoms.info["occupancy"]
-    kinds = atoms.arrays.get("spacegroup_kinds")
-    if (
-        type(table) is not dict or not table
-        or kinds is None or kinds.shape != (len(atoms),) or kinds.dtype.kind not in "iu"
-    ):
+    if type(table) is not dict or not table or kinds is None:
         raise ValueError(message)
     # ASE's CIF reader may display only the dominant species of a mixture.
     # Check all rows, including alternatives omitted by symmetry expansion.
@@ -256,6 +280,15 @@ def mapping(
     source: Atoms, conventional: Atoms, primitive: Atoms, record: dict, policy: str
 ) -> dict:
     """Record a target-to-source mapping or a deliberate original-only choice."""
+    # CIF kind numbers index the submitted occupancy table. They have
+    # no meaning on a newly standardized cell or slab without that table.
+    group = source.info.get("spacegroup")
+    if (
+        source.arrays.keys() - _REQUIRED == {"spacegroup_kinds"}
+        and not source.constraints and isinstance(group, dict)
+        and group.get("schema") == _SPACEGROUP_SCHEMA
+    ):
+        return {"policy": "original_only"}
     if policy == "original_only":
         return {"policy": policy}
     transform = np.array(record["transformation_matrix_input_from_standardized"])

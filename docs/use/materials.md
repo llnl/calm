@@ -63,6 +63,14 @@ under both property policies. Supply an explicit ordered model for
 a disordered material. Removing the occupancy information can hide a
 partial site from subsequent checks.
 
+For ordered CIF input, CALM converts ASE’s `info["spacegroup"]` object to
+a descriptive dictionary with the number, setting, symbol, inversion flag,
+sublattice translations, rotations and translations. CALM determines
+symmetry from the submitted geometry. When `spacegroup_kinds` is the only
+site array beyond numbers and positions, the CIF indices remain with the
+original input and occupancy table. Additional site properties and
+constraints still require an explicit choice for slab generation.
+
 Original inputs support nested finite JSON metadata with string keys,
 Boolean and integer arrays, 32-bit and 64-bit floating-point arrays, and
 `FixAtoms` groups with nonnegative indices. Metadata stays on the original

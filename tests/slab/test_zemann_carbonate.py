@@ -58,9 +58,12 @@ def test_monoclinic_010_finite_cut():
     np.testing.assert_allclose(distances[:, :3], [[short, short, axial]]*4, atol=1e-9, rtol=0)
     assert np.all(distances[:, 3] > 3)
 
-    # Isolate cut geometry from the separate ASE Spacegroup import check.
-    bulk.info.pop("spacegroup")
-    material = calm.Material.from_ase(bulk, property_policy="original_only")
+    material = calm.Material.from_ase(bulk)
+    snapshot = material.to_ase()
+    assert snapshot.info["spacegroup"]["number"] == 15
+    np.testing.assert_array_equal(snapshot.info["spacegroup"]["rotations"], bulk.info["spacegroup"].rotations)
+    np.testing.assert_array_equal(snapshot.numbers, bulk.numbers)
+    np.testing.assert_array_equal(snapshot.positions, bulk.positions)
     surface = calm.generate_surfaces(material, miller=(0, 1, 0), layers=1, vacuum=5).one(termination_shift=3)
     slab = surface.to_ase()
     assert Counter(slab.symbols) == {"Li": 4, "C": 2, "O": 6}

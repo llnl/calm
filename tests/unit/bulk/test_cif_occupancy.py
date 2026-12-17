@@ -89,3 +89,75 @@ def test_ordered_reordered_and_repeated_kinds_remain_usable():
     assert material.to_ase().info["occupancy"] == source.info["occupancy"]
     surface = calm.generate_surfaces(material, miller=(0, 0, 1), layers=1)[0]
     assert sorted(surface.to_ase().symbols) == ["Li", "N", "O"]
+
+
+def test_raw_ordered_cif_retains_metadata_and_reaches_slab():
+    from ase.spacegroup import Spacegroup
+
+    atoms = crystal(raw=True)
+    atoms.info["batch"] = {"ids": [2, 4]}
+    group = atoms.info["spacegroup"]
+    material = calm.Material.from_ase(atoms)
+    restored = material.to_ase()
+    assert atoms.info["spacegroup"] is group and isinstance(group, Spacegroup)
+    assert restored.info["batch"] == {"ids": [2, 4]}
+    assert restored.info["occupancy"] == atoms.info["occupancy"]
+    assert restored.info["spacegroup"]["number"] == 1
+    for key, array in atoms.arrays.items():
+        np.testing.assert_array_equal(restored.arrays[key], array)
+    np.testing.assert_array_equal(restored.cell, atoms.cell)
+    np.testing.assert_array_equal(restored.pbc, atoms.pbc)
+    restored.info["batch"]["ids"].clear()
+    assert material.to_ase().info["batch"] == {"ids": [2, 4]}
+    for source in (atoms, material, material.to_ase()):
+        slab = calm.generate_surfaces(source, miller=(0, 0, 1), layers=1)[0]
+        assert sorted(slab.to_ase().symbols) == ["Li", "N", "O"]
+
+
+def test_normalization_is_limited_to_ase_symmetry():
+    atoms = crystal(raw=True)
+    atoms.info["other"] = atoms.info["spacegroup"]
+    with pytest.raises(ValueError, match="other"):
+        calm.Material.from_ase(atoms)
+    atoms.info.pop("other")
+    atoms.info["spacegroup"] = object()
+    with pytest.raises(ValueError, match="spacegroup"):
+        calm.Material.from_ase(atoms)
+    tagged = crystal(raw=True)
+    tagged.set_tags([1, 2, 3])
+    with pytest.raises(ValueError, match="original_only"):
+        calm.generate_surfaces(tagged, miller=(0, 0, 1), layers=1)
+
+
+def test_public_project_replays_normalized_cif(tmp_path):
+    pytest.importorskip("sqlalchemy")
+    atoms = crystal(raw=True)
+    material = calm.Material.from_ase(atoms)
+    with calm.open_project(tmp_path) as project:
+        project.save(material, name="cif")
+    with calm.open_project(tmp_path, read_only=True) as project:
+        replay = project.load("cif")
+    assert replay.scientific_id == material.scientific_id
+    assert replay.to_ase().info == material.to_ase().info
+    np.testing.assert_array_equal(replay.to_ase().arrays["spacegroup_kinds"], [0, 1, 2])
+    assert len(calm.generate_surfaces(replay, miller=(0, 0, 1), layers=1)) > 0
+
+
+def test_similar_json_metadata_preserves_existing_property_policy():
+    atoms = crystal()
+    atoms.info["spacegroup"] = {"number": 1, "setting": 1, "rotations": [], "translations": []}
+    material = calm.Material.from_ase(atoms)
+    assert material.standardization["property_transfer"]["policy"] == "map"
+
+
+def test_cif_without_occupancy_still_requires_valid_kind_indices():
+    text = CIF.format(li=1, extra="").replace("_atom_site_occupancy\n", "")
+    source = "\n".join(line.removesuffix(" 1") if line.startswith(("Li1 ", "O1 ", "N1 ")) else line
+                       for line in text.splitlines())
+    atoms = read(BytesIO(source.encode()), format="cif")
+    assert "occupancy" not in atoms.info
+    assert calm.Material.from_ase(atoms).standardization["property_transfer"]["policy"] == "original_only"
+    for invalid in (np.array([-1, 1, 2]), np.array([.5, 1., 2.]), np.ones((3, 2), dtype=int)):
+        atoms.arrays["spacegroup_kinds"] = invalid
+        with pytest.raises(ValueError, match="spacegroup_kinds"):
+            calm.Material.from_ase(atoms)
