@@ -899,10 +899,26 @@ Do not generate missing H atoms. Record the actual revision in each test.
     `python -m pytest -q --tb=short tests/slab/test_urea_molecular_cut.py tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
     passed 114 including focused checks, zero failures/skips.
     `python -m ruff check tests/slab/test_urea_molecular_cut.py` passed. Test-only change.
-- [ ] **MOL06 · Naphthalene.** [COD 2100606](https://qiserver.ugr.es/cod/2100606.html), target r303130.
+- [x] **MOL06 · Naphthalene.** [COD 2100606](https://qiserver.ugr.es/cod/2100606.html), target r303130.
   F. P. A. Fabbiani, D. R. Allan, S. Parsons and C. R. Pulham.
   Check both fused cycles and the shared C–C edge once per occurrence,
   plus the C–H assignments. Record pressure and phase.
+  **Evidence** — `git log -1 --grep='^MOL06:'`. On 82308c1 verified
+  [COD 2100606](https://qiserver.ugr.es/cod/2100606.cif), CC0 r301802,
+  with IUCr article attribution and SHA-256 in the test. Monoclinic P 21/a,
+  2.1 GPa, 298(2) K. Raw ASE warned about interpreting the monoclinic
+  setting. Explicit operations reproduced all 36 source positions and
+  full occupancies, including 16 deposited riding H. Signed inversion
+  mates and independent ring walks agree with the deposited bond lengths.
+  (010) shift 12 exposes three C–C edges per face. Shift 5 exposes three
+  C–C and one C–H. `calm_science` verified opposite traversal of the shared
+  edge and its single count, `calm_quality` requested the added check of
+  top padding and `calm_performance` confirmed bounded work.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality` and `$calm-performance`.
+    `python -m pytest -q --tb=short tests/slab/test_naphthalene_molecular_cut.py` passed 1.
+    `python -m pytest -q --tb=short tests/slab/test_naphthalene_molecular_cut.py tests/slab/test_urea_molecular_cut.py tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
+    passed 115 including focused checks, zero failures/skips.
+    `python -m ruff check tests/slab/test_naphthalene_molecular_cut.py` passed. Test-only change.
 - [ ] **MOL07 · Orthorhombic α-S₈.** [COD 9011362](https://www.crystallography.net/9011362.html), target r293656.
   S. J. Rettig and J. Trotter. Verify eight distinct ring sites, closure
   with zero winding and a negative control with one incorrect image.
