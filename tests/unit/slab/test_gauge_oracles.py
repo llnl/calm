@@ -39,3 +39,51 @@ def test_stacking_wider_square_and_half_tie(scale):
     tie = ((2, 0, 0), (0, 2, 0), (-3, 1, 4))
     assert minimum(tie, 2, (2, 0))[0] == (1, 0)
     np.testing.assert_array_equal(minimize_shear(W, U, V, np.array(tie).T * scale), [1, 0, 1])
+
+
+@pytest.mark.parametrize("factor", [2.**-300, 1., 2.**300])
+def test_tilt_default_including_exact_boundary_ties(factor):
+    from calm.slab.oriented._lattice import _c_tilt_reduction_matrix
+
+    for rows in skew_cells():
+        pair, _, boundary = minimum(rows, 6, dimensions=2)
+        cell = np.array(rows)*factor
+        if boundary:
+            with pytest.raises(BoundedGaugeSearchError, match="boundary"):
+                _c_tilt_reduction_matrix(cell)
+        else:
+            actual, transform = _c_tilt_reduction_matrix(cell)
+            assert actual == pair
+            np.testing.assert_array_equal(transform, [[1, 0, 0], [0, 1, 0], [*pair, 1]])
+
+
+def test_tilt_near_tie_and_wider_square():
+    from calm.slab.oriented._lattice import _c_tilt_reduction_matrix
+    from engineering.qualification.surface_gauges import tilt_oracle
+
+    # Decimal (1,0) and (-6,1) tie. For these binary64 values (-6,1)
+    # is strictly better, so the radius-six boundary must be reported.
+    cell = np.array([[1., 0, 0], [7.2, .1, 0], [-1.12, -.01, 2.]])
+    assert tilt_oracle(cell, 6)[::2] == ((-6, 1), True)
+    with pytest.raises(BoundedGaugeSearchError, match="boundary"):
+        _c_tilt_reduction_matrix(cell)
+
+    rows = ((100, 0, 0), (290, 10, 0), (-136, -4, 200))
+    small, first, edge = minimum(rows, 6, dimensions=2)
+    large, second, outer = minimum(rows, 18, dimensions=2)
+    assert not edge and not outer and second < first
+    assert small == (4, -1) and large == (7, -2)
+    for radius, expected in ((6, small), (18, large)):
+        assert _c_tilt_reduction_matrix(np.array(rows)/100, search=radius)[0] == expected
+
+
+def test_tilt_translated_square_and_unsupported_center():
+    from calm.slab.oriented._lattice import _c_tilt_reduction_matrix
+
+    # Subtract 11*a and add 7*b to the original c vector.
+    rows = ((100, 0, 0), (290, 10, 0), (794, 66, 200))
+    pair, _, boundary = minimum(rows, 6, (11, -7), dimensions=2)
+    assert pair == (15, -8) and not boundary
+    assert _c_tilt_reduction_matrix(np.array(rows))[0] == pair
+    with pytest.raises(BoundedGaugeSearchError, match="integer range"):
+        _c_tilt_reduction_matrix(np.array([[1., 0, 0], [0, 1, 0], [-2.**63, 0, 1]]))

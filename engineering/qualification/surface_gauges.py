@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from itertools import product
+from fractions import Fraction
 import sys
 from time import perf_counter
 
@@ -11,6 +12,7 @@ import numpy as np
 
 from calm.exceptions import BoundedGaugeSearchError
 from calm.slab.oriented._primitive import minimize_shear
+from calm.slab.oriented._lattice import _c_tilt_reduction_matrix
 
 
 def skew_cells():
@@ -43,19 +45,37 @@ def shear(cell, radius):
     return tuple(result[:2])
 
 
+def tilt(cell, radius):
+    pair, transform = _c_tilt_reduction_matrix(cell, search=radius)
+    if not np.array_equal(transform, [[1, 0, 0], [0, 1, 0], [*pair, 1]]):
+        raise ValueError("Unexpected tilt transformation.")
+    return pair
+
+
+def tilt_oracle(cell, radius):
+    """Oracle for these skew fixtures, all with rounded center (0, 0)."""
+    # Decimals such as 0.8 do not denote exact binary floats. Compare the
+    # actual received inputs using rational arithmetic, including near ties.
+    rows = [[Fraction(float(v)) for v in row[:2]] for row in cell]
+    return minimum(rows, radius, dimensions=2)
+
+
 def main():
     import resource
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--radius", type=int, required=True)
-    radius = parser.parse_args().radius
+    parser.add_argument("--tilt", action="store_true")
+    options = parser.parse_args()
+    radius = options.radius
+    evaluate = tilt if options.tilt else shear
     rows = tuple(skew_cells())
     cells = [np.array(row) / 100 for row in rows]
     results = []
     start = perf_counter()
     for cell in cells:
         try:
-            results.append(shear(cell, radius))
+            results.append(evaluate(cell, radius))
         except BoundedGaugeSearchError as exc:
             if "boundary" not in str(exc):
                 raise
@@ -63,12 +83,15 @@ def main():
     elapsed = perf_counter() - start
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     mib = peak / (2**20 if sys.platform == "darwin" else 2**10)
-    for row, actual in zip(rows, results, strict=True):
-        pair, _, boundary = minimum(row, radius)
+    failures = []
+    for row, cell, actual in zip(rows, cells, results, strict=True):
+        pair, _, boundary = tilt_oracle(cell, radius) if options.tilt else minimum(row, radius)
         if actual != (None if boundary else pair):
-            raise ValueError(f"Unexpected result for {row}: {actual}, optimum {pair}, boundary {boundary}")
-    print(f"radius={radius} cases={len(rows)} boundary={results.count(None)} "
-          f"elapsed_ms={1000*elapsed:.2f} peak_MiB={mib:.2f}")
+            failures.append((row, actual, pair, boundary))
+    print(f"{evaluate.__name__} radius={radius} cases={len(rows)} boundary={results.count(None)} "
+          f"elapsed_ms={1000*elapsed:.2f} peak_MiB={mib:.2f} mismatches={len(failures)}")
+    if failures:
+        raise ValueError(f"First failure (rows, observed, optimum, boundary): {failures[0]}")
 
 
 if __name__ == "__main__":

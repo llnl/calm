@@ -85,6 +85,15 @@ an error. Even an interior winner can have a shorter equivalent outside
 the square for a skew basis. This choice represents the lattice and
 introduces no physical shear.
 
+### Bounded c-tilt search
+
+After orienting the slab, CALM separately minimizes the lateral projection
+of the third cell vector. This search extends six integer steps on each
+side of the rounded continuous solution. Squared lateral lengths are
+compared exactly for the supplied binary coordinates. Ties favor smaller
+integer coefficients. A minimum on the boundary is rejected. A larger
+search can yield a smaller tilt even when the six-step minimum is interior.
+
 ## How CALM uses it
 
 `calm.generate_surfaces(material, miller=..., layers=..., vacuum=...)` returns

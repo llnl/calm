@@ -9,6 +9,7 @@ minimal environments.
 
 from __future__ import annotations
 
+from fractions import Fraction
 import math
 from numbers import Integral, Real
 from typing import Any, Sequence
@@ -386,44 +387,38 @@ def _c_tilt_reduction_matrix(
     )
     a_xy = cell[0, :2]
     b_xy = cell[1, :2]
-    c_xy = cell[2, :2]
     if _relative_inplane_determinant(a_xy, b_xy) <= tolerance:
         raise ValueError("In-plane lattice is nearly singular; cannot reduce c tilt")
 
-    scale = max(
-        float(np.max(np.abs(a_xy))),
-        float(np.max(np.abs(b_xy))),
-        float(np.max(np.abs(c_xy))),
-        np.finfo(float).tiny,
-    )
-    basis = np.column_stack([a_xy / scale, b_xy / scale])
-    try:
-        coefficients = np.linalg.solve(basis, c_xy / scale)
-    except np.linalg.LinAlgError as exc:
-        raise BoundedGaugeSearchError(
-            "Unable to solve the continuous c-tilt gauge center."
-        ) from exc
-    if not np.all(np.isfinite(coefficients)):
-        raise BoundedGaugeSearchError("The c-tilt gauge center is nonfinite.")
-    rounded = np.rint(-coefficients)
-    max_int = float(np.iinfo(np.int64).max)
-    if float(np.max(np.abs(rounded))) > max_int:
+    # Each finite binary64 component is an integer divided by a power
+    # of two. One common denominator preserves the exact order of the
+    # squared lengths, including ties between boundary and interior
+    # points. Normalizing each trial in floating point can reverse it.
+    ratios = [float(value).as_integer_ratio() for value in cell[:, :2].flat]
+    denominator = max(d for _, d in ratios)
+    ax, ay, bx, by, cx, cy = (n * (denominator // d) for n, d in ratios)
+    determinant = ax * by - ay * bx
+    if not determinant:
+        raise ValueError("In-plane lattice is singular; cannot reduce c tilt")
+    # Solve m*a + n*b = -c in the plane and round half to even.
+    center_m = round(Fraction(bx * cy - by * cx, determinant))
+    center_n = round(Fraction(ay * cx - ax * cy, determinant))
+    limit = np.iinfo(np.int64)
+    if any(not limit.min <= k <= limit.max for k in (center_m, center_n)):
         raise BoundedGaugeSearchError(
             "The c-tilt gauge center exceeds the supported integer range."
         )
-    center_m, center_n = rounded.astype(np.int64)
 
-    best_key: tuple[float, int, int, int, int, int] | None = None
+    best_key: tuple[int, int, int, int, int, int] | None = None
     best_pair: tuple[int, int] | None = None
     best_delta: tuple[int, int] | None = None
     for delta_m in range(-radius, radius + 1):
         for delta_n in range(-radius, radius + 1):
-            m = int(center_m) + delta_m
-            n = int(center_n) + delta_n
-            residual = c_xy / scale + m * a_xy / scale + n * b_xy / scale
-            objective = float(np.dot(residual, residual))
-            if not np.isfinite(objective):
-                raise BoundedGaugeSearchError("The c-tilt objective became nonfinite.")
+            m = center_m + delta_m
+            n = center_n + delta_n
+            dx = cx + m * ax + n * bx
+            dy = cy + m * ay + n * by
+            objective = dx * dx + dy * dy
             key = (
                 objective,
                 abs(m) + abs(n),
@@ -446,6 +441,8 @@ def _c_tilt_reduction_matrix(
         )
 
     m, n = best_pair
+    if any(not limit.min <= k <= limit.max for k in best_pair):
+        raise BoundedGaugeSearchError("The c-tilt gauge exceeds the supported integer range.")
     row_transform = np.array(
         [[1, 0, 0], [0, 1, 0], [m, n, 1]],
         dtype=int,
