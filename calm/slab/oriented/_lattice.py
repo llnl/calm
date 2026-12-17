@@ -376,17 +376,35 @@ def _relative_inplane_determinant(a_xy: np.ndarray, b_xy: np.ndarray) -> float:
     return abs(determinant) / norm_product
 
 
+def _integer_rows(cell: np.ndarray) -> np.ndarray:
+    """Scale finite binary64 rows by one common power of two, exactly."""
+    ratios = [float(value).as_integer_ratio() for value in cell.flat]
+    denominator = max(d for _, d in ratios)
+    return np.array([n * (denominator // d) for n, d in ratios], dtype=object).reshape(cell.shape)
+
+
+def _projected_tie_score(cell: np.ndarray, m: int, n: int) -> float:
+    """Preserve the historical slab origin among exact crystallographic ties."""
+    a, b, c = cell[:, :2]
+    scale = max(float(np.max(np.abs(cell[:, :2]))), np.finfo(float).tiny)
+    residual = c / scale + m * a / scale + n * b / scale
+    return float(np.dot(residual, residual))
+
+
 def _c_tilt_reduction_matrix(
     cell_row: np.ndarray,
     *,
+    source_rows: np.ndarray | None = None,
     search: int = DEFAULT_C_TILT_SEARCH_RADIUS,
     singular_tol: float = DEFAULT_C_TILT_SINGULAR_TOLERANCE,
 ) -> tuple[tuple[int, int], np.ndarray]:
     """Return a certified bounded integer c-tilt gauge.
 
     The search enumerates ``c <- c + m*a + n*b`` in the square neighborhood
-    centered on the rounded continuous least-squares solution.  Ties use
-    ``(objective, |m|+|n|, |m|, |n|, m, n)``.  A minimizer on the declared
+    centered on the rounded continuous least-squares solution. Optional
+    integer source rows give the unrotated lattice at a common scale.
+    For exact source ties only, retain the historical projected score
+    before comparing ``(|m|+|n|, |m|, |n|, m, n)``. A minimizer on the declared
     boundary is not certified and raises rather than implying global
     closest-vector optimality.
     """
@@ -401,19 +419,18 @@ def _c_tilt_reduction_matrix(
     if _relative_inplane_determinant(a_xy, b_xy) <= tolerance:
         raise ValueError("In-plane lattice is nearly singular; cannot reduce c tilt")
 
-    # Each finite binary64 component is an integer divided by a power
-    # of two. One common denominator preserves the exact order of the
-    # squared lengths, including ties between boundary and interior
-    # points. Normalizing each trial in floating point can reverse it.
-    ratios = [float(value).as_integer_ratio() for value in cell[:, :2].flat]
-    denominator = max(d for _, d in ratios)
-    ax, ay, bx, by, cx, cy = (n * (denominator // d) for n, d in ratios)
-    determinant = ax * by - ay * bx
+    # The component normal to a,b is constant. Comparing full lengths
+    # before rotation avoids turning a crystal symmetry into a false split.
+    rows = _integer_rows(cell[:, :2]) if source_rows is None else source_rows
+    gram = rows @ rows.T
+    aa, ab, ac = gram[0]
+    bb, bc = gram[1, 1:]
+    determinant = aa * bb - ab * ab
     if not determinant:
         raise ValueError("In-plane lattice is singular; cannot reduce c tilt")
     # Solve m*a + n*b = -c in the plane and round half to even.
-    center_m = round(Fraction(bx * cy - by * cx, determinant))
-    center_n = round(Fraction(ay * cx - ax * cy, determinant))
+    center_m = round(Fraction(ab * bc - bb * ac, determinant))
+    center_n = round(Fraction(ab * ac - aa * bc, determinant))
     limit = np.iinfo(np.int64)
     if any(not limit.min <= k <= limit.max for k in (center_m, center_n)):
         raise BoundedGaugeSearchError(
@@ -427,9 +444,8 @@ def _c_tilt_reduction_matrix(
         for delta_n in range(-radius, radius + 1):
             m = center_m + delta_m
             n = center_n + delta_n
-            dx = cx + m * ax + n * bx
-            dy = cy + m * ay + n * by
-            objective = dx * dx + dy * dy
+            # Squared length less the common c.c term.
+            objective = m * (aa * m + 2 * (ab * n + ac)) + n * (bb * n + 2 * bc)
             key = (
                 objective,
                 abs(m) + abs(n),
@@ -438,7 +454,13 @@ def _c_tilt_reduction_matrix(
                 m,
                 n,
             )
-            if best_key is None or key < best_key:
+            better = best_key is None or key < best_key
+            if source_rows is not None and best_key is not None and objective == best_key[0]:
+                score = _projected_tie_score(cell, m, n)
+                previous = _projected_tie_score(cell, best_key[-2], best_key[-1])
+                if score != previous:
+                    better = score < previous
+            if better:
                 best_key = key
                 best_pair = (m, n)
                 best_delta = (delta_m, delta_n)

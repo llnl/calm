@@ -86,9 +86,12 @@ introduces no physical shear.
 
 After orienting the slab, CALM separately minimizes the lateral projection
 of the third cell vector. This search extends six integer steps on each
-side of the rounded continuous solution. Squared lateral lengths are
-compared exactly for the supplied binary coordinates. Ties favor smaller
-integer coefficients. A minimum on the boundary is rejected. A larger
+side of the rounded continuous solution. Adding in-plane vectors leaves
+the normal component unchanged. CALM can therefore compare full squared
+lengths exactly in the primitive lattice before rotation. For an exact tie,
+CALM keeps the historical choice of slab origin by comparing the normalized
+in-plane projections in the rotated frame, then favoring smaller integer
+coefficients. A minimum on the boundary is rejected. A larger
 search can yield a smaller tilt even when the six-step minimum is interior.
 
 ## How CALM uses it

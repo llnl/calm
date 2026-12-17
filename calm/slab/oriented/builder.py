@@ -55,6 +55,7 @@ from calm.slab.oriented._lattice import (
     _compute_R_from_ab_to_xy,
     _compute_R_from_normal_and_inplane,
     _embed_u2_into_u3,
+    _integer_rows,
     _nonnegative_finite_float,
     _normal_sign,
     _positive_finite_float,
@@ -409,12 +410,14 @@ def _reduce_inplane_by_metric(
 def _reduce_c_tilt_integer(
     atoms: Atoms,
     *,
+    source_rows: np.ndarray | None = None,
     search: int = DEFAULT_C_TILT_SEARCH_RADIUS,
     singular_tol: float = DEFAULT_C_TILT_SINGULAR_TOLERANCE,
 ) -> tuple[Atoms, tuple[int, int], ArrayF]:
     """Apply the bounded integer gauge ``c <- c + m a + n b``."""
     pair, row_transform = _c_tilt_reduction_matrix(
         np.asarray(atoms.cell.array, dtype=float),
+        source_rows=source_rows,
         search=search,
         singular_tol=singular_tol,
     )
@@ -1111,8 +1114,12 @@ def build_oriented_slab(
     c_tilt_transform = None
     c_tilt_pair = None
     if reduce_c_tilt:
+        source_rows = primitive_supercell_row @ _integer_rows(primitive.cell.array)
+        if inplane_transform is not None:
+            source_rows = inplane_transform.T @ source_rows
         oriented, c_tilt_pair, c_tilt_transform = _reduce_c_tilt_integer(
             oriented,
+            source_rows=source_rows,
             search=search_radius,
             singular_tol=c_tilt_singular,
         )

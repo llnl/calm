@@ -87,3 +87,30 @@ def test_tilt_translated_square_and_unsupported_center():
     assert _c_tilt_reduction_matrix(np.array(rows))[0] == pair
     with pytest.raises(BoundedGaugeSearchError, match="integer range"):
         _c_tilt_reduction_matrix(np.array([[1., 0, 0], [0, 1, 0], [-2.**63, 0, 1]]))
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_source_metric_resolves_a_split_hidden_by_rotation(direction):
+    from calm.slab.oriented._lattice import _c_tilt_reduction_matrix
+
+    # a=(0,2,0), b=(0,0,3), c=(4,1±2^-54,0) before cycling xyz to yzx.
+    # A binary64 projection loses the offset. The difference in squared
+    # lengths |c-a|² - |c|² = 4 - 4*c_y still has a strict sign.
+    scale = 2**54
+    source = np.array([[0, 2*scale, 0], [0, 0, 3*scale], [4*scale, scale+direction, 0]], dtype=object)
+    projected = np.array([[2., 0, 0], [0, 3., 0], [1., 0, 4.]])
+    assert _c_tilt_reduction_matrix(projected)[0] == (0, 0)
+    pair, _ = _c_tilt_reduction_matrix(projected, source_rows=source)
+    assert pair == ((-1, 0) if direction > 0 else (0, 0))
+
+
+def test_source_tie_does_not_bypass_tilt_boundary():
+    from calm.slab.oriented._lattice import _c_tilt_reduction_matrix
+
+    # The exact center -1/2 rounds to zero. The projected tie-break
+    # chooses -1, on the edge of this one-step square.
+    source = np.array([[2, 0, 0], [0, 3, 0], [1, 0, 4]], dtype=object)
+    projected = source.astype(float)
+    projected[2, 0] = np.nextafter(1., 2.)
+    with pytest.raises(BoundedGaugeSearchError, match="boundary"):
+        _c_tilt_reduction_matrix(projected, source_rows=source, search=1)
