@@ -155,36 +155,69 @@ def test_reopen_retains_existing_campaign_lock_and_rejects_unrelated_files(tmp_p
 
 
 def test_checkpoint_batch_rollback_when_one_output_reference_is_missing(tmp_path):
+    from sqlalchemy import event
+    from sqlalchemy.exc import IntegrityError
+
     import calm
-    from calm.project.campaign_declarations import CampaignCase, CampaignSettings
-    from calm.bulk.material import Material
-    from calm.structure.tutorials import tutorial_structure
-    from calm.slab.surface import generate_surfaces
-    from calm.interface.settings import SearchSettings
+    from calm.exceptions import ProjectPersistenceError
     from calm.project.storage.codecs import encode_material
 
-    a = generate_surfaces(Material.from_ase(tutorial_structure("cu")), miller=(1,0,0), layers=2, vacuum=8.).one()
-    b = generate_surfaces(Material.from_ase(tutorial_structure("ni")), miller=(1,0,0), layers=2, vacuum=8.).one()
-    p = calm.open_project(tmp_path / "rollback-checkpoint.calm")
-    campaign = p.create_campaign(name="rollback", cases=(CampaignCase("case",a,b),),
-        settings=CampaignSettings(stages=("search",), search_settings=SearchSettings(max_atoms=100)))
-    # Construct a valid declaration root and an extant valid output node, then
-    # supply a second valid-looking but absent output ID to the atomic batch.
+    a, b = (calm.generate_surfaces(calm.tutorial_structure(symbol), miller=(1, 0, 0),
+                                   layers=2, vacuum=8.).one() for symbol in ("cu", "ni"))
+    path = tmp_path / "rollback-checkpoint.calm"
     run_id = "checkpoint-rollback-test"
-    p._store.write_campaign_run(run_id=run_id, campaign_id=campaign.declaration_id,
-        attempt=99, started_at="test-start", status="running")
-    material_record = encode_material(Material.from_ase(tutorial_structure("cu")))
-    output_id = p._store.write_snapshot(material_record)
-    missing_id = "snapshot:v1:" + "f" * 64
-    with pytest.raises(Exception):
-        p._store.write_campaign_stage_checkpoint(run_id=run_id, case_ordinal=0, stage="search", checkpoints=(
-            {"run_id":run_id,"case_ordinal":0,"stage":"search","item_ordinal":0,
-             "status":"completed","output_content_id":output_id,"diagnostics":{}},
-            {"run_id":run_id,"case_ordinal":0,"stage":"search","item_ordinal":1,
-             "status":"completed","output_content_id":missing_id,"diagnostics":{}},
-        ))
-    assert p._store.campaign_checkpoints(run_id) == ()
-    p.close()
+    scope = dict(run_id=run_id, case_ordinal=0, stage="search")
+
+    def checkpoint(ordinal, output):
+        return dict(scope, item_ordinal=ordinal, status="completed",
+                    output_content_id=output, diagnostics={})
+
+    with calm.open_project(path) as project:
+        campaign = project.create_campaign(
+            name="rollback", cases=(calm.CampaignCase("case", a, b),),
+            settings=calm.CampaignSettings(stages=("search",),
+                                           search_settings=calm.SearchSettings(max_atoms=100)),
+        )
+        store = project._store
+        store.write_campaign_run(run_id=run_id, campaign_id=campaign.declaration_id,
+                                 attempt=99, started_at="test-start", status="running")
+        output_id = store.write_snapshot(encode_material(a.material))
+        second_id = store.write_snapshot(encode_material(b.material))
+        assert output_id != second_id
+        missing_id = "snapshot:v1:" + "f" * 64
+        inserts = []
+
+        # Observe the real database operations. A failure before the first
+        # successful write cannot demonstrate rollback of a partially written batch.
+        def observe(phase):
+            def record(conn, cursor, statement, parameters, context, many):
+                if context.isinsert and context.compiled.statement.table.name == "campaign_checkpoints":
+                    values = context.compiled_parameters[0]
+                    inserts.append((phase, values["item_ordinal"], values["output_content_id"]))
+            return record
+
+        event.listen(store._engine, "before_cursor_execute", observe("attempt"))
+        event.listen(store._engine, "after_cursor_execute", observe("success"))
+        with pytest.raises(ProjectPersistenceError) as caught:
+            store.write_campaign_stage_checkpoint(
+                **scope, checkpoints=(checkpoint(0, output_id), checkpoint(1, missing_id)),
+            )
+        cause = caught.value.__cause__
+        assert isinstance(cause, IntegrityError)
+        assert "FOREIGN KEY constraint failed" in str(cause.orig)
+        assert inserts == [("attempt", 0, output_id), ("success", 0, output_id),
+                           ("attempt", 1, missing_id)]
+
+    with calm.open_project(path) as project:
+        assert project._store.campaign_checkpoints(run_id) == ()
+        project._store.write_campaign_stage_checkpoint(
+            **scope, checkpoints=(checkpoint(0, output_id), checkpoint(1, second_id)),
+        )
+    with calm.open_project(path, read_only=True) as project:
+        rows = project._store.campaign_checkpoints(run_id)
+        assert [(row["item_ordinal"], row["output_content_id"]) for row in rows] == [
+            (0, output_id), (1, second_id),
+        ]
 
 
 def test_unexpected_programming_exception_is_not_downgraded_to_scientific_failure(tmp_path, monkeypatch):
