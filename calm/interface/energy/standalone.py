@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from dataclasses import dataclass
-from math import isfinite
+from math import isclose, isfinite
+from numbers import Integral
 from types import SimpleNamespace
 from typing import Any, Mapping
 
@@ -819,11 +820,17 @@ def _derive_surface_energy(
     if expected_contact != references.compatibility.get("target_contact_convention"):
         raise ValueError("Surface references do not match the target contact convention.")
     a, b = references.references
+    if not all(isinstance(ref, SurfaceReference) for ref in (a, b)):
+        raise IncompatibleReferenceError("Expected two isolated-surface references.")
     for reference, side, indices in (
         (a, "a", energy.interface.side_a_indices),
         (b, "b", energy.interface.side_b_indices),
     ):
         expected_atoms = target_atoms[indices]
+        if references.origin == "manual_reference_settings" and (
+            references.compatibility["interface_compositions"][side] != _reduced_composition(expected_atoms.numbers)
+        ):
+            raise ValueError(f"Manual surface {side.upper()} composition evidence differs from target.")
         observed_atoms = reference.atoms
         if not np.array_equal(observed_atoms.numbers, expected_atoms.numbers):
             raise ValueError(f"Surface reference {side.upper()} composition or membership differs from target.")
@@ -1415,6 +1422,49 @@ def evaluate_reference_energies(
     )
 
 
+def _validate_manual_declaration(references: ReferenceEnergySet) -> None:
+    """Cross-check both constituents against the original typed declaration."""
+    record = references._manual_evidence
+    if not isinstance(record, tuple) or len(record) != 2:
+        raise ValueError("Manual references require the original declaration.")
+    evidence, settings = record
+    if not isinstance(evidence, ManualReferenceEvidence) or not isinstance(settings, Mapping):
+        raise ValueError("Invalid manual reference declaration.")
+    if (
+        evidence.target_interface_id != references.target_interface_id
+        or evidence.area_A2 != references.compatibility.get("normalization_area_A2")
+        or evidence.calculator_uid != references.calculator_evidence.get("calculator_uid")
+        or evidence.target_structure_fingerprint != references.compatibility.get("target_structure_fingerprint")
+    ):
+        raise ValueError("Manual declaration target, calculator or area is inconsistent.")
+    for i, ref in enumerate(references.references):
+        if (
+            evidence.reference_geometry_fingerprints[i] != ref.structure_fingerprint
+            or _structure_fingerprint(evidence.reference_atoms[i]) != ref.structure_fingerprint
+        ):
+            raise ValueError("Manual reference geometry differs from the declaration.")
+        if isinstance(ref, StrainedBulkReference):
+            if (
+                evidence.reference_kind != "strained_bulk"
+                or settings.get(f"bulk_{ref.side}_eV_per_formula_unit") != ref.energy_eV_per_formula_unit
+                or settings.get(f"n_formula_units_{ref.side}") != ref.n_formula_units
+                or not evidence.interface_formula_units or evidence.interface_formula_units[i] != ref.n_formula_units
+                or not evidence.reference_formula_units or evidence.reference_formula_units[i] != ref.reference_formula_units
+                or not evidence.source_formula_counts or evidence.source_formula_counts[i] != ref.reduced_composition
+            ):
+                raise ValueError("Manual bulk energy, formula or composition differs from the declaration.")
+        elif settings.get(f"surface_{ref.side}_total_energy_eV") != ref.total_energy_eV:
+            raise ValueError("Manual surface energy differs from the declaration.")
+
+
+def _check_formula_count(count: int, recorded: int, expected: int, side: str) -> None:
+    if any(
+        isinstance(value, bool) or not isinstance(value, Integral) or value != expected
+        for value in (count, recorded)
+    ):
+        raise IncompatibleReferenceError(f"Reference side {side.upper()} formula-unit count is inconsistent.")
+
+
 @observed
 def derive_interfacial_energy(
     energy: Any,
@@ -1432,6 +1482,19 @@ def derive_interfacial_energy(
     if not isinstance(convention, EnergyConvention):
         raise TypeError("convention must be an EnergyConvention.")
     convention.validate()
+    compatibility = references.compatibility
+    if references.status != "completed":
+        raise ValueError("Incomplete reference energy set.")
+    if compatibility.get("area_source") != references.convention.area_source:
+        raise ValueError("Reference area source differs from its declared convention.")
+    if (
+        compatibility.get("target_interface_id") != references.target_interface_id
+        or references.interface.scientific_id != references.target_interface_id
+        or compatibility.get("calculator_uid") != references.calculator_evidence.get("calculator_uid")
+    ):
+        raise ValueError("Reference set target or calculator binding is inconsistent.")
+    if references.origin == "manual_reference_settings":
+        _validate_manual_declaration(references)
     # Preserve the formula-specific diagnostics for unrelated specifications.
     if energy.calculator_evidence.get("calculator_uid") == references.calculator_evidence.get("calculator_uid"):
         _require_resources(energy.calculator_evidence, references.calculator_evidence)
@@ -1442,16 +1505,12 @@ def derive_interfacial_energy(
         }:
             raise UnsupportedOperationError("Unsupported standalone interfacial energy formula.")
         return _derive_surface_energy(energy, references, convention)
-    if references.origin == "manual_reference_settings":
-        return _derive_manual_strained_bulk(energy, references, convention)
     if references.origin not in {"calculated_strained_bulk", "manual_reference_settings"}:
         raise IncompatibleReferenceError("Strained-bulk excess requires strained-bulk references.")
     if energy.interface.scientific_id != references.target_interface_id:
         raise IncompatibleReferenceError("Raw energy and reference set target different exact interface states.")
     if references.convention.to_dict() != convention.to_dict():
         raise IncompatibleReferenceError("Reference set convention does not match requested convention.")
-    if references.interface.scientific_id != references.target_interface_id:
-        raise ValueError("Reference set exact-target binding is inconsistent.")
     energy_uid = energy.calculator_evidence.get("calculator_uid")
     reference_uid = references.calculator_evidence.get("calculator_uid")
     if (
@@ -1463,20 +1522,20 @@ def derive_interfacial_energy(
         raise IncompatibleReferenceError("Raw target energy and references require the same identified calculator.")
     if not isfinite(float(energy.total_energy_eV)) or energy.status != "completed":
         raise ValueError("Raw target energy result is incomplete or non-finite.")
-    if references.status != "completed" or references.origin not in {
-        "calculated_strained_bulk",
-        "manual_reference_settings",
-    }:
-        raise ValueError("References are incomplete or have an unsupported origin.")
     if references.compatibility.get("normal_contact_convention") != "periodic_bicrystal_two_contacts":
         raise ValueError("Interfacial excess requires references for the corrected periodic bicrystal.")
     ref_a, ref_b = references.references
+    if not all(isinstance(ref, StrainedBulkReference) for ref in (ref_a, ref_b)):
+        raise IncompatibleReferenceError("Expected two strained-bulk references.")
     if ref_a.side != "a" or ref_b.side != "b":
         raise ValueError("Reference sides must be ordered A then B.")
     candidate = energy.interface.candidate
-    target_construction = energy.interface.to_ase().info.get(
-        "calm:interface_construction", {}
-    )
+    target_atoms = energy.interface.to_ase()
+    target_construction = target_atoms.info.get("calm:interface_construction", {})
+    if references.origin == "manual_reference_settings" and (
+        _structure_fingerprint(target_atoms) != compatibility["target_structure_fingerprint"]
+    ):
+        raise ValueError("Manual declaration target geometry is inconsistent.")
     if (
         target_construction.get("schema") != "calm.interface_construction.v2"
         or target_construction.get("normal_contact_convention")
@@ -1487,24 +1546,24 @@ def derive_interfacial_energy(
         raise ValueError(
             "The periodic_bicrystal_two_contacts strained-bulk pathway requires n_interfaces=2."
         )
-    expected_formulas = tuple(
-        _reduced_composition(surface.material.conventional_atoms().numbers)
-        for surface in (candidate.surface_a, candidate.surface_b)
-    )
-    for reference, formula, side_indices in zip(
-        (ref_a, ref_b), expected_formulas,
+    for reference, surface, side_indices in zip(
+        (ref_a, ref_b), (candidate.surface_a, candidate.surface_b),
         (energy.interface.side_a_indices, energy.interface.side_b_indices), strict=True
     ):
+        source = surface.material.conventional_atoms()
+        formula = _reduced_composition(source.numbers)
         if dict(reference.reduced_composition) != formula:
             raise IncompatibleReferenceError(f"Reference side {reference.side.upper()} composition is incompatible with target.")
         expected_count = _formula_units(
-            energy.interface.to_ase().numbers[side_indices], formula,
+            target_atoms.numbers[side_indices], formula,
             name=f"Target interface side {reference.side.upper()}"
         )
-        if reference.n_formula_units != expected_count:
-            raise IncompatibleReferenceError(f"Reference side {reference.side.upper()} formula-unit count is incompatible with target.")
-        if reference.reference_formula_units < 1:
-            raise ValueError(f"Reference side {reference.side.upper()} has invalid reference-cell formula-unit count.")
+        side = reference.side
+        _check_formula_count(
+            reference.n_formula_units, compatibility["interface_formula_units"][side], expected_count, side
+        )
+        if compatibility["interface_compositions"][side] != formula:
+            raise IncompatibleReferenceError(f"Target side {side.upper()} composition evidence is inconsistent.")
         deformation_record = references.compatibility["deformation"][reference.side]
         if not np.allclose(
             np.asarray(deformation_record["gradient"], dtype=float),
@@ -1516,17 +1575,36 @@ def derive_interfacial_energy(
         reference_atoms = reference.atoms
         if _structure_fingerprint(reference_atoms) != reference.structure_fingerprint:
             raise ValueError(f"Reference side {reference.side.upper()} structure evidence changed.")
-        if _formula_units(reference_atoms.numbers, formula, name=f"Reference side {reference.side.upper()}") != reference.reference_formula_units:
-            raise ValueError(f"Reference side {reference.side.upper()} formula-unit evidence is inconsistent.")
+        if references.origin == "calculated_strained_bulk":
+            material_id = surface.material.scientific_id
+            if (
+                reference.deformation_evidence.get("source_material_scientific_id") != material_id
+                or reference.deformation_evidence.get("source_surface_scientific_id") != surface.scientific_id
+                or compatibility["source_materials"][side]["scientific_id"] != material_id
+                or not np.array_equal(deformation_record["target_side_numbers"], target_atoms.numbers[side_indices])
+            ):
+                raise IncompatibleReferenceError(f"Reference side {side.upper()} source differs from target.")
+        # Apply the recorded column-vector deformation to the detached ASE
+        # rows. A self-consistent fingerprint alone cannot bind the motif.
+        gradient = np.asarray(reference.deformation_gradient_conventional, dtype=float)
+        if gradient.shape != (3, 3) or not np.isfinite(gradient).all() or np.linalg.det(gradient) <= 0:
+            raise ValueError("Invalid bulk reference deformation.")
+        source.set_cell((gradient @ source.cell.array.T).T, scale_atoms=True)
+        if not reference_atoms.pbc.all() or not _periodic_positions_match(reference_atoms, source):
+            raise IncompatibleReferenceError(f"Reference side {side.upper()} geometry differs from strained source.")
+        cell_count = _formula_units(reference_atoms.numbers, formula, name=f"Reference side {side.upper()}")
+        _check_formula_count(
+            reference.reference_formula_units, compatibility["reference_formula_units"][side], cell_count, side
+        )
+        # Calculations divide the total, declarations multiply the per-unit value.
+        # Allow only roundoff from those operations, with no absolute energy floor.
+        if not isclose(
+            reference.total_energy_eV, reference.energy_eV_per_formula_unit * cell_count,
+            rel_tol=4 * np.finfo(float).eps, abs_tol=0.0,
+        ):
+            raise ValueError(f"Reference side {side.upper()} total and per-formula energy are inconsistent.")
         if dict(references.compatibility["source_bulk_formulas"][reference.side]) != formula:
             raise ValueError(f"Reference side {reference.side.upper()} source-bulk formula evidence is inconsistent.")
-    # A raw target energy must be evaluated on precisely this immutable state;
-    # when source bulk energies are known, ensure that their own calculator run
-    # used the identical evaluator as the derived reference set.
-    raw_convention = energy.interface.to_ase().info.get("calm:interface_construction", {})
-    if raw_convention.get("normal_contact_convention") != references.compatibility["normal_contact_convention"]:
-        raise ValueError("Target contact convention differs from calculated reference convention.")
-    area = energy.interface.area_A2
     requested_area = _finite_positive_area(energy.interface, convention)
     if requested_area != references.compatibility["normalization_area_A2"]:
         raise ValueError("Reference normalization area differs from the target energy convention.")
@@ -1555,76 +1633,6 @@ def derive_interfacial_energy(
         normalization_area_A2=float(area),
         n_interfaces=int(convention.n_interfaces),
         denominator_A2=float(area * convention.n_interfaces),
-        value_eV_per_A2=float(value),
-        value_J_per_m2=float(value * EV_PER_A2_TO_J_PER_M2),
-        components=components,
-    )
-
-
-def _derive_manual_strained_bulk(
-    energy: Any,
-    references: ReferenceEnergySet,
-    convention: EnergyConvention,
-) -> InterfacialEnergyResult:
-    from calm.interface.refinement.relaxation import EnergyResult
-
-    if not isinstance(energy, EnergyResult) or energy.status != "completed":
-        raise ValueError("Manual strained-bulk references require a completed target energy.")
-    if energy.interface.scientific_id != references.target_interface_id:
-        raise IncompatibleReferenceError("Manual references target a different exact interface state.")
-    if references.convention.to_dict() != convention.to_dict():
-        raise IncompatibleReferenceError("Manual reference convention is incompatible with target energy.")
-    uid = energy.calculator_evidence.get("calculator_uid")
-    if (
-        energy.calculator_evidence.get("status") != "identified"
-        or uid != references.calculator_evidence.get("calculator_uid")
-    ):
-        raise IncompatibleReferenceError("Manual reference evidence calculator is incompatible with target energy.")
-    if convention.n_interfaces != 2 or convention.area_source != "authoritative_interface_area":
-        raise ValueError("Manual references require authoritative area and two-contact normalization.")
-    area = _finite_positive_area(energy.interface, convention)
-    if area != references.compatibility.get("normalization_area_A2"):
-        raise ValueError("Manual reference evidence area is incompatible with target.")
-    if references.compatibility.get("n_interfaces") != 2:
-        raise ValueError("Manual reference evidence multiplicity must be two.")
-    fa, fb = references.references
-    formula = _reduced_composition(energy.interface.surface_a.material.conventional_atoms().numbers)
-    formula_b = _reduced_composition(energy.interface.surface_b.material.conventional_atoms().numbers)
-    if dict(fa.reduced_composition) != formula or dict(fb.reduced_composition) != formula_b:
-        raise ValueError("Manual reference formulas are incompatible with target constituent composition.")
-    for ref, side in ((fa, "a"), (fb, "b")):
-        evidence_deformation = references.compatibility.get("deformation", {}).get(side)
-        if evidence_deformation is None or not np.allclose(
-            np.asarray(evidence_deformation["gradient"], dtype=float),
-            np.asarray(ref.deformation_gradient_conventional, dtype=float),
-            atol=1e-12,
-            rtol=1e-12,
-        ):
-            raise ValueError(f"Manual strained-bulk deformation for side {side.upper()} is incompatible.")
-        if _structure_fingerprint(ref.atoms) != ref.structure_fingerprint:
-            raise ValueError(f"Manual strained-bulk geometry for side {side.upper()} is inconsistent.")
-    quantity, value, components = derive_thermodynamic_quantity(
-        interface_total_energy_eV=energy.total_energy_eV,
-        area_A2=area,
-        convention=convention.to_dict(),
-        references={
-            "bulk_a_eV_per_formula_unit": fa.energy_eV_per_formula_unit,
-            "bulk_b_eV_per_formula_unit": fb.energy_eV_per_formula_unit,
-            "n_formula_units_a": fa.n_formula_units,
-            "n_formula_units_b": fb.n_formula_units,
-        },
-    )
-    from calm.interface.energy.contract import EV_PER_A2_TO_J_PER_M2
-
-    return InterfacialEnergyResult(
-        energy=energy,
-        references=references,
-        convention=convention,
-        quantity=quantity,
-        numerator_eV=float(components["excess_energy_eV"]),
-        normalization_area_A2=area,
-        n_interfaces=2,
-        denominator_A2=2.0 * area,
         value_eV_per_A2=float(value),
         value_J_per_m2=float(value * EV_PER_A2_TO_J_PER_M2),
         components=components,

@@ -1,5 +1,7 @@
 """The reference cell and the two interface slabs contain different amounts."""
 
+from dataclasses import replace
+
 import pytest
 
 import calm
@@ -61,7 +63,6 @@ def test_reference_totals_survive_public_replay(tmp_path, interface):
 
 def test_replay_rejects_historical_slab_total(interface):
     pytest.importorskip("sqlalchemy")
-    from dataclasses import replace
 
     from calm.project.storage import codecs
 
@@ -76,3 +77,88 @@ def test_replay_rejects_historical_slab_total(interface):
     old = replace(snapshot, payload={**snapshot.payload, "references": old_entries})
     with pytest.raises(ValueError, match="reference-cell total"):
         codecs.decode_reference_energy_set(old, interface, geometries)
+
+
+@pytest.fixture(scope="module", params=["calculated", "manual"])
+def matched(request, interface):
+    potential = calm.Potential("ase", "LJ")
+    raw = calm.evaluate_energy(interface, potential=potential)
+    if request.param == "manual":
+        refs = _manual(raw, -1.25, 2.5)
+    else:
+        refs = calm.evaluate_reference_energies(interface, convention=BULK, potential=potential)
+    return raw, refs
+
+
+@pytest.mark.parametrize("field", [
+    "total_energy_eV", "energy_eV_per_formula_unit", "n_formula_units",
+    "reference_formula_units", "reduced_composition", "boolean_count",
+])
+def test_inconsistent_constituent_cannot_be_used(matched, field):
+    raw, refs = matched
+    side = refs.reference_b
+    if field == "reduced_composition":
+        altered = replace(side, reduced_composition=refs.reference_a.reduced_composition)
+    elif field == "boolean_count":
+        altered = replace(side, reference_formula_units=True)
+    else:
+        altered = replace(side, **{field: getattr(side, field) + 1})
+    changed = replace(refs, references=(refs.reference_a, altered))
+    with pytest.raises(ValueError, match="energy|formula|composition|declaration"):
+        calm.derive_interfacial_energy(raw, changed, convention=BULK)
+
+
+@pytest.mark.parametrize(("key", "wrong"), [
+    ("normalization_area_A2", 30.0), ("n_interfaces", 1), ("area_source", "nominal"),
+    ("interface_formula_units", {"a": 1, "b": 2}),
+    ("reference_formula_units", {"a": 2, "b": 1}),
+    ("interface_compositions", {"a": {1: 1}, "b": {2: 1}}),
+])
+def test_contradictory_compatibility_cannot_be_used(matched, key, wrong):
+    raw, refs = matched
+    altered = replace(refs, compatibility={**refs.compatibility, key: wrong})
+    with pytest.raises(ValueError, match="area|multiplicity|formula|composition"):
+        calm.derive_interfacial_energy(raw, altered, convention=BULK)
+
+
+@pytest.mark.parametrize("convention", [BULK, analytic.SURFACE])
+def test_manual_values_must_match_original_declaration(interface, convention):
+    raw = calm.evaluate_energy(interface, potential=calm.Potential("ase", "LJ"))
+    if convention == BULK:
+        refs = _manual(raw, -1.25, 2.5)
+        side = replace(refs.reference_a, total_energy_eV=3, energy_eV_per_formula_unit=3)
+    else:
+        refs = calm.manual_reference_energies(
+            raw, convention=convention, settings=calm.ReferenceEnergySettings(
+                surface_a_total_energy_eV=-1.25, surface_b_total_energy_eV=2.5,
+                reference_evidence=_manual_evidence(interface, raw, convention),
+            ),
+        )
+        result = calm.derive_interfacial_energy(raw, refs, convention=convention)
+        assert result.value_eV_per_A2 == pytest.approx((1.25 - raw.total_energy_eV) / 30)
+        wrong = {**refs.compatibility, "interface_compositions": {"a": {1: 1}, "b": {2: 1}}}
+        with pytest.raises(ValueError, match="composition"):
+            calm.derive_interfacial_energy(raw, replace(refs, compatibility=wrong), convention=convention)
+        side = replace(refs.reference_a, total_energy_eV=3)
+    altered = replace(refs, references=(side, refs.reference_b))
+    with pytest.raises(ValueError, match="declaration"):
+        calm.derive_interfacial_energy(raw, altered, convention=convention)
+
+
+def test_consistent_geometry_fingerprint_alone_does_not_bind_source(interface):
+    from calm.interface.energy.standalone import _structure_fingerprint
+
+    potential = calm.Potential("ase", "LJ")
+    raw = calm.evaluate_energy(interface, potential=potential)
+    refs = calm.evaluate_reference_energies(interface, convention=BULK, potential=potential)
+    side = refs.reference_a
+    atoms = side.atoms
+    atoms.positions[0, 0] += .05
+    displaced = replace(side, _atoms=atoms, structure_fingerprint=_structure_fingerprint(atoms))
+    foreign = replace(side, deformation_evidence={
+        **side.deformation_evidence, "source_material_scientific_id": interface.surface_b.material.scientific_id,
+    })
+    for changed in (displaced, foreign):
+        altered = replace(refs, references=(changed, refs.reference_b))
+        with pytest.raises(ValueError, match="source|geometry"):
+            calm.derive_interfacial_energy(raw, altered, convention=BULK)

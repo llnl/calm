@@ -2098,29 +2098,6 @@ def _validate_reference_set_binding(reference_set: ReferenceEnergySet, interface
         ) is not False:
             raise ValueError("Manual reference status must remain unverified.")
         return
-    if reference_set.origin == "manual_reference_settings":
-        evidence = reference_set._manual_evidence
-        if not isinstance(evidence, tuple) or len(evidence) != 2 or not isinstance(
-            evidence[0], ManualReferenceEvidence
-        ) or evidence[0].target_interface_id != interface.scientific_id:
-            raise ValueError("Manual typed evidence is not bound to its exact target Interface.")
-        if evidence[0].target_structure_fingerprint != _structure_fingerprint(interface.to_ase()):
-            raise ValueError("Manual typed evidence target geometry fingerprint is inconsistent.")
-        from calm.interface.energy.standalone import manual_reference_energies
-        from calm.interface.settings import ReferenceEnergySettings
-        rebuilt = manual_reference_energies(
-            EnergyResult(
-                interface=interface, total_energy_eV=0.0, settings=EnergySettings(),
-                calculator_evidence=dict(reference_set.calculator_evidence),
-            ),
-            convention=reference_set.convention,
-            settings=ReferenceEnergySettings(**evidence[1], reference_evidence=evidence[0]),
-        )
-        if canonical_json(tuple(_reference_entry(item) for item in rebuilt.references)) != canonical_json(
-            tuple(_reference_entry(item) for item in reference_set.references)
-        ):
-            raise ValueError("Manual reference geometry or values differ from the original typed declaration.")
-        return
     if reference_set.origin == "calculated_strained_bulk":
         energy = EnergyResult(
             interface=interface,
@@ -2148,7 +2125,7 @@ def _validate_manual_reference_set(
     reference_set: ReferenceEnergySet, interface: Interface
 ) -> None:
     from calm.interface.refinement.relaxation import EnergyResult
-    from calm.interface.energy.standalone import manual_reference_energies
+    from calm.interface.energy.standalone import _validate_manual_declaration, manual_reference_energies
     from calm.interface.settings import ReferenceEnergySettings
 
     evidence, declared_settings = reference_set._manual_evidence
@@ -2186,6 +2163,7 @@ def _validate_manual_reference_set(
             "Manual reference-cell total conflicts with the typed declaration. "
             "Recreate the references from the original per-formula-unit energies."
         )
+    _validate_manual_declaration(reference_set)
     if canonical_json(_identity_encode(rebuilt.compatibility)) != canonical_json(
         _identity_encode(reference_set.compatibility)
     ):
