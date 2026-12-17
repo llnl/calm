@@ -40,7 +40,16 @@ def test_registry_resolves_calculator_once_and_uses_sample_area_without_storage(
     assert calls.count("resolve_calculator") == 1
     objective_source = ast.unparse(objective)
     assert "sample_area = float(sample.area_A2)" in objective_source
-    assert "atoms.calc = resolved.calculator" in objective_source
+    assert "atoms.calc =" not in objective_source
+    attachments = [node for node in ast.walk(objective) if isinstance(node, ast.Call)
+                   and ast.unparse(node.func) == "attach_calculator"]
+    assert [ast.unparse(node) for node in attachments] == ["attach_calculator(atoms, resolved.calculator)"]
+    assert any(isinstance(node, ast.Expr) and node.value is attachments[0] for node in objective.body)
+    evaluation = next(node for node in objective.body if isinstance(node, ast.Try)
+                      and "atoms.get_potential_energy()" in ast.unparse(node.body))
+    assert attachments[0].lineno < evaluation.lineno
+    assert any(ast.unparse(handler.body[0]) == "clear_calculator_cache(resolved.calculator)"
+               for handler in evaluation.handlers if handler.type and ast.unparse(handler.type) == "Exception")
     assert "value = energy / sample_area" in objective_source
     imports = [ast.unparse(node) for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
     assert not any("calm.project" in statement for statement in imports)
