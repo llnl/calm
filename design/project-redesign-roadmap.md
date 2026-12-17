@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — Proposed implementation sequence for review, 16 December 2026
+- **Status** — P01 complete, [storage decision and technical review](project-storage-decision.md), 16 December 2026
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,12 +9,12 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P01–P11 are proposed follow-on milestones. The
+P02–P11 remain proposed follow-on milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
-Only the design and roadmap are delivered at this stage. Each implementation
-assignment needs its own scope and observable acceptance criteria.
+Each implementation assignment needs its own scope and observable acceptance
+criteria. P01 uses disposable databases.
 
 ## 1. Sequence and dependencies
 
@@ -70,24 +70,37 @@ checks for each layout. Keep the current checkout and existing projects intact.
    random access, verification and rewrite costs. Test whether compression
    saves enough bytes to justify its CPU and read amplification.
 
-Physical encoding, indexes, schema identifier and performance budgets remain
-open until review. A simpler layout that meets the measured needs is viable.
-Keep one local SQLite project database and a single authoritative scientific
-implementation in each comparison.
+**Decision, 16 December 2026.** Proceed with lossless compressed blocks,
+shared immutable recipes, searchable scalar projections, separate occurrence
+records and independently verified population chunks. Keep one local SQLite
+database per project. The [scientific pilot](project-storage-pilot.md),
+[batched comparisons](project-storage-scaling.md) and
+[chunk measurements](project-storage-chunks.md) establish the controls.
+Use them for matched comparisons where the workload and encoding agree.
+The [technical review](project-storage-decision.md#review-outcome) distinguishes
+the selected direction from production format decisions.
 
 ### Workload matrix
+
+The primary range is **10,000–100,000 returned candidate occurrences per
+project**. Count memberships before scientific deduplication. A recipe
+returned by two searches contributes two occurrences. A built or relaxed
+structure is a separate record. The [compressed-block candidate study](project-storage-candidates.md)
+covered both endpoints for all three search workloads.
 
 | Workload | Size and shape | What it exercises |
 | --- | --- | --- |
 | Scientific control | LiF/Li₂O tutorials at indices 12 and 20, reduced B05 ordered surface pairs, Cu/Ni ASE EMT | Verify exact selections and scientific round trips independently of scale |
-| Large searches | 10 searches × 100,000 returned occurrences | Shared inputs, paging, random member retrieval and large search saves |
-| Orientation study | 100 searches × 10,000 returned occurrences | Mixed orientations, terminations, filters and comparison groups |
-| Screening study | 1,000 searches × 1,000 returned occurrences | Many declarations, graph traversal, repeated materials and overlapping results |
+| Large searches | 10 searches × 1,000 or 10,000 occurrences | Shared inputs, paging, random member retrieval and large search saves |
+| Orientation study | 100 searches × 100 or 1,000 occurrences | Mixed orientations, terminations, filters and comparison groups |
+| Screening study | 1,000 searches × 10 or 100 occurrences | Many declarations, graph traversal, repeated materials and overlapping results |
 | Structure workload | 10,000 constructed or relaxed structures of about 500 atoms each | Coordinates, cells, species, final results, optional forces and stress |
 | Batch recovery | 1,000 planned items with mixed completion states | Checkpoint traffic, import integrity, partial results and selective restart |
 
-Each million-occurrence row is a separate stress scenario. Count memberships
-before scientific deduplication. Record the number of unique recipes,
+Keep the [single wide search](project-storage-chunks.md) as a separate
+check on individual record size. The original [million-occurrence studies](project-storage-million.md)
+are optional stress tests outside P01 and P11 completion criteria.
+Record the number of unique recipes,
 occurrences, attempts, structures, shared surfaces and overlap. Include smaller
 prefixes for everyday use and growth curves. Measure the structure workload
 separately and in a mixed study. At 500 atoms per structure, three binary64
@@ -130,13 +143,37 @@ one million actual lattice matches or calculator evaluations to test storage.
   Local measurements cannot qualify a cluster filesystem. Record the site,
   transfer volume and collection pattern for any later authorized HPC trial.
 
-**Exit decision.** Supply the reproducible workload descriptions, measurements
-for each scenario and layout, a correctness and failure report, proposed
-storage and response-time budgets, and the recommended schema with trade-offs.
+**Exit decision.** Supply the reproducible workload descriptions, matched
+layout comparisons, measurements for each scenario in the selected scope,
+a correctness and failure report, proposed storage and response-time
+budgets, and the recommended schema with trade-offs.
 A layout that loses evidence, changes a selection or requires a full search
 to load one candidate fails. Record any missing evidence before making a
 scaling claim. Stop for design review before a production schema change.
-The suggested 1–2 GB range is a hypothesis only.
+The earlier 1–2 GB hypothesis concerned the million-occurrence stress case.
+Propose budgets from measurements at the primary range.
+
+### P01 evidence and review
+
+The layout decision narrowed the original comparison. The scientific pilot
+and scaling controls compare all three layouts. Only compressed blocks ran
+all six revised candidate cases. The structure and recovery studies vary
+encoding and checkpoint policy separately. There is no ranking of all
+layouts for every workload.
+
+| Evidence | Result |
+| --- | --- |
+| [Scientific pilot](project-storage-pilot.md) and [population chunks](project-storage-chunks.md) | All three replays preserved 514 occurrences and 12 detached builds each. Tests rejected corrupt evidence and checked rollback during name publication. |
+| [Candidate access](project-storage-candidates.md) | 18 trials covered both endpoints, filters, grouping, reverse traversal, CSV projection export and full database rewrite. |
+| [Parent verification](project-storage-decision.md#checking-the-parent-manifest) | A corruption test detected a rewritten manifest relative to a previously trusted digest. Fresh readers built ordinal 428 after close, decoding one candidate with matching disabled. |
+| [Structures and calculator results](project-storage-structures.md) | Cu/Ni ASE EMT controls and 30 trials of 10,000 structures alone or linked to candidates preserved final states and available results. |
+| [Local batch recovery](project-storage-recovery.md) | Nine 1,000-item trials covered three checkpoint policies, partial import, duplicate collection, selective restart and transfer volume. |
+
+**Review outcome.** The [local budget comparison](project-storage-decision.md#proposed-local-qualification-budgets)
+met the write, discovery, structure and recovery targets. The 300 ms
+direct-build target was missed on a busy host. Cluster filesystems and integrated
+production performance remain unqualified. The [recommended contract](project-storage-decision.md#review-outcome)
+closes P01. Production schema adoption requires a separate decision before P02.
 
 ## 3. Implementation acceptance criteria
 
@@ -322,6 +359,6 @@ and retention questions.
 | 27–31 | Navigation, no legacy compatibility, ASE preservation, context and CLI | Section 1, S02, S05, S06, S12 | P03–P05, P10 |
 | 32–35 | Database first, query scope, contextual ranking and verified reuse | S03, S04, S06, S10 | P01–P04, P08 |
 | 36–38 | Protected cleanup, explicit revisions and descriptive labels | S03, S05 | P03, P04 |
-| 39–43 | Three scenarios of one million occurrences each, measured budgets and 10,000 structures at 500 atoms | S04, section 6 | P01, P11 |
+| 39–43 and follow-up | Compressed blocks, three scenarios at 10,000–100,000 occurrences, optional million-occurrence stress tests, measured budgets and 10,000 structures at 500 atoms | S04, section 6 | P01, P11 |
 | 44–48 | Available final evidence, retention overrides, external trajectories, relocation and one writer | S05, S10, S11 | P03, P07 |
-| 49 | Specification and roadmap first | Both proposals | P01 remains future work |
+| 49 | Specification and roadmap first | Both proposals | P01 complete |

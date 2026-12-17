@@ -11,9 +11,10 @@ project. A cluster job should be able to return results without opening the
 researcher's database.
 
 The requirements below capture the maintainer's choices. The proposed mechanisms,
-names and milestone boundaries need review before implementation. The first
-milestone is a disposable database prototype and performance qualification.
-This specification authorizes no implementation, migration or release.
+names and milestone boundaries need review before implementation. The
+[P01 technical review](project-storage-decision.md) records the completed
+disposable database studies. This specification authorizes no production
+implementation, migration or release.
 
 | To review | Start here |
 | --- | --- |
@@ -154,6 +155,12 @@ for authoritative data. Indexed projections must agree with the scientific
 objects, including units, missing values, ties and boundary comparisons.
 Selecting one row should materialize only its required dependencies. An
 explicit full search load may materialize all its members.
+
+The [P01 membership experiment](project-storage-decision.md#checking-the-parent-manifest)
+verified a selected page against an independently supplied digest. For
+production, tie the selected page to the immutable named search and its
+ordered collection. Check membership and load the member from a consistent
+committed view. Keep the scope of a page check distinct from a full audit.
 
 ### S05 — Recording, access and lifecycle
 
@@ -373,9 +380,13 @@ is required.
 
 ## 6. Decisions reserved for review
 
-The [roadmap](project-redesign-roadmap.md) defines the qualification workloads.
-Benchmark evidence must determine the storage budget, schema, indexes,
-numerical encoding and checkpoint defaults. Review context activation and
+The [roadmap](project-redesign-roadmap.md#workload-matrix) records the
+selection of lossless compressed blocks and the primary qualification range
+of 10,000–100,000 returned candidate occurrences per project.
+The [P01 review](project-storage-decision.md#review-outcome) recommends
+local budgets, a logical schema, indexes, numerical encodings and a
+checkpoint policy. The production format, handling of provisional stores
+and precise checkpoint thresholds remain open. Review context activation and
 nesting, query syntax, revision resolution, batch interchange and the specific
 plotting and CLI interfaces at their owning milestones. Qualify scientific
 definitions before enabling new descriptors. No additional dependencies,
