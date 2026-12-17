@@ -176,13 +176,12 @@ The stable success conditions are:
 - the declared convention is `work_of_adhesion_relaxed_surfaces`;
 - the required CSV files and `run-summary.json` are written.
 
-The program prints a compact completion summary:
+The outcome is one refined and relaxed Cu/Ni interface with work-of-adhesion results. The following values come from the EMT demonstration.
 
 ```text
-[tutorial] outcome: one refined and relaxed Cu/Ni interface with work-of-adhesion results
-[tutorial] calculator: ase:EMT (workflow demonstration only)
-[tutorial] convention: work_of_adhesion_relaxed_surfaces
-[tutorial] thermodynamic results: <one or more>
+Contact area A = 6.1952 Å²
+EMT demonstration work of adhesion = 0.9016 J/m²
+Inspect …/outputs/work-of-adhesion.csv
 ```
 
 ## Interpretation

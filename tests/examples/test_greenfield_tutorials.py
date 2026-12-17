@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import csv
 import importlib.util
 import json
 import os
@@ -32,7 +33,7 @@ def _expectation(name: str) -> dict[str, object]:
     )
 
 
-def _run(script: Path, work_dir: Path) -> subprocess.CompletedProcess[str]:
+def _run(script: Path, work_dir: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(
         filter(None, (str(ROOT), env.get("PYTHONPATH")))
@@ -45,6 +46,7 @@ def _run(script: Path, work_dir: Path) -> subprocess.CompletedProcess[str]:
             "--work-dir",
             str(work_dir),
             "--reset",
+            *extra,
         ],
         cwd=work_dir.parent,
         env=env,
@@ -121,31 +123,30 @@ def test_tutorial_sources_use_only_the_top_level_calm_api() -> None:
 
 def test_first_interface_reads_identity_from_the_saved_project_record() -> None:
     text = SCRIPTS["first-interface"].read_text(encoding="utf-8")
-    assert 'saved_interface = project.load(name)' in text
-    assert '"interface": saved_interface.scientific_id' in text
-    assert '"interface_stage": saved_interface.stage' in text
+    assert "saved = project.load(name)" in text
+    assert "interface=saved.scientific_id" in text
+    assert "interface_stage=saved.stage" in text
     assert "interface = interfaces.get(" not in text
 
 
-def test_each_tutorial_is_independently_runnable_by_contract() -> None:
-    first = SCRIPTS["first-interface"].read_text(encoding="utf-8")
-    compare = SCRIPTS["compare-candidates"].read_text(encoding="utf-8")
-    advanced = SCRIPTS["refine-relax-evaluate"].read_text(encoding="utf-8")
-
-    for text in (first, compare, advanced):
-        assert 'parser.add_argument(\n        "--work-dir"' in text
-        assert 'parser.add_argument("--reset"' in text or '"--reset",' in text
-        assert "prepare_directory(work_dir, reset=reset)" in text
-        assert "write_run_summary(" in text
-    assert "does not depend on the first" in compare
-    assert 'Potential(family="ase", model="EMT")' in advanced
-    assert "workflow mechanics and reference bookkeeping" in advanced
+def test_each_tutorial_is_independently_runnable_by_contract(tmp_path: Path) -> None:
+    _require_science_environment()
+    for name, script in SCRIPTS.items():
+        result = _run(script, tmp_path / name, "--help")
+        assert result.returncode == 0, result.stderr
+        assert "--work-dir" in result.stdout and "--reset" in result.stdout
+        assert ("--plot" in result.stdout) == (name == "compare-candidates")
+        assert not (tmp_path / name).exists()
 
 
 def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) -> None:
     _require_science_environment()
     work_dir = tmp_path / "first"
+    work_dir.mkdir()
+    previous = work_dir / "previous-run"
+    previous.touch()
     result = _run(SCRIPTS["first-interface"], work_dir)
+    assert not previous.exists()
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
@@ -154,16 +155,43 @@ def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) ->
     assert int(summary["candidate_count"]) >= 1
 
 
-def test_compare_candidates_tutorial_executes_independently(tmp_path: Path) -> None:
+@pytest.fixture(scope="module")
+def comparison(tmp_path_factory):
     _require_science_environment()
-    work_dir = tmp_path / "compare"
+    work_dir = tmp_path_factory.mktemp("compare")
     result = _run(SCRIPTS["compare-candidates"], work_dir)
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+    return work_dir, result.stdout
+
+
+def test_compare_candidates_tutorial_executes_independently(comparison) -> None:
+    work_dir, stdout = comparison
     summary = _assert_summary("compare-candidates", work_dir)
     assert int(summary["candidate_count"]) >= int(summary["pareto_count"]) >= 1
     assert int(summary["shortlist_count"]) >= 1
+    output = work_dir / "outputs"
+    with (output / "candidates-all.csv").open(newline="", encoding="utf-8") as stream:
+        expected = sum(float(row["max_principal_strain"]) <= 0.08 for row in csv.DictReader(stream))
+    assert f"{expected} saved matches meet the strain limit." in stdout.splitlines()
+    assert "candidate-pareto.png" not in summary["artifacts"]
+
+
+def test_optional_pareto_plot_uses_the_same_shortlist(tmp_path: Path, comparison) -> None:
+    plain, _ = comparison
+    pytest.importorskip("matplotlib")
+    work_dir = tmp_path / "plot"
+    result = _run(SCRIPTS["compare-candidates"], work_dir, "--plot")
+    assert result.returncode == 0, result.stderr
+    summary = _assert_summary("compare-candidates", work_dir)
+    output = work_dir / "outputs"
+    for table in ("candidates-all.csv", "candidates-pareto.csv", "candidates-shortlist.csv"):
+        assert (output / table).read_bytes() == (plain / "outputs" / table).read_bytes()
+    with (output / "candidates-shortlist.csv").open(newline="", encoding="utf-8") as stream:
+        assert next(csv.DictReader(stream))["occurrence_id"] == summary["selected_candidate"]
+    assert "candidate-pareto.png" in summary["artifacts"]
+    assert (output / "candidate-pareto.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
 @pytest.mark.real_backend
@@ -193,15 +221,11 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
 
 
 def test_canonical_tutorial_work_directories_live_under_examples() -> None:
+    for name, script in SCRIPTS.items():
+        assert f'parse_args("{name}",' in script.read_text(encoding="utf-8")
     support = (TUTORIAL_ROOT / "_support.py").read_text(encoding="utf-8")
     assert 'WORK_ROOT = EXAMPLES_ROOT / "work"' in support
-    expected_defaults = {
-        "first-interface": 'default_work_dir("first-interface")',
-        "compare-candidates": 'default_work_dir("compare-candidates")',
-        "refine-relax-evaluate": 'default_work_dir("refine-relax-evaluate")',
-    }
-    for name, marker in expected_defaults.items():
-        assert marker in SCRIPTS[name].read_text(encoding="utf-8")
+    assert "default=WORK_ROOT / lesson" in support
 
     public_text = "\n".join(
         path.read_text(encoding="utf-8")
@@ -209,7 +233,7 @@ def test_canonical_tutorial_work_directories_live_under_examples() -> None:
     )
     public_text += (ROOT / "README.md").read_text(encoding="utf-8")
     public_text += (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
-    for name in expected_defaults:
+    for name in SCRIPTS:
         assert f"--work-dir examples/work/{name}" in public_text
     assert "--work-dir calm-first-interface" not in public_text
     assert "--work-dir calm-compare-candidates" not in public_text

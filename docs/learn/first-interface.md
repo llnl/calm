@@ -98,9 +98,9 @@ These bounds are deliberately permissive enough for a first run. They are not re
 --8<-- "examples/01_first_interface.py:first-interface-build-export"
 ```
 
-The build settings make each geometric choice explicit:
+The build uses these settings and defaults.
 
-- `strain_partition="both"` and `alpha=0.5` select the geometric midpoint of the strain-partition path;
+- the default `strain_partition="both"` and `alpha=0.5` select the geometric midpoint of the strain-partition path;
 - `gap=1.5` Å sets the A-top/B-bottom contact separation;
 - omitted `periodic_gap` defaults to 1.5 Å for the second B-top/A-bottom contact;
 - isolated-surface vacuum is not retained in the bicrystal;
@@ -142,13 +142,10 @@ The stable success conditions are:
 - `interfaces.csv` and `run-summary.json` exist;
 - at least one VASP structure is exported.
 
-Here is an excerpt from a verified run, with the path and scientific ID shortened. The saved name of the interface is `first-interface_0000`.
+The outcome is one saved, constructed, and unrelaxed LiF/Li2O interface. Load it by name with `project.load("first-interface_0000")`. A verified run printed the following line, with the path shortened here.
 
 ```text
-[tutorial] outcome: one saved, constructed, and unrelaxed LiF/Li2O interface
-[tutorial] project: …/examples/work/first-interface/first-interface.calm
-[tutorial] search candidates: 60
-[tutorial] interface: science:interface:v1:209296e5… (built)
+Built 88 atoms from 60 matches. Inspect …/outputs/first-interface_0000.vasp
 ```
 
 The exact candidate count is not part of the tutorial contract. Changes to search algorithms, numerical tolerances, or tutorial structures may change that count while preserving the scientific workflow.
@@ -174,4 +171,4 @@ This tutorial chooses one candidate automatically to keep the first workflow sho
 
 ## Next step
 
-Continue with [Compare interface candidates](compare-candidates.md) to examine the strain–size tradeoff and make an explicit candidate-selection decision.
+Continue with [Compare interface candidates](compare-candidates.md) to examine the size–mismatch tradeoff and make an explicit candidate-selection decision.

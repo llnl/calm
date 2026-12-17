@@ -1,6 +1,7 @@
 """Check scientific results and exact lineage from the shipped executables."""
 
 import csv
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -48,6 +49,9 @@ def test_first_interface_preserves_selected_geometry(workflow):
     assert built.candidate.occurrence_id == search.top(1)[0].occurrence_id
     assert built.stage == "built" and built.alpha == 0.5 and built.gap == 1.5
     out = root / "outputs"
+    summary = json.loads((out / "run-summary.json").read_text(encoding="utf-8"))
+    assert summary["interface"] == built.scientific_id
+    assert summary["interface_stage"] == built.stage
     row, = _rows(out / "interfaces.csv")
     assert row["scientific_id"] == built.scientific_id
     assert int(row["n_atoms"]) == built.n_atoms
@@ -83,6 +87,7 @@ def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):
 def test_energetics_tables_match_exact_relaxation_and_references(workflow):
     root = workflow / "refine_relax_evaluate"
     with calm.open_project(root / "refine-relax-evaluate.calm") as project:
+        assert (project.potential.family, project.potential.model) == ("ase", "EMT")
         strain, registry, relaxed, adhesion = (project.load(name) for name in ("strain", "registry", "relaxation", "adhesion"))
     assert strain.status == registry.status == "completed"
     assert strain.best_interface.scientific_id == registry.source_interface.scientific_id

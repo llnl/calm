@@ -16,9 +16,11 @@ scientific and project dependencies.
 python -m pip install -e ".[science,project]"
 ```
 
-Read each script's `run()` function alongside its output. The default working
-directories are under `examples/work/`. To repeat a lesson, pass a fresh
-`--work-dir` path. Only use `--reset` if you intend to delete **everything**
+Read `run()` in each script from top to bottom. It contains the CALM calls.
+The shared helper handles command-line options, directories and file formatting.
+
+The default working directories are under `examples/work/`. To repeat a
+lesson, pass a fresh `--work-dir` path. Only use `--reset` if you intend to delete **everything**
 in the selected directory.
 
 ## 01 · Build your first interface
@@ -53,17 +55,18 @@ with open_project("examples/work/first-interface/first-interface.calm", read_onl
 python examples/02_compare_candidates.py
 ```
 
-This lesson repeats the same surface choices with a larger search.
+This lesson runs a larger search on the same faces. Compare the count
+from the project query with the smaller Pareto shortlist.
 Open `examples/work/compare-candidates/outputs/candidates-shortlist.csv`.
 Find the same `occurrence_id` in `candidates-all.csv` and `candidates-pareto.csv`
-from that run.
-How much does lowering `d_cell` cost in estimated atom count? The shortlist
-limits the largest absolute principal Hencky strain to 0.08 and ranks by
+from that run. How much does lowering `d_cell` cost in estimated atom
+count? The shortlist limits the largest absolute principal Hencky strain to 0.08 and ranks by
 score. If none qualify, the script announces that it is ranking the full
 Pareto front.
 
-For a plot, install the `plot` extra and add `--plot` to the command on a
-fresh run. [Explore the selection rules](../docs/learn/compare-candidates.md)
+For a plot, install the `plot` extra and add `--plot` on a fresh run.
+`search.plot("pareto")` highlights the front in `outputs/candidate-pareto.png`.
+[Explore the selection rules](../docs/learn/compare-candidates.md)
 or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
 
 ## 03 · Refine, relax and evaluate with ASE EMT

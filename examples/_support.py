@@ -1,23 +1,25 @@
-"""Shared filesystem helpers for the canonical CALM tutorial programs."""
+"""Command-line options and file formatting shared by the three lessons."""
 
-from __future__ import annotations
-
+import argparse
+import csv
 import json
 from pathlib import Path
 import shutil
-from typing import Any
 
 EXAMPLES_ROOT = Path(__file__).resolve().parent
 WORK_ROOT = EXAMPLES_ROOT / "work"
-EXPECTED_ROOT = EXAMPLES_ROOT / "expected"
 
 
-def default_work_dir(name: str) -> Path:
-    """Return the repository-owned output directory for one tutorial."""
-
-    if not name or name.strip() != name or "/" in name or "\\" in name:
-        raise ValueError("tutorial work-directory names must be simple non-empty names")
-    return WORK_ROOT / name
+def parse_args(lesson: str, description: str, *, with_plot: bool = False) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--work-dir", type=Path, default=WORK_ROOT / lesson)
+    parser.add_argument(
+        "--reset", action="store_true",
+        help="delete the chosen work directory and its contents before running",
+    )
+    if with_plot:
+        parser.add_argument("--plot", action="store_true", help="export a Pareto plot with the plot extra")
+    return parser.parse_args()
 
 
 def prepare_directory(path: Path, *, reset: bool) -> Path:
@@ -29,16 +31,39 @@ def prepare_directory(path: Path, *, reset: bool) -> Path:
             f"Tutorial output directory already exists and is not empty: {path}. "
             "Use --reset to replace it."
         )
-    path.mkdir(parents=True, exist_ok=True)
+    (path / "outputs").mkdir(parents=True)
     return path
 
 
-def expectation(name: str) -> dict[str, Any]:
-    path = EXPECTED_ROOT / f"{name}.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+def write_csv(path: Path, header, *rows) -> None:
+    with path.open("x", newline="", encoding="utf-8") as stream:
+        csv.writer(stream).writerows((header, *rows))
 
 
-def write_run_summary(output_directory: Path, payload: dict[str, Any]) -> Path:
-    destination = output_directory / "run-summary.json"
-    destination.write_text(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
-    return destination
+def write_energy_tables(output: Path, relaxation, references, raw, energy) -> None:
+    write_csv(output / "relaxation-results.csv",
+              ("converged", "n_steps", "max_force_eV_per_A"),
+              (relaxation.converged, relaxation.n_steps, relaxation.max_force_eV_per_A))
+    write_csv(output / "reference-energies.csv", ("side", "total_energy_eV"),
+              *((ref.side, ref.total_energy_eV) for ref in references.references))
+    write_csv(output / "raw-energies.csv", ("interface_id", "total_energy_eV"),
+              (raw.interface.scientific_id, raw.total_energy_eV))
+    write_csv(output / "work-of-adhesion.csv", ("quantity", "value_eV_per_A2", "value_J_per_m2"),
+              (energy.quantity, energy.value_eV_per_A2, energy.value_J_per_m2))
+
+
+def write_run_summary(project: Path, search: str, structures: list[str], **details) -> dict[str, object]:
+    output = project.parent / "outputs"
+    destination = output / "run-summary.json"
+    summary = {
+        "schema_version": "calm.tutorial_run.v1",
+        "tutorial": project.stem,
+        "calculator_required": "calculator" in details,
+        "structures": structures,
+        "project": project.name,
+        "search": search,
+        "artifacts": sorted({path.name for path in output.iterdir()} | {destination.name}),
+        **details,
+    }
+    destination.write_text(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    return summary

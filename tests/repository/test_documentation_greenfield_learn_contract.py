@@ -84,7 +84,7 @@ def test_first_interface_tutorial_states_the_construction_boundary() -> None:
 def test_candidate_tutorial_separates_pareto_filtering_from_physical_selection() -> None:
     text = PAGES["compare-candidates"].read_text(encoding="utf-8")
     for phrase in (
-        "strain–size Pareto front",
+        "size–mismatch Pareto front",
         "max_principal_strain=(None, 0.08)",
         "The search score is not a thermodynamic quantity",
         "does not claim that this candidate is universally best",

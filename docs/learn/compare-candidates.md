@@ -1,7 +1,7 @@
 # Compare interface candidates
 
 <p class="calm-lede">
-Inspect the complete LiF/Li₂O candidate population, identify the strain–size Pareto front, and create a shortlist for an explicit modeling objective.
+Inspect the complete LiF/Li₂O candidate population, identify the size–mismatch Pareto front, and create a shortlist for an explicit modeling objective.
 </p>
 
 <div class="calm-page-facts" markdown>
@@ -19,7 +19,7 @@ You will:
 
 1. run a broader search;
 2. export the complete candidate table;
-3. retain candidates on the saved strain–size Pareto front;
+3. retain candidates on the saved size–mismatch Pareto front;
 4. apply a principal-strain threshold;
 5. rank the remaining candidates by the search score; and
 6. record the selected candidate identifier.
@@ -65,7 +65,11 @@ The program recreates the two materials and selected (100) surfaces, then uses b
 --8<-- "examples/02_compare_candidates.py:compare-candidates-search"
 ```
 
-The search result is a scientific object whose candidate collection supports filtering, CSV export, plotting, and selection. The script saves the full search before filtering, so you can later revisit discarded candidates.
+The script saves the full search. `project.candidates(search=name)` reads
+the saved inventory. Calling `.where("strain", "<=", strain_limit).count()`
+counts matches with maximum absolute principal Hencky strain at most 0.08.
+This includes matches outside the Pareto front. You can repeat the query
+after [reopening the project](../use/projects.md#query-a-study).
 
 ### 2. Separate Pareto filtering from model selection
 
@@ -75,7 +79,7 @@ The search result is a scientific object whose candidate collection supports fil
 
 This sequence contains three distinct decisions:
 
-1. `candidates.pareto(scope="search")` keeps candidates on the complete search population's strain–size Pareto front.
+1. `candidates.pareto(scope="search")` keeps candidates on the complete search population's size–mismatch Pareto front.
 2. `where(max_principal_strain=(None, 0.08))` limits the largest absolute principal Hencky strain to 0.08.
 3. `top(5, by="score")` orders the eligible set using the search score and keeps at most five candidates.
 
@@ -94,7 +98,11 @@ A candidate is dominated when another candidate is no larger and no more mismatc
 --8<-- "examples/02_compare_candidates.py:compare-candidates-export"
 ```
 
-The tutorial writes three CSV files:
+With `--plot`, `search.plot("pareto")` shows the retained matches and
+highlights the search front. `view.export(...)` saves the figure as a PNG.
+Matplotlib closes the figure when the script is done.
+
+The tutorial always writes three CSV files.
 
 | File | Contents | Use |
 |---|---|---|
@@ -157,13 +165,12 @@ PY
 
 ## Expected output
 
-A verified run with the current tutorial resources produced:
+The outcome is a Pareto-filtered LiF/Li2O candidate shortlist. A verified run printed the following counts.
 
 ```text
-[tutorial] outcome: a Pareto-filtered LiF/Li2O candidate shortlist
-[tutorial] candidates: 429
-[tutorial] Pareto candidates: 4
-[tutorial] shortlist: 3
+52 saved matches meet the strain limit.
+429 matches, 4 on the front, 3 shortlisted.
+Inspect …/outputs/candidates-shortlist.csv
 ```
 
 These counts describe one verified run, not a fixed expected outcome. The stable expectations are:
