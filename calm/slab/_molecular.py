@@ -75,6 +75,8 @@ def severed_edges(
     target above the occupied interval cuts the source at the top face and
     leaves the corresponding target image on the bottom side, and vice versa.
     Indices refer to the unmodified slab before any export permutation.
+    Every group must declare at least one bond. An empty result then
+    means only that the declared bonds are intact at this cut.
     """
     groups = tuple(groups)
     if not groups:
@@ -82,10 +84,14 @@ def severed_edges(
     hkl, repeats = _repeat_indices(surface, tuple(primitive_site_ids))
     broken = []
     for group in groups:
+        if not isinstance(group, GroupTopology):
+            raise TypeError("Expected a validated group of directed image bonds.")
         if group.images is None:
             raise ValueError("A periodic network has no finite molecular cut diagnostic.")
         if any(site not in repeats for site in group.sites):
             raise ValueError("An explicit group names an unknown primitive site.")
+        if not group.edges:
+            raise ValueError("Each group must declare at least one bond to check a cut.")
         for edge in group.edges:
             step = sum(h*n for h, n in zip(hkl, edge.shift, strict=True))
             start, targets = repeats[edge.target]

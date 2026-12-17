@@ -131,8 +131,11 @@ and its exported periodic cell unchanged.
 - Classification can exhaust the stacking search. An unresolved cut says
   nothing about whether intact alternatives exist. If none of the registered
   cuts you checked is intact, report that result and the cuts examined.
-- Zero severed bonds covers only the chosen group definition. Counts do
-  not establish stability or give a surface energy.
+- An isolated site or a missing bond list gives no evidence about cleavage.
+  Report zero severed bonds only after checking a nonempty set of declared
+  bonds. For example, an intact C–O bond says nothing about the other two
+  C–O bonds in a carbonate group. Counts cannot establish stability or give
+  a surface energy.
 
 ### When atomic symmetry hides a cut
 

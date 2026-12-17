@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass, field
 from numbers import Integral
 from types import MappingProxyType
 
@@ -42,8 +42,19 @@ class GroupTopology:
 
     sites: tuple[str, ...]
     edges: tuple[ImageEdge, ...]
-    images: Mapping[str, Image] | None
-    winding: Image
+    periodic: InitVar[bool] = field(kw_only=True)
+    images: Mapping[str, Image] | None = field(init=False)
+    winding: Image = field(init=False)
+
+    def __post_init__(self, periodic: bool) -> None:
+        # A lift is derived evidence. A caller must never be able to pair
+        # unrelated images or a fabricated zero winding with these edges.
+        ids, bonds = tuple(self.sites), tuple(self.edges)
+        images, winding = _lift_images(ids, bonds, periodic=periodic)
+        object.__setattr__(self, "sites", ids)
+        object.__setattr__(self, "edges", bonds)
+        object.__setattr__(self, "images", images)
+        object.__setattr__(self, "winding", winding)
 
 
 def validate_group(
@@ -56,10 +67,14 @@ def validate_group(
     may mean erroneous labels or an infinite network. Only an explicit
     network declaration permits it and no finite images are then returned.
     """
+    return GroupTopology(tuple(sites), tuple(edges), periodic=periodic)
+
+
+def _lift_images(
+    ids: tuple[str, ...], bonds: tuple[ImageEdge, ...], *, periodic: bool
+) -> tuple[Mapping[str, Image] | None, Image]:
     if type(periodic) is not bool:
         raise TypeError("periodic must be a boolean.")
-    ids = tuple(sites)
-    bonds = tuple(edges)
     adjacency: dict[str, list[tuple[str, Image]]] = {}
     for site in ids:
         _site(site)
@@ -95,4 +110,4 @@ def validate_group(
         raise ValueError(f"Finite group has nonzero winding {winding}. Check image shifts or declare a network.")
     if periodic and winding == _ORIGIN:
         raise ValueError("A connected group with zero winding is finite.")
-    return GroupTopology(ids, bonds, None if periodic else MappingProxyType(images), winding)
+    return (None if periodic else MappingProxyType(images)), winding

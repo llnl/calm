@@ -220,3 +220,64 @@ def test_undeclared_sites_and_winding_are_never_treated_as_intact():
         severed_edges(surface, primitive_site_ids=ids, groups=[network])
     with pytest.raises(ValueError, match="site"):
         severed_edges(surface, primitive_site_ids=ids, groups=[validate_group(["unknown"], [])])
+
+
+def test_missing_bond_evidence_cannot_report_an_intact_cut():
+    from types import SimpleNamespace
+
+    from calm.slab._molecular import severed_edges
+    from calm.structure._molecular import ImageEdge, validate_group
+
+    ids = ("C", "O1", "O2", "O3", "Li1", "Li2")
+    surface = calm.generate_surfaces(carbonate(), miller=(0, 0, 1), layers=1).one(termination_shift=0)
+    # This cut severs C–O1. An isolated graph vertex gives no evidence
+    # about that bond, even alongside another, genuinely intact bond.
+    empty = validate_group(("C",), ())
+    intact = validate_group(("C", "O2"), (ImageEdge("C", "O2", (0, 0, -1)),))
+    assert severed_edges(surface, primitive_site_ids=ids, groups=(intact,)) == ()
+    for groups in ((empty,), (intact, empty)):
+        with pytest.raises(ValueError, match="bond"):
+            severed_edges(surface, primitive_site_ids=ids, groups=groups)
+    unchecked = SimpleNamespace(sites=intact.sites, edges=intact.edges, images={})
+    with pytest.raises(TypeError, match="validated"):
+        severed_edges(surface, primitive_site_ids=ids, groups=(unchecked,))
+
+
+def test_declared_carbonate_images_survive_standardization_and_reversal():
+    from calm.slab._molecular import severed_edges
+    from calm.structure._molecular import ImageEdge, validate_group
+
+    ids = ("C", "O1", "O2", "O3", "Li1", "Li2")
+    source = carbonate()
+    images = np.array([(1, -1, 2), (-2, 1, 0), (0, 1, -2), (-1, 0, 1), (0, 0, 0), (0, 0, 0)])
+    source.positions += images @ CELL
+    material = calm.Material.from_ase(source)
+    motif = material.primitive_atoms()
+    # P1, same basis and site order. Check the full positions, since
+    # chemical symbols alone cannot distinguish the three oxygen sites.
+    np.testing.assert_array_equal(motif.numbers, source.numbers)
+    np.testing.assert_allclose(motif.cell.array, CELL, rtol=0, atol=ATOL)
+    offsets = np.array([(-1, 1, -2), (2, -1, 0), (0, -1, 3), (2, 1, 0), (0, 0, 0), (0, 0, 0)])
+    np.testing.assert_allclose(motif.positions, source.positions + offsets @ CELL, rtol=0, atol=ATOL)
+    # The declared O3→C bond points opposite to the other two. Transport
+    # each signed shift from the source by adding s_source - s_target.
+    edges = []
+    for i, j, vector in ((0, 1, BONDS[0]), (0, 2, BONDS[1]), (3, 0, -BONDS[2])):
+        shift = images[i] - images[j] + offsets[i] - offsets[j]
+        edge = ImageEdge(ids[i], ids[j], tuple(shift))
+        actual = motif.positions[j] + edge.shift @ motif.cell.array - motif.positions[i]
+        np.testing.assert_allclose(actual, vector, rtol=0, atol=ATOL)
+        edges.append(edge)
+    group = validate_group(ids[:4], edges)
+    assert group.images == {"C": (0, 0, 0), "O1": (0, 0, 0), "O2": (0, 0, -1), "O3": (-1, -1, -1)}
+    cuts = calm.generate_surfaces(material, miller=(0, 0, 1), layers=1, vacuum=5)
+    intact = cuts.one(termination_shift=2)
+    assert severed_edges(intact, primitive_site_ids=ids, groups=(group,)) == ()
+    # [7.88, 15.88) retains C at 8.20 and the two lower oxygens at
+    # 15.56. Their intended images at 7.56 lie below the bottom face.
+    cut = cuts.one(termination_shift=4)
+    broken = severed_edges(cut, primitive_site_ids=ids, groups=(group,))
+    assert [(b.edge, b.source_index, b.target_index, b.source_face, b.target_face) for b in broken] == [
+        (ImageEdge("C", "O2", (0, 0, -1)), 0, 2, "bottom", "top"),
+        (ImageEdge("O3", "C", (1, 1, 1)), 3, 0, "top", "bottom"),
+    ]
