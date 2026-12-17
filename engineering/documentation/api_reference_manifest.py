@@ -597,6 +597,24 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
     return lines
 
 
+_SCIENTIFIC_NOTES = {
+    "Material": """`single_point` evaluates only the requested properties on a detached copy.
+Request `properties=("energy",)` for an energy-only calculator. Values in
+`result["properties"]` are finite. Energy is a scalar in eV, forces are
+N×3 in eV/Å with fixed sites zeroed, and stress is a six-vector in eV/Å³
+in ASE order xx, yy, zz, yz, xz, xy. ASE accepts either this form or a 3×3
+stress tensor. Missing, malformed or nonfinite requested outputs raise
+`CalculatorExecutionError`. CALM checks forces before applying `FixAtoms`.""",
+    "StrainedBulkReference": """`total_energy_eV` is the energy of the reference cell in `atoms`. It equals
+`reference_formula_units * energy_eV_per_formula_unit`. The contribution
+subtracted for the target slab is `n_formula_units * energy_eV_per_formula_unit`.
+The two-contact normalization applies to the resulting excess. A saved manual
+record that substitutes the slab contribution for the reference-cell total
+fails validation. Recreate it from the original typed declaration under a
+fresh name. Loading never rewrites the stored evidence.""",
+}
+
+
 def rendered_pages() -> dict[Path, str]:
     payload = _contract()
     exports = payload["exports"]
@@ -621,6 +639,8 @@ def rendered_pages() -> dict[Path, str]:
                 if guides:
                     lines.extend(_render_related_guides(guides))
                 lines.extend(_render_member_list(obj, tuple(row.get("members", ()))))
+            if row["name"] in _SCIENTIFIC_NOTES:
+                lines.extend((_SCIENTIFIC_NOTES[row["name"]], ""))
             if row.get("field_contract"):
                 lines.extend(("| Fields or access paths | Meaning and availability |", "| --- | --- |"))
                 for fields, meaning in row["field_contract"].items():

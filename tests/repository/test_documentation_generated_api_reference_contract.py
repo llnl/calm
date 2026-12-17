@@ -61,6 +61,9 @@ def test_generated_pages_are_deterministic_and_cover_the_public_contract() -> No
     returned = pages[Path("reference/api/returned-objects.md")]
     utilities = pages[Path("reference/api/exceptions-utilities.md")]
 
+    assert "ASE order xx, yy, zz, yz, xz, xy" in inputs
+    assert "`reference_formula_units * energy_eV_per_formula_unit`" in returned
+    assert "`n_formula_units * energy_eV_per_formula_unit`" in returned
     assert "calm.open_project" in project
     assert "optional snapshot persistence" in project
     for row in payload["project_methods"]:

@@ -466,7 +466,7 @@
       "kind": "class",
       "implementation": "calm.interface.energy.standalone.StrainedBulkReference",
       "group": "results",
-      "purpose": "Store one calculated strained-bulk reference with exact deformation and formula-unit evidence.",
+      "purpose": "A calculated or manually declared strained-bulk reference with exact deformation and formula-unit evidence.",
       "members": [
         "side",
         "total_energy_eV",
@@ -1340,7 +1340,7 @@
     {
       "name": "StrainedBulkReference",
       "implementation": "calm.interface.energy.standalone.StrainedBulkReference",
-      "role": "Store one calculated strained-bulk reference with exact deformation and formula-unit evidence.",
+      "role": "A calculated or manually declared strained-bulk reference with exact deformation and formula-unit evidence.",
       "members": [
         "side",
         "total_energy_eV",

@@ -79,7 +79,7 @@ provides signatures and result attributes.
 | calm.relax_interface | function | science | Relax an interface with fixed-cell or supported in-plane cell controls. |
 | calm.EnergyResult | class | results | Associate a raw total potential energy with one exact interface state. |
 | calm.evaluate_energy | function | science | Evaluate raw total potential energy for one exact interface snapshot. |
-| calm.StrainedBulkReference | class | results | Store one calculated strained-bulk reference with exact deformation and formula-unit evidence. |
+| calm.StrainedBulkReference | class | results | A calculated or manually declared strained-bulk reference with exact deformation and formula-unit evidence. |
 | calm.SurfaceReference | class | results | Store an isolated surface-reference slab, total energy, effective vacuum cell, and optional relaxation evidence. |
 | calm.ReferenceEnergySet | class | results | Bind calculated bulk or isolated-surface references to one exact interface and convention. |
 | calm.ManualReferenceEvidence | class | inputs | Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies. |
@@ -198,7 +198,7 @@ provides signatures and result attributes.
 | RegistrySearchResult | calm.interface.refinement.registry_search.RegistrySearchResult | Store standalone registry-search samples, objective evidence, effective seed, and selected interface. |
 | RelaxationResult | calm.interface.refinement.relaxation.RelaxationResult | Store terminal or converged interface geometry with optimizer evidence. |
 | EnergyResult | calm.interface.refinement.relaxation.EnergyResult | Associate a raw total potential energy with one exact interface state. |
-| StrainedBulkReference | calm.interface.energy.standalone.StrainedBulkReference | Store one calculated strained-bulk reference with exact deformation and formula-unit evidence. |
+| StrainedBulkReference | calm.interface.energy.standalone.StrainedBulkReference | A calculated or manually declared strained-bulk reference with exact deformation and formula-unit evidence. |
 | SurfaceReference | calm.interface.energy.standalone.SurfaceReference | Store an isolated surface-reference slab, total energy, effective vacuum cell, and optional relaxation evidence. |
 | ReferenceEnergySet | calm.interface.energy.standalone.ReferenceEnergySet | Bind calculated bulk or isolated-surface references to one exact interface and convention. |
 | InterfacialEnergyResult | calm.interface.energy.standalone.InterfacialEnergyResult | Report convention-bound interface excess, normalization, and units. |
