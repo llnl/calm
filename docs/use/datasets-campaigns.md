@@ -70,6 +70,20 @@ Campaign names are immutable for their declarations. Use a new name if the
 ordered cases, stages, settings, or calculator changes. Check each case status
 and failure before interpreting aggregate comparisons.
 
+Inspect the latest attempt without loading the calculated structures.
+
+```sh
+calm inspect cu-ni-emt.calm campaigns --campaign cu-ni-study --limit 20
+```
+
+A case is `completed` only when every declared stage has a successful
+checkpoint with output. An `interrupted` stage recorded an interruption.
+An `unfinished` stage has no complete checkpoint. A process that exits
+abruptly may leave the attempt marked `running`. Check whether the original
+worker is still active. A `not_run` stage was explicitly left out after a
+failure. The same case statuses appear in `report.to_rows()` and CSV output
+from `report.write_table("cases.csv")`.
+
 To recover an interrupted, failed or partial campaign, reopen the project,
 load its declaration and call `declaration.run(resume=True)`. Inspect
 `stage.reused` and `stage.source_run_id` on each case's stage outcomes.

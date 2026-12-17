@@ -176,6 +176,23 @@ def _label(kind: str, names: tuple, details: dict, variants: int) -> str:
     return " · ".join((*names, title))
 
 
+def campaign_case_page(project, name: str, offset: int, limit: int) -> dict:
+    """Report the latest durable case statuses in declaration order."""
+    from calm.project.campaign_declarations import case_status, checkpoint_status
+
+    _check_page(offset, limit)
+    with project._store._reader() as conn:
+        run, settings, total, names, grouped = discovery.campaign_window(conn, name, offset, limit)
+    rows = []
+    for ordinal, case in enumerate(names, offset):
+        stages = {stage: checkpoint_status(grouped.get((ordinal, stage), ()))
+                  for stage in settings["stages"]}
+        rows.append(dict(case_name=case, status=case_status(stages.values(), settings["on_error"]),
+                         stages=stages))
+    return dict(run_id=run.run_id, status=run.status, offset=offset,
+                has_more=offset + limit < total, rows=rows)
+
+
 def _check_page(offset: int, limit: int) -> None:
     if type(offset) is not int or not 0 <= offset < 2**63:
         raise ValueError(

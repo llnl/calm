@@ -982,10 +982,8 @@ class SnapshotProject:
                                                                  for item in stage_inputs]}
                         self._write_simple_checkpoint(run_id, case_index, stage, campaign.declaration_id,
                                                       "failed", diagnostics)
-                        if campaign.settings.on_error == "skip":
-                            break
-                        if campaign.settings.on_error == "raise":
-                            break
+                        # The halted path records not_run for all remaining
+                        # stages, including skip and raise policies.
                 state = "skipped" if case_failure is not None and campaign.settings.on_error == "skip" else "failed" if case_failure else "completed"
                 case_failed |= state == "failed"
                 case_succeeded |= state == "completed"
@@ -1463,7 +1461,10 @@ class SnapshotProject:
         return campaign
 
     def _report_from_run(self, campaign: Any, run: Mapping[str, Any]):
-        from calm.project.campaign_declarations import CampaignCaseResult, CampaignReport, CampaignStageOutcome
+        from calm.project.campaign_declarations import (
+            CampaignCaseResult, CampaignReport, CampaignStageOutcome, case_status, checkpoint_status,
+        )
+
         rows = self._store.campaign_checkpoints(run["run_id"])
         grouped = {}
         for row in rows:
@@ -1476,6 +1477,7 @@ class SnapshotProject:
                 stage_rows = sorted(grouped.get((index, stage), ()),
                                     key=lambda item: item["item_ordinal"])
                 if not stage_rows:
+                    outcomes.append(CampaignStageOutcome(stage, "unfinished"))
                     continue
                 row = stage_rows[0]
                 diagnostics = row["diagnostics"]
@@ -1485,7 +1487,9 @@ class SnapshotProject:
                     output_ids = tuple(diagnostics["outputs"])
                 results = tuple(codecs.decode_stored_record(self._store.read_content(cid))
                                 for cid in output_ids)
-                stage_status = "failed" if any(item["status"] == "failed" for item in stage_rows) else row["status"]
+                stage_status = checkpoint_status(
+                    (item["status"], item["output_content_id"] is not None) for item in stage_rows
+                )
                 inputs = ()
                 failure = None
                 if stage_status in {"failed", "skipped", "interrupted", "not_run"}:
@@ -1537,11 +1541,7 @@ class SnapshotProject:
                 outcomes.append(CampaignStageOutcome(stage, stage_status,
                     inputs=inputs, results=results, failure=failure,
                     reused=reused_from_run is not None, source_run_id=reused_from_run))
-            status = "failed" if any(item.status == "failed" for item in outcomes) else "skipped" if any(item.status == "skipped" for item in outcomes) else "completed"
-            if status == "failed" and effective.on_error == "skip":
-                status = "skipped"
-            elif outcomes and all(item.status == "not_run" for item in outcomes):
-                status = "not_run"
+            status = case_status((item.status for item in outcomes), effective.on_error)
             reused_outcomes = tuple(outcome for outcome in outcomes if outcome.reused)
             cases.append(CampaignCaseResult(case, status, tuple(outcomes), campaign.effective_settings[index],
                 reused=bool(reused_outcomes),

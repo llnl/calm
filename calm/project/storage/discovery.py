@@ -93,6 +93,37 @@ def _named(conn: Any, name: str, kind: str) -> str:
     return binding["content_id"]
 
 
+def campaign_window(conn: Any, name: str, offset: int, limit: int):
+    """Read one latest-attempt window without materializing scientific results."""
+    cid = _named(conn, name, "campaign_declaration")
+    run = conn.exec_driver_sql(
+        "SELECT run_id, status FROM campaign_runs WHERE campaign_id=? ORDER BY attempt DESC LIMIT 1",
+        (cid,),
+    ).first()
+    if run is None:
+        raise ValueError(f"Campaign {name!r} has no recorded attempts.")
+    settings, total = conn.exec_driver_sql(
+        "SELECT json_extract(payload,'$.settings'), json_array_length(payload,'$.cases') "
+        "FROM snapshots WHERE content_id=?", (cid,),
+    ).one()
+    cases = conn.exec_driver_sql(
+        "WITH RECURSIVE ordinals(i) AS (SELECT ? WHERE ? < ? "
+        "UNION ALL SELECT i+1 FROM ordinals WHERE i+1 < ?) "
+        "SELECT json_extract(s.payload,'$.cases[' || i || '].name') "
+        "FROM snapshots s, ordinals WHERE s.content_id=? ORDER BY i",
+        (offset, offset, total, min(total, offset + limit), cid),
+    ).scalars().all()
+    checkpoints = conn.exec_driver_sql(
+        "SELECT DISTINCT case_ordinal,stage,status,output_content_id IS NOT NULL "
+        "FROM campaign_checkpoints WHERE run_id=? AND case_ordinal>=? AND case_ordinal<?",
+        (run.run_id, offset, min(total, offset + limit)),
+    )
+    grouped = {}
+    for ordinal, stage, status, output in checkpoints:
+        grouped.setdefault((ordinal, stage), []).append((status, bool(output)))
+    return run, json.loads(settings), total, cases, grouped
+
+
 @dataclass(frozen=True)
 class Query:
     family: str

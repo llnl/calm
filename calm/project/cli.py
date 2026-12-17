@@ -40,6 +40,7 @@ def _parser():
     project_command("summary", "Count scientific inventories and recorded outcomes.")
     inspect = project_command("inspect", "Read a bounded page of an inventory.")
     inspect.add_argument("family", choices=_FAMILIES)
+    inspect.add_argument("--campaign", help="show latest case statuses for one named campaign")
     inspect.add_argument(
         "--search", help="saved search name for the candidates inventory"
     )
@@ -238,6 +239,12 @@ def _project_command(args, project):
     if args.command == "inspect":
         if args.search is not None and args.family != "candidates":
             raise ValueError("Use --search only with candidates.")
+        if args.campaign is not None:
+            from calm.project.discovery import campaign_case_page
+
+            if args.family != "campaigns":
+                raise ValueError("Use --campaign only with campaigns.")
+            return campaign_case_page(project, args.campaign, args.offset, args.limit)
         inventory = (
             project.candidates(search=args.search)
             if args.family == "candidates"

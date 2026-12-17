@@ -67,6 +67,9 @@ raise SystemExit(8)
         child.wait(timeout=10)
         with calm.open_project(project_dir) as project:
             campaign = project.load("run")
+            partial, = campaign.reports()
+            assert partial.cases[0].status == "unfinished"
+            assert [stage.status for stage in partial.cases[0].stages] == ["completed", "unfinished"]
             report = campaign.run(resume=True)
             assert report.attempt == 2
             assert report.reused is True

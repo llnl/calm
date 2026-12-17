@@ -6,7 +6,7 @@ milestones; this module owns declarations and deterministic preflight only.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
@@ -384,6 +384,32 @@ class CampaignStageOutcome:
     failure: Mapping[str, Any] | None = None
     reused: bool = False
     source_run_id: str | None = None
+
+
+def checkpoint_status(rows: Iterable[tuple[str, bool]]) -> str:
+    """Summarize a declared stage from durable (status, has_output) rows."""
+    states = {status if status != "completed" or output else "unfinished"
+              for status, output in rows}
+    for state in ("failed", "interrupted", "skipped"):
+        if state in states:
+            return state
+    if states == {"not_run"}:
+        return "not_run"
+    return "completed" if states == {"completed"} else "unfinished"
+
+
+def case_status(stages: Iterable[str], on_error: str) -> str:
+    """Require success at every declared stage, including after an interruption."""
+    states = set(stages)
+    if "failed" in states:
+        return "skipped" if on_error == "skip" else "failed"
+    if "interrupted" in states:
+        return "interrupted"
+    if "skipped" in states:
+        return "skipped"
+    if states == {"not_run"}:
+        return "not_run"
+    return "completed" if states == {"completed"} else "unfinished"
 
 
 @dataclass(frozen=True)
