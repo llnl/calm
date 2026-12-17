@@ -22,6 +22,7 @@ from calm.slab.oriented.termination_identity import (
     DecoratedLayerAtom,
     DecoratedPeriodicLayer,
     DecoratedTerminationClass,
+    StackingOrderExhausted,
     TERMINATION_IDENTITY_SCHEME,
     TERMINATION_IDENTITY_VERSION,
     enumerate_decorated_termination_classes,
@@ -398,11 +399,17 @@ def identify_unique_terminations(
         metric_tolerance=surface_metric_tolerance,
     )
     symmetry_operations = symmetry_resolution.operations
-    stacking_order = stacking_translation_order(
-        stacking_translation,
-        tolerance=stacking_tolerance_frac,
-        max_order=max_stacking_order,
-    )
+    try:
+        stacking_order = stacking_translation_order(
+            stacking_translation,
+            tolerance=stacking_tolerance_frac,
+            max_order=max_stacking_order,
+        )
+    except StackingOrderExhausted as exc:
+        raise StackingOrderExhausted(
+            f"Termination classification exhausted the stacking search for Miller indices {tuple(hkl)}. "
+            f"{exc} This limit concerns repeat classification. It does not rule out finite slab geometry."
+        ) from exc
     classes = enumerate_decorated_termination_classes(
         periodic_layers,
         stacking_translation_frac=stacking_translation,

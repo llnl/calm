@@ -37,6 +37,15 @@ surface_b = calm.generate_surfaces(
 ambiguity. Enumeration order is not a surface-stability ranking. CALM does not
 infer the physically preferred cleavage or termination.
 
+If termination classification exhausts the stacking search, CALM could
+not establish a periodic stacking translation within 96 repeats at
+a fractional tolerance of 10⁻⁸. The error identifies the Miller indices
+and the closest repeat, which still exceeds the tolerance. A finite
+slab may still be geometrically possible. Check `miller` against the
+standardized conventional basis in `material.conventional_atoms().cell`
+before considering another orientation. Increasing the slab
+thickness or vacuum does not change the classification bound.
+
 ## Use surfaces directly or save them
 
 Standalone surfaces are ready for matching:

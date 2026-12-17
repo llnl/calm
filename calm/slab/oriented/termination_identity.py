@@ -99,6 +99,10 @@ def normalize_surface_operations(
     return validate_surface_symmetry_group_2d(candidates)
 
 
+class StackingOrderExhausted(ValueError):
+    """The bounded stacking search could not classify a termination."""
+
+
 def stacking_translation_order(
     translation_frac: Sequence[float],
     *,
@@ -112,13 +116,18 @@ def stacking_translation_order(
     translation = np.asarray(translation_frac, dtype=float)
     if translation.shape != (2,) or not np.all(np.isfinite(translation)):
         raise ValueError("translation_frac must be a finite length-2 vector")
+    best_error, best_order = float("inf"), 0
     for order in range(1, bound + 1):
         residual = order * translation - np.rint(order * translation)
-        if float(np.max(np.abs(residual))) <= tol:
+        error = float(np.max(np.abs(residual)))
+        if error <= tol:
             return order
-    raise ValueError(
+        if error < best_error:
+            best_error, best_order = error, order
+    raise StackingOrderExhausted(
         "Unable to establish a finite stacking-translation order within "
-        f"max_order={bound} and tolerance={tol:.3e}."
+        f"max_order={bound} and tolerance={tol:.3e}. The smallest fractional "
+        f"residual was {best_error:.6g} at order {best_order}."
     )
 
 
