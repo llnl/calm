@@ -26,28 +26,35 @@ def external_directory(directory: Path) -> None:
 
 @contextmanager
 def staged_files(directory: Path):
-    """Stage ordinary files and publish together, rolling back our own links on error."""
+    """Link individual files without replacement, rolling back on handled errors."""
     external_directory(directory)
     directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory, prefix=".calm-") as temporary:
         staged = {}
         published = []
 
-        def stage(name: str) -> Path:
+        def stage(name: str, *, companion: bool = False) -> Path:
             if not name or name in (".", "..") or Path(name).name != name:
                 raise ValueError("Expected one output filename.")
             final = directory / name
             if final in staged or os.path.lexists(final):
                 raise FileExistsError(final)
             source = Path(temporary) / name
-            staged[final] = source
+            staged[final] = (source, companion)
             return source
 
         def publish():
-            for final, source in staged.items():
-                os.link(source, final)
-                published.append((final, source))
-            return tuple(staged)
+            # A shared companion can describe files staged after it. Publish
+            # it only after every data file exists, preserving member order.
+            for companions in (False, True):
+                for final, (source, companion) in staged.items():
+                    if companion == companions:
+                        # Register before the syscall. An interrupt can arrive
+                        # immediately after the link succeeds. Rollback checks
+                        # the inode before removing anything.
+                        published.append((final, source))
+                        os.link(source, final)
+            return tuple(final for final, _ in published)
 
         try:
             yield stage, publish, published.clear

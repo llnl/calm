@@ -480,8 +480,27 @@ order. Missing columns on a CALM page become empty cells. For a figure, use
 
 Tracking is optional. `track_in=project` logs paths, checksums and links
 to already saved inputs, including positions loaded from a selection.
-It leaves a single copy of each file at the destination. If the process
-is killed during publication, check which paths exist before retrying.
+CALM publishes the requested data files first, then their companions, and
+records tracking only after all files are present. Each filename is created
+without replacing an existing file. A multi-file export can be interrupted
+between files.
+
+After an interruption, treat the output as incomplete until you have checked
+every requested path. For example, a POSCAR exported with `metadata="json"`
+needs `POSCAR.json` beside it. Check each member's filename and SHA-256 against
+the companion and confirm the expected member count. Compare the ordered
+`scientific_id` and `occurrence_id` values, where available, with your
+requested structures. For per-member metadata check every companion.
+Without metadata, compare with the original input list. If tracking was
+requested, match the export entry in `project.history()` by directory,
+filenames and checksums. A complete set of files can exist before history
+is committed. If you cannot identify the output confidently, retry.
+
+Keep the original files and any hidden staging directory in place. Once
+the original process has stopped, retry from the same saved inputs in a
+fresh, empty directory such as `outputs/retry-1/POSCAR`. Check the returned
+paths before using them. Existing paths cause a `FileExistsError`.
+
 Use `dataset.export()` for a validated dataset bundle with its splits and
 source evidence.
 

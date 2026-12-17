@@ -169,6 +169,8 @@ def export(
     or CSV table. An ordered sequence of structures uses a directory. Existing
     files raise FileExistsError. Choose metadata="json" or "yaml" to include
     one companion, or set per_member=True for separate batch companions.
+    All data files are published before their companions. After interruption,
+    check every requested path and checksum or retry in a fresh directory.
     Pass an open writable project as track_in to save lightweight history.
     The default has no project interaction. Input objects stay unchanged.
     """
@@ -244,14 +246,14 @@ def export(
                     )
                 if metadata is not None:
                     if per_member:
-                        companion = stage(f"{name}.{metadata}")
+                        companion = stage(f"{name}.{metadata}", companion=True)
                         companions.append(companion)
                         with _companion(companion) as write:
                             write(record)
                     else:
                         if append is None:
                             base = "metadata" if batch else name
-                            companion = stage(f"{base}.{metadata}")
+                            companion = stage(f"{base}.{metadata}", companion=True)
                             companions.append(companion)
                             append = stack.enter_context(_companion(companion))
                         append(record)
