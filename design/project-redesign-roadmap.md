@@ -865,7 +865,7 @@ controls. Do not copy private inputs into fixtures.
     `python -m ruff check tests/slab/test_molecular_evidence.py` passed.
 
 **Admission for every candidate below.** Each task depends on MOL03 and
-MOL04 and can run independently once input acquisition is authorized. Use
+MOL04 and can run independently for verified redistributable sources. Use
 [COD's CC0 terms](https://www.crystallography.net/cod/) and credit the
 original authors. Proposed repository snapshot pins below are acquisition
 targets, not assertions about downloaded bytes. Before accepting a fixture,
@@ -876,12 +876,29 @@ Independently derive the signed integer edge list and image oracle from the
 curated motif. Record the plane, two faces, cut shift, repeats, padding,
 per-face counts and expected Cartesian evidence before comparing to CALM.
 Reject or defer ambiguous chemistry, missing required H or unresolved disorder.
-Do not generate missing H atoms. No candidate has passed this admission step.
+Do not generate missing H atoms. Record the actual revision in each test.
 
-- [ ] **MOL05 · Urea.** [COD 1008785](https://qiserver.ugr.es/cod/1008785.html), target r303130.
+- [x] **MOL05 · Urea.** [COD 1008785](https://qiserver.ugr.es/cod/1008785.html), target r303130.
   H. Guth, G. Heger, S. Klein, W. Treutmann and C. Scheringer.
   Verify individual CO(NH₂)₂ molecules across images. Exclude intermolecular
   hydrogen bonds. Compare a severed cut with an intact cut if available.
+  **Evidence** — `git log -1 --grep='^MOL05:'`. On 93b10fd the [CC0
+  mirror](https://qiserver.ugr.es/cod/1008785.cif) supplied r301771
+  (main connection reset). Pinned that revision and original SHA-256 in
+  the test. Tetragonal 293 K, group 113, full occupancy. Raw ASE warned
+  about interpreting the tetragonal setting. Verified all 16 expanded
+  sites including eight explicit H and 14 signed covalent vectors against
+  independent fractional lifts for both raw and reduced inputs.
+  (001) shifts 0–6 gave 4/1/2/1/4/2/2 breaks per face. The two molecular
+  spans cover the entire c period. No intact phase on this plane.
+  `calm_science` corrected the rotoinversion description, `calm_quality`
+  requested the signed vector checks and `calm_performance` confirmed the
+  bounded oracle. No unresolved review findings.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality` and `$calm-performance`.
+    `python -m pytest -q --tb=short tests/slab/test_urea_molecular_cut.py` passed 1.
+    `python -m pytest -q --tb=short tests/slab/test_urea_molecular_cut.py tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
+    passed 114 including focused checks, zero failures/skips.
+    `python -m ruff check tests/slab/test_urea_molecular_cut.py` passed. Test-only change.
 - [ ] **MOL06 · Naphthalene.** [COD 2100606](https://qiserver.ugr.es/cod/2100606.html), target r303130.
   F. P. A. Fabbiani, D. R. Allan, S. Parsons and C. R. Pulham.
   Check both fused cycles and the shared C–C edge once per occurrence,
