@@ -10,6 +10,7 @@ from calm.serialization.json import canonical_json
 from ase import Atoms
 
 from calm.bulk.material import Material
+from calm.structure import input_properties
 from calm.bulk.optimization import BulkOptimizationResult, BulkOptimizationSettings
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot, _normalize
 from calm.serialization.json import json_native
@@ -245,18 +246,32 @@ def _identity_decode(value: Any) -> Any:
     return value
 
 
-def _structure_encode(atoms: Atoms) -> dict[str, Any]:
+def _structure_encode(atoms: Atoms, *, bulk: bool = False) -> dict[str, Any]:
     allowed = {"numbers", "positions"}
-    if set(atoms.arrays) - allowed:
+    if not bulk and set(atoms.arrays) - allowed:
         raise ValueError("M06B1 surface codec does not support additional per-atom arrays.")
-    if atoms.constraints:
+    if not bulk and atoms.constraints:
         raise ValueError("M06B1 surface codec does not support ASE constraints.")
-    return {
+    result = {
         "atomic_numbers": _array(atoms.numbers, dtype="<i8"),
         "cell_ASE_rows_A": _array(atoms.cell.array, dtype="<f8"),
         "cartesian_positions_A": _array(atoms.positions, dtype="<f8"),
         "pbc": _array(atoms.pbc, dtype="|b1"),
     }
+    if bulk and input_properties.has_sites(atoms):
+        result["ase_properties"] = input_properties.encode(atoms)
+    return result
+
+
+def _bulk_structure_decode(data: dict) -> Atoms:
+    if not isinstance(data, dict):
+        raise ValueError("Malformed bulk structure.")
+    geometry = dict(data)
+    properties = geometry.pop("ase_properties", None)
+    atoms = _structure_decode(geometry, pbc=(True, True, True))
+    if "ase_properties" in data:
+        input_properties.restore(atoms, properties)
+    return atoms
 
 
 def _structure_decode(payload: Any, *, pbc: tuple[bool, bool, bool] | None = None) -> Atoms:
@@ -284,18 +299,32 @@ def _structure_decode(payload: Any, *, pbc: tuple[bool, bool, bool] | None = Non
     return Atoms(numbers=numbers, positions=positions, cell=cell, pbc=flags)
 
 
+def _check_bulk_properties(source: Atoms, output: Atoms) -> None:
+    if input_properties.encode(source) != input_properties.encode(output):
+        raise ValueError("Bulk optimization changed original ASE site properties.")
+    if canonical_json(source.info) != canonical_json(output.info):
+        raise ValueError("Bulk optimization changed original ASE metadata.")
+
+
+def _check_bulk_parent(source: Material, retained: Material | None) -> None:
+    if retained is not source and (
+        retained is None or _normalize(encode_material(source))[2] != _normalize(encode_material(retained))[2]
+    ):
+        raise ValueError("Optimized Material does not retain the exact input Material.")
+
+
 def encode_material(
     material: Material, *, input_material: Material | None = None,
     input_material_content_id: str | None = None,
 ) -> StoredSnapshot:
-    """Encode exactly the supported Material v1 structure and bulk evidence."""
+    """Encode the original ASE input and its verified standardization evidence."""
     if not isinstance(material, Material):
         raise TypeError("encode_material requires a Material.")
     if material.state not in {"unoptimized", "optimized_bulk"}:
         raise ValueError(f"Unsupported Material state {material.state!r}.")
     atoms = material.to_ase()
     payload = {
-        "structure": _structure_encode(atoms),
+        "structure": _structure_encode(atoms, bulk=True),
         "display_info": dict(atoms.info),
         "standardization": _tree_encode(material.standardization),
         "state": material.state,
@@ -309,8 +338,9 @@ def encode_material(
                 "Optimized Material lacks its original input Material dependency; "
                 "it cannot be reconstructed from scientific ID alone."
             )
-        if input_material is not None and input_material.scientific_id != retained_input.scientific_id:
-            raise ValueError("Provided input Material differs from the retained optimization dependency.")
+        if input_material is not None:
+            _check_bulk_parent(input_material, retained_input)
+        _check_bulk_properties(retained_input.to_ase(), atoms)
         input_material = retained_input
         if input_material_content_id is None:
             input_material_content_id = _normalize(encode_material(input_material))[2]
@@ -348,6 +378,8 @@ def decode_material(snapshot: StoredSnapshot, parent: Material | None = None) ->
         "hall_symbol", "choice", "equivalent_atoms", "crystallographic_orbits",
         "mapping_to_primitive", "std_mapping_to_primitive",
     }
+    if "property_transfer" in snapshot.payload["standardization"]:
+        expected_standardization.add("property_transfer")
     if set(snapshot.payload["standardization"]) != expected_standardization:
         raise ValueError("Material standardization fields do not match the v1 contract.")
     standardization = _tree_decode(snapshot.payload["standardization"])
@@ -361,26 +393,21 @@ def decode_material(snapshot: StoredSnapshot, parent: Material | None = None) ->
         value = np.asarray(standardization[key])
         if value.shape != shape or value.dtype.kind not in "fiu" or not np.isfinite(value).all():
             raise ValueError(f"Material standardization field {key!r} has invalid shape or values.")
-    atoms = _structure_decode(snapshot.payload["structure"], pbc=(True, True, True))
+    atoms = _bulk_structure_decode(snapshot.payload["structure"])
     display_info = snapshot.payload["display_info"]
-    if not isinstance(display_info, Mapping) or set(display_info) - {
-        "calm_tutorial_name", "calm_tutorial_role", "calm_tutorial_system"
-    } or any(not isinstance(value, str) for value in display_info.values()):
+    if not isinstance(display_info, dict):
         raise ValueError("Material display metadata is unsupported or malformed.")
     atoms.info = dict(display_info)
-    material = Material.from_ase(atoms)
-    if canonical_json(_tree_encode(material.standardization)) != canonical_json(
-        snapshot.payload["standardization"]
-    ):
-        raise ValueError("Stored Material standardization does not match reconstructed geometry.")
-    if snapshot.scientific_id != material.scientific_id:
-        raise ValueError("Stored Material scientific identity does not match reconstructed geometry.")
+    transfer = standardization.get("property_transfer", {})
+    if not isinstance(transfer, dict):
+        raise ValueError("Malformed material property transfer record.")
     state = snapshot.payload["state"]
     optimization = _tree_decode(snapshot.payload["optimization"])
     if state == "unoptimized":
         if optimization is not None or snapshot.dependencies or parent is not None:
             raise ValueError("Unoptimized Material cannot carry optimization evidence.")
-        material = Material.from_ase(atoms)
+        material = (Material.from_ase(atoms, property_policy="original_only")
+                    if transfer.get("policy") == "original_only" else Material.from_ase(atoms))
     elif state == "optimized_bulk":
         if not isinstance(optimization, dict) or set(optimization) != _OPTIMIZATION_EVIDENCE_FIELDS:
             raise ValueError("Optimized Material requires the complete supported bulk evidence.")
@@ -388,12 +415,15 @@ def decode_material(snapshot: StoredSnapshot, parent: Material | None = None) ->
             raise ValueError("Optimized Material requires one input Material dependency.")
         if not isinstance(parent, Material) or parent.scientific_id != optimization["input_material_scientific_id"]:
             raise ValueError("Optimized Material dependency does not match its input scientific identity.")
+        _check_bulk_properties(parent.to_ase(), atoms)
         material = Material._from_ase(atoms, parent=parent, optimization=optimization)
         if material.input_material is not parent:
             raise ValueError("Optimized Material did not retain its decoded input dependency.")
     else:
         raise ValueError(f"Unsupported Material state {state!r}.")
-    if material.scientific_id != snapshot.scientific_id:
+    if canonical_json(_tree_encode(material.standardization)) != canonical_json(snapshot.payload["standardization"]):
+        raise ValueError("Stored Material standardization does not match reconstructed geometry.")
+    if snapshot.scientific_id != material.scientific_id:
         raise ValueError("Stored Material scientific identity does not match reconstructed geometry.")
     return material
 
@@ -1230,6 +1260,28 @@ def encode_search_result(
     )
 
 
+def _check_bulk_transition(initial: Atoms, result: BulkOptimizationResult) -> None:
+    from calm.bulk.relaxation_contract import validate_relaxed_structure_transition
+
+    validated_transition = validate_relaxed_structure_transition(
+        initial_positions=initial.positions,
+        final_positions=result.terminal_atoms.positions,
+        initial_cell=initial.cell.array,
+        final_cell=result.terminal_atoms.cell.array,
+        initial_numbers=initial.numbers,
+        final_numbers=result.terminal_atoms.numbers,
+        initial_pbc=initial.pbc,
+        final_pbc=result.terminal_atoms.pbc,
+        cell_mode="full" if result.settings.relax_cell else "fixed",
+    )
+    if canonical_json(_tree_encode(validated_transition)) != canonical_json(
+        _tree_encode(result.geometry_transition)
+    ):
+        raise ValueError("Bulk result geometry transition diagnostics do not match its states.")
+    if result.n_steps > result.settings.steps:
+        raise ValueError("Bulk result step count exceeds its effective settings.")
+
+
 def encode_bulk_optimization_result(
     result: BulkOptimizationResult,
     *,
@@ -1248,10 +1300,13 @@ def encode_bulk_optimization_result(
     if result.material is None and output_material_content_id is not None:
         raise ValueError("Nonconverged bulk result cannot reference optimized Material content.")
     terminal = result.terminal_atoms
-    if terminal.constraints:
-        raise ValueError("Bulk terminal Atoms constraints are unsupported by codec v1.")
-    if set(terminal.arrays) - {"numbers", "positions"}:
-        raise ValueError("Bulk terminal per-atom arrays are unsupported by codec v1.")
+    initial = result.input_material.to_ase()
+    _check_bulk_properties(initial, terminal)
+    _check_bulk_transition(initial, result)
+    if result.material is not None:
+        _check_bulk_parent(result.input_material, result.material.input_material)
+        if result.material.to_ase() != terminal:
+            raise ValueError("Bulk terminal geometry differs from the optimized Material.")
     payload = {
         "converged": result.converged,
         "settings": _tree_encode(result.settings.to_dict()),
@@ -1266,7 +1321,7 @@ def encode_bulk_optimization_result(
             result.terminal_stress_eV_per_A3, dtype="<f8"
         ),
         "optimizer_reported_converged": result.optimizer_reported_converged,
-        "terminal_structure": _structure_encode(terminal),
+        "terminal_structure": _structure_encode(terminal, bulk=True),
     }
     dependencies = [("input_material", 0, input_material_content_id)]
     if result.material is not None:
@@ -1310,8 +1365,14 @@ def decode_bulk_optimization_result(
         fmax=settings_payload["fmax"], steps=settings_payload["steps"],
         relax_cell=settings_payload["relax_cell"], optimizer=settings_payload["optimizer"],
     )
-    terminal_atoms = _structure_decode(snapshot.payload["terminal_structure"], pbc=(True, True, True))
-    output_identity = None if output_material is None else output_material.scientific_id
+    terminal_atoms = _bulk_structure_decode(snapshot.payload["terminal_structure"])
+    initial = input_material.to_ase()
+    terminal_atoms.info = initial.info
+    _check_bulk_properties(initial, terminal_atoms)
+    if output_material is not None:
+        _check_bulk_parent(input_material, output_material.input_material)
+        if output_material.to_ase() != terminal_atoms:
+            raise ValueError("Bulk terminal geometry differs from the optimized Material.")
     result = BulkOptimizationResult(
         input_material=input_material,
         material=output_material,
@@ -1330,32 +1391,12 @@ def decode_bulk_optimization_result(
     )
     if result.converged != (result.material is not None):
         raise ValueError("Reconstructed bulk result violates convergence invariants.")
-    from calm.bulk.relaxation_contract import validate_relaxed_structure_transition
-
-    validated_transition = validate_relaxed_structure_transition(
-        initial_positions=input_material.to_ase().positions,
-        final_positions=result.terminal_atoms.positions,
-        initial_cell=input_material.to_ase().cell.array,
-        final_cell=result.terminal_atoms.cell.array,
-        initial_numbers=input_material.to_ase().numbers,
-        final_numbers=result.terminal_atoms.numbers,
-        initial_pbc=input_material.to_ase().pbc,
-        final_pbc=result.terminal_atoms.pbc,
-        cell_mode="full" if settings.relax_cell else "fixed",
-    )
-    if canonical_json(_tree_encode(validated_transition)) != canonical_json(
-        _tree_encode(result.geometry_transition)
-    ):
-        raise ValueError("Bulk result geometry transition diagnostics do not match its states.")
-    if result.n_steps > settings.steps:
-        raise ValueError("Bulk result step count exceeds its effective settings.")
+    _check_bulk_transition(initial, result)
     if output_material is not None and (
         output_material.state != "optimized_bulk"
         or output_material.optimization.get("input_material_scientific_id") != input_material.scientific_id
     ):
         raise ValueError("Optimized Material output does not preserve input lineage.")
-    if output_material is not None and output_material.scientific_id != output_identity:
-        raise ValueError("Optimized Material scientific identity changed during reconstruction.")
     return result
 
 

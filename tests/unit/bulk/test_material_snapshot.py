@@ -203,7 +203,9 @@ def test_unsupported_ase_state_fails_closed() -> None:
 
     with_info = tutorial_structure("lif")
     with_info.info["arbitrary_scientific_note"] = "unclassified"
-    with pytest.raises(ValueError, match="Atoms.info keys"):
+    assert Material.from_ase(with_info).to_ase().info == with_info.info
+    with_info.info["arbitrary_scientific_note"] = object()
+    with pytest.raises(ValueError, match="Atoms.info.*arbitrary_scientific_note"):
         Material.from_ase(with_info)
 
     mixed_info_keys = tutorial_structure("lif")

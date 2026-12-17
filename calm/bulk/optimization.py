@@ -94,6 +94,7 @@ class BulkOptimizationResult:
             object.__setattr__(self, "terminal_stress_eV_per_A3", stress)
         if self.terminal_atoms is not None:
             atoms = self.terminal_atoms.copy()
+            atoms.info = deepcopy(self.terminal_atoms.info)
             atoms.calc = None
             object.__setattr__(self, "terminal_atoms", atoms)
 
@@ -165,7 +166,7 @@ def optimize_bulk(
     elif isinstance(material, Atoms):
         validate_atoms(material, expected_pbc=(True, True, True))
         input_material = Material.from_ase(material)
-        source_atoms = material.copy()
+        source_atoms = input_material.to_ase()
     else:
         raise TypeError("material must be a calm Material or ase.Atoms bulk structure.")
     validate_atoms(source_atoms, expected_pbc=(True, True, True))

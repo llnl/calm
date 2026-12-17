@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01, [P02](project-storage-v2.md), [P03](#p03--record-operations-and-protect-history) and [P04](#p04--find-select-and-maintain-a-study) complete. P05 is next.
+- **Status** — P01–P05 complete. P06 is next.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P05–P11 are the remaining milestones. The
+P06–P11 are the remaining milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -357,12 +357,13 @@ cost and temporary SQLite space during compaction.
 
 ### P05 — Preserve original ASE inputs
 
-Round-trip a clean Cu input, tags, nested metadata and a supported constraint.
-Mutate caller and exported objects and confirm neither changes saved data.
-Exercise reordering, replication and symmetry reduction. Refuse ambiguous
-constraint transfer with an actionable explanation. Check original and
-standardized frames, cell orientation and side order. Unsupported values
-cannot disappear silently.
+**Implemented.** [ASE controls](../tests/unit/bulk/test_ase_input_p05.py)
+check detached Cu inputs and exports, tags, nested metadata, `FixAtoms`,
+rotated and reordered LiF, a skewed cell with nonzero origin shift, periodic
+replication, symmetry reduction and ordered Cu/Ni construction. Undefined
+transfers require an explicit choice. [Project controls](../tests/unit/project/test_ase_roundtrip_p05.py)
+cover saved inputs and slabs, EMT optimization, malformed arrays and mapping
+evidence, and rejection of changed terminal properties before publication.
 
 ### P06 — Restore scientific characterization
 

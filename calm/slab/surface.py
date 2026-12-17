@@ -509,6 +509,12 @@ def generate_surfaces(
         source_material = material
     else:
         raise TypeError("material must be a Material or ase.Atoms bulk structure.")
+    standardization = source_material.standardization
+    if standardization.get("property_transfer", {}).get("policy") == "map":
+        raise ValueError(
+            "Slab generation has no verified image for bulk site properties or constraints. "
+            "Use Material.from_ase(atoms, property_policy='original_only') to retain them on the input."
+        )
     if not isinstance(miller, tuple) or len(miller) != 3:
         raise TypeError("miller must be a tuple of three exact integers.")
     if any(isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) for value in miller):
@@ -551,7 +557,6 @@ def generate_surfaces(
         resolved_layers = planner.required_layers
     resolved_vacuum = nonnegative_finite_float("vacuum", vacuum)
 
-    standardization = source_material.standardization
     bulk = Bulk(
         source_material.to_ase(),
         symprec=float(standardization["symprec"]),

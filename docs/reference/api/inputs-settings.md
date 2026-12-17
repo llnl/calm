@@ -11,7 +11,7 @@ Import: `calm.Material`. Immutable validated snapshot of one periodic bulk-mater
 
 **Public operations**
 
-- `from_ase(atoms: Atoms) -> Material`
+- `from_ase(atoms: Atoms, *, property_policy: str = 'map') -> Material`
 - `to_ase() -> Atoms`
 - `conventional_atoms() -> Atoms`
 - `primitive_atoms() -> Atoms`

@@ -18,18 +18,12 @@ from calm.keys._canonical_v2 import (
     canonical_identity_digest_v2,
 )
 from calm.operations.observation import ObservableInput
+from calm.structure import input_properties
 from calm.structure.validation import validate_atoms
 
 
 _MATERIAL_SNAPSHOT_SCHEMA = "calm.scientific_snapshot"
 _MATERIAL_SNAPSHOT_VERSION = 1
-_SUPPORTED_DISPLAY_INFO = frozenset(
-    {
-        "calm_tutorial_name",
-        "calm_tutorial_role",
-        "calm_tutorial_system",
-    }
-)
 
 
 class Material(ObservableInput):
@@ -39,10 +33,8 @@ class Material(ObservableInput):
     while ``conventional_atoms()`` and ``primitive_atoms()`` return detached
     cells from the existing spglib-backed :class:`calm.bulk.bulk.Bulk`
     standardization. Lengths are in angstrom. Optimized states retain their
-    original immutable input Material. This snapshot version
-    accepts only ASE's required ``numbers``/``positions`` arrays, no constraints,
-    and CALM's three tutorial display-info keys; unsupported state is rejected
-    rather than silently omitted. An attached calculator is not retained.
+    original immutable input Material. Numeric ASE arrays, nested JSON
+    metadata and FixAtoms constraints are retained. Live calculators are excluded.
     """
 
     __slots__ = (
@@ -71,39 +63,21 @@ class Material(ObservableInput):
         raise AttributeError("Material snapshots are immutable.")
 
     @classmethod
-    def from_ase(cls, atoms: Atoms) -> "Material":
-        """Validate and snapshot one fully periodic ASE bulk structure."""
+    def from_ase(cls, atoms: Atoms, *, property_policy: str = "map") -> "Material":
+        """Snapshot a fully periodic ASE bulk, including supported input properties.
 
+        The default "map" maps scalar arrays and FixAtoms onto standardized
+        cells. An ambiguous merge raises ValueError when that cell is requested.
+        Choose "original_only" to retain properties on the submitted state
+        and use geometry alone for standardized cells and slab generation.
+        Metadata belongs to the original state. Unsupported data raise before
+        copying. The caller's atoms and calculator are never modified.
+        """
         if not isinstance(atoms, Atoms):
             raise TypeError(f"atoms must be ase.Atoms, got {type(atoms).__name__}.")
-        extra_arrays = sorted(set(atoms.arrays) - {"numbers", "positions"})
-        if extra_arrays:
-            raise ValueError(
-                "Material v1 does not support ASE per-atom arrays: "
-                + ", ".join(extra_arrays)
-                + ". Remove them explicitly or use a future supported snapshot version."
-            )
-        if atoms.constraints:
-            names = ", ".join(type(item).__name__ for item in atoms.constraints)
-            raise ValueError(
-                "Material v1 does not support ASE constraints: "
-                f"{names}. Remove them explicitly or use a future supported snapshot version."
-            )
-        if not isinstance(atoms.info, dict):
-            raise TypeError("ASE Atoms.info must be a mapping.")
-        unsupported_info = sorted(
-            set(atoms.info) - _SUPPORTED_DISPLAY_INFO,
-            key=lambda item: str(item),
-        )
-        if unsupported_info:
-            raise ValueError(
-                "Material v1 does not support ASE Atoms.info keys: "
-                + ", ".join(str(key) for key in unsupported_info)
-                + ". Remove them explicitly or use a future supported snapshot version."
-            )
-        for key, value in atoms.info.items():
-            if not isinstance(value, str):
-                raise TypeError(f"ASE Atoms.info[{key!r}] must be a string.")
+        if property_policy not in ("map", "original_only"):
+            raise ValueError("property_policy must be 'map' or 'original_only'.")
+        input_properties.validate(atoms)
         invalid_species = [
             int(number)
             for number in atoms.numbers
@@ -116,8 +90,7 @@ class Material(ObservableInput):
             )
 
         validate_atoms(atoms, expected_pbc=(True, True, True))
-        source = atoms.copy()
-        source.calc = None
+        source = input_properties.detached(atoms)
         bulk = Bulk(source)
         transforms = get_bulk_canonicalization_transforms(bulk.conv)
         if transforms is None:
@@ -135,6 +108,11 @@ class Material(ObservableInput):
             primitive,
             standardization,
         )
+        if input_properties.has_sites(source):
+            standardization["property_transfer"] = input_properties.mapping(
+                source, conventional, primitive, standardization, property_policy
+            )
+            identity_payload["site_properties"] = input_properties.encode(source)
         envelope = {
             "schema": _MATERIAL_SNAPSHOT_SCHEMA,
             "version": _MATERIAL_SNAPSHOT_VERSION,
@@ -171,10 +149,8 @@ class Material(ObservableInput):
         optimization: Mapping[str, Any],
     ) -> "Material":
         """Create an optimized geometry retaining its originating evidence."""
-        result = cls.from_ase(atoms)
-        optimized_atoms = atoms.copy()
-        optimized_atoms.calc = None
-        object.__setattr__(result, "_source_atoms", optimized_atoms)
+        transfer = parent._standardization.get("property_transfer", {})
+        result = cls.from_ase(atoms, property_policy=transfer.get("policy", "map"))
         evidence = deepcopy(dict(optimization))
         evidence["input_material_scientific_id"] = parent.scientific_id
         object.__setattr__(result, "_optimization", evidence)
@@ -231,23 +207,21 @@ class Material(ObservableInput):
     def to_ase(self) -> Atoms:
         """Return a detached ASE copy of the submitted bulk state."""
 
-        atoms = self._source_atoms.copy()
-        atoms.calc = None
-        return atoms
+        return input_properties.detached(self._source_atoms)
 
     def conventional_atoms(self) -> Atoms:
         """Return a detached standardized conventional ASE cell."""
 
-        atoms = self._conventional_atoms.copy()
-        atoms.calc = None
-        return atoms
+        return input_properties.standardized(
+            self._source_atoms, self._conventional_atoms, self._standardization, "conventional"
+        )
 
     def primitive_atoms(self) -> Atoms:
         """Return a detached standardized primitive ASE cell."""
 
-        atoms = self._primitive_atoms.copy()
-        atoms.calc = None
-        return atoms
+        return input_properties.standardized(
+            self._source_atoms, self._primitive_atoms, self._standardization, "primitive"
+        )
 
     def single_point(
         self,

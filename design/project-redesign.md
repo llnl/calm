@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P04 implemented. P05–P11 remain.
+- **Status** — P01–P05 implemented. P06–P11 remain.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
@@ -107,8 +107,15 @@ that merges differently tagged sites or a constraint with no defined image
 requires an explicit decision before the affected transformation. Retain the
 original and record the decision. Explain unsupported serialization before a
 save can lose data. Use validated codecs, exclude live calculators and avoid
-arbitrary executable object deserialization. The precise type allowlist and
-transfer rules need qualification.
+arbitrary executable object deserialization.
+
+**Implemented P05 scope.** The [material guide](../docs/use/materials.md#keep-the-original-ase-input)
+specifies supported metadata, numeric arrays and `FixAtoms`. The default
+maps scalar site properties using verified periodic images. Ambiguous
+merges and undefined transfers require an explicit `original_only` choice.
+The decision and target-to-input indices for mapped cells survive project
+round trips. New site data distinguish material identities. Descriptive
+metadata affects stored content. Geometry-only reference identities are unchanged.
 
 ## 3. Project data and provenance
 

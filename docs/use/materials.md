@@ -12,11 +12,57 @@ print(material.formula, material.scientific_id)
 atoms = material.to_ase()  # detached ASE Atoms
 ```
 
-For a file, `Material.from_file("POSCAR")` uses ASE-supported structure
-formats. Preserve the source state; an experimentally measured cell, a
-standardized cell, and an optimized cell are distinct scientific inputs.
+For a file, use `ase.io.read("POSCAR")` and pass the resulting atoms to
+`Material.from_ase()`. An experimentally measured cell, a standardized cell
+and an optimized cell are distinct scientific inputs.
 Bulk inputs intended for surface generation should be periodic in all three
 directions with a valid nonsingular cell.
+
+## Keep the original ASE input
+
+`to_ase()` returns an independent copy in the original atom order and ASE
+row-cell convention. Edits to the caller's atoms or a returned copy leave
+the material unchanged. Attached calculators stay with the caller.
+
+```python
+from ase.constraints import FixAtoms
+
+source = calm.tutorial_structure("cu")
+source.set_tags([7] * len(source))
+source.info["sample"] = {"runs": [1, 2]}
+source.set_constraint(FixAtoms(indices=list(range(len(source)))))
+tagged = calm.Material.from_ase(source)
+print(tagged.to_ase().info["sample"])
+print(tagged.primitive_atoms().get_tags())
+print(tagged.standardization["property_transfer"])
+```
+
+The default `property_policy="map"` maps scalar site arrays and each
+`FixAtoms` group to the conventional and primitive cells. Each target site
+lists its zero-based input indices in `standardization["property_transfer"]`.
+The mapping uses species, periodic positions, the recorded basis and origin
+transforms, and the material's `symprec` tolerance in Å. Replication copies
+each property's value. When a reduction merges sites, the values and fixed
+membership must agree. CALM refuses an ambiguous merge when that cell is
+requested. It also refuses to guess how to rotate a vector or tensor array.
+
+Slab generation changes periodicity and has no automatic site-property
+mapping. To retain properties on the original input and use geometry alone
+in standardized cells and slabs, choose this explicitly.
+
+```python
+parent = calm.Material.from_ase(source, property_policy="original_only")
+slab = calm.generate_surfaces(parent, miller=(1, 0, 0), layers=2).one()
+print(slab.material.to_ase().get_tags())
+```
+
+Original inputs support nested finite JSON metadata with string keys,
+Boolean and integer arrays, 32-bit and 64-bit floating-point arrays, and
+`FixAtoms` groups with nonnegative indices. Metadata stays on the original
+state. Site properties contribute to material identity. Descriptive metadata
+is stored separately. Unsupported constraints, object arrays, calculator
+output arrays and nonzero cell display displacements raise before saving.
+Bulk optimization uses the original frame and constraints under either policy.
 
 ## Optimize explicitly when needed
 
