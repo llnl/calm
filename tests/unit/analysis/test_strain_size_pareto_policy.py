@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from decimal import Inexact, ROUND_DOWN, localcontext
+import math
+
 import pytest
 
 from calm.analysis.pareto import (
@@ -187,3 +190,26 @@ def test_sorted_front_matches_independent_pairwise_definition() -> None:
         expected.append(not dominated)
 
     assert result.mask.tolist() == expected
+
+
+@pytest.mark.parametrize("precision", [8, 28])
+def test_half_even_keys_and_front_ignore_ambient_decimal_context(precision):
+    # Exact ties in the decimal spelling of each float. Include adjacent
+    # floats so rounding the binary representation instead fails too.
+    a, b = .1000000000005, .1000000000015
+    values = [math.nextafter(a, 0.), a, math.nextafter(a, 1.),
+              math.nextafter(b, 0.), b, math.nextafter(b, 1.)]
+    points = [{"id": str(i), "atoms": 4, "d": d} for i, d in enumerate(values)]
+    with localcontext() as context:
+        context.prec = precision
+        context.rounding = ROUND_DOWN
+        context.traps[Inexact] = True
+        context.clear_flags()
+        before = repr(context)
+        result = strain_size_pareto(points, atom_count="atoms", d_cell="d", ids="id")
+        assert result.d_cell_keys == tuple(10**11 + i for i in [0, 0, 1, 1, 2, 2])
+        assert result.front_ids == ("0", "1")
+        assert canonical_d_cell_key(.1) == 10**11
+        assert canonical_d_cell_key(2.5, decimals=0) == 2
+        assert canonical_d_cell_key(3.5, decimals=0) == 4
+        assert repr(context) == before
