@@ -10,6 +10,7 @@ import fcntl
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from calm.operations.files import external_directory
 from calm.operations.plotting import Plottable
 from calm.calculators.potential import Potential
 from calm.exceptions import ProjectPersistenceError
@@ -1747,7 +1748,8 @@ def open_snapshot_project(
     A new project without a potential stays geometry-only. Supply a CALM
     Potential at creation to fix its calculator scope. On reopen, omit the
     potential to use the stored declaration. Conflicts raise ProjectPersistenceError.
-    Use a separate, unlinked calm.sqlite file in each project directory.
+    Create projects outside existing project directories. Use a separate,
+    unlinked calm.sqlite file in each project directory.
     Set read_only=True to inspect an existing project without creating files.
     A missing read-only database raises FileNotFoundError. Writes from that
     handle raise ProjectPersistenceError. Opening a project is passive.
@@ -1766,6 +1768,9 @@ def open_snapshot_project(
         raise ValueError("Choose a trajectory directory outside the project.")
     if directory.exists() and not directory.is_dir():
         raise ProjectPersistenceError("Snapshot project path must be a directory.")
+    database = directory / "calm.sqlite"
+    if not database.is_file():
+        external_directory(directory.parent)
     directory.mkdir(parents=True, exist_ok=True)
     existing = {child.name for child in directory.iterdir()}
     allowed = {"calm.sqlite", ".campaign.lock"}
@@ -1773,7 +1778,6 @@ def open_snapshot_project(
         allowed.add("calm.sqlite-journal")
     if existing - allowed:
         raise ProjectPersistenceError("Snapshot project directory must be empty or contain only calm.sqlite.")
-    database = directory / "calm.sqlite"
     if ".campaign.lock" in existing and not database.exists():
         raise ProjectPersistenceError("Campaign lock exists but snapshot database is missing; refusing to initialize this directory.")
     try:

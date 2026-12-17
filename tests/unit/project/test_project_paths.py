@@ -58,3 +58,26 @@ def test_linked_database_cannot_alias_another_project(tmp_path, link):
             with calm.open_project(alias, read_only=read_only):
                 pass
     assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize("relative", ["child", "new/group/child"])
+def test_nested_creation_does_not_change_parent(tmp_path, relative):
+    directory = tmp_path / "parent"
+    material = calm.Material.from_ase(calm.tutorial_structure("cu"))
+    with calm.open_project(directory) as parent:
+        parent.save(material, name="bulk")
+        history = parent.history()
+    database = directory / "calm.sqlite"
+    before = database.read_bytes()
+    contents = set(directory.iterdir())
+    with pytest.raises(ValueError, match="outside the CALM project"):
+        with calm.open_project(directory / relative):
+            pass
+    assert set(directory.iterdir()) == contents
+    assert database.read_bytes() == before
+    with calm.open_project(tmp_path / "parent-sibling") as sibling:
+        assert sibling.names() == ()
+    for read_only in (True, False):
+        with calm.open_project(directory, read_only=read_only) as parent:
+            assert parent.history() == history
+            assert parent.load("bulk").scientific_id == material.scientific_id
