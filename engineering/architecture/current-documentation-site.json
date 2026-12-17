@@ -550,7 +550,7 @@
   "g3_scope": {
     "included": [
       "write the three Learn tutorials from canonical executable sources",
-      "add snippet markers to canonical tutorial programs",
+      "extract tutorial excerpts from canonical programs using Python AST",
       "document expected outputs without fixing brittle candidate counts",
       "create three tutorial-owned accessible SVG figures",
       "add tutorial prose and figure regression contracts"

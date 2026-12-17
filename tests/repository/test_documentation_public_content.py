@@ -5,7 +5,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 import re
-from textwrap import dedent
+
+from engineering.documentation.tutorial_snippets import render_page
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,13 +17,6 @@ PUBLIC_API = ROOT / "public_api.md"
 
 FENCE_RE = re.compile(r"```(?P<lang>[^\n`]*)\n(?P<body>.*?)\n```", re.DOTALL)
 LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\((?P<target>[^)]+)\)")
-SNIPPET_DIRECTIVE_RE = re.compile(
-    r'^\s*--8<--\s+"(?P<path>[^"]+\.py):(?P<section>[^"]+)"\s*$',
-    re.MULTILINE,
-)
-SECTION_MARKER_RE = re.compile(
-    r"^[ \t]*# --8<-- \[(?P<kind>start|end):(?P<name>[^\]]+)\][ \t]*$"
-)
 
 ADDITIONAL_PUBLIC_MARKDOWN = (
     README,
@@ -72,64 +66,12 @@ def _public_markdown_files() -> tuple[Path, ...]:
     return tuple(files)
 
 
-def _snippet_sections(path: Path) -> dict[str, str]:
-    sections: dict[str, str] = {}
-    active_name: str | None = None
-    active_lines: list[str] = []
-
-    for line_number, line in enumerate(
-        path.read_text(encoding="utf-8").splitlines(), start=1
-    ):
-        marker = SECTION_MARKER_RE.match(line)
-        if marker is None:
-            if active_name is not None:
-                active_lines.append(line)
-            continue
-
-        kind = marker.group("kind")
-        name = marker.group("name")
-        if kind == "start":
-            assert active_name is None, (
-                f"Nested snippet section in {path.relative_to(ROOT)} at line "
-                f"{line_number}"
-            )
-            assert name not in sections, (
-                f"Duplicate snippet section {name!r} in {path.relative_to(ROOT)}"
-            )
-            active_name = name
-            active_lines = []
-            continue
-
-        assert active_name == name, (
-            f"Mismatched snippet end in {path.relative_to(ROOT)} at line "
-            f"{line_number}: expected {active_name!r}, found {name!r}"
-        )
-        sections[name] = dedent("\n".join(active_lines)).strip() + "\n"
-        active_name = None
-        active_lines = []
-
-    assert active_name is None, (
-        f"Unclosed snippet section {active_name!r} in {path.relative_to(ROOT)}"
-    )
-    return sections
-
-
-def _expand_snippets(body: str, cache: dict[Path, dict[str, str]]) -> str:
-    def replace(match: re.Match[str]) -> str:
-        source = (ROOT / match.group("path")).resolve()
-        try:
-            source.relative_to(ROOT.resolve())
-        except ValueError as exc:
-            raise AssertionError(f"Snippet source leaves repository: {source}") from exc
-        assert source.is_file(), f"Missing snippet source: {source}"
-        sections = cache.setdefault(source, _snippet_sections(source))
-        name = match.group("section")
-        assert name in sections, (
-            f"Missing snippet section {name!r} in {source.relative_to(ROOT)}"
-        )
-        return sections[name].rstrip("\n")
-
-    return SNIPPET_DIRECTIVE_RE.sub(replace, body)
+def _rendered_markdown(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    if path.is_relative_to(DOCS):
+        text = render_page(path.relative_to(DOCS).as_posix(), text)
+    assert "--8<--" not in text, f"Unresolved excerpt in {path}"
+    return text
 
 
 def test_public_markdown_is_clean_and_free_of_closed_campaign_language() -> None:
@@ -170,18 +112,17 @@ def test_user_documentation_avoids_internal_identity_and_storage_language() -> N
 
 
 def test_public_python_fences_and_local_snippets_compile() -> None:
-    cache: dict[Path, dict[str, str]] = {}
     errors: list[str] = []
     for path in _public_markdown_files():
-        text = path.read_text(encoding="utf-8")
+        text = _rendered_markdown(path)
         for index, match in enumerate(FENCE_RE.finditer(text), start=1):
             language = (match.group("lang") or "").strip().lower()
             if language not in {"python", "py", "python3"}:
                 continue
             try:
-                body = _expand_snippets(match.group("body") or "", cache)
+                body = match.group("body")
                 ast.parse(body, filename=f"{path}:fence-{index}")
-            except (AssertionError, SyntaxError) as exc:
+            except SyntaxError as exc:
                 errors.append(
                     f"{path.relative_to(ROOT)} Python fence {index}: "
                     f"{type(exc).__name__}: {exc}"
@@ -191,14 +132,13 @@ def test_public_python_fences_and_local_snippets_compile() -> None:
 
 def test_public_examples_do_not_import_private_calm_modules() -> None:
     offenders: list[str] = []
-    cache: dict[Path, dict[str, str]] = {}
     for path in _public_markdown_files():
-        text = path.read_text(encoding="utf-8")
+        text = _rendered_markdown(path)
         for index, match in enumerate(FENCE_RE.finditer(text), start=1):
             language = (match.group("lang") or "").strip().lower()
             if language not in {"python", "py", "python3"}:
                 continue
-            body = _expand_snippets(match.group("body") or "", cache)
+            body = match.group("body")
             tree = ast.parse(body, filename=f"{path}:fence-{index}")
             for node in ast.walk(tree):
                 modules: list[str] = []

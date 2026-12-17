@@ -7,6 +7,13 @@ edit_uri: !ENV CALM_EDIT_URI
 
 docs_dir: docs
 
+hooks:
+  - engineering/documentation/tutorial_snippets.py
+watch:
+  - examples/01_first_interface.py
+  - examples/02_compare_candidates.py
+  - examples/03_refine_relax_evaluate.py
+
 extra_css:
   - stylesheets/extra.css
 
@@ -66,12 +73,6 @@ markdown_extensions:
   - md_in_html
   - pymdownx.arithmatex:
       generic: true
-  - pymdownx.snippets:
-      base_path:
-        - .
-      check_paths: true
-      dedent_subsections: true
-      restrict_base_path: true
   - pymdownx.superfences
   - tables
   - toc:

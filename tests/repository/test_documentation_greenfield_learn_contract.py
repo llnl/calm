@@ -5,6 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import re
+from textwrap import indent
+
+import pytest
+
+from engineering.documentation.tutorial_snippets import excerpts, render_page
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +31,22 @@ SOURCES = {
 }
 
 
+# Check each lesson's teaching points independently of the AST boundaries.
+REQUIRED_OPERATIONS = {
+    "first-interface-imports": ("from calm import", "tutorial_structure"),
+    "first-interface-materials-surfaces": ("termination_top", "termination_bottom"),
+    "first-interface-search": ("search_interfaces(", "search.summary()"),
+    "first-interface-build-export": ("selected.build(", "project.load("),
+    "compare-candidates-search": ("search_interfaces(", "project.candidates(", "matches.count()"),
+    "compare-candidates-select": ("candidates.pareto(", "eligible.top("),
+    "compare-candidates-export": ("candidates.write_table(", "search.plot(", "plt.close("),
+    "refine-configure-materials": ("Potential(", "optimize_bulk(", "surfaces.append("),
+    "refine-strain-registry": ("scan_strain_partition(", "search_registry(", "registry.write_table("),
+    "refine-relaxation": ("RelaxSettings(", "relax_interface(", "relaxation.termination_reason"),
+    "refine-energies": ("EnergyConvention(", "evaluate_reference_energies(", "derive_interfacial_energy("),
+}
+
+
 def _headings(text: str) -> list[str]:
     return [line[3:].strip() for line in text.splitlines() if line.startswith("## ")]
 
@@ -43,16 +64,94 @@ def test_learn_pages_follow_one_predictable_anatomy() -> None:
 
 
 def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
-    used_sources: set[Path] = set()
-    for page in PAGES.values():
-        for match in SNIPPET_RE.finditer(page.read_text(encoding="utf-8")):
-            source = ROOT / match.group("path")
-            assert source in set(SOURCES.values())
-            used_sources.add(source)
-            text = source.read_text(encoding="utf-8")
-            assert f"# --8<-- [start:{match.group('section')}]" in text
-            assert f"# --8<-- [end:{match.group('section')}]" in text
-    assert used_sources == set(SOURCES.values())
+    config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    assert "engineering/documentation/tutorial_snippets.py" in config
+    covered = set()
+    for lesson, page in PAGES.items():
+        path = SOURCES[lesson]
+        relative = path.relative_to(ROOT).as_posix()
+        assert relative in config
+        source = path.read_text(encoding="utf-8")
+        assert "--8<--" not in source
+        markdown = page.read_text(encoding="utf-8")
+        snippets = excerpts(lesson, source)
+        assert SNIPPET_RE.findall(markdown) == [(relative, name) for name in snippets]
+        rendered = render_page(f"learn/{lesson}.md", markdown)
+        for name, code in snippets.items():
+            covered.add(name)
+            for operation in REQUIRED_OPERATIONS[name]:
+                assert operation in code, f"{name} no longer includes {operation}"
+            assert code in source or indent(code, "    ") in source
+            assert f"```python\n{code}\n```" in rendered
+    assert covered == REQUIRED_OPERATIONS.keys()
+    standalone = ROOT / "examples/standalone/deformation_accounting.py"
+    assert "--8<--" not in standalone.read_text(encoding="utf-8")
+
+
+def test_excerpts_follow_source_edits_without_executing_the_script() -> None:
+    source = SOURCES["first-interface"].read_text(encoding="utf-8")
+    source = 'raise AssertionError("do not execute")\n' + source
+    updated = source.replace(
+        "    search = search_interfaces(",
+        "    if False:\n        search = None\n\n"
+        "    # Compare Å and strain.\n    search = search_interfaces(  # keep me",
+    )
+    snippet = excerpts("first-interface", updated)["first-interface-search"]
+    assert snippet.startswith(
+        "# Compare Å and strain.\nsearch = search_interfaces(  # keep me\n    a, b,"
+    )
+    assert snippet.endswith(
+        "if not search.candidates:\n    raise RuntimeError(search.summary())"
+    )
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "error"),
+    [
+        ("selected =", "renamed =", "expected one 'selected', found 0"),
+        (
+            "selected =",
+            "selected = None\n    selected =",
+            "expected one 'selected', found 2",
+        ),
+        ("def run(", "def run(): pass\n\ndef run(", "expected one top-level run"),
+        ("    lif =", "    b = None\n    lif =", "expected one 'b', found 2"),
+    ],
+)
+def test_unreliable_excerpt_boundaries_fail_closed(
+    before: str, after: str, error: str
+) -> None:
+    source = SOURCES["first-interface"].read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        excerpts("first-interface", source.replace(before, after))
+
+
+def test_reversed_boundaries_stop_the_build() -> None:
+    source = "from calm import Material\n\ndef run():\n    b = None\n    lif = None\n"
+    with pytest.raises(
+        ValueError, match="first-interface-materials-surfaces: reversed"
+    ):
+        excerpts("first-interface", source)
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        "",
+        '--8<-- "examples/02_compare_candidates.py:first-interface-imports"',
+        '--8<-- "examples/01_first_interface.py:unknown"',
+        '--8<-- "examples/01_first_interface.py:first-interface-search"',
+    ],
+)
+def test_missing_wrong_or_repeated_references_stop_the_build(replacement: str) -> None:
+    text = PAGES["first-interface"].read_text(encoding="utf-8")
+    changed = text.replace(
+        '--8<-- "examples/01_first_interface.py:first-interface-imports"', replacement
+    )
+    with pytest.raises(
+        ValueError, match="first-interface.md: expected tutorial excerpts"
+    ):
+        render_page("learn/first-interface.md", changed)
 
 
 def test_documented_outcomes_and_artifacts_match_expected_output_fixtures() -> None:

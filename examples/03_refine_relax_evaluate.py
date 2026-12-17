@@ -16,7 +16,6 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     output = root / "outputs"
     project_dir = root / "refine-relax-evaluate.calm"
 
-    # --8<-- [start:refine-configure-materials]
     # Use the same demonstration potential for the bulks, interface and references.
     potential = Potential(family="ase", model="EMT")
     surfaces = []
@@ -27,7 +26,6 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
             raise RuntimeError(f"Bulk optimization failed for {name}.")
         surface = generate_surfaces(result.material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
         surfaces.append(surface)
-    # --8<-- [end:refine-configure-materials]
 
     search = search_interfaces(
         *surfaces, max_principal_strain=0.05, max_supercell_index=2,
@@ -38,7 +36,6 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         raise RuntimeError(search.summary())
     interface = shortlist[0].build(alpha=0.4, gap=2.4, periodic_gap=9.0, translation=(0.2, 0.35))
 
-    # --8<-- [start:refine-strain-registry]
     # Choose how to share strain, then search in-plane shifts at that partition.
     strain = scan_strain_partition(
         interface, potential=potential, alphas=(0.0, 0.5, 1.0),
@@ -52,16 +49,12 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     if registry.status != "completed" or registry.best_interface is None:
         raise RuntimeError(f"Registry search did not complete: {registry.status}")
     registry.write_table(output / "refinement-registry.csv")
-    # --8<-- [end:refine-strain-registry]
 
-    # --8<-- [start:refine-relaxation]
     fixed_cell = RelaxSettings(fmax=0.5, steps=100, relax_cell=False)
     relaxation = relax_interface(registry.best_interface, potential=potential, settings=fixed_cell)
     if not relaxation.converged:
         raise RuntimeError(relaxation.termination_reason)
-    # --8<-- [end:refine-relaxation]
 
-    # --8<-- [start:refine-energies]
     # Average over the two periodic contacts, which start with different gaps.
     convention = EnergyConvention(formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2)
     references = evaluate_reference_energies(
@@ -69,7 +62,6 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     )
     raw = evaluate_energy(relaxation.interface, potential=potential)
     energy = derive_interfacial_energy(raw, references, convention=convention)
-    # --8<-- [end:refine-energies]
 
     with open_project(project_dir, potential=potential) as project:
         project.save(search, name="cu-ni-100-emt")

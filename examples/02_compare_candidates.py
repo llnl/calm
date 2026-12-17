@@ -18,7 +18,6 @@ def run(work_dir: Path, *, reset: bool = False, plot: bool = False) -> dict[str,
     b = generate_surfaces(tutorial_structure("li2o"), miller=(1, 0, 0), layers=4, vacuum=15.0).one(
         termination_bottom="O", termination_shift=1)
 
-    # --8<-- [start:compare-candidates-search]
     search = search_interfaces(
         a, b, max_principal_strain=0.15, max_supercell_index=20,
         max_atoms=1500, max_candidates=1000, mismatch_weight=0.5,
@@ -32,9 +31,7 @@ def run(work_dir: Path, *, reset: bool = False, plot: bool = False) -> dict[str,
         project.save(search, name=name)
         matches = project.candidates(search=name).where("strain", "<=", strain_limit)
         print(f"{matches.count()} saved matches meet the strain limit.")
-    # --8<-- [end:compare-candidates-search]
 
-    # --8<-- [start:compare-candidates-select]
     # First find the size–mismatch front across the search, then apply the limit.
     candidates = search.candidates
     pareto = candidates.pareto(scope="search")
@@ -43,9 +40,7 @@ def run(work_dir: Path, *, reset: bool = False, plot: bool = False) -> dict[str,
         print("No Pareto match met the limit. Ranking the full front instead.")
         eligible = pareto
     shortlist = eligible.top(5, by="score")
-    # --8<-- [end:compare-candidates-select]
 
-    # --8<-- [start:compare-candidates-export]
     # Trace a match across the three tables using its occurrence_id.
     candidates.write_table(output / "candidates-all.csv")
     pareto.write_table(output / "candidates-pareto.csv")
@@ -56,7 +51,6 @@ def run(work_dir: Path, *, reset: bool = False, plot: bool = False) -> dict[str,
         view = search.plot("pareto")
         view.export(output / "candidate-pareto.png")
         plt.close(view.figure)
-    # --8<-- [end:compare-candidates-export]
 
     print(f"{len(candidates)} matches, {len(pareto)} on the front, {len(shortlist)} shortlisted.")
     print(f"Inspect {output / 'candidates-shortlist.csv'}")

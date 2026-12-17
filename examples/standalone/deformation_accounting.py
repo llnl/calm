@@ -48,7 +48,6 @@ def principal_hencky_percent(deformation: np.ndarray) -> np.ndarray:
 def deformation_example() -> dict[str, np.ndarray | float]:
     """Construct and verify one complete deformation-accounting chain."""
 
-    # --8<-- [start:deformation-accounting-inputs]
     # Mathematical convention: lattice vectors are columns.
     pristine_cell = np.array(
         [
@@ -92,9 +91,7 @@ def deformation_example() -> dict[str, np.ndarray | float]:
         ],
         dtype=float,
     )
-    # --8<-- [end:deformation-accounting-inputs]
 
-    # --8<-- [start:deformation-accounting-composition]
     construction_gauge = gauge @ construction_source @ gauge.T
     total_pre_relaxation = interface_increment @ construction_gauge
     total_post_relaxation = relaxation @ total_pre_relaxation
@@ -106,7 +103,6 @@ def deformation_example() -> dict[str, np.ndarray | float]:
     # update is therefore C_final = C_initial @ F.T.
     ase_gauged_pristine_cell = gauged_pristine_cell.T
     ase_final_cell = ase_gauged_pristine_cell @ total_post_relaxation.T
-    # --8<-- [end:deformation-accounting-composition]
 
     orthogonalized_source = construction_source @ pristine_cell
     expected_orthogonal = np.diag([3.0, 3.0, 12.0])
