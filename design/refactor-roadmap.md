@@ -11,7 +11,7 @@ storage contracts, public behavior and implementation fingerprint checks.
 - [x] R03 — Prepare reference geometry once and measure copies, time and memory.
 - [x] R04 — Reuse ordered recovery rows within a single locked attempt.
 - [x] R05 — Name the source-to-primitive coordinate mapping.
-- [ ] R06 — Decompose identity validation behind the same envelope.
+- [x] R06 — Decompose identity validation behind the same envelope.
 - [ ] R07 — Give shared test inputs an owner and isolate mutable fixtures.
 
 ## R01 — Checkpoint rollback
@@ -104,3 +104,20 @@ The initial molecular, carbonate, signed-frame and ASE input selection passed
 immutability checks plus material/surface snapshots and structure/layout
 ownership, 162 passed. Ruff passed. `calm_science` and `calm_performance`
 verified the signed transport and unchanged property-path solve count.
+
+## R06 — Interface identity
+
+Split the 570-line envelope into private ASE checks, typed metadata checks,
+contact, correspondence, strain and membership validation, and payload assembly
+in the existing owner. Raw type validation remains distinct from normalized
+comparisons. The single envelope entry point and canonical encoding remain.
+
+Before extraction the eight existing checks and a hand-specified asymmetric
+periodic byte oracle passed. The final oracle distinguishes the two side maps
+and rotations, and rejects overlapping membership and out-of-range maps.
+The existing frozen bytes and digests are unchanged. Built and reopened Cu/Ni
+at alpha 0, 0.4 and 1 with gaps 2.4/2.8 Å preserved exact interface and snapshot
+IDs against e2f5040. Construction, identity, invariants, standalone relaxation
+and registry, snapshot codecs M06B2/B3 and layout checks passed 98 tests.
+Ruff passed. Review by `calm_science` and `calm_performance` led to preserving
+the original nonfinite metadata error path and strengthening the map oracle.

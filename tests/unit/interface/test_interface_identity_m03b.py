@@ -416,3 +416,51 @@ def _build_envelope_with_atoms(envelope, atoms):
             strain={"strain_model_uid": "model", "F_tot": np.eye(3), "F_A": np.eye(3), "F_B": np.eye(3), "E_A_rms": 0.0, "E_B_rms": 0.0},
             deformation_accounting=None,
         )
+
+
+def test_periodic_identity_encodes_unequal_contacts_and_ordered_membership():
+    """Specify the wire fields independently of the identity preparation helpers."""
+    cell = np.diag([3., 4., 5.])
+    positions = np.array([[0., 0., 1.], [.75, 3., 3.]])
+    atoms = Atoms("CuNi", positions=positions, cell=cell, pbc=True)
+    identity = np.eye(3)
+    lattice = np.eye(2, dtype=np.int64)
+    # Relabel the upper lattice by a quarter turn and undo it in Cartesian space.
+    upper_map = np.array([[0, -1], [1, 0]], dtype=np.int64)
+    upper_rotation = np.array([[0., 1., 0.], [-1., 0., 0.], [0., 0., 1.]])
+    strain = dict(strain_model_uid="unstrained", F_tot=identity, F_A=identity,
+                  F_B=identity, E_A_rms=0., E_B_rms=0.)
+    inputs = dict(
+        candidate_id="ab", surface_a_id="cu", surface_b_id="ni",
+        settings=dict(alpha=.25, gap=2., periodic_gap=3., translation=(.25, .75)),
+        atoms=atoms, side_a_indices=[0], side_b_indices=[1],
+        supercell_a=lattice, supercell_b=upper_map, rotation_a=identity, rotation_b=upper_rotation,
+        strain=strain, deformation_accounting=None,
+    )
+    expected = dict(
+        schema="calm.scientific_snapshot", version=1, kind="interface",
+        payload=dict(
+            candidate_id="ab", surface_a_id="cu", surface_b_id="ni",
+            stage="built", operation="candidate.build",
+            settings=dict(alpha=np.float64(.25), gap_A=np.float64(2.), periodic_gap_A=np.float64(3.),
+                          translation_fractional_B=(np.float64(.25), np.float64(.75))),
+            correspondence=dict(supercell_a=lattice, supercell_b=upper_map,
+                                rotation_a_cartesian=identity, rotation_b_cartesian=upper_rotation),
+            geometry=dict(atomic_numbers=np.array([29, 28], dtype=np.int64),
+                          cartesian_positions_A=positions, cell_ASE_rows_A=cell,
+                          pbc=np.array([True, True, True])),
+            membership=dict(side_a_indices=np.array([0], dtype=np.int64),
+                            side_b_indices=np.array([1], dtype=np.int64)),
+            strain=dict(model_id="unstrained", F_tot=identity, F_A=identity, F_B=identity,
+                        E_A_rms=np.float64(0.), E_B_rms=np.float64(0.)),
+            deformation_accounting=None,
+        ),
+    )
+    domain = CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+    expected_bytes = canonical_identity_bytes_v2(expected, domain=domain)
+    assert canonical_identity_bytes_v2(_interface_identity_envelope(**inputs), domain=domain) == expected_bytes
+    with pytest.raises(ValueError, match="exhaustively partition"):
+        _interface_identity_envelope(**dict(inputs, side_b_indices=[0]))
+    invalid_map = np.array([[2**63, 0], [0, 1]], dtype=np.uint64)
+    with pytest.raises(ValueError, match="signed int64 range"):
+        _interface_identity_envelope(**dict(inputs, supercell_b=invalid_map))
