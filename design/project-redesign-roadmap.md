@@ -596,7 +596,8 @@ accepts breaking changes from v1.0.0. Maintain the scientific comparator.
 Release approval, numbering and provisional store decisions remain on hold.
 No migration, backport, notice or publication is authorized. Continue
 diagnosis of caller-declared bonds on a chosen cut one task at a time.
-This iteration covers MOL02 only. Keep geometric generation unchanged.
+Continue through MOL03, MOL04 and opt-in reporting under MOL10. Keep
+geometric generation unchanged and respect the public naming decision.
 Molecular cleavage, automatic bond assignment, repair and suggestions
 are future work.
 
@@ -812,7 +813,7 @@ controls. Do not copy private inputs into fixtures.
     and `python engineering/qualification/check_public_api_consistency.py` passed.
     `python -m mkdocs build --strict --site-dir <scratch>` could not start
     because MkDocs is absent. Next is MOL03, then MOL04 before MOL10.
-- [ ] **MOL03 · Transport images through a change of representation.** Depends on: MOL02.
+- [x] **MOL03 · Transport images through a change of representation.** Depends on: MOL02.
   For x′ᵢ=xᵢ+sᵢA use t′=t+sᵢ−sⱼ. For A′=UA use t′=tU⁻¹ and h′=Uh
   with row shifts and column indices. Check origin translations with the cut
   transported, signed normal reversal with exchanged faces, unimodular basis
@@ -820,6 +821,25 @@ controls. Do not copy private inputs into fixtures.
   cosets. Counts scale by d and per-area counts agree. Undo the POSCAR
   permutation and verify both endpoint identities, distances, face labels,
   composition, thickness and padding. Fail on dropped shifts or z wrapping.
+  **Evidence** — `git log -1 --grep='^MOL03:'`. Baseline 842fd66 passed
+  the 74 MOL02 focused cases. Added tests only. A translated P1 carbonate
+  under both signs and an integer shear kept 1/0/2 breaks per face at
+  the three physical phases. Checked both endpoints against Cartesian
+  clipping and actual reordered POSCAR sites. With explicit index-three
+  skew cosets the counts were 3/0/6 at 93 Å². The expanded motif is a
+  kernel test. Public generation still reduces to a primitive repeat.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality` and
+    `$calm-performance`. After review added the direct sheared reference
+    requested by `calm_science` and signed edge and nonidentity permutation
+    assertions requested by `calm_quality`. `calm_performance` confirmed the
+    bounded 12 × 12 site comparison and 18-site coset control. No production
+    time or allocation change. Local `python mol03_controls.py` in isolated
+    processes caused 5, 6 and 2 failures out of nine when dropping the
+    image step, wrapping through z and ignoring lateral terms respectively.
+  - `python -m pytest -q --tb=short tests/slab/test_molecular_transport.py` passed 9.
+    `python -m pytest -q --tb=short tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/slab/test_{stacking_limit,signed_frames}.py tests/unit/bulk/test_cif_occupancy.py tests/unit/slab/test_surface_snapshot.py tests/unit/interface/test_m02d_reduced_b05.py tests/unit/test_exports_p07.py tests/architecture/test_{structure_and_utility_ownership,interface_slab_public_layout,import_layout}.py tests/repository/test_documentation_{greenfield_understand_contract,site_integrity,public_content}.py`
+    passed 184 including those nine, zero failures/skips.
+    `python -m ruff check tests/slab/test_molecular_transport.py` passed.
 - [ ] **MOL04 · Exercise disorder and unsupported classification.** Depends on: C03b, C05a1.
   Retain raw ASE occupancy metadata. Require an explicit ordered model for
   partial occupancy or mixed species. Pair an ordered control with a split
