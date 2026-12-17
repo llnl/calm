@@ -75,6 +75,16 @@ CALM orients the slab so that the surface normal is the nonperiodic stacking dir
 
 A termination is not just the species in the outermost plane. It is the periodic surface motif produced by a particular cleavage shift, including its ordered top and bottom faces.
 
+### Bounded stacking search
+
+A primitive stacking vector can be changed by integer multiples of the
+two in-plane vectors without changing the layer step. CALM minimizes its
+three-dimensional length within two integer steps in each direction from
+the rounded continuous minimum. A winner on the search boundary raises
+an error. Even an interior winner can have a shorter equivalent outside
+the square for a skew basis. This choice represents the lattice and
+introduces no physical shear.
+
 ## How CALM uses it
 
 `calm.generate_surfaces(material, miller=..., layers=..., vacuum=...)` returns
