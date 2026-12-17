@@ -20,6 +20,7 @@ Import: `calm.Surface`. A realized, detached finite slab derived from one bulk `
 **Public operations**
 
 - `to_ase() -> Atoms`
+- `characterize() -> dict[str, Any]`
 
 ## `SurfaceCollection` { #surfacecollection }
 
@@ -29,6 +30,7 @@ Import: `calm.SurfaceCollection`. Small immutable ordered result sequence from s
 
 - `one(*, termination_top: str | None = None, termination_bottom: str | None = None, termination_shift: int | None = None) -> Surface`
 - `where(*, material: Material | str | None = None, miller: tuple[int, int, int] | None = None, termination_top: str | None = None, termination_bottom: str | None = None, termination_shift: int | None = None) -> SurfaceCollection`
+- `characterize() -> list[dict[str, Any]]`
 
 ## `InterfaceSearchResult` { #interfacesearchresult }
 
@@ -74,6 +76,7 @@ Import: `calm.Interface`. Immutable atomistic interface state from one exact can
 **Public operations**
 
 - `to_ase()`
+- `characterize() -> dict[str, Any]`
 
 ## `StrainPartitionScan` { #strainpartitionscan }
 

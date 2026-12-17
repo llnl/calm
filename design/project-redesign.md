@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P05 implemented. P06–P11 remain.
+- **Status** — P01–P06 implemented. P07–P11 remain.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
@@ -344,6 +344,9 @@ selection before any duplicate or failure policy. Exports include this
 order and the query definition where present. Plot-based selection belongs to P09.
 
 ### S08 — Characterization
+
+P06 implements the required descriptors, frame selection and per-side
+composition. Layer analysis and measured contact separations remain proposed.
 
 Provide standalone characterization on objects and collections. Use the
 same descriptors for querying, tables, plots and comparisons. Record units,

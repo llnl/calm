@@ -223,6 +223,27 @@ class Material(ObservableInput):
             self._source_atoms, self._primitive_atoms, self._standardization, "primitive"
         )
 
+    def characterize(self, *, frame: str = "source") -> dict[str, Any]:
+        """Describe composition, cell geometry, mass and symmetry in one frame.
+
+        Choose source (default), conventional or primitive. Values include
+        units and definitions. Ambiguous site transfer raises ValueError.
+        """
+        from calm.structure.descriptors import material_data
+
+        if frame == "source":
+            atoms = self._source_atoms
+        elif frame == "conventional":
+            atoms = self.conventional_atoms()
+        elif frame == "primitive":
+            atoms = self.primitive_atoms()
+        else:
+            raise ValueError("Choose frame='source', 'conventional' or 'primitive'.")
+        return material_data(
+            atoms, self.state, self._standardization, frame,
+            masses_excluded=self._source_atoms.has("masses") and not atoms.has("masses"),
+        )
+
     def single_point(
         self,
         *,

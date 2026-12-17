@@ -312,6 +312,16 @@ class Surface(ObservableInput):
     def scientific_id(self) -> str:
         return self._scientific_id
 
+    def characterize(self) -> dict[str, Any]:
+        """Describe the isolated slab, its faces and its bulk composition reference."""
+        from calm.structure.descriptors import surface_data
+
+        return surface_data(
+            self._atoms, self.material.to_ase(), self.miller, self.termination_top,
+            self.termination_bottom, self.termination_shift, self.layers,
+            self.thickness, self.vacuum,
+        )
+
     def to_ase(self) -> Atoms:
         """Return a mutable ASE copy with detached nested metadata."""
 
@@ -357,6 +367,10 @@ class SurfaceCollection(Sequence[Surface]):
 
     def __iter__(self) -> Iterator[Surface]:
         return iter(self._surfaces)
+
+    def characterize(self) -> list[dict[str, Any]]:
+        """Return one independent descriptor row per surface in collection order."""
+        return [surface.characterize() for surface in self]
 
     def where(
         self,

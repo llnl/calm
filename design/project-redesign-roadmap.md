@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P05 complete. P06 is next.
+- **Status** — P01–P06 complete. P07 is next.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P06–P11 are the remaining milestones. The
+P07–P11 are the remaining milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -366,6 +366,12 @@ cover saved inputs and slabs, EMT optimization, malformed arrays and mapping
 evidence, and rejection of changed terminal properties before publication.
 
 ### P06 — Restore scientific characterization
+
+**Implemented.** [Characterization controls](../tests/unit/test_characterization_p06.py)
+cover analytical Cu cells, explicit masses, LiF, excess Li, both Li₂O cuts,
+unequal periodic gaps, independent strain and cell checks, and relaxed Cu/Ni.
+Saved query and selection checks include missing bulk references, construction
+provenance and scalar filtering without geometry reconstruction.
 
 Qualify the existing [structural calculations](../calm/structure/characterization.py)
 against hand-counted compositions, analytical cell volumes and measured slab

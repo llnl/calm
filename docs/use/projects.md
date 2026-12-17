@@ -106,6 +106,37 @@ original order, ordinal and rank.
 | `datasets()` | Dataset names and declared population sizes |
 | `campaigns()` | Campaign names and numbers of cases |
 
+### Compare geometry and composition
+
+Use the same [characterization](materials.md#characterize-a-material-or-slab)
+fields on objects and inventory rows. Scalar descriptors support filtering
+and sorting. Read compositions and ordered contact pairs from each row.
+
+```python
+current = interface.characterize()
+print(current["contacts"], current["gap_A"], current["periodic_gap_A"])
+with calm.open_project("geometry.calm", read_only=True) as reader:
+    view = reader.structures().where("area_A2", ">", 0, unit="Å²")
+    row, = view.order_by("cell_height_A").page().to_rows()
+    assert row["contacts"] == current["contacts"]
+    print(row["units"], row["provenance"])
+    print(reader.surfaces().where("bulk_formula_units", "is_missing").count())
+```
+
+| Inventory | Examples of scalar filters and units |
+| --- | --- |
+| All three | `reduced_formula`, `n_atoms`, `n_formula_units` for the actual cell |
+| Materials | `lattice_a_A` (Å), `alpha_deg` (°), `cell_volume_A3`, `volume_per_atom_A3`, `volume_per_formula_unit_A3` (Å³), `total_mass_amu` (u), `mass_density_g_cm3` (g/cm³), `spacegroup_number`, `spacegroup_symbol`, `crystal_system` |
+| Surfaces | `area_A2` (Å²), `cell_height_A`, `slab_thickness_A`, `vacuum_A` (Å), `symmetric_termination`, `max_complete_bulk_formula_units`, `bulk_composition_compatible`, `reservoir_status` |
+| Structures | `area_A2` (Å²), `cell_height_A`, `gap_A`, `periodic_gap_A` (Å), `alpha`, `registry_u`, `registry_v`, `strain_a_rms`, `strain_b_rms` (dimensionless) |
+
+The ordered contacts are A top with B bottom, then B top with A bottom
+across the periodic boundary. Area and height describe the current cell.
+Both gaps, fractional registry and per-side RMS principal Hencky strains
+describe construction even after relaxation. The default build uses equal
+gaps. Set `periodic_gap` explicitly for unequal spacing. At `alpha=0`, A is
+unstretched. At `alpha=1`, B is unstretched. Strain filters also accept `%`.
+
 To find a named energy result in the EMT project, use its inventory.
 
 ```python

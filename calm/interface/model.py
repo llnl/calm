@@ -2685,6 +2685,24 @@ class Interface(ObservableInput):
         return {key: (value.copy() if isinstance(value, np.ndarray) else value) for key, value in self._strain_state.items()}
     @property
     def stage(self) -> str: return self._stage
+
+    def characterize(self) -> dict[str, Any]:
+        """Return actual periodic geometry, side compositions and ordered contacts.
+
+        Gaps, fractional registry and strains describe construction, including
+        on relaxed structures. The area and cell height use the current cell.
+        """
+        from calm.structure.descriptors import interface_data
+
+        a, b = self.surface_a, self.surface_b
+        if a is None or b is None:
+            raise ValueError("Characterization requires the ordered source surfaces.")
+        return interface_data(
+            self._atoms, self.stage, self.settings.to_dict(), self._strain_state,
+            self._side_a_indices, self._side_b_indices, a.termination_top,
+            b.termination_bottom, b.termination_top, a.termination_bottom,
+        )
+
     @property
     def history(self) -> tuple[dict[str, Any], ...]:
         if self._candidate is None:

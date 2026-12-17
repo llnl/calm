@@ -64,6 +64,39 @@ is stored separately. Unsupported constraints, object arrays, calculator
 output arrays and nonzero cell display displacements raise before saving.
 Bulk optimization uses the original frame and constraints under either policy.
 
+## Characterize a material or slab
+
+`characterize()` returns a detached dictionary. Inspect `units`, `definitions`,
+`source_state`, `method_version` and `provenance` alongside the values. An
+unavailable scalar has value `None` and an entry in `missing_reasons`.
+
+```python
+bulk = material.characterize()
+primitive = material.characterize(frame="primitive")
+print(bulk["composition"], bulk["mass_density_g_cm3"], bulk["units"])
+print(primitive["n_atoms"], primitive["cell_volume_A3"])
+
+faces = calm.generate_surfaces(
+    calm.tutorial_structure("li2o"), miller=(1, 0, 0), layers=4
+)
+for face in faces.characterize():
+    print(face["termination_top"], face["termination_bottom"], face["area_A2"])
+    print(face["bulk_formula_units"], face["excess_composition"])
+```
+
+Material values use the source cell by default. Compare `frame="conventional"`
+and `frame="primitive"` after checking the site mapping. Explicit masses kept
+only on the source make mass and density unavailable in the standardized
+frames. Symmetry labels come from the material's standardization.
+
+For a slab, `slab_thickness_A` measures the span along the normal before
+wrapping and `vacuum_A` is the total unoccupied height. Matching termination
+labels alone establish `symmetric_termination`. This does not prove symmetry
+of the atomic arrangement. Formula-unit accounting uses the reduced parent
+composition. A slab with two Li and one F relative to LiF has one complete
+unit, one excess Li and no exact `bulk_formula_units` count. The reservoir
+flag identifies a missing reference. CALM assigns no chemical potential.
+
 ## Optimize explicitly when needed
 
 ```python

@@ -632,8 +632,8 @@ def _canonical_termination(value: Any) -> Any:
     return str(value).strip().casefold()
 
 
-def surface_geometry_projection(atoms: Any) -> dict[str, float | None]:
-    """Project a valid oriented slab onto area, normal span, and vacuum."""
+def planar_cell_geometry(atoms: Any) -> tuple[float, float, tuple[float, ...]]:
+    """Return unrounded area, normal cell height and unit normal from ASE rows."""
 
     matrix = _cell_matrix(atoms)
     normal_vec = _cross(matrix[0], matrix[1])
@@ -644,7 +644,13 @@ def surface_geometry_projection(atoms: Any) -> dict[str, float | None]:
     cell_height = _finite_float(abs(_dot(matrix[2], normal)))
     if cell_height is None:
         raise ValueError("Surface cell height must be finite.")
+    return area, cell_height, normal
 
+
+def surface_geometry_projection(atoms: Any) -> dict[str, float | None]:
+    """Project a valid oriented slab onto area, normal span, and vacuum."""
+
+    area, cell_height, normal = planar_cell_geometry(atoms)
     getter = getattr(atoms, "get_positions", None)
     if not callable(getter):
         raise TypeError("Atom-like surfaces must provide get_positions().")

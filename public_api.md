@@ -3,6 +3,8 @@
 Use `import calm` for standalone science and optional snapshot management.
 `calm.types` supplies stable supporting annotations and evidence types, not a
 second workflow API. Read and write external atomistic structures with ASE.
+Call [`characterize()`](docs/use/materials.md#characterize-a-material-or-slab)
+on a material, surface, surface collection or interface for structural descriptors.
 
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.

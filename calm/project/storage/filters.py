@@ -7,7 +7,8 @@ import json
 from math import isfinite
 from typing import Any
 
-from calm.project.storage import compact, history
+from calm.project.storage import characterization, compact, history
+from calm.structure.descriptors import FIELDS
 
 CONTEXT = ("rank", "score", "is_pareto", "pareto_rank")
 ENERGIES = ("total_energy_eV", "value_J_per_m2")
@@ -38,7 +39,7 @@ class Field:
         if (
             unit is not None
             and unit != self.unit
-            and not (name == "strain" and unit == "%")
+            and not (name in ("strain", "strain_a_rms", "strain_b_rms") and unit == "%")
         ):
             raise ValueError(
                 f"Incompatible unit {unit!r} for {name}. Expected {self.unit or 'no unit'}."
@@ -80,6 +81,7 @@ def register_functions(conn):
     db = conn.connection.driver_connection
     db.create_function("calm_formula", 1, formula, deterministic=True)
     db.create_function("calm_header", 2, _compact_value, deterministic=True)
+    characterization.register(db)
 
 
 def _json(key, dtype=str):
@@ -111,6 +113,9 @@ def fields_for(family: str) -> dict[str, Field]:
         "scientific_id": Field("s.scientific_id"),
         "content_id": Field("s.content_id"),
     }
+    if family in FIELDS:
+        for key, (dtype, unit, _) in FIELDS[family].items():
+            fields[key] = Field(characterization.scalar(family, key), dtype, unit)
     if family == "materials":
         fields.update(
             formula=Field(

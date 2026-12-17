@@ -16,6 +16,7 @@ Import: `calm.Material`. Immutable validated snapshot of one periodic bulk-mater
 - `conventional_atoms() -> Atoms`
 - `primitive_atoms() -> Atoms`
 - `single_point(*, calculator: Any = None, potential: Any = None, properties: tuple[str, ...] = ('energy', 'forces')) -> dict[str, Any]`
+- `characterize(*, frame: str = 'source') -> dict[str, Any]`
 
 ## `Potential` { #potential }
 

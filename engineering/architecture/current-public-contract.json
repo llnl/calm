@@ -49,7 +49,8 @@
         "to_ase",
         "conventional_atoms",
         "primitive_atoms",
-        "single_point"
+        "single_point",
+        "characterize"
       ]
     },
     {
@@ -141,7 +142,8 @@
         "material",
         "miller",
         "generation",
-        "to_ase"
+        "to_ase",
+        "characterize"
       ]
     },
     {
@@ -153,7 +155,8 @@
       "purpose": "Small immutable ordered result sequence from surface generation.",
       "members": [
         "one",
-        "where"
+        "where",
+        "characterize"
       ]
     },
     {
@@ -239,7 +242,8 @@
         "history",
         "candidate",
         "area_A2",
-        "to_ase"
+        "to_ase",
+        "characterize"
       ]
     },
     {
@@ -1073,7 +1077,8 @@
         "material",
         "miller",
         "generation",
-        "to_ase"
+        "to_ase",
+        "characterize"
       ]
     },
     {
@@ -1082,7 +1087,8 @@
       "role": "Small immutable ordered result sequence from surface generation.",
       "members": [
         "one",
-        "where"
+        "where",
+        "characterize"
       ]
     },
     {
@@ -1138,7 +1144,8 @@
         "history",
         "candidate",
         "area_A2",
-        "to_ase"
+        "to_ase",
+        "characterize"
       ]
     },
     {

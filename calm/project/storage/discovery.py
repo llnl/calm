@@ -7,7 +7,7 @@ import zlib
 from dataclasses import asdict, dataclass, fields, replace
 from typing import Any
 
-from calm.project.storage import compact, comparisons, filters, history
+from calm.project.storage import characterization, compact, comparisons, filters, history
 from calm.project.storage.store import (
     QUERY_KIND,
     RETIRED_KIND,
@@ -596,6 +596,7 @@ def project_page(conn: Any, family: str, rows: list) -> dict[str, dict]:
     try:
         if family in ("materials", "surfaces", "searches", "candidates", "structures"):
             _geometry(conn, details, family)
+            characterization.project_page(conn, family, details)
         if family == "candidates":
             for cid, occurrence, rank, buildable, strain, score, payload in _records(
                 conn,
