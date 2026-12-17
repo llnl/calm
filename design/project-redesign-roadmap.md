@@ -919,9 +919,24 @@ Do not generate missing H atoms. Record the actual revision in each test.
     `python -m pytest -q --tb=short tests/slab/test_naphthalene_molecular_cut.py tests/slab/test_urea_molecular_cut.py tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
     passed 115 including focused checks, zero failures/skips.
     `python -m ruff check tests/slab/test_naphthalene_molecular_cut.py` passed. Test-only change.
-- [ ] **MOL07 · Orthorhombic α-S₈.** [COD 9011362](https://www.crystallography.net/9011362.html), target r293656.
+- [x] **MOL07 · Orthorhombic α-S₈.** [COD 9011362](https://www.crystallography.net/9011362.html), target r293656.
   S. J. Rettig and J. Trotter. Verify eight distinct ring sites, closure
   with zero winding and a negative control with one incorrect image.
+  **Evidence** — `git log -1 --grep='^MOL07:'`. On 4b8bbd7 verified
+  [COD 9011362](https://qiserver.ugr.es/cod/9011362.cif) CC0 r293656
+  at 298 K, Fddd origin choice 2, article and SHA-256 in the test.
+  No occupancy column or reported disorder. Confirmed the S₈ formula,
+  Z = 16 and the full 128-site expansion against the raw CIF. Matched
+  four eight-site cycles per primitive repeat and 2.038–2.049 Å edges.
+  (001) shifts 0–3 gave 2/4/4/2 breaks per face. A single lateral shift
+  changed an intact ring to an invalid finite declaration. `calm_science`
+  checked the F cosets, `calm_quality` the negative control and
+  `calm_performance` the bounded 640 bond-copy checks. No open findings.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality` and `$calm-performance`.
+    `python -m pytest -q --tb=short tests/slab/test_sulfur_molecular_cut.py` passed 1.
+    `python -m pytest -q --tb=short tests/slab/test_sulfur_molecular_cut.py tests/slab/test_naphthalene_molecular_cut.py tests/slab/test_urea_molecular_cut.py tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
+    passed 116 including focused checks, zero failures/skips.
+    `python -m ruff check tests/slab/test_sulfur_molecular_cut.py` passed. Test-only change.
 - [ ] **MOL08 · α-quartz network.** [COD 1011172](https://www.crystallography.net/cod/1011172.html), target r130149.
   R. Brill, C. Hermann and C. Peters. Exhibit a nonzero Si–O cycle
   translation and require rejection as a finite group even for a connected
