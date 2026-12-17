@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P06 complete. P07 is in progress.
+- **Status** — P01–P07 complete. P08 is next.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P07–P11 are the remaining milestones. The
+P08–P11 are the remaining milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -394,6 +394,11 @@ their original fingerprints. Project result envelopes carry additional evidence.
 exercise explicit paths, zero-based atom mappings, ordered repeats, headless
 plots, CSV pages, optional JSON and YAML companions, tracked history and
 failure handling before and after publication.
+
+**Manifest controls implemented.** [Selected and full manifests](../tests/unit/project/test_manifest_p07.py)
+cover exact search and campaign context, missing execution evidence, software
+and calculator differences, relocated and altered resources, opaque model
+names, interrupted publication and checksums.
 
 - A counting calculator must receive zero additional requests for persistence.
   Check available and missing energy, forces and stress, all three retention

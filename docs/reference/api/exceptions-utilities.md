@@ -69,6 +69,19 @@ calm.export(
 ) -> tuple[Path, ...]
 ```
 
+## `verify_manifest` { #verify-manifest }
+
+Import: `calm.verify_manifest`. Check a manifest against local software, calculator settings and file checksums.
+
+```text
+calm.verify_manifest(
+    path: str | Path,
+    *,
+    potential: Potential | None = None,
+    remap: Mapping | None = None,
+) -> dict[str, Any]
+```
+
 ## `DatasetIdentityConflictError` { #datasetidentityconflicterror }
 
 Import: `calm.DatasetIdentityConflictError`. Reject conflicting deterministic project declarations.

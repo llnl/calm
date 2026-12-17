@@ -9,6 +9,8 @@ Choose [optimization retention](docs/use/projects.md#choose-how-much-optimizatio
 before execution. Read available final properties and history from `result.retained`.
 Use [`calm.export()`](docs/use/projects.md#export-files) for a structure,
 an ordered batch, a figure or a CSV table.
+[Check reproducibility](docs/use/projects.md#check-reproducibility) with
+`project.export_manifest()` and `calm.verify_manifest()`.
 
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
@@ -99,6 +101,7 @@ provides signatures and result attributes.
 | calm.UnsupportedReferenceWorkflowError | class | errors | Report a thermodynamic reference workflow that CALM does not implement. |
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
 | calm.export | function | utilities | Write structures, figures and CSV tables with optional metadata and project tracking. |
+| calm.verify_manifest | function | utilities | Check a manifest against local software, calculator settings and file checksums. |
 | calm.DatasetIdentityConflictError | class | errors | Reject conflicting dataset declarations. |
 | calm.CampaignIdentityConflictError | class | errors | Reject conflicting campaign declarations. |
 <!-- public-api-table:end -->
@@ -153,6 +156,7 @@ provides signatures and result attributes.
 | Project.create_selection | queries_and_provenance | Save ordered inventory rows as a fixed or dynamic selection. |
 | Project.preview_cleanup | project | Inspect storage, protected references and potential savings before cleanup. |
 | Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
+| Project.export_manifest | project | Write reproducibility evidence for a selected result or a full project. |
 | Project.create_dataset | datasets | Save ordered results or a selection of compatible dataset sources. |
 | Project.lineage | queries_and_provenance | Trace scientific dependencies and downstream consumers. |
 | Project.history | queries_and_provenance | Inspect recorded attempts, settings and outcomes. |

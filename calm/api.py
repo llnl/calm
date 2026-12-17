@@ -154,6 +154,7 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     # Packaged tutorial data.
     "tutorial_structure": ("calm.structure.tutorials", "tutorial_structure"),
     "export": ("calm.operations.export", "export"),
+    "verify_manifest": ("calm.project.manifest", "verify_manifest"),
     "DatasetIdentityConflictError": ("calm.exceptions", "DatasetIdentityConflictError"),
     "CampaignIdentityConflictError": ("calm.exceptions", "CampaignIdentityConflictError"),
 }

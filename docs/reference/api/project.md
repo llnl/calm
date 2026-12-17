@@ -102,6 +102,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`names`](#project-names) | List saved names in sorted order. |
 | [`preview_cleanup`](#project-preview-cleanup) | Inspect storage, protected references and potential savings before cleanup. |
 | [`apply_cleanup`](#project-apply-cleanup) | Confirm a cleanup preview, retire its names and compact the database. |
+| [`export_manifest`](#project-export-manifest) | Write reproducibility evidence for a selected result or a full project. |
 | [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
 | [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
 | [`close`](#project-close) | Close project storage. |
@@ -195,6 +196,18 @@ project.apply_cleanup(preview: cleanup.CleanupPreview) -> cleanup.CleanupResult
 **Returns:** `CleanupResult` — Retired names, database sizes and net bytes reclaimed.
 
 **May raise:** `ValueError`, `ProjectPersistenceError`
+
+#### `export_manifest` { #project-export-manifest }
+
+Write reproducibility evidence for a selected result or a full project.
+
+```text
+project.export_manifest(path: str | Path, *, result: str | InventoryEntry | None = None) -> Path
+```
+
+**Returns:** `Path` — Absolute path of the completed manifest.
+
+**May raise:** `FileExistsError`, `ValueError`, `ProjectPersistenceError`
 
 #### `lineage` { #project-lineage }
 

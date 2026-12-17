@@ -9,20 +9,33 @@ from dataclasses import asdict, dataclass
 from math import isfinite
 import os
 from pathlib import Path
+import platform
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
 from weakref import proxy
 
+import ase
 import numpy as np
 from ase import Atoms
 from ase.calculators.calculator import compare_atoms
 
 from calm.operations.files import checksum, external_directory
 from calm.operations.observation import _owner
+from calm._version import __version__
 
 _LEVELS = ("final", "history", "trajectory")
 _defaults = ContextVar("calm_retention", default=None)
 _attempt = ContextVar("calm_retention_attempt", default=None)
+
+
+def software_versions() -> dict[str, str]:
+    """Record the runtime used by the measurement, independently of later exports."""
+    return dict(
+        calm=__version__,
+        python=platform.python_version(),
+        ase=ase.__version__,
+        numpy=np.__version__,
+    )
 
 
 def defaults(level="final", directory=None):
@@ -158,6 +171,7 @@ class Retained:
     stress_eV_per_A3: tuple[float, ...] | None
     history: tuple[Step, ...] = ()
     trajectory: TrajectoryReference | None = None
+    software: tuple[tuple[str, str], ...] = ()
 
     def to_dict(self):
         return dict(
@@ -167,13 +181,21 @@ class Retained:
             stress_eV_per_A3=self.stress_eV_per_A3,
             history=[asdict(step) for step in self.history],
             trajectory=None if self.trajectory is None else asdict(self.trajectory),
+            **({"software": dict(self.software)} if self.software else {}),
         )
 
     @classmethod
     def restore(cls, data, *, count, steps, energy=None):
         """Validate stored evidence against the owning result, without file I/O."""
-        if not isinstance(data, Mapping) or set(data) != set(cls.__dataclass_fields__):
+        if not isinstance(data, Mapping) or set(data) | {"software"} != set(
+            cls.__dataclass_fields__
+        ):
             raise ValueError("Invalid retained result fields.")
+        software = data.get("software", {})
+        if not isinstance(software, Mapping) or any(
+            not isinstance(v, str) or not v for v in software.values()
+        ):
+            raise ValueError("Invalid retained software evidence.")
         level = data["level"]
         if level not in _LEVELS:
             raise ValueError("Invalid retention level.")
@@ -233,7 +255,9 @@ class Retained:
             )
             if history[-1].max_force_eV_per_A != expected:
                 raise ValueError("Invalid retained final force maximum.")
-        return cls(level, total, values, stress, history, ref)
+        return cls(
+            level, total, values, stress, history, ref, tuple(sorted(software.items()))
+        )
 
 
 def _available(atoms, *, energy=None, forces=None, stress=None):
@@ -277,6 +301,7 @@ def _result(level, values, history=(), reference=None):
         None if stress is None else tuple(stress.tolist()),
         tuple(history),
         reference,
+        tuple(sorted(software_versions().items())),
     )
 
 

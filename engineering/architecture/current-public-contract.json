@@ -937,6 +937,15 @@
       "members": []
     },
     {
+      "name": "verify_manifest",
+      "import_path": "calm.verify_manifest",
+      "kind": "function",
+      "implementation": "calm.project.manifest.verify_manifest",
+      "group": "utilities",
+      "purpose": "Check a manifest against local software, calculator settings and file checksums.",
+      "members": []
+    },
+    {
       "name": "DatasetIdentityConflictError",
       "import_path": "calm.DatasetIdentityConflictError",
       "kind": "class",
@@ -1030,6 +1039,11 @@
       "name": "apply_cleanup",
       "group": "project",
       "purpose": "Confirm a cleanup preview, retire its names and compact the database."
+    },
+    {
+      "name": "export_manifest",
+      "group": "project",
+      "purpose": "Write reproducibility evidence for a selected result or a full project."
     },
     {
       "name": "create_dataset",

@@ -305,6 +305,29 @@ class SnapshotProject:
         with _campaign_lock(self.path / ".campaign.lock"):
             return cleanup.apply(self._store, preview)
 
+    def export_manifest(
+        self, path: str | Path, *, result: str | InventoryEntry | None = None
+    ) -> Path:
+        """Export reproducibility evidence without running a calculator.
+
+        Args:
+            path: New external JSON Lines file. Use a .gz suffix for compression.
+            result: Exact name or entry for one saved result and its inputs.
+                Omit for a consistent snapshot of the whole project.
+
+        Returns:
+            (Path): Absolute path of the completed manifest.
+
+        Raises:
+            FileExistsError: The destination exists.
+            ValueError: The requested path or evidence is unsafe to export.
+            ProjectPersistenceError: Stored evidence cannot be authenticated.
+        """
+        from calm.project.manifest import write_manifest
+
+        with self._inspection(result) as (conn, root):
+            return write_manifest(conn, Path(path), root, self._store.scope)
+
     def create_dataset(self, name: str, results, *, settings):
         """Persist exact ordered results or the current membership of a saved selection."""
         self._store.ensure_writable()

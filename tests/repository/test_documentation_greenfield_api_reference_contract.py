@@ -79,7 +79,7 @@ def test_generated_reference_has_complete_public_surface_coverage() -> None:
         assert f"calm.{row['name']}" in combined
     assert {row["name"] for row in public["project_methods"]} == {"save", "load", "names", "lineage", "history", "create_dataset", "create_campaign", "close",
                      "summary", "materials", "surfaces", "searches", "candidates", "structures",
-                     "results", "datasets", "campaigns", "create_selection", "preview_cleanup", "apply_cleanup"}
+                     "results", "datasets", "campaigns", "create_selection", "preview_cleanup", "apply_cleanup", "export_manifest"}
     for row in public["workflow_objects"]:
         assert f"`{row['name']}`" in pages[Path("reference/api/returned-objects.md")]
 

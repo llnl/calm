@@ -267,6 +267,7 @@ PRINCIPAL_WORKFLOW_METHODS = {
     "create_selection",
     "preview_cleanup",
     "apply_cleanup",
+    "export_manifest",
     "lineage",
     "history",
     "create_dataset",

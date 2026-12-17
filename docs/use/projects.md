@@ -485,6 +485,39 @@ is killed during publication, check which paths exist before retrying.
 Use `dataset.export()` for a validated dataset bundle with its splits and
 source evidence.
 
+## Check reproducibility
+
+Export one saved result by name or inventory entry. Omit `result` for
+the entire project. Use a `.gz` suffix for compressed JSON Lines.
+
+```python
+with calm.open_project("cu-emt.calm", read_only=True) as reader:
+    single = reader.export_manifest("outputs/energy.jsonl.gz", result="cu-total")
+    full = reader.export_manifest("outputs/full.jsonl.gz")
+for path in (single, full):
+    report = calm.verify_manifest(path, potential=potential)
+    print(report["status"], report["counts"])
+    print([item for item in report["checks"] if item["status"] != "match"])
+```
+
+The selected manifest includes the exact inputs, retained calculation
+evidence and relevant attempts. It identifies positions in originating
+searches and selections and the applicable campaign cases. Export the
+full study to retain other members, prior versions and separate exports.
+
+Verify trusted files only. CALM checks internal fingerprints and file
+checksums, compares software and effective calculator settings and reads
+referenced files without running calculations. Pass
+`remap={"/old/models": "/new/models"}` to relocate a specific directory.
+Omit the potential for a geometry project. Missing evidence, including
+unidentified model weights, yields `unverifiable`. A known difference
+takes precedence and yields `mismatch`. Corrupt documents raise an exception.
+A `match` describes recorded evidence and cannot guarantee identical numerical
+results or establish authorship.
+
+Review metadata, paths and diagnostics before sharing. CALM refuses common
+credential patterns, but arbitrary user text can still contain sensitive data.
+
 ## Naming and lineage
 
 Use exact names that describe each structure or result. Saving identical

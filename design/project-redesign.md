@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — P01–P06 implemented. P07–P11 remain.
+- **Status** — P01–P07 implemented. P08–P11 remain.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
