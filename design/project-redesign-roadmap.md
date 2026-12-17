@@ -594,10 +594,11 @@ The audit baseline was `develop/v1.1` at `e1cf81bc2d1ea6ee949e86d262540c246d44d4
 **Owner scope after cc44723.** The owner reports no existing users and
 accepts breaking changes from v1.0.0. Maintain the scientific comparator.
 Release approval, numbering and provisional store decisions remain on hold.
-No migration, backport, notice or publication is authorized. Begin with
-diagnosis of caller-declared bonds on a chosen cut. This assignment covers
-MOL01 only. Keep geometric generation unchanged. Molecular cleavage,
-automatic bond assignment, repair and suggestions are future work.
+No migration, backport, notice or publication is authorized. Continue
+diagnosis of caller-declared bonds on a chosen cut one task at a time.
+This iteration covers MOL02 only. Keep geometric generation unchanged.
+Molecular cleavage, automatic bond assignment, repair and suggestions
+are future work.
 
 ### Execution rules
 
@@ -722,8 +723,9 @@ The two audit drafts referenced above remain local.
 Build on `calm/structure/_molecular.py` and `calm/slab/_molecular.py`.
 All M tasks here use `$calm-milestone`, `$calm-science` and `$calm-quality`,
 with independent `calm_science` and `calm_quality` reviews and one commit each.
-MOL01 is authorized. Further tasks remain proposed. Retain the synthetic carbonate,
-Zemann and authorized local controls. Do not copy private inputs into fixtures.
+MOL01–MOL04 qualify the internal diagnostic before the MOL10 public API
+decision. Retain the synthetic carbonate, Zemann and authorized local
+controls. Do not copy private inputs into fixtures.
 
 - [x] **MOL01 · Verify group topology and directed evidence.** Depends on: C02a.
   Use curated bonds and a checked mapping into the standardized primitive
@@ -757,8 +759,8 @@ Zemann and authorized local controls. Do not copy private inputs into fixtures.
     passed 142 including the focused cases, zero failures/skips. Ruff and
     `python engineering/qualification/check_public_api_consistency.py` passed.
     `python -m mkdocs build --strict --site-dir <scratch>` could not start
-    because MkDocs is absent. No public molecular API. MOL02 is next.
-- [ ] **MOL02 · Count physical cuts once per face.** Depends on: MOL01, C02b.
+    because MkDocs is absent. No public molecular API.
+- [x] **MOL02 · Count physical cuts once per face.** Depends on: MOL01, C02b.
   Recover actual retained image labels after the selected cut. For a primitive
   signed Miller covector h and a source image n, test membership of the
   target order h·(n+t) in that site's retained orders. Allow arbitrary
@@ -777,6 +779,39 @@ Zemann and authorized local controls. Do not copy private inputs into fixtures.
   per face for forward, reversed, both and duplicate declarations of C–O1.
   Bound the tiling oracle to small cases. Measure diagnostic visits to
   confirm linear work in retained sites and repeated edges.
+  **Evidence** — Local commit identified by `git log -1 --grep='^MOL02:'`.
+  On f750d17 the prior 41 tests passed. The first 31 new cases gave 26
+  failures and 5 passes. Failures included missing evidence fields. For synthetic
+  shift 0, `python edge_counts.py` changed from 1/1/2/2 to 1/1/1/1 breaks
+  per face. Grouping equivalent directed edges before testing retained
+  orders preserves each declaration and both retained ASE indices and faces.
+  Independent Cartesian clipping checked one and three layers and signed
+  offsets up to six repeats. Local `python carbonate_check.py C02b` verified
+  2/0/4 losses per face on the three C01b cuts, including site and POSCAR
+  checks. Input hashes unchanged. No change to generation or public API.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality`, `$calm-performance`.
+    Read-only post-implementation reviews by `calm_science` (identity and
+    long bonds) and `calm_performance` (shared evidence and visit counts)
+    found no blockers. Added both `calm_quality` controls. Each failed as
+    intended in isolation when removing the padding cap or doubling the
+    reconstruction tolerance (`python mol02_controls.py`). Quality confirmed
+    both controls resolved its findings.
+  - `python mol02_visits.py` recorded 6/96/384 sites and 3/48/192 membership
+    tests at 1/16/64 layers for either 3 or 192 declarations of the same
+    three bonds. Local `python mol02_bench.py` on macOS arm64, Python 3.12.16,
+    one BLAS thread, three processes per revision, 31 warm checks per case
+    on prepared shift 0. Median of warm medians in µs at those depths
+    went from 251.8/266.8/348.1 to 252.2/273.8/359.5 for one group and
+    402.1/535.5/931.7 to 384.4/391.6/476.0 for 64 overlapping groups.
+    Only the latter removes duplicate results. Median peak process RSS
+    including imports and setup went from 90.6 to 91.0 MiB.
+  - `python -m pytest -q --tb=short tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
+    passed 74. `python -m pytest -q --tb=short tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py tests/slab/test_{stacking_limit,signed_frames}.py tests/unit/bulk/test_cif_occupancy.py tests/unit/slab/test_surface_snapshot.py tests/unit/interface/test_m02d_reduced_b05.py tests/unit/test_exports_p07.py tests/architecture/test_{structure_and_utility_ownership,interface_slab_public_layout,import_layout}.py tests/repository/test_documentation_{greenfield_understand_contract,site_integrity,public_content}.py`
+    passed 175 including those 74, zero failures/skips.
+    `python -m ruff check calm/slab/_molecular.py tests/slab/test_molecular_cut_counts.py`
+    and `python engineering/qualification/check_public_api_consistency.py` passed.
+    `python -m mkdocs build --strict --site-dir <scratch>` could not start
+    because MkDocs is absent. Next is MOL03, then MOL04 before MOL10.
 - [ ] **MOL03 · Transport images through a change of representation.** Depends on: MOL02.
   For x′ᵢ=xᵢ+sᵢA use t′=t+sᵢ−sⱼ. For A′=UA use t′=tU⁻¹ and h′=Uh
   with row shifts and column indices. Check origin translations with the cut
@@ -1000,7 +1035,7 @@ bond count has no energy units and cannot rank surface stability.
   **Review:** `calm_storage`, `calm_ux`. **Skills:** `$calm-storage`, `$calm-ux`.
 - [ ] **E07 · Record release go/no-go.** Depends on: A02, E01–E06. Require resolved release-blocking defects, exact tested clean candidate, artifact hashes, complete required matrix, verified evidence and explicit dispositions for remaining risks, optional follow-ups and unqualified claims. If evidence is missing the decision is no-go. Do not tag, push, publish or announce under this task.
   **Review:** `calm_quality`, `calm_architecture`. **Skills:** `$calm-quality`, `$calm-architecture`.
-  **Open** — **NO-GO** on the local evidence. The last source tested end to end is e2cb9d0 (E01). The later MOL01 checks are focused regressions. D07 identifies the two disposable artifacts. Their version conflicts with v1.0.0. Neither artifact qualifies for distribution.
+  **Open** — **NO-GO** on the local evidence. The last source tested end to end is e2cb9d0 (E01). MOL01 and MOL02 used focused regressions. D07 identifies the two disposable artifacts. Their version conflicts with v1.0.0. Neither artifact qualifies for distribution.
   - **Owner decisions.** See the scope update above. A02 records no v1 action, C05a2 is deferred and D06 stays on hold.
   - **Next checks.** Rerun E01 and finish E03 on the chosen candidate after the release hold. E02 suggestions are outside the diagnostics-only scope. Keep the C02f/MOL11 distinction between registered shifts and all physical cuts. No automatic selection or new molecular API.
   - **External evidence.** After D06 rebuild and hash the chosen artifacts for D07. This requires authorized clean installs on both dependency tracks and a strict documentation build. E04 requires both E01 and D07 and has 0/6 qualified cells. The matrix requires clean Git and all six profiles per cell. E05 lacks all three participant observations. After E04, E06 needs a separate decision on exclusions or verification for Windows, HPC filesystems/schedulers, providers and untested durability conditions. Local scripts cannot supply that evidence.

@@ -48,8 +48,10 @@ With cell vectors as columns of \(P\), the intended bond vector is
 \mathbf d = \mathbf r_j + P\mathbf t - \mathbf r_i.
 \]
 
-Reversing the direction exchanges the sites and negates the shift. Enter
-each physical bond once. Recording both directions can duplicate a break.
+Reversing the direction exchanges the sites and negates the shift.
+Count \((i,j,\mathbf t)\) and \((j,i,-\mathbf t)\) once, even if several
+groups list the bond. A different lateral shift can identify a different
+bond to an image of the same site.
 
 To unwrap a connected group, assign an integer image \(\mathbf u_i=0\)
 to one site. Follow every edge using
@@ -83,8 +85,14 @@ above the retained interval, the source end is exposed at the top and
 the complementary target end at the bottom. The roles reverse for a
 missing target below. A half-open interval includes its lower boundary
 and excludes its upper boundary so a site on the seam is counted once.
-Apply a consistent boundary tolerance when assigning images, then compare
-integer orders exactly.
+At a boundary, assign images within \(10^{-12}\) of an integer in fractional
+normal coordinates to the lower boundary. With vacuum, limit this tolerance
+to half the fractional padding on one side. Compare integer orders exactly
+after assigning the images.
+
+Count each retained endpoint whose partner lies outside the slab. A long
+bond can leave several exposed ends per face in different repeats. A bond
+that passes through the slab with both ends outside contributes none.
 
 ## What the user controls
 
