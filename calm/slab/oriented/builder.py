@@ -514,6 +514,11 @@ def _add_vacuum_along_cartesian_z(
     geometry.  Subsequent wrapping may select equivalent in-plane periodic
     images.  This is a representation change, not the optional physical shear
     implemented by :func:`_orthogonalize_c_by_shear`.
+
+    With unwrapping, the largest gap defines the new boundary. If the
+    old interval cannot fit, translate it rigidly to preserve that cut.
+    With neither centering nor unwrapping the origin is fixed and the
+    selected interval must fit without moving any site across the boundary.
     """
     padding = _nonnegative_finite_float("vacuum", vacuum)
     alignment_tolerance = _nonnegative_finite_float("z_tol", z_tol)
@@ -550,12 +555,13 @@ def _add_vacuum_along_cartesian_z(
     if c_norm <= 0.0 or old_period <= alignment_tolerance * c_norm:
         raise RuntimeError("Cannot add vacuum: c has insufficient z component")
 
-    z_mod = np.mod(
-        np.asarray(out.positions[:, z_axis], dtype=float),
-        old_period,
-    )
-    z_min = float(np.min(z_mod))
-    z_max = float(np.max(z_mod))
+    heights = np.asarray(out.positions[:, z_axis], dtype=float)
+    if center:
+        heights = np.mod(heights, old_period)
+    # A fixed interval may cross the *old* boundary. Its span and fit
+    # must use the same Cartesian images when the new period is chosen.
+    z_min = float(np.min(heights))
+    z_max = float(np.max(heights))
     thickness = z_max - z_min
     new_period = thickness + 2.0 * padding
     if new_period <= 0.0:
@@ -573,12 +579,20 @@ def _add_vacuum_along_cartesian_z(
     out.set_cell(cell_new, scale_atoms=False)
 
     translation = 0.0
-    if center:
+    fits = z_min >= 0.0 and z_max < new_period
+    if not center and not fits and not unwrap_first:
+        raise ValueError(
+            "The uncentered slab does not fit at its fixed origin. "
+            "Enable centering or increase the vacuum."
+        )
+    if center or not fits:
         translation = padding - z_min
         shift = np.zeros(3, dtype=float)
         shift[z_axis] = translation
         out.translate(shift)
-    out.wrap(eps=1e-5)
+    if not center and (z_min + translation < 0.0 or z_max + translation >= new_period):
+        raise ValueError("Cannot place the uncentered slab inside the requested vacuum cell.")
+    out.wrap(eps=1e-5 if center else 0.0)
 
     interface_assessment = require_interface_ready_slab_cell(
         out.cell.array,
