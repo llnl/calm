@@ -8,7 +8,7 @@ and exact coupled-identity quotient introduced for this analysis.
 
 Run from the repository root::
 
-    python examples/lif_li2o_low_index_redundancy_audit.py
+    python examples/research/lif_li2o_low_index_redundancy_audit.py
 
 Use ``--project-dir``, ``--output-dir``, or repeated ``--search-name`` options
 when the generating workflow used different locations or names.
@@ -29,7 +29,7 @@ from calm.project.snapshot_project import open_existing_snapshot_project
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-WORK_DIR = SCRIPT_DIR / "work" / "lif-li2o-low-index-pareto"
+WORK_DIR = SCRIPT_DIR.parent / "work" / "lif-li2o-low-index-pareto"
 DEFAULT_PROJECT_DIR = WORK_DIR / "lif-li2o-low-index-grace.calm"
 DEFAULT_OUTPUT_DIR = WORK_DIR / "outputs-grace-eps020" / "redundancy-audit"
 DEFAULT_SEARCH_PREFIX = "lif-li2o-low-index-eps020-v1"

@@ -1,7 +1,8 @@
-"""Refine, relax, and evaluate a Cu/Ni interface with ASE EMT.
+"""Lesson 3. Refine, relax and evaluate a Cu/Ni interface with ASE EMT.
 
-This tutorial demonstrates CALM workflow mechanics and reference bookkeeping.
-EMT is not a validated model for an arbitrary target interface.
+Run python examples/03_refine_relax_evaluate.py from the checkout root.
+This independent project demonstrates workflow mechanics and reference bookkeeping.
+Validate a suitable potential separately before interpreting a real system.
 """
 
 from __future__ import annotations
@@ -49,16 +50,25 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # --8<-- [start:refine-configure-materials]
+    # Use one potential for both bulks, the interface and its reference surfaces.
     potential = Potential(family="ase", model="EMT")
-    bulks = [optimize_bulk(Material.from_ase(tutorial_structure(name)), potential=potential,
-                           relax_cell=False, steps=100) for name in ("cu", "ni")]
+    # Each optimization returns a result. Check convergence before using its material.
+    bulks = [
+        optimize_bulk(
+            Material.from_ase(tutorial_structure(name)),
+            potential=potential, relax_cell=False, steps=100,
+        )
+        for name in ("cu", "ni")
+    ]
     if not all(result.converged for result in bulks):
         raise RuntimeError("Bulk optimization did not converge.")
     # --8<-- [end:refine-configure-materials]
 
-    # Use the two-layer Cu/Ni demonstration geometry qualified for surface work.
-    cu_surface, ni_surface = (generate_surfaces(result.material, miller=(1, 0, 0), layers=2,
-                                                vacuum=8.0).one() for result in bulks)
+    # Each optimized (100) material has a single termination in this example.
+    cu_surface, ni_surface = (
+        generate_surfaces(result.material, miller=(1, 0, 0), layers=2, vacuum=8.0).one()
+        for result in bulks
+    )
 
     search = search_interfaces(
         cu_surface,
@@ -71,9 +81,12 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
             surface_symmetry_mode="identity_only",
         ),
     )
+    # Keep one Pareto match for the more expensive calculator steps.
     shortlist = search.pareto.top(1)
     if not shortlist:
         raise RuntimeError(search.summary())
+    # This demonstration uses unequal gaps of 2.4 and 9.0 Å. The input slab
+    # vacuum does not carry over to the periodic bicrystal.
     interface = shortlist[0].build(
         settings=BuildSettings(
             strain_partition="both",
@@ -85,6 +98,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     )
 
     # --8<-- [start:refine-strain-registry]
+    # Try three ways to share the mismatch. Compare raw energy per area.
     strain = scan_strain_partition(
         interface, potential=potential,
         settings=StrainPartitionSettings(
@@ -94,6 +108,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     )
     if strain.status != "completed" or strain.best_interface is None:
         raise RuntimeError(f"Strain scan did not complete: {strain.status}")
+    # Start the in-plane shift search from the best sampled strain partition.
     registry = search_registry(
         strain.best_interface, potential=potential,
         settings=RegistrySettings(
@@ -108,6 +123,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     # --8<-- [end:refine-strain-registry]
 
     # --8<-- [start:refine-relaxation]
+    # Relax atoms at fixed cell. Stop if the forces do not converge.
     relaxation = relax_interface(
         registry.best_interface, potential=potential,
         settings=RelaxSettings(fmax=0.5, steps=100, relax_cell=False),
@@ -121,6 +137,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         formula="work_of_adhesion_relaxed_surfaces",
         n_interfaces=2,
     )
+    # Relax the separated reference slabs using the same potential and in-plane cell.
     references = evaluate_reference_energies(
         relaxation, convention=convention, potential=potential,
         surface_relaxation=RelaxSettings(
@@ -129,10 +146,13 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
             relax_cell=False,
         ),
     )
+    # Evaluate the exact relaxed interface in eV. Subtract this from the sum of
+    # the references and divide by twice the contact area for the two-contact average.
     raw = evaluate_energy(relaxation.interface, potential=potential)
     energy = derive_interfacial_energy(raw, references, convention=convention)
     # --8<-- [end:refine-energies]
 
+    # Save each stage by name so you can inspect the path to the final value.
     with open_project(project_dir, potential=potential) as project:
         for name, result in ((SEARCH_NAME, search), ("strain", strain), ("registry", registry),
                              ("relaxation", relaxation), ("adhesion", energy)):
@@ -174,6 +194,9 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     print("[tutorial] calculator: ase:EMT (workflow demonstration only)")
     print(f"[tutorial] convention: {convention.formula}")
     print(f"[tutorial] thermodynamic results: {summary['thermodynamic_results']}")
+    print(f"Inspect {output_dir / 'work-of-adhesion.csv'}")
+    print(f"Contact area A = {relaxation.interface.area_A2} Å²")
+    print("Check the two-contact average with (E_Cu + E_Ni - E_interface) / (2 * A).")
     return summary
 
 
@@ -184,7 +207,10 @@ def _parse_args() -> argparse.Namespace:
         type=Path,
         default=default_work_dir("refine-relax-evaluate"),
     )
-    parser.add_argument("--reset", action="store_true")
+    parser.add_argument(
+        "--reset", action="store_true",
+        help="delete the chosen work directory and its contents before running",
+    )
     return parser.parse_args()
 
 

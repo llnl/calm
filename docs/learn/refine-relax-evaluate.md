@@ -8,7 +8,7 @@ Use ASE EMT to demonstrate strain-partition refinement, registry refinement, fix
 - **Outcome:** one refined and relaxed Cu/Ni interface with work-of-adhesion results
 - **Calculator:** ASE EMT
 - **Inputs:** package-owned Cu and Ni tutorial structures
-- **Canonical program:** `examples/tutorials/refine_relax_evaluate.py`
+- **Canonical program:** `examples/03_refine_relax_evaluate.py`
 </div>
 
 ## Outcome
@@ -32,7 +32,7 @@ This tutorial introduces the calculator-backed half of the CALM workflow. It cre
 
 ## Prerequisites
 
-Install CALM's scientific dependencies and the ASE calculator provider. Confirm that ASE EMT can be constructed:
+Use the `science` and `project` extras and run from the checkout root. ASE includes EMT. Check that you can create the calculator.
 
 ```bash
 python - <<'PY'
@@ -45,9 +45,8 @@ PY
 Run the canonical program:
 
 ```bash
-python examples/tutorials/refine_relax_evaluate.py \
-  --work-dir examples/work/refine-relax-evaluate \
-  --reset
+python examples/03_refine_relax_evaluate.py \
+  --work-dir examples/work/refine-relax-evaluate
 ```
 
 The focused automated test for this tutorial is opt-in because it performs real calculator-backed optimization and relaxation:
@@ -65,10 +64,10 @@ python -m pytest -q tests/examples/test_greenfield_tutorials.py
 ### 1. Configure the calculator and prepare bulk structures
 
 ```python
---8<-- "examples/tutorials/refine_relax_evaluate.py:refine-configure-materials"
+--8<-- "examples/03_refine_relax_evaluate.py:refine-configure-materials"
 ```
 
-`Potential(family="ase", model="EMT")` is a lazy calculator specification. The tutorial passes it explicitly to each standalone operation; it does not configure project-wide defaults.
+`Potential(family="ase", model="EMT")` is a lazy calculator specification. The script passes it explicitly to each calculation. Opening the new project with `potential=potential` fixes that project to the same EMT specification.
 
 The tutorial optimizes Cu and Ni with `relax_cell=False` and `steps=100`; the implemented bulk-force threshold is `fmax=0.03` eV/Å. It checks convergence before generating surfaces. This fixed-cell EMT preparation is a demonstration input, not evidence of converged lattice parameters or suitability for another material.
 
@@ -77,25 +76,25 @@ The program generates two-layer (100) surfaces with 8 Å vacuum, searches to max
 ### 2. Refine strain partition and registry
 
 ```python
---8<-- "examples/tutorials/refine_relax_evaluate.py:refine-strain-registry"
+--8<-- "examples/03_refine_relax_evaluate.py:refine-strain-registry"
 ```
 
 The strain-partition scan evaluates three allocations:
 
 | `alpha` | Interpretation |
 |---:|---|
-| `0.0` | Place the coherent deformation on one side of the interface. |
+| `0.0` | Leave A (Cu) unstretched and deform B (Ni). |
 | `0.5` | Geometric midpoint of the strain-partition path, not necessarily equal elastic strain. |
-| `1.0` | Place the coherent deformation on the other side. |
+| `1.0` | Leave B (Ni) unstretched and deform A (Cu). |
 
 The target metric is raw potential-energy density in eV/Å². CALM then explores periodic in-plane registry translations using 16 steps, a translation step of `0.08`, and explicit seed `20260801`.
 
-The scan and registry results remain ordinary scientific objects. Save them to a snapshot project only when they need to be reopened later.
+The script saves the scan and registry results under the project names `strain` and `registry`.
 
 ### 3. Relax the registry-refined interface
 
 ```python
---8<-- "examples/tutorials/refine_relax_evaluate.py:refine-relaxation"
+--8<-- "examples/03_refine_relax_evaluate.py:refine-relaxation"
 ```
 
 The relaxation starts from `registry.best_interface` and uses:
@@ -106,12 +105,12 @@ The relaxation starts from `registry.best_interface` and uses:
 
 The fixed-cell constraint is important: the coherent in-plane periodic cell remains the one selected by the matching and refinement workflow. Atomic coordinates can relax, but the cell cannot remove the imposed coherent relationship.
 
-A converged relaxation identifies a local minimum reachable from this starting structure and optimizer configuration. It does not prove global stability.
+A converged relaxation meets the chosen force threshold. This alone cannot establish a local minimum. It does not prove global stability.
 
 ### 4. Evaluate raw and referenced energies
 
 ```python
---8<-- "examples/tutorials/refine_relax_evaluate.py:refine-energies"
+--8<-- "examples/03_refine_relax_evaluate.py:refine-energies"
 ```
 
 The tutorial declares:
@@ -139,7 +138,7 @@ where:
 - \(E_\mathrm{int}\) is the relaxed interface-cell energy;
 - \(E_A^\mathrm{rel}\) and \(E_B^\mathrm{rel}\) are the independently relaxed fixed-cell surface-reference energies;
 - \(A\) is the selected interface area; and
-- \(n_\mathrm{int}=2\) is the number of equivalent interfaces represented by the periodic cell.
+- \(n_\mathrm{int}=2\) counts the two contacts across the periodic cell. Their initial gaps differ, so the result is an average and cannot resolve an individual contact.
 
 The raw energies remain separate from the derived result. Changing the reference process, area source, or interface multiplicity changes the scientific meaning of the derived quantity.
 
@@ -151,7 +150,7 @@ The program creates:
 examples/work/refine-relax-evaluate/
 ├── refine-relax-evaluate.calm/
 └── outputs/
-    ├── refinement-<outputs>
+    ├── refinement-registry.csv
     ├── relaxation-results.csv
     ├── reference-energies.csv
     ├── raw-energies.csv
@@ -188,14 +187,14 @@ The program prints a compact completion summary:
 
 ## Interpretation
 
-The three output layers answer different questions:
+Read the four outputs together.
 
 | Output | What it communicates |
 |---|---|
 | Refinement results | Which sampled strain allocation and registry minimized the chosen calculator-backed metric. |
 | Relaxation results | Whether the selected structures converged under the declared fixed-cell relaxation settings. |
 | Raw energies | Calculator total energies for specific saved structures. |
-| Work of adhesion | A derived quantity tied to independently relaxed fixed-cell surfaces, area normalization, and two equivalent interfaces. |
+| Work of adhesion | A derived quantity tied to independently relaxed fixed-cell surfaces, area normalization, and two periodic contacts. |
 
 The work of adhesion is not an intrinsic property independent of modeling choices. It depends on the terminations, coherent cell, strain state, registry, relaxation protocol, calculator, surface references, area, and interface multiplicity.
 

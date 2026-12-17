@@ -61,9 +61,8 @@ conda env create -f environments/calm-science.yml
 conda activate calm-science
 python -m pip install -e . --no-deps
 python environments/validate_environment.py --profile science
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface \
-  --reset
+python examples/01_first_interface.py \
+  --work-dir examples/work/first-interface
 ```
 
 The program uses package-owned LiF and Li₂O structures and creates:

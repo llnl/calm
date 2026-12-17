@@ -1,176 +1,95 @@
-# CALM examples
+# Start here
 
-Run the canonical tutorials or the standalone analysis examples. See the [public API reference](../docs/reference/public-api.md) for supported operations.
+Run **[01_first_interface.py](01_first_interface.py)** first. It builds a
+periodic interface from two crystals without a calculator. Then learn how
+to compare matches in 02 and evaluate a relaxed structure in 03.
 
-## Canonical greenfield tutorials
+Each lesson creates its own project and uses structures included with CALM.
+The numbers give a learning order. You can run any lesson on its own.
 
-The three tutorial programs are independent: each creates its own project, uses
-package-owned structures through `calm.tutorial_structure`, accepts an explicit
-output directory, and writes `outputs/run-summary.json` for verification.
+## Set up once
 
-```bash
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface --reset
-
-python examples/tutorials/compare_candidates.py \
-  --work-dir examples/work/compare-candidates --reset
-
-python examples/tutorials/refine_relax_evaluate.py \
-  --work-dir examples/work/refine-relax-evaluate --reset
-```
-
-The first two programs use packaged LiF and Li2O structures and require no
-calculator. The third uses packaged Cu and Ni structures with the registered ASE
-provider and EMT. EMT demonstrates workflow mechanics and reference bookkeeping;
-it is not evidence that EMT is scientifically suitable for another interface.
-
-Expected-output contracts are stored under `examples/tutorials/expected/`. Set
-`CALM_RUN_CALCULATOR_TUTORIAL=1` only when opting the calculator-backed program
-into the automated test suite. The programs are the canonical executable sources for the published
-[Learn tutorials](../docs/learn/first-interface.md); handwritten parallel
-notebook implementations are not maintained.
-
-## Standalone deformation-accounting example
-
-Run the NumPy-only mathematical walkthrough from the repository root:
+From the checkout root, in your activated Python environment, install the
+scientific and project dependencies.
 
 ```bash
-python examples/deformation_accounting.py
+python -m pip install -e ".[science,project]"
 ```
 
-It distinguishes a rigid matching gauge from physical construction shear,
-incremental coherent matching, and later cell relaxation. It prints the
-composed deformation gradients, principal Hencky strains, and the equivalent
-ASE row-cell update. The derivation is in [Frames, gauges, and deformation
-accounting](../docs/understand/coherent-matching.md).
+Read each script's `run()` function alongside its output. The default working
+directories are under `examples/work/`. To repeat a lesson, pass a fresh
+`--work-dir` path. Only use `--reset` if you intend to delete **everything**
+in the selected directory.
 
-## Standalone first interface
-
-Generate two surfaces from ASE bulk structures, select their exact contact
-terminations, search coherent correspondences, build the first candidate, and
-export its geometry without a Project or database:
+## 01 · Build your first interface
 
 ```bash
-SPGLIB_OLD_ERROR_HANDLING=False python -m examples.standalone_first_interface
+python examples/01_first_interface.py
 ```
 
-Install the scientific dependencies before running the script. It reproduces
-the B01 LiF(100)/Li2O(100) workflow using the package's example bulk structures;
-`generate_surfaces()` accepts ASE bulk structures directly. The output is
-written to `first-interface.vasp` in the current directory.
+Follow `generate_surfaces` from bulk LiF and Li₂O to the chosen contact faces.
+`search_interfaces` finds ways to match their in-plane cells. Build the
+first ranked match and inspect the unrelaxed structure in
+`examples/work/first-interface/outputs/first-interface_0000.vasp`.
+Check the atom count and area against `interfaces.csv` in the same folder.
 
-## Standalone bulk optimization
+The geometry exists before the project opens. Try loading it again without
+rerunning the search.
 
-Run a calculator-backed bulk optimization without creating a Project:
+```python
+from calm import open_project
+
+with open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
+    interface = project.load("first-interface_0000")
+    print(interface.stage, interface.n_atoms, interface.area_A2)
+```
+
+[Walk through the build](../docs/learn/first-interface.md) or continue to
+[02_compare_candidates.py](02_compare_candidates.py).
+
+## 02 · Compare candidates without a calculator
 
 ```bash
-PYTHONPATH=. SPGLIB_OLD_ERROR_HANDLING=False python examples/standalone_bulk_optimization.py
+python examples/02_compare_candidates.py
 ```
 
-The script wraps tutorial ASE Cu as `calm.Material`, optimizes it with EMT, and
-reports convergence,
-energy and optimized lattice parameters, creates (100) surfaces from the
-converged `Material`, and writes
-the optimized bulk as `optimized-cu.extxyz` in the current directory. EMT is a
-demonstration calculator, not a general recommendation for physical Cu studies.
+This lesson repeats the same surface choices with a larger search.
+Open `examples/work/compare-candidates/outputs/candidates-shortlist.csv`.
+Find the same `occurrence_id` in `candidates-all.csv` and `candidates-pareto.csv`
+from that run.
+How much does lowering `d_cell` cost in estimated atom count? The shortlist
+limits the largest absolute principal Hencky strain to 0.08 and ranks by
+score. If none qualify, the script announces that it is ranking the full
+Pareto front.
 
-## Low-index LiF/Li2O manuscript workflow
+For a plot, install the `plot` extra and add `--plot` to the command on a
+fresh run. [Explore the selection rules](../docs/learn/compare-candidates.md)
+or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
 
-Run these scripts from the repository root. The first two use GRACE-1L-OMAT
-on CPU and can be expensive. Use a fresh work directory for the snapshot-based
-workflow; archive any old project and outputs separately. Existing legacy
-databases are not converted.
+## 03 · Refine, relax and evaluate with ASE EMT
 
 ```bash
-python examples/lif_li2o_low_index_pareto.py
-python examples/lif_li2o_low_index_refine_relax.py --selection-only
-python examples/lif_li2o_low_index_refine_relax.py
-python examples/lif_li2o_low_index_strain_components.py
-python examples/lif_li2o_plot_partial_refine_relax.py --summary-only
+python examples/03_refine_relax_evaluate.py
 ```
 
-The producer saves the optimized bulks, distinct terminations, and complete
-ordered searches. Pair-local fronts use each search's saved Pareto membership;
-the global front is computed on the combined population using atom count and
-`d_cell`. Both strain figures preserve that membership, even when their axes
-show different strain diagnostics.
+Switch to Cu/Ni and follow one match through strain partitioning, in-plane
+translation and fixed-cell relaxation. ASE supplies the EMT calculator.
+It demonstrates the workflow. Validate a potential for your own system
+before drawing scientific conclusions.
 
-Refinement builds the exact selected occurrence, including dominated candidates
-in the default all-admitted scope. The canonical builder creates a periodic
-bicrystal with two **1.5 Å contact separations** and no external vacuum. The
-10 Å per-side vacuum setting still applies to the input surfaces, not the
-bicrystal.
+In `examples/work/refine-relax-evaluate/outputs/`, check convergence in
+`relaxation-results.csv` first. Compare `raw-energies.csv` and
+`reference-energies.csv` with `work-of-adhesion.csv`. The latter reports
+energy per area averaged over two periodic contacts. To check the value in
+eV/Å², subtract the raw interface energy from the sum of both reference
+energies and divide by twice the contact area printed by the script.
+[Review the reference calculation](../docs/learn/refine-relax-evaluate.md).
 
-The registry objective is raw total potential energy divided by the in-plane
-area, not an interfacial excess energy or a work of adhesion. The relaxation
-plots show `(E_relaxed − E_unrelaxed) / N` in eV/atom for converged fixed-cell
-relaxations. `E_unrelaxed` is the selected registry energy density times area;
-`E_relaxed` is a single-point calculation on the exact terminal structure with
-the same potential. The partial plotter reads committed snapshots and does not
-run calculators.
+## Explore further
 
-## Low-index redundancy audit
+- [Standalone examples](standalone/README.md) cover geometry, search, bulk optimization and deformation without a project.
+- [Advanced research scripts](research/README.md) reproduce the low-index LiF/Li₂O manuscript workflow and require separate preparation.
+- [Public API reference](../docs/reference/public-api.md) lists the supported operations.
 
-Given named interface-search snapshots for the low-index LiF/Li2O pairs,
-audit their persisted enumeration records without rerunning matching:
-
-```bash
-python examples/lif_li2o_low_index_redundancy_audit.py
-```
-
-The script writes separate tables for the finite HNF-pair filters, enumeration
-work counters, and exact coupled-identity quotient. Keeping those populations
-separate prevents unlike units from being presented as one reduction funnel.
-The readers require an initialized snapshot project. Use the producer's saved
-names or pass `--search-name` for individual snapshots. Exact funnel counts
-require the v2 enumeration audit and the full retained candidate population.
-
-## Low-index method comparison
-
-The manuscript-oriented comparison reruns the nine named LiF/Li2O
-low-index search snapshots while recording every correspondence admitted
-before CALM aggregates equivalent descriptions:
-
-```bash
-python examples/lif_li2o_low_index_dedup_comparison.py
-```
-
-Pass `--project-dir` when the completed low-index project is elsewhere. The
-script applies each comparator to the same recorded population and writes
-method-typed tables beneath its output directory. Before reporting a search,
-it requires the exact persisted candidate pair-key set to equal the fresh
-rerun's final pair-key set; both set digests are retained in `run-metadata.json`.
-CALM rows are exact equivalence quotients; InterOptimus- and Ogre-style rows
-are heuristic clusters; the Jelver-style row is a generation filter; and
-InterMat and InterMatch rows are selectors. These counts have different
-meanings and must not all be described as numbers of unique matches. The
-current-source InterMat selector is not applicable because the CALM ledger
-does not contain native JARVIS traversal ranks; a separate paper-text proxy is
-reported explicitly. InterMatch selection is not applicable unless an
-`entry_id,elastic_energy` CSV is supplied.
-
-When that CSV is supplied, its semantics must be explicit:
-
-```bash
-python examples/lif_li2o_low_index_dedup_comparison.py \
-  --intermatch-elastic-energies path/to/energies.csv \
-  --intermatch-energy-units "eV" \
-  --intermatch-energy-normalization "per source supercell" \
-  --intermatch-strained-side A \
-  --intermatch-thickness-convention "3.45 angstrom effective thickness"
-```
-
-The script does not convert these values. It records the declarations, file
-SHA256, size, and row count in the run metadata and each InterMatch method-run
-record. `method-run-diagnostics.jsonl` contains one record per method and
-search, including all adapter parameters and outcomes; for the InterOptimus
-analogue this includes the complete class membership and representative maps.
-
-The adapters operationalize selected paper- and source-described rules on
-CALM's fixed-surface two-dimensional ledger. They do not execute or claim
-bitwise parity with the external packages. The output metadata records this
-fidelity limitation and the exact CALM search settings, surface identities,
-and surface-symmetry groups used for every comparison. In particular, the
-InterOptimus analogue uses a documented deterministic CALM-ledger order for
-greedy representative selection and omits the external code's atomistic
-structure-matching fallback.
+Each lesson writes `outputs/run-summary.json` beside its exports. The
+[expected results](expected/) describe the files and checks for each lesson.

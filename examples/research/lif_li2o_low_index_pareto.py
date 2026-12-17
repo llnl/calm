@@ -13,13 +13,12 @@ partitioning, registry refinement, energy evaluation, and relaxation. Merely
 configuring a calculator after a geometry-only search cannot supply that
 provenance retroactively.
 
-Place this file in CALM's ``examples/`` directory to keep generated work under
-``examples/work/``. Exact bulk optimizations are reused; matching is rerun so
-the enumeration audits are regenerated. Existing snapshot names are immutable.
+Generated work stays under ``examples/work/``. The program reuses exact bulk
+optimizations and reruns matching to regenerate the enumeration audits. Existing snapshot names are immutable.
 
 Required installation extras::
 
-    python -m pip install -e ".[science,plot,grace]"
+    python -m pip install -e ".[science,project,plot,grace]"
 
 Generated artifacts are written below ``WORK_DIR / "outputs-grace-eps020"``.
 """
@@ -56,7 +55,7 @@ else:
 # -----------------------------------------------------------------------------
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-WORK_DIR = SCRIPT_DIR / "work" / "lif-li2o-low-index-pareto"
+WORK_DIR = SCRIPT_DIR.parent / "work" / "lif-li2o-low-index-pareto"
 PROJECT_DIR = WORK_DIR / "lif-li2o-low-index-grace.calm"
 OUTPUT_DIR = WORK_DIR / "outputs-grace-eps020"
 

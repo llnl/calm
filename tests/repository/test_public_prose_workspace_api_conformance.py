@@ -11,6 +11,8 @@ PUBLIC_PROSE_PATHS = (
     ROOT / "README.md",
     ROOT / "public_api.md",
     ROOT / "examples" / "README.md",
+    ROOT / "examples" / "standalone" / "README.md",
+    ROOT / "examples" / "research" / "README.md",
     *sorted((ROOT / "docs" / "use").glob("*.md")),
     *sorted((ROOT / "docs" / "learn").glob("*.md")),
 )

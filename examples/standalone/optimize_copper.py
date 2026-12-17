@@ -2,7 +2,7 @@
 
 Run from the repository root after installing CALM's scientific dependencies:
 
-    PYTHONPATH=. SPGLIB_OLD_ERROR_HANDLING=False python examples/standalone_bulk_optimization.py
+    python examples/standalone/optimize_copper.py
 
 EMT is used to demonstrate the standalone workflow; it is not a claim of
 validated calculator suitability for quantitative Cu calculations.
@@ -13,9 +13,7 @@ from __future__ import annotations
 from ase.calculators.emt import EMT
 from ase.io import write
 
-from calm import Material, optimize_bulk
-from calm.slab.surface import generate_surfaces
-from calm.structure.tutorials import tutorial_structure
+from calm import Material, generate_surfaces, optimize_bulk, tutorial_structure
 
 
 def main() -> None:

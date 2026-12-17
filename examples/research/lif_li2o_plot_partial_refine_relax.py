@@ -8,11 +8,11 @@ or a workflow and writes its outputs to a separate ``partial-plots`` directory.
 
 Run once::
 
-    python lif_li2o_plot_partial_refine_relax.py
+    python examples/research/lif_li2o_plot_partial_refine_relax.py
 
 Refresh every two minutes until interrupted with Ctrl-C::
 
-    python lif_li2o_plot_partial_refine_relax.py --watch 120
+    python examples/research/lif_li2o_plot_partial_refine_relax.py --watch 120
 
 Use ``--summary-only`` to skip the larger strain-partition and Monte Carlo
 small-multiple figures. Use ``--show-legend`` for self-contained panels.
@@ -55,7 +55,7 @@ else:
 # -----------------------------------------------------------------------------
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-WORK_DIR = SCRIPT_DIR / "work" / "lif-li2o-low-index-pareto"
+WORK_DIR = SCRIPT_DIR.parent / "work" / "lif-li2o-low-index-pareto"
 PROJECT_DIR = WORK_DIR / "lif-li2o-low-index-grace.calm"
 RESULTS_DIR = WORK_DIR / "outputs-grace-eps020" / "refine-relax"
 CANDIDATE_TABLE = WORK_DIR / "outputs-grace-eps020" / "candidates-all.csv"

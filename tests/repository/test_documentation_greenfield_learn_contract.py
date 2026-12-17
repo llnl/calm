@@ -9,7 +9,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs" / "learn"
-EXPECTED = ROOT / "examples" / "tutorials" / "expected"
+EXPECTED = ROOT / "examples" / "expected"
 CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
 STUB_MARKER = "Greenfield reconstruction:"
 SNIPPET_RE = re.compile(r'--8<-- "(?P<path>[^"]+):(?P<section>[^"]+)"')
@@ -20,9 +20,9 @@ PAGES = {
     "refine-relax-evaluate": DOCS / "refine-relax-evaluate.md",
 }
 SOURCES = {
-    "first-interface": ROOT / "examples" / "tutorials" / "first_interface.py",
-    "compare-candidates": ROOT / "examples" / "tutorials" / "compare_candidates.py",
-    "refine-relax-evaluate": ROOT / "examples" / "tutorials" / "refine_relax_evaluate.py",
+    "first-interface": ROOT / "examples" / "01_first_interface.py",
+    "compare-candidates": ROOT / "examples" / "02_compare_candidates.py",
+    "refine-relax-evaluate": ROOT / "examples" / "03_refine_relax_evaluate.py",
 }
 
 
@@ -35,7 +35,9 @@ def test_learn_pages_follow_one_predictable_anatomy() -> None:
     for page in PAGES.values():
         text = page.read_text(encoding="utf-8")
         assert STUB_MARKER not in text
-        assert "## Workflow" in text
+        headings = _headings(text)
+        required = contract["page_anatomy"]["learn"]
+        assert [title for title in headings if title in required] == required
         assert text.count("<figure") == 1
         assert "<figcaption>" in text
 

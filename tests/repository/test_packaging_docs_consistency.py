@@ -20,6 +20,8 @@ TEXT_SUFFIXES = {".md", ".py", ".toml", ".yml", ".yaml", ".rst", ".txt"}
 PUBLIC_TEXT_ROOTS = (
     REPO_ROOT / "README.md",
     REPO_ROOT / "examples" / "README.md",
+    REPO_ROOT / "examples" / "standalone" / "README.md",
+    REPO_ROOT / "examples" / "research" / "README.md",
     REPO_ROOT / "environments",
     REPO_ROOT / "calm",
 )

@@ -864,7 +864,7 @@ prompt, not `/calm-design`; the detached tagged worktree must already exist):
 M00a: Execute the tagged v1.0.0 first-interface tutorial as an initial B01 smoke
 capture. Use ../calm-v1-baseline and the current Python environment. Confirm
 HEAD equals the peeled v1.0.0 tag, the tracked tree is clean, and calm imports
-from that worktree. Run examples/tutorials/first_interface.py once using a new
+from that worktree. Run examples/01_first_interface.py once using a new
 external disposable work directory, with PYTHONPATH pointing to the baseline
 checkout. Save its log, exit status, commit and environment versions there;
 the tutorial outputs are authorized evidence writes. Stop after the run and

@@ -7,7 +7,7 @@ description: Evaluate CALM workflows from a researcher's perspective, including 
 
 Choose one task and the point at which the scientist knows it succeeded.
 Use checkout-relative paths. Check `public_api.md`, `calm/api.py`,
-`examples/tutorials/` and the relevant page in `docs/` for current behavior.
+`examples/README.md` and the relevant page in `docs/` for current behavior.
 Use `design/project-redesign.md` for proposed scenarios. A design sketch
 alone does not establish that a workflow runs.
 

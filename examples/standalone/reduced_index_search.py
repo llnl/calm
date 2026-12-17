@@ -1,16 +1,12 @@
 """Run one reduced-index standalone LiF/Li2O matching example.
 
-The six explicit termination selections used for the nine-pair M02d reduced
-qualification are recorded in ``tests/fixtures/material/m02d_reduced_b05.json``.
-This example demonstrates one ordered pair; it does not run the full B05 bounds.
+Run python examples/standalone/reduced_index_search.py from the checkout root.
+Limit the (110) search to index three and inspect the best Pareto matches.
 """
 
 from __future__ import annotations
 
-from calm.interface.search import search_interfaces
-from calm.interface.settings import SearchSettings
-from calm.structure.tutorials import tutorial_structure
-from calm.slab.surface import generate_surfaces
+from calm import SearchSettings, generate_surfaces, search_interfaces, tutorial_structure
 
 
 def main() -> None:

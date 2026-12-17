@@ -110,9 +110,8 @@ The path should point into the checkout you intended to install.
 Keep tutorial projects and generated outputs under `examples/work/`:
 
 ```bash
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface \
-  --reset
+python examples/01_first_interface.py \
+  --work-dir examples/work/first-interface
 ```
 
 Then inspect the run summary:
@@ -141,9 +140,8 @@ python environments/validate_environment.py --provider ase
 The calculator-backed tutorial uses ASE EMT with package-owned Cu and Ni structures:
 
 ```bash
-python examples/tutorials/refine_relax_evaluate.py \
-  --work-dir examples/work/refine-relax-evaluate \
-  --reset
+python examples/03_refine_relax_evaluate.py \
+  --work-dir examples/work/refine-relax-evaluate
 ```
 
 EMT demonstrates the CALM workflow and reference bookkeeping. It is not a general interface potential.

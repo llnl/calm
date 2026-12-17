@@ -7,10 +7,9 @@ from pathlib import Path
 import shutil
 from typing import Any
 
-TUTORIAL_ROOT = Path(__file__).resolve().parent
-EXAMPLES_ROOT = TUTORIAL_ROOT.parent
+EXAMPLES_ROOT = Path(__file__).resolve().parent
 WORK_ROOT = EXAMPLES_ROOT / "work"
-EXPECTED_ROOT = TUTORIAL_ROOT / "expected"
+EXPECTED_ROOT = EXAMPLES_ROOT / "expected"
 
 
 def default_work_dir(name: str) -> Path:

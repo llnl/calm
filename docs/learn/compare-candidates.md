@@ -8,7 +8,7 @@ Inspect the complete LiF/Li₂O candidate population, identify the strain–size
 - **Outcome:** a Pareto-filtered candidate shortlist
 - **Calculator:** not required
 - **Inputs:** package-owned LiF and Li₂O tutorial structures
-- **Canonical program:** `examples/tutorials/compare_candidates.py`
+- **Canonical program:** `examples/02_compare_candidates.py`
 </div>
 
 ## Outcome
@@ -24,7 +24,7 @@ You will:
 5. rank the remaining candidates by the search score; and
 6. record the selected candidate identifier.
 
-The tutorial runs independently of the first tutorial and optionally saves its search snapshot.
+The tutorial runs independently of the first tutorial and saves its own search snapshot.
 
 <figure class="calm-figure calm-figure--wide" markdown>
 
@@ -34,26 +34,24 @@ The tutorial runs independently of the first tutorial and optionally saves its s
 
 ## Prerequisites
 
-Use the same geometry-capable CALM environment required by the first tutorial:
+Run from the checkout root with the `science` and `project` extras installed.
 
 ```bash
-python -c "import calm, ase, spglib"
+python -c "import calm, ase, spglib, sqlalchemy"
 ```
 
 Run the canonical program:
 
 ```bash
-python examples/tutorials/compare_candidates.py \
-  --work-dir examples/work/compare-candidates \
-  --reset
+python examples/02_compare_candidates.py \
+  --work-dir examples/work/compare-candidates
 ```
 
-Add `--plot` to write a PNG Pareto plot when CALM's plotting dependencies are installed:
+For a PNG plot, install the plotting extra and use a fresh work directory.
 
 ```bash
-python examples/tutorials/compare_candidates.py \
-  --work-dir examples/work/compare-candidates \
-  --reset \
+python examples/02_compare_candidates.py \
+  --work-dir examples/work/compare-candidates-plot \
   --plot
 ```
 
@@ -64,24 +62,24 @@ python examples/tutorials/compare_candidates.py \
 The program recreates the two materials and selected (100) surfaces, then uses broader supercell and atom-count limits than the first tutorial:
 
 ```python
---8<-- "examples/tutorials/compare_candidates.py:compare-candidates-search"
+--8<-- "examples/02_compare_candidates.py:compare-candidates-search"
 ```
 
-The search result is a scientific object whose candidate collection supports filtering, CSV export, plotting, and selection. The tutorial also saves the search as an optional snapshot.
+The search result is a scientific object whose candidate collection supports filtering, CSV export, plotting, and selection. The script saves the full search before filtering, so you can later revisit discarded candidates.
 
 ### 2. Separate Pareto filtering from model selection
 
 ```python
---8<-- "examples/tutorials/compare_candidates.py:compare-candidates-select"
+--8<-- "examples/02_compare_candidates.py:compare-candidates-select"
 ```
 
 This sequence contains three distinct decisions:
 
 1. `candidates.pareto(scope="search")` keeps candidates on the complete search population's strain–size Pareto front.
-2. `where(max_principal_strain=(None, 0.08))` applies the tutorial's additional 8% principal-strain limit.
+2. `where(max_principal_strain=(None, 0.08))` limits the largest absolute principal Hencky strain to 0.08.
 3. `top(5, by="score")` orders the eligible set using the search score and keeps at most five candidates.
 
-If the 8% threshold removes every Pareto candidate, the tutorial falls back to the top five Pareto candidates rather than silently returning an empty shortlist.
+If no Pareto candidate meets that threshold, the script announces the fallback and ranks up to five candidates from the full front.
 
 The saved Pareto front uses two objectives:
 
@@ -93,7 +91,7 @@ A candidate is dominated when another candidate is no larger and no more mismatc
 ### 3. Export tables for different questions
 
 ```python
---8<-- "examples/tutorials/compare_candidates.py:compare-candidates-export"
+--8<-- "examples/02_compare_candidates.py:compare-candidates-export"
 ```
 
 The tutorial writes three CSV files:
@@ -131,6 +129,12 @@ examples/work/compare-candidates/
     ├── run-summary.json
     └── candidate-pareto.png       # only with --plot
 ```
+
+Use `occurrence_id` to find the exact same match in the three tables from **one
+search**. Keep the saved project if you need that precise selection later.
+A fresh enumeration in another numerical environment can change identifiers
+and the basis used for individual length and angle comparisons. Compare the
+cell metrics and the chosen geometry as well as the rank.
 
 Inspect the shortlist directly:
 

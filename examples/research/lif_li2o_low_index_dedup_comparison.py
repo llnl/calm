@@ -14,7 +14,7 @@ quantities are never presented as one funnel.
 
 Run from the repository root::
 
-    python examples/lif_li2o_low_index_dedup_comparison.py
+    python examples/research/lif_li2o_low_index_dedup_comparison.py
 
 An InterMatch-style selector requires per-description elastic energies.  Supply
 them with ``--intermatch-elastic-energies`` as a CSV containing the columns
@@ -44,11 +44,11 @@ from typing import Any
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPOSITORY_ROOT = SCRIPT_DIR.parent
+REPOSITORY_ROOT = SCRIPT_DIR.parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-WORK_DIR = SCRIPT_DIR / "work" / "lif-li2o-low-index-pareto"
+WORK_DIR = SCRIPT_DIR.parent / "work" / "lif-li2o-low-index-pareto"
 DEFAULT_PROJECT_DIR = WORK_DIR / "lif-li2o-low-index-grace.calm"
 DEFAULT_OUTPUT_DIR = WORK_DIR / "outputs-grace-eps020" / "dedup-comparison"
 DEFAULT_SEARCH_PREFIX = "lif-li2o-low-index-eps020-v1"

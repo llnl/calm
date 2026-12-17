@@ -92,7 +92,7 @@ else:
 # -----------------------------------------------------------------------------
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-WORK_DIR = SCRIPT_DIR / "work" / "lif-li2o-low-index-pareto"
+WORK_DIR = SCRIPT_DIR.parent / "work" / "lif-li2o-low-index-pareto"
 PROJECT_DIR = WORK_DIR / "lif-li2o-low-index-grace.calm"
 OUTPUT_DIR = WORK_DIR / "outputs-grace-eps020" / "refine-relax"
 CHECKPOINT_DIR = OUTPUT_DIR / "checkpoints"

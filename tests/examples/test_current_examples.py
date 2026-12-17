@@ -17,8 +17,8 @@ EXAMPLES = ROOT / "examples"
 
 
 def test_example_inventory_is_exact():
-    assert not list(EXAMPLES.glob("[0-9][0-9]_*.py"))
-    assert {path.stem for path in (EXAMPLES / "tutorials").glob("*.py") if not path.name.startswith("_")} == set(TUTORIALS)
+    scripts = sorted(path.stem for path in EXAMPLES.glob("*.py") if not path.name.startswith("_"))
+    assert scripts == [f"{step:02}_{name}" for step, name in enumerate(TUTORIALS, start=1)]
 
 
 def _rows(path):

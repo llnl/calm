@@ -11,13 +11,13 @@ conda env create -f environments/calm-science.yml
 conda activate calm-science
 python -m pip install -e . --no-deps
 python environments/validate_environment.py --profile science
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface --reset
+python examples/01_first_interface.py \
+  --work-dir examples/work/first-interface
 ```
 
 The first tutorial uses package-owned LiF/Li₂O structures and no calculator.
 It saves a named snapshot and exports the constructed interface.
-Continue with the [three executable tutorials](docs/learn/first-interface.md),
+Follow the [numbered examples](examples/README.md) to compare candidates and calculate adhesion,
 then [optional snapshot workflows](docs/use/projects.md).
 
 ## Install optional components

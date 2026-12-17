@@ -54,8 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     for pass_number in range(1, args.passes + 1):
         root = work / f"pass-{pass_number}"
         root.mkdir()
-        for name in TUTORIALS:
-            _run(SOURCE_EXAMPLES / "tutorials" / f"{name}.py", cwd=root, timeout=args.timeout,
+        for step, name in enumerate(TUTORIALS, start=1):
+            _run(SOURCE_EXAMPLES / f"{step:02}_{name}.py", cwd=root, timeout=args.timeout,
                  args=("--work-dir", str(root / name)))
     return 0
 

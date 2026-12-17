@@ -14,12 +14,12 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-TUTORIAL_ROOT = ROOT / "examples" / "tutorials"
+TUTORIAL_ROOT = ROOT / "examples"
 EXPECTED_ROOT = TUTORIAL_ROOT / "expected"
 SCRIPTS = {
-    "first-interface": TUTORIAL_ROOT / "first_interface.py",
-    "compare-candidates": TUTORIAL_ROOT / "compare_candidates.py",
-    "refine-relax-evaluate": TUTORIAL_ROOT / "refine_relax_evaluate.py",
+    "first-interface": TUTORIAL_ROOT / "01_first_interface.py",
+    "compare-candidates": TUTORIAL_ROOT / "02_compare_candidates.py",
+    "refine-relax-evaluate": TUTORIAL_ROOT / "03_refine_relax_evaluate.py",
 }
 RUN_CALCULATOR_TUTORIAL = (
     os.environ.get("CALM_RUN_CALCULATOR_TUTORIAL") == "1"
@@ -85,9 +85,9 @@ def test_greenfield_tutorial_inventory_and_expectations_are_exact() -> None:
         if not path.name.startswith("_")
     }
     assert scripts == {
-        "first_interface.py",
-        "compare_candidates.py",
-        "refine_relax_evaluate.py",
+        "01_first_interface.py",
+        "02_compare_candidates.py",
+        "03_refine_relax_evaluate.py",
     }
     fixtures = {path.stem for path in EXPECTED_ROOT.glob("*.json")}
     assert fixtures == set(SCRIPTS)

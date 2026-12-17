@@ -8,7 +8,7 @@ Construct a calculator-free LiF/Li₂O coherent interface, save it in a CALM pro
 - **Outcome:** one saved, constructed, and unrelaxed interface
 - **Calculator:** not required
 - **Inputs:** package-owned LiF and Li₂O tutorial structures
-- **Canonical program:** `examples/tutorials/first_interface.py`
+- **Canonical program:** `examples/01_first_interface.py`
 </div>
 
 ## Outcome
@@ -33,20 +33,19 @@ The final interface is **constructed but not relaxed**. CALM has found a periodi
 
 ## Prerequisites
 
-Use a CALM environment with the scientific geometry dependencies available. These checks should succeed:
+Use CALM with the `science` and `project` extras. Check the dependencies before starting.
 
 ```bash
-python -c "import calm, ase, spglib"
+python -c "import calm, ase, spglib, sqlalchemy"
 ```
 
-The tutorial structures are installed with CALM. You do not need a source checkout, POSCAR files, or a particular working directory.
+CALM includes the input structures. The script lives in the source checkout, so run the command from its root.
 
-The program refuses to overwrite a nonempty output directory unless `--reset` is supplied. Run it from the repository checkout with:
+Choose a fresh work directory for each run. The optional `--reset` flag removes the entire selected directory.
 
 ```bash
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface \
-  --reset
+python examples/01_first_interface.py \
+  --work-dir examples/work/first-interface
 ```
 
 ## Workflow
@@ -56,7 +55,7 @@ python examples/tutorials/first_interface.py \
 The canonical program imports all CALM objects from the top-level namespace:
 
 ```python
---8<-- "examples/tutorials/first_interface.py:first-interface-imports"
+--8<-- "examples/01_first_interface.py:first-interface-imports"
 ```
 
 `tutorial_structure()` returns a fresh ASE `Atoms` object on each call. The material definitions therefore do not depend on mutable shared objects or repository files.
@@ -64,7 +63,7 @@ The canonical program imports all CALM objects from the top-level namespace:
 ### 2. Add materials and choose explicit surfaces
 
 ```python
---8<-- "examples/tutorials/first_interface.py:first-interface-materials-surfaces"
+--8<-- "examples/01_first_interface.py:first-interface-materials-surfaces"
 ```
 
 `generate_surfaces()` returns a `SurfaceCollection`; `.one(...)` selects exactly the requested contact face:
@@ -77,14 +76,14 @@ CALM does not infer which termination is physically correct. The selected surfac
 ### 3. Search for bounded coherent matches
 
 ```python
---8<-- "examples/tutorials/first_interface.py:first-interface-search"
+--8<-- "examples/01_first_interface.py:first-interface-search"
 ```
 
 The search is bounded by four controls:
 
 | Setting | Role in this tutorial |
 |---|---|
-| `max_principal_strain=0.15` | Rejects candidates whose largest absolute principal strain exceeds 15%. |
+| `max_principal_strain=0.15` | Rejects candidates whose largest absolute principal Hencky strain exceeds 0.15. |
 | `max_supercell_index=12` | Limits the surface-supercell enumeration. |
 | `max_atoms=1000` | Rejects candidate interfaces estimated to exceed 1000 atoms. |
 | `max_candidates=500` | Caps the number of retained candidates. |
@@ -96,7 +95,7 @@ These bounds are deliberately permissive enough for a first run. They are not re
 ### 4. Build and export one candidate
 
 ```python
---8<-- "examples/tutorials/first_interface.py:first-interface-build-export"
+--8<-- "examples/01_first_interface.py:first-interface-build-export"
 ```
 
 The build settings make each geometric choice explicit:
@@ -107,10 +106,9 @@ The build settings make each geometric choice explicit:
 - isolated-surface vacuum is not retained in the bicrystal;
 - `translation=(0.0, 0.0)` uses the unshifted in-plane registry.
 
-`search.top(1)[0].build(...)` constructs that exact candidate. This tutorial
-then saves the search and interface under explicit snapshot names and exports
-the ASE structure. Construction itself is standalone and does not require a
-project.
+`search.top(1)[0]` selects a match and `selected.build(...)` constructs
+that exact candidate. The script exports the ASE structure, then saves
+the search and interface by name. You can build and export without a project.
 
 ## Inspect the result
 
@@ -125,7 +123,7 @@ examples/work/first-interface/
     └── <one exported VASP structure>
 ```
 
-The optional snapshot project is reopenable study state. The files under `outputs/` are exports for inspection and use by other tools.
+The script saves the search and built interface in the project for later use. The files under `outputs/` are exports for inspection and use by other tools.
 
 Inspect the machine-readable summary:
 
@@ -144,20 +142,20 @@ The stable success conditions are:
 - `interfaces.csv` and `run-summary.json` exist;
 - at least one VASP structure is exported.
 
-A verified run with the current tutorial structures produced:
+Here is an excerpt from a verified run, with the path and scientific ID shortened. The saved name of the interface is `first-interface_0000`.
 
 ```text
 [tutorial] outcome: one saved, constructed, and unrelaxed LiF/Li2O interface
-[tutorial] project: examples/work/first-interface/first-interface.calm
+[tutorial] project: …/examples/work/first-interface/first-interface.calm
 [tutorial] search candidates: 60
-[tutorial] interface: first-interface_0000 (built)
+[tutorial] interface: science:interface:v1:209296e5… (built)
 ```
 
 The exact candidate count is not part of the tutorial contract. Changes to search algorithms, numerical tolerances, or tutorial structures may change that count while preserving the scientific workflow.
 
 ## Interpretation
 
-At this point CALM has established that the selected surfaces admit at least one bounded coherent periodic construction under the declared search limits. The tutorial saves materials, surfaces, search settings, candidates, build settings, and the constructed interface only as optional snapshot persistence.
+At this point CALM has established that the selected surfaces admit at least one bounded coherent periodic construction under the declared search limits. The project stores the search and the built interface by name, together with the inputs needed to interpret them.
 
 The result does **not** establish that:
 

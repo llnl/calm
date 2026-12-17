@@ -12,13 +12,13 @@ import pytest
 
 import calm
 from calm.project.snapshot_project import open_existing_snapshot_project
-from examples import lif_li2o_low_index_dedup_comparison as dedup
-from examples import lif_li2o_low_index_pareto as producer
-from examples import lif_li2o_low_index_redundancy_audit as audit
-from examples import lif_li2o_low_index_refine_relax as refine
-from examples import lif_li2o_low_index_strain_components as components
-from examples import lif_li2o_plot_partial_refine_relax as partial
-from examples._low_index_manuscript import stage_name
+from examples.research import lif_li2o_low_index_dedup_comparison as dedup
+from examples.research import lif_li2o_low_index_pareto as producer
+from examples.research import lif_li2o_low_index_redundancy_audit as audit
+from examples.research import lif_li2o_low_index_refine_relax as refine
+from examples.research import lif_li2o_low_index_strain_components as components
+from examples.research import lif_li2o_plot_partial_refine_relax as partial
+from examples.research._low_index_manuscript import stage_name
 
 
 def rows(path):
@@ -33,6 +33,13 @@ def dependencies(project, name):
 
 
 def test_bounded_manuscript_workflow(tmp_path, monkeypatch):
+    # All six tools must still find the same project after moving the scripts.
+    root = Path(__file__).resolve().parents[2]
+    original = root / "examples" / "work" / "lif-li2o-low-index-pareto" / "lif-li2o-low-index-grace.calm"
+    assert dedup.REPOSITORY_ROOT == root
+    assert dedup.DEFAULT_PROJECT_DIR == audit.DEFAULT_PROJECT_DIR == original
+    assert producer.PROJECT_DIR == refine.PROJECT_DIR == components.PROJECT_DIR == partial.PROJECT_DIR == original
+
     miller = (1, 0, 0)
     name = producer.search_name(miller, miller)
     output = tmp_path / "outputs"

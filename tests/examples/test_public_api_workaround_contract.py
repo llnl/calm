@@ -9,7 +9,7 @@ from calm import types
 
 def test_canonical_examples_use_only_supported_calm_imports():
     examples = Path(__file__).resolve().parents[2] / "examples"
-    scripts = sorted(examples.glob("[0-9][0-9]_*.py")) + sorted((examples / "tutorials").glob("*.py"))
+    scripts = sorted(examples.glob("*.py")) + sorted((examples / "standalone").glob("*.py"))
     for script in scripts:
         tree = ast.parse(script.read_text(encoding="utf-8"), filename=str(script))
         for node in ast.walk(tree):
