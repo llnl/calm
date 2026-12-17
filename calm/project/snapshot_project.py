@@ -1730,6 +1730,14 @@ class SnapshotProject:
             encoded.clear()
             surfaces.clear()
 
+
+def _project_directory(path: str | Path) -> Path:
+    directory = Path(path).expanduser().resolve()
+    # Reject filesystem surrogate escapes before mkdir creates any parents.
+    str(directory).encode("utf-8")
+    return directory
+
+
 def open_snapshot_project(
     path: str | Path, *, potential: Potential | None = None, read_only: bool = False,
     retention: str = "final", trajectory_directory: str | Path | None = None,
@@ -1739,6 +1747,7 @@ def open_snapshot_project(
     A new project without a potential stays geometry-only. Supply a CALM
     Potential at creation to fix its calculator scope. On reopen, omit the
     potential to use the stored declaration. Conflicts raise ProjectPersistenceError.
+    Use a separate, unlinked calm.sqlite file in each project directory.
     Set read_only=True to inspect an existing project without creating files.
     A missing read-only database raises FileNotFoundError. Writes from that
     handle raise ProjectPersistenceError. Opening a project is passive.
@@ -1752,7 +1761,7 @@ def open_snapshot_project(
     retention_settings = retention_policy.defaults(retention, trajectory_directory)
     if read_only:
         return open_existing_snapshot_project(path, potential=potential)
-    directory = Path(path).expanduser().resolve()
+    directory = _project_directory(path)
     if retention_settings[1] is not None and retention_settings[1].resolve().is_relative_to(directory):
         raise ValueError("Choose a trajectory directory outside the project.")
     if directory.exists() and not directory.is_dir():
@@ -1778,7 +1787,7 @@ def open_snapshot_project(
 
 def open_existing_snapshot_project(path: str | Path, *, potential: Potential | None = None) -> SnapshotProject:
     """Open an initialized snapshot project for reading without creating files."""
-    directory = Path(path).expanduser().resolve()
+    directory = _project_directory(path)
     database = directory / "calm.sqlite"
     if not database.is_file():
         raise FileNotFoundError(f"CALM snapshot database not found: {database}")

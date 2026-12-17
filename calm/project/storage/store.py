@@ -133,10 +133,6 @@ def _strict_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _sqlite_url(path: Path) -> str:
-    return f"sqlite:///{path.as_posix()}"
-
-
 def _create_tables(metadata: Any) -> dict[str, Any]:
     from sqlalchemy import (
         CheckConstraint,
@@ -259,13 +255,19 @@ class SnapshotStore:
     def __init__(self, path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False, potential: Potential | CalculatorSpec | None = None):
         try:
             from sqlalchemy import create_engine, event
+            from sqlalchemy.engine import URL
         except ImportError as exc:
             raise ImportError(
                 "CALM snapshot storage requires SQLAlchemy. Install with "
                 '`python -m pip install "calm[project]"`.'
             ) from exc
 
-        self.path = Path(path).resolve()
+        database = Path(path)
+        # A database file shared between directories would also have two
+        # different journal and project lock paths.
+        if database.is_symlink() or (database.is_file() and database.stat().st_nlink > 1):
+            raise ProjectPersistenceError("Refusing to open a linked database file.")
+        self.path = database.resolve()
         if type(busy_timeout_ms) is not int or not 0 <= busy_timeout_ms <= 2**31 - 1:
             raise ValueError("busy_timeout_ms must be a nonnegative 32-bit integer.")
         if type(read_only) is not bool:
@@ -281,9 +283,12 @@ class SnapshotStore:
             self.scope = ProjectScope.create(potential)
         self._tables = _create_tables(None)
         self._metadata = self._tables["schema_info"].metadata
-        url = _sqlite_url(self.path)
-        if read_only:
-            url = f"sqlite:///{self.path.as_uri()}?mode=ro&uri=true"
+        # Keep filename characters out of SQLAlchemy's URL parser. SQLite
+        # decodes the file URI exactly once in either mode.
+        url = URL.create(
+            "sqlite", database=self.path.as_uri(),
+            query={"mode": "ro" if read_only else "rwc", "uri": "true"},
+        )
         self._engine = create_engine(url, connect_args={"timeout": busy_timeout_ms / 1000.0})
         event.listen(self._engine, "connect", self._enable_foreign_keys)
         try:

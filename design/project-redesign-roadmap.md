@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01–P10 complete. P11 has local qualification evidence. User observation remains open.
+- **Status** — P01–P10 complete; P11 has local evidence only. Release is no-go pending the audit tasks in §6.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -11,7 +11,8 @@ database throughout the work.
 
 [P11 qualification](project-redesign-qualification.md) records local results and external evidence gaps. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
-and completion criteria. See the [decision map](#5-decision-coverage) for
+and completion criteria. The [scientific correctness track](#6-scientific-correctness-follow-through-c01c07)
+is the ordered release-readiness checklist, with acceptance criteria, reviewers and skills for each task. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
 Each implementation assignment needs its own scope and observable acceptance
 criteria. P01 uses disposable databases.
@@ -579,3 +580,165 @@ and retention questions.
 | 39–43 and follow-up | Compressed blocks, three scenarios at 10,000–100,000 occurrences, optional million-occurrence stress tests, measured budgets and 10,000 structures at 500 atoms | S04, section 6 | P01, P11 |
 | 44–48 | Available final evidence, retention overrides, external trajectories, relocation and one writer | S05, S10, S11 | P03, P07 |
 | 49 | Specification and roadmap first | Both proposals | P01 complete |
+
+## 6. Scientific correctness follow-through (C01–C07)
+
+**Current decision: no-go.** P01–P10 remain complete; local P11 evidence is not
+release qualification. This checklist follows the [initial correctness audit](correctness-audit.md)
+and the [release-readiness audit](release-readiness-audit.md). It replaces the original
+C01–C07 checkboxes; original C01–C05 IDs survive below, with C06 expanded into
+track D and C07 into track E. Keep P11 and other historical evidence intact.
+The audit baseline was `develop/v1.1` at `e1cf81bc2d1ea6ee949e86d262540c246d44d4a2`;
+`v1.0.0` is a comparator, not a correctness oracle.
+
+### Execution rules
+
+1. Once implementation is authorized, use one local development branch. Start with
+   A01, A03 and A04 in that order; do not let the separate v1.0.0 disposition
+   (A02) hold up current-branch fixes. Then take the next unblocked task in
+   document order. A dash means no dependency beyond establishing the branch
+   baseline; ranges refer to all tasks in the named track or interval; C01a–C05h in E01 means every task in track C.
+2. The lead is the only writer and integrator. Use `$calm-milestone` for **every**
+   task, plus the skills listed for the task. The named profiles are installed
+   CALM reviewer roles, not new agents to create. They review read-only with
+   narrow, distinct questions; the lead runs tests. Use GPT-6.3 Astra and follow
+   `AGENTS.md` (including its maximum of three concurrent reviewers and
+   model-availability rule). Review after implementation, not in place of it.
+3. Before touching production code, record the precise expected behavior and a
+   failing baseline regression for a confirmed defect. For decision/evidence
+   tasks, record the unresolved question or measurement baseline instead. Use
+   independent expectations where science or identity is involved. Put relevant
+   experiments in disposable projects; never run destructive checks on user data.
+4. After each task, give the named reviewers the diff, exact commands and
+   outcomes. Resolve findings; rerun targeted checks and materially affected
+   tests on the final diff. Review work/allocations for changed paths and measure
+   time/RSS against matched baseline fixtures on scaling-sensitive work. If
+   no meaningful performance change is expected, record why. Do not waive
+   unexpected skips, lower thresholds, or substitute a smoke test for a gate.
+5. Check off a task only with a short evidence entry: exact test IDs/commands,
+   before/after results, reviewer dispositions, skips or unverified scope, and
+   implementation commit (or decision/evidence reference). Use one reviewed
+   commit per task. Pause only dependent work when a decision or environment is
+   blocked; mark it explicitly and continue eligible tasks. No merge, push, tag,
+   deployment or release is authorized by this checklist.
+
+### Local evidence key
+
+Each evidence entry belongs to the implementation commit identified by its
+unique task prefix. Use `git log -1 --format=%H --grep='^A01:'` with the
+corresponding ID. Commands use the existing calm-science Python on macOS
+arm64, Python 3.12, with `SPGLIB_OLD_ERROR_HANDLING=False`. Pytest counts
+are per invocation and overlap. These checks do not certify matrix cells.
+The two audit drafts referenced above remain local.
+
+### A. Release blockers and containment
+
+- [x] **A01 · Isolate project database paths.** Depends on: —. Use one literal-path contract for create and reopen. Two distinct legal project names must create independent databases; names the application cannot represent must fail before creating anything. Check ordinary, Unicode and reserved-character paths, both reopen modes and the existing integrity checks.
+  **Review:** `calm_storage`, `calm_quality`. **Skills:** `$calm-storage`, `$calm-quality`.
+  **Evidence** — Three of five initial path cases failed. Storage review found file aliasing, confirmed by two additional failing controls. Quality accepted the isolation oracle. Both modes now use an encoded SQLite URI and refuse linked database files before opening. Only path-length work and file metadata checks are added per open. `python -m pytest -q --tb=short tests/unit/project/test_{project_paths,snapshot_storage_m06a,snapshot_project_m06c2,cleanup_p04}.py` passed 34, zero failures or skips. Ruff passed. Windows unverified.
+- [ ] **A02 · Decide how to protect v1.0.0 users.** Depends on: A01. Record affected released versions, a safe temporary mitigation, criteria for a maintenance patch versus a notice, and how to check data ownership before moving anything. Consider the shared path, occupancy, coordinate and near-zero screening findings. Do not edit existing projects, publish advice or start a second branch under this task.
+  **Review:** `calm_storage`, `calm_ux`. **Skills:** `$calm-storage`, `$calm-ux`.
+- [ ] **A03 · Require matching calculator resource evidence.** Depends on: —. Use the analytic E=pV provider and two resource contents under the same calculator spec. Matched pairs reproduce their known excess; crossed pairs and unverifiable mutable-resource records fail before derivation or reuse. Managed-project rejection still works. Record resource-read cost and the policy for genuinely resource-free calculators.
+  **Review:** `calm_science`, `calm_storage`. **Skills:** `$calm-science`, `$calm-storage`.
+- [ ] **A04 · Report case completion from durable stages.** Depends on: —. Use three ordered cases. After a handled interrupt and after abrupt process exit at a controlled checkpoint, only the committed case is complete. Case objects, rows, reports, CLI and exports agree; resume reuses exactly the committed case and completes the others once. Missing stages have a distinct unfinished state.
+  **Review:** `calm_storage`, `calm_quality`. **Skills:** `$calm-storage`, `$calm-quality`.
+- [ ] **A05 · Reject nested project creation.** Depends on: A01. Reject creation inside a recognized project before any child write; a valid sibling still works and the parent reopens read/write with unchanged history.
+  **Review:** `calm_storage`, `calm_architecture`. **Skills:** `$calm-storage`, `$calm-architecture`.
+- [ ] **A06 · Handle an incomplete multi-file export.** Depends on: A01. Check interrupted POSCAR/metadata publication with disposable files. Partial output is detectable, is never recorded as complete, and has a documented safe retry that does not overwrite unrelated files. Choose and document the publication contract before changing layout; do not promise crash atomicity without proof.
+  **Review:** `calm_storage`, `calm_ux`. **Skills:** `$calm-storage`, `$calm-ux`.
+
+### B. Scientific result contracts
+
+- [ ] **B01 · Validate single-point properties.** Depends on: —. Requested energy is finite and scalar, forces finite N×3, and stress finite with documented shapes and ASE ordering. Negative controls cover missing, nonfinite and malformed values; energy-only providers still work when only energy is requested. Confirm analytic force and all stress components.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **B02 · Make reference totals mean the same thing.** Depends on: A03. Manual and computed evidence expose the same reference-cell total; target contribution and multiplicity are distinct. Analytic two-contact excess stays correct. Review field/version compatibility and test persisted/read-back evidence before changing public field semantics.
+  **Review:** `calm_science`, `calm_architecture`. **Skills:** `$calm-science`, `$calm-architecture`.
+- [ ] **B03 · Reject internally inconsistent reference records.** Depends on: B02. Reject inconsistent totals, per-formula energy, formula units, area, species or contact multiplicity at derivation, including externally constructed records. Preserve independent correctly matched analytic controls.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **B04 · Define calculator cache ownership.** Depends on: B01. Use a synthetic tag-dependent provider to distinguish stale cache from a fresh evaluation. Audit each supported entry point for borrowed-instance state; require tested invalidation/isolation or document a restrictive provider contract and reject unsupported reuse. Do not claim a real-provider bug from the synthetic probe.
+  **Review:** `calm_science`, `calm_architecture`. **Skills:** `$calm-science`, `$calm-architecture`.
+
+### C. Molecular crystals, cell geometry and crystallographic tests
+
+- [ ] **C01a · Create an independent synthetic carbonate fixture.** Depends on: —. Use an explicit labeled C–O image-edge oracle, intact and broken cuts, shifted lateral images, repeated slabs, and POSCAR replay. Check formula units, both faces and vacuum; do not bake current broken behavior into expected results as desired behavior.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C01b · Verify real carbonate fixtures and redistribution.** Depends on: C01a. On authorized local files reproduce hexagonal (100), shifts 0/1 (2/3 O per C), and monoclinic (010), shift 3 (1 O per C), at one repeat and 5 Å vacuum per side. These are verified cuts, not an identification of the original reported cut. For a distributable regression, independently check occupancies, cut settings/counts and permission for [COD 2310703, revision 303130](https://www.crystallography.net/cod/2310703.html) or another cleared fixture; credit Zemann if used. Never commit the private CIFs.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C03a · Reject unsupported partial or mixed occupancy.** Depends on: —. Preserve enough ASE occupancy/site-kind evidence to reject unsupported partial/disordered input before identity, slab construction or reference evaluation. Ordered controls pass; decorated examples must not collapse distinct occupancies into identical ordered inputs. Do not infer an ordered model or round occupancy.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C03b · Normalize recognized ASE symmetry metadata.** Depends on: C03a. Accept fully occupied raw ASE-loaded CIFs, including both authorized local carbonate files, while preserving species order, positions, cell, PBC and supported metadata. Unrelated malformed metadata and partial/disordered inputs still fail; no blanket stringification.
+  **Review:** `calm_science`, `calm_architecture`. **Skills:** `$calm-science`, `$calm-architecture`.
+- [ ] **C04a · Preserve geometry at the periodic wrapping seam.** Depends on: —. At fractions .999995, .99998 and .000005 check signed vectors modulo lattice shifts in orthogonal and skew cells. Assert wrapping, not clipping, within a documented tolerance; projected images must not become extra sites.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C04b · Preserve uncentered slab geometry when adding vacuum.** Depends on: C04a. Check the previously failing signed +1.2 Å separation, physical span and requested per-side padding; reject impossible placement explicitly. Centered public controls and metadata agree and stay unchanged.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C02a · Validate explicit molecular group topology.** Depends on: C01a, C04a. Represent stable site IDs and directed periodic image edges. Verify consistent finite groups, reject contradictory image cycles and distinguish percolating networks. No automatic chemistry guesses or geometry edits; runtime scales with group vertices and edges.
+  **Review:** `calm_science`, `calm_performance`. **Skills:** `$calm-science`, `$calm-performance`.
+- [ ] **C02b · Report severed molecular edges on actual cuts.** Depends on: C02a, C01b, C03b, C04b. Report exact broken edges and the affected faces using the verified fixtures. Intake-to-export positions and stoichiometry do not change. Intact and lateral-image controls remain intact; no bonds restored across normal vacuum. No default strict rejection or automatic repair.
+  **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
+- [ ] **C05a1 · Distinguish classification exhaustion from invalid geometry.** Depends on: C03b. Reproduce the triclinic (112) case at the existing order bound and rejected cuts on both carbonate structures. Verify finite geometry independently and return a specific exhaustion diagnostic. Keep known finite-order results and limits unchanged.
+  **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
+- [ ] **C05a2 · Decide whether to expose an unclassified geometric cut.** Depends on: C05a1. Record explicit defer/approve decision and rationale. If approved, add a separate task before release with signed normal, both faces, counts, span/padding, provenance and unchanged classified controls; never substitute a cut or relax a bound silently.
+  **Review:** `calm_science`, `calm_architecture`. **Skills:** `$calm-science`, `$calm-architecture`.
+- [ ] **C05b · Prevent silent physical reflections.** Depends on: —. Keep shape-only reflection equivalence separate from atom placement. Proper physical rotations preserve signed tetrahedral volume through slab, interface and reordered POSCAR export; an improper placement is rejected explicitly. Cell volume or pair distances alone do not pass.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C05c1 · Qualify the bounded stacking-shear search.** Depends on: —. Compare to independent finite enumeration at declared bounds, including skew, ties and scaling. Capture default and wider time/RSS on matched inputs, and show where a wider range improves the result. No global claim or higher default cost.
+  **Review:** `calm_science`, `calm_performance`. **Skills:** `$calm-science`, `$calm-performance`.
+- [ ] **C05c2 · Qualify the bounded c-tilt search.** Depends on: —. Use an independent finite oracle for tilt minima and boundary rejections, including skew, ties and scaling; match perf inputs and document the limit separately from stacking shear.
+  **Review:** `calm_science`, `calm_performance`. **Skills:** `$calm-science`, `$calm-performance`.
+- [ ] **C05d · Document verified ASE/POSCAR periodicity.** Depends on: C02b, C04b. Test ASE PBC flags and the exported cell, state per-side vacuum versus total normal gap, and distinguish isolated connectivity from periodic simulation. Do not change default PBC while clarifying it.
+  **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
+- [ ] **C05e1 · Verify noncommuting frame maps and the rotational gauge.** Depends on: C05b. Use independent signed Cartesian expectations across primitive/conventional frames, including transported signed Miller normals, near-symmetry standardization ties, and face order. A swapped map order must fail its focused regression; verify absolute signed orientation and strain, not just lengths.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C05e2 · Verify signed slab-layer order.** Depends on: C04b. Use labeled species at known signed heights in a non-symmetric slab; check both faces and replay. Reversing layer order must fail the specific test.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C05e3 · Verify exact supercell image cosets.** Depends on: —. Use a separate integer enumeration and labeled motif. Test determinant-scaled species counts and uniqueness without depending on CALM transforms. A duplicate-image mutation must fail.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C05e4 · Verify the seam test rejects coordinate clipping.** Depends on: C04a. Run the named clipping mutation in a disposable copy. Record baseline/mutant/candidate evidence. Close the first audit’s four-mutation gate only after this and C05e1–3 catch all four.
+  **Review:** `calm_quality`, `calm_science`. **Skills:** `$calm-quality`, `$calm-science`.
+- [ ] **C05f · Make near-zero strain screening conservative.** Depends on: —. Compare the area prefilter to an independent integer/SVD oracle at exact commensurability, across scales and both sides of the limit. Retain true matches or reject unsupported precision before claiming a complete search; existing ordinary thresholds and matched performance remain valid.
+  **Review:** `calm_science`, `calm_performance`. **Skills:** `$calm-science`, `$calm-performance`.
+- [ ] **C05g · Validate Miller indices before narrowing.** Depends on: —. Exercise signed/unsigned and out-of-range inputs through helper and public paths. A positive index cannot silently flip the signed normal. Preserve ordinary signed conventions and document accepted ranges.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+- [ ] **C05h · Make Pareto rounding independent of ambient decimal context.** Depends on: —. Check exact half-even tie boundaries under normal and low precision; preserve deterministic order and existing keys for ordinary input. No global context mutation.
+  **Review:** `calm_science`, `calm_quality`. **Skills:** `$calm-science`, `$calm-quality`.
+
+### D. Qualification repair and versioning (C06)
+
+- [ ] **D01 · Fix benchmark checkpoint instrumentation.** Depends on: A04. Observe real callbacks without replacing the routine whose identity is checked. Run all public parity benchmark cases; durable completed work is reused once and untouched work is not counted.
+  **Review:** `calm_quality`, `calm_storage`. **Skills:** `$calm-quality`, `$calm-storage`.
+- [ ] **D02 · Make generated SVG checks reproducible.** Depends on: —. Identify why the three existing drawings differ, pin or document relevant rendering inputs, and regenerate only if justified. Clean re-generation matches checked assets and figures are readable; build strict docs as a separate gate.
+  **Review:** `calm_ui`, `calm_quality`. **Skills:** `$calm-ui`, `$calm-quality`.
+- [ ] **D03 · Repair JUnit skip-accounting commands.** Depends on: —. The matrix invokes the checker with valid arguments. Demonstrate pass for exact authorized skips, fail for an unexpected skip, collection loss, failure and malformed/missing evidence; no blanket allowance.
+  **Review:** `calm_quality`. **Skills:** `$calm-quality`.
+- [ ] **D04 · Require project dependencies in persistence CI shards.** Depends on: D03. Verify resolved dependencies and collection counts for project tests. Deliberately omit SQLAlchemy in an isolated control and require an early failure rather than apparent success with skipped tests.
+  **Review:** `calm_architecture`, `calm_quality`. **Skills:** `$calm-architecture`, `$calm-quality`.
+- [ ] **D05 · Fix the wheel and sdist artifact contract.** Depends on: —. Run with the supported build-tool range. Verify exact console entry point, SOURCES inventory, licenses, test/fixture exclusions and RECORD. Negative controls fail on altered entry point and unexpected files; rebuild wheel from sdist.
+  **Review:** `calm_architecture`, `calm_quality`. **Skills:** `$calm-architecture`, `$calm-quality`.
+- [ ] **D06 · Record and apply the approved release version.** Depends on: D05. Obtain the release owner’s version and compatibility decision. Verify wheel, sdist, installed metadata, CLI and planned tag agree and do not collide with v1.0.0. Document project-format compatibility and rejection; no tagging or upload.
+  **Review:** `calm_architecture`, `calm_quality`. **Skills:** `$calm-architecture`, `$calm-quality`.
+- [ ] **D07 · Prove clean package installability.** Depends on: D04, D05, D06. Install artifacts outside the checkout against current and minimum-direct dependency tracks; exercise the generated console wrapper, advertised extras and strict docs. Test useful failure when optional dependencies are absent. Record exact resolver, tool and dependency versions; obtain environment/network approval where needed.
+  **Review:** `calm_architecture`, `calm_quality`. **Skills:** `$calm-architecture`, `$calm-quality`.
+
+### E. Release-candidate verification (C07 and P11)
+
+- [ ] **E01 · Replay the public science and recovery workflows.** Depends on: A01, A03–A06, B01–B04, C01a–C05h, D01–D04. On an identified candidate, replay bulk→surface→POSCAR, matching→exact off-front selection→build→export→save/reopen, analytic reference energies, changed resources, and batch/campaign interruption. Verify signed normals, both faces, registry, gaps and lineage. Replay the primitive-plane and decorated-lattice oracles and the independently enumerated 82-match/6-Pareto control; verify total deformation, handedness and selected occurrence. Capture command results separately from inference.
+  **Review:** `calm_science`, `calm_storage`, `calm_quality`. **Skills:** `$calm-science`, `$calm-storage`, `$calm-quality`.
+- [ ] **E02 · Decide whether to suggest intact cuts.** Depends on: E01. Decide or defer based on real and synthetic diagnostics. If approved, scope a new task with explicit user selection, both faces, thickness, composition and ties. Never silently replace a user’s cut; suggestion UI is not required to fix the defect.
+  **Review:** `calm_science`, `calm_ux`. **Skills:** `$calm-science`, `$calm-ux`.
+- [ ] **E03 · Recheck matched performance and determinism.** Depends on: E01. Record peak RSS, time and ordered results with fixed inputs and stated seeds, dependency builds and thread limits. Re-run the bounded matching cases and applicable P11 storage/lookup budgets. Investigate capped-retention intermediate memory and any material regression before declaring the gate passed.
+  **Review:** `calm_performance`, `calm_quality`. **Skills:** `$calm-performance`, `$calm-quality`.
+- [ ] **E04 · Qualify every required clean matrix cell.** Depends on: E01, D07. Track six independent cells below. Each records all six configured profiles, test counts (including skips), exact commit, tools/resolver, platform and artifacts. A failure blocks that cell; an unavailable platform is unqualified, not skipped. Re-run affected cells if the candidate changes.
+  **Review:** `calm_quality`, `calm_architecture`. **Skills:** `$calm-quality`, `$calm-architecture`.
+  - [ ] **E04a · `macos-arm64-py310-core`.** Same acceptance and routing as E04: `calm_quality`, `calm_architecture`; `$calm-quality`, `$calm-architecture`.
+  - [ ] **E04b · `macos-arm64-py311-core`.** Same acceptance and routing as E04: `calm_quality`, `calm_architecture`; `$calm-quality`, `$calm-architecture`.
+  - [ ] **E04c · `macos-arm64-py312-core`.** Same acceptance and routing as E04: `calm_quality`, `calm_architecture`; `$calm-quality`, `$calm-architecture`.
+  - [ ] **E04d · `linux-x86_64-py310-core`.** Same acceptance and routing as E04: `calm_quality`, `calm_architecture`; `$calm-quality`, `$calm-architecture`.
+  - [ ] **E04e · `linux-x86_64-py311-core`.** Same acceptance and routing as E04: `calm_quality`, `calm_architecture`; `$calm-quality`, `$calm-architecture`.
+  - [ ] **E04f · `linux-x86_64-py312-core`.** Same acceptance and routing as E04: `calm_quality`, `calm_architecture`; `$calm-quality`, `$calm-architecture`.
+- [ ] **E05 · Record P11 participant observations.** Depends on: E01. Observe notebook selection and exact export, rediscovery and energy interpretation, and recovery on another machine. Record outcomes and gaps, including live notebook/GUI usability. A tutorial run is not participant evidence.
+  **Review:** `calm_ux`, `calm_ui`. **Skills:** `$calm-ux`, `$calm-ui`.
+- [ ] **E06 · Decide scope of unqualified deployment claims.** Depends on: E04. Record explicit exclusions or separate verification plans for Windows, HPC shared filesystems/schedulers, live provider inference and durability conditions not exercised locally. Do not represent disposable local recovery as power-loss/disk-full or cluster qualification.
+  **Review:** `calm_storage`, `calm_ux`. **Skills:** `$calm-storage`, `$calm-ux`.
+- [ ] **E07 · Record release go/no-go.** Depends on: A02, E01–E06. Require resolved release-blocking defects, exact tested clean candidate, artifact hashes, complete required matrix, verified evidence and explicit dispositions for remaining risks, optional follow-ups and unqualified claims. If evidence is missing the decision is no-go. Do not tag, push, publish or announce under this task.
+  **Review:** `calm_quality`, `calm_architecture`. **Skills:** `$calm-quality`, `$calm-architecture`.
