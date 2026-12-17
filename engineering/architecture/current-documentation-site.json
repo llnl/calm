@@ -138,6 +138,14 @@
           "implemented": true
         },
         {
+          "label": "Molecular groups at a surface cut",
+          "path": "understand/molecular-cuts.md",
+          "kind": "authored",
+          "purpose": "Distinguish lateral images from severed molecular bonds and check a selected cut with ASE.",
+          "phase": "G5",
+          "implemented": true
+        },
+        {
           "label": "Surface cells and supercells",
           "path": "understand/surface-supercells.md",
           "kind": "authored",
@@ -266,7 +274,7 @@
     }
   ],
   "counts": {
-    "authored_pages": 24,
+    "authored_pages": 25,
     "generated_api_pages": 4,
     "top_level_destinations": 6
   },
@@ -636,7 +644,7 @@
   },
   "g5_scope": {
     "included": [
-      "write the five interpretation-oriented Understand chapters",
+      "write the six interpretation-oriented Understand chapters",
       "connect equations directly to CALM settings and outputs",
       "publish eight concept-owned accessible SVG figures",
       "include scientific references and contextual limitations",

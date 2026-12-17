@@ -1,0 +1,150 @@
+# Molecular groups at a surface cut
+
+<p class="calm-lede">
+A carbonate ion can look split across the edge of a drawing and still be
+intact. To tell a periodic image from a cleavage, check which copy of each
+oxygen belongs to the carbon and which copies the slab retains.
+</p>
+
+## Scientific question
+
+Does the selected termination preserve the bonds of a specified group on
+both faces? Two cuts can contain exactly the same atoms and expose different
+parts of a molecule.
+
+## Physical interpretation
+
+First decide which bonds matter. For carbonate, identify the three oxygen
+neighbors of each carbon in the ordered bulk. Nearby lithium ions do not
+belong to that group. A hydrogen bond between two molecules need not be a
+bond within either molecule.
+
+A finite slab repeats in the surface plane. A partner across a lateral
+boundary is present. A partner that would require continuing the bulk above
+or below the cut is missing, even when simulation software repeats the cell
+in all three directions.
+
+<figure markdown>
+
+| Position along the normal | Bulk image | Retained in this slab |
+| --- | --- | --- |
+| Above the top face | O in repeat 2 | No |
+| Top repeat | C in repeat 1 → O in repeat 2 | C end exposed |
+| Bottom repeat | C in repeat 0 → O in repeat 1 | Bond intact |
+| Below the bottom face | C in repeat −1 → O in repeat 0 | O end exposed |
+
+<figcaption>One bond type crosses successive repeat boundaries. Keeping
+repeats 0 and 1 leaves one exposed end per face. The two exposed ends
+belong to different bulk copies of the same bond.</figcaption>
+</figure>
+
+## Definition
+
+Label each ordered site in a primitive cell. Write a directed bond as
+\((i,j,\mathbf t)\), where \(\mathbf t\) is a signed integer triple.
+With cell vectors as columns of \(P\), the intended bond vector is
+
+\[
+\mathbf d = \mathbf r_j + P\mathbf t - \mathbf r_i.
+\]
+
+Reversing the direction exchanges the sites and negates the shift. Enter
+each physical bond once. Recording both directions can duplicate a break.
+
+To unwrap a connected group, assign an integer image \(\mathbf u_i=0\)
+to one site. Follow every edge using
+\(\mathbf u_j=\mathbf u_i+\mathbf t\). All paths to a site must agree.
+Equivalently, the signed shifts around every closed path sum to zero. A
+nonzero sum reaches a translated copy of the starting site. This indicates
+a periodic network or an error in a proposed finite group. Check the
+declaration before interpreting the chemistry.
+
+## How CALM uses it
+
+`calm.generate_surfaces` makes geometric cuts. It neither determines chemical
+bonds nor moves molecules to repair a cut. CALM has no public molecular
+group argument or automatic intact-termination selector.
+
+For a known group, the geometric check uses the actual site images in a
+selected slab. The `miller` argument to `calm.generate_surfaces` uses
+the standardized conventional basis. The image shifts use the primitive
+basis. For the equation below use the corresponding reduced integer column
+\(\mathbf h\) from `surface.transforms["miller_primitive"]`. These two
+triples can differ in a centered lattice.
+A source in image \(\mathbf n\) needs a target in normal repeat
+
+\[
+q = \mathbf h^{\mathsf T}(\mathbf n+\mathbf t).
+\]
+
+Compare \(q\) with the orders retained for **that target site**.
+Lateral translations leave this integer unchanged. If the target lies
+above the retained interval, the source end is exposed at the top and
+the complementary target end at the bottom. The roles reverse for a
+missing target below. A half-open interval includes its lower boundary
+and excludes its upper boundary so a site on the seam is counted once.
+Apply a consistent boundary tolerance when assigning images, then compare
+integer orders exactly.
+
+## What the user controls
+
+Choose the plane, thickness and termination explicitly. This small
+synthetic motif has one carbon and three specified oxygen partners at
+1.28 Å. It illustrates how to check a known geometry using ASE. The
+distance check is specific to this example.
+
+```python
+import numpy as np
+from ase import Atoms
+import calm
+
+cell = np.array([[5., 0., 0.], [-1.17, 6.2, 0.], [0., 0., 8.]])
+c = np.array([.031, .044, .025]) @ cell
+up = np.array([0., 0., 1.28])
+side = np.array([.6, .8, 0.]) * np.sqrt(3) * .64
+bulk = Atoms("CO3Li2", cell=cell, pbc=True, positions=[
+    c, c + up, c + side - up / 2, c - side - up / 2,
+    [2.3, 2.1, 3.16], [2.8, 4.5, 5.9],
+])
+surfaces = calm.generate_surfaces(bulk, miller=(0, 0, 1), layers=1, vacuum=5)
+for shift in (0, 2, 4):
+    surface = surfaces.one(termination_shift=shift)
+    slab = surface.to_ase()
+    slab.pbc = (True, True, False)  # Only for this finite-slab check
+    carbon, = np.flatnonzero(slab.numbers == 6)
+    oxygen = np.flatnonzero(slab.numbers == 8)
+    lengths = slab.get_distances(carbon, oxygen, mic=True)
+    intact = np.isclose(lengths, 1.28, atol=2e-8, rtol=0)
+    print(shift, surface.termination_top, surface.termination_bottom, intact.sum())
+```
+
+Shifts 0, 2 and 4 retain two, three and one C–O bonds respectively.
+Changing the PBC flags on the detached ASE copy leaves the CALM surface
+and its exported periodic cell unchanged.
+
+## Assumptions and limitations
+
+- Use an explicitly ordered model for mixed or partial occupancies.
+- With several equivalent atoms, distances alone can assign the wrong
+  partner. Track site identity, signed images and the atom permutation
+  on export. Transport the signed normal when changing basis.
+- Classification can exhaust the stacking search. An unresolved cut says
+  nothing about whether intact alternatives exist. If none of the registered
+  cuts you checked is intact, report that result and the cuts examined.
+- Zero severed bonds covers only the chosen group definition. Counts do
+  not establish stability or give a surface energy.
+
+## Related workflow
+
+- [Surfaces and terminations](../use/surfaces.md) covers explicit selection.
+- [Surface models](surface-models.md) explains the simulation cell and vacuum.
+- [Surface cells and supercells](surface-supercells.md) covers basis changes.
+
+## References
+
+- J. G. Eon, [Topological features in crystal structures](https://doi.org/10.1107/S2053273315022950),
+  *Acta Crystallographica A* **72**, 268–293 (2016), gives background on
+  quotient graphs for periodic structures.
+- [pymatgen SlabGenerator](https://pymatgen.org/pymatgen.core.html#pymatgen.core.surface.SlabGenerator)
+  describes its own optional distance-based bond filtering and repair.
+  These options belong to pymatgen.

@@ -19,6 +19,7 @@ def test_understand_navigation_is_ordered_by_user_interpretation() -> None:
     text = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     ordered = (
         "understand/surface-models.md",
+        "understand/molecular-cuts.md",
         "understand/surface-supercells.md",
         "understand/coherent-matching.md",
         "understand/strain-registry.md",

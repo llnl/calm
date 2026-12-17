@@ -39,6 +39,7 @@ nav:
       - Datasets and campaigns: use/datasets-campaigns.md
   - Understand:
       - Surface models: understand/surface-models.md
+      - Molecular groups at a surface cut: understand/molecular-cuts.md
       - Surface cells and supercells: understand/surface-supercells.md
       - Coherent matching, strain, and Pareto selection: understand/coherent-matching.md
       - Strain partitioning and registry: understand/strain-registry.md

@@ -39,6 +39,8 @@ surface_b = calm.generate_surfaces(
 ambiguity. Enumeration order is not a surface-stability ranking. CALM does not
 infer the physically preferred cleavage or termination.
 
+For a molecular crystal, [check which bonds the selected cut preserves](../understand/molecular-cuts.md).
+
 If termination classification exhausts the stacking search, CALM could
 not establish a periodic stacking translation within 96 repeats at
 a fractional tolerance of 10⁻⁸. The error identifies the Miller indices

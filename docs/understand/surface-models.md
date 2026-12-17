@@ -164,6 +164,7 @@ These limitations should be treated as part of the model definition, not as post
 
 - [Materials](../use/materials.md) prepares the bulk structures from which slabs are generated.
 - [Surfaces and terminations](../use/surfaces.md) gives the operational workflow.
+- [Molecular groups at a surface cut](molecular-cuts.md) shows how to check a carbonate group.
 - [Surface cells and supercells](surface-supercells.md) explains how periodic surface cells are represented and enlarged.
 - [Searches and candidates](../use/searches.md) uses two selected surfaces as the inputs to coherent matching.
 - [Supported scope](../reference/supported-scope.md) summarizes the physical models CALM does and does not provide.

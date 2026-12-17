@@ -12,6 +12,7 @@ STUB_MARKER = "Greenfield reconstruction:"
 
 PAGES = {
     "surface-models": DOCS / "surface-models.md",
+    "molecular-cuts": DOCS / "molecular-cuts.md",
     "surface-supercells": DOCS / "surface-supercells.md",
     "coherent-matching": DOCS / "coherent-matching.md",
     "strain-registry": DOCS / "strain-registry.md",

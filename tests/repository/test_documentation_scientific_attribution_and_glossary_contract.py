@@ -15,9 +15,10 @@ def _contract() -> dict[str, object]:
     return json.loads(CONTRACT.read_text(encoding="utf-8"))
 
 
-def test_understand_section_has_five_canonical_scientific_chapters() -> None:
+def test_understand_section_has_six_canonical_scientific_chapters() -> None:
     expected = {
         "surface-models.md",
+        "molecular-cuts.md",
         "surface-supercells.md",
         "coherent-matching.md",
         "strain-registry.md",
@@ -56,7 +57,7 @@ def test_scientific_pages_are_implemented_in_g5() -> None:
 
     collect(_contract()["navigation"])
     scientific = [row for row in entries if str(row["path"]).startswith("understand/")]
-    assert len(scientific) == 5
+    assert len(scientific) == 6
     assert {row["phase"] for row in scientific} == {"G5"}
     for row in scientific:
         text = (DOCS / row["path"]).read_text(encoding="utf-8")
