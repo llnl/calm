@@ -97,6 +97,7 @@ def check_cut(atoms, cut, layers, tiles=1):
     assert ligand_edges(atoms, finite=False) == actual
     if len(actual) == 3*count:
         assert any(any(image[:2]) for _, image in actual.values())
+    return sites
 
 
 @pytest.mark.parametrize("layers", [1, 3])
@@ -159,3 +160,56 @@ def test_signed_wrapping_seam(x, cell):
         shifts = np.rint(delta @ np.linalg.inv(cell))
         signed = (source[1:] - source[0]) - np.rint(source[1:] - source[0])
         np.testing.assert_allclose(delta - shifts @ cell, signed @ cell, rtol=0, atol=2e-11)
+
+
+@pytest.mark.parametrize("layers", [1, 3])
+@pytest.mark.parametrize("vacuum", [0, 1e-6, 5])
+def test_exact_severed_edges_on_synthetic_cuts(layers, vacuum, tmp_path):
+    from calm.slab._molecular import severed_edges
+    from calm.structure._molecular import ImageEdge, validate_group
+
+    ids = ("C", "O1", "O2", "O3", "Li1", "Li2")
+    group = validate_group(ids[:4], (
+        ImageEdge("C", "O1", (0, 0, 0)),
+        ImageEdge("C", "O2", (0, 0, -1)),
+        ImageEdge("C", "O3", (-1, -1, -1)),
+    ))
+    surfaces = calm.generate_surfaces(carbonate(), miller=(0, 0, 1), layers=layers, vacuum=vacuum)
+    for surface in surfaces:
+        before = surface.to_ase()
+        broken = severed_edges(surface, primitive_site_ids=ids, groups=(group,))
+        expected = {0: {"O1": "top"}, 4: {"O2": "bottom", "O3": "bottom"}}.get(surface.termination_shift, {})
+        assert len(broken) == len(expected)
+        assert {cut.edge.target: cut.source_face for cut in broken} == expected
+        for cut in broken:
+            assert cut.target_face == ("bottom" if cut.source_face == "top" else "top")
+            assert before.symbols[cut.source_index] == "C"
+            assert before.symbols[cut.target_index] == "O"
+            assert cut.edge == group.edges[ids.index(cut.edge.target) - 1]
+        if broken and vacuum == 5:
+            path, meta = calm.export(surface, tmp_path / f"{surface.termination_shift}.vasp", metadata="json")
+            to_source = json.loads(meta.read_text())["members"][0]["output_to_source"]
+            sites = check_cut(read(path, format="vasp"), CUTS[surface.termination_shift][0], layers)
+            for cut in broken:
+                top = cut.source_face == "top"
+                assert cut.source_index == to_source[sites[0, 0, layers-1 if top else 0, 0]]
+                ligand = ids.index(cut.edge.target)
+                assert cut.target_index == to_source[sites[0, 0, 0 if top else layers-1, ligand]]
+        np.testing.assert_array_equal(before.positions, surface.to_ase().positions)
+    one_shot = iter([group])
+    assert len(severed_edges(surfaces[0], primitive_site_ids=ids, groups=one_shot)) == 1
+    with pytest.raises(ValueError, match="reusable"):
+        severed_edges(surfaces[4], primitive_site_ids=ids, groups=one_shot)
+
+
+def test_undeclared_sites_and_winding_are_never_treated_as_intact():
+    from calm.slab._molecular import severed_edges
+    from calm.structure._molecular import ImageEdge, validate_group
+
+    ids = ("C", "O1", "O2", "O3", "Li1", "Li2")
+    surface = calm.generate_surfaces(carbonate(), miller=(0, 0, 1), layers=1)[0]
+    network = validate_group(["C"], [ImageEdge("C", "C", (0, 0, 1))], periodic=True)
+    with pytest.raises(ValueError, match="network"):
+        severed_edges(surface, primitive_site_ids=ids, groups=[network])
+    with pytest.raises(ValueError, match="site"):
+        severed_edges(surface, primitive_site_ids=ids, groups=[validate_group(["unknown"], [])])

@@ -79,3 +79,49 @@ def test_monoclinic_010_finite_cut():
     distances = oxygen_distances(slab)
     np.testing.assert_allclose(distances[:, 0], axial, atol=1e-9, rtol=0)
     assert np.all(distances[:, 1] > 3)
+
+
+def test_zemann_carbons_lose_opposite_ligands_at_the_two_faces(tmp_path):
+    from calm.slab._molecular import severed_edges
+    from calm.structure._molecular import ImageEdge, validate_group
+
+    surface = calm.generate_surfaces(
+        read(BytesIO(ZEMANN), format="cif"), miller=(0, 1, 0), layers=1, vacuum=5
+    ).one(termination_shift=3)
+    ids = ("Li1", "Li2", "Li3", "Li4", "Oa", "Ob", "Oc", "Od", "C1", "C2", "Oe", "Of")
+    # In the C-centered primitive basis, a step of -b/2 is an image
+    # along +a_prim or -b_prim. The other carbonate has opposite images.
+    groups = (
+        validate_group(("C1", "Oa", "Ob", "Oe"), (
+            ImageEdge("C1", "Oa", (1, 0, 0)), ImageEdge("C1", "Ob", (0, -1, 0)),
+            ImageEdge("C1", "Oe", (0, 0, 0)),
+        )),
+        validate_group(("C2", "Oc", "Od", "Of"), (
+            ImageEdge("C2", "Oc", (-1, 0, 0)), ImageEdge("C2", "Od", (0, 1, 0)),
+            ImageEdge("C2", "Of", (0, 0, 0)),
+        )),
+    )
+    primitive = surface.material.primitive_atoms()
+    for group in groups:
+        vectors = [
+            primitive.positions[ids.index(edge.target)] + edge.shift @ primitive.cell.array
+            - primitive.positions[ids.index(edge.source)]
+            for edge in group.edges
+        ]
+        # Independent Cartesian projections of the published O2 fractions.
+        x = .145*8.39 + .07*6.21*cos(radians(114.5))
+        z = .07*6.21*sin(radians(114.5))
+        sign = 1 if group.sites[0] == "C1" else -1
+        np.testing.assert_allclose(vectors, sign * np.array([
+            [x, -.62, z], [-x, -.62, -z], [0, 1.28, 0],
+        ]), atol=1e-9, rtol=0)
+    before = surface.to_ase()
+    broken = severed_edges(surface, primitive_site_ids=ids, groups=groups)
+    assert sorted((c.edge.source, c.edge.target, c.source_face, c.target_face) for c in broken) == [
+        ("C1", "Oa", "bottom", "top"), ("C1", "Ob", "bottom", "top"),
+        ("C2", "Oc", "top", "bottom"), ("C2", "Od", "top", "bottom"),
+    ]
+    path = calm.export(surface, tmp_path / "cut.vasp")[0]
+    exported = read(path, format="vasp")
+    assert Counter(exported.symbols) == Counter(before.symbols)
+    np.testing.assert_allclose(oxygen_distances(exported), oxygen_distances(before), atol=1e-9, rtol=0)
