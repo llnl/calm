@@ -937,10 +937,26 @@ Do not generate missing H atoms. Record the actual revision in each test.
     `python -m pytest -q --tb=short tests/slab/test_sulfur_molecular_cut.py tests/slab/test_naphthalene_molecular_cut.py tests/slab/test_urea_molecular_cut.py tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
     passed 116 including focused checks, zero failures/skips.
     `python -m ruff check tests/slab/test_sulfur_molecular_cut.py` passed. Test-only change.
-- [ ] **MOL08 · α-quartz network.** [COD 1011172](https://www.crystallography.net/cod/1011172.html), target r130149.
+- [x] **MOL08 · α-quartz network.** [COD 1011172](https://www.crystallography.net/cod/1011172.html), target r130149.
   R. Brill, C. Hermann and C. Peters. Exhibit a nonzero Si–O cycle
   translation and require rejection as a finite group even for a connected
   motif. The winding witness and rejection replace finite-cut checks here.
+  **Evidence** — `git log -1 --grep='^MOL08:'`. On 6f69b38 verified
+  [COD 1011172](https://qiserver.ugr.es/cod/1011172.cif) r130149, public
+  domain, low quartz. SHA-256 and citation in test. No pressure or
+  temperature supplied. Raw ASE warned about the trigonal setting. All
+  nine occupied sites, species and cell matched using explicit operations.
+  CIF declares 152. With deposited Si z = 0.3333, standardization infers
+  144. A separate disposable copy at exactly 1/3 gives 152. Both reject
+  the 12-edge connected motif at (001) shift 0 with winding (−1,−1,0).
+  The opposite walk translates by a+b (4.913 Å). Preserved raw precision
+  for this network-only control. `calm_science` and `calm_quality` confirmed
+  the witness and scope, `calm_performance` confirmed bounded work.
+  - Opened `$calm-milestone`, `$calm-science`, `$calm-quality` and `$calm-performance`.
+    `python -m pytest -q --tb=short tests/slab/test_quartz_molecular_cut.py` passed 1.
+    `python -m pytest -q --tb=short tests/slab/test_quartz_molecular_cut.py tests/slab/test_sulfur_molecular_cut.py tests/slab/test_naphthalene_molecular_cut.py tests/slab/test_urea_molecular_cut.py tests/slab/test_molecular_report.py tests/slab/test_molecular_evidence.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_cut_counts.py tests/slab/test_{group_topology,carbonate_images,zemann_carbonate}.py`
+    passed 117 including focused checks, zero failures/skips.
+    `python -m ruff check tests/slab/test_quartz_molecular_cut.py` passed. Test-only change.
 - [ ] **MOL09 · Calcium nitrate tetrahydrate (stretch).** [COD 1001741](https://www.crystallography.net/cod/1001741.html), target r303130.
   A. Leclaire and J. C. Monier. Distinguish nitrate and water groups from
   Ca coordination and intermolecular contacts. Require an ordered proton model.
