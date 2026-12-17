@@ -960,6 +960,50 @@ Do not generate missing H atoms. Record the actual revision in each test.
 - [ ] **MOL09 · Calcium nitrate tetrahydrate (stretch).** [COD 1001741](https://www.crystallography.net/cod/1001741.html), target r303130.
   A. Leclaire and J. C. Monier. Distinguish nitrate and water groups from
   Ca coordination and intermolecular contacts. Require an ordered proton model.
+  **Blocked at admission** — On dc8fae2 the [original CIF](https://www.crystallography.net/cod/1001741.cif)
+  and [mirror](https://qiserver.ugr.es/cod/1001741.cif) supplied public-domain
+  r303120, differing only in the date comment. SHA-256 respectively
+  `d88558950c5a72399cf2560b8dc0cfbdfe72fd82e4388c208b39ffae33cd4305`
+  and `7b8ecdcb3a2501054e8d2e74f1bb705d90b0305c094584fed7c7547903f0df75`.
+  [Leclaire and Monier (1977)](https://doi.org/10.1107/S0567740877007213),
+  synthetic α phase, P 2₁/c, no temperature or pressure specified in the CIF.
+  - Despite the [catalog flag](https://qiserver.ugr.es/cod/1001741.html),
+    H4 and H5 each have occupancy 0.5. Raw ASE warned about the monoclinic
+    setting. Parsed 22 raw rows separately from ASE. Applying the four
+    listed operations matched all 88 sites. ASE displays Ca₄N₈O₄₀H₃₆
+    with only 32 occupancy-weighted H.
+    Asymmetric-unit N–O distances were 1.227–1.273 Å, minimum Ca–O over
+    27 images was 2.426 Å. O8 to H3/H4/H5 was 0.709/0.803/1.174 Å.
+    The last also failed an exploratory 1.15 Å screen. Partial occupancy
+    alone rules out an ordered water declaration.
+  - Local `python reject_hydrate.py 1001741-main.cif 1001741.cif` verified
+    both rejections for each file. With
+    `source = ase.io.read(path, format="cif", fractional_occupancies=True)`,
+    `calm.Material.from_ase(source)` and
+    `calm.generate_surfaces(source, miller=(0, 1, 0), layers=1, vacuum=5)`
+    require an explicitly ordered structure. No geometry or break count
+    obtained. No hydrate fixture admitted or proton assignment made.
+    Next eligible step requires an independently verified redistributable
+    ordered α-tetrahydrate model with explicit H sites.
+  - Evidence commit `git log -1 --grep='^MOL09:'`. Opened `$calm-milestone`,
+    `$calm-science`, `$calm-quality` and `$calm-performance`. After review by
+    `calm_science` and `calm_quality` replaced the ASE-derived asymmetric
+    coordinates in the local expansion check with direct CIF row parsing.
+    `calm_performance` confirmed bounded work. No production changes.
+    `python -m pytest -q --tb=short tests/slab/test_molecular_evidence.py tests/unit/bulk/test_cif_occupancy.py`
+    passed 27. No failed or skipped tests.
+
+**Diagnostics checkpoint** — Tested dc8fae2 with only the MOL09 evidence
+update pending. All eligible diagnostics tasks are complete. MOL09 remains
+open for an ordered source. MOL11 selection is outside the approved scope.
+The release hold remains in force.
+
+- `python -m pytest -q -ra --tb=short tests/slab tests/unit/bulk/test_cif_occupancy.py tests/unit/slab/test_surface_snapshot.py tests/unit/interface/test_m02d_reduced_b05.py tests/unit/test_exports_p07.py tests/architecture/test_{structure_and_utility_ownership,interface_slab_public_layout,import_layout}.py tests/repository/test_documentation_{greenfield_understand_contract,site_integrity,public_content}.py tests/architecture/test_{public_api_consistency,single_public_api_contract,api_export_ownership,public_internal_boundary_guardrails,import_guard,structure_conversion_failure_policy}.py tests/repository/test_documentation_{greenfield_api_reference_contract,mathematical_navigation_contract,scientific_attribution_and_glossary_contract}.py`
+  passed 328, zero failures or skips. This includes all slab tests.
+- `python -m ruff check calm/slab/surface.py calm/slab/_molecular_report.py calm/structure/_molecular.py calm/structure/io.py calm/operations/export.py tests/slab/test_molecular_report.py tests/architecture/test_interface_slab_public_layout.py tests/slab/test_molecular_transport.py tests/slab/test_molecular_evidence.py tests/slab/test_urea_molecular_cut.py tests/slab/test_naphthalene_molecular_cut.py tests/slab/test_sulfur_molecular_cut.py tests/slab/test_quartz_molecular_cut.py`,
+  `python engineering/qualification/check_public_api_consistency.py` and
+  `git diff --check 842fd66` passed. The strict MkDocs build remains
+  unverified because the module is unavailable in calm-science.
 
 #### Continued release checks
 
@@ -1172,7 +1216,7 @@ bond count has no energy units and cannot rank surface stability.
   **Review:** `calm_storage`, `calm_ux`. **Skills:** `$calm-storage`, `$calm-ux`.
 - [ ] **E07 · Record release go/no-go.** Depends on: A02, E01–E06. Require resolved release-blocking defects, exact tested clean candidate, artifact hashes, complete required matrix, verified evidence and explicit dispositions for remaining risks, optional follow-ups and unqualified claims. If evidence is missing the decision is no-go. Do not tag, push, publish or announce under this task.
   **Review:** `calm_quality`, `calm_architecture`. **Skills:** `$calm-quality`, `$calm-architecture`.
-  **Open** — **NO-GO** on the local evidence. The last source tested end to end is e2cb9d0 (E01). MOL01–MOL04 and MOL10 used focused regressions. D07 identifies the two disposable artifacts. Their version conflicts with v1.0.0. Neither artifact qualifies for distribution.
+  **Open** — **NO-GO** on the local evidence. The last source tested end to end is e2cb9d0 (E01). Subsequent molecular diagnostics used affected regressions. D07 identifies the two disposable artifacts. Their version conflicts with v1.0.0. Neither artifact qualifies for distribution.
   - **Owner decisions.** See the scope update above. A02 records no v1 action, C05a2 is deferred and D06 stays on hold.
   - **Next checks.** Rerun E01 and finish E03 on the chosen candidate after the release hold. E02 suggestions are outside the diagnostics-only scope. Keep the C02f/MOL11 distinction between registered shifts and all physical cuts. MOL10 diagnoses one chosen cut. Selection remains out of scope.
   - **External evidence.** After D06 rebuild and hash the chosen artifacts for D07. This requires authorized clean installs on both dependency tracks and a strict documentation build. E04 requires both E01 and D07 and has 0/6 qualified cells. The matrix requires clean Git and all six profiles per cell. E05 lacks all three participant observations. After E04, E06 needs a separate decision on exclusions or verification for Windows, HPC filesystems/schedulers, providers and untested durability conditions. Local scripts cannot supply that evidence.
