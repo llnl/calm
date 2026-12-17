@@ -216,3 +216,28 @@ def test_skew_coset_expansion(phase, count):
             expected.add((6*i, 6*i+2, "bottom", "top"))
             expected.add((6*i, 6*((i+1) % 3)+3, "bottom", "top"))
     assert {(b.source_index, b.target_index, b.source_face, b.target_face) for b in broken} == expected
+
+
+def test_primitive_images_preserve_directed_displacements_and_integer_range():
+    from calm.structure.input_properties import primitive_images
+
+    source = carbonate()
+    source.positions += SHIFTS @ CELL + [1.37, -.30, 2.13]
+    source.set_cell(SHEAR @ CELL)
+    material = calm.Material.from_ase(source)
+    primitive = material.primitive_atoms()
+    rotation = np.array(material.standardization["rigid_rotation_standardized_cart"])
+    mapping = primitive_images(source, primitive, material.standardization)
+    assert mapping.primitive_indices == tuple(range(6))
+    close(np.array(mapping.basis) @ primitive.cell.array, source.cell.array @ rotation.T)
+    for j, bond in enumerate(BONDS, start=1):
+        t = tuple(map(int, (SHIFTS[0] - SHIFTS[j]) @ INVERSE))
+        image = mapping.relative_image(0, j, t)
+        close(primitive.positions[j] + image @ primitive.cell.array - primitive.positions[0],
+              rotation @ bond)
+        assert mapping.relative_image(j, 0, tuple(-x for x in t)) == tuple(-x for x in image)
+    # No finite-width intermediate may truncate a transported integer label.
+    large = 2**70
+    assert mapping.relative_image(0, 0, (large, 0, 0)) == tuple(large*x for x in mapping.basis[0])
+    with pytest.raises(TypeError):
+        mapping.images[0][0] = 0

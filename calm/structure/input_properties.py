@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import copy as shallow_copy, deepcopy
+from dataclasses import dataclass
 from itertools import product
 from math import isfinite
 
@@ -276,6 +277,74 @@ def _sources(
     return groups
 
 
+def _primitive_frame(record: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Map input fractional columns to the primitive frame, including the origin."""
+    reduction = np.asarray(record["conventional_to_primitive_col"])
+    return (
+        np.linalg.solve(reduction, record["transformation_matrix_input_from_standardized"]),
+        np.linalg.solve(reduction, record["origin_shift_standardized_frac"]),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PrimitiveImages:
+    """Original ASE site order in a standardized primitive cell.
+
+    With ASE rows, source position i rotated and shifted to the new origin
+    equals primitive position j plus images[i] @ primitive_cell, within symprec.
+    A source lattice translation t maps to t @ basis in the primitive lattice.
+    """
+
+    primitive_count: int
+    primitive_indices: tuple[int, ...]
+    images: tuple[tuple[int, ...], ...]
+    basis: tuple[tuple[int, ...], ...]
+    symprec_A: float
+    max_site_residual_A: float
+
+    def relative_image(self, i: int, j: int, shift: tuple[int, ...]) -> tuple[int, ...]:
+        """Transport a directed i to j + shift displacement using Python integers."""
+        return tuple(
+            self.images[j][k] - self.images[i][k]
+            + sum(shift[axis] * self.basis[axis][k] for axis in range(3))
+            for k in range(3)
+        )
+
+
+def primitive_images(source: Atoms, primitive: Atoms, record: dict) -> PrimitiveImages:
+    """Verify unique site images and the integer translation basis after standardization."""
+    transform, origin = _primitive_frame(record)
+    rotation = np.array(record["rigid_rotation_standardized_cart"])
+    cell = primitive.cell.array
+    basis = np.rint(transform.T)
+    if (np.any(abs(basis) >= 2**53)
+            or not np.allclose(basis @ cell, source.cell.array @ rotation.T, atol=2e-8, rtol=0)):
+        raise ValueError("Cannot verify source lattice translations in the standardized primitive cell.")
+    # Standardization can idealize the raw sites within symprec. Use the
+    # same tolerance as property mapping, separately from lattice verification.
+    tolerance = record["symprec"]
+    try:
+        matches = _sources(source, primitive, transform, origin, 1, tolerance)
+    except ValueError as error:
+        raise ValueError("Cannot verify a unique source mapping to the primitive motif.") from error
+    indices = np.empty(len(source), dtype=int)
+    for j, sites in enumerate(matches):
+        indices[sites] = j
+    delta = source.positions @ rotation.T + origin @ cell - primitive.positions[indices]
+    images = np.rint(delta @ np.linalg.inv(cell))
+    residual = float(np.linalg.norm(images @ cell - delta, axis=1).max())
+    if np.any(abs(images) >= 2**53) or not residual <= tolerance:
+        raise ValueError("Cannot verify source site images after standardization.")
+    return PrimitiveImages(
+        primitive_count=len(primitive),
+        primitive_indices=tuple(indices.tolist()),
+        images=tuple(map(tuple, images.astype(np.int64).tolist())),
+        basis=tuple(map(tuple, basis.astype(np.int64).tolist())),
+        symprec_A=tolerance,
+        max_site_residual_A=residual,
+    )
+
+
 def mapping(
     source: Atoms, conventional: Atoms, primitive: Atoms, record: dict, policy: str
 ) -> dict:
@@ -293,7 +362,7 @@ def mapping(
         return {"policy": policy}
     transform = np.array(record["transformation_matrix_input_from_standardized"])
     shift = np.array(record["origin_shift_standardized_frac"])
-    reduction = np.array(record["conventional_to_primitive_col"])
+    primitive_transform, primitive_origin = _primitive_frame(record)
     tolerance = record["symprec"]
     return {
         "policy": policy,
@@ -308,8 +377,8 @@ def mapping(
         "primitive": _sources(
             source,
             primitive,
-            np.linalg.solve(reduction, transform),
-            np.linalg.solve(reduction, shift),
+            primitive_transform,
+            primitive_origin,
             1,
             tolerance,
         ),

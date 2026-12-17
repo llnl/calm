@@ -10,7 +10,7 @@ storage contracts, public behavior and implementation fingerprint checks.
 - [x] R02 — Share campaign declaration encoding and respect case selections.
 - [x] R03 — Prepare reference geometry once and measure copies, time and memory.
 - [x] R04 — Reuse ordered recovery rows within a single locked attempt.
-- [ ] R05 — Name the source-to-primitive coordinate mapping.
+- [x] R05 — Name the source-to-primitive coordinate mapping.
 - [ ] R06 — Decompose identity validation behind the same envelope.
 - [ ] R07 — Give shared test inputs an owner and isolate mutable fixtures.
 
@@ -90,3 +90,17 @@ input mismatch. Missing or mismatched rows recomputed both outputs with
 no reuse source. `test_reuse_p08.py` passed 9. Campaign declarations,
 execution qualification, datasets and queries passed 63. Ruff passed.
 Reviewed by `storage_review` (storage) and `calm_performance`.
+
+## R05 — Primitive site images
+
+Property transfer and molecular reporting now share the primitive frame and
+site lookup. A frozen coordinate record owns Python integer indices, images,
+basis and mapping residual. Chemistry, finite graph validation, ordered input
+checks and slab clipping stay with their prior owners. No change to the
+material symprec or the separate 2e-8 Å lattice and slab checks.
+
+The initial molecular, carbonate, signed-frame and ASE input selection passed
+116 tests. With new skew-cell displacement, reversal, 2**70 label and
+immutability checks plus material/surface snapshots and structure/layout
+ownership, 162 passed. Ruff passed. `calm_science` and `calm_performance`
+verified the signed transport and unchanged property-path solve count.

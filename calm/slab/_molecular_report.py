@@ -11,13 +11,13 @@ from ase import Atoms
 
 from calm.slab._molecular import severed_edges
 from calm.structure._molecular import ImageEdge, check_shared_sites, validate_group
-from calm.structure.input_properties import _sources, validate_occupancy
+from calm.structure.input_properties import PrimitiveImages, primitive_images, validate_occupancy
 
 if TYPE_CHECKING:
     from calm.slab.surface import Surface
 
 
-def _source_images(surface: Surface, source: Atoms):
+def _source_images(surface: Surface, source: Atoms) -> PrimitiveImages:
     """Return the primitive index and lattice image of each ordered source site."""
     if not isinstance(source, Atoms):
         raise TypeError("Pass the original ordered ASE bulk as source.")
@@ -30,34 +30,7 @@ def _source_images(surface: Surface, source: Atoms):
 
     primitive = material.primitive_atoms()
     record = material.standardization
-    reduction = np.array(record["conventional_to_primitive_col"])
-    transform = np.linalg.solve(reduction, record["transformation_matrix_input_from_standardized"])
-    origin = np.linalg.solve(reduction, record["origin_shift_standardized_frac"])
-    rotation = np.array(record["rigid_rotation_standardized_cart"])
-    cell = primitive.cell.array
-    basis = np.rint(transform.T)
-    if (np.any(abs(basis) >= 2**53)
-            or not np.allclose(basis @ cell, source.cell.array @ rotation.T, atol=2e-8, rtol=0)):
-        raise ValueError("Cannot verify source lattice translations in the standardized primitive cell.")
-    # Standardization can idealize the raw sites within symprec. Use the
-    # material's own property mapping criterion here. The resulting primitive
-    # motif must still reconstruct the actual slab to 2e-8 Å.
-    tolerance = record["symprec"]
-    try:
-        matches = _sources(source, primitive, transform, origin, 1, tolerance)
-    except ValueError as error:
-        raise ValueError("Cannot verify a unique source mapping to the primitive motif.") from error
-    indices = np.empty(len(source), dtype=int)
-    for j, sites in enumerate(matches):
-        indices[sites] = j
-    delta = source.positions @ rotation.T + origin @ cell - primitive.positions[indices]
-    images = np.rint(delta @ np.linalg.inv(cell))
-    residual = float(np.linalg.norm(images @ cell - delta, axis=1).max())
-    if np.any(abs(images) >= 2**53) or not residual <= tolerance:
-        raise ValueError("Cannot verify source site images after standardization.")
-    ids = tuple(map(str, range(len(primitive))))
-    mapping = dict(symprec_A=tolerance, max_site_residual_A=residual)
-    return ids, indices.tolist(), images.astype(np.int64).tolist(), basis.astype(np.int64).tolist(), mapping
+    return primitive_images(source, primitive, record)
 
 
 def _bond(entry, size):
@@ -75,7 +48,9 @@ def _bond(entry, size):
 def _bind(surface, source, groups):
     if not isinstance(groups, Mapping) or not groups:
         raise ValueError("Supply a nonempty mapping of group names to directed bonds.")
-    ids, indices, images, basis, mapping = _source_images(surface, source)
+    mapping = _source_images(surface, source)
+    ids = tuple(map(str, range(mapping.primitive_count)))
+    indices = mapping.primitive_indices
     entered = {}
     verified = []
     for name, bonds in groups.items():
@@ -93,12 +68,7 @@ def _bind(surface, source, groups):
                 raise type(error)(f"Group {name!r}, bond {index}. {error}") from error
             original.append((i, j, t))
             sites[i], sites[j] = ids[indices[i]], ids[indices[j]]
-            # x_i R^T + origin = p_i + image_i P. Use Python integers
-            # for the entire shift, even for large input image labels.
-            shift = tuple(
-                images[j][k] - images[i][k] + sum(t[axis]*basis[axis][k] for axis in range(3))
-                for k in range(3)
-            )
+            shift = mapping.relative_image(i, j, t)
             edges.append(ImageEdge(sites[i], sites[j], shift))
         entered[name] = tuple(original)
         if len(set(sites.values())) != len(sites):
@@ -111,7 +81,8 @@ def _bind(surface, source, groups):
         check_shared_sites(verified)
     except ValueError as error:
         raise ValueError(f"Conflicting declarations across groups. {error}") from error
-    return ids, entered, verified, mapping
+    evidence = dict(symprec_A=mapping.symprec_A, max_site_residual_A=mapping.max_site_residual_A)
+    return ids, entered, verified, evidence
 
 
 def _declarations(pair, names, entered):
