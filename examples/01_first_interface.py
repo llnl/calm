@@ -13,7 +13,8 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     output = root / "outputs"
     project_dir = root / "first-interface.calm"
 
-    # Choose the top face of A and the bottom face of B for the first contact.
+    # A's top meets B's bottom inside the cell.
+    # B's top meets A's bottom across the periodic boundary.
     lif = Material.from_ase(tutorial_structure("lif"))
     li2o = Material.from_ase(tutorial_structure("li2o"))
     a = generate_surfaces(lif, miller=(1, 0, 0), layers=4, vacuum=15.0).one(
@@ -28,7 +29,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     if not search.candidates:
         raise RuntimeError(search.summary())
 
-    # Build the top match. The second periodic contact inherits the 1.5 Å gap.
+    # Build the top match with 1.5 Å spacing at both interfaces.
     selected = search.top(1)[0]
     interface = selected.build(alpha=0.5, gap=1.5, translation=(0.0, 0.0))
     name = "first-interface_0000"

@@ -1,7 +1,7 @@
 # Build your first interface
 
 <p class="calm-lede">
-Construct a calculator-free LiF/Li₂O coherent interface, save it in a CALM project, and export the resulting structure and construction table.
+Build a dense periodic LiF/Li₂O bicrystal with two coherent interfaces, save it in a CALM project, and export the structure and construction table. No calculator is required.
 </p>
 
 <div class="calm-page-facts" markdown>
@@ -66,12 +66,14 @@ The canonical program imports all CALM objects from the top-level namespace:
 --8<-- "examples/01_first_interface.py:first-interface-materials-surfaces"
 ```
 
-`generate_surfaces()` returns a `SurfaceCollection`; `.one(...)` selects exactly the requested contact face:
+`generate_surfaces()` returns a `SurfaceCollection`. Each call to `.one(...)` selects a whole slab, including both of its faces. Periodic stacking creates two interfaces per repeat. The chosen shifts (`0` for LiF and `1` for Li₂O) determine which atomic layers meet.
 
-- LiF uses the termination labeled `LiF` with shift `0`;
-- Li₂O uses the surface whose bottom termination is O with shift `1`.
+| Location | Faces that meet |
+|---|---|
+| Inside the cell | The LiF top face of A meets the oxygen layer on the bottom of B. |
+| Across the periodic boundary | The lithium layer on top of B meets the LiF bottom face of the next copy of A. |
 
-CALM does not infer which termination is physically correct. The selected surfaces define the model you ask CALM to match and assemble.
+Both interfaces have the same initial spacing, but different atoms meet at each one. CALM does not infer which termination is physically correct.
 
 ### 3. Search for bounded coherent matches
 
@@ -98,13 +100,9 @@ These bounds are deliberately permissive enough for a first run. They are not re
 --8<-- "examples/01_first_interface.py:first-interface-build-export"
 ```
 
-The build uses these settings and defaults.
+CALM removes the 15 Å of vacuum from each side of the isolated slabs during assembly. The resulting bicrystal has **1.5 Å spacing at both interfaces** because `periodic_gap` defaults to `gap`.
 
-- the default `strain_partition="both"` and `alpha=0.5` select the geometric midpoint of the strain-partition path;
-- `gap=1.5` Å sets the A-top/B-bottom contact separation;
-- omitted `periodic_gap` defaults to 1.5 Å for the second B-top/A-bottom contact;
-- isolated-surface vacuum is not retained in the bicrystal;
-- `translation=(0.0, 0.0)` uses the unshifted in-plane registry.
+With the default `strain_partition="both"`, `alpha=0.5` selects the geometric midpoint of the strain-partition path. The translation `(0.0, 0.0)` leaves the in-plane registry unshifted.
 
 `search.top(1)[0]` selects a match and `selected.build(...)` constructs
 that exact candidate. The script exports the ASE structure, then saves

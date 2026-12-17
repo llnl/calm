@@ -39,6 +39,7 @@ SECTIONS = {
     },
     "refine-relax-evaluate": {
         "refine-configure-materials": ("potential", "for name"),
+        "refine-build": ("search", "interface"),
         "refine-strain-registry": ("strain", "registry.write_table"),
         "refine-relaxation": ("fixed_cell", "if not relaxation.converged"),
         "refine-energies": ("convention", "energy"),

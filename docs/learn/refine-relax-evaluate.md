@@ -71,9 +71,19 @@ python -m pytest -q tests/examples/test_greenfield_tutorials.py
 
 The tutorial optimizes Cu and Ni with `relax_cell=False` and `steps=100`; the implemented bulk-force threshold is `fmax=0.03` eV/Å. It checks convergence before generating surfaces. This fixed-cell EMT preparation is a demonstration input, not evidence of converged lattice parameters or suitability for another material.
 
-The program generates two-layer (100) surfaces with 8 Å vacuum, searches to maximum principal strain 0.05, index 2, and 100 atoms, and builds the top Pareto candidate. Its bicrystal has `gap=2.4` Å and `periodic_gap=9.0` Å, with translation `(0.2, 0.35)`. The two periodic contact separations are intentionally unequal; source-surface vacuum is not part of the bicrystal.
+The program prepares two-layer (100) slabs of Cu and Ni. The 8 Å of vacuum on each side is used only for the isolated slabs.
 
-### 2. Refine strain partition and registry
+### 2. Build a dense periodic bicrystal
+
+```python
+--8<-- "examples/03_refine_relax_evaluate.py:refine-build"
+```
+
+The search limits the maximum absolute principal strain to 0.05, the supercell index to 2 and the atom count to 100. The script builds the top Pareto candidate with an initial in-plane translation of `(0.2, 0.35)`.
+
+The build removes the isolated-slab vacuum. Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at both interfaces**. Cu meets Ni inside the cell, and Ni meets the next copy of Cu across the periodic boundary.
+
+### 3. Refine strain partition and registry
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-strain-registry"
@@ -91,7 +101,7 @@ The target metric is raw potential-energy density in eV/Å². CALM then explores
 
 The script saves the scan and registry results under the project names `strain` and `registry`.
 
-### 3. Relax the registry-refined interface
+### 4. Relax the registry-refined interface
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-relaxation"
@@ -103,11 +113,11 @@ The relaxation starts from `registry.best_interface` and uses:
 - at most 100 optimization steps; and
 - `relax_cell=False`.
 
-The fixed-cell constraint is important: the coherent in-plane periodic cell remains the one selected by the matching and refinement workflow. Atomic coordinates can relax, but the cell cannot remove the imposed coherent relationship.
+The cell vectors stay fixed, preserving the coherent in-plane match. The atoms can move, so the two gaps can change from their initial 2.4 Å during relaxation.
 
 A converged relaxation meets the chosen force threshold. This alone cannot establish a local minimum. It does not prove global stability.
 
-### 4. Evaluate raw and referenced energies
+### 5. Evaluate raw and referenced energies
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-energies"
@@ -138,7 +148,7 @@ where:
 - \(E_\mathrm{int}\) is the relaxed interface-cell energy;
 - \(E_A^\mathrm{rel}\) and \(E_B^\mathrm{rel}\) are the independently relaxed fixed-cell surface-reference energies;
 - \(A\) is the selected interface area; and
-- \(n_\mathrm{int}=2\) counts the two contacts across the periodic cell. Their initial gaps differ, so the result is an average and cannot resolve an individual contact.
+- \(n_\mathrm{int}=2\) counts both interfaces in the periodic cell. Dividing by \(2A\) gives the average work of adhesion across the two interfaces.
 
 The raw energies remain separate from the derived result. Changing the reference process, area source, or interface multiplicity changes the scientific meaning of the derived quantity.
 
@@ -180,7 +190,7 @@ The outcome is one refined and relaxed Cu/Ni interface with work-of-adhesion res
 
 ```text
 Contact area A = 6.1952 Å²
-EMT demonstration work of adhesion = 0.9016 J/m²
+EMT demonstration work of adhesion = 2.0077 J/m²
 Inspect …/outputs/work-of-adhesion.csv
 ```
 

@@ -27,6 +27,27 @@ def _rows(path):
         return list(csv.DictReader(stream))
 
 
+def _assert_initial_contacts(interface, gap, *, inside, across_boundary):
+    """Check the outermost planes and their normal separations before relaxation."""
+    atoms = interface.to_ase()
+    assert atoms.pbc.all()
+    a, b, c = atoms.cell
+    normal = np.cross(a, b)
+    normal /= np.linalg.norm(normal)
+    heights = atoms.positions @ normal
+    symbols = np.array(atoms.get_chemical_symbols())
+
+    def species_at(height):
+        return set(symbols[np.isclose(heights, height, rtol=0, atol=1e-8)])
+
+    lower = heights[interface.side_a_indices]
+    upper = heights[interface.side_b_indices]
+    assert (species_at(lower.max()), species_at(upper.min())) == inside
+    assert (species_at(upper.max()), species_at(lower.min())) == across_boundary
+    gaps = [upper.min() - lower.max(), c @ normal + lower.min() - upper.max()]
+    np.testing.assert_allclose(gaps, [gap, gap], rtol=0, atol=1e-10)
+
+
 @pytest.fixture(scope="module")
 def workflow(tmp_path_factory):
     root = tmp_path_factory.mktemp("canonical-examples")
@@ -48,6 +69,9 @@ def test_first_interface_preserves_selected_geometry(workflow):
     assert search.surface_a.miller == search.surface_b.miller == (1, 0, 0)
     assert built.candidate.occurrence_id == search.top(1)[0].occurrence_id
     assert built.stage == "built" and built.alpha == 0.5 and built.gap == 1.5
+    _assert_initial_contacts(
+        built, 1.5, inside=({"Li", "F"}, {"O"}), across_boundary=({"Li"}, {"Li", "F"})
+    )
     out = root / "outputs"
     summary = json.loads((out / "run-summary.json").read_text(encoding="utf-8"))
     assert summary["interface"] == built.scientific_id
@@ -90,6 +114,10 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
         assert (project.potential.family, project.potential.model) == ("ase", "EMT")
         strain, registry, relaxed, adhesion = (project.load(name) for name in ("strain", "registry", "relaxation", "adhesion"))
     assert strain.status == registry.status == "completed"
+    for interface in (strain.source_interface, strain.best_interface, relaxed.input_interface):
+        _assert_initial_contacts(
+            interface, 2.4, inside=({"Cu"}, {"Ni"}), across_boundary=({"Ni"}, {"Cu"})
+        )
     assert strain.best_interface.scientific_id == registry.source_interface.scientific_id
     assert registry.best_interface.scientific_id == relaxed.input_interface.scientific_id
     assert relaxed.interface.scientific_id == adhesion.energy.interface.scientific_id

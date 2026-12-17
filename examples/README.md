@@ -1,7 +1,7 @@
 # Start here
 
 Run **[01_first_interface.py](01_first_interface.py)** first. It builds a
-periodic interface from two crystals without a calculator. Then learn how
+periodic bicrystal with two interfaces. No calculator is required. Then learn how
 to compare matches in 02 and evaluate a relaxed structure in 03.
 
 Each lesson creates its own project and uses structures included with CALM.
@@ -33,7 +33,8 @@ Follow `generate_surfaces` from bulk LiF and Li₂O to the chosen contact faces.
 `search_interfaces` finds ways to match their in-plane cells. Build the
 first ranked match and inspect the unrelaxed structure in
 `examples/work/first-interface/outputs/first-interface_0000.vasp`.
-Check the atom count and area against `interfaces.csv` in the same folder.
+Both interfaces have a 1.5 Å gap. Look for one inside the cell and the other
+where the cell repeats. Check the atom count and area against `interfaces.csv`.
 
 The geometry exists before the project opens. Try loading it again without
 rerunning the search.
@@ -75,8 +76,10 @@ or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
 python examples/03_refine_relax_evaluate.py
 ```
 
-Switch to Cu/Ni and follow one match through strain partitioning, in-plane
-translation and fixed-cell relaxation. ASE supplies the EMT calculator.
+Build a dense Cu/Ni bicrystal with 2.4 Å spacing at both interfaces. Follow
+the match through strain partitioning, in-plane translation and fixed-cell
+relaxation. The atoms can move during relaxation, so the gaps can change.
+ASE supplies the EMT calculator.
 It demonstrates the workflow. Validate a potential for your own system
 before drawing scientific conclusions.
 

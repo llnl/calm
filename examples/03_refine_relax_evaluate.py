@@ -34,7 +34,8 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     shortlist = search.pareto.top(1)
     if not shortlist:
         raise RuntimeError(search.summary())
-    interface = shortlist[0].build(alpha=0.4, gap=2.4, periodic_gap=9.0, translation=(0.2, 0.35))
+    # Start both Cu/Ni interfaces at 2.4 Å, including the one across the cell boundary.
+    interface = shortlist[0].build(alpha=0.4, gap=2.4, translation=(0.2, 0.35))
 
     # Choose how to share strain, then search in-plane shifts at that partition.
     strain = scan_strain_partition(
@@ -55,7 +56,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     if not relaxation.converged:
         raise RuntimeError(relaxation.termination_reason)
 
-    # Average over the two periodic contacts, which start with different gaps.
+    # Average the work of adhesion over both interfaces.
     convention = EnergyConvention(formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2)
     references = evaluate_reference_energies(
         relaxation, convention=convention, potential=potential, surface_relaxation=fixed_cell,

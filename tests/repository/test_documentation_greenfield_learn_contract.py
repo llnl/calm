@@ -41,6 +41,7 @@ REQUIRED_OPERATIONS = {
     "compare-candidates-select": ("candidates.pareto(", "eligible.top("),
     "compare-candidates-export": ("candidates.write_table(", "search.plot(", "plt.close("),
     "refine-configure-materials": ("Potential(", "optimize_bulk(", "surfaces.append("),
+    "refine-build": ("search_interfaces(", "search.pareto.top(", "shortlist[0].build("),
     "refine-strain-registry": ("scan_strain_partition(", "search_registry(", "registry.write_table("),
     "refine-relaxation": ("RelaxSettings(", "relax_interface(", "relaxation.termination_reason"),
     "refine-energies": ("EnergyConvention(", "evaluate_reference_energies(", "derive_interfacial_energy("),
