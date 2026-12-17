@@ -317,7 +317,7 @@ def test_junit_skip_checker_enforces_the_allowlist(tmp_path: Path) -> None:
     junit = tmp_path / "junit.xml"
     junit.write_text(
         """<?xml version='1.0' encoding='utf-8'?>
-<testsuite tests='1' skipped='1'>
+<testsuite tests='1' skipped='1' failures='0' errors='0'>
   <testcase file='tests/test_sample.py' name='test_optional'>
     <skipped message='expected environment gate'/>
   </testcase>
@@ -414,3 +414,56 @@ def test_source_stability_detects_commit_changes() -> None:
         {"git_commit": "before"},
         {"git_commit": "after"},
     ) == ["source Git commit changed during qualification"]
+
+
+def test_science_junit_command_requires_complete_passing_evidence(tmp_path: Path) -> None:
+    checks = json.loads(MATRIX.read_text())["profiles"]["science"]["checks"]
+    template = next(item["command"] for item in checks if item["id"] == "science-skip-allowlist")
+    command = [arg.format(python=sys.executable, report_dir=tmp_path) for arg in template]
+    count = int(command[command.index("--minimum-tests") + 1])
+    report = tmp_path / "science-junit.xml"
+
+    def check(expected_success, *extra):
+        result = subprocess.run([*command, *extra], cwd=REPO_ROOT, capture_output=True, text=True)
+        assert result.returncode == (0 if expected_success else 1), result.stderr
+
+    def write(n, outcome=""):
+        cases = "".join(f'<testcase classname="unit" name="case{i}"/>' for i in range(1, n))
+        report.write_text(
+            f'<testsuites><testsuite tests="{n}" failures="{int("failure" in outcome)}" '
+            f'errors="{int("error" in outcome)}" skipped="{int("skipped" in outcome)}">'
+            f'<testcase classname="unit" name="case0">{outcome}</testcase>{cases}'
+            '</testsuite></testsuites>', encoding="utf-8",
+        )
+
+    check(False)  # missing
+    report.write_text("<testsuites>", encoding="utf-8")
+    check(False)
+    write(count)
+    check(True)
+    check(False, "--allow-skipped", "unit::case0")
+    write(count - 1)
+    check(False)
+    write(count, "<skipped/>")
+    check(False)
+    check(True, "--allow-skipped", "unit::case0")
+    check(False, "--allow-skipped", "unit::case1")
+    for result in ("<failure/>", "<error/>"):
+        write(count, result)
+        check(False)
+    write(count)
+    valid = report.read_text()
+    for malformed in (
+        valid.replace("case1", "case0", 1),
+        valid.replace('errors="0"', ''),
+        valid.replace('failures="0"', ''),
+        valid.replace('skipped="0"', ''),
+        valid.replace('<testsuites>', '<testsuites failures="1">'),
+        valid.replace('</testcase>', '<failure/></testcase>'),
+        valid.replace('</testcase>', '<error/></testcase>'),
+        valid.replace('skipped="0"', 'skipped="1"'),
+        valid.replace(f'tests="{count}"', f'tests="{count + 1}"'),
+        '<testsuites/>',
+    ):
+        report.write_text(malformed, encoding="utf-8")
+        check(False)

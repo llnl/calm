@@ -134,7 +134,9 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
     }
     assert "--junitxml" in science["full-dependency-enabled-suite"]
     assert "not real_backend" in science["full-dependency-enabled-suite"]
-    assert science["science-skip-allowlist"].count("--allow-skipped") == 1
+    gate = science["science-skip-allowlist"]
+    assert "--allow-skipped" not in gate
+    assert int(gate[gate.index("--minimum-tests") + 1]) >= 2640
 
     examples = matrix["profiles"]["examples"]["checks"][0]
     assert set(examples["requires_modules"]) == {"ase", "spglib", "sqlalchemy"}

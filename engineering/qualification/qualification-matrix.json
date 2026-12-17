@@ -217,7 +217,8 @@
             "{python}",
             "engineering/qualification/check_pytest_junit.py",
             "{report_dir}/science-junit.xml",
-            "--allow-skipped"
+            "--minimum-tests",
+            "2640"
           ],
           "timeout_seconds": 60
         }
