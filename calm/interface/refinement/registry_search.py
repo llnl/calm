@@ -277,7 +277,7 @@ def search_registry(
     interfacial excess energy nor a global optimizer. The source bulk structures
     must have identified optimizer evidence for the same calculator used here.
     """
-    from calm.calculators.runtime import resolve_calculator
+    from calm.calculators.runtime import attach_calculator, clear_calculator_cache, resolve_calculator
     from calm.interface.pipeline import construct_candidate_interface
     from calm.interface.building._kernel import quantize_translation_frac
     from calm.interface.model import Interface
@@ -381,14 +381,8 @@ def search_registry(
             )
             object.__setattr__(sample, "_scientific_id", identity)
             sample_area = float(sample.area_A2)
-            if hasattr(resolved.calculator, "set_atoms"):
-                # Clear provider state between proposals, including deliberately
-                # failed calculations, without changing proposal semantics.
-                resolved.calculator.set_atoms(None)
             atoms = sample.to_ase()
-            if hasattr(resolved.calculator, "reset"):
-                resolved.calculator.reset()
-            atoms.calc = resolved.calculator
+            attach_calculator(atoms, resolved.calculator)
             try:
                 energy = float(atoms.get_potential_energy())
                 value = energy / sample_area
@@ -397,8 +391,7 @@ def search_registry(
                 evaluated.append((key, sample, energy, value, None))
                 return value
             except Exception as exc:
-                if hasattr(resolved.calculator, "reset"):
-                    resolved.calculator.reset()
+                clear_calculator_cache(resolved.calculator)
                 evaluated.append((key, sample, None, None, f"{type(exc).__name__}: {exc}"))
                 return float("inf")
 

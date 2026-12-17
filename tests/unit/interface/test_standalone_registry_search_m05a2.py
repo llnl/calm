@@ -459,3 +459,18 @@ def test_registry_requires_matching_calculator_ownership(candidate):
         search_registry(
             _input(candidate), calculator=_OtherCalculator(), steps=1, seed=0
         )
+
+
+def test_registry_rejects_matching_identity_snapshot_without_reset(candidate):
+    from ase.calculators.singlepoint import SinglePointCalculator
+
+    import calm
+    from calm.calculators.exceptions import CalculatorExecutionError
+
+    target = _input(candidate)
+    atoms = target.to_ase()
+    calculator = SinglePointCalculator(atoms, energy=917.)
+    calculator.calm_spec = _RegistryTestCalculator().calm_spec
+    with pytest.raises(CalculatorExecutionError, match="SinglePointCalculator"):
+        calm.search_registry(target, calculator=calculator, steps=2, seed=0)
+    assert calculator.get_potential_energy(atoms) == 917.

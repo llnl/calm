@@ -147,7 +147,7 @@ def optimize_bulk(
         CalculatorExecutionError,
         CalculatorFingerprintError,
     )
-    from calm.calculators.runtime import resolve_calculator
+    from calm.calculators.runtime import attach_calculator, resolve_calculator
     from calm.bulk.relaxation_contract import (
         max_vector_norm,
         validate_relaxation_result,
@@ -214,7 +214,7 @@ def optimize_bulk(
         initial_cell = terminal.get_cell()
         initial_numbers = terminal.get_atomic_numbers()
         initial_pbc = terminal.get_pbc()
-        terminal.calc = resolved.calculator
+        attach_calculator(terminal, resolved.calculator)
         target = terminal
         cell_factor = None
         if effective.relax_cell:

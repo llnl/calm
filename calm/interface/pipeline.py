@@ -42,6 +42,7 @@ from calm.calculators.exceptions import (  # noqa: E402
     CalculatorExecutionError,
 )
 from calm.calculators.runtime import (  # noqa: E402
+    attach_calculator,
     operation_calculator_identity,
     resolve_calculator,
 )
@@ -941,7 +942,7 @@ def compute_interfacial_energy(
                     energy = float(calc(atoms))  # type: ignore[misc]
                 else:
                     working_atoms = atoms.copy()
-                    working_atoms.calc = calc  # type: ignore[assignment]
+                    attach_calculator(working_atoms, calc)
                     energy = float(working_atoms.get_potential_energy())
             except CalculatorError:
                 raise

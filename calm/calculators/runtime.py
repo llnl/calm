@@ -44,6 +44,39 @@ class ResolvedCalculator:
             pass
 
 
+def _evaluation_caches(calculator: Any) -> tuple[Any, ...]:
+    """Check the entire ASE combination before changing any member."""
+    from ase.calculators.calculator import BaseCalculator
+    from ase.calculators.mixing import LinearCombinationCalculator
+    from ase.calculators.singlepoint import SinglePointCalculator
+
+    from .exceptions import CalculatorExecutionError
+
+    if isinstance(calculator, SinglePointCalculator):
+        raise CalculatorExecutionError(
+            "SinglePointCalculator stores previous results. Supply a calculator that can recompute them."
+        )
+    if isinstance(calculator, LinearCombinationCalculator):
+        return (calculator, *(cache for child in calculator.mixer.calcs for cache in _evaluation_caches(child)))
+    return (calculator,) if isinstance(calculator, BaseCalculator) else ()
+
+
+def clear_calculator_cache(calculator: Any) -> None:
+    """Drop ASE state, including partial results left by failed proposals."""
+    for cache in _evaluation_caches(calculator):
+        # Match ASE BaseCalculator.get_property's changed-structure path.
+        # Its default comparison omits tags and some other provider inputs.
+        # Do not call provider-specific reset hooks or close borrowed runtimes.
+        cache.atoms = None
+        cache.results = {}
+
+
+def attach_calculator(atoms: Any, calculator: Any) -> None:
+    """Start an independent ASE evaluation on a detached working structure."""
+    clear_calculator_cache(calculator)
+    atoms.calc = calculator
+
+
 @contextmanager
 def resolve_calculator(*, calculator: Any = None, potential: Any = None):
     """Resolve exactly one direct ASE calculator or reusable Potential.
@@ -92,6 +125,7 @@ def resolve_calculator_inputs(
             if not require_identified:
                 raise TypeError("calculator must be an ASE Calculator instance.")
         if isinstance(calculator, BaseCalculator):
+            _evaluation_caches(calculator)  # Reject snapshots before entering a scan.
             evidence = calculator_identity_evidence(calculator)
         else:
             from .identity import get_calculator_uid

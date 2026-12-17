@@ -20,7 +20,7 @@ from calm.keys._canonical_v2 import (
     canonical_identity_digest_v2,
 )
 from calm.calculators.identity import matching_resources
-from calm.calculators.runtime import resolve_calculator
+from calm.calculators.runtime import attach_calculator, resolve_calculator
 from calm.interface.energy.contract import (
     INTERFACE_EXCESS_STRAINED_BULK_FORMULA,
     derive_thermodynamic_quantity,
@@ -513,7 +513,7 @@ def _relax_isolated_surface(
     )
 
     work = atoms.copy()
-    work.calc = calculator
+    attach_calculator(work, calculator)
     optimizer = BFGS(work, logfile=None)
     try:
         reported = bool(optimizer.run(fmax=settings.fmax, steps=settings.steps))
@@ -645,7 +645,7 @@ def _evaluate_surface_references(
                 )
                 settings_evidence = surface_relaxation.to_dict()
             else:
-                atoms.calc = resolved.calculator
+                attach_calculator(atoms, resolved.calculator)
                 try:
                     total = float(atoms.get_potential_energy())
                 except Exception as exc:
@@ -1326,7 +1326,7 @@ def evaluate_reference_energies(
         evaluated = []
         for side, atoms, formula, count, reference_count, deformation, provenance, _source_opt in prepared:
             atoms = atoms.copy()
-            atoms.calc = resolved.calculator
+            attach_calculator(atoms, resolved.calculator)
             try:
                 total = float(atoms.get_potential_energy())
             except Exception as exc:

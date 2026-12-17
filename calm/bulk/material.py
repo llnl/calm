@@ -279,6 +279,7 @@ class Material(Plottable, ObservableInput):
     def _evaluate_calculator(self, resolved: Any, properties: tuple[str, ...]):
         """Evaluate on detached working atoms under an existing runtime scope."""
         from calm.calculators.exceptions import CalculatorExecutionError
+        from calm.calculators.runtime import attach_calculator
 
         if not isinstance(properties, tuple) or not properties:
             raise TypeError("properties must be a nonempty tuple of ASE property names.")
@@ -288,7 +289,7 @@ class Material(Plottable, ObservableInput):
         if len(set(properties)) != len(properties):
             raise ValueError("properties must not contain duplicates.")
         atoms = self.to_ase()
-        atoms.calc = resolved.calculator
+        attach_calculator(atoms, resolved.calculator)
         results = {}
         for name in properties:
             try:

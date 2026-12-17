@@ -125,6 +125,18 @@ capability.raise_for_calculated_references()
 
 All three current formulas provide a first-class calculated-reference path. Explicit manual references remain available through `ReferenceEnergySettings` when their meaning and provenance are independently defensible.
 
+CALM borrows direct ASE calculators for synchronous use. Before each
+independent structure, including each side of a reference pair, CALM clears
+the calculator’s ASE `atoms` and `results` cache, including members of ASE
+linear combinations such as `SumCalculator`. It keeps the calculator
+open and reuses results for properties on the same working structure.
+Save any previous results you need before the call and avoid concurrent
+use of the same instance. A `SinglePointCalculator` holds a snapshot and
+cannot recompute properties, so evaluation rejects it without clearing it.
+Providers must honor ASE cache invalidation, including in any internal
+caches, and detect changes during optimization. Use a fresh runtime if a
+provider cannot honor that contract.
+
 Derived energies require matching calculator configurations and recorded
 resource checksums for the target and both references. CALM compares the
 saved checksums offline. Keep files unchanged during calculator construction

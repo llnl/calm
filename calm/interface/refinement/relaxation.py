@@ -11,7 +11,7 @@ import numpy as np
 from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
 from calm.operations.retention import Capture, Retained, final_values
-from calm.calculators.runtime import resolve_calculator
+from calm.calculators.runtime import attach_calculator, resolve_calculator
 from calm.interface.building._kernel import _embed_2x2_in_3x3
 from calm.bulk.relaxation_contract import (
     max_vector_norm,
@@ -269,7 +269,7 @@ def relax_interface(
         previous_relaxation_deformation = initial_provenance.get(
             "calm:interface_relaxation_deformation"
         )
-        atoms.calc = resolved.calculator
+        attach_calculator(atoms, resolved.calculator)
         if effective.relax_cell:
             from ase.filters import FrechetCellFilter
 
@@ -453,7 +453,7 @@ def evaluate_energy(
         raise ValueError("Provide exactly one of calculator= or potential=.")
     with resolve_calculator(calculator=calculator, potential=potential) as resolved:
         atoms = interface.to_ase()
-        atoms.calc = resolved.calculator
+        attach_calculator(atoms, resolved.calculator)
         try:
             energy = float(atoms.get_potential_energy())
         except Exception as exc:
