@@ -20,8 +20,10 @@ def _imported_modules(path: Path) -> set[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             imported.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            imported.add(node.module)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                imported.add(node.module)
+            imported.update(f"{node.module or ''}.{alias.name}" for alias in node.names)
     return imported
 
 
@@ -96,7 +98,14 @@ def test_interface_implementation_owners_are_partitioned() -> None:
 
 def test_oriented_slab_has_one_source_package() -> None:
     slab = PACKAGE / "slab"
-    assert _python_names(slab) == {"__init__.py", "record_contract.py", "slab.py", "surface.py"}
+    assert _python_names(slab) == {
+        "__init__.py", "_molecular.py", "record_contract.py", "slab.py", "surface.py",
+    }
+    # Cut diagnostics consume the shared graph and remain opt-in.
+    assert "calm.structure._molecular" in _imported_modules(slab / "_molecular.py")
+    for module in (slab / "__init__.py", slab / "surface.py", slab / "slab.py",
+                   PACKAGE / "api.py", PACKAGE / "__init__.py"):
+        assert not any(name.split(".")[-1] == "_molecular" for name in _imported_modules(module))
     assert _python_names(slab / "oriented") == {
         "__init__.py",
         "_coordination.py",
