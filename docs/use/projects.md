@@ -551,6 +551,42 @@ Set `every` and `seconds` to tune these intervals. Use
 final write. An interrupted job can lose work since its last checkpoint.
 Use trusted local inputs and results. Checksums detect accidental changes.
 
+### Collect and recover jobs
+
+Stage the `.calmjob` files alongside the plan and input archive or specify
+`output_directory`. Inspect before collecting. Workers can arrive in any
+order. Run a single collector, which commits verified records incrementally.
+
+```python
+status = calm.batch_status(plan)
+print(status["counts"], status["issues"])
+with calm.open_project("cu-emt.calm") as project:
+    report = project.collect_batch(plan, jobs=[1, 0])
+    print(report["imported"], report["duplicates"], report["issues"])
+    print(project.collect_batch(plan)["imported"])  # 0
+    print(project.results().page())
+retry = calm.restart_batch(plan)
+print(retry)  # None when every job is complete
+```
+
+Use the returned `items` to find the original zero-based positions and any
+failure details. Project inventories hold scientific inputs and outputs.
+Each execution has an entry in `project.history()`, including characterization
+values and available scheduler identifiers. Collecting the same attempt
+again leaves the existing record intact. Inspect `issues` for invalid files,
+short writes and conflicts. Restore a missing input archive from the
+original preparation. Preserve earlier result files.
+
+After workers stop, the default restart covers missing and interrupted
+positions. For a deliberate retry use, for example,
+`calm.restart_batch(plan, statuses=["failed"], indices=[3], reason="Restored scratch space")`.
+Other explicit categories are `"unconverged"`, `"blocked"` and `"completed"`.
+Include an unsuccessful prerequisite when retrying a blocked item.
+The new plan keeps the original input positions and numbers its jobs
+from zero. Use its path for subsequent runs, inspection and collection.
+Previous attempts remain visible. Changing settings, inputs or the
+potential calls for a new `prepare_batch()`.
+
 ## Naming and lineage
 
 Use exact names that describe each structure or result. Saving identical

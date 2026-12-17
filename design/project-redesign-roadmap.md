@@ -427,6 +427,17 @@ builds, EMT energies, unconverged relaxation, trajectories, all three write
 policies, interruption and integrity. These measurements exclude scheduling,
 site storage latency and worker startup.
 
+**Collection and recovery implemented.** [Recovery replay](../benchmarks/project_batch/recovery.py)
+uses two Cu/Ni EMT relaxation controls to stage 800 successes and 40
+unconverged results. It adds 60 synthetic failures and interrupts a job
+of 100 items. Initial collection in reverse job order took 1.13 s and
+reimport took 1.20 s with zero additions. Default restart selected exactly
+100 items. One explicit retry left both attempts available. Peak RSS was
+121.25 MiB and the final database used 2,711,552 bytes. This includes
+typed graph validation and has a different payload from the P01 transport
+trial. [Regression cases](../tests/unit/project/test_batch_collection_p08.py)
+include missing inputs, dependency conflicts and rollback.
+
 - Prepare 100 independent jobs from 10,000 work items. Use deterministic
   inexpensive work for the scale test and separate small scientific controls.
   Workers must succeed without access to the database. Count one compact

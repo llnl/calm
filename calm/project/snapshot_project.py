@@ -328,6 +328,22 @@ class SnapshotProject:
         with self._inspection(result) as (conn, root):
             return write_manifest(conn, Path(path), root, self._store.scope)
 
+    def collect_batch(
+        self, plan: str | Path, *, output_directory: str | Path | None = None,
+        jobs: Iterable[int] | None = None,
+    ) -> dict[str, Any]:
+        """Validate and import independent jobs, including earlier complete checkpoints.
+
+        Supply a plan and optionally an output directory or zero-based job
+        indices. Return counts, ordered item details, issues, imported attempts
+        and duplicate counts. Each attempt is immutable. Scientific outputs
+        become available through project inventories and history. A foreign
+        project potential or read-only handle raises ProjectPersistenceError.
+        """
+        from calm.project.batch.collection import inspect_batch
+
+        return inspect_batch(plan, output_directory, jobs, self._store)
+
     def create_dataset(self, name: str, results, *, settings):
         """Persist exact ordered results or the current membership of a saved selection."""
         self._store.ensure_writable()

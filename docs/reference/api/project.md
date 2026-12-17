@@ -103,6 +103,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`preview_cleanup`](#project-preview-cleanup) | Inspect storage, protected references and potential savings before cleanup. |
 | [`apply_cleanup`](#project-apply-cleanup) | Confirm a cleanup preview, retire its names and compact the database. |
 | [`export_manifest`](#project-export-manifest) | Write reproducibility evidence for a selected result or a full project. |
+| [`collect_batch`](#project-collect-batch) | Validate and collect immutable job attempts and scientific results. |
 | [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
 | [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
 | [`close`](#project-close) | Close project storage. |
@@ -208,6 +209,19 @@ project.export_manifest(path: str | Path, *, result: str | InventoryEntry | None
 **Returns:** `Path` — Absolute path of the completed manifest.
 
 **May raise:** `FileExistsError`, `ValueError`, `ProjectPersistenceError`
+
+#### `collect_batch` { #project-collect-batch }
+
+Validate and collect immutable job attempts and scientific results.
+
+```text
+project.collect_batch(
+    plan: str | Path,
+    *,
+    output_directory: str | Path | None = None,
+    jobs: Iterable[int] | None = None,
+) -> dict[str, Any]
+```
 
 #### `lineage` { #project-lineage }
 

@@ -117,6 +117,34 @@ calm.run_job(
 ) -> dict
 ```
 
+## `batch_status` { #batch-status }
+
+Import: `calm.batch_status`. Inspect verified job outcomes and incomplete checkpoints.
+
+```text
+calm.batch_status(
+    plan: str | Path,
+    *,
+    output_directory: str | Path | None = None,
+    jobs: Iterable[int] | None = None,
+) -> dict
+```
+
+## `restart_batch` { #restart-batch }
+
+Import: `calm.restart_batch`. Prepare a new plan for missing, interrupted or explicitly selected work.
+
+```text
+calm.restart_batch(
+    plan: str | Path,
+    *,
+    statuses: Iterable[str] = ('missing', 'interrupted'),
+    indices: Iterable[int] | None = None,
+    reason: str | None = None,
+    output_directory: str | Path | None = None,
+) -> Path | None
+```
+
 ## `DatasetIdentityConflictError` { #datasetidentityconflicterror }
 
 Import: `calm.DatasetIdentityConflictError`. Reject conflicting deterministic project declarations.

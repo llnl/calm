@@ -964,6 +964,24 @@
       "members": []
     },
     {
+      "name": "batch_status",
+      "import_path": "calm.batch_status",
+      "kind": "function",
+      "implementation": "calm.project.batch.collection.batch_status",
+      "group": "utilities",
+      "purpose": "Inspect verified job outcomes and incomplete checkpoints.",
+      "members": []
+    },
+    {
+      "name": "restart_batch",
+      "import_path": "calm.restart_batch",
+      "kind": "function",
+      "implementation": "calm.project.batch.restart.restart_batch",
+      "group": "utilities",
+      "purpose": "Prepare a new plan for missing, interrupted or explicitly selected work.",
+      "members": []
+    },
+    {
       "name": "DatasetIdentityConflictError",
       "import_path": "calm.DatasetIdentityConflictError",
       "kind": "class",
@@ -1062,6 +1080,11 @@
       "name": "export_manifest",
       "group": "project",
       "purpose": "Write reproducibility evidence for a selected result or a full project."
+    },
+    {
+      "name": "collect_batch",
+      "group": "project",
+      "purpose": "Validate and collect immutable job attempts and scientific results."
     },
     {
       "name": "create_dataset",

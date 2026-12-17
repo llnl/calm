@@ -14,7 +14,9 @@ an ordered batch, a figure or a CSV table.
 
 Use [independent jobs](docs/use/projects.md#run-independent-jobs) to
 divide a list of calculations with `calm.prepare_batch()` and execute
-each part with `calm.run_job()`.
+each part with `calm.run_job()`. Inspect `calm.batch_status()`, import
+verified attempts with `project.collect_batch()` and select retries with
+`calm.restart_batch()`.
 
 Create a geometry-only project with `calm.open_project(path)` or bind one
 potential at creation with `calm.open_project(path, potential=potential)`.
@@ -108,6 +110,8 @@ provides signatures and result attributes.
 | calm.verify_manifest | function | utilities | Check a manifest against local software, calculator settings and file checksums. |
 | calm.prepare_batch | function | utilities | Freeze scientific inputs and settings for independent jobs. |
 | calm.run_job | function | utilities | Run one job with incremental checkpoints and no project connection. |
+| calm.batch_status | function | utilities | Inspect verified job outcomes and incomplete checkpoints. |
+| calm.restart_batch | function | utilities | Prepare a new plan for missing, interrupted or explicitly selected work. |
 | calm.DatasetIdentityConflictError | class | errors | Reject conflicting dataset declarations. |
 | calm.CampaignIdentityConflictError | class | errors | Reject conflicting campaign declarations. |
 <!-- public-api-table:end -->
@@ -163,6 +167,7 @@ provides signatures and result attributes.
 | Project.preview_cleanup | project | Inspect storage, protected references and potential savings before cleanup. |
 | Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
 | Project.export_manifest | project | Write reproducibility evidence for a selected result or a full project. |
+| Project.collect_batch | project | Validate and collect immutable job attempts and scientific results. |
 | Project.create_dataset | datasets | Save ordered results or a selection of compatible dataset sources. |
 | Project.lineage | queries_and_provenance | Trace scientific dependencies and downstream consumers. |
 | Project.history | queries_and_provenance | Inspect recorded attempts, settings and outcomes. |

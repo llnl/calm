@@ -123,6 +123,7 @@ def run_job(
         if k in os.environ
     }
     statuses = {}
+    satisfied = {int(i) for i in work.get("satisfied", {})}
     with (
         suspended(),
         ZipFile(path.parent / "inputs.zip") as archive,
@@ -146,7 +147,7 @@ def run_job(
                 blocked = [
                     i
                     for i in work["requires"].get(str(index), [])
-                    if statuses.get(i) != "completed"
+                    if i not in satisfied and statuses.get(i) != "completed"
                 ]
                 if blocked:
                     row.update(status="blocked", blocked_by=blocked)
