@@ -64,14 +64,21 @@ BULK = calm.EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
 SURFACE = calm.EnergyConvention("work_of_separation_unrelaxed_surfaces", n_interfaces=2)
 
 
-@pytest.mark.parametrize("convention", [BULK, SURFACE])
-def test_resource_change_at_one_path(interface, model, convention):
+@pytest.mark.parametrize(
+    ("convention", "controls", "padding"),
+    [(BULK, {}, None), (SURFACE, {}, 10.0), (SURFACE, {"reference_vacuum": 6.0}, 6.0)],
+)
+def test_resource_change_at_one_path(interface, model, convention, controls, padding):
     path, potential = model
     first = calm.evaluate_energy(interface, potential=potential)
-    refs = calm.evaluate_reference_energies(interface, potential=potential, convention=convention)
+    refs = calm.evaluate_reference_energies(
+        interface, potential=potential, convention=convention, **controls
+    )
     path.write_text(".02")
     second = calm.evaluate_energy(interface, potential=potential)
-    changed = calm.evaluate_reference_energies(interface, potential=potential, convention=convention)
+    changed = calm.evaluate_reference_energies(
+        interface, potential=potential, convention=convention, **controls
+    )
     path.unlink()  # All further comparisons must be offline.
 
     def derive(raw, reference):
@@ -84,9 +91,11 @@ def test_resource_change_at_one_path(interface, model, convention):
         for p, energy, reference in ((.01, first, refs), (.02, second, changed)):
             assert derive(energy, reference) == pytest.approx(p * (352.8 - 360) / 30, abs=1e-12)
     else:
-        # Isolated slabs restore four 6 Å paddings in place of two 1.8 Å gaps.
-        assert derive(first, refs) == pytest.approx(.102, abs=1e-12)
-        assert derive(second, changed) == pytest.approx(.204, abs=1e-12)
+        # Four isolated faces replace two 1.8 Å contacts. Divide the
+        # volume change by the area of both interfaces.
+        length = (4 * padding - 2 * 1.8) / 2
+        assert derive(first, refs) == pytest.approx(.01 * length, abs=1e-12)
+        assert derive(second, changed) == pytest.approx(.02 * length, abs=1e-12)
     for raw, reference in ((first, changed), (second, refs)):
         with pytest.raises(calm.IncompatibleReferenceError, match="resource"):
             derive(raw, reference)
