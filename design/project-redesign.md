@@ -1,6 +1,6 @@
 # CALM project redesign
 
-- **Status** — Proposed specification for review, 16 December 2026
+- **Status** — P01–P03 implemented. P04–P11 proposed for review.
 - **Scope** — Standalone science, study management, analysis and batch execution
 - **Implementation plan** — [Milestones and acceptance criteria](project-redesign-roadmap.md)
 
@@ -13,8 +13,9 @@ researcher's database.
 The requirements below capture the maintainer's choices. The
 [P01 technical review](project-storage-decision.md) records the disposable
 database studies. The [P02 report](project-storage-v2.md) describes the
-approved and implemented compact search slice. Subsequent mechanisms,
-names and milestone boundaries need review before implementation.
+approved and implemented compact search slice. The [P03 roadmap](project-redesign-roadmap.md#p03--record-operations-and-protect-history)
+records the approved v3 project scope, immutable names, provenance views
+and local access checks. Later milestones still require review.
 
 | To review | Start here |
 | --- | --- |
@@ -31,7 +32,9 @@ The scientific baseline is `v1.0.0` (`682e096`). The comparison point is
 and [snapshot project](../calm/project/snapshot_project.py) support explicit
 save and load, names, dependency lineage, campaigns and datasets. The
 store at that commit used `calm.snapshot_project.v1`. The
-[current store](../calm/project/storage/store.py) uses `calm.snapshot_project.v2`.
+[current store](../calm/project/storage/store.py) uses `calm.snapshot_project.v3`.
+P03 introduced a distinct format so older builds reject scoped databases.
+Unscoped projects are rejected unchanged. No migration is provided.
 
 Retain [CALM-D01 through D15](design-principles.md), the [domain
 model](domain-model.md) and the scientific boundaries in the
@@ -40,7 +43,7 @@ to this proposal wherever earlier designs differ.
 
 | Earlier design | Proposed change |
 | --- | --- |
-| [Project management](project-management.md) PM01–PM04, sections 2–3 | Keep detached scientific results, atomic saves and one local SQLite database. Add scoped recording, explicit revisions, lazy queries, operation history and protected cleanup. Qualify the physical schema before selecting it. |
+| [Project management](project-management.md) PM01–PM04, sections 2–3 | Keep detached scientific results, atomic saves and one local SQLite database. Fix the project's potential policy at creation. Use immutable names, scoped recording, separate lineage and history views, lazy queries and protected cleanup. |
 | PM05, section 4 | Keep typed cases and exact selection. Add portable jobs, configurable checkpoints and category-specific restarts. A failed calculation requires deliberate retry. |
 | PM06–PM07, section 5 | Keep explicit immutable dataset memberships, validation, grouped splits and checksummed exports. A dynamic query can supply a frozen input population. |
 | [Public API](public-api.md) and [workflows](user-workflows.md) | Extend discovery, ASE input preservation, characterization, plotting and export. Maintain a single implementation per scientific operation. |
@@ -122,7 +125,7 @@ The following are logical distinctions, independent of table layout.
 | Stored content | Immutable, versioned evidence sufficient to reconstruct the saved state. Verify equality before sharing. Equal scientific IDs can have different retained evidence. |
 | Occurrence | One membership of an object in a particular search or selection. Keep the exact source, ordinal, score, rank, Pareto scope and policy, population evidence and buildability. |
 | Operation and attempt | Connect ordered inputs and outputs by role and ordinal. Record requested and effective settings, seeds, calculator and model identity, software versions, times, status, convergence, failures and reuse origin. A repeat gets a distinct attempt even for identical scientific content. |
-| Revision and annotation | Stable internal identifiers, generated descriptive display labels, optional names, tags and study groupings. Display labels and mutable annotations cannot change scientific identity. |
+| Name and annotation | An optional, unique name binds to one immutable snapshot. Generated descriptive labels, tags and study groupings support discovery without changing scientific identity. |
 
 For example, two searches can share one coupled candidate recipe. Their two
 occurrences retain different ranks and origin evidence. Building the second
@@ -138,6 +141,20 @@ member to the calculation, case and campaign that contributed it. A hidden
 dependency remains reachable through its provenance. Explicitly saved
 standalone results expose only the history they actually carry. Never invent
 an execution log for earlier work.
+
+**Approved P03 provenance interface.** Use two views of the same graph.
+Both accept a saved object or its exact name and work in a read-only project.
+
+| Question | Interface | Evidence |
+| --- | --- | --- |
+| Where did this structure come from, and what used it? | `project.lineage("Cu-Ni-interface")` | Follow scientific dependencies upstream and consumers downstream. Preserve ordered surfaces, the exact search occurrence and the build recipe. |
+| Which calculations ran, and what happened? | `project.history("Cu-Ni-interface")` | Show recorded attempts that produced or consumed the selected object, including failed attempts with no output. Include settings, timestamps, calculator evidence, status, convergence and diagnostics as available. |
+
+A failed relaxation belongs in the input interface's history. It contributes
+no output structure to lineage. Two successful attempts that produce identical
+content can share a stored structure while remaining separate history entries.
+An explicitly saved standalone result can have dependencies and no recorded
+attempts. Inspection must neither run science nor create history.
 
 ### S04 — Economical storage and retrieval
 
@@ -163,6 +180,26 @@ committed view. Keep the scope of a page check distinct from a full audit.
 
 ### S05 — Recording, access and lifecycle
 
+**Approved P03 project scope.** Each project has one permanent computational
+scope, chosen at creation. Reopening the project preserves that choice.
+
+- **Geometry only.** Generate materials, surfaces, matches and interfaces,
+  inspect geometric strain and export structures without a potential. The
+  project cannot acquire a potential later or accept energy-based operations
+  or results.
+- **One potential.** Allow the same geometry workflows and calculator-backed
+  work using the declared interatomic potential. A different potential requires
+  a separate project. Check the model, weights where applicable and settings
+  that affect the scientific result. A shared display name alone is insufficient
+  evidence of compatibility.
+
+Apply the rule to managed calculations, automatic recording, explicit saves,
+campaign cases, dataset dependencies and incoming results. Reject a conflicting
+calculation before execution and conflicting evidence before publication.
+An energy-bearing dependency cannot bypass the rule by being embedded in
+another object. Project scope places no restriction on standalone science.
+Opening for inspection must work without initializing the potential.
+
 - **Standalone.** Outside a recording context scientific work creates no
   database, output directory or automatic file export. Explicit save remains
   available for a result and its dependencies.
@@ -179,22 +216,33 @@ committed view. Keep the scope of a page check distinct from a full audit.
   distinguish persistence failure from scientific failure. Preserve the last
   committed view after interruption. Closing releases storage resources.
 
-**Proposed context boundary.** Opening a handle for inspection and activating
-automatic recording should be distinguishable at the call site. Use a
-scoped, explicitly entered recording context, isolated to its execution
-context, with restoration on exit including errors. Avoid process-global
-project selection and implicit inheritance by workers. The project adapter
-observes completed operations at the public boundary. Scientific kernels
-remain independent of the observer. Explicit saving of an already recorded
-result may add a name without creating another calculation.
+**P03 context decision.** Opening either a writable project or an existing
+project with `read_only=True` is passive. Recording stays internal. One
+explicit scope observes a single process, thread and asynchronous task.
+Entering a nested scope raises an error, even for another project. Exiting
+restores the prior context on success or failure. Standalone scientific
+operations have no dependency on project storage. Naming a recorded result
+adds a binding without inventing another execution.
 
-**Names and cleanup.** Binding the same name to identical content is
-idempotent. Different content needs an explicit new revision or a different
-name. Show available revisions and freeze the exact revision on every
-recorded use. No history follows a moving label. Report space by category
+The default scope records a returned result with its actual scientific status
+or a raised exception with its diagnostic. Completed-only omits exceptions.
+Explicit-only leaves persistence to the caller. Comprehensive recording also
+includes observed calls inside the outer operation. These calls are published
+together once the outer operation ends. A storage failure cannot be mistaken
+for a failed scientific sample.
+
+**Approved P03 naming rule.** Binding the same name to identical content is
+idempotent. Reject different content under that name and tell the user to
+choose a new name. For example, save a six-layer surface as `Cu-100-6L` and
+an eight-layer surface as `Cu-100-8L`. No object-name revisions or implicit
+latest version exist. Keep the exact stored inputs and occurrence identities
+on every recorded use. Repeating a calculation creates a distinct attempt
+even if the output is identical.
+
+**Cleanup.** Report space by category
 and provide an explicit dry run showing affected items, protected references
 and estimated reclaimable bytes. Protect dependencies of surviving results,
-attempts, selections, checkpoints, revisions and datasets. Recheck references
+attempts, selections, checkpoints, named objects and datasets. Recheck references
 under the writer lock before applying confirmed cleanup. Never automatically
 prune scientific results or remove user-owned files.
 
@@ -241,12 +289,13 @@ normalization and relaxation protocol. Permit deliberate comparisons across
 labeled groups. Keep dimensionally incompatible quantities separate and
 preserve all scientific validation rules for deriving an energy.
 
-### S07 — Selections and revisions
+### S07 — Selections and membership history
 
 A saved selection defaults to fixed, ordered occurrence membership. A saved
 dynamic selection also stores its query or geometry, axes, transforms, scope
-and policy. Reevaluation can produce a new version. Preserve prior versions
-and expose membership differences. Explicitly freeze the version, ordered
+and policy. Reevaluation can produce a new membership snapshot. Preserve prior
+snapshots and expose membership differences. Use a distinct name when naming
+a changed snapshot. Explicitly freeze the snapshot, ordered
 members and originating evidence consumed by a calculation, export or dataset.
 Dynamic definitions cannot silently change earlier results.
 
@@ -333,7 +382,7 @@ project. A project may record lightweight export metadata on request.
 | --- | --- |
 | Optional companion file | JSON or YAML with source identities, units, relevant settings, paths and output metadata. For batches default to one consolidated file when enabled. Allow one per structure. |
 | External trajectory reference | User-selected location, format, owning attempt, available steps and integrity information. Keep trajectory bytes outside the project database. |
-| Reproducibility manifest | Export for one result and its transitive dependencies or for the full project. Include scientific inputs and revisions, settings, seeds, operations, attempts, software, calculator and resource evidence, conventions, external references and checksums as available. |
+| Reproducibility manifest | Export for one result and its transitive dependencies or for the full project. Include exact input snapshots and occurrences, settings, seeds, operations, attempts, software, calculator and resource evidence, conventions, external references and checksums as available. |
 | Dataset export | Preserve the existing validated population, split, schema, source evidence and checksum contract independently of optional companion files. |
 
 Prefer relative file references where meaningful. Allow explicit directory
@@ -367,7 +416,7 @@ rerunning a provider, downloading weights or copying credentials.
 5. **Restart.** Report completed, missing, interrupted, failed, unconverged and
    blocked items separately. Default to missing and interrupted items. Require
    explicit selection of other categories. Changed scientific controls create
-   a new declaration or revision. Resume from committed scientific boundaries
+   a new declaration. Resume from committed scientific boundaries
    with verified reuse. Preserve earlier attempts and the reason for each retry.
 
 The lightweight CLI covers inspection, validation, export, batch preparation,
@@ -385,8 +434,10 @@ of 10,000–100,000 returned candidate occurrences per project.
 The [P01 review](project-storage-decision.md#review-outcome) recommends
 local budgets, a logical schema, indexes, numerical encodings and a
 checkpoint policy. P02 adopted the v2 format and keeps exact occurrence
-retrieval internal. Precise checkpoint thresholds remain open. Review context activation and
-nesting, query syntax, revision resolution, batch interchange and the specific
+retrieval internal. P03 keeps scoped recording internal and rejects nesting.
+P03 enforces a permanent scope and immutable names. Both lineage and history
+are public. Precise checkpoint thresholds remain open. Review
+query syntax, batch interchange and the specific
 plotting and CLI interfaces at their owning milestones. Qualify scientific
 definitions before enabling new descriptors. No additional dependencies,
 release designation, migration or production changes follow from this proposal.

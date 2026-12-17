@@ -39,7 +39,7 @@ def test_export_exact_evidence_and_deterministic_bytes(tmp_path, joined_sample, 
     settings = (learning.settings(split=DatasetSplitSettings(1, 0, 0), duplicate_policy="skip")
                 if schema == "interface_learning" else DatasetSettings(identifier, duplicate_policy="skip"))
     db = tmp_path / "project"
-    with calm.open_project(db) as project:
+    with calm.open_project(db, potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("study", [source, source], settings=settings)
         source_id = project.lineage(source).root_content_id
         expected_graph = {node["content_id"] for node in project.lineage("study").nodes} - {dataset.content_id}
@@ -107,7 +107,7 @@ def test_export_exact_evidence_and_deterministic_bytes(tmp_path, joined_sample, 
 
 
 def test_export_validates_before_writing_and_supports_manifest_only(tmp_path, joined_sample):
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         learning_data = project.create_dataset("learning", [joined_sample], settings=learning.settings())
         interface_data = project.create_dataset("interface", [joined_sample.raw_energy.interface], settings=DatasetSettings())
     invalid = replace(interface_data, _validation=replace(interface_data.validate(), valid=False, errors=("fixture invalid",)))
@@ -127,7 +127,7 @@ def test_export_validates_before_writing_and_supports_manifest_only(tmp_path, jo
 
 
 def test_export_preserves_existing_and_concurrently_created_destination(tmp_path, joined_sample, monkeypatch):
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("interface", [joined_sample.raw_energy.interface], settings=DatasetSettings())
     existing = tmp_path / "existing"
     existing.mkdir()
@@ -155,7 +155,7 @@ def test_export_preserves_existing_and_concurrently_created_destination(tmp_path
 def test_export_failure_cleans_only_its_staging_directory(tmp_path, joined_sample, monkeypatch):
     import ase.io
 
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("interface", [joined_sample.raw_energy.interface], settings=DatasetSettings())
     unrelated = tmp_path / ".failed.tmp-unrelated"
     unrelated.mkdir()
@@ -174,7 +174,7 @@ def test_export_diagnostic_row_without_structure(tmp_path, joined_sample):
     failed = relax_interface(joined_sample.relaxation.input_interface, calculator=EMT(),
                              settings=RelaxSettings(fmax=1e-12, steps=1))
     assert not failed.converged
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("diagnostic", [failed, joined_sample.raw_energy.interface],
                                          settings=DatasetSettings(failure_policy="include"))
     out = tmp_path / "out"
@@ -189,7 +189,7 @@ def test_export_retains_calculated_adhesion_target_evidence(tmp_path, joined_sam
     references = evaluate_reference_energies(joined_sample.relaxation, calculator=EMT(), convention=convention,
                                              surface_relaxation=RelaxSettings(fmax=.5, steps=100))
     derived = derive_interfacial_energy(joined_sample.raw_energy, references, convention=convention)
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         project.create_dataset("adhesion", [derived], settings=DatasetSettings("calm.thermodynamic.v1"))
     with calm.open_project(tmp_path / "project") as project:
         dataset = project.load("adhesion")
@@ -206,7 +206,7 @@ def test_export_parent_identity_change_cannot_redirect_writes_or_cleanup(
         tmp_path, joined_sample, monkeypatch, parent_change, writer_fails):
     import ase.io
 
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("interface", [joined_sample.raw_energy.interface], settings=DatasetSettings())
     original = tmp_path / "original"
     original.mkdir()

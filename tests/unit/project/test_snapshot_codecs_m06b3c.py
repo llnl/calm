@@ -12,6 +12,9 @@ from ase.calculators.calculator import Calculator, all_changes
 
 pytest.importorskip("sqlalchemy")
 
+from calm import Potential
+from calm.calculators.spec import CalculatorSpec
+
 from calm.interface.refinement.scan import scan_strain_partition
 from calm.project.snapshot_project import open_snapshot_project
 from calm.exceptions import ProjectPersistenceError
@@ -69,7 +72,7 @@ def test_raw_strain_scan_roundtrip_and_content_vector(tmp_path, request):
         source, calculator=EMT(), target_metric="potential_energy_density_eV_per_A2",
         alphas=(0.0, 0.5, 1.0),
     )
-    store = open_snapshot_store(tmp_path / "strain.sqlite")
+    store = open_snapshot_store(tmp_path / "strain.sqlite", potential=Potential("ase", "EMT"))
     source_id, _source_record, graph = _interface_closure(store, source)
     point_records = [_interface_closure(store, point.interface) for point in scan.points]
     ids = tuple(item[0] for item in point_records)
@@ -106,7 +109,7 @@ def test_raw_strain_scan_roundtrip_and_content_vector(tmp_path, request):
 
 def test_public_snapshot_project_roundtrip_scan_interface_material(tmp_path, request):
     interface = request.getfixturevalue("cu_ni_interface")
-    project = open_snapshot_project(tmp_path / "public.calm")
+    project = open_snapshot_project(tmp_path / "public.calm", potential=Potential("ase", "EMT"))
     project.save(interface, name="interface")
     project.save(interface, name="interface-again")
     loaded = project.load("interface")
@@ -128,7 +131,7 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request)
         source, calculator=EMT(), convention=convention,
         target_metric="gamma_eV_per_A2", alphas=(0.0, 0.5, 1.0),
     )
-    store = open_snapshot_store(tmp_path / "gamma-scan.sqlite")
+    store = open_snapshot_store(tmp_path / "gamma-scan.sqlite", potential=Potential("ase", "EMT"))
     source_id, _source_record, source_graph = _interface_closure(store, source)
     sample_graphs = []
     sample_ids = []
@@ -199,7 +202,7 @@ def test_registry_save_reuses_the_candidate_and_its_surfaces(tmp_path, cu_ni_int
     from calm.project.storage import codecs
 
     registry = search_registry(cu_ni_interface, calculator=EMT(), steps=3, seed=17)
-    with open_snapshot_project(tmp_path / "registry.calm") as project:
+    with open_snapshot_project(tmp_path / "registry.calm", potential=Potential("ase", "EMT")) as project:
         with (
             patch.object(codecs, "encode_candidate", wraps=codecs.encode_candidate) as candidate,
             patch.object(codecs, "encode_surface", wraps=codecs.encode_surface) as surface,
@@ -219,7 +222,7 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request
     alpha_source = alpha_candidate.__wrapped__().build()
     scan = scan_strain_partition(alpha_source, calculator=_AlwaysFailAlpha(),
         target_metric="potential_energy_density_eV_per_A2", alphas=(0.0, 0.5, 1.0))
-    store = open_snapshot_store(tmp_path / "registry.sqlite")
+    store = open_snapshot_store(tmp_path / "registry.sqlite", potential=Potential("ase", "EMT"))
     source_id, _record, source_graph = _interface_closure(store, source)
     registry_states = [_interface_closure(store, sample.interface) for sample in registry.samples]
     registry_ids = tuple(state[0] for state in registry_states)
@@ -271,7 +274,7 @@ def test_failed_registry_initial_calculation_roundtrip(tmp_path, request):
     result = search_registry(source, calculator=FailInitial(), steps=3, seed=1)
     assert result.status == "failed" and result.best_point is None
     assert len(result.samples) == 1
-    store = open_snapshot_store(tmp_path / "failed-registry.sqlite")
+    store = open_snapshot_store(tmp_path / "failed-registry.sqlite", potential=CalculatorSpec.from_dict(result.calculator["spec"]))
     source_id, _record, graph = _interface_closure(store, source)
     state = _interface_closure(store, result.samples[0].interface)
     snapshot = encode_registry_search_result(result, dependency_content_ids=(source_id, state[0]))

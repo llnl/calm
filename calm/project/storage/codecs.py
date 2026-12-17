@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 import numpy as np
+from calm.operations.observation import suspended
 from calm.serialization.json import canonical_json
 from ase import Atoms
 
@@ -2500,6 +2501,7 @@ def decode_registry_search_result(snapshot: StoredSnapshot, dependencies: tuple[
     )
 
 
+@suspended()
 def decode_stored_record(record: Mapping[str, Any], *, allow_unknown_raw: bool = False) -> Any:
     """Decode a validated M06A record graph using this explicit codec dispatch."""
     graph = record.get("graph")

@@ -5,10 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-
-
 import numpy as np
 
+from calm.operations.observation import ObservableInput, observed
 from calm.calculators.runtime import resolve_calculator
 from calm.interface.building._kernel import _embed_2x2_in_3x3
 from calm.bulk.relaxation_contract import (
@@ -36,7 +35,7 @@ def _freeze_evidence(value: Any) -> Any:
     return value
 
 @dataclass(frozen=True, slots=True)
-class RelaxationResult:
+class RelaxationResult(ObservableInput):
     """Calculator-backed interface relaxation evidence and terminal geometry."""
 
     input_interface: Any
@@ -75,7 +74,7 @@ class RelaxationResult:
 
 
 @dataclass(frozen=True, slots=True)
-class EnergyResult:
+class EnergyResult(ObservableInput):
     """One raw total potential energy tied to an exact Interface snapshot."""
 
     interface: Any
@@ -211,6 +210,7 @@ def _terminal_interface(source: Any, atoms: Any) -> Any:
     )
 
 
+@observed
 def relax_interface(
     interface: Any,
     *,
@@ -341,6 +341,9 @@ def relax_interface(
             terminal_atoms = atoms.copy()
             terminal_atoms.info["calm:relaxation_calculator_uid"] = {
                 "calculator_uid": str(uid),
+                "spec": resolved.evidence.get("spec"),
+                **({"resource_sha256": resolved.evidence["resource_sha256"]}
+                   if "resource_sha256" in resolved.evidence else {}),
                 "protocol": effective.protocol,
                 "optimizer": "ASE.BFGS",
                 "cell_filter": "ASE.FrechetCellFilter" if effective.relax_cell else None,
@@ -401,6 +404,7 @@ def relax_interface(
         )
 
 
+@observed
 def evaluate_energy(
     interface: Any,
     *,

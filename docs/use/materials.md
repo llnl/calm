@@ -53,7 +53,7 @@ inputs separately when reproducibility requires them.
 Save material states only when they should be reopened by name:
 
 ```python
-with calm.open_project("material-study.calm") as project:
+with calm.open_project("material-study.calm", potential=potential) as project:
     project.save(material, name="cu-reference")
     project.save(result, name="cu-optimized-result")
     project.save(optimized, name="cu-optimized")

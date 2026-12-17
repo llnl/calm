@@ -65,7 +65,7 @@ def test_snapshot_counts_encoded_bytes_without_creating_files(tmp_path, capsys):
         db.executescript(
             """
             CREATE TABLE schema_info(schema_id TEXT);
-            INSERT INTO schema_info VALUES ('calm.snapshot_project.v2');
+            INSERT INTO schema_info VALUES ('calm.snapshot_project.v3');
             CREATE TABLE snapshots(kind TEXT, payload TEXT);
             CREATE TABLE snapshot_blocks(kind TEXT, data BLOB);
             INSERT INTO snapshot_blocks VALUES ('recipe', x'0001FF');

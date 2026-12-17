@@ -11,6 +11,8 @@ from ase.calculators.emt import EMT
 
 pytest.importorskip("sqlalchemy")
 
+from calm import Potential
+
 from calm.bulk.material import Material
 from calm import open_project
 from calm.bulk.optimization import optimize_bulk
@@ -165,7 +167,7 @@ def _write_energy_and_interface(store, interface):
 def test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip(
     tmp_path, cu_ni_interface
 ):
-    store = open_snapshot_store(tmp_path / "calculated.sqlite")
+    store = open_snapshot_store(tmp_path / "calculated.sqlite", potential=Potential("ase", "EMT"))
     interface_id, raw, energy_id = _write_energy_and_interface(store, cu_ni_interface)
     target_graph = store.read_snapshot(interface_id)["graph"]
     raw_record = encode_energy_result(raw, interface_content_id=interface_id)
@@ -240,7 +242,8 @@ def test_raw_energy_content_identity_depends_on_calculator_even_at_equal_energy(
 ):
     from dataclasses import replace
 
-    from calm import Potential
+    from calm.exceptions import ProjectPersistenceError
+    from calm.project.storage.codecs import decode_energy_result
 
     first, second = (
         evaluate_energy(cu_ni_interface, potential=Potential("ase", "EMT", options={
@@ -252,12 +255,15 @@ def test_raw_energy_content_identity_depends_on_calculator_even_at_equal_energy(
     # Hold the measured scalar fixed to test the content codec independently.
     same_energy = replace(second, total_energy_eV=first.total_energy_eV)
     path = tmp_path / "calculator-identity.calm"
-    with open_project(path) as project:
+    with open_project(path, potential=Potential("ase", "EMT")) as project:
         project.save(first, name="first")
-        project.save(same_energy, name="other-calculator")
-    with open_project(path) as project:
-        assert project.lineage("first").root_content_id != project.lineage("other-calculator").root_content_id
-        restored = project.load("other-calculator")
+        with pytest.raises(ProjectPersistenceError, match="potential"):
+            project.save(same_energy, name="other-calculator")
+        interface_id = project.lineage(cu_ni_interface).root_content_id
+        other = encode_energy_result(same_energy, interface_content_id=interface_id)
+        assert project.lineage("first").root_content_id != _normalize(other)[2]
+        assert project.names() == ("first",)
+        restored = decode_energy_result(other, cu_ni_interface)
         assert restored.total_energy_eV == first.total_energy_eV
         assert restored.calculator_evidence == second.calculator_evidence
 
@@ -281,7 +287,7 @@ def test_manual_reference_origin_roundtrip_retains_unverified_flag(tmp_path, cu_
     from calm.interface.settings import ReferenceEnergySettings
     from tests.unit.interface.test_standalone_manual_references_m05c import _manual_evidence
 
-    store = open_snapshot_store(tmp_path / "manual.sqlite")
+    store = open_snapshot_store(tmp_path / "manual.sqlite", potential=Potential("ase", "EMT"))
     interface_id, raw, energy_id = _write_energy_and_interface(store, cu_ni_interface)
     convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
     evidence = _manual_evidence(cu_ni_interface, raw, convention)
@@ -320,7 +326,7 @@ def test_calculated_surface_separation_reference_codec_roundtrip(tmp_path):
     from tests.unit.interface.test_standalone_surface_work_m05c import _convention
 
     interface = fixture_interface.__wrapped__()
-    store = open_snapshot_store(tmp_path / "surface-reference.sqlite")
+    store = open_snapshot_store(tmp_path / "surface-reference.sqlite", potential=Potential("ase", "EMT"))
     target_id, raw, raw_id = _write_energy_and_interface(store, interface)
     target_graph = store.read_snapshot(target_id)["graph"]
     convention = _convention("work_of_separation_unrelaxed_surfaces")
@@ -355,7 +361,7 @@ def test_calculated_relaxed_surface_adhesion_reference_codec_roundtrip(tmp_path)
     built = fixture_interface.__wrapped__()
     relaxed = relax_interface(built, calculator=EMT(), fmax=0.5, steps=5)
     assert relaxed.converged
-    store = open_snapshot_store(tmp_path / "adhesion-reference.sqlite")
+    store = open_snapshot_store(tmp_path / "adhesion-reference.sqlite", potential=Potential("ase", "EMT"))
     target_id, _target_record, target_graph = _interface_closure(store, relaxed.interface)
     raw = evaluate_energy(relaxed.interface, calculator=EMT())
     energy_record = encode_energy_result(raw, interface_content_id=target_id)

@@ -61,7 +61,7 @@ def test_learning_projection_and_reopen(tmp_path, sample, derived, monkeypatch):
     monkeypatch.setattr(EMT, "__init__", forbidden)
     monkeypatch.setattr(EMT, "calculate", forbidden)
     path = tmp_path / "project"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("learning", [sample], settings=settings())
         row, = dataset.to_rows()
         assert row["source_content_id"] == project.lineage(sample).root_content_id
@@ -103,7 +103,7 @@ def test_learning_rejects_invalid_joins(tmp_path, sample):
     unknown = replace(raw, calculator_evidence={"status": "unknown"})
     altered = replace(sample.relaxation, optimizer_residual_eV_per_A=sample.relaxation.settings.fmax * 2)
     derived = with_thermodynamic(sample)
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         for source, error, message in (
             (raw, TypeError, "explicit LearningSample"),
             (derived.thermodynamic, TypeError, "explicit LearningSample"),
@@ -126,7 +126,7 @@ def test_learning_duplicates_and_conflicting_evidence(tmp_path, sample):
                                                                               "limitation": "extra note"}))
     assert equivalent.raw_energy.calculator_evidence != raw.calculator_evidence
     conflict = with_thermodynamic(sample)
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         for second in (sample, equivalent):
             with pytest.raises(ValueError, match="Duplicate dataset source"):
                 project.create_dataset("invalid", [sample, second], settings=settings())
@@ -148,7 +148,7 @@ def test_learning_duplicates_and_conflicting_evidence(tmp_path, sample):
     ({"split": DatasetSplitSettings(train_fraction=.9)}, r"sum to 1\.0"),
 ])
 def test_learning_rejects_invalid_projection(tmp_path, sample, overrides, message):
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         with pytest.raises(ValueError, match=message):
             project.create_dataset("invalid", [sample], settings=settings(**overrides))
         assert not project.names()
@@ -161,7 +161,7 @@ def test_learning_shared_prototype_and_zero_fractions(tmp_path, sample):
     other = replace(sample, raw_energy=replace(sample.raw_energy, total_energy_eV=sample.raw_energy.total_energy_eV + 1))
     split = DatasetSplitSettings(train_fraction=0, validation_fraction=1, test_fraction=0, seed=17)
     path = tmp_path / "project"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         declared = settings(split=split, duplicate_policy="skip")
         dataset = project.create_dataset("grouped", [sample, other, sample], settings=declared)
         repeated = project.create_dataset("grouped", [sample, other, sample], settings=declared)
@@ -189,7 +189,7 @@ def test_learning_shared_prototype_and_zero_fractions(tmp_path, sample):
 
 
 def test_learning_schema_valid_but_not_ml_ready(tmp_path, sample):
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("learning", [sample], settings=settings())
         nonlearning = project.create_dataset("interface", [sample.raw_energy.interface], settings=DatasetSettings())
     dataset.validate().raise_for_errors()
@@ -222,7 +222,7 @@ def test_learning_finer_groups_detect_prototype_leakage(tmp_path, sample):
                        and decision(value).split_name != first.split_name)
     other = replace(sample, raw_energy=replace(sample.raw_energy, total_energy_eV=other_value))
     path = tmp_path / "project"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("leaky", [sample, other], settings=declared)
     with calm.open_project(path) as project:
         reopened = project.load("leaky")

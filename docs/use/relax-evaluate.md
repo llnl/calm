@@ -81,14 +81,14 @@ incompatible structures.
 ## Optional snapshot persistence
 
 ```python
-with calm.open_project("interface-study.calm") as project:
+with calm.open_project("cu-ni-emt.calm", potential=potential) as project:
     for name, result in (("relaxation", relaxation), ("raw-energy", raw),
                          ("references", references), ("adhesion", thermodynamic)):
         project.save(result, name=name)
 ```
 
-Snapshot names are immutable. Use a new name for changed structures, settings,
-calculators, or reference conventions. Legacy project databases are unsupported
+Use a new name for changed structures, settings or reference conventions.
+Use a separate project for a different potential. Legacy project databases are unsupported
 and are not migrated or modified; rerun from retained inputs into a new project.
 
 The periodic interface is normalized by its in-plane area and declared number

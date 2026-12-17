@@ -7,6 +7,8 @@ from typing import Any
 
 import numpy as np
 
+from calm.operations.observation import observed
+
 
 @dataclass(frozen=True, slots=True)
 class BulkOptimizationSettings:
@@ -110,6 +112,7 @@ class BulkOptimizationResult:
         )
 
 
+@observed
 def optimize_bulk(
     material: Any,
     *,

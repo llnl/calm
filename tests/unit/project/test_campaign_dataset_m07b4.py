@@ -28,7 +28,7 @@ def test_explicit_raw_dataset_provenance_policy_for_objects_and_names(tmp_path, 
     potential, search, recipe = population
     raw = relaxation.evaluate_energy(search.best.build(settings=recipe), potential=potential)
     evidence = {"status": "unknown", "calculator_uid": None, "limitation": "Unidentified test calculator"}
-    raw = replace(raw, calculator_evidence=evidence)
+    unknown = replace(raw, calculator_evidence=evidence)
     strict = DatasetSettings("calm.raw_energy.v1")
     permissive = replace(strict, require_complete_provenance=False)
     settings = calm.CampaignSettings(("dataset",), dataset_source="explicit", dataset_settings=strict)
@@ -37,16 +37,17 @@ def test_explicit_raw_dataset_provenance_policy_for_objects_and_names(tmp_path, 
         path = tmp_path / str(index)
         case = calm.CampaignCase("pair", search.surface_a, search.surface_b,
                                             initial_dataset_results=(source,))
-        with calm.open_project(path) as project:
+        with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
+            with pytest.raises(ProjectPersistenceError, match="calculator identity"):
+                project.save(unknown, name="saved")
+            with pytest.raises(ValueError, match="Incomplete dataset provenance"):
+                project.create_campaign(name="strict", cases=(replace(case, initial_dataset_results=(unknown,)),),
+                                        settings=settings)
+            with pytest.raises(ProjectPersistenceError, match="calculator identity"):
+                project.create_campaign(name="invalid", cases=(replace(case, initial_dataset_results=(unknown,),
+                                        dataset_settings=permissive),), settings=settings)
+            assert project.names() == ()
             project.save(raw, name="saved")
-            with pytest.raises(ProjectPersistenceError, match="calculator identity evidence is invalid"):
-                project.load("saved")
-            error, message = ((ValueError, "Incomplete dataset provenance") if index == 0 else
-                              (ProjectPersistenceError, "calculator identity evidence is invalid"))
-            with pytest.raises(error, match=message):
-                project.create_campaign(name="strict", cases=(case,), settings=settings)
-            assert project.names() == ("saved",)
-
             campaign = project.create_campaign(name="study", cases=(replace(case, dataset_settings=permissive),),
                                                settings=settings)
             declaration_id = campaign.declaration_id
@@ -55,22 +56,21 @@ def test_explicit_raw_dataset_provenance_policy_for_objects_and_names(tmp_path, 
             assert campaign.declaration_id == declaration_id
             assert campaign.effective_settings[0].dataset_settings == permissive
             initial, = campaign.cases[0].initial_dataset_results
-            assert initial.calculator_evidence == evidence
+            assert initial.calculator_evidence == raw.calculator_evidence
             report = campaign.run()
             assert report.status == "completed"
             dataset = report.cases[0].dataset
-            assert dataset.members[0].calculator_evidence == evidence
-            assert dataset.to_rows()[0]["raw_energy.calculator_id"] is None
-            assert [issue.code for issue in dataset.validate().issues] == ["incomplete_provenance"]
+            assert dataset.members[0].calculator_evidence == raw.calculator_evidence
+            assert dataset.to_rows()[0]["raw_energy.calculator_id"] == raw.calculator_evidence["calculator_uid"]
+            assert dataset.validate().ok
             ids = _identity(project, report.cases[0].stages[-1])
         with calm.open_project(path) as project:
             reopened, = project.load("study").reports()
             assert _identity(project, reopened.cases[0].stages[-1]) == ids
             assert reopened.to_rows() == report.to_rows()
             assert reopened.cases[0].dataset.content_id == dataset.content_id
-            assert project.load(dataset.name).members[0].calculator_evidence == evidence
-            with pytest.raises(ProjectPersistenceError, match="calculator identity evidence is invalid"):
-                project.load("saved")
+            assert project.load(dataset.name).members[0].calculator_evidence == raw.calculator_evidence
+            assert project.load("saved").calculator_evidence == raw.calculator_evidence
             outcomes.append((declaration_id, ids, dataset.content_id, dataset.to_rows(), report.to_rows()))
     assert outcomes[0] == outcomes[1]
 
@@ -99,7 +99,7 @@ def test_managed_dataset_matches_explicit_population(tmp_path, population, mode,
     stages = {"explicit": (), "interface": ("build",), "learning": ("relax", "energy")}.get(mode, ("energy",))
     path = tmp_path / "project"
     oracle_path = tmp_path / "oracle"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         if mode == "explicit":
             project.save(interface, name="saved")
             monkeypatch.setattr(type(potential), "calculator", lambda *_: pytest.fail("calculator initialized"))
@@ -127,7 +127,7 @@ def test_managed_dataset_matches_explicit_population(tmp_path, population, mode,
             terminal = next(item for item in case_report.stages[-2].results if isinstance(item, InterfacialEnergyResult))
             expected = ((LearningSample(case_report.stages[0].results[0], terminal.energy, terminal),)
                         if mode == "learning" else (terminal,))
-        with calm.open_project(oracle_path) as oracle:
+        with calm.open_project(oracle_path, potential=calm.Potential("ase", "EMT")) as oracle:
             direct = oracle.create_dataset(dataset.name, expected, settings=settings)
             assert direct.content_id == dataset.content_id and direct.to_rows() == dataset.to_rows()
         if mode == "learning":
@@ -148,7 +148,7 @@ def test_managed_dataset_preflight(population, tmp_path):
     a, b = search.surface_a, search.surface_b
     case = calm.CampaignCase("pair", a, b)
     settings = calm.CampaignSettings(("dataset",), dataset_settings=DatasetSettings(), dataset_source="explicit")
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         for candidate, controls, message in (
             (case, settings, "requires initial_dataset_results"),
             (case, replace(settings, dataset_source="raw_energy"), "requires schema"),
@@ -182,7 +182,7 @@ def test_managed_dataset_resume_reselects_and_respects_names(tmp_path, populatio
         return raw
 
     monkeypatch.setattr(relaxation, "evaluate_energy", evaluate)
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         occupied = project.create_dataset("study_conflict_dataset", [replace(raw, total_energy_eV=raw.total_energy_eV + 1)],
                                           settings=settings.dataset_settings)
         campaign = project.create_campaign(name="study", cases=cases, settings=settings)
@@ -208,7 +208,7 @@ def test_managed_dataset_join_preflight_rejects_invalid_evidence(tmp_path, popul
     assert relaxed.converged
     raw = relaxation.evaluate_energy(interface, potential=potential)
     case = calm.CampaignCase("pair", search.surface_a, search.surface_b)
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         with pytest.raises(ValueError, match="same exact Interface"):
             project.create_campaign(name="study", cases=(replace(case, initial_dataset_results=(LearningSample(relaxed, raw),)),
                 ), settings=calm.CampaignSettings(("dataset",), dataset_source="explicit", dataset_settings=learning.settings()))
@@ -225,7 +225,7 @@ def test_dataset_checkpoint_error_aborts_attempt(tmp_path, population, monkeypat
     interface = search.best.build(settings=recipe)
     case = calm.CampaignCase("pair", search.surface_a, search.surface_b, initial_dataset_results=(interface,))
     settings = calm.CampaignSettings(("dataset",), dataset_source="explicit", dataset_settings=DatasetSettings())
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="study", cases=(case,), settings=settings)
 
         def fail(*args, **kwargs):

@@ -12,6 +12,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
+from calm.calculators.spec import CalculatorSpec
+
 from calm.interface.search import search_interfaces
 from calm.project.storage.codecs import (
     decode_stored_record,
@@ -350,7 +352,7 @@ def test_interface_built_and_relaxed_state_roundtrips_without_reconstruction(tmp
                                "snapshot:v1:" + "c" * 64),
     )
     assert built_record.payload["atoms_info"]["calm:interface_construction"]["schema"] == "calm.interface_construction.v2"
-    store = open_snapshot_store(tmp_path / "interface.sqlite")
+    store = open_snapshot_store(tmp_path / "interface.sqlite", potential=CalculatorSpec(family="test", model="zero-force", version="1", source="M06B2"))
     from calm.project.storage.codecs import encode_candidate
     source_ids = _surface_dependencies(store, (candidate.surface_a, candidate.surface_b))
     candidate_record = encode_candidate(candidate, surface_a_content_id=source_ids[0], surface_b_content_id=source_ids[1])

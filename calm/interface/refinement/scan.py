@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from calm.operations.observation import observed
 from calm.exceptions import UnsupportedOperationError
 
 from calm.interface.refinement.contract import (
@@ -117,6 +118,7 @@ class _ImmutableArray(np.ndarray):
         super().setflags(write=write, align=align, uic=uic)
 
 
+@observed
 def scan_strain_partition(
     interface: Any,
     *,

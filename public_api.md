@@ -4,9 +4,14 @@ Use `import calm` for standalone science and optional snapshot management.
 `calm.types` supplies stable supporting annotations and evidence types, not a
 second workflow API. Read and write external atomistic structures with ASE.
 
-Open snapshot projects with `calm.open_project(path)`. The result is a
-`calm.Project` for explicit save/load, lineage, campaigns, and datasets. It
+Create a geometry-only project with `calm.open_project(path)` or bind one
+potential at creation with `calm.open_project(path, potential=potential)`.
+Reopening by path preserves the original scope in `project.potential`.
+A `calm.Project` supports immutable names, save/load, lineage, history,
+campaigns and datasets. It
 rejects incompatible legacy project directories without migrating them.
+Use `calm.open_project(path, read_only=True)` to inspect an existing project
+without allowing writes. Opening a handle never starts recording.
 Calculators, project persistence, and table conversion are only needed for
 workflows that request them. The [API reference](docs/reference/public-api.md)
 provides signatures and result attributes.
@@ -119,7 +124,8 @@ provides signatures and result attributes.
 | Project.load | project | Read the typed snapshot bound to an exact name. |
 | Project.names | project | List saved names in sorted order. |
 | Project.create_dataset | datasets | Save an explicit ordered population of scientific results. |
-| Project.lineage | queries_and_provenance | Inspect the retained snapshot dependency graph. |
+| Project.lineage | queries_and_provenance | Trace scientific dependencies and downstream consumers. |
+| Project.history | queries_and_provenance | Inspect recorded attempts, settings and outcomes. |
 | Project.create_campaign | campaigns | Save an immutable managed campaign declaration. |
 | Project.close | project | Close project storage without invalidating detached results. |
 <!-- project-method-table:end -->

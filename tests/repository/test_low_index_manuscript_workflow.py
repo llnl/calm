@@ -67,7 +67,7 @@ def test_bounded_manuscript_workflow(tmp_path, monkeypatch):
     monkeypatch.setattr(components, "MILLERS", (miller,))
     monkeypatch.setattr(components, "OUTPUT_DIR", output)
 
-    with calm.open_project(project_dir) as project:
+    with calm.open_project(project_dir, potential=potential) as project:
         producer.run(project, potential)
 
     with calm.open_project(project_dir) as project:
@@ -109,7 +109,8 @@ def test_bounded_manuscript_workflow(tmp_path, monkeypatch):
         assert energy.calculator_evidence == relaxation.calculator_evidence == registry.calculator == strain.calculator
         assert relaxation.converged and relaxation.max_force_eV_per_A <= refine.RELAX_SETTINGS.fmax
         atoms = built.to_ase()
-        normal = np.cross(*atoms.cell.array[:2]); normal /= np.linalg.norm(normal)
+        normal = np.cross(*atoms.cell.array[:2])
+        normal /= np.linalg.norm(normal)
         za = atoms.positions[built.side_a_indices] @ normal
         zb = atoms.positions[built.side_b_indices] @ normal
         assert atoms.pbc.all()

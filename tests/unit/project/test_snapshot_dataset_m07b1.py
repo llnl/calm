@@ -42,7 +42,7 @@ def test_snapshot_dataset_exact_population_and_detached_reopen(tmp_path, interfa
     monkeypatch.setattr(EMT, "__init__", forbidden)
     settings = DatasetSettings(schema_version=f"calm.{schema}.v1")
     path = tmp_path / "project"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         dataset = project.create_dataset("explicit", iter(sources), settings=settings)
         assert project.names() == ("explicit",)
         lineage = project.lineage("explicit")
@@ -88,7 +88,7 @@ def test_snapshot_dataset_duplicate_and_failure_policies(tmp_path, interface_fix
     interface = interface_fixture
     failed = relax_interface(interface, calculator=EMT(), settings=RelaxSettings(fmax=1e-12, steps=1))
     assert not failed.converged
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         with pytest.raises(ValueError, match="Duplicate dataset source"):
             project.create_dataset("dupe", (interface, interface), settings=DatasetSettings())
         with pytest.raises(ValueError, match="Nonconverged dataset source"):
@@ -118,7 +118,7 @@ def test_snapshot_dataset_incompatible_population_and_transaction(tmp_path, inte
     excess = _thermodynamic(raw, "interface_excess_strained_bulk")
     separation = _thermodynamic(raw, "work_of_separation_unrelaxed_surfaces")
     settings = DatasetSettings()
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         with pytest.raises(TypeError, match="Unsupported dataset source EnergyResult"):
             project.create_dataset("invalid", (interface, raw), settings=settings)
         with pytest.raises(ValueError, match="Incompatible thermodynamic"):
@@ -140,11 +140,14 @@ def test_snapshot_dataset_complete_provenance_policy(tmp_path, interface_fixture
     unknown = replace(raw, calculator_evidence={"status": "unknown", "calculator_uid": None,
                                                 "limitation": "Unidentified test calculator"})
     settings = DatasetSettings("calm.raw_energy.v1")
-    with calm.open_project(tmp_path / "project") as project:
+    with calm.open_project(tmp_path / "project", potential=calm.Potential("ase", "EMT")) as project:
         with pytest.raises(ValueError, match="Incomplete dataset provenance"):
             project.create_dataset("strict", (unknown,), settings=settings)
-        dataset = project.create_dataset("permissive", (unknown,), settings=replace(
-            settings, require_complete_provenance=False))
-        assert dataset.to_rows()[0]["raw_energy.calculator_id"] is None
-        assert dataset.validate().ok and dataset.validate().issues[0].code == "incomplete_provenance"
+        permissive = replace(settings, require_complete_provenance=False)
+        with pytest.raises(ProjectPersistenceError, match="calculator identity"):
+            project.create_dataset("permissive", (unknown,), settings=permissive)
+        assert project.names() == ()
+        dataset = project.create_dataset("permissive", (raw,), settings=permissive)
+        assert dataset.to_rows()[0]["raw_energy.calculator_id"] == raw.calculator_evidence["calculator_uid"]
+        assert dataset.validate().ok
         assert project.load("permissive").validate() == dataset.validate()

@@ -14,7 +14,7 @@ from pathlib import Path
 import sqlite3
 
 # Keep this reader independent of CALM imports and their optional dependencies.
-SUPPORTED_SCHEMA = "calm.snapshot_project.v2"
+SUPPORTED_SCHEMA = "calm.snapshot_project.v3"
 
 
 def measure(source: Path) -> dict[str, object]:

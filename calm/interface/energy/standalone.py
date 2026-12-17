@@ -10,6 +10,7 @@ from typing import Any, Mapping
 
 import numpy as np
 
+from calm.operations.observation import ObservableInput, observed
 from calm.exceptions import IncompatibleReferenceError, UnsupportedOperationError
 
 from calm.keys._canonical_v2 import (
@@ -300,7 +301,7 @@ class SurfaceReference:
 
 
 @dataclass(frozen=True, slots=True)
-class ReferenceEnergySet:
+class ReferenceEnergySet(ObservableInput):
     """A compatible, calculator-backed pair of strained-bulk references."""
 
     interface: Any
@@ -868,6 +869,7 @@ def _derive_surface_energy(
     )
 
 
+@observed
 def manual_reference_energies(
     energy: Any,
     *,
@@ -1080,6 +1082,7 @@ def manual_reference_energies(
         ),
     )
 
+@observed
 def evaluate_reference_energies(
     target: Any,
     *,
@@ -1359,6 +1362,7 @@ def evaluate_reference_energies(
     )
 
 
+@observed
 def derive_interfacial_energy(
     energy: Any,
     references: ReferenceEnergySet,

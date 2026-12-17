@@ -1,6 +1,6 @@
 # CALM project redesign roadmap
 
-- **Status** — P01 and the [P02 compact search slice](project-storage-v2.md) complete, 16 December 2026
+- **Status** — P01, [P02](project-storage-v2.md) and [P03](#p03--record-operations-and-protect-history) complete. P04 is next.
 - **Target** — [Project redesign specification](project-redesign.md)
 - **Starting point** — `develop/v1.1` at `fc46916`, with `v1.0.0` at `682e096` as the scientific baseline
 
@@ -9,7 +9,7 @@ find and build an exact candidate from a large saved population before adopting
 a schema. Preserve the ability to do every scientific calculation without a
 database throughout the work.
 
-P03–P11 remain proposed follow-on milestones. The
+P04–P11 remain proposed follow-on milestones. The
 [earlier M00–M09 plan](implementation-roadmap.md) retains its own numbering
 and completion criteria. See the [decision map](#5-decision-coverage) for
 the requirements behind each milestone.
@@ -22,7 +22,7 @@ criteria. P01 uses disposable databases.
 | --- | --- | --- |
 | P01 | Existing scientific path | Disposable storage prototypes, workloads, measured trade-offs and a recommended storage contract |
 | P02 | P01 decision | Compact project persistence and exact candidate retrieval |
-| P03 | P02 | Recording contexts, attempt history, revisions and local concurrency |
+| P03 | P02 | Permanent project scope, immutable names, recording contexts, lineage, attempt history and local concurrency |
 | P04 | P03 | Discovery, typed queries, selection history and safe cleanup |
 | P05 | P02 | Original ASE input and property transfer |
 | P06 | P04, P05 | Characterization for materials, surfaces and interfaces |
@@ -63,8 +63,8 @@ checks for each layout. Keep the current checkout and existing projects intact.
    [codecs](../calm/project/storage/codecs.py). Attribute bytes to scientific
    data, indexes, edges, duplicated evidence and database overhead.
 2. Prototype normalized shared dependencies, exact recipes and occurrence
-   rows with indexes for the actual query workload. Keep operation and
-   revision history distinct from scientific identity.
+   rows with indexes for the actual query workload. Keep operation attempts
+   and name bindings distinct from scientific identity.
 3. Compare a variant with lossless, independently addressable numerical blocks
    for larger payloads while retaining searchable scalar fields. Include
    random access, verification and rewrite costs. Test whether compression
@@ -202,21 +202,86 @@ single-member operation stays internal by maintainer decision. Public
 
 ### P03 — Record operations and protect history
 
-Implement scoped observation, single-writer access, explicit read-only opening,
-exact names, labels and revisions. Agree on activation, nesting and conflict
-handling before adding a public entry point.
+Implement [permanent project scope and immutable names](project-redesign.md#s05--recording-access-and-lifecycle)
+and [separate lineage and history views](project-redesign.md#s03--identity-and-relationships).
+Keep recording internal, reject nested scopes and allow explicit read-only
+opening alongside a single local writer.
 
+- Create a geometry-only project. Generate, save, reopen and build an exact
+  candidate without loading a calculator. Reject attaching a potential later,
+  running a managed energy calculation or saving an energy-bearing result.
+  Confirm standalone work remains independent of the open project.
+- Create a separate single-potential project. Run and reopen a matching Cu/Ni
+  ASE EMT calculation. Reject a conflicting potential at reopen, in a campaign
+  case, during recording and in a saved result or dataset dependency. Check
+  that rejected work leaves existing data intact and that read-only inspection
+  requires no calculator initialization.
+- Save the same object twice under one name. Confirm a different object under
+  that name fails atomically. Save it under a distinct name and verify that
+  all earlier consumers still resolve the original. Remove the prototype's
+  object-name revisions. Keep descriptive labels and exact occurrence IDs.
 - Run the same calculation standalone, explicitly saved and automatically
   recorded. Compare scientific results. Exercise each recording policy,
   exception exit and independent execution contexts. No duplicate attempt
   arises when a recorded result is named.
-- Trace a repeated operation with one failure and one success in both
-  directions. Preserve distinct attempts even with identical scientific
-  content. Reject silent rebinding. Create a deliberate revision and confirm
-  that earlier consumers still resolve the original.
+- Trace an interface upstream to the chosen search member and downstream to
+  a relaxed structure with `project.lineage()`. Use `project.history()` on the
+  same input to inspect a failed calculation and two successful attempts with
+  identical outputs. Preserve all three events without inventing a structure
+  for the failure. Verify both views after opening read-only. A standalone
+  save with no recorded calls must have no fabricated attempts.
 - Exercise multiple readers and competing writers in separate local processes.
   Verify consistent committed reads, no write from a read-only handle, a
   bounded conflict and recovery after a killed writer.
+
+**Implemented and qualified.** The [project facade](../calm/project/snapshot_project.py)
+opens new projects in `calm.snapshot_project.v3`. A project is permanently
+geometry-only or bound to the potential supplied at creation. Reopening by
+path adopts the stored declaration. Supplying a potential checks compatibility.
+The [scope checks](../calm/project/scope.py) cover managed calculations,
+campaign overrides and transitive scientific dependencies. Stored declarations
+include checksums for supplied local model and parameter files. Provider aliases
+carry the declared identity and options. CALM cannot attest to inaccessible
+provider-managed weights from an alias alone.
+
+- [Scope controls](../tests/unit/project/test_scope_p03.py) build an exact
+  occurrence after closing a geometry-only project, reject attempts to add
+  a calculator, exercise Cu/Ni EMT and reject conflicting results before
+  publication. A fresh read-only process reopens energy evidence with
+  calculator initialization disabled. Lightweight file fixtures cover changed
+  weights, missing resources and a borrowed calculator loaded before a change.
+- [Recording controls](../tests/unit/project/test_recording_p03.py) compare
+  standalone, saved and recorded calculations, exercise all four internal
+  policies, reject nesting, isolate threads and tasks and inject a failed
+  publication during a scan. A second save of identical content under the
+  same name succeeds. A conflict requires a new name. No name revisions exist.
+- [Lineage and history](../calm/project/storage/history.py) expose scientific
+  relationships and recorded attempts separately. Checks trace one exact
+  member of a multi-member search, follow a build to its relaxed structure
+  and distinguish a failure from two successes with the same output. Campaign
+  history reads committed checkpoints with run times and reuse evidence.
+  Explicit saves alone create no attempts.
+- [Local process controls](../tests/unit/project/test_access_p03.py) exercise
+  two simultaneous readers, a competing writer with a 30 ms test timeout and
+  recovery after killing a writer, including uncommitted pages spilled to disk.
+  The normal local wait is five seconds. A read-only handle cannot create a
+  database, execute campaigns or acquire the campaign writer lock.
+
+**Qualification in `calm-science`.** The combined project, API, documentation,
+calculator and tutorial selection passed 403 tests. The surfaces, matching,
+construction, refinement and energy selection passed 128 tests. The bounded
+manuscript and example selection passed 17 tests. A subsequent 75-test
+selection checked the final lineage cases, documentation and local recovery.
+A final 67-test run covered P03, compact search retrieval, calculator
+interoperability and missing local weights. These runs overlap. No tests were
+skipped. A disposable copy of P02
+(`76afe1d`) and the P03 checkout each rejected the other's database and
+preserved every file byte for byte. No migration was added.
+
+Comprehensive recording holds nested calls until the outer operation ends.
+Only committed data survives interruption. Distributed writers, shared
+cluster filesystems, provider downloads and long-running job recovery were
+outside this qualification.
 
 ### P04 — Find, select and maintain a study
 
@@ -283,7 +348,7 @@ missing-value semantics.
   60 failed and 40 unconverged. The default restart selects exactly 100.
   Separately test missing inputs and blocked dependents. Explicitly retry a
   failed item and retain both attempts. Changing settings, model identity or
-  input revision must prevent silent reuse. Exercise opt-in individual reuse
+  input content must prevent silent reuse. Exercise opt-in individual reuse
   and verified campaign resume separately.
 
 ### P09 — Explore and select visually
@@ -364,7 +429,7 @@ and retention questions.
 | 23–26 | Checkpoints, independent jobs, external scheduler and selective restart | S12 | P08, P10 |
 | 27–31 | Navigation, no legacy compatibility, ASE preservation, context and CLI | Section 1, S02, S05, S06, S12 | P03–P05, P10 |
 | 32–35 | Database first, query scope, contextual ranking and verified reuse | S03, S04, S06, S10 | P01–P04, P08 |
-| 36–38 | Protected cleanup, explicit revisions and descriptive labels | S03, S05 | P03, P04 |
+| 36–38 | Protected cleanup, immutable names and descriptive labels | S03, S05 | P03, P04 |
 | 39–43 and follow-up | Compressed blocks, three scenarios at 10,000–100,000 occurrences, optional million-occurrence stress tests, measured budgets and 10,000 structures at 500 atoms | S04, section 6 | P01, P11 |
 | 44–48 | Available final evidence, retention overrides, external trajectories, relocation and one writer | S05, S10, S11 | P03, P07 |
 | 49 | Specification and roadmap first | Both proposals | P01 complete |

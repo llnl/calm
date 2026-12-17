@@ -19,7 +19,9 @@
       "implementation": "calm.project.snapshot_project.SnapshotProject",
       "group": "queries_and_provenance",
       "purpose": "Project operations for immutable supported scientific snapshots.",
-      "members": []
+      "members": [
+        "potential"
+      ]
     },
     {
       "name": "open_project",
@@ -961,7 +963,12 @@
     {
       "name": "lineage",
       "group": "project",
-      "purpose": "Inspect the retained snapshot dependency graph."
+      "purpose": "Trace scientific dependencies and downstream consumers."
+    },
+    {
+      "name": "history",
+      "group": "project",
+      "purpose": "Inspect recorded attempts, settings and outcomes."
     },
     {
       "name": "create_campaign",
@@ -1343,7 +1350,7 @@
     "Project.structures"
   ],
   "persistence": {
-    "database_schema_version": "calm.snapshot_project.v2",
+    "database_schema_version": "calm.snapshot_project.v3",
     "compatibility_policy": "exact_snapshot_only",
     "automatic_migration": false,
     "in_place_repair": false

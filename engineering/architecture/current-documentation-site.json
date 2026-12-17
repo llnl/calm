@@ -664,7 +664,7 @@
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
       "top_level_exports": 62,
-      "project_operations": 7,
+      "project_operations": 8,
       "returned_object_types": 20,
       "supporting_types": 23,
       "table_view_owners": 0

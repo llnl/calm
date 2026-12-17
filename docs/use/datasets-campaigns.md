@@ -5,13 +5,16 @@
 ## Dataset from explicit results
 
 Datasets and campaigns require the optional project extra. A dataset declaration
-specifies source population, schema, grouping, units, split, and failure policy;
-it is more than a CSV export.
+specifies source population, schema, grouping, units, split, and failure policy.
+the project checks every source against its fixed potential. These examples
+reopen the EMT project saved in [Relax and evaluate](relax-evaluate.md).
+Even a dataset with relaxed completeness requirements must have enough
+calculator evidence to verify the project potential.
 
 ```python
 import calm
 
-with calm.open_project("study.calm") as project:
+with calm.open_project("cu-ni-emt.calm") as project:
     relaxation = project.load("relaxation")
     adhesion = project.load("adhesion")
     raw = adhesion.energy
@@ -41,7 +44,7 @@ them when several cases share a workflow policy, not as a prerequisite for an
 ordinary standalone calculation.
 
 ```python
-with calm.open_project("study.calm") as project:
+with calm.open_project("cu-ni-emt.calm") as project:
     adhesion = project.load("adhesion")
     interface = adhesion.energy.interface
     case = calm.CampaignCase(

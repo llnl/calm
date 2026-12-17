@@ -13,6 +13,8 @@ from ase.calculators.emt import EMT
 
 pytest.importorskip("sqlalchemy")
 
+from calm import Potential
+
 from calm.bulk.material import Material
 from calm.bulk.optimization import optimize_bulk
 from calm.interface.search import search_interfaces
@@ -157,7 +159,7 @@ def _store_interface(store, interface, name):
 
 def test_converged_and_nonconverged_bulk_results_roundtrip(tmp_path, cu_bulk_results):
     source, converged, displaced, nonconverged = cu_bulk_results
-    store = open_snapshot_store(tmp_path / "bulk-results.sqlite")
+    store = open_snapshot_store(tmp_path / "bulk-results.sqlite", potential=Potential("ase", "EMT"))
     for label, result, input_state in (
         ("converged", converged, source),
         ("nonconverged", nonconverged, displaced),
@@ -194,7 +196,7 @@ def test_converged_and_nonconverged_bulk_results_roundtrip(tmp_path, cu_bulk_res
 
 
 def test_relaxation_result_roundtrip_fixed_and_inplane_with_nonconvergence(tmp_path, cu_ni_interface):
-    store = open_snapshot_store(tmp_path / "relax-results.sqlite")
+    store = open_snapshot_store(tmp_path / "relax-results.sqlite", potential=Potential("ase", "EMT"))
     input_id = _store_interface(store, cu_ni_interface, "input-interface")
     restored_input = decode_stored_record(store.read_snapshot(input_id))
     outputs = [
@@ -291,7 +293,7 @@ def test_relaxation_result_content_fingerprint_golden_vector(cu_ni_interface):
 
 def test_result_fresh_process_reopen_and_detached_material(tmp_path, cu_bulk_results):
     source, result, _displaced, _nonconverged = cu_bulk_results
-    store = open_snapshot_store(tmp_path / "fresh.sqlite")
+    store = open_snapshot_store(tmp_path / "fresh.sqlite", potential=Potential("ase", "EMT"))
     input_record = encode_material(source)
     input_id = store.write_snapshot(input_record)
     output_record = encode_material(
@@ -328,7 +330,7 @@ def test_result_fresh_process_reopen_and_detached_material(tmp_path, cu_bulk_res
 
 def test_relaxation_result_fresh_process_reopen_and_detached_interface(tmp_path, cu_ni_interface):
     result = relax_interface(cu_ni_interface, calculator=EMT(), relax_cell=False, fmax=0.5, steps=2)
-    store = open_snapshot_store(tmp_path / "relax-fresh.sqlite")
+    store = open_snapshot_store(tmp_path / "relax-fresh.sqlite", potential=Potential("ase", "EMT"))
     input_id = _store_interface(store, cu_ni_interface, "input")
     parent = store.read_snapshot(input_id)
     candidate_id = next(cid for role, _ordinal, cid in parent["dependencies"] if role == "candidate")

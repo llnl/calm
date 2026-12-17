@@ -103,7 +103,7 @@ if with_project:
     from calm.types import LearningSample
 
     path = Path(sys.argv[2]) / 'study'
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=potential) as project:
         project.save(search, name='search')
         project.save(raw, name='raw')
         raw_id = project.lineage('raw').root_content_id
@@ -143,7 +143,7 @@ def test_public_science_and_snapshot_workflow(tmp_path):
     interface = search.best.build()
     raw = calm.evaluate_energy(interface, calculator=EMT())
     path = tmp_path / "study"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         assert type(project) is calm.Project
         project.save(raw, name="raw")
         case = calm.CampaignCase("pair", surface, surface, initial_dataset_results=("raw",))

@@ -133,7 +133,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     energy = derive_interfacial_energy(raw, references, convention=convention)
     # --8<-- [end:refine-energies]
 
-    with open_project(project_dir) as project:
+    with open_project(project_dir, potential=potential) as project:
         for name, result in ((SEARCH_NAME, search), ("strain", strain), ("registry", registry),
                              ("relaxation", relaxation), ("adhesion", energy)):
             project.save(result, name=name)

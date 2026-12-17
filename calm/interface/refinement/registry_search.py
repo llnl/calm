@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from calm.operations.observation import observed
 from calm.interface.refinement.contract import stable_registry_seed
 from calm.interface.refinement.registry import RegistryProposalRecord
 from calm.keys._canonical_v2 import (
@@ -259,6 +260,7 @@ def _operation_id(seed_base: str, requested_seed: int | None) -> str:
     return f"science:operation:v1:{digest}"
 
 
+@observed
 def search_registry(
     interface: Any,
     *,

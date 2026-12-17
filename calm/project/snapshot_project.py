@@ -10,8 +10,11 @@ import fcntl
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from calm.calculators.potential import Potential
 from calm.exceptions import ProjectPersistenceError
-from calm.project.storage import codecs
+from calm.operations.observation import observe_with, suspended
+from calm.project.recording import Origins, POLICIES, Recorder
+from calm.project.storage import codecs, history
 from calm.project.storage.store import SnapshotNameConflictError, SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
 
 if TYPE_CHECKING:
@@ -27,7 +30,9 @@ class LineageSummary:
         self.root_content_id = root_content_id
         self.nodes = tuple({
             "content_id": cid, "kind": row["kind"], "scientific_id": row["scientific_id"],
-            "status": row["payload"].get("status"),
+            "status": row["status"], "names": tuple(row["names"]),
+            "occurrence_id": row["occurrence_id"], "rank": row["rank"],
+            "label": row["kind"].replace("_", " ").title() + " · " + (row["names"][0] if row["names"] else cid[-10:]),
         } for cid, row in sorted(graph.items()))
         self.edges = tuple({
             "owner_id": cid, "role": role, "ordinal": ordinal, "dependency_id": dependency,
@@ -43,24 +48,41 @@ class SnapshotProject:
 
     def __init__(self, store: SnapshotStore, path: Path):
         self._store, self.path = store, path
+        self._origins = Origins()
 
+    @contextmanager
+    def _record(self, *, policy: str = "default"):
+        """Observe this task only. The default retains completed and failed calls."""
+        self._store.ensure_writable()
+        if policy not in POLICIES:
+            raise ValueError(f"Recording policy must be one of {POLICIES}.")
+        with observe_with(Recorder(self, policy)):
+            yield self
+
+    @property
+    def potential(self) -> Potential | None:
+        """Return the fixed potential declaration, or None for a geometry-only project."""
+        return self._store.scope.potential
+
+    @suspended()
     def save(self, obj: ScientificObject, *, name: str) -> None:
-        """Bind an exact name to a scientific snapshot and its retained dependencies."""
-        self._ensure_open()
+        """Bind one exact name to compatible content. A conflict requires another name."""
+        self._store.ensure_writable()
         try:
             from calm.project.campaign_declarations import Campaign
             from calm.interface.results import InterfaceSearchResult
             if isinstance(obj, InterfaceSearchResult):
                 self._store.write_search(
-                    lambda publish: self._closure(obj, publish=publish)[1], name=name
+                    lambda publish: self._closure(obj, publish=publish)[1], name=name,
                 )
                 return
             if isinstance(obj, Campaign):
                 nodes, root = _campaign_declaration_record(self, obj)
-                self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=root, name=name)
-                return
-            nodes, root = self._closure(obj)
-            self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=root, name=name)
+            else:
+                nodes, root = self._closure(obj)
+            self._store.write_snapshot_graph(
+                tuple(nodes.values()), root_content_id=root, name=name,
+            )
         except KeyError:
             raise
         except (TypeError, ValueError, ProjectPersistenceError):
@@ -68,25 +90,31 @@ class SnapshotProject:
         except Exception as exc:
             raise ProjectPersistenceError(f"Could not save scientific snapshot {name!r}: {exc}") from exc
 
+    @suspended()
     def load(self, name: str) -> ScientificObject | Campaign | Dataset:
         """Load the typed snapshot bound to an exact name without rerunning science."""
         self._ensure_open()
         try:
-            record = self._store.read_snapshot(name)
+            record = self._store.read_named(name)
             if record["kind"] == "campaign_declaration":
                 return self._attach_campaign(self._decode_campaign(record))
-            return codecs.decode_stored_record(record)
+            value = codecs.decode_stored_record(record)
+            self._origins.remember(value, **record["binding"])
+            return value
         except KeyError:
             raise
         except Exception as exc:
             raise ProjectPersistenceError(f"Could not load scientific snapshot {name!r}: {exc}") from exc
 
+    @suspended()
     def _load_candidate(self, name: str, *, ordinal: int) -> codecs.InterfaceCandidate:
         """Detach one retained occurrence without materializing the full named search."""
         self._ensure_open()
         record = self._store.read_candidate(name, ordinal)
         try:
-            return codecs.decode_stored_record(record)
+            value = codecs.decode_stored_record(record)
+            self._origins.remember(value, **record["binding"], ordinal=ordinal)
+            return value
         except Exception as exc:
             raise ProjectPersistenceError(f"Invalid candidate {ordinal} of {name!r}: {exc}") from exc
 
@@ -97,7 +125,7 @@ class SnapshotProject:
 
     def create_dataset(self, name: str, results, *, settings):
         """Persist an explicit ordered population of supported scientific results."""
-        self._ensure_open()
+        self._store.ensure_writable()
         dataset, nodes = self._prepare_dataset(name, results, settings)
         self._store.write_snapshot_graph(tuple(nodes.values()), root_content_id=dataset.content_id, name=name)
         return dataset
@@ -129,22 +157,68 @@ class SnapshotProject:
         dataset = codecs.decode_stored_record({"content_id": root, "graph": graph})
         return dataset, nodes
 
-    def lineage(self, obj_or_name: Any) -> LineageSummary:
-        """Inspect the retained content identities and dependency edges."""
+    def _inspection_id(self, obj: Any) -> str:
+        from calm.project.campaign_declarations import Campaign
+        from calm.project.snapshot_dataset import Dataset
+
+        if isinstance(obj, Campaign):
+            return obj.declaration_id
+        if isinstance(obj, Dataset):
+            return obj.content_id
+        return self._closure(obj)[1]
+
+    @contextmanager
+    def _inspection(self, obj_or_name: Any):
         self._ensure_open()
-        if isinstance(obj_or_name, str):
-            record = self._store.read_snapshot(obj_or_name)
-        else:
-            _nodes, root = self._closure(obj_or_name)
-            if not self._store.contains_snapshot(root):
-                raise KeyError(root)
-            record = self._store.read_snapshot(root)
-        return LineageSummary(record["content_id"], record["graph"])
+        cid = None
+        if obj_or_name is not None and not isinstance(obj_or_name, str):
+            cid = self._inspection_id(obj_or_name)
+        with self._store._reader() as conn:
+            if isinstance(obj_or_name, str):
+                cid = self._store.resolve_name(conn, obj_or_name)["content_id"]
+            elif cid is not None and not conn.exec_driver_sql(
+                "SELECT 1 FROM snapshots WHERE content_id=?", (cid,)
+            ).first():
+                raise KeyError(cid)
+            yield conn, cid
+
+    def lineage(self, obj_or_name: Any, *, direction: str = "both") -> LineageSummary:
+        """Trace upstream dependencies and downstream consumers by exact object or name.
+
+        Use direction="upstream", "downstream" or "both" (default). The detached
+        nodes and edges retain each role and zero-based ordinal. Unknown objects
+        raise KeyError. Invalid directions raise ValueError.
+        """
+        if obj_or_name is None:
+            raise TypeError("Lineage requires a saved object or name.")
+        with self._inspection(obj_or_name) as (conn, cid):
+            return LineageSummary(cid, history.scientific_graph(conn, cid, direction))
+
+    def history(self, obj_or_name: Any = None, *, direction: str = "both") -> tuple[dict, ...]:
+        """Return detached recorded attempts for an exact saved object or name.
+
+        With no object, list project attempts. For an object, use direction
+        "upstream" for producers, "downstream" for consumers or "both" for
+        either. Managed campaigns contribute committed stage records, including
+        reuse diagnostics. A standalone save creates no attempt. An unknown object raises
+        KeyError and an invalid direction raises ValueError.
+        """
+        with self._inspection(obj_or_name) as (conn, cid):
+            return history.attempts(conn, cid, direction)
+
+    def _check_campaign_scope(self, settings, cases, effective_settings=()):
+        checked = []
+        for declaration in (settings, *cases, *effective_settings):
+            potential = declaration.potential
+            if potential is not None and potential not in checked:
+                self._store.scope.check_potential(potential)
+                checked.append(potential)
 
     def create_campaign(self, *, name: str, cases: Any, settings: Any):
         """Create and persist an immutable declaration without executing stages."""
         from calm.project.campaign_api import create_campaign_declaration
 
+        self._store.ensure_writable()
         campaign = create_campaign_declaration(self, name=name, cases=cases, settings=settings)
         object.__setattr__(campaign, "_project", self)
         return campaign
@@ -169,6 +243,7 @@ class SnapshotProject:
             raise TypeError("cases must be a nonempty iterable of CampaignCase values.")
         if len({case.name for case in case_values}) != len(case_values):
             raise ValueError("Campaign case names must be unique.")
+        self._check_campaign_scope(settings, case_values)
         resolved, searches, initial_interfaces, initial_relaxations = [], [], [], []
         nodes: dict[str, StoredSnapshot] = {}
         edges: list[tuple[str, int, str]] = []
@@ -213,7 +288,7 @@ class SnapshotProject:
             for item in case.initial_dataset_results:
                 if isinstance(item, str):
                     if allow_unknown_raw:
-                        item = codecs.decode_stored_record(self._store.read_snapshot(item), allow_unknown_raw=True)
+                        item = codecs.decode_stored_record(self._store.read_named(item), allow_unknown_raw=True)
                     else:
                         item = self.load(item)
                 explicit.append(item)
@@ -344,9 +419,11 @@ class SnapshotProject:
         """Close project storage without invalidating detached scientific results."""
         self._store.close()
 
+    @suspended()
     def _run_campaign(self, campaign: Any, *, resume: bool = False):
         """Execute snapshot campaign stages, including calculated and manual energetics."""
-        self._ensure_open()
+        self._store.ensure_writable()
+        self._check_campaign_scope(campaign.settings, campaign.cases, campaign.effective_settings)
         if "energy" in campaign.settings.stages:
             for settings in campaign.effective_settings:
                 if settings.reference_settings is not None:
@@ -435,7 +512,7 @@ class SnapshotProject:
                             )
                             if stage == "search":
                                 outputs = tuple(
-                                    codecs.decode_stored_record(self._store.read_snapshot(row["output_content_id"]))
+                                    codecs.decode_stored_record(self._store.read_content(row["output_content_id"]))
                                     for row in previous_rows if row["output_content_id"] is not None
                                 )
                                 if len(outputs) != 1:
@@ -455,7 +532,7 @@ class SnapshotProject:
                                         source_search, effective.build_selection, effective.build_settings,
                                     )
                                     outputs = tuple(
-                                        codecs.decode_stored_record(self._store.read_snapshot(cid))
+                                        codecs.decode_stored_record(self._store.read_content(cid))
                                         for cid in previous_rows[0]["diagnostics"].get("outputs", ())
                                     )
                                     if previous["diagnostics"].get("selected_occurrence_ids") != [
@@ -1032,15 +1109,15 @@ class SnapshotProject:
             search_id = rows[0]["input_content_id"]
             if search_id is None:
                 raise ProjectPersistenceError("Build checkpoint is missing retained source search.")
-            search = codecs.decode_stored_record(self._store.read_snapshot(search_id))
+            search = codecs.decode_stored_record(self._store.read_content(search_id))
             if type(search).__name__ != "InterfaceSearchResult":
                 raise ProjectPersistenceError("Build checkpoint source is not an InterfaceSearchResult.")
         if checkpoint["stage"] == "build" and rows:
             output_ids = rows[0]["diagnostics"].get("outputs", [])
-            materialized = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in output_ids)
+            materialized = tuple(codecs.decode_stored_record(self._store.read_content(cid)) for cid in output_ids)
         else:
             materialized = tuple(
-                codecs.decode_stored_record(self._store.read_snapshot(row["output_content_id"]))
+                codecs.decode_stored_record(self._store.read_content(row["output_content_id"]))
                 for row in rows if row["output_content_id"] is not None
             )
         inputs = ()
@@ -1092,7 +1169,7 @@ class SnapshotProject:
                                    if item["output_content_id"] is not None)
                 if stage == "build" and diagnostics.get("outputs"):
                     output_ids = tuple(diagnostics["outputs"])
-                results = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid))
+                results = tuple(codecs.decode_stored_record(self._store.read_content(cid))
                                 for cid in output_ids)
                 stage_status = "failed" if any(item["status"] == "failed" for item in stage_rows) else row["status"]
                 inputs = ()
@@ -1107,7 +1184,7 @@ class SnapshotProject:
                     search_id = row["input_content_id"]
                     if search_id is None:
                         raise ProjectPersistenceError("Build checkpoint is missing retained source search.")
-                    search = codecs.decode_stored_record(self._store.read_snapshot(search_id))
+                    search = codecs.decode_stored_record(self._store.read_content(search_id))
                     inputs = self._selection_for_search(search, effective.build_selection,
                                                         effective.build_settings)
                 elif stage_status == "failed" and stage == "build":
@@ -1123,7 +1200,7 @@ class SnapshotProject:
                             pass  # The selection itself failed; there are no selected inputs.
                 elif stage == "energy" and row["input_content_id"] is not None:
                     input_ids = diagnostics.get("input_content_ids", [item["input_content_id"] for item in stage_rows])
-                    inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid)) for cid in input_ids)
+                    inputs = tuple(codecs.decode_stored_record(self._store.read_content(cid)) for cid in input_ids)
                 elif stage == "dataset" and (diagnostics.get("population_resolved") or stage_status == "completed"):
                     from calm.project.campaign_dataset import dataset_population
 
@@ -1133,7 +1210,7 @@ class SnapshotProject:
                         raise ProjectPersistenceError("Dataset checkpoint inputs disagree with the retained population.")
                 elif stage in {"refine", "relax", "dataset"} and stage_status in {"completed", "failed"}:
                     if "input_content_ids" in diagnostics:
-                        inputs = tuple(codecs.decode_stored_record(self._store.read_snapshot(cid))
+                        inputs = tuple(codecs.decode_stored_record(self._store.read_content(cid))
                                        for cid in diagnostics["input_content_ids"])
                     elif stage == "refine" and results:
                         # Earlier checkpoints retained the source population in the declaration/build.
@@ -1173,6 +1250,7 @@ class SnapshotProject:
         if self._store.closed:
             raise ProjectPersistenceError("Snapshot Project is closed.")
 
+    @suspended()
     def _closure(self, root: Any, *, publish=None) -> tuple[dict[str, StoredSnapshot], str]:
         nodes: dict[str, StoredSnapshot] = {}
         active: set[int] = set()
@@ -1267,7 +1345,10 @@ class SnapshotProject:
                         raise ValueError("Interface codec requires its retained candidate correspondence.")
                     candidate = encode(obj.candidate)
                     # Interface surfaces are exactly the candidate's ordered pair.
-                    a, b = (cid for _, _, cid in nodes[candidate].dependencies)
+                    if publish is None:
+                        a, b = (cid for _, _, cid in nodes[candidate].dependencies)
+                    else:
+                        a, b = encode(obj.surface_a), encode(obj.surface_b)
                     return add(codecs.encode_interface(obj, candidate_content_id=candidate,
                         candidate_content_ids=(candidate, a, b)))
                 if isinstance(obj, BulkOptimizationResult):
@@ -1332,34 +1413,50 @@ class SnapshotProject:
             encoded.clear()
             surfaces.clear()
 
-def open_snapshot_project(path: str | Path) -> SnapshotProject:
-    """Open or create a directory-backed scientific snapshot project."""
+def open_snapshot_project(path: str | Path, *, potential: Potential | None = None, read_only: bool = False) -> SnapshotProject:
+    """Open a local project directory, creating it when needed in write mode.
+
+    A new project without a potential stays geometry-only. Supply a CALM
+    Potential at creation to fix its calculator scope. On reopen, omit the
+    potential to use the stored declaration. Conflicts raise ProjectPersistenceError.
+    Set read_only=True to inspect an existing project without creating files.
+    A missing read-only database raises FileNotFoundError. Writes from that
+    handle raise ProjectPersistenceError. Opening a project is passive.
+    """
+    if potential is not None and not isinstance(potential, Potential):
+        raise TypeError("potential must be a CALM Potential or None.")
+    if type(read_only) is not bool:
+        raise TypeError("read_only must be a boolean.")
+    if read_only:
+        return open_existing_snapshot_project(path, potential=potential)
     directory = Path(path).expanduser().resolve()
     if directory.exists() and not directory.is_dir():
         raise ProjectPersistenceError("Snapshot project path must be a directory.")
     directory.mkdir(parents=True, exist_ok=True)
     existing = {child.name for child in directory.iterdir()}
     allowed = {"calm.sqlite", ".campaign.lock"}
+    if "calm.sqlite" in existing:
+        allowed.add("calm.sqlite-journal")
     if existing - allowed:
         raise ProjectPersistenceError("Snapshot project directory must be empty or contain only calm.sqlite.")
     database = directory / "calm.sqlite"
     if ".campaign.lock" in existing and not database.exists():
         raise ProjectPersistenceError("Campaign lock exists but snapshot database is missing; refusing to initialize this directory.")
     try:
-        return SnapshotProject(open_snapshot_store(database), directory)
+        return SnapshotProject(open_snapshot_store(database, potential=potential), directory)
     except Exception as exc:
         if isinstance(exc, ProjectPersistenceError):
             raise
         raise ProjectPersistenceError(f"Could not open snapshot project: {exc}") from exc
 
 
-def open_existing_snapshot_project(path: str | Path) -> SnapshotProject:
+def open_existing_snapshot_project(path: str | Path, *, potential: Potential | None = None) -> SnapshotProject:
     """Open an initialized snapshot project for reading without creating files."""
     directory = Path(path).expanduser().resolve()
     database = directory / "calm.sqlite"
     if not database.is_file():
         raise FileNotFoundError(f"CALM snapshot database not found: {database}")
-    return SnapshotProject(open_snapshot_store(database, read_only=True), directory)
+    return SnapshotProject(open_snapshot_store(database, read_only=True, potential=potential), directory)
 
 
 def _allows_unknown_initial_dataset_raw(settings: Any) -> bool:
@@ -1451,6 +1548,7 @@ def _build_output_matches(project: SnapshotProject, candidate: Any, interface: A
 
 def _campaign_declaration_record(project: SnapshotProject, campaign: Any) -> tuple[dict[str, StoredSnapshot], str]:
     from calm.project.campaign_declarations import declaration_payload
+    project._check_campaign_scope(campaign.settings, campaign.cases, campaign.effective_settings)
     dependencies: list[tuple[str, int, str]] = []
     nodes: dict[str, StoredSnapshot] = {}
 

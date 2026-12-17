@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from hashlib import sha256
+from pathlib import Path
 from typing import Any
 
 from calm.keys.uid import calculator_uid
@@ -195,22 +197,47 @@ def calculator_identity_evidence(
             "options": None,
             "limitation": str(exc),
         }
-    return {
-        "status": "identified",
-        "calculator_uid": calculator_uid(spec.to_dict()),
-        "spec": spec.to_dict(),
-        "family": spec.family,
-        "model": spec.model,
-        "options": spec.options_dict(),
-        "limitation": None,
-    }
+    # A live calculator may have loaded different bytes from the same path.
+    # Only the provider construction path can attest to the files it used.
+    return _spec_evidence(spec, {})
+
+
+def resource_digests(spec: CalculatorSpec) -> dict[str, str]:
+    """Identify explicitly supplied local weight and parameter files by content."""
+    if spec.family == "ase":
+        return {}
+    options = spec.options_dict()
+    paths = []
+    if spec.family != "lammps" and Path(spec.model).expanduser().is_file():
+        paths.append(spec.model)
+    for key in ("files", "parameters_file", "model_path", "model_paths", "weights", "weights_path"):
+        values = options.get(key, [])
+        if isinstance(values, str):
+            paths.append(values)
+        elif isinstance(values, list):
+            paths.extend(values)
+    digests = {}
+    for path in paths:
+        if not isinstance(path, str) or path in digests:
+            continue
+        digest = sha256()
+        with Path(path).expanduser().open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        digests[path] = digest.hexdigest()
+    return digests
 
 
 def resolved_spec_identity_evidence(spec: CalculatorSpec) -> dict[str, Any]:
     """Create immutable provenance from the exact resolved provider spec."""
     if not isinstance(spec, CalculatorSpec):
         raise TypeError("spec must be a CalculatorSpec.")
+    return _spec_evidence(spec, resource_digests(spec))
+
+
+def _spec_evidence(spec: CalculatorSpec, resources: dict[str, str]) -> dict[str, Any]:
     return {
+        **({"resource_sha256": resources} if resources else {}),
         "status": "identified",
         "calculator_uid": calculator_uid(spec.to_dict()),
         "spec": spec.to_dict(),

@@ -115,7 +115,7 @@ def test_creation_and_loading_do_not_initialize_potential_or_execute_calculation
     settings = CampaignSettings(stages=("search",), search_settings=SearchSettings(max_atoms=100),
                                 potential=Potential("ase", "EMT"))
     path = tmp_path / "lazy.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         project.create_campaign(name="lazy", cases=(case,), settings=settings)
         restored = project.load("lazy")
         assert restored.cases[0].potential.to_spec()["model"] == "EMT"
@@ -195,7 +195,7 @@ def test_managed_relaxation_explicit_input_parity_persistence_and_resume_guard(t
                         surface_b=interface.surface_b, initial_interfaces=(interface,))
     declaration_settings = CampaignSettings(stages=("relax",), relax_settings=settings,
                                             potential=potential)
-    with calm.open_project(tmp_path / "relax-explicit.calm") as project:
+    with calm.open_project(tmp_path / "relax-explicit.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="explicit-relax", cases=(case,), settings=declaration_settings)
         report = campaign.run()
         assert report.status == ("completed" if standalone.converged else "failed")
@@ -235,7 +235,7 @@ def test_managed_relaxation_after_search_build_and_nonconvergence_evidence(tmp_p
         relax_settings=RelaxSettings(fmax=.02, steps=35, relax_cell=False),
         potential=potential,
     )
-    with calm.open_project(tmp_path / "relax-built.calm") as project:
+    with calm.open_project(tmp_path / "relax-built.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="built-relax", cases=(case,), settings=settings)
         report = campaign.run()
         assert report.status in {"completed", "failed"}
@@ -306,7 +306,7 @@ def test_managed_refinement_parity_sequential_relaxation_and_persistence(tmp_pat
     expected_scan_then_registry = search_registry(expected_raw.best_interface,
         potential=potential, settings=registry_settings)
 
-    with calm.open_project(tmp_path / "refinement.calm") as project:
+    with calm.open_project(tmp_path / "refinement.calm", potential=calm.Potential("ase", "EMT")) as project:
         def run_refinement(name, **controls):
             case = CampaignCase(name=name, surface_a=surfaces[0], surface_b=surfaces[1],
                                 initial_interfaces=(initial,))
@@ -406,7 +406,7 @@ def test_managed_partial_refinement_retains_evidence_and_halts_dependents(tmp_pa
     settings = CampaignSettings(stages=("refine", "relax"), potential=potential,
         strain_settings=complete.settings, registry_settings=RegistrySettings(steps=2, seed=5),
         relax_settings=RelaxSettings(steps=2))
-    with calm.open_project(tmp_path / "partial-refine.calm") as project:
+    with calm.open_project(tmp_path / "partial-refine.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="partial-refine", cases=(case,), settings=settings)
         report = campaign.run()
         refinement, relaxation = report.cases[0].stages
@@ -464,7 +464,7 @@ def test_resume_reexecutes_refinement_after_downstream_relaxation_failure(tmp_pa
     monkeypatch.setattr(scan_module, "scan_strain_partition", counted_scan)
     monkeypatch.setattr(registry_module, "search_registry", counted_registry)
     monkeypatch.setattr(relaxation_module, "relax_interface", fail_relax_once)
-    with calm.open_project(tmp_path / "resume-refine.calm") as project:
+    with calm.open_project(tmp_path / "resume-refine.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="resume-refine", cases=(case,), settings=settings)
         first = campaign.run()
         assert first.status == "failed"
@@ -554,7 +554,7 @@ def test_resume_recomputes_changed_refinement_and_relaxes_new_terminal(tmp_path,
 
     monkeypatch.setattr(scan_module, "scan_strain_partition", changed_scan)
     monkeypatch.setattr(relaxation_module, "relax_interface", count_relax)
-    with calm.open_project(tmp_path / "changed-refinement.calm") as project:
+    with calm.open_project(tmp_path / "changed-refinement.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="changed-refinement", cases=(case,), settings=campaign_settings)
         original_report = campaign.run()
         original_terminal = original_report.cases[0].stages[0].results[0].best_interface
@@ -595,7 +595,7 @@ def test_failed_refinement_retry_does_not_reuse_or_run_relaxation(tmp_path, monk
                         lambda *_a, **_k: (relax_calls.append(1) or None))
     settings = CampaignSettings(stages=("refine", "relax"), potential=potential,
         strain_settings=scan_settings, relax_settings=RelaxSettings(steps=2), on_error="record")
-    with calm.open_project(tmp_path / "partial-resume.calm") as project:
+    with calm.open_project(tmp_path / "partial-resume.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="partial-resume", cases=(case,), settings=settings)
         first = campaign.run()
         assert [outcome.status for outcome in first.cases[0].stages] == ["failed", "not_run"]
@@ -667,7 +667,7 @@ def test_resume_with_completed_downstream_checkpoint(tmp_path, monkeypatch, retr
     monkeypatch.setattr(scan_module, "scan_strain_partition", controlled_scan)
     monkeypatch.setattr(relaxation_module, "relax_interface", counted_relax)
     path = tmp_path / "completed-downstream.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="study", cases=cases, settings=settings)
         first = campaign.run()
         assert first.status == "partial"
@@ -751,7 +751,7 @@ def test_resume_reexecutes_completed_relaxation_in_interrupted_multicase_run(tmp
         return original(interface, **kwargs)
 
     monkeypatch.setattr(relaxation_module, "relax_interface", interrupt_second_once)
-    with calm.open_project(tmp_path / "resume-relax.calm") as project:
+    with calm.open_project(tmp_path / "resume-relax.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="resume-relax", cases=cases, settings=settings)
         with pytest.raises(KeyboardInterrupt):
             campaign.run()
@@ -807,7 +807,7 @@ def test_resume_reexecutes_nonconverged_relaxation_and_reexecutes_unknown_compat
 
     monkeypatch.setattr(relaxation_module, "relax_interface", count_relax)
     monkeypatch.setattr(scan_module, "scan_strain_partition", count_scan)
-    with calm.open_project(tmp_path / "retry-nonconverged.calm") as project:
+    with calm.open_project(tmp_path / "retry-nonconverged.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="retry-nonconverged", cases=(case,), settings=settings)
         first = campaign.run()
         assert first.status == "failed"
@@ -946,7 +946,7 @@ def test_campaign_failure_policies_empty_selection_and_missing_stage_input(surfa
     build = CampaignSettings(stages=("search", "build"), build_selection=selection,
                              search_settings=SearchSettings(max_candidates=0, max_atoms=100,
                                  max_supercell_index=2, surface_symmetry_mode="identity_only"))
-    with calm.open_project(__import__("tempfile").mkdtemp() + "/fail.calm") as project:
+    with calm.open_project(__import__("tempfile").mkdtemp() + "/fail.calm", potential=Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="empty", cases=(case,), settings=build)
         failed = campaign.run()
         assert failed.status == "failed"
@@ -1014,7 +1014,7 @@ def test_managed_raw_energy_exact_input_and_reopened_parity(tmp_path, raw_energy
     upstream = (source,) if source in {"build", "refine", "relax"} else ()
     path = tmp_path / "energy.calm"
     case = CampaignCase("raw", search.surface_a, search.surface_b, **inputs)
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="raw", cases=(case,), settings=CampaignSettings(
             stages=(*upstream, "energy"), potential=potential, **controls))
         report = campaign.run()
@@ -1062,7 +1062,7 @@ def test_managed_raw_energy_keeps_successes_after_item_failure(tmp_path, raw_ene
     monkeypatch.setattr(relaxation, "evaluate_energy", evaluate)
     path = tmp_path / "energy-failure.calm"
     case = CampaignCase("raw", search.surface_a, search.surface_b, initial_interfaces=(first, bad, last))
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="raw", cases=(case,), settings=CampaignSettings(
             stages=("energy",), potential=potential))
         report = campaign.run()
@@ -1098,7 +1098,7 @@ def test_managed_raw_energy_resume_reevaluates_even_completed_checkpoint(tmp_pat
     monkeypatch.setattr(relaxation, "evaluate_energy", evaluate)
     cases = tuple(CampaignCase(name, search.surface_a, search.surface_b, initial_search=search)
                   for name in ("completed", "failed"))
-    with calm.open_project(tmp_path / "energy-resume.calm") as project:
+    with calm.open_project(tmp_path / "energy-resume.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="raw", cases=cases, settings=CampaignSettings(
             stages=("build", "energy"), potential=potential, build_settings=build,
             build_selection=CampaignBuildSelection("top", n=1)))
@@ -1130,7 +1130,7 @@ def test_managed_manual_references_require_typed_evidence_before_execution(tmp_p
         pytest.fail("manual reference declaration started scientific execution")
 
     monkeypatch.setattr(InterfaceCandidate, "build", forbidden_build)
-    with calm.open_project(tmp_path / "unsupported-energy.calm") as project:
+    with calm.open_project(tmp_path / "unsupported-energy.calm", potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
             stages=("build", "energy"), potential=potential, build_settings=build,
             build_selection=CampaignBuildSelection("top", n=1)))
@@ -1193,7 +1193,7 @@ def test_managed_manual_reference_parity_and_reopened_execution(tmp_path, manage
     base_controls = {"energy_convention": convention, "reference_settings": settings} if not case_controls else {}
     case = CampaignCase("manual", search.surface_a, search.surface_b, **inputs, **case_controls)
     path = tmp_path / "manual.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="manual", cases=(case,), settings=CampaignSettings(
             stages=("energy",), potential=potential, **base_controls))
         declaration_id = campaign.declaration_id
@@ -1254,7 +1254,7 @@ def test_managed_manual_reference_failure_keeps_earlier_evidence(tmp_path, manag
 
         monkeypatch.setattr(standalone, "derive_interfacial_energy", fail_derivation)
     path = tmp_path / "manual-failure.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="manual", cases=(case,), settings=CampaignSettings(
             stages=("energy",), potential=potential, energy_convention=convention, reference_settings=settings))
         report = campaign.run()
@@ -1301,7 +1301,7 @@ def test_managed_calculated_reference_parity_and_reopen(tmp_path, raw_energy_inp
 
     monkeypatch.setattr(standalone, "evaluate_reference_energies", capture_target)
     path = tmp_path / "derived.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
             stages=stages, potential=potential, energy_convention=convention,
             relax_settings=relax_settings, surface_relaxation=surface_relaxation))
@@ -1365,7 +1365,7 @@ def test_managed_calculated_reference_failure_preserves_evidence(tmp_path, raw_e
         monkeypatch.setattr(standalone, "derive_interfacial_energy", fail_derivation)
     case = CampaignCase("derived", search.surface_a, search.surface_b, initial_interfaces=(interface,))
     path = tmp_path / "failure.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         campaign = project.create_campaign(name="derived", cases=(case,), settings=CampaignSettings(
             stages=("energy",), potential=potential, energy_convention=EnergyConvention(formula, 2),
             surface_relaxation=surface_relaxation))
@@ -1404,7 +1404,7 @@ def test_campaign_comparison_summaries_are_equivalent_after_closure(tmp_path, su
 
     monkeypatch.setattr(InterfaceCandidate, "build", fail_second)
     path = tmp_path / "summary.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         report = project.create_campaign(name="summary", cases=cases, settings=CampaignSettings(
             stages=("search", "build", "energy"), search_settings=search,
             build_selection=CampaignBuildSelection("top", n=1), potential=Potential("ase", "EMT"))).run()

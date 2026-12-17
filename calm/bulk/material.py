@@ -17,6 +17,7 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
+from calm.operations.observation import ObservableInput
 from calm.structure.validation import validate_atoms
 
 
@@ -31,7 +32,7 @@ _SUPPORTED_DISPLAY_INFO = frozenset(
 )
 
 
-class Material:
+class Material(ObservableInput):
     """An immutable snapshot of one periodic bulk geometry state.
 
     ``to_ase()`` returns the submitted geometry (ASE row-cell convention),

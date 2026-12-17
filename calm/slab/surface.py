@@ -8,11 +8,10 @@ from math import isfinite
 from numbers import Integral, Real
 from typing import Any
 
-
-
 import numpy as np
 from ase import Atoms
 
+from calm.operations.observation import ObservableInput, observed
 from calm.bulk.bulk import Bulk
 from calm.bulk.material import Material
 from calm.keys._canonical_v2 import (
@@ -36,7 +35,7 @@ class AmbiguousSelectionError(LookupError):
     """Raised when the requested surface selectors match multiple slabs."""
 
 
-class Surface:
+class Surface(ObservableInput):
     """A realized, detached finite slab derived from one bulk ``Material``.
 
     The output ASE cell uses row vectors. ``basis`` exposes the first two
@@ -487,6 +486,7 @@ def _surface_choice(surface: Surface) -> str:
     )
 
 
+@observed
 def generate_surfaces(
     material: Material | Atoms,
     *,

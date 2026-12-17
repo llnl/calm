@@ -342,7 +342,7 @@ def test_identical_recompression_can_be_named_again(tmp_path, searches, monkeypa
         )
 
 
-@pytest.mark.parametrize("schema", ["calm.snapshot_project.v1", "unknown.schema"])
+@pytest.mark.parametrize("schema", ["calm.snapshot_project.v1", "calm.snapshot_project.v2", "unknown.schema"])
 def test_incompatible_databases_are_left_intact(tmp_path, schema):
     with calm.open_project(tmp_path):
         pass

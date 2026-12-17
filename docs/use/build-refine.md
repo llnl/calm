@@ -77,7 +77,7 @@ raw total potential energy per area, not an interfacial excess energy.
 Use a project when the results should be named and reopened:
 
 ```python
-with calm.open_project("interface-study.calm") as project:
+with calm.open_project("cu-ni-emt.calm", potential=potential) as project:
     project.save(search, name="cu-ni-search")
     project.save(interface, name="cu-ni-built")
     project.save(scan, name="cu-ni-strain-scan")

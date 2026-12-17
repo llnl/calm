@@ -18,6 +18,6 @@ def test_public_contract_has_no_sidecar_export_or_schema() -> None:
     exports = {row["name"] for row in contract["exports"]}
     assert "UnsupportedPublicSidecarSchemaError" not in exports
     persistence = contract["persistence"]
-    assert persistence["database_schema_version"] == "calm.snapshot_project.v2"
+    assert persistence["database_schema_version"] == "calm.snapshot_project.v3"
     assert "public_sidecar_schema_version" not in persistence
     assert all("sidecar" not in key for key in persistence)

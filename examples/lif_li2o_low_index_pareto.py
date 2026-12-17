@@ -245,7 +245,7 @@ def main() -> None:
         quiet=POTENTIAL_QUIET,
     )
     potential.validate()
-    with open_project(PROJECT_DIR) as project:
+    with open_project(PROJECT_DIR, potential=potential) as project:
         run(project, potential)
 
 

@@ -12,6 +12,8 @@ from ase.calculators.emt import EMT
 
 pytest.importorskip("sqlalchemy")
 
+from calm import Potential
+
 from calm.bulk.material import Material
 from calm.bulk.optimization import optimize_bulk
 from calm.keys._canonical_v2 import CanonicalIdentityDomain, canonical_identity_digest_v2
@@ -112,7 +114,7 @@ def test_equal_surface_ids_preserve_distinct_material_provenance(tmp_path, mater
         for material in material_pair
     )
     assert source.scientific_id == optimized.scientific_id
-    with open_project(tmp_path / "surfaces.calm") as project:
+    with open_project(tmp_path / "surfaces.calm", potential=Potential("ase", "EMT")) as project:
         project.save(SurfaceCollection((source, optimized, source)), name="surfaces")
         restored = project.load("surfaces")
         assert [item.material.state for item in restored] == [
@@ -133,7 +135,7 @@ def test_candidate_load_preserves_distinct_sources_with_equal_ids(tmp_path, mate
         search_interfaces(left, source, settings=settings)[0] for left in (source, optimized)
     )
     assert candidates[0].occurrence_id == candidates[1].occurrence_id
-    with open_project(tmp_path / "candidates.calm") as project:
+    with open_project(tmp_path / "candidates.calm", potential=Potential("ase", "EMT")) as project:
         project.save(candidates, name="candidates")
         first, second = project.load("candidates")
     assert first.surface_a.material.state == second.surface_b.material.state == "unoptimized"
@@ -297,7 +299,7 @@ def test_surface_collection_membership_and_order_corruption_rejected(surfaces):
 def test_optimized_material_dependency_round_trip_through_sqlite(tmp_path, material_pair):
     source, optimized = material_pair
     source_record = encode_material(source)
-    store = open_snapshot_store(tmp_path / "optimized.sqlite")
+    store = open_snapshot_store(tmp_path / "optimized.sqlite", potential=Potential("ase", "EMT"))
     source_id = store.write_snapshot(source_record)
     optimized_record = encode_material(
         optimized, input_material=source, input_material_content_id=source_id

@@ -36,7 +36,7 @@ def test_auto_closure_gamma_scan_registry_and_fresh_process(tmp_path):
     )
     registry = search_registry(interface, calculator=EMT(), steps=3, seed=9)
     path = tmp_path / "scientific.calm"
-    with calm.open_project(path) as project:
+    with calm.open_project(path, potential=calm.Potential("ase", "EMT")) as project:
         project.save(scan, name="gamma")
         project.save(registry, name="registry")
         assert project.load("gamma").points[0].interfacial_energy is not None

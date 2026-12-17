@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from calm.operations.observation import observed
+
 from calm.analysis.pareto import STRAIN_SIZE_PARETO_POLICY, STRAIN_SIZE_PARETO_VERSION
 from calm.bulk.material import Material
 from calm.interface.settings import SearchSettings
@@ -37,6 +39,7 @@ class IncompleteSearchError(RuntimeError):
         self.diagnostic = diagnostic
 
 
+@observed
 def search_interfaces(
     surface_a: Surface,
     surface_b: Surface,

@@ -1,4 +1,4 @@
-"""Lossless physical encoding of search records in a v2 snapshot project.
+"""Lossless physical encoding of search records in a scoped snapshot project.
 
 Scientific fingerprints cover the original logical snapshots. The physical
 codec preserves typed population evidence, shares exact immutable parts and

@@ -1,6 +1,11 @@
 # Snapshot project operations
 
 `calm.open_project(path)` returns a `calm.Project` for optional snapshot persistence.
+A new project is permanently geometry-only unless created with
+`calm.open_project(path, potential=potential)`. Reopening by path preserves
+the original `project.potential`. Save changed content under a new name.
+Use `calm.open_project(path, read_only=True)` to inspect an existing project
+without creating files or allowing writes. Opening a project is passive.
 Standalone scientific operations do not require a project. CALM rejects incompatible
 project files without migrating or modifying them.
 
@@ -31,7 +36,8 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`save`](#project-save) | Save a supported scientific snapshot under an immutable exact name. |
 | [`load`](#project-load) | Load the typed snapshot bound to an exact saved name. |
 | [`names`](#project-names) | List exact saved snapshot names. |
-| [`lineage`](#project-lineage) | Inspect the stored dependency graph for a snapshot. |
+| [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
+| [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
 | [`close`](#project-close) | Close project storage. |
 
 ### Datasets
@@ -83,10 +89,18 @@ project.names() -> tuple[str, ...]
 
 #### `lineage` { #project-lineage }
 
-Inspect the stored dependency graph for a snapshot.
+Trace scientific dependencies and downstream consumers.
 
 ```text
-project.lineage(obj_or_name: Any) -> LineageSummary
+project.lineage(obj_or_name: Any, *, direction: str = 'both') -> LineageSummary
+```
+
+#### `history` { #project-history }
+
+Inspect recorded attempts, settings and outcomes.
+
+```text
+project.history(obj_or_name: Any = None, *, direction: str = 'both') -> tuple[dict, ...]
 ```
 
 #### `close` { #project-close }

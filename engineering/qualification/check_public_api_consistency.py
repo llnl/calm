@@ -55,7 +55,7 @@ def _marked_rows(begin: str, end: str) -> list[dict[str, str]]:
     return rows
 
 
-def _project_method_names() -> list[str]:
+def _project_members(*, properties: bool = False) -> list[str]:
     tree = ast.parse(
         (REPO_ROOT / "calm" / "project" / "snapshot_project.py").read_text(encoding="utf-8")
     )
@@ -67,6 +67,8 @@ def _project_method_names() -> list[str]:
         for node in project.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         and not node.name.startswith("_")
+        and any(isinstance(item, ast.Name) and item.id == "property"
+                for item in node.decorator_list) == properties
     ]
 
 
@@ -122,7 +124,8 @@ def current_projection() -> dict[str, Any]:
             for module_path, attribute in (api._EXPORT_MAP[name],)
         ],
         "contract_project_methods": [row["name"] for row in contract["project_methods"]],
-        "runtime_project_methods": _project_method_names(),
+        "runtime_project_methods": _project_members(),
+        "runtime_project_properties": _project_members(properties=True),
         "documented_exports": documented_exports,
         "documented_project_methods": documented_methods,
         "documented_workflow_objects": documented_workflow_objects,
@@ -162,6 +165,9 @@ def verify() -> None:
             f"runtime={projection['runtime_implementations']!r}"
         )
 
+    expected_properties = next(row["members"] for row in contract["exports"] if row["name"] == "Project")
+    if projection["runtime_project_properties"] != expected_properties:
+        raise AssertionError("Project properties differ from the reviewed contract")
     expected_methods = [row["name"] for row in contract["project_methods"]]
     if projection["runtime_project_methods"] != expected_methods:
         raise AssertionError(
