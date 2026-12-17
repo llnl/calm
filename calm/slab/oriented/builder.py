@@ -124,39 +124,24 @@ def _orient_block_to_slab_frame(
     return oriented, rotation
 
 
-def _clamp_fractional_coords(
-    atoms: Atoms,
-    *,
-    tol: float = 1e-10,
-    decimals: int = 12,
-) -> None:
-    """Clamp wrapped fractional coordinates at periodic boundaries."""
-    fractional = np.asarray(
-        atoms.get_scaled_positions(wrap=False),
-        dtype=float,
-    )
-    fractional = np.around(fractional, decimals=decimals)
-    fractional[np.abs(fractional) < tol] = 0.0
-    fractional[np.abs(fractional - 1.0) < tol] = 1.0 - tol
-    fractional = np.clip(fractional, 0.0, 1.0 - tol)
-    atoms.positions[:] = fractional @ atoms.get_cell()
-
-
 def _finalize_wrap_and_clamp(
     block: Atoms,
     slab: Atoms,
     *,
     wrap: bool = True,
 ) -> tuple[Atoms, Atoms]:
-    """Wrap and stabilize fractional coordinates before returning results."""
-    if not wrap:
-        return block, slab
+    """Choose periodic images without moving a site onto the seam.
 
-    block.wrap(eps=1e-5)
-    _clamp_fractional_coords(block)
-    if slab is not block:
-        slab.wrap(eps=1e-5)
-        _clamp_fractional_coords(slab)
+    Retain the 12-decimal fractional precision used for surface identity
+    (at most half a unit in the last place per component). Modulo after
+    rounding also wraps a value rounded up to one. Never clip a small
+    negative image to the cell boundary.
+    """
+    if wrap:
+        for atoms in ((block,) if slab is block else (block, slab)):
+            fractional = np.around(atoms.get_scaled_positions(wrap=False), decimals=12)
+            fractional[:, atoms.pbc] %= 1.0
+            atoms.set_scaled_positions(fractional)
     return block, slab
 
 

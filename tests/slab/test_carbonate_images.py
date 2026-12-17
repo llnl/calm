@@ -127,3 +127,35 @@ def test_labeled_carbonate_cuts_and_poscar(tmp_path, layers, images):
         np.testing.assert_array_equal(replay.numbers, slab.numbers[permutation])
         np.testing.assert_allclose(replay.positions, slab.positions[permutation], rtol=0, atol=ATOL)
         check_cut(replay, cut, layers)
+
+
+@pytest.mark.parametrize("x", [.999995, .99998, .000005])
+def test_public_wrapping_seam_preserves_all_signed_bonds(x):
+    slab = calm.generate_surfaces(
+        carbonate(x), miller=(0, 0, 1), layers=1, vacuum=5
+    ).one(termination_shift=2).to_ase()
+    assert Counter(slab.symbols) == {"C": 1, "Li": 2, "O": 3}
+    edges = ligand_edges(slab, finite=True)
+    assert {label for _, label in edges} == {0, 1, 2}
+    assert any(any(image[:2]) for _, image in edges.values())
+    assert ligand_edges(slab, finite=False) == edges
+
+
+@pytest.mark.parametrize("x", [.999995, .99998, .000005])
+@pytest.mark.parametrize("cell", [np.diag([10., 8., 6.]), CELL])
+def test_signed_wrapping_seam(x, cell):
+    from calm.slab.oriented.builder import _finalize_wrap_and_clamp
+
+    # Deliberately separate two projected sites on opposite sides of x=0.
+    # Their signed minimum-image separation is nonzero even at the seam.
+    source = np.array([[x, .34, .28], [1-x, .34, .28], [x-2, 1.46, .61]])
+    atoms = Atoms("COLi", scaled_positions=source, cell=cell, pbc=True)
+    block, slab = _finalize_wrap_and_clamp(atoms, atoms.copy())
+    for observed in (block, slab):
+        assert len(observed) == 3
+        expected = (source % 1) @ cell
+        np.testing.assert_allclose(observed.positions, expected, rtol=0, atol=2e-11)
+        delta = observed.positions[1:] - observed.positions[0]
+        shifts = np.rint(delta @ np.linalg.inv(cell))
+        signed = (source[1:] - source[0]) - np.rint(source[1:] - source[0])
+        np.testing.assert_allclose(delta - shifts @ cell, signed @ cell, rtol=0, atol=2e-11)
