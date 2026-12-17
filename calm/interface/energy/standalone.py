@@ -111,16 +111,44 @@ def _finite_positive_area(interface: Any, convention: EnergyConvention) -> float
     return area
 
 
-def _total_deformation_for_side(interface: Any, side: str) -> tuple[np.ndarray, dict[str, Any]]:
+@dataclass(frozen=True, slots=True)
+class _ReferenceGeometry:
+    """Owned target snapshot and validated cell evidence for both sides of one evaluation."""
+
+    atoms: Any
+    deformation: Mapping[str, Any]
+
+    @classmethod
+    def from_atoms(cls, atoms: Any) -> _ReferenceGeometry:
+        from calm.slab.oriented.cell_contract import validate_interface_deformation_provenance
+
+        return cls(atoms, validate_interface_deformation_provenance(atoms, require_source=True))
+
+
+@dataclass(frozen=True, slots=True)
+class _BulkReferenceInput:
+    """One side's detached cell, formula counts and source evidence."""
+
+    atoms: Any
+    formula: Mapping[int, int]
+    interface_units: int
+    reference_units: int
+    deformation: np.ndarray
+    provenance: Mapping[str, Any]
+    optimization: Mapping[str, Any] | None
+    material_state: str
+
+
+def _total_deformation_for_side(
+    interface: Any, side: str, geometry: _ReferenceGeometry,
+) -> tuple[np.ndarray, dict[str, Any]]:
     """Compose construction/matching and cumulative relaxation deformation."""
     from calm.slab.oriented.cell_contract import (
         INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY,
         INTERFACE_RELAXATION_DEFORMATION_INFO_KEY,
-        validate_interface_deformation_provenance,
     )
 
-    atoms = interface.to_ase()
-    info = validate_interface_deformation_provenance(atoms, require_source=True)
+    info = geometry.deformation
     accounting = info[INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY]
     side_key = {"a": "lower", "b": "upper"}[side]
     source = accounting[side_key]
@@ -177,17 +205,22 @@ def _validate_geometry_matches_recipe(
         )
 
 
-def _reference_atoms(interface: Any, side: str) -> tuple[Any, np.ndarray, dict[str, Any]]:
+def _reference_atoms(
+    interface: Any, side: str, *, geometry: _ReferenceGeometry | None = None, surface: Any = None,
+) -> tuple[Any, np.ndarray, dict[str, Any]]:
     """Return a detached conventional bulk cell under exact target deformation."""
     from calm.slab.oriented.cell_contract import slab_to_conventional_map
 
     candidate = interface.candidate
-    surface = candidate.surface_a if side == "a" else candidate.surface_b
+    if surface is None:
+        surface = candidate.surface_a if side == "a" else candidate.surface_b
     slab_atoms = candidate._matching_slab_a_atoms if side == "a" else candidate._matching_slab_b_atoms
     gauge_2d = candidate._rotation_a if side == "a" else candidate._rotation_b
     gauge = np.eye(3, dtype=np.float64)
     gauge[:2, :2] = gauge_2d
-    total_slab, provenance = _total_deformation_for_side(interface, side)
+    if geometry is None:
+        geometry = _ReferenceGeometry.from_atoms(interface.to_ase())
+    total_slab, provenance = _total_deformation_for_side(interface, side, geometry)
     transform = slab_to_conventional_map(
         slab_atoms, gauge_rotation=gauge, name=f"Reference side {side.upper()} source slab"
     )
@@ -209,22 +242,23 @@ def _reference_atoms(interface: Any, side: str) -> tuple[Any, np.ndarray, dict[s
     scaled = np.asarray(bulk.get_scaled_positions(wrap=False), dtype=np.float64).copy()
     # ASE uses row vectors. set_cell(scale_atoms=True) implements the approved
     # unrelaxed scaled-position strained-bulk reference convention.
-    strained = bulk.copy()
+    strained = bulk  # conventional_atoms() already returned a detached cell.
     strained.set_cell((total_conventional @ original_cell_columns).T, scale_atoms=True)
     np.testing.assert_allclose(
         strained.get_scaled_positions(wrap=False), scaled, atol=1e-12, rtol=0
     )
 
+    construction = geometry.atoms.info.get("calm:interface_construction", {})
     provenance["construction_metadata"] = {
-        key: interface.to_ase().info.get("calm:interface_construction", {}).get(key)
+        key: construction.get(key)
         for key in ("schema", "normal_contact_convention", "settings")
     }
     strained.calc = None
     provenance.update(
         {
             "F_total_reference_conventional": total_conventional.tolist(),
-        "source_material_scientific_id": surface.material.scientific_id,
-        "source_bulk_formula": _reduced_composition(surface.material.conventional_atoms().numbers),
+            "source_material_scientific_id": surface.material.scientific_id,
+            "source_bulk_formula": _reduced_composition(bulk.numbers),
             "source_surface_scientific_id": surface.scientific_id,
             "reference_mode": "unrelaxed_scaled_positions",
         }
@@ -438,14 +472,16 @@ class InterfacialEnergyResult(Plottable):
         object.__setattr__(self, "components", _freeze(self.components))
 
 
-def _isolated_surface_atoms(interface: Any, side: str) -> tuple[Any, float, dict[str, Any]]:
+def _isolated_surface_atoms(
+    interface: Any, side: str, *, target_atoms: Any = None,
+) -> tuple[Any, float, dict[str, Any]]:
     """Separate one exact target atom block and restore its source-surface vacuum."""
     from ase import Atoms
 
     candidate = interface.candidate
     surface = candidate.surface_a if side == "a" else candidate.surface_b
     indices = interface.side_a_indices if side == "a" else interface.side_b_indices
-    target = interface.to_ase()
+    target = interface.to_ase() if target_atoms is None else target_atoms
     block = target[indices]
     if not len(block) or not np.all(block.pbc):
         raise ValueError(f"Target side {side.upper()} must be a nonempty periodic atom block.")
@@ -559,17 +595,19 @@ def _evaluate_surface_references(
     surface_relaxation: Any,
     calculator: Any,
     potential: Any,
-    target_construction: Mapping[str, Any],
+    target_atoms: Any,
 ) -> ReferenceEnergySet:
     from calm.interface.refinement.relaxation import RelaxationResult
-    from calm.slab.oriented.cell_contract import validate_interface_deformation_provenance
+
+    target_construction = target_atoms.info["calm:interface_construction"]
 
     if target_construction.get("normal_contact_convention") != "periodic_bicrystal_two_contacts":
         raise ValueError("Surface references require the corrected two-contact periodic bicrystal.")
-    if not np.array_equal(interface.to_ase().pbc, [True, True, True]):
+    if not np.array_equal(target_atoms.pbc, [True, True, True]):
         raise ValueError("Surface references require a fully periodic target interface.")
+    target_geometry = _ReferenceGeometry.from_atoms(target_atoms)
     for side in ("a", "b"):
-        _total_deformation_for_side(interface, side)
+        _total_deformation_for_side(interface, side, target_geometry)
     if convention.area_source != "authoritative_interface_area":
         raise ValueError("Standalone surface references require authoritative interface area.")
     if isinstance(target, RelaxationResult):
@@ -580,10 +618,7 @@ def _evaluate_surface_references(
             or target.settings.relax_cell
         ):
             raise UnsupportedOperationError("Surface references require a converged fixed-cell interface relaxation.")
-        target_info = validate_interface_deformation_provenance(
-            interface.to_ase(), require_source=True
-        )
-        relaxation = target_info.get("calm:interface_relaxation_deformation")
+        relaxation = target_geometry.deformation.get("calm:interface_relaxation_deformation")
         if relaxation is not None and relaxation["cell_mode"] != "fixed":
             raise UnsupportedOperationError("Variable-cell relaxed interface references are unsupported.")
         if relaxation is not None and not np.allclose(
@@ -599,13 +634,12 @@ def _evaluate_surface_references(
         raise ValueError("Provide exactly one of calculator= or potential=.")
 
     prepared = []
-    target_atoms = interface.to_ase()
     for side in ("a", "b"):
-        atoms, vacuum, geometry = _isolated_surface_atoms(interface, side)
-        original_block = target_atoms[
+        atoms, vacuum, geometry = _isolated_surface_atoms(interface, side, target_atoms=target_atoms)
+        original_numbers = target_atoms.numbers[
             interface.side_a_indices if side == "a" else interface.side_b_indices
         ]
-        if not np.array_equal(atoms.numbers, original_block.numbers):
+        if not np.array_equal(atoms.numbers, original_numbers):
             raise ValueError(f"Separated side {side.upper()} changed composition or atom membership.")
         prepared.append((side, atoms, vacuum, geometry))
 
@@ -838,7 +872,7 @@ def _derive_surface_energy(
             raise ValueError(f"Surface reference {side.upper()} geometry evidence is inconsistent.")
         if not np.array_equal(observed_atoms.pbc, np.asarray([True, True, True])):
             raise ValueError(f"Surface reference {side.upper()} must be periodic in its isolated cell.")
-        initial, padding, cleavage = _isolated_surface_atoms(energy.interface, side)
+        initial, padding, cleavage = _isolated_surface_atoms(energy.interface, side, target_atoms=target_atoms)
         _check_isolated_cell(
             observed_atoms, initial, side, padding, reference.vacuum_padding_A, reference.cell_height_A,
             relaxed=convention.formula == "work_of_adhesion_relaxed_surfaces",
@@ -987,6 +1021,7 @@ def manual_reference_energies(
         counts = (settings.n_formula_units_a, settings.n_formula_units_b)
         values = (settings.bulk_a_eV_per_formula_unit, settings.bulk_b_eV_per_formula_unit)
         refs = []
+        geometry = _ReferenceGeometry.from_atoms(target_atoms)
         for i, side in enumerate(("a", "b")):
             formula = _reduced_composition(target_sides[i].numbers)
             if dict(evidence.source_formula_counts[i]) != formula:
@@ -997,7 +1032,7 @@ def manual_reference_energies(
                 raise ValueError(f"Manual interface formula-unit evidence for side {side.upper()} is inconsistent.")
             if evidence.reference_formula_units[i] < 1:
                 raise ValueError(f"Manual reference formula-unit count for side {side.upper()} must be positive.")
-            expected_atoms, expected_deformation, _ = _reference_atoms(target, side)
+            expected_atoms, expected_deformation, _ = _reference_atoms(target, side, geometry=geometry)
             reference_atoms = evidence.reference_atoms[i]
             deformation = np.asarray(evidence.deformation_gradients[i], dtype=float)
             if deformation.shape != (3, 3) or not np.allclose(deformation, expected_deformation, atol=1e-12, rtol=1e-12):
@@ -1034,7 +1069,7 @@ def manual_reference_energies(
         refs = []
         for i, side in enumerate(("a", "b")):
             observed = evidence.reference_atoms[i]
-            initial, padding, _ = _isolated_surface_atoms(target, side)
+            initial, padding, _ = _isolated_surface_atoms(target, side, target_atoms=target_atoms)
             if not np.array_equal(observed.numbers, target_sides[i].numbers):
                 raise IncompatibleReferenceError(f"Manual surface side {side.upper()} membership differs from target.")
             if not np.array_equal(observed.pbc, [True, True, True]):
@@ -1223,7 +1258,8 @@ def evaluate_reference_energies(
         raise TypeError("Target interface must be a standalone candidate-built snapshot.")
     if interface.stage != "built" and not isinstance(target, RelaxationResult):
         raise UnsupportedOperationError("A non-built interface requires its converged RelaxationResult evidence.")
-    construction = interface.to_ase().info.get("calm:interface_construction", {})
+    target_atoms = interface.to_ase()
+    construction = target_atoms.info.get("calm:interface_construction", {})
     if (
         construction.get("schema") != "calm.interface_construction.v2"
         or construction.get("normal_contact_convention")
@@ -1242,7 +1278,7 @@ def evaluate_reference_energies(
             surface_relaxation=surface_relaxation,
             calculator=calculator,
             potential=potential,
-            target_construction=construction,
+            target_atoms=target_atoms,
         )
     target_state_id = interface.scientific_id
     if isinstance(target, RelaxationResult):
@@ -1261,17 +1297,17 @@ def evaluate_reference_energies(
             or target.status != "completed"
         ):
             raise ValueError("Relaxation result lacks complete matching calculator/convergence evidence.")
-    target_atoms = interface.to_ase()
     if not np.array_equal(target_atoms.pbc, np.asarray([True, True, True])):
         raise ValueError("Strained-bulk excess target must remain fully periodic.")
-    prepared = []
-    for side in ("a", "b"):
-        atoms, deformation, provenance = _reference_atoms(interface, side)
-        candidate = interface.candidate
-        source_material = candidate.surface_a.material if side == "a" else candidate.surface_b.material
-        formula = _reduced_composition(source_material.conventional_atoms().numbers)
+    geometry = _ReferenceGeometry.from_atoms(target_atoms)
+    prepared = {}
+    for side, surface in (("a", interface.surface_a), ("b", interface.surface_b)):
+        atoms, deformation, provenance = _reference_atoms(
+            interface, side, geometry=geometry, surface=surface,
+        )
+        formula = provenance["source_bulk_formula"]
         count = _formula_units(
-            interface.to_ase().numbers[
+            target_atoms.numbers[
                 interface.side_a_indices if side == "a" else interface.side_b_indices
             ],
             formula,
@@ -1280,17 +1316,10 @@ def evaluate_reference_energies(
         reference_count = _formula_units(
             atoms.numbers, formula, name=f"Strained bulk {side.upper()} reference"
         )
-        prepared.append(
-            (
-                side,
-                atoms,
-                formula,
-                count,
-                reference_count,
-                deformation,
-                provenance,
-                source_material.optimization,
-            )
+        prepared[side] = _BulkReferenceInput(
+            atoms=atoms, formula=formula, interface_units=count, reference_units=reference_count,
+            deformation=deformation, provenance=provenance,
+            optimization=surface.material.optimization, material_state=surface.material.state,
         )
 
     with calculator_scope as resolved:
@@ -1303,12 +1332,11 @@ def evaluate_reference_energies(
             _require_resources(evidence, target.calculator_evidence)
         source_ids = set()
         optimized_sides = []
-        for surface in (interface.surface_a, interface.surface_b):
-            optimization = surface.material.optimization
-            optimized_sides.append(
-                surface.material.state == "optimized_bulk" and optimization is not None
-            )
-            if surface.material.state == "optimized_bulk" and optimization is not None:
+        for entry in prepared.values():
+            optimization = entry.optimization
+            optimized = entry.material_state == "optimized_bulk" and optimization is not None
+            optimized_sides.append(optimized)
+            if optimized:
                 source_calc = optimization.get("calculator", {})
                 uid = source_calc.get("calculator_uid")
                 if source_calc.get("status") != "identified" or not isinstance(uid, str) or not uid:
@@ -1324,8 +1352,8 @@ def evaluate_reference_energies(
         # Work only on detached ASE copies; calculations cannot attach runtime
         # state to the source Interface, Surface, Material, or reference result.
         evaluated = []
-        for side, atoms, formula, count, reference_count, deformation, provenance, _source_opt in prepared:
-            atoms = atoms.copy()
+        for side, entry in prepared.items():
+            atoms = entry.atoms.copy()
             attach_calculator(atoms, resolved.calculator)
             try:
                 total = float(atoms.get_potential_energy())
@@ -1339,14 +1367,14 @@ def evaluate_reference_energies(
                 StrainedBulkReference(
                     side=side,
                     total_energy_eV=total,
-                    energy_eV_per_formula_unit=total / reference_count,
-                    n_formula_units=count,
-                    reference_formula_units=reference_count,
-                    reduced_composition=formula,
+                    energy_eV_per_formula_unit=total / entry.reference_units,
+                    n_formula_units=entry.interface_units,
+                    reference_formula_units=entry.reference_units,
+                    reduced_composition=entry.formula,
                     deformation_gradient_conventional=tuple(
-                        tuple(float(value) for value in row) for row in deformation
+                        tuple(float(value) for value in row) for row in entry.deformation
                     ),
-                    deformation_evidence=provenance,
+                    deformation_evidence=entry.provenance,
                     structure_fingerprint=_structure_fingerprint(atoms),
                     calculator_evidence=evidence,
                     _atoms=atoms,
@@ -1354,31 +1382,21 @@ def evaluate_reference_energies(
             )
     deformation_state = {
         side: {
-            "gradient": [list(row) for row in deformation],
-            "evidence": provenance,
+            "gradient": [list(row) for row in entry.deformation],
+            "evidence": entry.provenance,
             "target_side_numbers": target_atoms.numbers[
                 interface.side_a_indices if side == "a" else interface.side_b_indices
             ].tolist(),
         }
-        for side, _atoms, _formula, _count, _reference_count, deformation, provenance, _source_opt in prepared
+        for side, entry in prepared.items()
     }
     compatibility = {
         "target_interface_id": target_state_id,
         "normal_contact_convention": construction["normal_contact_convention"],
-        "interface_compositions": {
-            side: formula for side, _atoms, formula, *_rest in prepared
-        },
-        "source_bulk_formulas": {
-            side: provenance["source_bulk_formula"]
-            for side, _atoms, _formula, _count, _ref_count, _deformation, provenance, _optimization in prepared
-        },
-        "interface_formula_units": {
-            side: count for side, _atoms, _formula, count, *_rest in prepared
-        },
-        "reference_formula_units": {
-            side: reference_count
-            for side, _atoms, _formula, _count, reference_count, *_rest in prepared
-        },
+        "interface_compositions": {side: entry.formula for side, entry in prepared.items()},
+        "source_bulk_formulas": {side: entry.formula for side, entry in prepared.items()},
+        "interface_formula_units": {side: entry.interface_units for side, entry in prepared.items()},
+        "reference_formula_units": {side: entry.reference_units for side, entry in prepared.items()},
         "deformation": deformation_state,
         "area_source": convention.area_source,
         "normalization_area_A2": _finite_positive_area(interface, convention),
@@ -1387,29 +1405,14 @@ def evaluate_reference_energies(
         "reference_mode": "unrelaxed_scaled_positions",
         "source_materials": {
             side: {
-                "scientific_id": (
-                    interface.surface_a.material.scientific_id
-                    if side == "a" else interface.surface_b.material.scientific_id
-                ),
-                "optimized_total_energy_eV": (
-                    interface.surface_a.material.optimization.get("final_energy_eV")
-                    if side == "a" and interface.surface_a.material.optimization is not None
-                    else interface.surface_b.material.optimization.get("final_energy_eV")
-                    if side == "b" and interface.surface_b.material.optimization is not None
-                    else None
-                ),
-                "optimization_calculator_uid": (
-                    (interface.surface_a.material.optimization or {}).get("calculator", {}).get("calculator_uid")
-                    if side == "a"
-                    else (interface.surface_b.material.optimization or {}).get("calculator", {}).get("calculator_uid")
-                ),
-                "optimization_converged": (
-                    bool((interface.surface_a.material.optimization or {}).get("convergence_certificate", {}).get("converged"))
-                    if side == "a"
-                    else bool((interface.surface_b.material.optimization or {}).get("convergence_certificate", {}).get("converged"))
+                "scientific_id": entry.provenance["source_material_scientific_id"],
+                "optimized_total_energy_eV": (entry.optimization or {}).get("final_energy_eV"),
+                "optimization_calculator_uid": (entry.optimization or {}).get("calculator", {}).get("calculator_uid"),
+                "optimization_converged": bool(
+                    (entry.optimization or {}).get("convergence_certificate", {}).get("converged")
                 ),
             }
-            for side in ("a", "b")
+            for side, entry in prepared.items()
         },
     }
     return ReferenceEnergySet(

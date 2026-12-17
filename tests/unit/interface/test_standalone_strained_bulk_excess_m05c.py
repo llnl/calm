@@ -447,3 +447,55 @@ def test_reference_builder_rejects_legacy_vacuum_interface():
             convention=_convention(),
             calculator=_EnergyEmt(),
         )
+
+
+@pytest.mark.parametrize("formula", [
+    "interface_excess_strained_bulk", "work_of_separation_unrelaxed_surfaces",
+])
+def test_reference_inputs_are_owned_and_target_is_prepared_once(interface, formula, monkeypatch):
+    import calm
+    from calm.interface.energy import standalone
+
+    target = interface.to_ase()
+    materials = (interface.surface_a.material, interface.surface_b.material)
+    bulks = [material.conventional_atoms() for material in materials]
+    inputs, targets, sources = [], [], []
+    attach = standalone.attach_calculator
+    to_ase = type(interface).to_ase
+    conventional = Material.conventional_atoms
+
+    def observe_attachment(atoms, calculator):
+        inputs.append(atoms)
+        attach(atoms, calculator)
+
+    def observe_target(value):
+        targets.append(value)
+        return to_ase(value)
+
+    def observe_bulk(value):
+        sources.append(value)
+        return conventional(value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(standalone, "attach_calculator", observe_attachment)
+        patch.setattr(type(interface), "to_ase", observe_target)
+        patch.setattr(Material, "conventional_atoms", observe_bulk)
+        result = calm.evaluate_reference_energies(
+            interface, convention=EnergyConvention(formula, n_interfaces=2), calculator=EMT(),
+        )
+    assert len(inputs) == 2
+    assert not np.shares_memory(inputs[0].positions, inputs[1].positions)
+    for atoms, reference in zip(inputs, result.references, strict=True):
+        expected = reference.atoms
+        np.testing.assert_array_equal(atoms.positions, expected.positions)
+        atoms.positions[:] += 1.
+        atoms.cell[:] *= 2.
+        np.testing.assert_array_equal(reference.atoms.positions, expected.positions)
+        np.testing.assert_array_equal(reference.atoms.cell, expected.cell)
+        assert reference.atoms.calc is None
+    np.testing.assert_array_equal(interface.to_ase().positions, target.positions)
+    np.testing.assert_array_equal(interface.to_ase().cell, target.cell)
+    for bulk, material in zip(bulks, materials, strict=True):
+        np.testing.assert_array_equal(material.conventional_atoms().cell, bulk.cell)
+    assert targets == [interface]
+    assert sources == (list(materials) if formula == "interface_excess_strained_bulk" else [])

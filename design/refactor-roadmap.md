@@ -8,7 +8,7 @@ storage contracts, public behavior and implementation fingerprint checks.
 
 - [x] R01 — Prove checkpoint rollback and reproduce the selection defect.
 - [x] R02 — Share campaign declaration encoding and respect case selections.
-- [ ] R03 — Prepare reference geometry once and measure copies, time and memory.
+- [x] R03 — Prepare reference geometry once and measure copies, time and memory.
 - [ ] R04 — Reuse ordered recovery rows within a single locked attempt.
 - [ ] R05 — Name the source-to-primitive coordinate mapping.
 - [ ] R06 — Decompose identity validation behind the same envelope.
@@ -42,3 +42,34 @@ triples and both occurrence IDs. The project still owns scope and publication.
 `agent_checks.py campaign` passed 59 tests. The final selection regression
 including the rejected re-save and `test_snapshot_public_api_m08a.py` passed
 6 together. Ruff passed. Reviewers were `calm_architecture` and `calm_performance`.
+
+## R03 — Reference preparation
+
+Compared 1777514 with this change on Darwin arm64, Python 3.12.16, ASE 3.30.0,
+NumPy 2.5.5. Set OMP, OpenBLAS, MKL and Accelerate thread limits to 1 and
+PYTHONHASHSEED=0. Cu/Ni (100), two layers, 8 Å vacuum, identity-only search
+(index 2, strain 0.1, 100 atoms, cap 4), ordinal 3, alpha 0.4, gaps 2.4/2.8 Å,
+registry (0.2, 0.35). Each of seven fresh processes per version evaluated
+strained bulk then unrelaxed separation with new EMT calculators. Exclude
+build/setup from timing. Report median [range] of process means over 20 warm
+calls per formula. Measure whole-process high-water RSS including setup and
+both formulas. Count calls in separate processes.
+
+| Metric | Before | After |
+|---|---|---|
+| Bulk ms | 11.321 [11.151–12.128] | 6.592 [6.381–6.742] |
+| Separation ms | 5.944 [5.755–6.256] | 5.228 [4.958–5.353] |
+| Peak MiB | 93.047 [91.422–94.062] | 93.094 [90.047–94.391] |
+| Interface copies, bulk / separation | 12 / 7 | 1 / 1 |
+| Conventional bulk copies | 6 | 2 |
+
+First bulk call medians were 32.114 and 29.210 ms. No clear RSS change.
+Each formula validated deformation once instead of twice. Exact digests matched
+across runs for the occurrence, target ID, calculator, compatibility, geometry
+fingerprints, energies and side evidence. Both copy-bound tests failed before
+the change. Mutating calculator cells and positions leaves detached results intact.
+
+`agent_checks.py energy` passed 37 tests. Resource evidence, signed frames
+and managed campaign reference checks passed 27 (33 deselected). Ruff passed.
+`calm_science` and `calm_performance` identified two further redundant copies,
+removed before the final measurements.
