@@ -483,7 +483,8 @@ def _add_boundary_vacuum(
     padding = float(vacuum)
     if not np.isfinite(padding) or padding < 0.0:
         raise ValueError("vacuum must be a nonnegative finite length")
-    if padding == 0.0:
+    # Preserve already-normal unpadded cuts, including their identity.
+    if padding == 0.0 and not np.any(block.cell.array[2, :2]):
         return block.copy()
     from calm.slab.oriented.builder import _add_vacuum_along_cartesian_z
 

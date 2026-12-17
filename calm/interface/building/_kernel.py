@@ -400,6 +400,23 @@ def _validated_build_inputs(
     return N_A3m, N_B3m, R_A3m, R_B3m, F_Am, F_Bm, t1, t2, z_pad, z_periodic, mode
 
 
+def _inplane_slab_supercell(atoms: Any, matrix: np.ndarray) -> Any:
+    """Repeat in plane while retaining the selected finite slab interval."""
+    from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
+    from calm.structure.ase_adapter import make_supercell_col
+
+    slab = make_supercell_col(atoms.copy(), matrix)
+    transforms = (getattr(atoms, "info", None) or {}).get(ORIENTED_SLAB_TRANSFORMS_INFO_KEY)
+    boundary = (transforms or {}).get("vacuum_info")
+    if boundary and boundary.get("center") and boundary["vacuum_per_side"] > 0:
+        # ASE may wrap a top plane just below Lz to a small negative z
+        # during either slab or supercell construction. A centered cut
+        # with positive padding occupies (0, Lz). Raw inputs need not.
+        z = slab.positions[:, 2]
+        z[z < 0.0] += slab.cell.array[2, 2]
+    return slab
+
+
 def _transform_interface_slabs(
     slab_A_atoms: Any,
     slab_B_atoms: Any,
@@ -429,10 +446,8 @@ def _transform_interface_slabs(
         name="Upper input slab",
     )
 
-    from calm.structure.ase_adapter import make_supercell_col
-
-    slab_a = make_supercell_col(slab_A_atoms.copy(), N_A3m)
-    slab_b = make_supercell_col(slab_B_atoms.copy(), N_B3m)
+    slab_a = _inplane_slab_supercell(slab_A_atoms, N_A3m)
+    slab_b = _inplane_slab_supercell(slab_B_atoms, N_B3m)
     _bg._rotate_atoms_cartesian(slab_a, R_A3m)
     _bg._rotate_atoms_cartesian(slab_b, R_B3m)
     _bg._apply_deformation_gradient(slab_a, deformation_a.F_interface)

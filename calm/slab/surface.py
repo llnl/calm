@@ -543,8 +543,10 @@ def generate_surfaces(
 
     Supply exactly one of ``layers`` (fixed number of stacking repeats) or
     ``thickness`` (minimum atom-span target in angstrom). ``vacuum`` is the
-    padding added on **each** side; each returned surface separately reports
-    its realized total normal vacuum via ``Surface.vacuum``. No project is used.
+    padding added on **each** side. Each slab has a third vector normal to
+    the surface plane. With ``vacuum=0`` the original normal repeat height is
+    retained, so the gap between outermost planes (``Surface.vacuum``) can
+    still be positive. No project is used.
     """
 
     if isinstance(material, Atoms):

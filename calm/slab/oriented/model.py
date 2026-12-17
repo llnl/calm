@@ -15,7 +15,6 @@ import numpy as np
 from calm.serialization.scientific import scientific_json_native as _json_native
 from calm.slab.oriented import builder as _ops
 from calm.slab.oriented.transforms import (
-    ORIENTED_SLAB_TRANSFORMS_INFO_KEY,
     OrientedSlabTransforms,
     from_transforms_payload,
     put_transforms_payload_in_atoms_info,
@@ -73,12 +72,12 @@ def _kernel_transforms_to_payload(kernel_transforms: Any) -> dict[str, Any]:
 def _attach_transforms_payload(result: Any) -> None:
     """Attach current transform provenance to returned ASE objects."""
     payload = _kernel_transforms_to_payload(result.transforms)
-    for atoms in (result.block, result.slab):
-        put_transforms_payload_in_atoms_info(
-            atoms,
-            payload,
-            key=ORIENTED_SLAB_TRANSFORMS_INFO_KEY,
-        )
+    put_transforms_payload_in_atoms_info(result.slab, payload)
+    if result.block is not result.slab:
+        # The precursor still carries the bulk stacking vector.
+        block_payload = dict(payload)
+        block_payload.pop("vacuum_info", None)
+        put_transforms_payload_in_atoms_info(result.block, block_payload)
 
 
 def build_oriented_slab(*args: Any, **kwargs: Any) -> OrientedSlabResult:

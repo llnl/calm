@@ -83,6 +83,31 @@ def _bulk(case: CrystalSystemCase) -> Bulk:
     )
 
 
+def test_zero_padding_resolves_near_seam_images_in_the_periodic_block():
+    from calm.slab.oriented.model import build_oriented_slab as build_with_provenance
+    from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
+
+    # The two sites straddle ASE's wrap epsilon. Moving the last layer
+    # through c after dropping its lateral component would lose (0.5, 0.4) Å.
+    atoms = Atoms(
+        "SiO",
+        cell=[[3, 0, 0], [0.3, 4, 0], [0.5, 0.4, 5]],
+        scaled_positions=[[0.1, 0.1, 0.999989], [0.6, 0.25, 0.999998]],
+        pbc=True,
+    )
+    bulk = Bulk(atoms, label="near_seam", symprec=1e-7, no_idealize=True)
+    result = build_with_provenance(bulk, hkl=(0, 0, 1), layers=1, vacuum=0)
+    np.testing.assert_allclose(result.block.cell[2], [0.5, 0.4, 5], atol=1e-11, rtol=0)
+    np.testing.assert_allclose(result.slab.cell[2], [0, 0, 5], atol=1e-11, rtol=0)
+    np.testing.assert_allclose(result.slab.positions, result.block.positions, atol=1e-11, rtol=0)
+    assert result.transforms.vacuum_info["slab_thickness_z"] == pytest.approx(4.999955, abs=1e-11)
+    assert "vacuum_info" not in result.block.info[ORIENTED_SLAB_TRANSFORMS_INFO_KEY]
+    provenance = result.slab.info[ORIENTED_SLAB_TRANSFORMS_INFO_KEY]["vacuum_info"]
+    assert provenance["canonicalization_mode"] == "boundary_reembedding"
+    assert provenance["interface_ready"] is True
+
+
+@pytest.mark.parametrize("vacuum", [0.0, 6.0])
 @pytest.mark.parametrize(
     ("case", "hkl"),
     [
@@ -94,6 +119,7 @@ def _bulk(case: CrystalSystemCase) -> Bulk:
 def test_surface_and_supercell_pipeline_remains_interface_ready(
     case: CrystalSystemCase,
     hkl: tuple[int, int, int],
+    vacuum: float,
 ) -> None:
     result = build_oriented_slab(
         _bulk(case),
@@ -101,7 +127,7 @@ def test_surface_and_supercell_pipeline_remains_interface_ready(
         layers=3,
         reduce_inplane=True,
         orthogonalize_c=False,
-        vacuum=6.0,
+        vacuum=vacuum,
     )
 
     block_cell = np.asarray(result.block.cell.array, dtype=float)
@@ -124,6 +150,16 @@ def test_surface_and_supercell_pipeline_remains_interface_ready(
         "already_orthogonal",
         "boundary_reembedding",
     }
+    if vacuum == 0.0:
+        # Compare each atom to the original stacking repeat, allowing only
+        # integer translations in the surface plane.
+        assert slab_cell[2, 2] == pytest.approx(block_cell[2, 2], abs=1e-11)
+        delta = result.slab.positions - result.block.positions
+        images = np.linalg.solve(slab_cell.T, delta.T).T
+        images[:, 2] = 0.0
+        np.testing.assert_allclose(delta, np.rint(images) @ slab_cell, atol=2e-11, rtol=0)
+        assert vacuum_info["translation_applied_z"] == 0.0
+        assert vacuum_info["unwrap_first"] is False
 
     inplane_supercell = np.array(
         [[2, 0, 0], [1, 1, 0], [0, 0, 1]],

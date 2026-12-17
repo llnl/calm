@@ -56,8 +56,9 @@ CALM rejects such physical placements.
 ### Surface and interface axes
 
 The first two cell vectors span the surface plane. Their cross product
-defines the positive stacking normal. Use the projection of the third
-vector onto this normal to measure the repeat height.
+defines the positive stacking normal. In generated slabs and built
+bicrystals the third vector is parallel to this normal. The two in-plane
+vectors need not be perpendicular to each other.
 
 `Surface.to_ase()` returns a slab with `pbc=(True, True, True)`, including
 when the cell contains vacuum. POSCAR stores the full periodic cell and
@@ -65,8 +66,10 @@ has no per-axis PBC flags. In `calm.generate_surfaces`, positive `vacuum`
 specifies padding in Å **per side**. For example, `vacuum=5` gives
 `surface.vacuum_per_side == 5` and a total normal gap
 (`surface.vacuum`) of 10 Å between the outermost atom planes of successive
-images. A periodic bicrystal instead has two contacts across the repeat,
-including the one across the cell boundary.
+images. With `vacuum=0`, CALM keeps the normal height of the selected bulk
+repeat. The outermost planes can still be separated by a natural interlayer
+spacing across the boundary. The bicrystal builder sets both contact
+distances from `gap` and `periodic_gap`, independently of this spacing.
 
 For isolated surface energies, `evaluate_reference_energies(reference_vacuum=...)`
 sets the padding per side in Å at cleavage. The default is 10 Å per side

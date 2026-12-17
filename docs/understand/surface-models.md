@@ -84,15 +84,34 @@ introduces no physical shear.
 
 ### Bounded c-tilt search
 
-After orienting the slab, CALM separately minimizes the lateral projection
-of the third cell vector. This search extends six integer steps on each
-side of the rounded continuous solution. Adding in-plane vectors leaves
+In the periodic bulk block used to identify terminations, CALM minimizes
+the lateral projection of the third cell vector. This search extends six
+integer steps on each side of the rounded continuous solution. Adding in-plane vectors leaves
 the normal component unchanged. CALM can therefore compare full squared
 lengths exactly in the primitive lattice before rotation. For an exact tie,
 CALM keeps the historical choice of slab origin by comparing the normalized
 in-plane projections in the rotated frame, then favoring smaller integer
 coefficients. A minimum on the boundary is rejected. A larger
 search can yield a smaller tilt even when the six-step minimum is interior.
+
+### From a periodic block to a finite slab
+
+In FCC (111), successive atomic planes occupy different lateral positions
+in an ABC sequence. A two-layer block needs a sideways translation to
+continue that sequence in the bulk. CALM uses the full stacking vector
+when choosing which periodic images belong to the cut. It then sets the
+slab's third vector along the surface normal, preserving the lateral
+offsets of the selected atoms without shearing them.
+
+With `vacuum=0`, the slab retains the normal height of the block. Repeating
+that standalone cell along the normal can change the stacking across its
+boundary, so use the original bulk for bulk calculations.
+
+During matching, CALM checks symmetry on a temporary copy with the slab
+in the middle third of the cell. The gap to the next copy exceeds the
+slab thickness, which prevents a symmetry operation from exchanging
+layers through the periodic boundary. This check leaves the generated
+slab and the final bicrystal dimensions unchanged.
 
 ## How CALM uses it
 

@@ -107,13 +107,27 @@ def _pointgroup_rotations(
     atoms: Atoms,
     *,
     symprec: float,
+    finite_slab: bool = False,
 ) -> list[np.ndarray]:
     """Return unique validated fractional point-group rotations."""
 
     tolerance = _validated_symprec(symprec)
+    lattice, positions, numbers = _ase_to_spglib_cell(atoms)
+    if finite_slab:
+        # spglib assumes 3D periodicity. Put the selected interval in the
+        # middle third of a private cell, preserving Cartesian differences.
+        # The gap across c then exceeds the full slab span, so no +z
+        # operation can permute layers through that gap. This also separates
+        # the faces when the actual padding is smaller than symprec.
+        # A single plane can have a repeat smaller than symprec. Give
+        # the probe at least one in-plane lattice length in that case.
+        lattice = lattice.copy()
+        factor = max(3.0, np.linalg.norm(lattice[0]) / np.linalg.norm(lattice[2]))
+        lattice[2] *= factor
+        positions[:, 2] = 0.5 + (positions[:, 2] - 0.5) / factor
     symmetry = call_or_none(
         spglib.get_symmetry,
-        _ase_to_spglib_cell(atoms),
+        (lattice, positions, numbers),
         symprec=tolerance,
         angle_tolerance=_fixed_angle_tolerance(),
     )
@@ -139,6 +153,7 @@ def _pointgroup_rotations(
 def get_surface_pointgroup_ops(
     atoms: Atoms,
     *,
+    finite_slab: bool = False,
     symprec: float = 1e-5,
     angle_tol: float = 1e-8,
     metric_tol: float = 1e-5,
@@ -149,7 +164,7 @@ def get_surface_pointgroup_ops(
     metric_tolerance = positive_finite_float("metric_tol", metric_tol)
 
     selected: list[np.ndarray] = []
-    for rotation in _pointgroup_rotations(atoms, symprec=symprec):
+    for rotation in _pointgroup_rotations(atoms, symprec=symprec, finite_slab=finite_slab):
         if not _preserves_cartesian_positive_z(
             atoms,
             rotation,

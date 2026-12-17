@@ -68,11 +68,24 @@ with calm.open_project("interface-study.calm") as project:
     project.save(surface_b, name="li2o-100-bottom-o")
 ```
 
-You can omit `vacuum` when preparing slabs for matching. The default of 10 Å
-per side applies to the standalone slab. The interface builder sets both
-contact separations independently. For isolated energy references, choose
-[`reference_vacuum` when evaluating the references](relax-evaluate.md#choose-and-calculate-references).
+## Build a dense periodic bicrystal
 
-Setting `vacuum=0` retains the oriented bulk repeat. For some orientations
-its third vector is tilted, and CALM requires a normal third vector for
-interface construction. Keep the default padding in that case.
+You can set `vacuum=0` on both surfaces. CALM keeps **c** perpendicular to
+the **a–b** plane even for (111) layers that stack with a lateral offset.
+The in-plane vectors **a** and **b** can meet at an oblique angle.
+
+```python
+import calm
+
+cu = calm.generate_surfaces(calm.tutorial_structure("cu"), miller=(1, 1, 1), layers=2, vacuum=0).one()
+ni = calm.generate_surfaces(calm.tutorial_structure("ni"), miller=(1, 1, 1), layers=2, vacuum=0).one()
+matches = calm.search_interfaces(cu, ni, max_principal_strain=0.07, max_supercell_index=3)
+bicrystal = matches.best.build(alpha=0.5, gap=2.4, translation=(0.2, 0.35))
+print(bicrystal.to_ase().cell)
+```
+
+Here the Cu top and Ni bottom are 2.4 Å apart. The Ni top and Cu bottom
+are also 2.4 Å apart across the periodic boundary. Omitting `vacuum` gives
+each standalone slab 10 Å of padding per side and leaves both contact
+distances unchanged. For isolated energy references, choose
+[`reference_vacuum` when evaluating the references](relax-evaluate.md#choose-and-calculate-references).

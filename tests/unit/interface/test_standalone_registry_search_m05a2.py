@@ -164,6 +164,44 @@ def test_registry_sampling_ignores_surface_vacuum_but_preserves_provenance(candi
         )
 
 
+@pytest.mark.parametrize("padding", [0.0, 1e-6])
+def test_cu_ni_111_matching_and_registry_ignore_slab_padding(candidate, padding):
+    import calm
+
+    def run(padding):
+        surfaces = [
+            generate_surfaces(s.material, miller=(1, 1, 1), layers=2, vacuum=padding).one()
+            for s in (candidate.surface_a, candidate.surface_b)
+        ]
+        search = search_interfaces(
+            *surfaces, max_principal_strain=0.07, max_atoms=200,
+            max_supercell_index=3, max_candidates=6,
+        )
+        selected = search.candidates[1].build(alpha=0.4, gap=2.4, translation=(0.2, 0.35))
+        return search, calm.search_registry(selected, calculator=_RegistryTestCalculator(), steps=5)
+
+    bare, first = run(padding)
+    padded, second = run(10.0)
+    for a, b in zip(bare.candidates, padded.candidates, strict=True):
+        np.testing.assert_array_equal(a.supercell_a, b.supercell_a)
+        np.testing.assert_array_equal(a.supercell_b, b.supercell_b)
+    assert first.status == second.status == "completed"
+    assert first.effective_seed == second.effective_seed
+    assert first.best_translation == second.best_translation
+    assert [(p.evaluated_translation, p.accepted) for p in first.trace] == [
+        (p.evaluated_translation, p.accepted) for p in second.trace
+    ]
+    source = first.source_interface.to_ase()
+    reference = second.source_interface.to_ase()
+    np.testing.assert_allclose(source.cell.array, reference.cell.array, atol=1e-11, rtol=0)
+    np.testing.assert_array_equal(source.numbers, reference.numbers)
+    np.testing.assert_allclose(source.positions[:, 2], reference.positions[:, 2], atol=1e-11, rtol=0)
+    np.testing.assert_allclose(
+        [s.objective_value for s in first.samples],
+        [s.objective_value for s in second.samples], atol=1e-12, rtol=0,
+    )
+
+
 def test_registry_sampling_keeps_physical_build_controls(candidate):
     from calm.interface.refinement.registry_search import _registry_seed_base
 
