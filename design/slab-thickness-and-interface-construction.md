@@ -1,7 +1,7 @@
 # Slab thickness and periodic bicrystal construction
 
-**ST01–ST04 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
-ST05–ST08 remain proposed. The public API, scientific defaults, saved
+**ST01–ST05 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+ST06–ST08 remain proposed. The public API, scientific defaults, saved
 projects and release decisions are unchanged.
 
 ## Scientific requirement
@@ -208,8 +208,11 @@ existing public entry points and keep the historical fixtures intact.
   separately for each cut, and showing a size preview with optional upper
   limits. Confirm whether new thickness requests should require exact bulk
   closure and how to handle impractical overshoot or differing counts.
-* **Approximation.** Recommend no automatic shear. Agree on the permitted
-  shear measure and limit, eligibility and failure behavior before ST05.
+* **Approximation (approved for ST05).** Shear requires an explicit request
+  and a caller-supplied dimensionless upper bound on \(\|r\|/H\). Report
+  principal logarithmic strains separately. Require a classified cut and
+  an explicit size budget that excludes the next exact repeat. Stop on
+  missing evidence or excessive shear. There is no automatic fallback.
 * **API and saved results.** Decide how users anchor a thickness series,
   request isolated slab padding and inspect sizing evidence. Decide how
   changed scientific identities and saved models are handled before
@@ -341,6 +344,53 @@ existing public entry points and keep the historical fixtures intact.
     workflows, all three tutorials (ASE/EMT enabled) and architecture.
     Both final runs had zero failures and skips. Ruff passed on the four
     changed Python files.
+- [x] **ST05** added a [private construction shear](../calm/slab/_shear.py)
+  and [derivative repeat controls](../tests/slab/test_construction_shear.py).
+  The caller selects one signed orientation, registered parent shift and
+  starting count \(N\). The explicit size limit counts primitive steps.
+  If \(q\lceil N/q\rceil\) fits, where \(q\) is the exact ST02 order,
+  the shear request fails. The same cap applies to the entire series.
+  - Certify the builder's integer choice in the original primitive metric.
+    Orient the signs of \(a,b\) to make \(a,b,-a-b\) pairwise obtuse or
+    perpendicular. For \(v=a,b,a+b\) check \(2|c\cdot v|\le v\cdot v\)
+    using integer arithmetic. Every planar translation is a nonnegative
+    integer combination of two signed neighbors with nonnegative dot
+    product, so these inequalities exclude any shorter residual.
+  - Apply the existing shear to the verified cut before padding. Check
+    its determinant, lattice, positions and species. Record the full map,
+    unpadded height, residual, \(\gamma=\|r\|/H\) and logarithmic strains
+    \((-\operatorname{asinh}(\gamma/2),0,\operatorname{asinh}(\gamma/2))\).
+    Grow by whole copies of the chosen derivative repeat. Keep the
+    parent termination evidence and distinguish different derivative
+    repeats at the same final count in interface prototype grouping.
+  - On the synthetic skew carbonate with \(c_{xy}=-(5a+b)/16\), six
+    steps give \(H=48\) Å. Adding \(2a\) leaves (1.06375, −2.325) Å.
+    The measured shear was 0.05326652 with extreme strains ±0.02663011.
+    A 0.03 limit rejected this case. At 0.055, doubling preserved both
+    contacts with gaps of 2.4 and 3.1 Å. Refitting twelve steps would
+    add \(4a+b\) and change the reference. These are test limits only.
+  - Science and quality reviews prompted checks of source and output
+    isolation, reversed normals, signed bond images with 0, 10⁻⁶ and
+    5 Å padding, integer overflow, repeated provenance and growth without
+    reclassification. The three carbonate cuts gave one, zero and two
+    severed declared bonds per face. An initial interface probe exposed
+    missing classification settings. Both paths now share those settings.
+  - Compared 30 ordinary generation requests with `4add627` on Cu(111),
+    Cu(210), Li₂O(111), Ni(−2,−2,−2) and LiF(100) at three or seven steps
+    or a 4 Å target, with 0 or 5 Å padding. All 42 surfaces had identical
+    scientific IDs, shifts, ASE cells, species and positions.
+  - A mixed Cu/Ni(210) stress test used a three-step Cu derivative
+    (shear cap 0.34, nine-step budget) and ten unsheared Ni steps.
+    All 24 comparisons preserved both contacts at 2.4 and 1.7 Å for
+    six or nine Cu steps, either signed normal, both material orders
+    and strain partitions 0, 0.37 and 1. This tests geometry only.
+  - In `calm-science` the pre-change selection passed 157 tests. After
+    review, 259 focused tests passed. The wider selection passed 1,473
+    tests, including all 38 in `tests/slab/test_construction_shear.py`,
+    the ST04 regression areas and three tutorials with ASE/EMT enabled.
+    All three runs had zero failures or skips. Ruff passed on the six
+    changed Python files. ST06 still needs to qualify energy references
+    for the derivative lattice.
 
 ### ST03 performance
 

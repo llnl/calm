@@ -269,6 +269,9 @@ def _surface_slab_spec_payload(
         "surface_symmetry": _canonical_identity_value(generation["surface_symmetry"]),
         "prototype_group_policy": "calm.prototype_group.v1",
     }
+    # Equal total counts can come from different frozen derivative repeats.
+    if "sheared_repeat_layers" in generation:
+        payload["sheared_repeat_layers"] = generation["sheared_repeat_layers"]
     return payload
 
 

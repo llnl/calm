@@ -437,8 +437,9 @@ def _orthogonalize_c_by_shear(
     *,
     z_axis: int = 2,
     z_tol: float = 1e-10,
+    wrap: bool = True,
 ) -> tuple[Atoms, dict[str, Any]]:
-    """Apply a volume-preserving physical shear that removes c tilt."""
+    """Remove c tilt physically. Keep selected cut images with wrap=False."""
     cell_old = np.asarray(atoms.cell.array, dtype=float)
     cell_new, lattice_shear, deformation, alpha, beta = _c_orthogonalization_from_cell(
         cell_old,
@@ -447,7 +448,8 @@ def _orthogonalize_c_by_shear(
     )
     out = atoms.copy()
     out.set_cell(cell_new, scale_atoms=True)
-    out.wrap(eps=1e-5)
+    if wrap:
+        out.wrap(eps=1e-5)
     inplane_axes = [axis for axis in range(3) if axis != z_axis]
     return out, {
         "alpha": alpha,

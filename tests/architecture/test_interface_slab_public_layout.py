@@ -100,7 +100,7 @@ def test_interface_implementation_owners_are_partitioned() -> None:
 def test_oriented_slab_has_one_source_package() -> None:
     slab = PACKAGE / "slab"
     assert _python_names(slab) == {
-        "__init__.py", "_molecular.py", "_molecular_report.py",
+        "__init__.py", "_molecular.py", "_molecular_report.py", "_shear.py",
         "record_contract.py", "slab.py", "surface.py",
     }
     # Cut diagnostics consume the shared graph and remain opt-in.

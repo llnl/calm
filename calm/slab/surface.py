@@ -531,6 +531,87 @@ def _surface_choice(surface: Surface) -> str:
     )
 
 
+def _surface_material(material: Material | Atoms) -> tuple[Material, dict[str, Any]]:
+    """Prepare the same verified primitive input for any selected cut."""
+    if isinstance(material, Atoms):
+        source_material = Material.from_ase(material)
+    elif isinstance(material, Material):
+        source_material = material
+    else:
+        raise TypeError("material must be a Material or ase.Atoms bulk structure.")
+    standardization = source_material.standardization
+    if standardization.get("property_transfer", {}).get("policy") == "map":
+        raise ValueError(
+            "Slab generation has no verified image for bulk site properties or constraints. "
+            "Use Material.from_ase(atoms, property_policy='original_only') to retain them on the input."
+        )
+    return source_material, standardization
+
+
+def _surface_bulk(source_material: Material, standardization: dict[str, Any]) -> Bulk:
+    return Bulk(
+        source_material.to_ase(),
+        symprec=float(standardization["symprec"]),
+        no_idealize=bool(standardization["no_idealize"]),
+    )
+
+
+def _termination_record(atoms: Atoms, metadata: dict[str, Any]) -> dict[str, Any]:
+    """Bind the selected source cut to its ASE images and surface snapshot."""
+    top_identity = deepcopy(metadata["termination_top_identity"])
+    bottom_identity = deepcopy(metadata["termination_bottom_identity"])
+    pair_identity = deepcopy(metadata["termination_pair_identity"])
+    atoms.info["calm:termination_identity"] = {
+        "version": int(metadata["termination_identity_version"]),
+        "scheme": str(metadata["termination_identity_scheme"]),
+        "top": top_identity,
+        "bottom": bottom_identity,
+        "pair": pair_identity,
+        "shift": int(metadata["shift"]),
+    }
+    return {
+        "termination_top": str(metadata["top_composition"]),
+        "termination_bottom": str(metadata["bottom_composition"]),
+        "termination_shift": int(metadata["shift"]),
+        "termination_identity": deepcopy(metadata["termination_identity"]),
+        "termination_top_identity": top_identity,
+        "termination_bottom_identity": bottom_identity,
+        "termination_pair_identity": pair_identity,
+        "cut_fractional": float(metadata["cut_fractional"]),
+    }
+
+
+def _generation_settings(
+    symprec: float, target_thickness: float | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Share the classification settings and generation record across cuts."""
+    symmetry_settings = {
+        "surface_symmetry_mode": "discover",
+        "surface_symprec": float(symprec),
+        "surface_angle_tolerance": 1e-8,
+        "surface_metric_tolerance": 1e-5,
+    }
+    common = {
+        "enumerate_all_terminations": True,
+        "reduce_inplane": True,
+        "center_slab": True,
+        "layer_tolerance_A": 0.3,
+        "position_tolerance_frac": 1e-6,
+        "stacking_tolerance_frac": 1e-8,
+        "max_stacking_order": 96,
+        "surface_symmetry": {
+            "policy": "validated_surface_pointgroup",
+            "policy_version": 1,
+            "mode": symmetry_settings["surface_symmetry_mode"],
+            "symprec": symmetry_settings["surface_symprec"],
+            "angle_tolerance": symmetry_settings["surface_angle_tolerance"],
+            "metric_tolerance": symmetry_settings["surface_metric_tolerance"],
+        },
+        "target_width": target_thickness,
+    }
+    return symmetry_settings, common
+
+
 @observed
 def generate_surfaces(
     material: Material | Atoms,
@@ -550,18 +631,7 @@ def generate_surfaces(
     still be positive. No project is used.
     """
 
-    if isinstance(material, Atoms):
-        source_material = Material.from_ase(material)
-    elif isinstance(material, Material):
-        source_material = material
-    else:
-        raise TypeError("material must be a Material or ase.Atoms bulk structure.")
-    standardization = source_material.standardization
-    if standardization.get("property_transfer", {}).get("policy") == "map":
-        raise ValueError(
-            "Slab generation has no verified image for bulk site properties or constraints. "
-            "Use Material.from_ase(atoms, property_policy='original_only') to retain them on the input."
-        )
+    source_material, standardization = _surface_material(material)
     if not isinstance(miller, tuple) or len(miller) != 3:
         raise TypeError("miller must be a tuple of three exact integers.")
     if any(isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) for value in miller):
@@ -595,35 +665,8 @@ def generate_surfaces(
         )
     resolved_vacuum = nonnegative_finite_float("vacuum", vacuum)
 
-    bulk = Bulk(
-        source_material.to_ase(),
-        symprec=float(standardization["symprec"]),
-        no_idealize=bool(standardization["no_idealize"]),
-    )
-    symmetry_settings = {
-        "surface_symmetry_mode": "discover",
-        "surface_symprec": float(bulk.symprec),
-        "surface_angle_tolerance": 1e-8,
-        "surface_metric_tolerance": 1e-5,
-    }
-    common = {
-        "enumerate_all_terminations": True,
-        "reduce_inplane": True,
-        "center_slab": True,
-        "layer_tolerance_A": 0.3,
-        "position_tolerance_frac": 1e-6,
-        "stacking_tolerance_frac": 1e-8,
-        "max_stacking_order": 96,
-        "surface_symmetry": {
-            "policy": "validated_surface_pointgroup",
-            "policy_version": 1,
-            "mode": symmetry_settings["surface_symmetry_mode"],
-            "symprec": symmetry_settings["surface_symprec"],
-            "angle_tolerance": symmetry_settings["surface_angle_tolerance"],
-            "metric_tolerance": symmetry_settings["surface_metric_tolerance"],
-        },
-        "target_width": target_thickness,
-    }
+    bulk = _surface_bulk(source_material, standardization)
+    symmetry_settings, common = _generation_settings(bulk.symprec, target_thickness)
     if size_mode == "thickness":
         common["target_width_policy"] = "minimum_cartesian_atom_span"
         common["target_width_policy_version"] = 1
@@ -649,27 +692,7 @@ def generate_surfaces(
         transform_payload = atoms.info.get(ORIENTED_SLAB_TRANSFORMS_INFO_KEY)
         transform = from_transforms_payload(transform_payload).payload
         metadata = dict(item.metadata)
-        top_identity = deepcopy(metadata["termination_top_identity"])
-        bottom_identity = deepcopy(metadata["termination_bottom_identity"])
-        pair_identity = deepcopy(metadata["termination_pair_identity"])
-        atoms.info["calm:termination_identity"] = {
-            "version": int(metadata["termination_identity_version"]),
-            "scheme": str(metadata["termination_identity_scheme"]),
-            "top": top_identity,
-            "bottom": bottom_identity,
-            "pair": pair_identity,
-            "shift": int(metadata["shift"]),
-        }
-        termination = {
-            "termination_top": str(metadata["top_composition"]),
-            "termination_bottom": str(metadata["bottom_composition"]),
-            "termination_shift": int(metadata["shift"]),
-            "termination_identity": deepcopy(metadata["termination_identity"]),
-            "termination_top_identity": top_identity,
-            "termination_bottom_identity": bottom_identity,
-            "termination_pair_identity": pair_identity,
-            "cut_fractional": float(metadata["cut_fractional"]),
-        }
+        termination = _termination_record(atoms, metadata)
         surface = Surface._from_generated(
             material=source_material,
             atoms=atoms,
