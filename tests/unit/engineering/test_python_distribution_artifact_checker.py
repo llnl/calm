@@ -6,7 +6,6 @@ import base64
 import csv
 import hashlib
 import io
-import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,6 +15,7 @@ import zipfile
 from engineering.qualification import check_python_distribution_artifacts as checker
 
 
+_ENTRY_POINTS = b"[console_scripts]\ncalm = calm.project.cli:main\n"
 ROOT = Path(__file__).resolve().parents[3]
 CONTRACT = (
     ROOT / "engineering" / "architecture" / "current-python-distribution.json"
@@ -68,6 +68,8 @@ def _repository(tmp_path: Path) -> tuple[Path, Path]:
         'requires-python = ">=3.10,<3.13"\n'
         'license = "MIT"\n'
         'license-files = ["LICENSE", "NOTICE"]\n\n'
+        '[project.scripts]\n'
+        'calm = "calm.project.cli:main"\n\n'
         '[project.optional-dependencies]\n'
         'project = ["sqlalchemy>=2.0,<3"]\n\n'
         "[tool.setuptools]\n"
@@ -122,6 +124,7 @@ def _wheel(
     members = {
         f"{dist_info}/METADATA": metadata,
         f"{dist_info}/WHEEL": _WHEEL,
+        f"{dist_info}/entry_points.txt": _ENTRY_POINTS,
         f"{dist_info}/licenses/LICENSE": (root / "LICENSE").read_bytes(),
         f"{dist_info}/licenses/NOTICE": (root / "NOTICE").read_bytes(),
         f"{dist_info}/top_level.txt": b"calm\n",
@@ -156,6 +159,7 @@ def _sdist(
     egg_info_files = {
         "PKG-INFO": metadata,
         "dependency_links.txt": b"",
+        "entry_points.txt": _ENTRY_POINTS,
         "not-zip-safe": b"",
         "requires.txt": b"",
         "top_level.txt": b"calm\n",
@@ -212,7 +216,7 @@ def test_exact_minimal_artifacts_are_accepted(tmp_path: Path) -> None:
 
     assert result["errors"] == []
     assert result["tracked_package_file_count"] == 1
-    assert result["wheel"]["file_count"] == 7
+    assert result["wheel"]["file_count"] == 8
     assert result["sdist_profile"] == "minimal_installation_source"
 
 
@@ -312,3 +316,47 @@ def test_wheel_rejects_missing_tracked_package_source(tmp_path: Path) -> None:
     )
 
     assert "wheel is missing required files: calm/__init__.py" in result["errors"]
+
+
+def test_entry_points_must_be_exact_in_both_archives(tmp_path: Path) -> None:
+    root, contract = _repository(tmp_path)
+    for altered in (
+        _ENTRY_POINTS.replace(b":main", b":other"),
+        _ENTRY_POINTS.replace(b"calm =", b"another ="),
+        _ENTRY_POINTS + b"extra = calm.project.cli:main\n",
+        _ENTRY_POINTS * 2,
+    ):
+        # Recompute RECORD so a stale digest cannot mask a bad command.
+        wheel = _wheel(root, extras={"calm-0.1.0b1.dist-info/entry_points.txt": altered})
+        sdist = _sdist(root, extras={"calm.egg-info/entry_points.txt": altered})
+        errors = _validate(root, contract, wheel, sdist)["errors"]
+        assert len(errors) == 2
+        for kind in ("wheel", "sdist"):
+            assert any(e.startswith(kind + " entry_points.txt") for e in errors)
+
+
+def test_wheel_bytes_and_sdist_source_inventory(tmp_path: Path) -> None:
+    root, contract = _repository(tmp_path)
+    wheel = _wheel(root, extras={"calm/__init__.py": b"# stale\n"})
+    sdist = _sdist(root)
+    with tarfile.open(sdist) as archive:
+        sources = archive.extractfile("calm-0.1.0b1/calm.egg-info/SOURCES.txt").read()
+    for altered in (sources + b"README.md\n", sources.replace(b"calm.egg-info/entry_points.txt\n", b"")):
+        sdist = _sdist(root, extras={"calm.egg-info/SOURCES.txt": altered})
+        errors = _validate(root, contract, wheel, sdist)["errors"]
+        assert any(e.startswith("wheel source bytes differ") for e in errors)
+        assert any(e.startswith("sdist SOURCES.txt") for e in errors)
+
+
+def test_reject_stale_record_digest_only(tmp_path: Path) -> None:
+    root, contract = _repository(tmp_path)
+    wheel = _wheel(root)
+    with zipfile.ZipFile(wheel) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    record = "calm-0.1.0b1.dist-info/RECORD"
+    files[record] = files[record].replace(b"calm/__init__.py,sha256=", b"calm/__init__.py,sha256=X")
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    result = _validate(root, contract, wheel, _sdist(root))
+    assert result["errors"] == ["wheel RECORD hash mismatch for calm/__init__.py"]

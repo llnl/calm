@@ -68,6 +68,7 @@ def test_distribution_contract_owns_profiles_and_mit_license_status() -> None:
         "METADATA",
         "RECORD",
         "WHEEL",
+        "entry_points.txt",
         "licenses/LICENSE",
         "licenses/NOTICE",
         "top_level.txt",
