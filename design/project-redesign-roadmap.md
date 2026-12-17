@@ -875,8 +875,9 @@ bond count has no energy units and cannot rank surface stability.
 
 ### D. Qualification repair and versioning (C06)
 
-- [ ] **D01 · Fix benchmark checkpoint instrumentation.** Depends on: A04. Observe real callbacks without replacing the routine whose identity is checked. Run all public parity benchmark cases; durable completed work is reused once and untouched work is not counted.
+- [x] **D01 · Fix benchmark checkpoint instrumentation.** Depends on: A04. Observe real callbacks without replacing the routine whose identity is checked. Run all public parity benchmark cases; durable completed work is reused once and untouched work is not counted.
   **Review:** `calm_quality`, `calm_storage`. **Skills:** `$calm-quality`, `$calm-storage`.
+  **Evidence** — Benchmark tests initially 4 passed/1 failed. `python -m benchmarks.run_public_api_parity_qualification --profile standard --outdir <scratch> --no-reset-project` passed all 7 fixtures and 35 comparisons. One real search entry per resume, only the first checkpoint reused. Both reviews requested explicit completion and one result for each live and reloaded stage, now enforced. `python -m pytest -q --tb=short tests/unit/benchmarks/test_public_api_parity.py tests/unit/project/test_{campaign_interruption,reuse_p08}.py` passed 18 including untouched-case and hook cleanup tests, zero failures/skips. Ruff passed. Profiling affects benchmark elapsed time only. Use this for parity, not search speed.
 - [ ] **D02 · Make generated SVG checks reproducible.** Depends on: —. Identify why the three existing drawings differ, pin or document relevant rendering inputs, and regenerate only if justified. Clean re-generation matches checked assets and figures are readable; build strict docs as a separate gate.
   **Review:** `calm_ui`, `calm_quality`. **Skills:** `$calm-ui`, `$calm-quality`.
 - [ ] **D03 · Repair JUnit skip-accounting commands.** Depends on: —. The matrix invokes the checker with valid arguments. Demonstrate pass for exact authorized skips, fail for an unexpected skip, collection loss, failure and malformed/missing evidence; no blanket allowance.

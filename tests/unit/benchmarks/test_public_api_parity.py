@@ -283,6 +283,7 @@ def test_public_api_parity_orchestrates_direct_persisted_resume_and_reopen(tmp_p
         evidence = fixture["run_evidence"]
         assert evidence["source_run_id"] != evidence["resumed_run_id"]
         assert evidence["reused"] is True and evidence["unfinished_case_reused"] is False
+        assert evidence["resume_search_calls"] == 1
         assert evidence["search_content_id"]
         assert fixture["direct_identity_set_sha256"] == fixture["reopened_identity_set_sha256"]
     by_id = {row["fixture"]["fixture_id"]: row for row in fixtures}
@@ -290,3 +291,18 @@ def test_public_api_parity_orchestrates_direct_persisted_resume_and_reopen(tmp_p
     assert empty["direct_candidate_count"] == empty["reopened_candidate_count"] == 0
     truncated = by_id["lif_li2o_100_truncated"]
     assert truncated["direct_pareto_population_size"] > truncated["reopened_candidate_count"] == 1
+
+
+def test_search_observer_cleans_up_after_unexpected_failure():
+    import sys
+    from types import SimpleNamespace
+
+    from benchmarks.benchmarks.claims.public_api_parity import _observe_campaign_searches
+
+    def search():
+        raise LookupError("unexpected search failure")
+
+    campaign = SimpleNamespace(run=lambda resume: search())
+    with pytest.raises(LookupError, match="unexpected search failure"):
+        _observe_campaign_searches(campaign, search, resume=True)
+    assert sys.getprofile() is None

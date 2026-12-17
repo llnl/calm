@@ -837,32 +837,47 @@ def _validate_search(
         raise ValueError("fixture expected a nonempty population")
 
 
-def _interrupt_after_search_checkpoint(campaign, search_interfaces):
-    """Interrupt the second case, leaving the first search checkpoint committed."""
-    from unittest.mock import patch
-
-    calls = 0
+def _observe_campaign_searches(campaign, search_interfaces, *, resume):
+    """Count entries to the real search without changing its provenance."""
+    import inspect
+    import sys
 
     class QualificationInterrupt(KeyboardInterrupt):
         pass
 
-    def search_then_interrupt(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        if calls == 2:
-            raise QualificationInterrupt()
-        return search_interfaces(*args, **kwargs)
+    # Campaign execution suspends normal operation recording. Observe
+    # the body, since @observed wrappers all share a code object.
+    search_code = inspect.unwrap(search_interfaces).__code__
+    calls = 0
 
-    with patch("calm.interface.search.search_interfaces", search_then_interrupt):
-        try:
-            campaign.run()
-        except QualificationInterrupt:
-            pass
-        else:
-            raise RuntimeError("C6 did not reach the second search case")
+    def observe(frame, event, arg):
+        nonlocal calls
+        if event == "call" and frame.f_code is search_code:
+            calls += 1
+            if not resume and calls == 2:
+                raise QualificationInterrupt()
+
+    if sys.getprofile() is not None:
+        raise RuntimeError("Run C6 without an active profiler to observe campaign searches.")
+    sys.setprofile(observe)
+    try:
+        report = campaign.run(resume=resume)
+    except QualificationInterrupt:
+        return None, calls
+    finally:
+        sys.setprofile(None)
+    return report, calls
+
+
+def _interrupt_after_search_checkpoint(campaign, search_interfaces):
+    """Interrupt the second case, leaving the first search checkpoint committed."""
+    outcome, calls = _observe_campaign_searches(campaign, search_interfaces, resume=False)
+    if outcome is not None or calls != 2:
+        raise RuntimeError("C6 did not reach the second search case")
     report, = campaign.reports()
     first, second = (case.stages[0] for case in report.cases)
-    if (report.status, first.status, second.status) != ("interrupted", "completed", "interrupted"):
+    if ((report.status, first.status, second.status) != ("interrupted", "completed", "interrupted")
+            or len(first.results) != 1 or second.results):
         raise RuntimeError("C6 interruption did not preserve the completed search checkpoint")
     return report.run_id, first.results[0]
 
@@ -924,8 +939,6 @@ def run_public_api_parity_qualification(
         shutil.rmtree(project_dir)
 
     # Scientific imports are intentionally local to execution.
-    from unittest.mock import patch
-
     from ase.io import read
     from calm import CampaignCase, CampaignSettings, Material, SearchSettings, generate_surfaces, open_project, search_interfaces
     from calm.interface.pipeline import find_prototypes
@@ -971,14 +984,16 @@ def run_public_api_parity_qualification(
         with open_project(project_dir) as project:
             reopened_search = project.load(fixture.fixture_id)
             campaign = project.load(campaign_name)
-            with patch("calm.interface.search.search_interfaces", wraps=search_interfaces) as rerun:
-                resumed = campaign.run(resume=True)
+            resumed, calls = _observe_campaign_searches(campaign, search_interfaces, resume=True)
             first, second = (case.stages[0] for case in resumed.cases)
-            if (rerun.call_count != 1 or resumed.status != "completed" or resumed.run_id == source_run_id
+            if (calls != 1 or resumed.status != "completed" or resumed.run_id == source_run_id
                     or not first.reused or first.source_run_id != source_run_id or second.reused):
                 raise ValueError("resume did not reuse only the committed search checkpoint")
             persisted_resume = campaign.reports()[-1]
             persisted_first, persisted_second = (case.stages[0] for case in persisted_resume.cases)
+            for stage in (first, second, persisted_first, persisted_second):
+                if stage.status != "completed" or len(stage.results) != 1:
+                    raise ValueError("resume requires one completed search result per case")
             if (persisted_resume.run_id != resumed.run_id or persisted_resume.status != "completed"
                     or not persisted_first.reused or persisted_first.source_run_id != source_run_id
                     or persisted_second.reused):
@@ -1033,6 +1048,7 @@ def run_public_api_parity_qualification(
                                  "search_content_id": content_id, "search_identity": search.scientific_id,
                                  "search_request_id": search.search_request_id,
                                  "admitted_population_digest": search.admitted_population_digest,
+                                 "resume_search_calls": calls,
                                  "reused": first.reused, "unfinished_case_reused": second.reused},
                 "direct_candidate_count": direct_inventory[
                     "candidate_count"
