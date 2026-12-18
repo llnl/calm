@@ -67,6 +67,7 @@ def test_g7_reference_pages_are_implemented_and_owned() -> None:
         "reference/terminology.md",
         "reference/supported-scope.md",
         "reference/calculator-support.md",
+        "reference/mlip-workers.md",
         "reference/troubleshooting-geometry.md",
         "reference/troubleshooting-calculations.md",
     }

@@ -6,6 +6,8 @@ Distinguish a registered CALM provider from an installed dependency, a construct
 
 ## Purpose
 
+For separate Conda workers, tested checkpoints and CPU or MPS benchmarks, see [ML potentials on Apple Silicon](mlip-workers.md).
+
 Calculator-backed workflows include material optimization, energy-based refinement, structural relaxation, raw total-energy evaluation, and calculated thermodynamic references. This page defines the current provider families and the checks required before interpreting their results.
 
 ## Canonical import or convention

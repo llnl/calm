@@ -247,6 +247,14 @@
           "implemented": true
         },
         {
+          "label": "ML potentials on Apple Silicon",
+          "path": "reference/mlip-workers.md",
+          "kind": "authored",
+          "purpose": "Install separate worker environments and verify a local model, precision and device through Potential.",
+          "phase": "G7",
+          "implemented": true
+        },
+        {
           "label": "Geometry and project troubleshooting",
           "path": "reference/troubleshooting-geometry.md",
           "kind": "authored",

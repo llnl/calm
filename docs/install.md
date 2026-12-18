@@ -127,6 +127,8 @@ first interface](learn/first-interface.md) for interpretation.
 
 ## Add a calculator provider
 
+For separate Conda workers, tested checkpoints and CPU or MPS benchmarks, see [ML potentials on Apple Silicon](reference/mlip-workers.md).
+
 Use one primary provider stack per environment. Provider registration, dependency availability, technical compatibility, and scientific suitability are separate questions.
 
 ### ASE baseline calculators

@@ -93,7 +93,7 @@ def test_contract_and_mkdocs_own_the_same_pages() -> None:
 
     assert committed == authored | generated
     assert nav_paths == authored | generated
-    assert len(authored) == 24
+    assert len(authored) == 25
     assert generated == {
         "reference/api/project.md",
         "reference/api/inputs-settings.md",

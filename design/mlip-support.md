@@ -13,7 +13,7 @@ The scientific historical baseline remains v1.0.0 (682e096). Work only on
   and construction. Named MACE and GRACE loaders can fetch files, GRACE
   ignores device and CHGNet resolves a packaged alias. These paths supply
   no local Apple inference evidence. Keep the host extras separate.
-- Add explicit registration through `Potential.isolated`. Run a local
+- Use explicit registration through `Potential.isolated`. Run a local
   interpreter probe, bind trusted paths only for this process and return an
   immutable Potential. Retain format, task, head, checkpoint SHA-256, settings,
   device, precision, adapter and package versions in its spec. Names, locations,
@@ -24,74 +24,100 @@ The scientific historical baseline remains v1.0.0 (682e096). Work only on
   deadlines. Compare direct and isolated triclinic ASE results and exercise
   fixed-cell work of adhesion through the public API.
 - Put standalone worker recipes in a subdirectory separate from the host
-  environment consolidation. Coordinate the single API signature, guide,
-  navigation and environment links at integration. Preserve the release hold.
+  environment consolidation. Keep the five exact worker paths in the source environment
+  contract when integrating host changes. Reconcile the guide, navigation,
+  installation links and generated Potential signature with concurrent docs.
+  Preserve the release hold.
 
-## Evidence and queue
+## Native evidence
 
-Apple M1 Max, 32 GiB, native arm64 macOS 27.3. Baseline Python 3.12.16,
-ASE 3.30.0, NumPy 2.5.5. With spglib exception mode, 92 passed in
-`tests/unit/calculators tests/test_calculator_identity.py tests/test_calculators_*.py tests/public/test_potential_quiet.py tests/unit/interface/test_fixed_cell_adhesion.py`.
+Apple M1 Max, 32 GiB, macOS 27.3 arm64. Host Python 3.12.16, ASE 3.30.0,
+NumPy 2.5.5. Baseline b0bfe4a passed 92 focused checks before editing.
+Use the [worker guide](../docs/reference/mlip-workers.md) for exact installation,
+model sources, licenses and doctor commands. Worker script SHA-256
+`6e05f334439e9c6e42154a9fe753922d5c8ddbe95bc2467b71eb222018de70a4`
+from df93f1a. All eight cases below ran direct ASE and CALM evaluation,
+six stress derivatives, fixed-cell relaxation and both surface references.
+OMP and OpenBLAS thread counts were one. PyTorch MPS fallback was disabled.
 
-1. Isolation and EMT parity, failures, identity, cleanup and project round trip.
-2. MACE, GRACE, CHGNet and SevenNet in separate osx-arm64 prefixes.
-   CPU before optional acceleration. All checkpoint/device pairs unverified.
-3. Inventory other frameworks and qualify additional bounded cases if viable.
-4. Publish a dedicated install, doctor and timing guide with evidence by model.
-   No variable-cell claim without stress derivatives. Rootstock and native
-   LAMMPS deployment remain outside this local qualification.
+The energy, largest absolute force component and maximum stress error
+belong to the four-atom sheared Cu₃Ni fixture. Adhesion uses a separate
+matched Cu/Ni (100) pair, two contacts, 1.5 Å starting gaps and a 0.03 eV/Å
+force threshold. These are integration checks only.
 
-Isolation passed 117 focused calculator, adhesion, architecture and generated
-reference checks with native EMT CPU float64. Includes interrupted-request
-cleanup, missing stress at call time, mismatched optimized sources, and a
-disposable saved adhesion result. Local registrations keep independent
-timeouts. Reconstructed specs use the latest matching local registration.
+| Checkpoint | Device | Model dtype | Energy (eV) | Max force (eV/Å) | Stress error (eV/Å³) | Adhesion (eV/Å²) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| CHGNet 0.3.0 | cpu | float32 | -17.88169479 | 0.3091459 | 1.86e-05 | 0.19093284 |
+| CHGNet 0.3.0 | mps | float32 | -17.88169479 | 0.3091486 | 3.01e-05 | 0.19093281 |
+| MACE-MP-0a small | cpu | float64 | -17.90857288 | 0.3958031 | 1.02e-10 | 0.19856559 |
+| MACE-MP-0a small | mps | float32 | -17.90857315 | 0.3958032 | 1.63e-05 | 0.19856550 |
+| SevenNet-0 11Jul2024 | cpu | float32 | -17.87152672 | 0.4100316 | 1.44e-05 | 0.20696216 |
+| SevenNet-0 11Jul2024 | mps | float32 | -17.87152481 | 0.4100327 | 1.56e-05 | 0.20696212 |
+| Allegro-OAM-L 0.1 | cpu | float32 | -17.98291102 | 0.4268986 | 3.53e-05 | 0.20186226 |
+| NequIP-OAM-S 0.1 | cpu | float32 | -17.93673745 | 0.3889683 | 0.000114 | 0.18745726 |
 
-MACE-MP-0a small (Default, energy, 2ddb079cee0e131eaaf6912ba581b394551ead283e95c99cfe78c605d10b5736),
-mace-torch 0.3.17, torch 2.8.0, ASE 3.26.0, Python 3.11.18.
-Native CPU float64 and MPS float32 passed direct/CALM periodic energy and
-force comparison and six centered stress derivatives. Maximum stress errors
-1.03e-10 and 1.72e-5 eV/Å³ respectively. MPS requires conversion of doubles
-before transfer. CPU Cu/Ni adhesion 0.19856559 eV/Å² and snapshot manifest
-match. 128 focused tests passed. The original qualification-only location
-was unsuitable for public installation. The source environment contract now
-owns five exact paths under `environments/workers/` separately from the
-four host recipes. Retain this list when integrating the base consolidation.
+Local artifact SHA-256 values follow. The last two identify locally compiled
+TorchScript files. Recompilation can change the bytes.
 
-MACE MPS fixed-cell adhesion passed (0.19856565 eV/Å²). GRACE
-TensorPotential 0.6.2.2 / TensorFlow 2.20.0 / tf-keras 2.20.1 resolved in
-a Python 3.11 native pip dry run. CPU float64 segment_sum SavedModel adapter
-tested with mocks only, 21 isolated and manifest tests passed. Package and
-foundation weights use ASL. Local inference pending confirmation of eligible
-use. No weights fetched, no TensorFlow Metal support.
+- CHGNet 0.3.0 `d14ab7c0f093efe64b60a7bcd540bca10e74fb7f46c86108a079af60524659d1`
+- MACE-MP-0a small `2ddb079cee0e131eaaf6912ba581b394551ead283e95c99cfe78c605d10b5736`
+- SevenNet-0 11Jul2024 `7052cb42b7b3be42b40b97fa0d21077a48c54b5548948fc4dcf346629f813c36`
+- Allegro-OAM-L 0.1 `fd3d6452677f6c595ee893f737c1c5c216e4f5802e9fa64fe80c1d2366c36972`
+- NequIP-OAM-S 0.1 `86bc5702b22c4368e374bc3cd598f51217c881ad5f3a11127a8080129f56bc0e`
 
-CHGNet 0.4.2 with packaged MPtrj 0.3.0 only, float32 CPU and MPS,
-torch 2.8.0. Direct ASE parity, six stress derivatives (max error
-1.86e-5 eV/Å³) and fixed-cell adhesion (0.19093284 eV/Å²) passed on both.
-Upstream warns about tensor-to-scalar conversion in volume setup. Doctor
-now normalizes NumPy scalar energies for JSON. 16 focused tests passed.
+Workers use torch 2.8.0, NumPy 2.2.6 and SciPy 1.15.3.
+MACE, CHGNet and SevenNet used Python 3.11.18 and ASE 3.26.0.
+MACE used e3nn 0.4.4. CHGNet used pymatgen 2026.10.24 and pymatgen-core
+2026.10.31. SevenNet used e3nn 0.6.0 and torch-geometric 2.8.1.
+NequIP and Allegro used Python 3.12.16, ASE 3.30.0, e3nn 0.6.0 and
+matscipy 1.3.1. The original ASE 3.26.0 pin failed the matscipy solve.
+Both models use compiled CPU artifacts. No CUDA or MPS claim for this stack.
 
-SevenNet-0 11Jul2024 (sevenn 0.13.0, torch 2.8.0, e3nn 0.6.0,
-torch-geometric 2.8.1) passed CPU and MPS float32 direct ASE parity, stress
-derivatives (max error 1.57e-5 eV/Å³), fixed-cell Cu/Ni adhesion
-(0.20696216 and 0.20696208 eV/Å²). Standard backend only. No D3,
-CUDA tensor-product kernels or LAMMPS. 13 isolation checks passed.
+## Verification and remaining work
 
-Review found that TensorPotential 0.6.2.2 can substitute zeros for absent
-model outputs. Guard raw per-call energy, forces and virial before caching
-and reject incomplete cells for GRACE stress. Mock missing-output and real
-EMT rank-deficient stress cases passed (7 focused).
+- CHGNet example and doctor passed from a fresh host. Managed calculation
+  recomputed under `reuse=True` and its manifest matched. A standalone
+  adhesion result reopened offline with the same value. Its missing managed
+  software record correctly produced `unverifiable`, with matching weights.
+- The worker rejects runtime drift, including a script edit between stages,
+  missing or changed models and interrupted replies. Tests cover a moved
+  checkpoint and an unregistered reader. The host-only ASE reuse check
+  excludes all workers, including EMT.
+- GRACE pins resolved with pip dry-run for Python 3.11 arm64. Adapter tests
+  used mocks only. TensorPotential 0.6.2.2 can substitute zeros for missing
+  model predictions. Check raw energy, force and virial outputs at every call.
+  No weights downloaded. Confirm ASL eligibility before native CPU testing.
+  TensorFlow Metal, native LAMMPS, Rootstock and remote deployment are outside
+  this qualification. The guide lists the remaining upstream candidates.
 
-Extended the CPU profile to locally compiled NequIP-OAM-S 0.1 and
-Allegro-OAM-L 0.1, distinct CC BY 4.0 Zenodo artifacts. NequIP 0.19.2,
-nequip-allegro 0.8.3 and matscipy 1.3.1 use ASE 3.30.0 after the 3.26.0
-pin failed resolution. Both compiled for CPU TorchScript and passed
-direct ASE parity plus stress derivatives, with float32 model metadata.
-NequIP adhesion 0.18745726 eV/Å². No MPS or CUDA claim. 69 calculator,
-manifest and import tests passed. Changing worker code during an initial
-run correctly invalidated the registration. Reran on the fixed script.
+## Integration notes
 
-Allegro CPU fixed-cell adhesion passed (0.20186226 eV/Å²). Quality
-review follow-up protects the live worker spec from reassignment and
-checks relocated and altered model bytes plus reading a manifest and
-project in a fresh unregistered process. Two targeted checks passed.
+The feature worktree started on the committed base above. At review time
+`develop/v1.1` had advanced to c62a4c1. Its committed changes also touch
+`docs/reference/api/inputs-settings.md` and
+`engineering/architecture/current-public-contract.json` in separate sections.
+Keep both changes and regenerate the signature page at integration. Recheck
+the five worker paths independently of changes to host environments.
+No branch integration or release action was performed.
+
+For a repeat run from this checkout, use the guide's doctor commands,
+`CALM_RUN_CALCULATOR_TUTORIAL=1 SPGLIB_OLD_ERROR_HANDLING=False python -m pytest -q --tb=short`,
+`python -m mkdocs build --strict -d <temporary-site>`, Ruff on the changed
+Python paths and the source environment and public API consistency checks.
+
+## Local changes by commit
+
+| Scope | Commits |
+| --- | --- |
+| Baseline and isolated ASE execution | `b36b588`, `b003232` |
+| MACE, GRACE, CHGNet and SevenNet | `ea0f673`, `b7e4e4c`, `d44d8bc`, `39b6f20` |
+| Missing GRACE predictions and NequIP/Allegro | `a08176b`, `df93f1a` |
+| Live and saved identity, host-only reuse | `6c90d7a`, `472756b` |
+| Worker recipe ownership and tests | `253631c`, `0501125` |
+
+Final verification passed all 2,834 tests including the opt-in EMT tutorial,
+the strict MkDocs build, changed-path Ruff and both consistency checks.
+An earlier broken API fragment and incomplete disposable recipe fixture
+were corrected before the clean run. The guide's first example and CHGNet
+doctor ran from a new native science prefix. Repeated borrowed calculator
+calls retained exact checkpoint evidence across a MACE to NequIP switch.

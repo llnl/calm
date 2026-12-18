@@ -60,6 +60,7 @@ nav:
       - Terminology: reference/terminology.md
       - Supported scope: reference/supported-scope.md
       - Calculator support: reference/calculator-support.md
+      - ML potentials on Apple Silicon: reference/mlip-workers.md
       - Geometry and project troubleshooting: reference/troubleshooting-geometry.md
       - Calculation and data troubleshooting: reference/troubleshooting-calculations.md
 plugins:
