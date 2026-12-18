@@ -11,16 +11,17 @@ Supported here means that the named checkpoint passed the CALM tests below on an
 | Checkpoint and task | Worker package | CPU | Apple MPS | Weight source and terms |
 | --- | --- | --- | --- | --- |
 | MACE-MP-0a small, `Default` head | `mace-torch==0.3.17` | float64 | float32 | [ACEsuit](https://github.com/ACEsuit/mace-foundations), public MIT model and [MIT code](https://github.com/ACEsuit/mace) |
+| GRACE-1L-OMAT, `segment_sum` SavedModel | `tensorpotential==0.6.2.2` | float64 | Unsupported here | [Public inference weights](https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models), [academic non-commercial terms](#grace) for code and weights |
 | CHGNet 0.3.0 MPtrj, `efsm` | `chgnet==0.4.2` | float32 | float32 | Packaged, [modified BSD terms](https://github.com/CederGroupHub/chgnet/blob/main/LICENSE) |
 | SevenNet-0, 11 July 2024, single fidelity | `sevenn==0.13.0` | float32 | float32 | [Packaged checkpoint](https://sevennet.readthedocs.io/en/latest/user_guide/pretrained.html), [MIT code](https://github.com/MDIL-SNU/SevenNet) |
 | [NequIP-OAM-S 0.1](https://www.nequip.net/models/mir-group/NequIP-OAM-S%3A0.1), ASE TorchScript | `nequip==0.19.2` | float32 model | Unsupported here | Public CC BY 4.0 weights, [MIT code](https://github.com/mir-group/nequip) |
 | [Allegro-OAM-L 0.1](https://www.nequip.net/models/mir-group/Allegro-OAM-L%3A0.1), ASE TorchScript | Same stack with `nequip-allegro==0.8.3` | float32 model | Unsupported here | Public CC BY 4.0 weights, [MIT code](https://github.com/mir-group/allegro) |
 
-No authentication was needed for these five cases. CALM distributes no weights. Retain attribution and review the terms of any artifact before redistribution. For [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) artifacts, credit the authors, link the license and indicate modifications when sharing. The packaged CHGNet and SevenNet tests use the files in their official wheels. We did not establish separate redistribution rights for those weights. Other checkpoints, heads, library versions and hardware remain unverified.
+No authentication was needed for these six checkpoints. CALM distributes no weights. Retain attribution and review the terms of any artifact before redistribution. For [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) artifacts, credit the authors, link the license and indicate modifications when sharing. The packaged CHGNet and SevenNet tests use the files in their official wheels. We did not establish separate redistribution rights for those weights. Other checkpoints, heads, library versions and hardware remain unverified.
 
 ## Install and run the first calculation
 
-From the root of a checkout containing `Potential.isolated`, use a native arm64 Conda installation and new prefix paths. The recipes use conda-forge and pip packages from PyPI. You can also activate your existing CALM science environment and skip the host creation and installation steps. Keep the host active while creating workers.
+From the root of a checkout containing `Potential.isolated`, use a native arm64 Conda installation and new prefix paths. The recipes use conda-forge and pip packages from PyPI. You can also activate your existing CALM science environment and skip the host creation and installation steps. Keep the host active while creating workers. For a different model, stop after the host import check and choose a [tested worker](#other-tested-workers).
 
 ```bash
 export ROOT="$HOME/calm-mlip"
@@ -74,6 +75,7 @@ For a four-atom sheared Cu₃Ni cell, cold time includes registration, hashing, 
 | --- | ---: | ---: | ---: | ---: |
 | CHGNet | 1.59 | 26.3 | 2.04 | 84.5 |
 | MACE | 4.06 | 32.8 | 3.17 | 54.5 |
+| GRACE | 8.22 | 7.1 | — | — |
 | SevenNet | 3.81 | 39.7 | 4.42 | 99.7 |
 | NequIP | 3.34 | 5.4 | — | — |
 | Allegro | 4.34 | 751.0 | — | — |
@@ -123,16 +125,40 @@ python -m engineering.qualification.mlip_doctor nequip --prefix "$ROOT/nequip" -
 
 Use `family="nequip"` with the compiled file in each case. CALM checks the embedded model precision and requires unique element symbols as type names. A different compiled digest creates a distinct identity, including when recompilation changes artifact bytes. This CPU route excludes CUDA-specific compiler options.
 
-## Experimental GRACE worker
+### GRACE
 
-The `grace-osx-arm64.yml` recipe pins TensorPotential 0.6.2.2, TensorFlow 2.20.0 and tf-keras 2.20.1. Dependency resolution and mock adapter tests passed. **No real GRACE model was run.** CPU float64 is the only implemented path. TensorFlow Metal is unsupported here.
+**Check eligibility before installing or downloading.** CALM's MIT license covers CALM. The [Academic Software Licence (ASL)](https://github.com/ICAMS/grace-tensorpotential/blob/master/LICENSE.md) governs TensorPotential and the [GRACE weights](https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models). Section 13 covers academic non-commercial research at qualifying institutions, including governmental institutions, and excludes fee-based services and commercial product or service development. Check the specific work with your institution. The model repository treats download or use as agreement. CALM bundles neither TensorPotential nor its weights.
 
-Read [ASL section 13](https://github.com/ICAMS/grace-tensorpotential/blob/master/LICENSE.md) and the [model terms](https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models) before proceeding. The academic non-commercial restriction applies to both software and weights. The model repository treats downloading or using the weights as agreement. Verify eligibility with your institution. For eligible users with a trusted local GRACE-1L-OMAT TensorFlow SavedModel, set `GRACE_DIR` to the directory containing `saved_model.pb`, variables and metadata. Use the inference export with a segment-sum signature, without symlinks.
+For eligible users, the commands below fetch the pinned 26.8 MB inference archive. Use a fresh model directory. For offline use, point `GRACE_DIR` at an existing trusted, self-contained directory containing `saved_model.pb`, variables and metadata, then run only the doctor command with your existing prefix.
 
 ```bash
 conda env create --platform osx-arm64 -p "$ROOT/grace" -f environments/workers/grace-osx-arm64.yml
+"$ROOT/grace/bin/python" -m pip check
+export GRACE_DIR="$ROOT/GRACE-1L-OMAT"
+archive="$ROOT/GRACE-1L-OMAT-model.tar.gz"
+curl -fL 'https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models/resolve/9b5fcdf4c84c3e9aae637697aea52c35a4654041/models/GRACE-1L-OMAT-model.tar.gz' -o "$archive" &&
+echo "cc72ebdfd18e9a5c58da4b6ce654b3ccb14074779a296e6419312e5b9f168a13  $archive" | shasum -a 256 -c - &&
+test ! -e "$GRACE_DIR" && tar -xzf "$archive" -C "$ROOT" &&
 python -m engineering.qualification.mlip_doctor grace --prefix "$ROOT/grace" --checkpoint "$GRACE_DIR" --stress --adhesion
 ```
+
+Supply the extracted directory as `checkpoint`. CALM hashes the files and relative paths inside that directory, so the recorded model digest differs from the archive checksum. Keep the directory free of symlinks and extra files.
+
+```python
+import os
+from pathlib import Path
+import calm
+
+grace = calm.Potential.isolated(
+    "grace", prefix=Path(os.environ["ROOT"]) / "grace",
+    checkpoint=os.environ["GRACE_DIR"], device="cpu", dtype="float64",
+)
+cu = calm.Material.from_ase(calm.tutorial_structure("cu"))
+result = cu.single_point(potential=grace, properties=("energy", "forces", "stress"))
+print(result["properties"]["energy"], result["units"])
+```
+
+The worker uses TensorFlow 2.20.0 with tf-keras 2.20.1 and disables GPU visibility. TensorFlow Metal is unsupported here. The doctor checks the nonzero stress against all six energy derivatives. The worker also checks for actual model predictions because TensorPotential can substitute zeros for missing outputs. TensorFlow logged a type promotion warning on this Mac, including during direct ASE evaluation. The numerical checks passed. First use can take longer than the timing above while caches are built.
 
 ## Reuse a calculation safely
 

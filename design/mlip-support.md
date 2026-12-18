@@ -36,7 +36,7 @@ NumPy 2.5.5. Baseline b0bfe4a passed 92 focused checks before editing.
 Use the [worker guide](../docs/reference/mlip-workers.md) for exact installation,
 model sources, licenses and doctor commands. Worker script SHA-256
 `6e05f334439e9c6e42154a9fe753922d5c8ddbe95bc2467b71eb222018de70a4`
-from df93f1a. All eight cases below ran direct ASE and CALM evaluation,
+from df93f1a. All nine cases below ran direct ASE and CALM evaluation,
 six stress derivatives, fixed-cell relaxation and both surface references.
 OMP and OpenBLAS thread counts were one. PyTorch MPS fallback was disabled.
 
@@ -51,6 +51,7 @@ force threshold. These are integration checks only.
 | CHGNet 0.3.0 | mps | float32 | -17.88169479 | 0.3091486 | 3.01e-05 | 0.19093281 |
 | MACE-MP-0a small | cpu | float64 | -17.90857288 | 0.3958031 | 1.02e-10 | 0.19856559 |
 | MACE-MP-0a small | mps | float32 | -17.90857315 | 0.3958032 | 1.63e-05 | 0.19856550 |
+| GRACE-1L-OMAT | cpu | float64 | -16.64262836 | 0.4359937 | 1.40e-10 | 0.20123960 |
 | SevenNet-0 11Jul2024 | cpu | float32 | -17.87152672 | 0.4100316 | 1.44e-05 | 0.20696216 |
 | SevenNet-0 11Jul2024 | mps | float32 | -17.87152481 | 0.4100327 | 1.56e-05 | 0.20696212 |
 | Allegro-OAM-L 0.1 | cpu | float32 | -17.98291102 | 0.4268986 | 3.53e-05 | 0.20186226 |
@@ -61,14 +62,18 @@ TorchScript files. Recompilation can change the bytes.
 
 - CHGNet 0.3.0 `d14ab7c0f093efe64b60a7bcd540bca10e74fb7f46c86108a079af60524659d1`
 - MACE-MP-0a small `2ddb079cee0e131eaaf6912ba581b394551ead283e95c99cfe78c605d10b5736`
+- GRACE-1L-OMAT inference archive `cc72ebdfd18e9a5c58da4b6ce654b3ccb14074779a296e6419312e5b9f168a13`
+- GRACE-1L-OMAT SavedModel directory `d9fa56ff801fcd44fdd4bfd60a0d8878004e2b15657a01b16b92a6f553aa1f49`
 - SevenNet-0 11Jul2024 `7052cb42b7b3be42b40b97fa0d21077a48c54b5548948fc4dcf346629f813c36`
 - Allegro-OAM-L 0.1 `fd3d6452677f6c595ee893f737c1c5c216e4f5802e9fa64fe80c1d2366c36972`
 - NequIP-OAM-S 0.1 `86bc5702b22c4368e374bc3cd598f51217c881ad5f3a11127a8080129f56bc0e`
 
-Workers use torch 2.8.0, NumPy 2.2.6 and SciPy 1.15.3.
-MACE, CHGNet and SevenNet used Python 3.11.18 and ASE 3.26.0.
+Workers used NumPy 2.2.6 and SciPy 1.15.3. The PyTorch workers used torch 2.8.0.
+MACE, CHGNet, SevenNet and GRACE used Python 3.11.18 and ASE 3.26.0.
 MACE used e3nn 0.4.4. CHGNet used pymatgen 2026.10.24 and pymatgen-core
 2026.10.31. SevenNet used e3nn 0.6.0 and torch-geometric 2.8.1.
+GRACE used TensorPotential 0.6.2.2, TensorFlow 2.20.0, tf-keras 2.20.1
+(Keras 3.16.0 also installed) and matscipy 1.2.0.
 NequIP and Allegro used Python 3.12.16, ASE 3.30.0, e3nn 0.6.0 and
 matscipy 1.3.1. The original ASE 3.26.0 pin failed the matscipy solve.
 Both models use compiled CPU artifacts. No CUDA or MPS claim for this stack.
@@ -83,11 +88,25 @@ Both models use compiled CPU artifacts. No CUDA or MPS claim for this stack.
   missing or changed models and interrupted replies. Tests cover a moved
   checkpoint and an unregistered reader. The host-only ASE reuse check
   excludes all workers, including EMT.
-- GRACE pins resolved with pip dry-run for Python 3.11 arm64. Adapter tests
-  used mocks only. TensorPotential 0.6.2.2 can substitute zeros for missing
-  model predictions. Check raw energy, force and virial outputs at every call.
-  No weights downloaded. Confirm ASL eligibility before native CPU testing.
-  TensorFlow Metal, native LAMMPS, Rootstock and remote deployment are outside
+- The user authorized local GRACE testing. The ASL still applies. The first
+  run exposed late tf-keras selection. The repeat set `TF_USE_LEGACY_KERAS=0`
+  on the host and verified `tf_use_legacy_keras=true` in the GRACE spec.
+  The worker and direct ASE subprocess select tf-keras before importing
+  TensorFlow. The reported results were unchanged and the backend warning
+  cleared. TensorFlow still logged type promotion and CPU frequency warnings.
+  The guide reports the repeat timing after cache creation. The exploratory
+  first call took 53.92 s including initial imports and font cache setup.
+  Retain the raw prediction checks for missing energy, forces and virial.
+- In a separate GRACE check on the same four atoms, all 12 force components
+  agreed with negative centered energy derivatives to 1.68e-10 eV/Å
+  (displacements ±1e-5 Å, absolute limit 1e-6 eV/Å). A Hookean constraint
+  between atoms 0 and 1 with `k=1.3` and `rt=1.0` matched one host-side
+  force adjustment exactly. One worker served all calls and closed on exit.
+- A managed GRACE Cu/Cu energy calculation exported a manifest without local
+  paths. In a fresh process the manifest was unverifiable without registration,
+  matched after re-extraction elsewhere and mismatched after adding a file.
+  Construction also rejected the altered directory before model loading.
+- TensorFlow Metal, native LAMMPS, Rootstock and remote deployment are outside
   this qualification. The guide lists the remaining upstream candidates.
 
 ## Integration notes
@@ -114,9 +133,13 @@ Python paths and the source environment and public API consistency checks.
 | Missing GRACE predictions and NequIP/Allegro | `a08176b`, `df93f1a` |
 | Live and saved identity, host-only reuse | `6c90d7a`, `472756b` |
 | Worker recipe ownership and tests | `253631c`, `0501125` |
+| Installation and native evidence for the first five models | `7b67b32` |
+| GRACE backend selection and identity | `5813058` |
 
-Final verification passed all 2,834 tests including the opt-in EMT tutorial,
-the strict MkDocs build, changed-path Ruff and both consistency checks.
+After GRACE qualification, all 2,835 tests passed including the opt-in EMT
+tutorial. The strict MkDocs build, changed-path Ruff and both consistency
+checks passed. The GRACE guide's Python example returned energy, forces and
+stress from the new prefix. The worker prefix passed `python -m pip check`.
 An earlier broken API fragment and incomplete disposable recipe fixture
 were corrected before the clean run. The guide's first example and CHGNet
 doctor ran from a new native science prefix. Repeated borrowed calculator
