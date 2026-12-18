@@ -41,6 +41,15 @@ def direct(args):
         return TPCalculator(
             model=str(args.checkpoint), enable_uq_if_available=False, mode="diverse"
         )
+    if args.family == "uma":
+        from fairchem.core import FAIRChemCalculator
+
+        return FAIRChemCalculator.from_model_checkpoint(
+            str(args.checkpoint.expanduser().resolve(strict=True)),
+            task_name="omat",
+            device="cpu",
+            inference_settings="single_point",
+        )
     if args.family == "nequip":
         from nequip.integrations.ase import NequIPCalculator
 
@@ -112,12 +121,21 @@ def main():
     parser.add_argument("--dtype", default="float64")
     parser.add_argument("--head")
     parser.add_argument("--stress", action="store_true")
-    parser.add_argument("--adhesion", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--adhesion", action="store_true")
+    mode.add_argument(
+        "--untrained",
+        action="store_true",
+        help="Check an untrained fixture without reporting predictions or timings",
+    )
     parser.add_argument("--direct", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     atoms = fixture()
     if args.direct:
-        print("DIRECT=" + json.dumps(evaluate(direct(args), atoms)))
+        result = evaluate(direct(args), atoms)
+        if args.stress:
+            result["stress"] = atoms.get_stress().tolist()
+        print("DIRECT=" + json.dumps(result))
         return
 
     import calm
@@ -145,6 +163,7 @@ def main():
             for key in result:
                 np.testing.assert_allclose(result[key], initial[key], atol=2e-5, rtol=0)
         if args.stress:
+            initial["stress"] = atoms.get_stress()
             print(
                 "max stress error (eV/A^3)", stress_derivative(calc, atoms, args.dtype)
             )
@@ -153,6 +172,8 @@ def main():
     env = {**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "0"}
     if args.family == "grace":
         env["TF_USE_LEGACY_KERAS"] = "1"
+    elif args.family == "uma":
+        env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
     oracle = subprocess.run(
         [
             str(args.prefix / "bin/python"),
@@ -169,14 +190,17 @@ def main():
         env=env,
     )
     direct_result = json.loads(oracle.stdout.split("DIRECT=")[-1].splitlines()[0])
-    single = calm.Material.from_ase(atoms).single_point(potential=potential)[
-        "properties"
-    ]
+    single = calm.Material.from_ase(atoms).single_point(
+        potential=potential, properties=tuple(initial)
+    )["properties"]
     for key, expected in direct_result.items():
         for actual in (initial[key], single[key]):
             np.testing.assert_allclose(
                 actual, expected, atol=2e-5 if args.dtype == "float32" else 1e-9, rtol=0
             )
+    if args.untrained:
+        print("Untrained fixture passed direct ASE and CALM integration checks.")
+        return
     print(
         json.dumps(
             dict(

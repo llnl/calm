@@ -26,6 +26,8 @@ def runtime() -> dict:
             "mace-torch",
             "e3nn",
             "torch",
+            "fairchem-core",
+            "torchtnt",
             "chgnet",
             "sevenn",
             "nequip",
@@ -94,7 +96,30 @@ def torch_calculator(spec: dict, path: str):
         if calc.device.type != device:
             raise ValueError("Unexpected NequIP device")
         return calc
-    if spec["family"] == "mace":
+    if spec["family"] == "uma":
+        from fairchem.core import FAIRChemCalculator
+        from fairchem.core.units.mlip_unit import load_predict_unit
+
+        # The path-only loader never resolves a model name or external references.
+        predictor = load_predict_unit(
+            path,
+            device=device,
+            inference_settings=settings["inference_settings"],
+            atom_refs=None,
+            form_elem_refs=None,
+            workers=settings["workers"],
+            seed=settings["seed"],
+        )
+        if (
+            torch.device(predictor.device).type != device
+            or predictor.inference_settings.base_precision_dtype != torch.float32
+        ):
+            raise ValueError("Expected CPU float32 FAIRChem prediction")
+        if predictor.atom_refs or predictor.form_elem_refs:
+            raise ValueError("Unexpected external FAIRChem references")
+        calc = FAIRChemCalculator(predictor, task_name=settings["task"])
+        model = predictor.model
+    elif spec["family"] == "mace":
         from mace.calculators import MACECalculator
 
         # The published model stores doubles. Cast before transfer because

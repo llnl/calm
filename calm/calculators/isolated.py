@@ -41,6 +41,8 @@ class _Channel:
         if family == "grace":
             # TensorPotential requires tf-keras before TensorFlow initializes.
             env["TF_USE_LEGACY_KERAS"] = "1"
+        elif family == "uma":
+            env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
         self.socket, child = socket.socketpair()
         with child:
             try:
@@ -140,6 +142,13 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
             "tf-saved-model",
             "segment_sum",
         )
+    elif family == "uma":
+        if (device, dtype, head) != ("cpu", "float32", None):
+            raise CalculatorSpecError("UMA omat requires cpu, float32 and no head.")
+        if checkpoint is None or not Path(checkpoint).expanduser().is_file():
+            raise CalculatorSpecError("Supply a trusted local FAIRChem inference file.")
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        model, serialization, task = _worker.digest(path), "fairchem-inference", "omat"
     elif family == "nequip":
         if device != "cpu" or dtype not in ("float32", "float64") or head is not None:
             raise CalculatorSpecError(
@@ -227,6 +236,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         "nequip": "nequip",
         "mace": "mace-torch",
         "grace": "tensorpotential",
+        "uma": "fairchem-core",
         "ase": "ase",
     }[family]
     if package not in runtime["packages"]:
@@ -236,6 +246,13 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
     )
     if family == "grace":
         worker["tf_use_legacy_keras"] = True
+    elif family == "uma":
+        worker.update(
+            inference_settings="single_point",
+            workers=1,
+            seed=41,
+            external_references=False,
+        )
     potential = Potential(family, model, device=device, options={"worker": worker})
     object.__setattr__(potential, "_binding", binding)
     _bindings[potential.fingerprint()] = binding
@@ -287,14 +304,28 @@ def create(spec: CalculatorSpec, binding: _Binding | None = None):
         def close(self):
             self._release()
 
+        def _validate_info(self, atoms):
+            if spec.family == "uma":
+                for key in ("charge", "spin"):
+                    if atoms.info.get(key, 0) != 0:
+                        raise CalculatorExecutionError(f"UMA omat requires zero {key}")
+
+        def check_state(self, atoms, tol=1e-15):
+            # ASE does not invalidate cached properties on atoms.info changes.
+            self._validate_info(atoms)
+            return super().check_state(atoms, tol=tol)
+
         def calculate(
             self, atoms=None, properties=("energy",), system_changes=all_changes
         ):
             super().calculate(atoms, properties, system_changes)
             self.results = {}
             atoms = self.atoms
+            self._validate_info(atoms)
             if spec.family == "chgnet" and not atoms.pbc.all():
                 raise CalculatorExecutionError("CHGNet requires full periodicity")
+            if spec.family == "uma" and (not atoms.pbc.all() or atoms.cell.volume <= 0):
+                raise CalculatorExecutionError("UMA omat requires a full periodic cell")
             for name in ("initial_charges", "initial_magmoms"):
                 if atoms.has(name) and atoms.arrays[name].any():
                     raise CalculatorExecutionError(f"Unsupported worker input: {name}")

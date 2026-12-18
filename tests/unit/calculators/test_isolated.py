@@ -224,6 +224,136 @@ def test_grace_directory_identity_and_device(tmp_path):
         isolated._worker.digest(tmp_path)
 
 
+def test_uma_offline_registration_and_cached_inputs(tmp_path, monkeypatch):
+    checkpoint = tmp_path / "local.pt"
+    checkpoint.write_bytes(b"fixture only")
+    monkeypatch.setattr(isolated, "_bindings", {})
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    launch = isolated.subprocess.Popen
+    probe = isolated._Channel.request
+    environments = []
+
+    def record(*args, **kwargs):
+        environments.append(kwargs["env"]["HF_HUB_OFFLINE"])
+        return launch(*args, **kwargs)
+
+    def fake_metadata(channel, **request):
+        if "spec" in request:
+            assert request["checkpoint"] == str(checkpoint.resolve())
+            return {"units": isolated._worker.UNITS, "properties": ["energy", "stress"]}
+        if "atoms" in request:
+            return {"energy": 1.0}
+        runtime = probe(channel)
+        runtime["packages"]["fairchem-core"] = "2.27.0"
+        return runtime
+
+    def register(**kwargs):
+        return calm.Potential.isolated(
+            "uma", prefix=sys.prefix, checkpoint=checkpoint, dtype="float32", **kwargs
+        )
+
+    with pytest.raises(ValueError, match="local"):
+        calm.Potential.isolated(
+            "uma", prefix=sys.prefix, checkpoint="uma-s-1p2p1", dtype="float32"
+        )
+    with pytest.raises(ValueError, match="cpu"):
+        register(device="mps")
+    with pytest.raises(ValueError, match="head"):
+        register(head="oc20")
+    with pytest.raises(ValueError, match="float32"):
+        calm.Potential.isolated("uma", prefix=sys.prefix, checkpoint=checkpoint)
+    monkeypatch.setattr(isolated.subprocess, "Popen", record)
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+    p = register()
+    spec = p.to_spec()
+    settings = spec["options"]["worker"]
+    assert settings["task"] == "omat"
+    assert settings["inference_settings"] == "single_point"
+    assert settings["external_references"] is False
+    assert spec["model"] == isolated._worker.digest(checkpoint)
+    assert str(tmp_path) not in str(spec)
+    calc = p.calculator()
+    try:
+        a = crystal()
+        for key in ("spin", "charge"):
+            assert calc.get_potential_energy(a) == 1.0
+            a.info[key] = 1
+            with pytest.raises(CalculatorExecutionError, match=key):
+                calc.get_potential_energy(a)
+            with pytest.raises(CalculatorExecutionError, match=key):
+                calc.calculate(a)
+            with pytest.raises(CalculatorExecutionError, match=key):
+                calm.Material.from_ase(a).single_point(potential=p)
+            del a.info[key]
+        with pytest.raises(
+            CalculatorExecutionError, match="did not return requested stress"
+        ):
+            calc.get_stress(a)
+        a.cell[2] = 0
+        with pytest.raises(CalculatorExecutionError, match="periodic"):
+            calc.get_potential_energy(a)
+        a = crystal()
+        a.pbc[2] = False
+        with pytest.raises(CalculatorExecutionError, match="periodic"):
+            calc.get_potential_energy(a)
+    finally:
+        calc.close()
+    assert environments == ["1"] * 4
+    assert os.environ["HF_HUB_OFFLINE"] == "0"
+    checkpoint.write_bytes(b"changed")
+    assert register().fingerprint() != p.fingerprint()
+
+
+def test_mock_uma_loads_local_omat_without_external_references(monkeypatch):
+    from types import SimpleNamespace as NS
+    from unittest.mock import Mock
+
+    parameter = NS(device=NS(type="cpu"), dtype="float32")
+    predictor = NS(
+        device="cpu",
+        inference_settings=NS(base_precision_dtype="float32"),
+        atom_refs={},
+        form_elem_refs={},
+        model=NS(parameters=lambda: iter([parameter])),
+    )
+    loader = Mock(return_value=predictor)
+    calculator = Mock()
+    monkeypatch.setitem(
+        sys.modules, "torch", NS(device=lambda name: NS(type=name), float32="float32")
+    )
+    monkeypatch.setitem(sys.modules, "fairchem.core", NS(FAIRChemCalculator=calculator))
+    monkeypatch.setitem(
+        sys.modules, "fairchem.core.units.mlip_unit", NS(load_predict_unit=loader)
+    )
+    settings = dict(
+        task="omat",
+        dtype="float32",
+        inference_settings="single_point",
+        workers=1,
+        seed=41,
+    )
+    spec = dict(family="uma", device="cpu", options={"worker": settings})
+    result = isolated._worker.torch_calculator(spec, "/local.pt")
+    assert result is calculator.return_value
+    loader.assert_called_once_with(
+        "/local.pt",
+        device="cpu",
+        inference_settings="single_point",
+        atom_refs=None,
+        form_elem_refs=None,
+        workers=1,
+        seed=41,
+    )
+    calculator.assert_called_once_with(predictor, task_name="omat")
+    predictor.form_elem_refs = {"omat": {}}
+    with pytest.raises(ValueError, match="references"):
+        isolated._worker.torch_calculator(spec, "/local.pt")
+    predictor.form_elem_refs = {}
+    predictor.device = "cuda"
+    with pytest.raises(ValueError, match="CPU float32"):
+        isolated._worker.torch_calculator(spec, "/local.pt")
+
+
 def test_grace_selects_legacy_keras_only_in_child(tmp_path, monkeypatch):
     (tmp_path / "saved_model.pb").write_bytes(b"test manifest")
     monkeypatch.setattr(isolated, "_bindings", {})
