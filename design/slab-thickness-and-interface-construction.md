@@ -1,7 +1,7 @@
 # Slab thickness and periodic bicrystal construction
 
-**ST01–ST05 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
-ST06–ST08 remain proposed. The public API, scientific defaults, saved
+**ST01–ST06 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+ST07–ST08 remain proposed. The public API, scientific defaults, saved
 projects and release decisions are unchanged.
 
 ## Scientific requirement
@@ -389,8 +389,64 @@ existing public entry points and keep the historical fixtures intact.
     tests, including all 38 in `tests/slab/test_construction_shear.py`,
     the ST04 regression areas and three tutorials with ASE/EMT enabled.
     All three runs had zero failures or skips. Ruff passed on the six
-    changed Python files. ST06 still needs to qualify energy references
-    for the derivative lattice.
+    changed Python files.
+- [x] **ST06** bound [energy references](../calm/interface/energy/standalone.py)
+  to the selected construction and terminal relaxation. The
+  [FCC(210) controls](../tests/unit/interface/test_sheared_energy.py)
+  use ST05's private preparation followed by public search, build,
+  relaxation, reference evaluation and energy derivation.
+  - Freeze a three-step Cu derivative, repeat it three times and pair it
+    with seven Ni steps. The test budget is nine steps and the explicit
+    shear limit is 0.4. The signed local shear components are −1/3 and
+    +1/7. Rotate Ni by π in plane, use \(\alpha=0.37\) and start with
+    gaps of 2.4 and 1.7 Å. For each side, the independent FCC step
+    \(a[011]/2\) checks site advances. With \(Q\) mapping conventional
+    axes into the shared frame, the bulk gradient is
+    \(Q^T F_{relax} F_{match} F_c Q\). Check all four conventional sites,
+    the cell and the 9/4 and 7/4 energy weights. Ionic displacements are
+    separate from homogeneous cell changes.
+  - For ST05's synthetic P1 carbonate, the residual has two lateral
+    components. At 12 and six Li₂CO₃ units on the two sides the one-unit
+    reference cells and sites match the same analytical shear. The
+    numerator subtracts 18 conventional-cell energies, and the two
+    contacts give 62 Å² in the denominator.
+  - A spring calculator with position, species, area and height terms gave
+    excesses of −0.42761715 and −0.33775451 eV/Å² before and after
+    in-plane cell relaxation (14.30064586 → 15 Å²). For a separate
+    fixed-cell relaxation, isolate the actual terminal blocks with 8 Å
+    padding per side. Unrelaxed separation and relaxed adhesion gave
+    0.05098030 and 0.04806687 eV/Å². Independent pair sums and the
+    analytical spring minima reproduce the two-contact averages over
+    \(2A\). Valid results were unchanged from `b0bfe4a`.
+  - The baseline accepted a refitted nine-step Cu reference, changing
+    the initial excess to −0.33713843 eV/Å². Check the selected maps even
+    if the in-plane vectors agree. Reject substituted gradients or
+    provenance, a different terminal state and inconsistent force or
+    convergence evidence. Science and quality reviews prompted controls
+    with both copies of a stale record in agreement and two distinct
+    converged targets. Reuse the target geometry for both gradients
+    without extra calculator calls.
+  - For an ASE/EMT illustration, keep the seven Ni steps and grow Cu
+    from three to six to nine steps. Verify both decorated contacts and
+    compare the public build with the transported geometry at each count.
+    The unrelaxed excess was 0.15142659, 0.15058629 and 0.15057799 eV/Å².
+    Work of separation was 0.04646595, 0.04435047 and 0.04434879 eV/Å².
+    These large test shears and one-sided thickness changes establish
+    comparability only. No physical convergence criterion was chosen.
+  - Compared 24 valid Cu/Ni(210) evaluations with `b0bfe4a` across both
+    signs, both material orders, strain partitions 0, 0.37 and 1, and
+    strained-bulk excess or unrelaxed separation. Interface identities,
+    reference structure fingerprints, energy densities and call counts
+    matched exactly. Each pair used two reference calculations, one
+    target ASE copy during preparation and one during derivation. Neither
+    derivation invoked the calculator.
+  - In `calm-science`, 145 existing tests passed before implementation.
+    On the same baseline the ten new cases passed five positive controls
+    and failed all five rejection tests. After review, 204 focused tests
+    passed. The wider ST05 selection including all ten ST06 cases and
+    the three tutorials with ASE/EMT enabled passed 1,483 tests in
+    138.79 s. Both final runs had zero failures or skips. Ruff passed on
+    both changed Python files.
 
 ### ST03 performance
 

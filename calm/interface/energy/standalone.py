@@ -162,11 +162,7 @@ def _total_deformation_for_side(
         total = np.asarray(
             relaxation[side_key]["F_total_post_relaxation_slab"], dtype=np.float64
         )
-    _validate_geometry_matches_recipe(
-        interface,
-        side,
-        total,
-    )
+    _validate_geometry_matches_recipe(interface, side, source, total)
     if total.shape != (3, 3) or not np.isfinite(total).all() or np.linalg.det(total) <= 0:
         raise ValueError(f"Side {side.upper()} reference deformation must be finite and orientation-preserving.")
     return total, {
@@ -181,9 +177,9 @@ def _total_deformation_for_side(
 
 
 def _validate_geometry_matches_recipe(
-    interface: Any, side: str, total_deformation: np.ndarray
+    interface: Any, side: str, accounting: Mapping, total_deformation: np.ndarray
 ) -> None:
-    """Ensure the accumulated deformation reproduces the terminal target cell."""
+    """Bind the recorded maps to the chosen slabs and terminal target cell."""
 
     candidate = interface.candidate
     source = (
@@ -193,7 +189,23 @@ def _validate_geometry_matches_recipe(
     mapping = candidate._map_a if side == "a" else candidate._map_b
     rotation = candidate._rotation_a if side == "a" else candidate._rotation_b
     from calm.interface.pipeline import _rotated_supercell_basis_3d
+    from calm.slab.oriented.cell_contract import compose_slab_deformations
 
+    # A normal shear leaves both in-plane vectors unchanged. Checking only
+    # the final basis cannot detect a missing or substituted construction map.
+    gauge = np.eye(3)
+    gauge[:2, :2] = rotation
+    recipe = compose_slab_deformations(
+        source, interface.strain_state[f"F_{side.upper()}"], gauge_rotation=gauge,
+    )
+    for name, expected in (
+        ("F_construction_slab", recipe.F_construction),
+        ("F_interface_slab", recipe.F_interface),
+    ):
+        if not np.allclose(accounting[name], expected, atol=1e-12, rtol=1e-12):
+            raise IncompatibleReferenceError(
+                f"Target side {side.upper()} {name} differs from the selected construction."
+            )
     source_basis = _rotated_supercell_basis_3d(
         SimpleNamespace(atoms=source),
         SimpleNamespace(N_tot=mapping, R_sup=rotation),
@@ -209,21 +221,17 @@ def _validate_geometry_matches_recipe(
         )
 
 
-def _reference_atoms(
-    interface: Any, side: str, *, geometry: _ReferenceGeometry | None = None, surface: Any = None,
-) -> tuple[Any, np.ndarray, dict[str, Any]]:
-    """Return a detached conventional bulk cell under exact target deformation."""
+def _reference_deformation(
+    interface: Any, side: str, geometry: _ReferenceGeometry, surface: Any,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Map the target's cumulative deformation back to conventional axes."""
     from calm.slab.oriented.cell_contract import slab_to_conventional_map
 
     candidate = interface.candidate
-    if surface is None:
-        surface = candidate.surface_a if side == "a" else candidate.surface_b
     slab_atoms = candidate._matching_slab_a_atoms if side == "a" else candidate._matching_slab_b_atoms
     gauge_2d = candidate._rotation_a if side == "a" else candidate._rotation_b
     gauge = np.eye(3, dtype=np.float64)
     gauge[:2, :2] = gauge_2d
-    if geometry is None:
-        geometry = _ReferenceGeometry.from_atoms(interface.to_ase())
     total_slab, provenance = _total_deformation_for_side(interface, side, geometry)
     transform = slab_to_conventional_map(
         slab_atoms, gauge_rotation=gauge, name=f"Reference side {side.upper()} source slab"
@@ -241,6 +249,18 @@ def _reference_atoms(
     total_conventional = transform @ total_slab @ transform.T
     if not np.isfinite(total_conventional).all() or np.linalg.det(total_conventional) <= 0:
         raise ValueError(f"Side {side.upper()} mapped deformation is invalid.")
+    return total_conventional, provenance
+
+
+def _reference_atoms(
+    interface: Any, side: str, *, geometry: _ReferenceGeometry | None = None, surface: Any = None,
+) -> tuple[Any, np.ndarray, dict[str, Any]]:
+    """Return a detached conventional bulk cell under exact target deformation."""
+    if surface is None:
+        surface = interface.surface_a if side == "a" else interface.surface_b
+    if geometry is None:
+        geometry = _ReferenceGeometry.from_atoms(interface.to_ase())
+    total_conventional, provenance = _reference_deformation(interface, side, geometry, surface)
     bulk = surface.material.conventional_atoms()
     original_cell_columns = np.asarray(bulk.cell.array, dtype=np.float64).T.copy()
     scaled = np.asarray(bulk.get_scaled_positions(wrap=False), dtype=np.float64).copy()
@@ -616,25 +636,18 @@ def _evaluate_surface_references(
     if convention.area_source != "authoritative_interface_area":
         raise ValueError("Standalone surface references require authoritative interface area.")
     if isinstance(target, RelaxationResult):
-        if (
-            not target.converged
-            or target.interface is None
-            or target.status != "completed"
-            or target.settings.relax_cell
-        ):
-            raise UnsupportedOperationError("Surface references require a converged fixed-cell interface relaxation.")
         relaxation = target_geometry.deformation.get("calm:interface_relaxation_deformation")
-        if relaxation is not None and relaxation["cell_mode"] != "fixed":
+        if relaxation is None:
+            raise ValueError("Relaxed interface lacks cumulative deformation evidence.")
+        if relaxation["cell_mode"] != "fixed":
             raise UnsupportedOperationError("Variable-cell relaxed interface references are unsupported.")
-        if relaxation is not None and not np.allclose(
+        if not np.allclose(
             np.asarray(relaxation["F_relaxation_interface"], dtype=float),
             np.eye(3),
             atol=1e-12,
             rtol=0.0,
         ):
             raise UnsupportedOperationError("Surface-reference workflows do not support changed interface cells.")
-    elif convention.formula == "work_of_adhesion_relaxed_surfaces":
-        raise UnsupportedOperationError("Work of adhesion requires a converged fixed-cell relaxation result.")
     if (calculator is None) == (potential is None):
         raise ValueError("Provide exactly one of calculator= or potential=.")
 
@@ -654,8 +667,6 @@ def _evaluate_surface_references(
         evidence = dict(resolved.evidence)
         if evidence.get("status") != "identified" or not evidence.get("calculator_uid"):
             raise ValueError("Calculated surface references require identified calculator evidence.")
-        if convention.formula == "work_of_adhesion_relaxed_surfaces" and not isinstance(target, RelaxationResult):
-            raise ValueError("Work of adhesion requires a converged fixed-cell relaxation result.")
         if isinstance(target, RelaxationResult):
             target_uid = target.calculator_evidence.get("calculator_uid")
             if target.calculator_evidence.get("status") != "identified" or target_uid != evidence["calculator_uid"]:
@@ -771,6 +782,35 @@ def _check_isolated_cell(
         raise ValueError(f"Surface reference {side.upper()} vacuum/cell-height evidence is incompatible.")
 
 
+def _check_calculated_surface_relaxation(reference: SurfaceReference, settings: Mapping | None) -> None:
+    """An adhesion reference must meet its own fixed-cell force threshold."""
+    from calm.bulk.relaxation_contract import validate_relaxation_result
+
+    row = reference.convergence_evidence
+    if (
+        row is None or settings is None or reference.relaxation_settings != settings
+        or settings.get("relax_cell") is not False or row.get("cell_fixed") is not True
+        or "fmax" not in settings or "steps" not in settings
+        or row.get("fmax_eV_per_A") != settings.get("fmax")
+        or row.get("steps") != settings.get("steps")
+    ):
+        raise ValueError("Adhesion surface relaxation disagrees with its fixed-cell settings.")
+    certificate = validate_relaxation_result(
+        final_energy_eV=reference.total_energy_eV,
+        n_steps=row.get("n_steps"),
+        max_steps=settings["steps"],
+        converged=row.get("optimizer_reported_converged"),
+        max_atomic_force_eV_per_A=row.get("max_force_eV_per_A"),
+        max_optimizer_residual=row.get("max_force_eV_per_A"),
+        force_tolerance_eV_per_A=settings["fmax"],
+    )
+    if (
+        not certificate["converged"] or row.get("converged") is not True
+        or row.get("termination_reason") != certificate["termination_reason"]
+    ):
+        raise ValueError("Adhesion surface relaxation lacks matching convergence evidence.")
+
+
 def _derive_surface_energy(
     energy: Any,
     references: ReferenceEnergySet,
@@ -836,14 +876,6 @@ def _derive_surface_energy(
         or target_uid != reference_uid
     ):
         raise IncompatibleReferenceError("Raw target energy and surface references require the same identified calculator.")
-    if convention.formula == "work_of_adhesion_relaxed_surfaces":
-        target_relaxation = (
-            references.compatibility.get("manual_reference_evidence", {}).get("interface_relaxation")
-            if references.origin == "manual_reference_settings"
-            else references.compatibility.get("target_relaxation")
-        )
-        if target_uid != target_relaxation.get("calculator_uid"):
-            raise ValueError("Raw target energy calculator does not match interface relaxation calculator.")
     target_atoms = energy.interface.to_ase()
     if _structure_fingerprint(target_atoms) != references.compatibility["target_structure_fingerprint"]:
         raise IncompatibleReferenceError("Surface references were constructed for a different target geometry.")
@@ -918,27 +950,18 @@ def _derive_surface_energy(
         if tuple(geometry["target_atom_indices"]) != tuple(np.asarray(indices).tolist()):
             raise ValueError(f"Surface reference {side.upper()} target membership binding is inconsistent.")
     if convention.formula == "work_of_adhesion_relaxed_surfaces":
-        target_relaxation = (
-            references.compatibility.get("manual_reference_evidence", {}).get("interface_relaxation")
-            if references.origin == "manual_reference_settings"
-            else references.compatibility.get("target_relaxation")
-        )
-        manual_evidence = references.origin == "manual_reference_settings"
-        if (
-            target_relaxation is None
-            or not target_relaxation.get("converged")
-            or target_relaxation.get("status") != "completed"
-            or target_relaxation.get("settings", {}).get("relax_cell")
-            or (manual_evidence and target_relaxation.get("calculator_uid") != references.calculator_evidence.get("calculator_uid"))
-        ):
-            raise ValueError("Work of adhesion requires a converged fixed-cell interface relaxation.")
-        if any(
+        if references.origin == "calculated_isolated_surfaces":
+            for reference in references.references:
+                _check_calculated_surface_relaxation(
+                    reference, references.compatibility.get("relaxation_settings")
+                )
+        elif any(
             reference.convergence_evidence is None
             or not reference.convergence_evidence.get("converged")
             or reference.relaxation_settings is None
             or reference.relaxation_settings.get("relax_cell")
-            or (manual_evidence and reference.convergence_evidence.get("calculator_uid") != references.calculator_evidence.get("calculator_uid"))
-            or (manual_evidence and reference.convergence_evidence.get("reference_target_interface_id") != references.target_interface_id)
+            or reference.convergence_evidence.get("calculator_uid") != reference_uid
+            or reference.convergence_evidence.get("reference_target_interface_id") != references.target_interface_id
             for reference in references.references
         ):
             raise ValueError("Work of adhesion requires converged fixed-cell relaxation evidence for both surfaces.")
@@ -1201,6 +1224,42 @@ def manual_reference_energies(
         ),
     )
 
+
+def _validated_terminal_interface(target: Any) -> Any:
+    """Bind all calculated references to the same completed relaxation."""
+    interface = target.interface
+    if target.converged is not True or interface is None or target.status != "completed":
+        raise ValueError("Strained-bulk references require a converged terminal interface.")
+    if (
+        interface.stage != "relaxed"
+        or target.terminal_interface is None
+        or interface.scientific_id != target.terminal_interface.scientific_id
+    ):
+        raise ValueError("Relaxation result does not identify its terminal interface.")
+    history = interface.history[-1]
+    if history.get("input_interface_id") != target.input_interface.scientific_id:
+        raise ValueError("Relaxation result parent identity is inconsistent.")
+    if history.get("settings") != target.settings.to_dict():
+        raise ValueError("Relaxation result effective controls do not match its interface history.")
+    evidence = target.calculator_evidence
+    if (
+        evidence.get("status") != "identified"
+        or evidence.get("calculator_uid") != history.get("calculator_uid")
+        or history.get("converged") is not True
+        or history.get("n_steps") != target.n_steps
+        or history.get("termination_reason") != target.termination_reason
+        or target.optimizer_reported_converged is not (target.termination_reason == "converged")
+    ):
+        raise ValueError("Relaxation result lacks complete matching calculator/convergence evidence.")
+    for key in ("max_force_eV_per_A", "optimizer_residual_eV_per_A"):
+        residual = float(history.get(key, float("nan")))
+        if not isfinite(residual) or residual != getattr(target, key):
+            raise ValueError(f"Relaxation terminal evidence has inconsistent {key}.")
+        if not 0 <= residual <= target.settings.fmax:
+            raise ValueError("References require interface convergence at the effective force tolerance.")
+    return interface
+
+
 @observed
 def evaluate_reference_energies(
     target: Any,
@@ -1267,25 +1326,9 @@ def evaluate_reference_energies(
             raise ValueError("A resolved calculator cannot be combined with calculator= or potential=.")
         calculator_scope = nullcontext(resolved_calculator)
     if isinstance(target, RelaxationResult):
-        if not target.converged or target.interface is None:
-            raise ValueError("Strained-bulk references require a converged terminal interface.")
-        interface = target.interface
-        if convention.formula in surface_formulas and target.settings.relax_cell:
+        interface = _validated_terminal_interface(target)
+        if is_surface and target.settings.relax_cell:
             raise UnsupportedOperationError("Surface references require a fixed-cell relaxed interface.")
-        if convention.formula in surface_formulas and (
-            target.status != "completed" or not target.converged
-        ):
-            raise ValueError("Surface references require converged interface relaxation evidence.")
-        history = target.terminal_interface.history[-1]
-        for key in ("max_force_eV_per_A", "optimizer_residual_eV_per_A"):
-            residual = float(history.get(key, float("nan")))
-            if not isfinite(residual):
-                raise ValueError(f"Relaxation terminal evidence lacks finite {key}.")
-        if (
-            float(history["max_force_eV_per_A"]) > target.settings.fmax
-            or float(history["optimizer_residual_eV_per_A"]) > target.settings.fmax
-        ):
-            raise ValueError("Strained-bulk excess requires interface convergence at its effective force tolerance.")
     elif isinstance(target, Interface):
         if convention.formula == "work_of_adhesion_relaxed_surfaces":
             raise UnsupportedOperationError("Work of adhesion requires a converged fixed-cell relaxation result.")
@@ -1322,22 +1365,6 @@ def evaluate_reference_energies(
             target_atoms=target_atoms,
         )
     target_state_id = interface.scientific_id
-    if isinstance(target, RelaxationResult):
-        history = target.terminal_interface.history[-1]
-        recorded_source = target.terminal_interface.history[-1].get("input_interface_id")
-        recorded_settings = target.terminal_interface.history[-1].get("settings")
-        if recorded_source != target.input_interface.scientific_id:
-            raise ValueError("Relaxation result parent identity is inconsistent.")
-        if recorded_settings != target.settings.to_dict():
-            raise ValueError("Relaxation result effective controls do not match its interface history.")
-        evidence = target.calculator_evidence
-        if (
-            evidence.get("status") != "identified"
-            or evidence.get("calculator_uid") != history.get("calculator_uid")
-            or history.get("converged") is not True
-            or target.status != "completed"
-        ):
-            raise ValueError("Relaxation result lacks complete matching calculator/convergence evidence.")
     if not np.array_equal(target_atoms.pbc, np.asarray([True, True, True])):
         raise ValueError("Strained-bulk excess target must remain fully periodic.")
     geometry = _ReferenceGeometry.from_atoms(target_atoms)
@@ -1513,6 +1540,37 @@ def _check_formula_count(count: int, recorded: int, expected: int, side: str) ->
         raise IncompatibleReferenceError(f"Reference side {side.upper()} formula-unit count is inconsistent.")
 
 
+def _check_reference_deformation(
+    interface: Any, geometry: _ReferenceGeometry, surface: Any,
+    reference: StrainedBulkReference, record: Mapping, *, calculated: bool,
+) -> np.ndarray:
+    """Validate both declarations against the target, without rebuilding the bulk."""
+    side = reference.side
+    expected, provenance = _reference_deformation(interface, side, geometry, surface)
+    for value in (reference.deformation_gradient_conventional, record.get("gradient")):
+        gradient = np.asarray(value, dtype=float)
+        if (
+            gradient.shape != (3, 3) or not np.isfinite(gradient).all()
+            or np.linalg.det(gradient) <= 0
+            or not np.allclose(gradient, expected, atol=1e-12, rtol=1e-12)
+        ):
+            raise IncompatibleReferenceError(
+                f"Reference side {side.upper()} deformation differs from the target."
+            )
+    if calculated:
+        evidence = reference.deformation_evidence
+        if (
+            record.get("evidence") != evidence
+            or any(evidence.get(key) != _freeze(value) for key, value in provenance.items())
+            or evidence.get("F_total_reference_conventional")
+            != reference.deformation_gradient_conventional
+        ):
+            raise IncompatibleReferenceError(
+                f"Reference side {side.upper()} deformation evidence differs from the source."
+            )
+    return expected
+
+
 @observed
 def derive_interfacial_energy(
     energy: Any,
@@ -1594,6 +1652,7 @@ def derive_interfacial_energy(
         raise ValueError(
             "The periodic_bicrystal_two_contacts strained-bulk pathway requires n_interfaces=2."
         )
+    geometry = _ReferenceGeometry.from_atoms(target_atoms)
     for reference, surface, side_indices in zip(
         (ref_a, ref_b), (candidate.surface_a, candidate.surface_b),
         (energy.interface.side_a_indices, energy.interface.side_b_indices), strict=True
@@ -1613,13 +1672,10 @@ def derive_interfacial_energy(
         if compatibility["interface_compositions"][side] != formula:
             raise IncompatibleReferenceError(f"Target side {side.upper()} composition evidence is inconsistent.")
         deformation_record = references.compatibility["deformation"][reference.side]
-        if not np.allclose(
-            np.asarray(deformation_record["gradient"], dtype=float),
-            np.asarray(reference.deformation_gradient_conventional, dtype=float),
-            atol=1e-12,
-            rtol=1e-12,
-        ):
-            raise ValueError(f"Reference side {reference.side.upper()} deformation binding is inconsistent.")
+        gradient = _check_reference_deformation(
+            energy.interface, geometry, surface, reference, deformation_record,
+            calculated=references.origin == "calculated_strained_bulk",
+        )
         reference_atoms = reference.atoms
         if _structure_fingerprint(reference_atoms) != reference.structure_fingerprint:
             raise ValueError(f"Reference side {reference.side.upper()} structure evidence changed.")
@@ -1632,11 +1688,7 @@ def derive_interfacial_energy(
                 or not np.array_equal(deformation_record["target_side_numbers"], target_atoms.numbers[side_indices])
             ):
                 raise IncompatibleReferenceError(f"Reference side {side.upper()} source differs from target.")
-        # Apply the recorded column-vector deformation to the detached ASE
-        # rows. A self-consistent fingerprint alone cannot bind the motif.
-        gradient = np.asarray(reference.deformation_gradient_conventional, dtype=float)
-        if gradient.shape != (3, 3) or not np.isfinite(gradient).all() or np.linalg.det(gradient) <= 0:
-            raise ValueError("Invalid bulk reference deformation.")
+        # The target gradient fixes the expected cell and every scaled site.
         source.set_cell((gradient @ source.cell.array.T).T, scale_atoms=True)
         if not reference_atoms.pbc.all() or not _periodic_positions_match(reference_atoms, source):
             raise IncompatibleReferenceError(f"Reference side {side.upper()} geometry differs from strained source.")
