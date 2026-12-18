@@ -583,13 +583,20 @@ and retention questions.
 
 ## 6. Scientific correctness follow-through (C01–C07)
 
-**Current decision: no-go.** P01–P10 remain complete; local P11 evidence is not
-release qualification. This checklist follows the [initial correctness audit](correctness-audit.md)
-and the [release-readiness audit](release-readiness-audit.md). It replaces the original
-C01–C07 checkboxes; original C01–C05 IDs survive below, with C06 expanded into
-track D and C07 into track E. Keep P11 and other historical evidence intact.
-The audit baseline was `develop/v1.1` at `e1cf81bc2d1ea6ee949e86d262540c246d44d4a2`;
-`v1.0.0` is a comparator, not a correctness oracle.
+**Current decision: no-go.** P01–P10 remain complete. Release qualification
+requires evidence beyond the local P11 checks.
+
+On 17 December 2026, two audits examined `develop/v1.1` at
+`e1cf81bc2d1ea6ee949e86d262540c246d44d4a2`. They used `v1.0.0` for comparison
+and independent calculations to check scientific correctness. The first audit
+found coordinate errors at slab boundaries, demonstrated that cuts could split
+synthetic carbonate groups, and identified defects that escaped the tests.
+The release-readiness audit found gaps in calculator compatibility checks,
+project path isolation, recovery reporting and package qualification.
+
+The checklist below tracks the fixes and remaining verification. It retains
+the original C01–C05 IDs and expands C06 into track D and C07 into track E.
+Keep P11 and other historical evidence intact.
 
 **Owner scope after cc44723.** The owner reports no existing users and
 accepts breaking changes from v1.0.0. Maintain the scientific comparator.
@@ -640,7 +647,6 @@ unique task prefix. Use `git log -1 --format=%H --grep='^A01:'` with the
 corresponding ID. Commands use the existing calm-science Python on macOS
 arm64, Python 3.12, with `SPGLIB_OLD_ERROR_HANDLING=False`. Pytest counts
 are per invocation and overlap. These checks do not certify matrix cells.
-The two audit drafts referenced above remain local.
 
 ### A. Release blockers and containment
 
