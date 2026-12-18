@@ -57,8 +57,20 @@ Search       Complete · 60 of 60 matches retained · 2 retained on front · 0.4
 For longer runs, CALM reports major stages and counts completed index
 pairs at most once every 30 seconds. The pairs vary in cost. The count
 measures work completed, not time remaining. A calculator call can stay
-silent until it returns. When the retention limit is zero, a search can
-admit matches and return none. Increase `max_candidates` to inspect them.
+silent until it returns. Read the outcome before changing a bound:
+
+- A completed search with no matches found none within the stated index, strain,
+  and atom bounds.
+- A completed search with capped retention found matches but returned only those
+  permitted by `max_candidates`. A cap of zero can return none even if matches
+  were admitted.
+- An incomplete search stopped before covering its requested domain. This is
+  not evidence of no matches. Inspect `IncompleteSearchError.settings` and
+  `IncompleteSearchError.diagnostic` before deciding whether to narrow the bounds.
+
+In an unconverged optimization, compare the terminal optimizer residual with the
+target and check whether the step budget was exhausted. Inspect the terminal
+geometry before changing settings.
 
 Progress also covers surface generation, construction, refinement,
 relaxation, energy evaluation, saves and exports. Inspect a partial scan's
@@ -69,8 +81,9 @@ and print your own totals. Warnings and exceptions remain active.
 
 ### Scripts, batch jobs and diagnostics
 
-Progress goes to the current standard error stream. Redirect it separately
-from any results you print to standard output.
+Progress goes to the current standard error stream. On a terminal, long
+messages wrap under their label; redirected feedback retains one line per
+message. Redirect it separately from any results you print to standard output.
 
 ```bash
 python -u search.py > matches.txt 2> progress.log

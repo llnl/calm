@@ -94,6 +94,7 @@ def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
         rendered = render_page(f"learn/{lesson}.md", markdown)
         for name, code in snippets.items():
             covered.add(name)
+            assert "show_stage(" not in code
             for operation in REQUIRED_OPERATIONS[name]:
                 assert operation in code, f"{name} no longer includes {operation}"
             assert code in source or indent(code, "    ") in source

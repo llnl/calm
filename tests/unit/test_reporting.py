@@ -55,6 +55,36 @@ def test_session_redirection_and_notebook_reruns(candidate, caplog):
     assert not any("initial gaps" in r.message for r in caplog.records)
 
 
+
+def test_narrow_terminal_indents_continuations_without_changing_redirected_output(monkeypatch):
+    class Terminal(io.StringIO):
+        def fileno(self):
+            return 2
+
+        def isatty(self):
+            return True
+
+    def columns(fd):
+        assert fd == 2
+        return os.terminal_size((54, 30))
+
+    monkeypatch.setattr(reporting.os, "get_terminal_size", columns)
+    message = "First result · a deliberately long description · progress remains on the same stream"
+    plain, terminal = io.StringIO(), Terminal()
+    for stream in (plain, terminal):
+        with redirect_stderr(stream):
+            reporting._Report("single_point", "summary", debug=False).line(message)
+
+    logical = plain.getvalue().splitlines()
+    physical = terminal.getvalue().splitlines()
+    assert logical == [f"Single point {message}"]
+    assert len(physical) > 1
+    assert max(map(len, physical)) <= 54
+    assert physical[0].startswith("Single point ")
+    assert all(line.startswith(" " * 13) and line.strip() for line in physical[1:])
+    assert " ".join(line[13:] for line in physical) == message
+
+
 def test_scopes_and_invalid_settings(candidate, capsys):
     calm.set_verbosity("summary")
     for invalid in ("verbose", "debug", "", None, True, []):

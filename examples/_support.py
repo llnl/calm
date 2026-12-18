@@ -5,6 +5,7 @@ import csv
 import json
 from pathlib import Path
 import shutil
+import sys
 
 EXAMPLES_ROOT = Path(__file__).resolve().parent
 WORK_ROOT = EXAMPLES_ROOT / "work"
@@ -20,6 +21,12 @@ def parse_args(lesson: str, description: str, *, with_plot: bool = False) -> arg
     if with_plot:
         parser.add_argument("--plot", action="store_true", help="export a Pareto plot with the plot extra")
     return parser.parse_args()
+
+
+def show_stage(title: str, *, enabled: bool) -> None:
+    """Separate terminal lesson stages on the same stream as CALM feedback."""
+    if enabled:
+        print(f"\n{title}", file=sys.stderr, flush=True)
 
 
 def prepare_directory(path: Path, *, reset: bool) -> Path:

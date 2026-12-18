@@ -3,12 +3,13 @@
 from pathlib import Path
 
 import calm
-from _support import parse_args, prepare_directory, write_interface_report
+from _support import parse_args, prepare_directory, show_stage, write_interface_report
 
 
-def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
+def run(work_dir: Path, *, reset: bool = False, show_stages: bool = False) -> dict[str, object]:
     root = prepare_directory(work_dir, reset=reset)
 
+    show_stage("Prepare bulk surfaces", enabled=show_stages)
     lif = calm.tutorial_structure("lif")
     li2o = calm.tutorial_structure("li2o")
 
@@ -20,6 +21,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         termination_bottom="O", termination_shift=1,
     )
 
+    show_stage("Match and build", enabled=show_stages)
     search = calm.search_interfaces(
         surface_a, surface_b, max_supercell_index=12, max_principal_strain=0.15,
         max_atoms=1000, max_candidates=500, mismatch_weight=0.5,
@@ -33,6 +35,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     structure = root / "outputs" / f"{name}.vasp"
     calm.export(interface, structure, metadata="json")
 
+    show_stage("Save and reload the project", enabled=show_stages)
     project_dir = root / "first-interface.calm"
     search_name = "lif-li2o-100"
     with calm.open_project(project_dir) as project:
@@ -40,6 +43,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         project.save(interface, name=name)
         saved = project.load(name)
 
+    show_stage("Result", enabled=show_stages)
     print(f"Reloaded {name} at stage '{saved.stage}'. Inspect {structure}")
     return write_interface_report(project_dir, search_name, len(search), saved)
 
@@ -47,4 +51,4 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
 if __name__ == "__main__":
     args = parse_args("first-interface", __doc__)
     calm.set_verbosity("summary")
-    run(args.work_dir, reset=args.reset)
+    run(args.work_dir, reset=args.reset, show_stages=True)

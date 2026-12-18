@@ -58,6 +58,15 @@ def _run(script: Path, work_dir: Path, *extra: str) -> subprocess.CompletedProce
     )
 
 
+
+def _assert_section_spacing(stderr: str, *headings: str) -> None:
+    lines = stderr.splitlines()
+    positions = [lines.index(heading) for heading in headings]
+    assert positions == sorted(positions)
+    for index in positions:
+        assert index > 0 and lines[index - 1] == ""
+
+
 def _require_science_environment() -> None:
     for module in ("ase", "spglib", "scipy", "sqlalchemy"):
         if importlib.util.find_spec(module) is None:
@@ -153,6 +162,8 @@ def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) ->
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+    _assert_section_spacing(result.stderr, "Prepare bulk surfaces", "Match and build",
+                            "Save and reload the project", "Result")
     summary = _assert_summary("first-interface", work_dir)
     assert summary["interface_stage"] == "built"
     assert summary["candidate_count"] == 60
@@ -174,6 +185,7 @@ def comparison(tmp_path_factory):
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+    _assert_section_spacing(result.stderr, "Search surface matches", "Save and filter matches", "Results")
     assert result.stderr.count("index ≤ 20") == 1
     assert result.stderr.count("429 of 429 matches retained") == 1
     assert "4 retained on front" in result.stderr
@@ -234,6 +246,9 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+    _assert_section_spacing(result.stderr, "Prepare Cu and Ni surfaces", "Match and build",
+                            "Refine strain and registry", "Relax at fixed cell",
+                            "Evaluate energy and references", "Results")
     summary = _assert_summary("refine-relax-evaluate", work_dir)
     assert summary["calculator"] == "ase:EMT"
     assert summary["reference_convention"] == (

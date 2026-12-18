@@ -22,8 +22,9 @@ The shared helper handles command-line options, directories and file formatting.
 CALM starts quiet. Look at the bottom of 01 and 03 for
 `calm.set_verbosity("summary")`. Lesson 02 uses `calm.verbosity("progress")`
 just for the larger search. Lesson 03 uses `calm.verbosity("quiet")` during
-the saves. CALM sends updates to standard error. The scripts print results
-and file locations to standard output. See [Follow a calculation](../docs/use/searches.md#follow-a-calculation)
+the saves. On the command line, blank lines separate the lesson stages.
+Stage headings and CALM updates go to standard error. The scripts print
+results and file locations to standard output. See [Follow a calculation](../docs/use/searches.md#follow-a-calculation)
 to capture the two streams separately.
 
 The default working directories are under `examples/work/`. To repeat a
