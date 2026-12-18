@@ -158,6 +158,7 @@ def optimize_bulk(
         CalculatorExecutionError,
         CalculatorFingerprintError,
     )
+    from calm.calculators._output import scalar_energy_eV
     from calm.calculators.runtime import attach_calculator, resolve_calculator
     from calm.bulk.relaxation_contract import (
         max_vector_norm,
@@ -235,7 +236,7 @@ def optimize_bulk(
         capture.attach(dynamics, terminal)
         optimizer_reported = bool(dynamics.run(fmax=effective.fmax, steps=effective.steps))
         capture.remember(terminal)
-        final_energy = float(terminal.get_potential_energy())
+        final_energy = scalar_energy_eV(terminal.get_potential_energy())
         capture.remember(terminal)
         atomic_forces = np.asarray(terminal.get_forces(), dtype=np.float64)
         if effective.relax_cell or terminal.constraints:

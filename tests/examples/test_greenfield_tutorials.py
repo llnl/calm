@@ -255,7 +255,6 @@ def test_optional_pareto_plot_uses_the_same_shortlist(tmp_path: Path, comparison
     assert (output / "candidate-pareto.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
-@pytest.mark.real_backend
 @pytest.mark.skipif(
     not RUN_CALCULATOR_TUTORIAL,
     reason=(

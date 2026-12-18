@@ -684,3 +684,77 @@ def test_zero_retention_verifier_rejects_boolean_effective_cap(
     assert result.verify_identity()
     object.__setattr__(result._settings, "max_candidates", False)
     assert not result.verify_identity()
+
+
+@pytest.mark.parametrize(("filters", "error", "message"), [
+    ({"zzz": 1, "aaa": 2}, ValueError, "Unknown candidate filter(s): aaa, zzz."),
+    ({"rank": (1,)}, ValueError, "Numeric range for 'rank' must have two bounds."),
+    ({"rank": (3, 2)}, ValueError, "Numeric range for 'rank' is inverted."),
+    ({"rank": (None, True)}, TypeError, "Numeric bounds for 'rank' must be finite numbers or None."),
+    ({"score": float("nan")}, TypeError, "Filter 'score' requires a finite number or inclusive range."),
+    ({"rank": [0, 3]}, TypeError, "Filter 'rank' requires a finite number or inclusive range."),
+    ({"miller_a": (True, 0, 0)}, TypeError, "miller_a must be an exact Miller triple."),
+    ({"is_pareto": 1}, TypeError, "Filter 'is_pareto' requires bool."),
+    ({"termination_bottom_b": None}, TypeError, "Filter 'termination_bottom_b' requires str."),
+])
+def test_candidate_selector_error_contract_applies_even_to_empty_input(filters, error, message):
+    with pytest.raises(error) as exc:
+        CandidateCollection().where(**filters)
+    assert str(exc.value) == message
+
+
+def test_candidate_view_preserves_order_and_csv_layout(result, tmp_path):
+    import csv
+
+    # Start with an intentionally reversed view and include both endpoints.
+    selected = result.candidates[3::-1].where(
+        rank=(0, 2), miller_a=[1, 0, 0], termination_bottom_b="O",
+    )
+    assert all(
+        actual is expected
+        for actual, expected in zip(selected, result.candidates[2::-1], strict=True)
+    )
+    assert type(selected) is CandidateCollection and selected.__class__.__module__ == "calm.interface.model"
+
+    path = tmp_path / "candidates.CSV"
+    rows = selected.to_rows()
+    selected.write_table(path)
+    with path.open(encoding="utf-8", newline="") as stream:
+        csv_rows = list(csv.DictReader(stream))
+    assert list(csv_rows[0]) == list(rows[0])
+    assert [row["rank"] for row in csv_rows] == ["2", "1", "0"]
+    assert csv_rows[0]["miller_a"] == "1,0,0"
+    assert "selection_scope" not in rows[0]
+    unchanged = path.read_bytes()
+    with pytest.raises(FileExistsError):
+        selected.write_table(path)
+    assert path.read_bytes() == unchanged
+    bad_path = tmp_path / "candidates.tsv"
+    with pytest.raises(ValueError, match=r"\.csv extension"):
+        selected.write_table(bad_path)
+    assert not bad_path.exists()
+
+    # Nonempty projected rows still expose selection evidence; empty CSVs keep
+    # the full legacy header, even after a filtered population is discarded.
+    front = result.candidates.pareto(scope="search")
+    assert front and all(row["selection_scope"] == "search" for row in front.to_rows())
+    front.write_table(path, overwrite=True)
+    assert path.read_bytes().startswith(b",".join(key.encode() for key in front.to_rows()[0]))
+    empty = selected.where(rank=10000)
+    assert empty.to_rows() == []
+    empty.write_table(path, overwrite=True)
+    with path.open(encoding="utf-8", newline="") as stream:
+        assert list(csv.reader(stream)) == [list(front.to_rows()[0])]
+
+
+
+def test_candidate_csv_header_errors_do_not_truncate_existing_destination(tmp_path):
+    class InvalidRows(CandidateCollection):
+        def to_rows(self):
+            return [None]
+
+    path = tmp_path / "existing.csv"
+    path.write_bytes(b"unchanged")
+    with pytest.raises(TypeError):
+        InvalidRows().write_table(path, overwrite=True)
+    assert path.read_bytes() == b"unchanged"

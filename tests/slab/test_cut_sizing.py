@@ -8,6 +8,7 @@ import pytest
 
 import calm
 from calm.bulk.bulk import Bulk
+from calm.slab.oriented import _finite_cut
 from calm.slab.oriented import builder, terminations
 from calm.slab.oriented._thickness import _SlabSizing, SlabThicknessLimitError
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
@@ -213,7 +214,7 @@ def test_explicit_count_cannot_be_rounded_for_closure(builds):
 
 @pytest.mark.parametrize("corrupt", ["species", "lateral", "step", "swap"])
 def test_wrong_images_rejected_before_boundary_replacement(monkeypatch, corrupt):
-    original = terminations._shift_periodic_cut
+    original = _finite_cut._shift_periodic_cut
 
     def broken(*args, **kwargs):
         block = original(*args, **kwargs)
@@ -227,7 +228,7 @@ def test_wrong_images_rejected_before_boundary_replacement(monkeypatch, corrupt)
             block.positions[0] = block.positions[1]
         return block
 
-    monkeypatch.setattr(terminations, "_shift_periodic_cut", broken)
+    monkeypatch.setattr(_finite_cut, "_shift_periodic_cut", broken)
     monkeypatch.setattr(
         terminations,
         "_add_boundary_vacuum",
@@ -296,7 +297,7 @@ def test_near_seam_image_keeps_the_whole_tilted_translation():
     block = Atoms(
         "Cu", positions=[[0, 0, 0]], cell=[[4, 0, 0], [0, 4, 0], [1, 0, 5]], pbc=True
     )
-    shifted = terminations._shift_periodic_cut(block, 1e-6, repeat_count=1)
+    shifted = _finite_cut._shift_periodic_cut(block, 1e-6, repeat_count=1)
     np.testing.assert_allclose(
         shifted.positions[0], 0.999999 * block.cell[2], atol=1e-12, rtol=0
     )

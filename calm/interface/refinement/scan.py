@@ -144,6 +144,7 @@ def scan_strain_partition(
     the same calculator used by the scan. Failed alpha points are retained with
     available terminal state and diagnostics; they are excluded from selection.
     """
+    from calm.calculators._output import scalar_energy_eV
     from calm.calculators.runtime import attach_calculator, resolve_calculator
     from calm.interface.model import Interface
 
@@ -247,9 +248,10 @@ def scan_strain_partition(
                 if not isfinite(area) or area <= 0.0:
                     raise ValueError("Sample interface area must be finite and positive.")
                 attach_calculator(atoms, resolved.calculator)
-                energy = float(atoms.get_potential_energy())
-                if not isfinite(energy):
-                    raise ValueError("Calculator returned non-finite interface energy.")
+                energy = scalar_energy_eV(
+                    atoms.get_potential_energy(),
+                    nonfinite_message="Calculator returned non-finite interface energy.",
+                )
                 if metric == "potential_energy_density_eV_per_A2":
                     objective = energy / area
                 else:

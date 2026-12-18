@@ -1,4 +1,4 @@
-"""Explicit v1 codecs for bulk Material and generated Surface snapshots."""
+"""Typed v1 scientific snapshot codecs and dependency graph dispatch."""
 
 from __future__ import annotations
 
@@ -14,7 +14,25 @@ from calm.bulk.material import Material
 from calm.structure import input_properties
 from calm.bulk.optimization import BulkOptimizationResult, BulkOptimizationSettings
 from calm.project.storage.store import CODEC_VERSION, StoredSnapshot, _normalize
-from calm.serialization.json import json_native
+from calm.project.storage._reference_snapshots import (
+    _decode_reference_geometry,
+    _reference_content_id,
+    _reference_summary,
+    decode_reference_snapshot,
+    encode_reference_snapshots,
+)
+from calm.project.storage._wire import (
+    _array,
+    _decode_array,
+    _exact_positive_int,
+    _finite_number,
+    _identity_decode,
+    _identity_encode,
+    _structure_decode,
+    _structure_encode,
+    _tree_decode,
+    _tree_encode,
+)
 from calm.slab.surface import Surface, SurfaceCollection
 from calm.interface.model import (
     CandidateCollection,
@@ -35,7 +53,6 @@ from calm.interface.energy.standalone import (
     ReferenceEnergySet,
     StrainedBulkReference,
     SurfaceReference,
-    _structure_fingerprint,
     derive_interfacial_energy,
 )
 from calm.interface.settings import EnergyConvention, EnergySettings
@@ -97,13 +114,6 @@ _REGISTRY_RESULT_FIELDS = {
     "score_trace", "proposal_trace", "protocol", "samples", "best_index",
     "objective", "objective_units",
 }
-_REFERENCE_FIELDS = {
-    "side", "kind", "total_energy_eV", "energy_eV_per_formula_unit",
-    "n_formula_units", "reference_formula_units", "reduced_composition",
-    "deformation_gradient_conventional", "deformation_evidence", "structure",
-    "structure_fingerprint", "calculator_evidence", "vacuum_padding_A",
-    "cell_height_A", "relaxation_settings", "convergence_evidence",
-}
 
 
 def _snapshot_from_row(row: Mapping[str, Any]) -> StoredSnapshot:
@@ -114,6 +124,8 @@ def _snapshot_from_row(row: Mapping[str, Any]) -> StoredSnapshot:
         scientific_id=row["scientific_id"], payload=row["payload"],
         dependencies=tuple(row["dependencies"]),
     )
+
+
 _CANDIDATE_KINDS = {"interface_candidate", "candidate_collection", "interface_search_result", "interface"}
 _SCIENTIFIC_KIND_PREFIX = {
     "material": "material",
@@ -126,144 +138,6 @@ _SCIENTIFIC_KIND_PREFIX = {
 }
 
 
-def _array(value: Any, *, dtype: str) -> dict[str, Any]:
-    array = np.asarray(value, dtype=np.dtype(dtype))
-    if array.dtype.kind in "fc" and not np.isfinite(array).all():
-        raise ValueError("Snapshot arrays must contain only finite values.")
-    return {"dtype": dtype, "shape": list(array.shape), "values": array.reshape(-1).tolist()}
-
-
-def _decode_array(value: Any, *, dtype: str, shape: tuple[int, ...]) -> np.ndarray:
-    if not isinstance(value, dict) or set(value) != {"dtype", "shape", "values"}:
-        raise ValueError("Malformed typed array payload.")
-    if value["dtype"] != dtype or value["shape"] != list(shape):
-        raise ValueError("Typed array dtype or shape does not match its field contract.")
-    raw = value["values"]
-    if not isinstance(raw, list) or len(raw) != int(np.prod(shape)):
-        raise ValueError("Typed array value count does not match its declared shape.")
-    array = np.asarray(raw)
-    target = np.dtype(dtype)
-    if target.kind in "iu":
-        if array.dtype.kind not in "iu" or any(isinstance(item, bool) for item in raw):
-            raise ValueError("Integer snapshot array contains a non-integer value.")
-        info = np.iinfo(target)
-        if any(int(item) < info.min or int(item) > info.max for item in raw):
-            raise ValueError("Integer snapshot array value overflows its declared dtype.")
-    result = np.asarray(raw, dtype=target).reshape(shape)
-    if result.dtype.kind in "fc" and not np.isfinite(result).all():
-        raise ValueError("Snapshot arrays must contain only finite values.")
-    return result
-
-
-def _tree_encode(value: Any) -> Any:
-    if isinstance(value, np.ndarray):
-        dtype = value.dtype.str
-        if value.dtype.kind not in "biuf" or value.dtype.hasobject:
-            raise ValueError(f"Unsupported scientific metadata array dtype {dtype!r}.")
-        return {"__calm_array_v1__": _array(value, dtype=dtype)}
-    if isinstance(value, np.generic):
-        return _tree_encode(value.item())
-    if isinstance(value, Mapping):
-        return {str(key): _tree_encode(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_tree_encode(item) for item in value]
-    return json_native(value)
-
-
-def _tree_decode(value: Any) -> Any:
-    if isinstance(value, dict):
-        if set(value) == {"__calm_array_v1__"}:
-            body = value["__calm_array_v1__"]
-            dtype = body.get("dtype") if isinstance(body, dict) else None
-            if not isinstance(dtype, str) or np.dtype(dtype).kind not in "biuf" or np.dtype(dtype).hasobject:
-                raise ValueError("Unsupported typed metadata array dtype.")
-            shape = body.get("shape")
-            if not isinstance(shape, list) or any(type(v) is not int or v < 0 for v in shape):
-                raise ValueError("Invalid typed metadata array shape.")
-            return _decode_array(body, dtype=dtype, shape=tuple(shape))
-        return {key: _tree_decode(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_tree_decode(item) for item in value]
-    return value
-
-
-def _identity_encode(value: Any) -> Any:
-    """Transport canonical identity distinctions through strict JSON."""
-    if isinstance(value, np.ndarray):
-        return {"__calm_identity_array_v1__": _array(value, dtype=value.dtype.str)}
-    if isinstance(value, np.generic):
-        return {
-            "__calm_identity_scalar_v1__": {
-                "dtype": value.dtype.str,
-                "value": _tree_encode(value.item()),
-            }
-        }
-    if isinstance(value, Mapping):
-        if any(not isinstance(key, str) for key in value):
-            if any(isinstance(key, bool) or not isinstance(key, (int, np.integer)) for key in value):
-                raise TypeError("Identity mappings support only string or exact integer keys.")
-            return {
-                "__calm_identity_int_map_v1__": [
-                    [_identity_encode(int(key)), _identity_encode(item)]
-                    for key, item in sorted(value.items(), key=lambda pair: int(pair[0]))
-                ]
-            }
-        return {key: _identity_encode(item) for key, item in value.items()}
-    if isinstance(value, tuple):
-        return {"__calm_identity_tuple_v1__": [_identity_encode(item) for item in value]}
-    if isinstance(value, list):
-        return [_identity_encode(item) for item in value]
-    return json_native(value)
-
-
-def _identity_decode(value: Any) -> Any:
-    if isinstance(value, dict):
-        if set(value) == {"__calm_identity_int_map_v1__"}:
-            pairs = value["__calm_identity_int_map_v1__"]
-            if not isinstance(pairs, list):
-                raise ValueError("Typed integer-key mapping must contain ordered pairs.")
-            output = {}
-            for key_value, item_value in pairs:
-                key = _identity_decode(key_value)
-                if isinstance(key, bool) or not isinstance(key, int) or key in output:
-                    raise ValueError("Typed integer-key mapping has invalid or duplicate keys.")
-                output[key] = _identity_decode(item_value)
-            return output
-        if set(value) == {"__calm_identity_array_v1__"}:
-            entry = value["__calm_identity_array_v1__"]
-            return _decode_array(
-                entry, dtype=entry["dtype"], shape=tuple(entry["shape"])
-            )
-        if set(value) == {"__calm_identity_scalar_v1__"}:
-            entry = value["__calm_identity_scalar_v1__"]
-            dtype = np.dtype(entry["dtype"])
-            scalar = np.asarray(entry["value"], dtype=dtype).item()
-            return dtype.type(scalar)
-        if set(value) == {"__calm_identity_tuple_v1__"}:
-            return tuple(_identity_decode(item) for item in value["__calm_identity_tuple_v1__"])
-        return {key: _identity_decode(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_identity_decode(item) for item in value]
-    return value
-
-
-def _structure_encode(atoms: Atoms, *, bulk: bool = False) -> dict[str, Any]:
-    allowed = {"numbers", "positions"}
-    if not bulk and set(atoms.arrays) - allowed:
-        raise ValueError("M06B1 surface codec does not support additional per-atom arrays.")
-    if not bulk and atoms.constraints:
-        raise ValueError("M06B1 surface codec does not support ASE constraints.")
-    result = {
-        "atomic_numbers": _array(atoms.numbers, dtype="<i8"),
-        "cell_ASE_rows_A": _array(atoms.cell.array, dtype="<f8"),
-        "cartesian_positions_A": _array(atoms.positions, dtype="<f8"),
-        "pbc": _array(atoms.pbc, dtype="|b1"),
-    }
-    if bulk and input_properties.has_sites(atoms):
-        result["ase_properties"] = input_properties.encode(atoms)
-    return result
-
-
 def _bulk_structure_decode(data: dict) -> Atoms:
     if not isinstance(data, dict):
         raise ValueError("Malformed bulk structure.")
@@ -273,31 +147,6 @@ def _bulk_structure_decode(data: dict) -> Atoms:
     if "ase_properties" in data:
         input_properties.restore(atoms, properties)
     return atoms
-
-
-def _structure_decode(payload: Any, *, pbc: tuple[bool, bool, bool] | None = None) -> Atoms:
-    if not isinstance(payload, dict) or set(payload) != {
-        "atomic_numbers", "cell_ASE_rows_A", "cartesian_positions_A", "pbc"
-    }:
-        raise ValueError("Snapshot structure fields do not match the v1 contract.")
-    numbers_payload = payload["atomic_numbers"]
-    if not isinstance(numbers_payload, dict) or not isinstance(numbers_payload.get("shape"), list):
-        raise ValueError("Malformed atomic-number array.")
-    count_shape = tuple(numbers_payload["shape"])
-    if len(count_shape) != 1 or type(count_shape[0]) is not int or count_shape[0] < 1:
-        raise ValueError("Atomic-number array must be a nonempty rank-one vector.")
-    count = count_shape[0]
-    numbers = _decode_array(numbers_payload, dtype="<i8", shape=(count,))
-    from ase.data import chemical_symbols
-
-    if np.any(numbers <= 0) or np.any(numbers >= len(chemical_symbols)):
-        raise ValueError("Snapshot atomic numbers are outside ASE's supported element range.")
-    cell = _decode_array(payload["cell_ASE_rows_A"], dtype="<f8", shape=(3, 3))
-    positions = _decode_array(payload["cartesian_positions_A"], dtype="<f8", shape=(count, 3))
-    flags = _decode_array(payload["pbc"], dtype="|b1", shape=(3,))
-    if pbc is not None and tuple(bool(x) for x in flags) != pbc:
-        raise ValueError("Snapshot periodic-boundary flags do not match its type contract.")
-    return Atoms(numbers=numbers, positions=positions, cell=cell, pbc=flags)
 
 
 def _check_bulk_properties(source: Atoms, output: Atoms) -> None:
@@ -689,22 +538,10 @@ def _validate_snapshot(snapshot: StoredSnapshot, *, kind: str, fields: set[str])
         raise ValueError(f"{kind} payload fields do not match its versioned contract.")
 
 
-def _exact_positive_int(value: Any, name: str) -> int:
-    if type(value) is not int or value < 1:
-        raise ValueError(f"{name} must be a positive integer.")
-    return value
-
-
 def _exact_nonnegative_int(value: Any, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:
         raise ValueError(f"{name} must be a nonnegative integer.")
     return value
-
-
-def _finite_number(value: Any, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value):
-        raise ValueError(f"{name} must be a finite number.")
-    return float(value)
 
 
 def decode_snapshot(snapshot: StoredSnapshot, dependencies: tuple[Any, ...] = ()) -> Any:
@@ -1592,104 +1429,6 @@ def decode_energy_result(snapshot: StoredSnapshot, interface: Interface) -> Ener
     return result
 
 
-def _reference_geometry(reference: Any) -> dict[str, Any]:
-    atoms = reference.atoms
-    if atoms.constraints or set(atoms.arrays) - {"numbers", "positions"}:
-        raise ValueError("Energetic reference contains unsupported ASE state.")
-    return {
-        "structure": _structure_encode(atoms),
-        "structure_fingerprint": reference.structure_fingerprint,
-    }
-
-
-def _reference_entry(reference: Any) -> dict[str, Any]:
-    geometry = _reference_geometry(reference)
-    if isinstance(reference, StrainedBulkReference):
-        return {
-            "kind": "strained_bulk", "side": reference.side,
-            "total_energy_eV": reference.total_energy_eV,
-            "energy_eV_per_formula_unit": reference.energy_eV_per_formula_unit,
-            "n_formula_units": reference.n_formula_units,
-            "reference_formula_units": reference.reference_formula_units,
-            "reduced_composition": _identity_encode(reference.reduced_composition),
-            "deformation_gradient_conventional": _array(
-                reference.deformation_gradient_conventional, dtype="<f8"
-            ),
-            "deformation_evidence": _identity_encode(reference.deformation_evidence),
-            **geometry,
-            "calculator_evidence": _identity_encode(reference.calculator_evidence),
-            "vacuum_padding_A": None,
-            "cell_height_A": None,
-            "relaxation_settings": None,
-            "convergence_evidence": None,
-        }
-    if isinstance(reference, SurfaceReference):
-        return {
-            "kind": "surface", "side": reference.side,
-            "total_energy_eV": reference.total_energy_eV,
-            "energy_eV_per_formula_unit": None,
-            "n_formula_units": None,
-            "reference_formula_units": None,
-            "reduced_composition": None,
-            "deformation_gradient_conventional": None,
-            "deformation_evidence": None,
-            "vacuum_padding_A": reference.vacuum_padding_A,
-            "cell_height_A": reference.cell_height_A,
-            "relaxation_settings": _tree_encode(reference.relaxation_settings),
-            "convergence_evidence": _identity_encode(reference.convergence_evidence),
-            **geometry,
-            "calculator_evidence": _identity_encode(reference.calculator_evidence),
-        }
-    raise TypeError(f"Unsupported energetic reference value {type(reference).__name__}.")
-
-
-def _decode_reference_entry(row: Mapping[str, Any]) -> Any:
-    if not isinstance(row, Mapping) or set(row) != _REFERENCE_FIELDS or row.get("kind") not in {"strained_bulk", "surface"}:
-        raise ValueError("Energetic reference kind is unsupported.")
-    atoms = _structure_decode(row["structure"])
-    fingerprint = row["structure_fingerprint"]
-    if _structure_fingerprint(atoms) != fingerprint:
-        raise ValueError("Energetic reference geometry fingerprint is inconsistent.")
-    calculator_evidence = _identity_decode(row["calculator_evidence"])
-    if row["kind"] == "strained_bulk":
-        gradient = _decode_array(row["deformation_gradient_conventional"], dtype="<f8", shape=(3, 3))
-        return StrainedBulkReference(
-            side=row["side"], total_energy_eV=_finite_number(row["total_energy_eV"], "reference energy"),
-            energy_eV_per_formula_unit=_finite_number(row["energy_eV_per_formula_unit"], "energy per formula unit"),
-            n_formula_units=_exact_positive_int(row["n_formula_units"], "n_formula_units"),
-            reference_formula_units=_exact_positive_int(row["reference_formula_units"], "reference_formula_units"),
-        reduced_composition=_identity_decode(row["reduced_composition"]),
-            deformation_gradient_conventional=tuple(tuple(float(v) for v in line) for line in gradient),
-            deformation_evidence=_identity_decode(row["deformation_evidence"]),
-            structure_fingerprint=fingerprint, calculator_evidence=calculator_evidence,
-            _atoms=atoms,
-        )
-    if any(row[key] is not None for key in (
-        "energy_eV_per_formula_unit", "n_formula_units", "reference_formula_units",
-        "reduced_composition", "deformation_gradient_conventional", "deformation_evidence",
-    )):
-        raise ValueError("Surface reference contains fields belonging to strained-bulk reference state.")
-    return SurfaceReference(
-        side=row["side"], total_energy_eV=_finite_number(row["total_energy_eV"], "surface reference energy"),
-        structure_fingerprint=fingerprint, calculator_evidence=calculator_evidence,
-        vacuum_padding_A=_finite_number(row["vacuum_padding_A"], "vacuum_padding_A"),
-        cell_height_A=_finite_number(row["cell_height_A"], "cell_height_A"),
-        relaxation_settings=_tree_decode(row["relaxation_settings"]),
-        convergence_evidence=_identity_decode(row["convergence_evidence"]), _atoms=atoms,
-    )
-
-
-def encode_reference_snapshots(references: ReferenceEnergySet) -> tuple[StoredSnapshot, StoredSnapshot]:
-    """Encode ordered reference geometries as shared content-addressed nodes."""
-    return tuple(
-        StoredSnapshot(
-            kind="energetic_reference", codec_version=CODEC_VERSION,
-            scientific_id=None, payload=_reference_geometry_payload(reference), dependencies=(),
-        )
-        for reference in references.references
-    )
-
-
 def encode_reference_set_graph(
     references: ReferenceEnergySet, *, target_interface: StoredSnapshot
 ) -> tuple[StoredSnapshot, ...]:
@@ -1702,63 +1441,6 @@ def encode_reference_set_graph(
         references, dependency_content_ids=(_normalize(target_interface)[2], *reference_ids)
     )
     return (target_interface, *reference_nodes, result_node)
-
-
-def _reference_content_id(reference: Any) -> str:
-    row = StoredSnapshot(
-        kind="energetic_reference", codec_version=CODEC_VERSION,
-        scientific_id=None, payload=_reference_geometry_payload(reference), dependencies=(),
-    )
-    return _normalize(row)[2]
-
-
-def _reference_summary(reference: Any) -> dict[str, Any]:
-    entry = _reference_entry(reference)
-    entry.pop("structure")
-    entry.pop("structure_fingerprint")
-    return entry
-
-
-def _decode_reference_geometry(
-    summary: Mapping[str, Any], geometry_node: Any
-) -> Any:
-    if not isinstance(geometry_node, tuple) or len(geometry_node) != 3:
-        raise ValueError("Energetic reference geometry dependency is malformed.")
-    kind, atoms, fingerprint = geometry_node
-    if kind != summary.get("kind") or _structure_fingerprint(atoms) != fingerprint:
-        raise ValueError("Reference geometry dependency kind or fingerprint is inconsistent.")
-    payload = dict(summary)
-    payload["structure"] = _structure_encode(atoms)
-    payload["structure_fingerprint"] = fingerprint
-    return _decode_reference_entry(payload)
-
-
-def _reference_geometry_payload(reference: Any) -> dict[str, Any]:
-    encoded = _reference_entry(reference)
-    return {
-        "kind": encoded["kind"],
-        "structure": encoded["structure"],
-        "structure_fingerprint": encoded["structure_fingerprint"],
-    }
-
-
-def decode_reference_snapshot(snapshot: StoredSnapshot) -> Any:
-    if snapshot.kind != "energetic_reference" or snapshot.codec_version != CODEC_VERSION:
-        raise ValueError("Unsupported energetic reference snapshot kind or version.")
-    if snapshot.scientific_id is not None:
-        raise ValueError("Energetic reference state does not declare independent scientific identity.")
-    if snapshot.dependencies:
-        raise ValueError("Energetic reference snapshot must be self-contained.")
-    payload = snapshot.payload
-    if not isinstance(payload, Mapping) or set(payload) != {
-        "kind", "structure", "structure_fingerprint"
-    }:
-        raise ValueError("Energetic reference payload fields are invalid.")
-    atoms = _structure_decode(payload["structure"])
-    fingerprint = payload["structure_fingerprint"]
-    if _structure_fingerprint(atoms) != fingerprint:
-        raise ValueError("Energetic reference geometry fingerprint is inconsistent.")
-    return (payload["kind"], atoms, fingerprint)
 
 
 def _encode_manual_evidence(evidence: ManualReferenceEvidence) -> dict[str, Any]:

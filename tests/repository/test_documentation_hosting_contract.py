@@ -43,6 +43,12 @@ def test_docs_builds_opt_out_of_migration_notices_and_keep_strict_checks() -> No
     build = next(check for check in checks if check["id"] == "mkdocs-strict")
     assert "--strict" in build["command"]
     assert build["env"] == notices
+    assert {"mkdocs", "ase", "spglib", "scipy"} <= set(build["requires_modules"])
+    install = 'python -m pip install -e ".[docs,science]"'
+    assert install in (ROOT / "docs/install.md").read_text(encoding="utf-8")
+    assert install in (ROOT / "environments/README.md").read_text(encoding="utf-8")
+    requirements = ROOT / "engineering/ci/requirements-docs-py311.txt"
+    assert "-e .[docs,science]" in requirements.read_text(encoding="utf-8").splitlines()
 
     github = GITHUB_PAGES.read_text(encoding="utf-8")
     gitlab = GITLAB_CI.read_text(encoding="utf-8")
@@ -63,7 +69,7 @@ def test_github_pages_workflow_builds_and_deploys_strict_site() -> None:
         "github.ref_name == github.event.repository.default_branch",
         "actions/configure-pages@v5",
         "steps.pages.outputs.base_url",
-        "python -m pip install -e \".[docs]\"",
+        "python -m pip install -e \".[docs,science]\"",
         "python -m mkdocs build --strict",
         "actions/upload-pages-artifact@v4",
         "actions/deploy-pages@v4",

@@ -1,2 +1,2 @@
-# Documentation build environment.
--e .[docs]
+# Documentation build environment, including executable scientific examples.
+-e .[docs,science]

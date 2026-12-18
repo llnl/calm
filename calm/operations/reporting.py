@@ -9,6 +9,7 @@ from itertools import count
 import logging
 import os
 import sys
+from textwrap import fill
 from time import monotonic
 from typing import Callable, Iterable, Iterator, TypeVar
 from weakref import proxy
@@ -206,14 +207,26 @@ class _Report:
             if elapsed is not None:
                 minutes, seconds = divmod(int(elapsed), 60)
                 label = f"{minutes:02}:{seconds:02}"
-            line = f"{label:<12} {text.one_line(message)}\n"
+            prefix = f"{label:<12} "
+            message = text.one_line(message)
             encoding = getattr(stream, "encoding", None)
             if encoding:
                 try:
-                    line.encode(encoding)
+                    message.encode(encoding)
                 except UnicodeEncodeError:
-                    line = text.ascii_line(line)
-            stream.write(line)
+                    message = text.ascii_line(message)
+            # Only a real terminal has a display width. Preserve one record
+            # per line for redirection, notebooks and custom stderr streams.
+            try:
+                width = os.get_terminal_size(stream.fileno()).columns if stream.isatty() else 0
+            except (OSError, AttributeError, ValueError):
+                width = 0
+            line = prefix + message
+            if width >= 32 and len(line) > width:
+                line = fill(message, width=width, initial_indent=prefix,
+                            subsequent_indent=" " * len(prefix),
+                            break_long_words=False, break_on_hyphens=False)
+            stream.write(line + "\n")
             stream.flush()
         except Exception:
             # A closed pipe disables this destination for the rest of this call.
@@ -303,7 +316,7 @@ class _Report:
             if self.returned and not self.published:
                 message = "Operation finished. Recording unconfirmed. Check project history before retrying"
             elif type(exc).__name__ == "IncompleteSearchError":
-                message = "Incomplete search. Inspect the exception's diagnostic bounds"
+                message = text.incomplete_search(exc.settings, exc.diagnostic)
             elif self.operation in ("export", "export_manifest"):
                 message = "Export stopped. Check requested files before retrying"
             else:

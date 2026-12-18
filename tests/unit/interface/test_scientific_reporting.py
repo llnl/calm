@@ -39,8 +39,11 @@ def test_search_population_scope(surfaces, cap, retained, front, capsys, caplog)
     if retained:
         assert f"{retained} of 60 matches retained" in err
         assert f"{front} retained on front" in err
+        assert ("retention capped by max_candidates=1" in err) is (cap == 1)
+        assert "Incomplete search" not in err
     else:
-        assert "60 admitted, 0 retained" in err and "Increase max_candidates" in err
+        assert "Complete · 60 admitted, 0 retained (max_candidates=0)" in err
+        assert "Increase max_candidates" in err
         assert "No matches" not in err
 
 
@@ -48,12 +51,17 @@ def test_no_matches_domain_failure_and_broken_label(surfaces, capsys, monkeypatc
     with calm.verbosity("progress"):
         result = calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=.08)
         assert result.complete and result.n_admitted == 0
-        assert "Area bounds excluded every index pair" in capsys.readouterr().err
+        empty = capsys.readouterr().err
+        assert "Complete · No matches" in empty
+        assert "max_supercell_index=1, max_principal_strain=0.08, max_atoms=1000" in empty
+        assert "Area bounds excluded every index pair" in empty
         with pytest.raises(calm.IncompleteSearchError) as caught:
             calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=1000.0)
         assert caught.value.diagnostic and caught.value.__cause__ is not None
         err = capsys.readouterr().err
         assert err.count("Incomplete search") == 1 and "Complete" not in err and "Traceback" not in err
+        assert "requested domain not fully enumerated" in err
+        assert "max_supercell_index=1, max_principal_strain=1000, max_atoms=1000" in err
 
         def broken(*args):
             raise RuntimeError("broken formatting")
@@ -61,6 +69,26 @@ def test_no_matches_domain_failure_and_broken_label(surfaces, capsys, monkeypatc
         monkeypatch.setattr(reporting.text, "pair", broken)
         same = calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=.08)
         assert same.scientific_id == result.scientific_id
+
+
+
+def test_incomplete_search_reports_known_integer_bound_but_not_exception_text(surfaces, capsys, monkeypatch):
+    import importlib
+
+    from calm.interface.matching._correspondence import CorrespondenceEnumerationLimitError
+
+    def exhausted(*args, **kwargs):
+        raise CorrespondenceEnumerationLimitError(required_entry_bound=81, entry_limit=80)
+
+    monkeypatch.setattr(importlib.import_module("calm.interface.search"), "find_prototypes", exhausted)
+    with calm.verbosity("summary"), pytest.raises(calm.IncompleteSearchError) as caught:
+        calm.search_interfaces(*surfaces, max_supercell_index=4, max_principal_strain=0.12)
+    err = capsys.readouterr().err
+    assert "Incomplete search" in err and "No matches" not in err
+    assert "integer enumeration requires bound 81, limit 80" in err
+    assert "max_supercell_index=4, max_principal_strain=0.12" in err
+    assert len(err.splitlines()) == 1
+    assert caught.value.diagnostic["required_entry_bound"] == 81
 
 
 def test_progress_counts_only_completed_pairs(surfaces, capsys, monkeypatch):
@@ -231,7 +259,10 @@ def test_modes_preserve_science_and_calculator_work(potential_candidate, monkeyp
         assert calls and interface.candidate.occurrence_id == selected.occurrence_id
         err = capsys.readouterr().err
         if mode in ("summary", "progress"):
-            assert f"Rank {selected.rank}" in err and "Not converged" in err and "optimizer residual" in err
+            assert f"Rank {selected.rank}" in err
+            assert "Not converged · step limit reached (1/1 steps)" in err
+            assert "terminal optimizer residual" in err and "target 1e-08 eV/Å" in err
+            assert "Inspect terminal_interface" in err
         else:
             assert not err
     assert all(value == controls[0] for value in controls)
@@ -259,6 +290,15 @@ def test_progress_preserves_near_boundary_values(potential_candidate, capsys):
                                  termination_reason="maximum_steps_reached")
     report = SimpleNamespace(operation="relax_interface")
     assert "0.0500001 eV/Å (target 0.05 eV/Å)" in reporting.text.outcome(report, relaxation)
+
+    bulk = SimpleNamespace(max_optimizer_residual=0.051, n_steps=3,
+                           settings=calm.RelaxSettings(fmax=0.05, steps=5), converged=False,
+                           termination_reason="optimizer_stopped_without_convergence")
+    report = SimpleNamespace(operation="optimize_bulk")
+    outcome = reporting.text.outcome(report, bulk)
+    assert "optimizer stopped without meeting the target (3/5 steps)" in outcome
+    assert "terminal optimizer residual 0.051 eV/Å (target 0.05 eV/Å)" in outcome
+    assert "Inspect terminal_atoms" in outcome and "step limit reached" not in outcome
 
 
 def test_optional_optimizer_hook_cannot_abort_relaxation(potential_candidate, monkeypatch):

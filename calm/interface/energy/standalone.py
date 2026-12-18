@@ -20,6 +20,7 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
+from calm.calculators._output import scalar_energy_eV
 from calm.calculators.identity import matching_resources
 from calm.calculators.runtime import attach_calculator, resolve_calculator
 from calm.interface.energy.contract import (
@@ -579,7 +580,7 @@ def _relax_isolated_surface(
     follow_optimizer(optimizer, "Relaxing isolated surface")
     try:
         reported = bool(optimizer.run(fmax=settings.fmax, steps=settings.steps))
-        energy = float(work.get_potential_energy())
+        energy = scalar_energy_eV(work.get_potential_energy())
         forces = np.asarray(work.get_forces(), dtype=np.float64)
         force = max_vector_norm("Surface relaxation atomic forces", forces, rows=len(work))
         certificate = validate_relaxation_result(
@@ -705,13 +706,17 @@ def _evaluate_surface_references(
             else:
                 attach_calculator(atoms, resolved.calculator)
                 try:
-                    total = float(atoms.get_potential_energy())
+                    raw = atoms.get_potential_energy()
                 except Exception as exc:
                     raise ValueError(
                         f"Unrelaxed isolated surface {side.upper()} evaluation failed: {type(exc).__name__}: {exc}"
                     ) from exc
-            if not isfinite(total):
-                raise ValueError(f"Surface reference {side.upper()} energy is non-finite.")
+                try:
+                    total = scalar_energy_eV(
+                        raw, nonfinite_message=f"Surface reference {side.upper()} energy is non-finite.",
+                    )
+                except Exception as exc:
+                    raise ValueError(str(exc)) from exc
             results.append(
                 SurfaceReference(
                     side=side,
@@ -1434,13 +1439,17 @@ def evaluate_reference_energies(
             atoms = entry.atoms.copy()
             attach_calculator(atoms, resolved.calculator)
             try:
-                total = float(atoms.get_potential_energy())
+                raw = atoms.get_potential_energy()
             except Exception as exc:
                 raise CalculatorExecutionError(
                     f"Strained-bulk side {side.upper()} evaluation failed: {type(exc).__name__}: {exc}"
                 ) from exc
-            if not isfinite(total):
-                raise CalculatorExecutionError(f"Strained-bulk side {side.upper()} energy is non-finite.")
+            try:
+                total = scalar_energy_eV(
+                    raw, nonfinite_message=f"Strained-bulk side {side.upper()} energy is non-finite.",
+                )
+            except Exception as exc:
+                raise CalculatorExecutionError(str(exc)) from exc
             evaluated.append(
                 StrainedBulkReference(
                     side=side,

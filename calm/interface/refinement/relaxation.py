@@ -11,6 +11,7 @@ import numpy as np
 from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
 from calm.operations.retention import Capture, Retained, final_values
+from calm.calculators._output import scalar_energy_eV
 from calm.calculators.runtime import attach_calculator, resolve_calculator
 from calm.interface.building._kernel import _embed_2x2_in_3x3
 from calm.bulk.relaxation_contract import (
@@ -311,7 +312,7 @@ def relax_interface(
             capture.attach(optimizer, atoms)
             reported = bool(optimizer.run(fmax=effective.fmax, steps=effective.steps))
             capture.remember(atoms)
-            energy = float(atoms.get_potential_energy())
+            energy = scalar_energy_eV(atoms.get_potential_energy())
             capture.remember(atoms)
             atomic_forces = np.asarray(atoms.get_forces(), dtype=np.float64)
             generalized_forces = np.asarray(
@@ -455,13 +456,17 @@ def evaluate_energy(
         atoms = interface.to_ase()
         attach_calculator(atoms, resolved.calculator)
         try:
-            energy = float(atoms.get_potential_energy())
+            raw = atoms.get_potential_energy()
         except Exception as exc:
             raise CalculatorExecutionError(
                 f"Raw interface energy evaluation failed: {type(exc).__name__}: {exc}"
             ) from exc
-        if not np.isfinite(energy):
-            raise CalculatorExecutionError("Calculator returned a non-finite raw energy.")
+        try:
+            energy = scalar_energy_eV(
+                raw, nonfinite_message="Calculator returned a non-finite raw energy.",
+            )
+        except Exception as exc:
+            raise CalculatorExecutionError(str(exc)) from exc
         return EnergyResult(
             interface=interface,
             total_energy_eV=energy,
