@@ -119,3 +119,17 @@ def test_reuse_provenance_and_changed_wrapper(tmp_path, candidate, monkeypatch):
         assert calls == [1] and "source" not in p.history()[-1]["reuse"]
         reuse.runtime()["implementation"] = "tampered"
         assert reuse.runtime()["implementation"] != "tampered"
+
+
+def test_worker_cannot_reuse_the_host_emt_implementation(tmp_path, candidate, monkeypatch):
+    import sys
+    from calm.calculators import isolated
+    from calm.calculators.exceptions import CalculatorBuildError
+
+    worker = calm.Potential.isolated("ase", prefix=sys.prefix)
+    item = candidate.build(gap=1.7)
+    with calm.open_project(tmp_path / "study", potential=worker) as project:
+        project.calculate(item)
+        monkeypatch.setattr(isolated, "_bindings", {})
+        with pytest.raises(CalculatorBuildError, match="Register"):
+            project.calculate(item, reuse=True)
