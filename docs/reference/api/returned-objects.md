@@ -71,7 +71,7 @@ Import: `calm.CandidateCollection`. Small ordered finite candidate sequence for 
 
 - `where(**filters: Any) -> CandidateCollection`
 - `top(n: int = 1, *, by: str = 'score') -> CandidateCollection`
-- `pareto(*, scope: Literal[search, collection]) -> CandidateCollection`
+- `pareto(*, scope: Literal['search', 'collection']) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`

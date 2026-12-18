@@ -88,6 +88,40 @@ def test_generated_pages_are_deterministic_and_cover_the_public_contract() -> No
         assert phrase not in combined.lower()
 
 
+
+
+def test_signature_keeps_quoted_literal_values_in_generated_pages() -> None:
+    returned = manifest.rendered_pages()[Path("reference/api/returned-objects.md")]
+    assert (
+        "`pareto(*, scope: Literal['search', 'collection']) -> CandidateCollection`"
+        in returned
+    )
+
+
+def test_annotation_simplifies_type_names_without_changing_literal_values() -> None:
+    from typing import Literal, Union
+
+    expected = "Literal['calm.foo.Bar', 'typing.X', '_CampaignCaseVariant', 'é', False, 1]"
+    assert manifest._format_annotation(
+        Literal["calm.foo.Bar", "typing.X", "_CampaignCaseVariant", "é", False, 1],
+    ) == expected
+    assert manifest._format_annotation(
+        Union[int, Literal["typing.X", "calm.foo.Bar"]],
+    ) == "Union[int, Literal['typing.X', 'calm.foo.Bar']]"
+    assert manifest._format_annotation(
+        list[Literal["typing.X"]] | None,
+    ) == "list[Literal['typing.X']] | None"
+    assert manifest._format_annotation(
+        "dict['Surface',\n typing.Literal['calm.foo.Bar', 'typing.X', '_CampaignCaseVariant', 'é', False, 1]]"
+        " | calm.interface.model.Interface",
+    ) == f"dict[Surface,\n {expected}] | Interface"
+    literal = r"Literal['value with a bracket ]', 'a\'b']"
+    quoted = '"' + literal + " | 'Interface'" + '"'
+    assert manifest._format_annotation(quoted) == f"{literal} | Interface"
+    assert manifest._format_annotation("'Surface' | 'Interface'") == "Surface | Interface"
+    assert manifest._format_annotation("'CandidateCollection'") == "CandidateCollection"
+
+
 def test_generated_reference_uses_only_user_facing_names_and_language() -> None:
     payload = _payload()
     combined = "\n".join(manifest.rendered_pages().values())

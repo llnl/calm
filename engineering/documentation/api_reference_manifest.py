@@ -5,10 +5,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 import inspect
+from io import StringIO
+from itertools import accumulate
 import importlib
 import json
 from pathlib import Path
 import re
+import tokenize
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -188,13 +191,74 @@ def _format_annotation(annotation: Any) -> str:
         text = annotation
     else:
         text = inspect.formatannotation(annotation)
+        if "Literal" in text:
+            # inspect can strip qualifiers inside runtime typing reprs, even
+            # inside an enclosing Union. Protect values from the raw repr.
+            raw = repr(annotation)
+            if _literal_string_spans(raw):
+                text = raw
+    # A quoted forward reference is a type name; a quoted Literal value is
+    # data, and must not have its quotes or even its spelling normalized.
+    pieces = []
+    offset = 0
+    for start, stop in _literal_string_spans(text):
+        pieces.extend((_simplify_annotation_names(text[offset:start]), text[start:stop]))
+        offset = stop
+    pieces.append(_simplify_annotation_names(text[offset:]))
+    text = "".join(pieces)
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"'", '"'}:
+        text = text[1:-1]
+    return text
+
+
+def _simplify_annotation_names(text: str) -> str:
     text = text.replace("typing.", "")
     text = text.replace("_CampaignCaseVariant", "Any")
     text = re.sub(r"'([A-Za-z_][A-Za-z0-9_]*)'", r"\1", text)
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"\'", "\""}:
-        text = text[1:-1]
-    text = re.sub(r"calm(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.([A-Za-z_][A-Za-z0-9_]*)", r"\1", text)
-    return text
+    return re.sub(r"calm(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.([A-Za-z_][A-Za-z0-9_]*)", r"\1", text)
+
+
+def _literal_string_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Find strings inside Literal subscriptions without evaluating types."""
+    if "Literal" not in text:
+        return ()
+    try:
+        tokens = [
+            token for token in tokenize.generate_tokens(StringIO(text).readline)
+            if token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.ENDMARKER)
+        ]
+    except (IndentationError, tokenize.TokenError):
+        return ()
+    if (
+        len(tokens) == 1 and tokens[0].type == tokenize.STRING
+        and text[0] == text[-1] and text[0] in {"'", '"'}
+    ):
+        # A forward annotation may explicitly quote the entire type expression.
+        return tuple((a + 1, b + 1) for a, b in _literal_string_spans(text[1:-1]))
+
+    offsets = tuple(accumulate(map(len, StringIO(text)), initial=0))
+    inside_literal: list[bool] = []
+    spans = []
+    previous = None
+    for token in tokens:
+        if token.type == tokenize.OP:
+            if token.string in {"[", "(", "{"}:
+                starts_literal = (
+                    token.string == "[" and previous is not None
+                    and previous.type == tokenize.NAME and previous.string == "Literal"
+                )
+                enclosing_literal = bool(inside_literal) and inside_literal[-1]
+                inside_literal.append(starts_literal or enclosing_literal)
+            elif token.string in {"]", ")", "}"} and inside_literal:
+                inside_literal.pop()
+        elif token.type == tokenize.STRING and inside_literal and inside_literal[-1]:
+            (start_line, start_column), (stop_line, stop_column) = token.start, token.end
+            spans.append((
+                offsets[start_line - 1] + start_column,
+                offsets[stop_line - 1] + stop_column,
+            ))
+        previous = token
+    return tuple(spans)
 
 
 def _format_parameter(parameter: inspect.Parameter) -> str:
