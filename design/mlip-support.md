@@ -24,7 +24,7 @@ The scientific historical baseline remains v1.0.0 (682e096). Work only on
   deadlines. Compare direct and isolated triclinic ASE results and exercise
   fixed-cell work of adhesion through the public API.
 - Put standalone worker recipes in a subdirectory separate from the host
-  environment consolidation. Keep the five exact worker paths in the source environment
+  environment consolidation. Keep the six exact worker paths in the source environment
   contract when integrating host changes. Reconcile the guide, navigation,
   installation links and generated Potential signature with concurrent docs.
   Preserve the release hold.
@@ -78,6 +78,39 @@ NequIP and Allegro used Python 3.12.16, ASE 3.30.0, e3nn 0.6.0 and
 matscipy 1.3.1. The original ASE 3.26.0 pin failed the matscipy solve.
 Both models use compiled CPU artifacts. No CUDA or MPS claim for this stack.
 
+## Experimental FAIRChem integration
+
+The dedicated native arm64 recipe built from conda-forge and PyPI in a
+fresh prefix. Python 3.12.16, fairchem-core 2.27.0, PyTorch 2.13.0,
+torchtnt 0.2.4, e3nn 0.6.0, ASE 3.30.0, NumPy 2.2.6 and SciPy 1.15.3
+passed `pip check`. This profile accepts only local CPU float32 inference
+checkpoints with `omat` and `single_point`. MPS is rejected. The
+[worker guide](../docs/reference/mlip-workers.md#experimental-fairchem-uma-worker)
+gives the setup, license links and repeat commands.
+
+- Native integration used a **random one-layer eSCNMD test network** with
+  the public FAIRChem loader. OMP and MKL used four threads, OpenBLAS and
+  Accelerate one. The doctor with `--stress --untrained` agreed with direct
+  ASE for energy, ordered forces and stress through both CALM paths. The
+  maximum stress derivative error was 1.65e-6 eV/Å³. The direct ASE helper
+  emitted a deprecated seed argument warning. Its defaults match the
+  predictor's seed 41 and one worker.
+- The same 100-atom Cu/Ni twist interface and occurrence used in the
+  394ebdd benchmark ran two fixed-cell BFGS steps. It stopped at the step
+  limit. Cell, PBC and atom order were preserved. A managed single point
+  exported a path-free manifest. Verification matched the checkpoint and
+  rejected a different serialization. No trained inference, convergence,
+  speed, memory, adhesion or variable-cell claim follows from this test.
+- An authorized local `uma-s-1p2p1.pt` remains necessary. Run the trained
+  doctor, including stress and both adhesion references, before timing
+  the 100-atom interface. No access request, credentials or model download
+  were used. Keep this case out of the six-model comparison until tested.
+- The shared worker script at 1885d29 has SHA-256
+  `65be444acf069553f555749f8c9016386e82eb4ae868254242bb78eb6a23b298`.
+  This changes all worker fingerprints. Use the original revision to replay
+  earlier evidence. The six trained checkpoints above were tested with
+  the prior worker hash. No trained checkpoint was retested for this change.
+
 ## Verification and remaining work
 
 - CHGNet example and doctor passed from a fresh host. Managed calculation
@@ -116,7 +149,7 @@ The feature worktree started on the committed base above. At review time
 `docs/reference/api/inputs-settings.md` and
 `engineering/architecture/current-public-contract.json` in separate sections.
 Keep both changes and regenerate the signature page at integration. Recheck
-the five worker paths independently of changes to host environments.
+the six worker paths independently of changes to host environments.
 No branch integration or release action was performed.
 
 For a repeat run from this checkout, use the guide's doctor commands,
@@ -134,7 +167,8 @@ Python paths and the source environment and public API consistency checks.
 | Live and saved identity, host-only reuse | `6c90d7a`, `472756b` |
 | Worker recipe ownership and tests | `253631c`, `0501125` |
 | Installation and native evidence for the first five models | `7b67b32` |
-| GRACE backend selection and identity | `5813058` |
+| GRACE backend selection and identity, native evidence | `5813058`, `394ebdd` |
+| FAIRChem recipe, offline adapter and untrained check | `2252e96`, `1885d29` |
 
 After GRACE qualification, all 2,835 tests passed including the opt-in EMT
 tutorial. The strict MkDocs build, changed-path Ruff and both consistency
@@ -144,3 +178,14 @@ An earlier broken API fragment and incomplete disposable recipe fixture
 were corrected before the clean run. The guide's first example and CHGNet
 doctor ran from a new native science prefix. Repeated borrowed calculator
 calls retained exact checkpoint evidence across a MACE to NequIP switch.
+
+After the FAIRChem addition, 51 focused checks, 41 documentation and
+packaging checks and all 2,837 suite tests passed with the tutorial enabled.
+Strict MkDocs, Ruff and both consistency checks passed. The initial full run
+saw Conda's temporary requirements file during installation and failed two
+ownership checks. Rerunning after installation cleared both. The fixture
+example now uses module execution to meet the public documentation contract.
+FAIRChem's default cache was unwritable in a restricted session. The guide
+selects a dedicated writable cache and that setup passed the offline check.
+The fixture generator refused overwrite and the doctor rejected concurrent
+`--untrained` and `--adhesion` options.

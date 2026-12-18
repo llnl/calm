@@ -8,6 +8,8 @@ Run CALM in one Python session and keep each machine-learned interatomic potenti
 
 Supported here means that the named checkpoint passed the CALM tests below on an Apple M1 Max with 32 GiB, native arm64 macOS 27.3. Each passing case produced periodic energy and forces matching direct ASE, nonzero stress checked by finite differences, and converged fixed-cell Cu/Ni adhesion references. These checks establish interoperability on this fixture. Assess accuracy separately for your chemistry.
 
+The six trained models were tested with the worker in revision `394ebdd`. Adding FAIRChem changed the shared worker hash. Use the original revision for exact replay and rerun the doctor before making new comparisons.
+
 | Checkpoint and task | Worker package | CPU | Apple MPS | Weight source and terms |
 | --- | --- | --- | --- | --- |
 | MACE-MP-0a small, `Default` head | `mace-torch==0.3.17` | float64 | float32 | [ACEsuit](https://github.com/ACEsuit/mace-foundations), public MIT model and [MIT code](https://github.com/ACEsuit/mace) |
@@ -17,7 +19,7 @@ Supported here means that the named checkpoint passed the CALM tests below on an
 | [NequIP-OAM-S 0.1](https://www.nequip.net/models/mir-group/NequIP-OAM-S%3A0.1), ASE TorchScript | `nequip==0.19.2` | float32 model | Unsupported here | Public CC BY 4.0 weights, [MIT code](https://github.com/mir-group/nequip) |
 | [Allegro-OAM-L 0.1](https://www.nequip.net/models/mir-group/Allegro-OAM-L%3A0.1), ASE TorchScript | Same stack with `nequip-allegro==0.8.3` | float32 model | Unsupported here | Public CC BY 4.0 weights, [MIT code](https://github.com/mir-group/allegro) |
 
-No authentication was needed for these six checkpoints. CALM distributes no weights. Retain attribution and review the terms of any artifact before redistribution. For [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) artifacts, credit the authors, link the license and indicate modifications when sharing. The packaged CHGNet and SevenNet tests use the files in their official wheels. We did not establish separate redistribution rights for those weights. Other checkpoints, heads, library versions and hardware remain unverified.
+No authentication was needed for these six checkpoints. The [experimental FAIRChem UMA worker](#experimental-fairchem-uma-worker) has a separate offline test with random weights. CALM distributes no weights. Retain attribution and review the terms of any artifact before redistribution. For [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) artifacts, credit the authors, link the license and indicate modifications when sharing. The packaged CHGNet and SevenNet tests use the files in their official wheels. We did not establish separate redistribution rights for those weights. Other checkpoints, heads, library versions and hardware remain unverified.
 
 ## Install and run the first calculation
 
@@ -160,6 +162,54 @@ print(result["properties"]["energy"], result["units"])
 
 The worker uses TensorFlow 2.20.0 with tf-keras 2.20.1 and disables GPU visibility. TensorFlow Metal is unsupported here. The doctor checks the nonzero stress against all six energy derivatives. The worker also checks for actual model predictions because TensorPotential can substitute zeros for missing outputs. TensorFlow logged a type promotion warning on this Mac, including during direct ASE evaluation. The numerical checks passed. First use can take longer than the timing above while caches are built.
 
+## Experimental FAIRChem UMA worker
+
+**CPU only, float32.** The native arm64 installation and offline CALM integration passed with a small, randomly initialized FAIRChem network. Trained UMA performance, memory use, stress and adhesion remain unverified. The worker rejects MPS. No CUDA or UMA Nitro acceleration is used.
+
+For Cu/Ni the first candidate is [UMA-S-1.2.1](https://facebookresearch.github.io/fairchem/uma/) with the `omat` task for inorganic materials. Spin polarization effects are included in that training target, but you cannot select the magnetic state. Use fully periodic cells of nonzero volume and leave charge and spin unset or zero. The worker accepts no head override. It uses [single_point inference](https://facebookresearch.github.io/fairchem/ase-calculator/), one worker and seed 41. It returns raw energies without external isolated-atom or formation-energy tables.
+
+### Install and check without model access
+
+Keep the host active and set `ROOT` as in [the first calculation](#install-and-run-the-first-calculation). Skip the first line if the worker is already installed. FAIRChem needs a writable cache even when offline. The test generates a new file and refuses to overwrite it.
+
+```bash
+conda env create --platform osx-arm64 -p "$ROOT/uma" -f environments/workers/uma-osx-arm64.yml
+export FAIRCHEM_CACHE_DIR="$ROOT/fairchem-cache"
+"$ROOT/uma/bin/python" -m pip check
+"$ROOT/uma/bin/python" -B -m engineering.qualification.mlip_uma_fixture "$ROOT/untrained.pt"
+python -m engineering.qualification.mlip_doctor uma --prefix "$ROOT/uma" --checkpoint "$ROOT/untrained.pt" --dtype float32 --stress --untrained
+```
+
+This checks direct ASE, the persistent calculator and `Material.single_point` on the same sheared cell. The doctor also checks all six stress derivatives. Use the generated file only for testing. The `--untrained` option suppresses prediction and timing output and excludes `--adhesion`.
+
+### Use a trained checkpoint
+
+The [FAIRChem library](https://github.com/facebookresearch/fairchem) is MIT-licensed. The [UMA model repository and FAIR Chemistry terms](https://huggingface.co/facebook/UMA) require separate access and sharing account information with the provider. Review authority to accept for your institution, attribution, redistribution and acceptable use, including restrictions concerning military, nuclear and ITAR-related applications. Noncommercial or open-source status alone does not establish eligibility.
+
+After approval, obtain `checkpoints/uma-s-1p2p1.pt` through the model repository. Keep the trusted file outside CALM. Record the source revision and verify its SHA-256 against the selected artifact before loading. Set `UMA` to that local path. A model name alone is insufficient. The worker uses a path-only loader with Hugging Face offline mode enabled. A checkpoint can execute code.
+
+```bash
+export UMA="$ROOT/uma-s-1p2p1.pt"
+shasum -a 256 "$UMA"
+python -m engineering.qualification.mlip_doctor uma --prefix "$ROOT/uma" --checkpoint "$UMA" --dtype float32 --stress --adhesion
+```
+
+```python
+import os
+from pathlib import Path
+import calm
+
+uma = calm.Potential.isolated(
+    "uma", prefix=Path(os.environ["ROOT"]) / "uma",
+    checkpoint=os.environ["UMA"], device="cpu", dtype="float32",
+)
+cu = calm.Material.from_ase(calm.tutorial_structure("cu"))
+result = cu.single_point(potential=uma, properties=("energy", "forces", "stress"))
+print(result["properties"]["energy"], result["units"])
+```
+
+Use the same `uma` throughout the bulk, interface and separated-surface calculations. Check every relaxation for convergence. A successful test with random parameters cannot establish whether a trained checkpoint is suitable for a particular interface.
+
 ## Reuse a calculation safely
 
 - The host passes atom order, atomic numbers, positions in Å, ASE cell rows, periodic flags and tags. It applies constraints once. Other metadata stays on the host. Nonzero initial charges and magnetic moments are rejected. CHGNet requires full periodicity.
@@ -176,7 +226,6 @@ These are upstream entry points with **no tested CALM worker profile**. CPU, MPS
 
 | Framework and example | Upstream ASE route | Remaining checks |
 | --- | --- | --- |
-| [FAIRChem UMA](https://huggingface.co/facebook/UMA), `uma-s-1p1`, `omat` | `FAIRChemCalculator` | Gated weights, FAIR Chemistry terms and account sharing. No access requested. |
 | [Orb](https://github.com/orbital-materials/orb-models), `orb_v3_conservative_inf_omat` | `ORBCalculator` | Apache-2.0 code. Review model terms and native neighbor-list dependencies before inference. |
 | [MatterSim](https://github.com/microsoft/mattersim), v1.0.0 1M | `MatterSimCalculator` | MIT code. Check the exact weight and Python 3.12 scientific dependencies. |
 | [MatGL](https://github.com/materialyzeai/matgl), TensorNet-PES-MatPES-r2SCAN-2025.2 | `matgl.load_model` and `PESCalculator` | BSD-3-Clause code. Pin the model revision, backend and ASE stress units. |
