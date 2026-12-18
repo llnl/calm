@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Generate the public figures owned by the greenfield Understand chapters."""
+"""Generate the public figures owned by the theory chapters."""
 
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
 from pathlib import Path
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 import sys
 import xml.etree.ElementTree as ET
 
@@ -19,67 +19,101 @@ ET.register_namespace("", SVG_NAMESPACE)
 if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
-from generate_lattice_figures import render_svg as render_lattice_svg  # noqa: E402
-from generate_scientific_figures import rendered_figures as rendered_scientific_figures  # noqa: E402
-from lattice_figure_recipes import recipe_map  # noqa: E402
+from generate_scientific_figures import SVG  # noqa: E402
+from interface_views import supercell_view  # noqa: E402
+import oblique  # noqa: E402
+import theory_views  # noqa: E402
+from worked_example import build_sequence  # noqa: E402
 
 
 @dataclass(frozen=True)
 class FigureAsset:
-    """One public figure and its single authored page owner."""
+    """A public figure and its authored page owner."""
 
     filename: str
     owner: str
-    source: str
+    build: Callable[[], SVG]
 
 
-FIGURES: tuple[FigureAsset, ...] = (
+FIGURES = (
+    FigureAsset("lif-li2o-build.svg", "docs/understand/index.md", build_sequence),
+    FigureAsset("lif-li2o-supercells.svg", "docs/understand/index.md", supercell_view),
     FigureAsset(
         "surface-construction-workflow.svg",
         "docs/understand/surface-models.md",
-        "scientific",
+        theory_views.surface_cuts,
+    ),
+    FigureAsset(
+        "carbonate-cleavage.svg",
+        "docs/understand/molecular-cuts.md",
+        theory_views.carbonate_cuts,
     ),
     FigureAsset(
         "cell-map-types.svg",
         "docs/understand/surface-supercells.md",
-        "lattice",
+        theory_views.sublattices,
     ),
     FigureAsset(
         "coupled-common-cell.svg",
         "docs/understand/coherent-matching.md",
-        "lattice",
+        theory_views.correspondence,
     ),
     FigureAsset(
         "coherent-misfit-principal-strain.svg",
         "docs/understand/coherent-matching.md",
-        "scientific",
+        theory_views.strain_directions,
     ),
     FigureAsset(
         "pareto-strain-size.svg",
         "docs/understand/coherent-matching.md",
-        "scientific",
+        theory_views.pareto_sweep,
     ),
     FigureAsset(
         "strain-partition-path.svg",
         "docs/understand/strain-registry.md",
-        "lattice",
+        theory_views.strain_partition,
+    ),
+    FigureAsset(
+        "lif-li2o-pairings.svg",
+        "docs/understand/strain-registry.md",
+        theory_views.contact_pairings,
     ),
     FigureAsset(
         "registry-translation-torus.svg",
         "docs/understand/strain-registry.md",
-        "scientific",
+        theory_views.registry_walk,
+    ),
+    FigureAsset(
+        "oblique-edges.svg",
+        "docs/understand/oblique-matching.md",
+        oblique.paired_lines,
+    ),
+    FigureAsset(
+        "oblique-directions.svg",
+        "docs/understand/oblique-matching.md",
+        oblique.directional_strain,
+    ),
+    FigureAsset(
+        "oblique-partition.svg",
+        "docs/understand/oblique-matching.md",
+        oblique.partition,
+    ),
+    FigureAsset(
+        "square-oblique-strains.svg",
+        "docs/understand/oblique-matching.md",
+        oblique.compare_partitions,
+    ),
+    FigureAsset(
+        "square-oblique-registry.svg",
+        "docs/understand/oblique-matching.md",
+        oblique.compare_registry,
     ),
     FigureAsset(
         "interface-energy-reference-cycles.svg",
         "docs/understand/energetics.md",
-        "scientific",
+        theory_views.energy_references,
     ),
 )
-
-LATTICE_RECIPE_BY_FILENAME = {
-    recipe.filename: recipe
-    for recipe in recipe_map().values()
-}
 
 
 def _svg_tag(name: str) -> str:
@@ -87,20 +121,7 @@ def _svg_tag(name: str) -> str:
 
 
 def rendered_figures() -> dict[str, str]:
-    """Return deterministic SVG content keyed by public filename."""
-
-    scientific = rendered_scientific_figures()
-    rendered: dict[str, str] = {}
-    for figure in FIGURES:
-        if figure.source == "scientific":
-            rendered[figure.filename] = scientific[figure.filename]
-        elif figure.source == "lattice":
-            rendered[figure.filename] = render_lattice_svg(
-                LATTICE_RECIPE_BY_FILENAME[figure.filename]
-            )
-        else:  # pragma: no cover - closed inventory
-            raise RuntimeError(f"Unknown figure source {figure.source!r}")
-    return rendered
+    return {figure.filename: figure.build().render() for figure in FIGURES}
 
 
 def validate_svg(path: Path) -> list[str]:
@@ -108,7 +129,7 @@ def validate_svg(path: Path) -> list[str]:
 
     errors: list[str] = []
     if not path.is_file():
-        return [f"missing Understand figure: {path}"]
+        return [f"missing theory figure: {path}"]
     try:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError) as exc:
@@ -132,7 +153,7 @@ def validate_svg(path: Path) -> list[str]:
 
 
 def write_figures(output_dir: Path = PUBLIC_ROOT) -> tuple[Path, ...]:
-    """Write every Understand figure and return the paths."""
+    """Write every theory figure and return the paths."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     rendered = rendered_figures()
@@ -152,12 +173,19 @@ def check_figures(output_dir: Path = PUBLIC_ROOT) -> list[str]:
     for figure in FIGURES:
         path = output_dir / figure.filename
         errors.extend(validate_svg(path))
-        if path.is_file() and path.read_text(encoding="utf-8") != expected[figure.filename]:
+        if (
+            path.is_file()
+            and path.read_text(encoding="utf-8") != expected[figure.filename]
+        ):
             errors.append(f"{path}: generated content differs from the committed asset")
-    existing = {path.name for path in output_dir.glob("*.svg")} if output_dir.exists() else set()
+    existing = (
+        {path.name for path in output_dir.glob("*.svg")}
+        if output_dir.exists()
+        else set()
+    )
     declared = {figure.filename for figure in FIGURES}
     for unexpected in sorted(existing - declared):
-        errors.append(f"{output_dir / unexpected}: undeclared Understand figure")
+        errors.append(f"{output_dir / unexpected}: undeclared theory figure")
     return errors
 
 
@@ -174,7 +202,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--output-dir",
         type=Path,
         default=PUBLIC_ROOT,
-        help="SVG output directory (defaults to the public Understand figure tree)",
+        help="SVG output directory (defaults to the public theory figure tree)",
     )
     parser.add_argument(
         "--check",
@@ -187,15 +215,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.check:
         errors = check_figures(output_dir)
         if errors:
-            print("Understand figure validation failed:", file=sys.stderr)
+            print("theory figure validation failed:", file=sys.stderr)
             for error in errors:
                 print(f"- {error}", file=sys.stderr)
             return 1
-        print(f"validated {len(FIGURES)} Understand figures in {_display(output_dir)}")
+        print(f"validated {len(FIGURES)} theory figures in {_display(output_dir)}")
         return 0
 
     paths = write_figures(output_dir)
-    print(f"wrote {len(paths)} Understand figures to {_display(output_dir)}")
+    print(f"wrote {len(paths)} theory figures to {_display(output_dir)}")
     return 0
 
 

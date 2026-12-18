@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1440 780" data-calm-figure-version="2">
-<title id="title">CALM coherent-interface workflow</title>
-<desc id="desc">A project-centered workflow begins with bulk materials and explicit surfaces, continues through bounded coherent matching, candidate selection, and interface construction without a calculator, then optionally uses a calculator for refinement, relaxation, raw energies, and reference calculations. An optional project retains snapshots, selections and provenance.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 640 322" data-calm-figure-version="2">
+<title id="title">Five LiF cells and four Li₂O cells before strain</title>
+<desc id="desc">Each grid square is one surface cell. The arrows are the first and second columns of each supercell matrix, drawn from the same lattice point.</desc>
 <style>
   .canvas { fill: #fcfdff; }
   .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
@@ -67,61 +67,36 @@
 
 
 </defs>
-<rect class="canvas" width="1440" height="780" rx="24"/>
-<text x="56" y="54" class="title">One project connects geometry, calculator-backed results, and scientific interpretation</text>
-<text x="56" y="83" class="body">The core geometry path is calculator-free; energetic stages require an explicit compatible calculator and reference process.</text>
-<rect x="42" y="116" width="1356" height="476" rx="22" class="panel-white" />
-<text x="74" y="150" class="label violet-text">reopenable CALM project</text>
-<rect x="70" y="202" width="176" height="146" rx="16" class="panel-a" />
-<circle cx="98" cy="231" r="18" class="panel-a" />
-<text x="98" y="237" class="label" text-anchor="middle">1</text>
-<text x="158" y="278" class="panel-title" text-anchor="middle">materials</text>
-<text x="158" y="307" class="small" text-anchor="middle">bulk structures</text>
-<line x1="251" y1="275" x2="273" y2="275" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="278" y="202" width="176" height="146" rx="16" class="panel-a" />
-<circle cx="306" cy="231" r="18" class="panel-a" />
-<text x="306" y="237" class="label" text-anchor="middle">2</text>
-<text x="366" y="278" class="panel-title" text-anchor="middle">surfaces</text>
-<text x="366" y="307" class="small" text-anchor="middle">explicit terminations</text>
-<line x1="459" y1="275" x2="481" y2="275" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="486" y="202" width="176" height="146" rx="16" class="panel-violet" />
-<circle cx="514" cy="231" r="18" class="panel-violet" />
-<text x="514" y="237" class="label" text-anchor="middle">3</text>
-<text x="574" y="278" class="panel-title" text-anchor="middle">search</text>
-<text x="574" y="303" class="small" text-anchor="middle">bounded coherent</text>
-<text x="574" y="324" class="small" text-anchor="middle">matches</text>
-<line x1="667" y1="275" x2="689" y2="275" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="694" y="202" width="176" height="146" rx="16" class="panel-violet" />
-<circle cx="722" cy="231" r="18" class="panel-violet" />
-<text x="722" y="237" class="label" text-anchor="middle">4</text>
-<text x="782" y="278" class="panel-title" text-anchor="middle">candidates</text>
-<text x="782" y="307" class="small" text-anchor="middle">size · strain · Pareto</text>
-<line x1="875" y1="275" x2="897" y2="275" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="902" y="202" width="176" height="146" rx="16" class="panel-b" />
-<circle cx="930" cy="231" r="18" class="panel-b" />
-<text x="930" y="237" class="label" text-anchor="middle">5</text>
-<text x="990" y="278" class="panel-title" text-anchor="middle">interface</text>
-<text x="990" y="307" class="small" text-anchor="middle">constructed geometry</text>
-<rect x="1122" y="202" width="236" height="146" rx="16" class="panel-amber" />
-<text x="1240" y="245" class="panel-title amber-text" text-anchor="middle">optional calculator path</text>
-<text x="1240" y="279" class="small" text-anchor="middle">refine · relax · raw energy</text>
-<text x="1240" y="307" class="small" text-anchor="middle">references · derived quantity</text>
-<line x1="1083" y1="275" x2="1115" y2="275" class="line-amber" marker-end="url(#arrow-amber)"/>
-<rect x="82" y="410" width="370" height="112" rx="14" class="panel-a" />
-<text x="104" y="452" class="label a-text">Geometry evidence</text>
-<text x="104" y="482" class="small">surfaces · matches · built interfaces</text>
-<text x="104" y="504" class="tiny">each layer preserves its assumptions</text>
-<rect x="484" y="410" width="418" height="112" rx="14" class="panel-amber" />
-<text x="506" y="452" class="label amber-text">Calculator-backed evidence</text>
-<text x="506" y="482" class="small">refinement · relaxation · raw energies</text>
-<text x="506" y="504" class="tiny">each layer preserves its assumptions</text>
-<rect x="934" y="410" width="408" height="112" rx="14" class="panel-violet" />
-<text x="956" y="452" class="label violet-text">Derived interpretation</text>
-<text x="956" y="482" class="small">explicit area · multiplicity · references</text>
-<text x="956" y="504" class="tiny">each layer preserves its assumptions</text>
-<rect x="196" y="628" width="1048" height="92" rx="18" class="panel" />
-<text x="238" y="666" class="panel-title">Optional study management</text>
-<text x="238" y="695" class="body">snapshots · queries · selections · provenance · reproducible exports</text>
-<line x1="720" y1="592" x2="720" y2="620" class="line" marker-end="url(#arrow-muted)"/>
-<text x="1168" y="680" class="small" text-anchor="end">not required for every study</text>
+<rect class="canvas" width="640" height="322" rx="24"/>
+<rect width="640" height="322" fill="white"/>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="LiF" >
+<text x="160" y="30" class="panel-title" text-anchor="middle">LiF  ·  5 cells</text>
+<line x1="40" y1="51.7218" x2="280" y2="51.7218" class="grid-strong"/>
+<line x1="40" y1="123.907" x2="280" y2="123.907" class="grid-strong"/>
+<line x1="51.7218" y1="40" x2="51.7218" y2="280" class="grid-strong"/>
+<line x1="40" y1="196.093" x2="280" y2="196.093" class="grid-strong"/>
+<line x1="123.907" y1="40" x2="123.907" y2="280" class="grid-strong"/>
+<line x1="40" y1="268.278" x2="280" y2="268.278" class="grid-strong"/>
+<line x1="196.093" y1="40" x2="196.093" y2="280" class="grid-strong"/>
+<line x1="268.278" y1="40" x2="268.278" y2="280" class="grid-strong"/>
+<polygon points="123.907,268.278 268.278,196.093 196.093,51.7218 51.7218,123.907" class="fill-a" />
+<line x1="123.907" y1="268.278" x2="268.278" y2="196.093" class="line-a" marker-end="url(#arrow-a)"/>
+<line x1="123.907" y1="268.278" x2="51.7218" y2="123.907" class="line-a" marker-end="url(#arrow-a)"/>
+<circle cx="123.907" cy="268.278" r="5" class="" fill="#163853"/>
+<text x="160" y="306" class="panel-title" text-anchor="middle">Edge length  6.456 Å</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Li₂O" >
+<text x="480" y="30" class="panel-title" text-anchor="middle">Li₂O  ·  4 cells</text>
+<line x1="397.733" y1="40" x2="397.733" y2="280" class="grid-strong"/>
+<line x1="480" y1="40" x2="480" y2="280" class="grid-strong"/>
+<line x1="562.267" y1="40" x2="562.267" y2="280" class="grid-strong"/>
+<line x1="360" y1="77.7333" x2="600" y2="77.7333" class="grid-strong"/>
+<line x1="360" y1="160" x2="600" y2="160" class="grid-strong"/>
+<line x1="360" y1="242.267" x2="600" y2="242.267" class="grid-strong"/>
+<polygon points="562.267,77.7333 397.733,77.7333 397.733,242.267 562.267,242.267" class="fill-red" />
+<line x1="562.267" y1="77.7333" x2="397.733" y2="77.7333" class="line-red" marker-end="url(#arrow-red)"/>
+<line x1="562.267" y1="77.7333" x2="562.267" y2="242.267" class="line-red" marker-end="url(#arrow-red)"/>
+<circle cx="562.267" cy="77.7333" r="5" class="" fill="#163853"/>
+<text x="480" y="306" class="panel-title" text-anchor="middle">Edge length  6.581 Å</text>
+</g>
 </svg>

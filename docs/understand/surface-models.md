@@ -1,83 +1,110 @@
 # Surface models
 
-<p class="calm-lede">
-Understand how a crystallographic plane becomes a finite periodic slab, why one orientation can produce several terminations, and which parts of the model are exact geometry versus user-controlled approximation.
-</p>
+<p class="calm-lede">A Miller index identifies a family of bulk lattice planes. Sliding a cut between successive planes can expose different atoms even though the surface lattice stays the same.</p>
 
-## Scientific question
+Start with the cubic LiF and Li₂O crystals from the
+[worked example](index.md#cut-the-two-crystals). We ask for (100) and
+four stacking steps on both sides. Why does one slab contain four atomic
+planes and the other eight? First find the translations of the crystal,
+then locate the atoms within a single step.
 
-A solid–solid interface model begins with two finite surface slabs. For each side, the modeling problem is:
+<figure class="calm-figure" markdown>
 
-> Which crystallographic plane, finite thickness, vacuum separation, and ordered surface termination represent the contact that will be joined?
-
-A Miller index identifies a family of bulk lattice planes. It does **not** by itself define a unique atomistic surface. The same orientation can admit several cleavage positions, top/bottom termination pairs, slab thicknesses, and reconstructions.
-
-## Physical interpretation
-
-CALM separates the surface problem into three layers:
-
-1. **Bulk crystallography** determines the plane family and its periodic in-plane translations.
-2. **Finite-slab construction** chooses how much material is retained and how periodic images are separated normal to the surface.
-3. **Termination selection** chooses the ordered atomic faces exposed at the top and bottom of the slab.
-
-<figure class="calm-figure calm-figure--wide" markdown>
-  <span class="calm-figure__scroll-hint">Scroll horizontally to inspect the complete figure.</span>
-
-[![Three-stage diagram showing selection of a bulk Miller plane, recovery of the primitive periodic surface net, and construction of a finite slab with an explicit top termination, thickness, and vacuum.](../assets/figures/understand/surface-construction-workflow.svg)](../assets/figures/understand/surface-construction-workflow.svg)
-  <figcaption>The plane and primitive surface net follow from the bulk lattice. Termination, thickness, vacuum, and centering are additional model choices.</figcaption>
+[![Two Li₂O(100) slabs seen edge-on. Shift 0 has a lithium plane below and oxygen above. Shift 1 has oxygen below and lithium above.](../assets/figures/understand/surface-construction-workflow.svg)](../assets/figures/understand/surface-construction-workflow.svg)
+  <figcaption>Four stacking steps give eight atomic planes. Each dashed line bisects a gap between planes in the bulk. Looking along the second in-plane vector, the two lithium sites per surface cell alternate with one oxygen site. The tutorial uses shift 1.</figcaption>
 </figure>
 
-The result is an ideal periodic model. It is best interpreted as a controlled starting point for coherent matching and atomistic calculation—not as a prediction of an equilibrium surface.
+## Translations in the Miller plane
 
-## Definition
+Enter `miller` as three integers in the standardized conventional basis.
+CALM reduces the indices by their positive greatest common divisor and
+transforms the plane into the primitive bulk basis. Reversing all signs
+reverses the normal. The zero triple has no normal.
 
-Let the bulk direct-lattice basis be the column matrix
-
-\[
-\mathbf A=
-\begin{bmatrix}
-\mathbf a_1 & \mathbf a_2 & \mathbf a_3
-\end{bmatrix},
-\]
-
-and let the primitive Miller covector be
+Let \(C\) and \(P\) contain the conventional and primitive cell vectors
+as columns, with \(C=PT\). A point with primitive fractional coordinates
+\(x\) has conventional coordinates \(T^{-1}x\). Substitution in the plane
+equation gives
 
 \[
-\mathbf m=(h,k,l)^{\mathsf T}.
+h^{\mathsf T}T^{-1}x=(T^{-\mathsf T}h)^{\mathsf T}x.
 \]
 
-An integer bulk translation \(\mathbf u\in\mathbb Z^3\) lies in the selected plane when it satisfies the Weiss zone law
+This is why the Miller indices transform by the inverse transpose. CALM
+clears denominators and divides out the common integer factor to obtain
+the primitive covector \(\mathbf m\). The direction of the normal survives
+this rescaling. The spacing of equivalent lattice planes can change.
+
+### The (100) square in both crystals
+
+Both conventional cells are face centered. For cubic edge \(a_0\), the
+primitive axes in these two inputs are
+
+\[
+P=\frac{a_0}{2}
+\begin{pmatrix}0&1&1\\1&0&1\\1&1&0\end{pmatrix}.
+\]
+
+Since \(C=a_0 I\), the conventional normal \(h=(1,0,0)^{\mathsf T}\)
+becomes \((0,1/2,1/2)^{\mathsf T}\) and hence
+\(\mathbf m=(0,1,1)^{\mathsf T}\). A primitive integer translation
+\(\mathbf u\) lies in the surface when it obeys the Weiss zone law
 
 \[
 \mathbf m^{\mathsf T}\mathbf u=0.
 \]
 
-Two independent solutions \(\mathbf u\) and \(\mathbf v\) define periodic surface translations
+Here the last two entries must sum to zero. The columns
+\(u=(1,0,0)^{\mathsf T}\) and \(v=(0,1,-1)^{\mathsf T}\) generate **every**
+solution \((i,j,-j)^{\mathsf T}=iu+jv\). In Cartesian coordinates,
 
 \[
-\mathbf s_1=\mathbf A\mathbf u,
-\qquad
-\mathbf s_2=\mathbf A\mathbf v.
+\begin{aligned}
+Pu&=\tfrac{a_0}{2}(0,1,1)^{\mathsf T},\\
+Pv&=\tfrac{a_0}{2}(0,-1,1)^{\mathsf T}.
+\end{aligned}
 \]
 
-Their in-plane area is
+These half diagonals are perpendicular. Their cross product points
+along positive \([100]\) and has magnitude \(a_0^2/2\). Using the full
+conventional face would count the primitive surface cell twice.
+
+For general indices CALM uses Bézout identities to find \(u,v,w\) with
+\(u\times v=\mathbf m\) and \(\mathbf m^{\mathsf T}w=1\).
+Then \(\det[u\ v\ w]=(u\times v)^{\mathsf T}w=1\), so this construction
+keeps every bulk lattice translation. Gauss reduction shortens the two
+surface vectors. CALM rotates their plane into the slab's \(xy\) plane.
+
+## Stacking and cleavage
+
+### One step along the normal
+
+The unit normal is \(\hat n=P^{-\mathsf T}\mathbf m/
+\|P^{-\mathsf T}\mathbf m\|\). Every choice of \(w\) above advances by
 
 \[
-A_{hkl}=\|\mathbf s_1\times\mathbf s_2\|.
+d=\hat n^{\mathsf T}Pw
+=\frac{1}{\|P^{-\mathsf T}\mathbf m\|}
+=\frac{|\det P|}{\|Pu\times Pv\|}.
 \]
 
-CALM aligns the surface normal with the stacking axis. The finite slab
-has a layer count or target thickness, an ordered pair of terminations,
-optional vacuum and a deterministic origin and wrapping convention.
-
-A termination is not just the species in the outermost plane. It is the periodic surface motif produced by a particular cleavage shift, including its ordered top and bottom faces.
+In our two crystals \(d=a_0/2\). For example, \(w=(0,0,1)^{\mathsf T}\)
+advances by half the cubic edge and shifts laterally by half an edge.
+After two steps \(2Pw-Pu+Pv=(a_0,0,0)^{\mathsf T}\) restores the
+original lateral registry. The four-step bulk block is \(2a_0\) tall.
 
 ### Bounded stacking search
 
-A primitive stacking vector can be changed by integer multiples of the
-two in-plane vectors without changing the layer step. CALM minimizes its
-three-dimensional length within two integer steps in each direction from
-the rounded continuous minimum. A winner on the search boundary raises
+Let \(D=[Pu\ Pv]\) and \(c=Pw\). Within the family \(c+Dz\) with
+\(z\in\mathbb Z^2\), all normal advances are equal. Minimizing the squared
+length over **real** coefficients gives the normal equations
+
+\[
+(D^{\mathsf T}D)z_*=-D^{\mathsf T}c.
+\]
+
+CALM checks integer pairs within two steps in each direction from the
+rounded minimum and chooses a shortest vector in this window. A winner on the search boundary raises
 an error. Even an interior winner can have a shorter equivalent outside
 the square for a skew basis. This choice represents the lattice and
 introduces no physical shear.
@@ -113,52 +140,91 @@ slab thickness, which prevents a symmetry operation from exchanging
 layers through the periodic boundary. This check leaves the generated
 slab and the final bicrystal dimensions unchanged.
 
-## How CALM uses it
+## Distinct terminations
 
-`calm.generate_surfaces(material, miller=..., layers=..., vacuum=...)` returns
-finite surface alternatives for one orientation. `SurfaceCollection.one()`
-selects one exact model without requiring a saved project.
+CALM groups sites by height, retaining species and lateral positions.
+It considers cuts midway between successive layers, including the last
+layer and the first in the next image. It compares the decorated sequences
+seen from each face under the allowed symmetry operations, preserving
+the order of top and bottom. The returned `termination_shift` is a discrete
+index. Two planes with the same outermost species can have different
+subsurface arrangements.
 
-For normal interface assembly:
+The symmetry classification tracks the lateral shift accumulated over
+stacking steps. If CALM cannot establish a repeat within its bound, see
+[stacking search limits](../use/surfaces.md). For molecules, also check
+[which bonds survive the cut](molecular-cuts.md).
 
-- side A contributes its **top** face;
-- side B contributes its **bottom** face.
+`calm.generate_surfaces()` returns a collection. Use `.one(...)` with enough
+information to select a single slab. At the interior contact, side A
+contributes its **top** face and side B contributes its **bottom** face.
+The other faces meet across the periodic boundary. CALM does not infer
+the physically correct termination.
 
-That convention makes contact chemistry explicit. Two surface records with the same Miller index but different cleavage shifts or ordered faces are different scientific inputs.
+### Count the occupied planes
 
-Useful inspection fields include:
+Measure heights from the first occupied plane after the cut. Each LiF
+step contains one mixed Li–F plane. With shift 1, each Li₂O step begins
+with one O and has two Li halfway to the next O plane. With \(L\)
+steps, the last plane sits at \((L-1)d\) in LiF and
+\((L-1)d+d/2\) in this oxide. Thus removing the unused part of the
+last step gives different atom spans.
 
-- parent material;
-- Miller index;
-- layer count or physical thickness;
-- vacuum;
-- top and bottom termination labels;
-- termination shift;
-- periodic cell and atom count.
+| Quantity | LiF | Li₂O |
+| --- | ---: | ---: |
+| Square edge (Å) | 2.8874 | 3.2907 |
+| Area (Å²) | 8.3372 | 10.8285 |
+| Plane spacing (Å) | 2.0417 | 1.1634 |
+| Occupied span (Å) | 6.1251 | 8.1440 |
 
-The [Surfaces and terminations](../use/surfaces.md) chapter shows how to enumerate, inspect, and select these models.
+Check the planes directly on `a` and `b` from the
+[cutting step](index.md#cut-the-two-crystals). Rounding here groups
+heights that agree to the displayed precision.
 
-## What the user controls
+```python
+import numpy as np
 
-### Orientation
+for slab in (a, b):
+    z = slab.to_ase().positions[:, 2]
+    planes, counts = np.unique((z - z.min()).round(4), return_counts=True)
+    print(slab.transforms["miller_primitive"], counts.tolist(), planes[-1])
+```
 
-Pass three exact integers in the standardized conventional basis.
-CALM divides by their positive greatest common divisor, preserving the
-sign of the normal. The all-zero triple is invalid. Both the reduced
-conventional and primitive indices must fit the signed integer range
-in both orientations, from \(-(2^{63}-1)\) through \(2^{63}-1\) on
-64-bit builds. This is a representation limit. Large indices can still
-exceed construction or classification limits.
+```text
+[0, 1, 1] [2, 2, 2, 2] 6.1251
+[0, 1, 1] [1, 2, 1, 2, 1, 2, 1, 2] 8.144
+```
 
-Choose Miller indices that represent the scientific case of interest. CALM can construct a requested orientation; it does not decide which facet is stable, exposed, or experimentally prevalent. CALM does not infer the physically correct termination.
+## Slab thickness and vacuum
 
-### Thickness
+Instead of specifying `layers`, suppose we need a minimum atom span
+\(t=8\) Å. For a particular cut let \(h_1\) be the span within one
+step. Solving \(h_1+(L-1)d\ge t\) for the smallest positive integer
+\(L\) gives, away from the numerical tolerance,
 
-The slab should be thick enough that its interior approximates the intended bulk-like environment. Convergence must be checked for the calculator and observable of interest.
+\[
+L=1+\max\left(0,\left\lceil\frac{t-h_1}{d}\right\rceil\right).
+\]
 
-A layer count gives direct crystallographic control. A target physical thickness is useful when comparing orientations with different interplanar spacings.
+For LiF, \(h_1=0\). For Li₂O, \(h_1=d/2\). The two crystals now
+need different step counts. CALM checks the realized span and uses a
+common count sufficient for the cuts generated together for each bulk.
 
-### Vacuum
+```python
+for crystal, shift in ((lif, 0), (oxide, 1)):
+    thick = calm.generate_surfaces(crystal, miller=(1, 0, 0), thickness=8.0)
+    slab = thick.one(termination_shift=shift)
+    print(slab.layers, f"{slab.thickness:.4f}", slab.n_atoms)
+```
+
+```text
+5 8.1669 10
+4 8.1440 12
+```
+
+An 8 Å target would increase the five-to-four model to
+\(5(10)+4(12)=98\) atoms. Keep `a` and `b` at four steps for the
+88-atom example. Adding vacuum never increases the occupied span.
 
 The ASE slab remains periodic along all three axes. With `vacuum=5`,
 CALM adds 5 Å on each side, leaving 10 Å between the outermost atom
@@ -171,33 +237,16 @@ periodic simulation, check convergence with increasing vacuum. Interactions
 between images depend on the calculator, electrostatics and property of
 interest.
 
-### Termination enumeration
+The [bicrystal builder](strain-registry.md#two-gaps-per-repeat) sets
+both gaps independently of that vacuum. Check thickness convergence
+separately. These ideal bulk-derived slabs omit reconstructions, vacancies,
+adsorbates and charge compensation. An allowed cut is not necessarily
+thermodynamically stable.
 
-Enumerating terminations is appropriate when distinct cleavage shifts or ordered faces may change interface chemistry. Generating one reduced alternative is valid only when that restriction is deliberate.
-
-### Contact-face assignment
-
-Selecting a slab is not enough; confirm that the face used on side A or B is the intended one. Reversing the slab can change the contacting species and local motif without changing the Miller index.
-
-## Assumptions and limitations
-
-- CALM constructs ideal bulk-derived slabs. It does not predict reconstructions, adsorbates, vacancies, segregation, or charge compensation.
-- Termination multiplicity is not a polarity analysis. CALM does not infer oxidation states, dipoles, or electrostatic stability.
-- A finite slab may suppress long-period reconstructions and couple its two surfaces through an insufficiently thick interior.
-- Vacuum removes direct periodic contact only approximately; calculator-specific long-range interactions may remain.
-- A geometrically valid surface is not necessarily thermodynamically stable.
-- Different bulk preparation states—unrelaxed, optimized, magnetic, charged, or otherwise constrained—produce different surface models.
-
-These limitations should be treated as part of the model definition, not as post-processing details.
-
-## Related workflow
-
-- [Materials](../use/materials.md) prepares the bulk structures from which slabs are generated.
-- [Surfaces and terminations](../use/surfaces.md) gives the operational workflow.
-- [Molecular groups at a surface cut](molecular-cuts.md) shows how to check a carbonate group.
-- [Surface cells and supercells](surface-supercells.md) explains how periodic surface cells are represented and enlarged.
-- [Searches and candidates](../use/searches.md) uses two selected surfaces as the inputs to coherent matching.
-- [Supported scope](../reference/supported-scope.md) summarizes the physical models CALM does and does not provide.
+The [image test](molecular-cuts.md#which-lithium-neighbor-survives) follows
+one oxygen across the two possible cuts. For matching, carry the two square
+bases and their 8- and 12-atom motifs into
+[supercell enumeration](surface-supercells.md#enumerating-sublattices).
 
 ## References
 

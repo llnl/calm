@@ -1,16 +1,8 @@
 # Supported scientific scope
 
-<p class="calm-lede">
-Understand what CALM constructs, evaluates, and records—and which scientific conclusions remain the user's responsibility.
-</p>
+<p class="calm-lede">A low-strain cell can still have unfavorable bonding. Each calculation answers a different question about the two crystals.</p>
 
-## Purpose
-
-CALM is a scientific toolkit for constructing periodic coherent solid–solid interface models and optionally saving snapshots to inspect, continue, and compare workflows. It does not turn a geometrically valid model or a completed calculator run into a general prediction of interface stability.
-
-## Canonical import or convention
-
-Interpret every CALM result according to the stage that produced it:
+## What each result establishes
 
 | Stage | CALM establishes | CALM does not establish |
 | --- | --- | --- |
@@ -22,27 +14,7 @@ Interpret every CALM result according to the stage that produced it:
 | Raw energy | A calculator total energy for one exact structure and calculator identity | An interface excess energy by itself |
 | Derived quantity | A value under one explicit reference convention, area, and interface multiplicity | Convention-independent thermodynamic truth |
 
-## Exact behavior
-
-### Supported core workflow
-
-CALM supports the following public workflow stages:
-
-1. import periodic bulk structures as materials;
-2. optionally optimize materials with a registered calculator provider;
-3. construct ideal bulk-derived surfaces for explicit Miller orientations;
-4. enumerate and select ordered surface terminations;
-5. search a finite, declared domain of coherent surface-supercell matches;
-6. inspect mismatch, size, buildability, and Pareto tradeoffs;
-7. build atomistic coherent interfaces;
-8. assign coherent strain between the two sides;
-9. explore periodic in-plane registry;
-10. run calculator-backed local structural relaxation;
-11. evaluate raw total energies and supported reference calculations;
-12. derive supported interfacial quantities under an explicit convention;
-13. optionally preserve named snapshots and lineage in a project.
-
-### Geometric model assumptions
+## Geometric model assumptions
 
 The core interface model assumes:
 
@@ -54,9 +26,9 @@ The core interface model assumes:
 - a finite gap, registry, and boundary construction; and
 - no misfit dislocations inside the chosen periodic cell.
 
-The search is complete only relative to its declared finite bounds. Increasing a supercell, strain, area, atom-count, or candidate limit changes the admitted problem.
+The search is complete only relative to its declared finite bounds. Supercell index, strain and atom-count limits affect admission. The candidate limit controls retention after ranking.
 
-### Surface limitations
+## Surface limitations
 
 CALM does not currently infer or model, unless the user supplies them explicitly as atomistic inputs:
 
@@ -72,7 +44,7 @@ CALM does not currently infer or model, unless the user supplies them explicitly
 
 CALM does not infer the physically correct termination. A Miller orientation and a valid finite slab are not enough to determine the physically relevant termination.
 
-### Coherency limitations
+## Coherency limitations
 
 CALM's periodic coherent models do not directly represent:
 
@@ -84,7 +56,7 @@ CALM's periodic coherent models do not directly represent:
 
 A low-strain coherent candidate may still be physically inappropriate because the real system relieves mismatch through mechanisms excluded from the model.
 
-### Calculator and relaxation limitations
+## Calculator and relaxation limitations
 
 A registered provider means CALM knows how to construct an ASE-compatible calculator from a typed specification. It does not mean:
 
@@ -97,7 +69,7 @@ A registered provider means CALM knows how to construct an ASE-compatible calcul
 
 Relaxation is a local numerical optimization. A converged run can remain trapped in a metastable structure or constrained by the finite periodic cell, fixed composition, selected registry, and chosen relaxation degrees of freedom.
 
-### Supported energy-reference workflows
+## Supported energy-reference workflows
 
 The current public formulas are:
 
@@ -114,14 +86,14 @@ from calm import EnergyConvention
 
 convention = EnergyConvention(
     formula="work_of_adhesion_relaxed_surfaces",
-    n_interfaces=1,
+    n_interfaces=2,
 )
 capability = convention.reference_capability()
 print(capability.summary())
 capability.raise_for_calculated_references()
 ```
 
-All three current formulas provide a first-class calculated-reference path. Explicit manual references remain available through `ReferenceEnergySettings` when their meaning and provenance are independently defensible.
+All three formulas support calculated references with two contacts and the realized area. To supply manual references, use `calm.manual_reference_energies()` with compatible `ManualReferenceEvidence`.
 
 CALM borrows direct ASE calculators for synchronous use. Before each
 independent structure, including each side of a reference pair, CALM clears
@@ -157,7 +129,7 @@ For relaxed-surface adhesion:
 
 Variable-cell relaxed interfaces are outside the current relaxed-surface reference workflow.
 
-### Execution and portability boundary
+## Execution and portability boundary
 
 CALM executes synchronously in the calling Python process. It does not provide a task queue, distributed scheduler, or background worker. Batch systems may invoke CALM scripts, but coordination of jobs, external potential files, model downloads, accelerator drivers, and licensed resources remains external.
 

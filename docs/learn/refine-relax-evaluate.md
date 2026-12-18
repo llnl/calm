@@ -1,36 +1,18 @@
 # Refine, relax, and evaluate
 
-<p class="calm-lede">
-Use ASE EMT to demonstrate strain-partition refinement, registry refinement, fixed-cell interface relaxation, raw energy evaluation, and work-of-adhesion reference bookkeeping for a Cu/Ni interface.
-</p>
+<p class="calm-lede">How much energy does it take to separate Cu and Ni if the new surfaces can relax? Start with a matched cell, vary its strain and registry, then compare three relaxed structures.</p>
 
-<div class="calm-page-facts" markdown>
-- **Outcome:** one refined and relaxed Cu/Ni interface with work-of-adhesion results
-- **Calculator:** ASE EMT
-- **Inputs:** package-owned Cu and Ni tutorial structures
-- **Canonical program:** `examples/03_refine_relax_evaluate.py`
-</div>
+The script uses ASE EMT to compute the work of adhesion from
+the periodic Cu/Ni bicrystal and its two isolated slabs. All three share
+the same in-plane cell.
 
-## Outcome
+<figure class="calm-figure" markdown>
 
-This tutorial introduces the calculator-backed half of the CALM workflow. It creates an independent Cu/Ni study and then:
-
-1. configures ASE EMT;
-2. optimizes the two bulk tutorial structures;
-3. constructs a coherent (100) interface;
-4. compares three strain-partition choices;
-5. refines the in-plane registry;
-6. relaxes the refined interface at fixed cell;
-7. evaluates independently relaxed fixed-cell surface references; and
-8. derives a work of adhesion using an explicit reference convention.
-
-<figure class="calm-figure calm-figure--wide" markdown>
-
-[![Workflow from a built Cu/Ni interface through strain-partition and registry refinement, fixed-cell relaxation, raw interface and relaxed-surface energy calculations, and a work-of-adhesion result normalized by interface area and multiplicity.](../assets/figures/tutorials/refine-relax-evaluate.svg)](../assets/figures/tutorials/refine-relax-evaluate.svg)
-  <figcaption>Calculator-backed refinement and relaxation produce local optimized structures and raw energies. A derived interfacial quantity exists only after CALM applies the explicitly selected reference process and normalization.</figcaption>
+[![ASE EMT energy of the relaxed Cu/Ni cell is 0.6922 eV. Relaxed Cu and Ni slabs have energies of 0.8840 and 1.3709 eV, a combined increase of 1.5627 eV.](../assets/figures/tutorials/refine-relax-evaluate.svg)](../assets/figures/tutorials/refine-relax-evaluate.svg)
+  <figcaption>Subtract the joined cell energy from the sum of the two isolated slab energies. The difference covers both contacts. Divide by twice the contact area to get the mean work of adhesion.</figcaption>
 </figure>
 
-## Prerequisites
+## Run the example
 
 Use the `science` and `project` extras and run from the checkout root. ASE includes EMT. Check that you can create the calculator.
 
@@ -42,26 +24,17 @@ print(EMT())
 PY
 ```
 
-Run the canonical program:
+Run the example in a fresh directory.
 
 ```bash
 python examples/03_refine_relax_evaluate.py \
   --work-dir examples/work/refine-relax-evaluate
 ```
 
-The focused automated test for this tutorial is opt-in because it performs real calculator-backed optimization and relaxation:
+!!! note "What EMT can tell us here"
+    EMT is a workflow demonstration. Check a potential against the properties of the bulk crystals, surfaces and contacts you want to study before using it to predict adhesion.
 
-```bash
-CALM_RUN_CALCULATOR_TUTORIAL=1 \
-python -m pytest -q tests/examples/test_greenfield_tutorials.py
-```
-
-!!! warning "EMT is a workflow demonstration, not a general interface model"
-    This tutorial demonstrates CALM's calculator integration and reference bookkeeping for an EMT-compatible Cu/Ni example. It does not establish that EMT is accurate for a user's target material, interface, defect chemistry, magnetic state, or thermodynamic question.
-
-## Workflow
-
-### 1. Configure the calculator and prepare bulk structures
+## Configure the calculator and prepare bulk structures
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-configure-materials"
@@ -69,11 +42,11 @@ python -m pytest -q tests/examples/test_greenfield_tutorials.py
 
 `Potential(family="ase", model="EMT")` is a lazy calculator specification. The script passes it explicitly to each calculation. Opening the new project with `potential=potential` fixes that project to the same EMT specification.
 
-The tutorial optimizes Cu and Ni with `relax_cell=False` and `steps=100`; the implemented bulk-force threshold is `fmax=0.03` eV/Å. It checks convergence before generating surfaces. This fixed-cell EMT preparation is a demonstration input, not evidence of converged lattice parameters or suitability for another material.
+The script allows up to 100 steps to reach a force threshold of 0.03 eV/Å. Since `relax_cell=False`, the bulk lattice parameters remain at their input values.
 
-The program prepares two-layer (100) slabs of Cu and Ni. By default CALM adds no padding. You will choose the padding for the energy references in step 5.
+The program prepares two-layer (100) slabs of Cu and Ni. By default CALM adds no padding. You will choose the padding when you calculate the surface references.
 
-### 2. Build a dense periodic bicrystal
+## Build a dense periodic bicrystal
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-build"
@@ -83,7 +56,7 @@ The search limits the maximum absolute principal strain to 0.05, the supercell i
 
 Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at both interfaces**. Cu meets Ni inside the cell, and Ni meets the next copy of Cu across the periodic boundary.
 
-### 3. Refine strain partition and registry
+## Refine strain partition and registry
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-strain-registry"
@@ -101,7 +74,7 @@ The target metric is raw potential-energy density in eV/Å². CALM then explores
 
 The script saves the scan and registry results under the project names `strain` and `registry`.
 
-### 4. Relax the registry-refined interface
+## Relax the registry-refined interface
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-relaxation"
@@ -117,7 +90,7 @@ The cell vectors stay fixed, preserving the coherent in-plane match. The atoms c
 
 A converged relaxation meets the chosen force threshold. This alone cannot establish a local minimum. It does not prove global stability.
 
-### 5. Evaluate raw and referenced energies
+## Evaluate raw and referenced energies
 
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-energies"
@@ -177,18 +150,7 @@ python -m json.tool \
   examples/work/refine-relax-evaluate/outputs/run-summary.json
 ```
 
-## Expected output
-
-The stable success conditions are:
-
-- refinement completes successfully;
-- at least one relaxation result exists;
-- at least one raw interface-energy result exists;
-- at least one thermodynamic result exists;
-- the declared convention is `work_of_adhesion_relaxed_surfaces`;
-- the required CSV files and `run-summary.json` are written.
-
-The outcome is one refined and relaxed Cu/Ni interface with work-of-adhesion results. The following values come from the EMT demonstration.
+For the bundled structures, the script prints
 
 ```text
 Contact area A = 6.1952 Å²
@@ -196,9 +158,18 @@ EMT demonstration work of adhesion = 2.0207 J/m²
 Inspect …/outputs/work-of-adhesion.csv
 ```
 
-## Interpretation
+## Reproduce the work of adhesion
 
-Read the four outputs together.
+Check the result using the rounded energies in the figure. The two
+contacts have a combined area of \(2 \times 6.1952\) Å².
+
+\[
+\frac{0.8840 + 1.3709 - 0.6922}{2 \times 6.1952}
+  \simeq 0.1261\ \mathrm{eV/Å^2}
+  \simeq 2.02\ \mathrm{J/m^2}.
+\]
+
+Use the full precision values from the CSV files to reproduce the last digit.
 
 | Output | What it communicates |
 |---|---|
@@ -207,31 +178,15 @@ Read the four outputs together.
 | Raw energies | Calculator total energies for specific saved structures. |
 | Work of adhesion | A derived quantity tied to independently relaxed fixed-cell surfaces, area normalization, and two periodic contacts. |
 
-The work of adhesion is not an intrinsic property independent of modeling choices. It depends on the terminations, coherent cell, strain state, registry, relaxation protocol, calculator, surface references, area, and interface multiplicity.
+## Testing convergence
 
-## Limitations
+Sixteen registry proposals sample a small part of the translation space.
+Repeat the search with a longer walk and different seeds to see how much
+the starting registry influences the relaxed energy. Check thickness and
+vacuum convergence separately. If a required reference calculation fails
+or does not converge, report the derived result as unavailable.
 
-This tutorial does not establish that:
-
-- EMT is quantitatively reliable for Cu/Ni interfaces;
-- the sampled `alpha` values contain the globally optimal strain allocation;
-- 16 registry steps resolve the global registry minimum;
-- the relaxation reaches the global structural minimum;
-- the finite coherent cell admits all relevant reconstructions;
-- the selected surface-reference process matches an experimental thermodynamic path.
-
-If a required reference calculation is missing, incompatible, or unconverged, CALM should report the derived result as unavailable rather than silently combining unrelated energies.
-
-## Next step
-
-The three Learn tutorials establish the full progression. Use the workflow chapters for task-focused work:
-
-- [Searches and candidates](../use/searches.md)
-- [Build and refine interfaces](../use/build-refine.md)
-- [Relax and evaluate](../use/relax-evaluate.md)
-
-The mathematical interpretation will be developed in:
-
-- [Coherent matching, strain, and Pareto selection](../understand/coherent-matching.md)
-- [Strain partitioning and registry](../understand/strain-registry.md)
-- [Relaxation, energy, and reference conventions](../understand/energetics.md)
+Compare the [three energy differences](../understand/energetics.md#three-energy-differences).
+For work of separation, which of the three structures would you leave
+unrelaxed after cleavage? See [relax and evaluate](../use/relax-evaluate.md)
+for the corresponding calls.

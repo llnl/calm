@@ -1,7 +1,7 @@
 CALM documentation figure tools
 =================================
 
-The greenfield Learn section publishes three tutorial-owned SVG figures. Their
+Getting started publishes three tutorial-owned SVG figures. Their
 single source of truth is:
 
     engineering/documentation/figures/generate_tutorial_figures.py
@@ -16,12 +16,12 @@ Write the same figures to an explicit preview directory:
     python engineering/documentation/figures/generate_tutorial_figures.py \
       --output-dir /tmp/calm-tutorial-figures
 
-The greenfield Understand section publishes eight concept-owned SVG figures.
+Theory publishes seventeen SVG figures, including thirteen interactive sequences.
 Their public inventory and page ownership are defined by:
 
     engineering/documentation/figures/generate_understand_figures.py
 
-Regenerate or validate the committed Understand figures:
+Regenerate or validate the committed theory figures:
 
     python engineering/documentation/figures/generate_understand_figures.py
     python engineering/documentation/figures/generate_understand_figures.py --check
@@ -33,7 +33,7 @@ Write the same figures to an explicit preview directory:
 
 The lower-level scientific and lattice generators remain reusable source
 recipes. They write to the ignored `build/documentation-figures/` tree by
-default; the dedicated tutorial, Understand, and site generators are the only
+default; the dedicated tutorial, theory, and site generators are the only
 owners of committed MkDocs figure assets.
 
 Preview the complete scientific recipe set:
@@ -58,17 +58,140 @@ List all maintained lattice recipes:
 The figure tools use repository-owned Python code and do not add runtime
 requirements to CALM's public package.
 
-The documentation home publishes one workflow-map SVG. Its single source of
-truth is:
-
-    engineering/documentation/figures/generate_site_figures.py
-
-Regenerate or validate the committed site figure:
+Regenerate or validate the home page registry view:
 
     python engineering/documentation/figures/generate_site_figures.py
     python engineering/documentation/figures/generate_site_figures.py --check
 
-Write the same figure to an explicit preview directory:
+LiF/Li₂O illustrations
+----------------------
 
-    python engineering/documentation/figures/generate_site_figures.py \
-      --output-dir /tmp/calm-site-figures
+Use the environment in environments/calm.yml with the checkout installed.
+interface_views.py builds the first example through the public CALM API. It
+projects the two contacting planes along the normal for the home page and
+projects the whole cell along the second in-plane vector for the first lesson.
+Circles are site markers, not ionic radii. The comparison plot uses the second
+lesson's search and marks both coincident 224-atom matches.
+
+To experiment with Inkscape, write preview copies outside the public tree.
+
+    python engineering/documentation/figures/generate_site_figures.py --output-dir /tmp/calm-site-figures
+    inkscape /tmp/calm-site-figures/lif-li2o-registry.svg
+
+The Layers panel separates LiF, the oxygen plane and the common cell. Test
+line weights or label positions on the copy. Apply refinements in Python
+and regenerate the committed SVG so --check can reproduce it.
+
+The home page uses the linked SVG as its static and print view. When served
+over HTTP, docs/javascripts/figures.js translates the oxide layer by the
+slider fraction times its data-period in SVG units. Keep the oxide ID,
+period and neighboring images together. Check shifts 0, 0.25 and 1 with
+python -m mkdocs serve. The first and last views should coincide. Motion
+starts on request only. In reduced-motion mode the slider remains available.
+
+The Cu/Ni energy diagram uses lesson 03's rounded total_energy_eV columns.
+To refresh it, run examples/03_refine_relax_evaluate.py in a fresh work
+directory and compare raw-energies.csv and reference-energies.csv. Keep
+the two surface energies separate. Compare their sum minus the joined
+energy, divided by twice the contact area, to work-of-adhesion.csv.
+Regenerating SVGs never runs an atomistic calculator.
+
+Theory and algorithm sequences
+------------------------------
+
+Run generate_understand_figures.py in the installed CALM environment. The
+generator uses theory_views.py and interface_views.py. It runs the geometry
+examples and the small integer, metric and matching kernels locally.
+
+The eight frames of lif-li2o-build.svg come from worked_example.py. The
+first two project the packaged bulk cells and the selected four-step
+slabs. Frame 4 enumerates the two winning indices and highlights the
+representative HNFs in the candidate’s source provenance. The plan views
+use the chosen integer matrices to tile the contact planes. Boundary
+images close each square. The side view draws the 88 atoms of the exact
+build once and adds a pale copy of the next plane. The drawing scale
+changes between views. Atom radii distinguish species.
+
+The browser reads data-summary for the captions. On the last three
+forward steps it animates the rotations, strain sharing and stacking
+using data-from and data-pivot. These transitions illustrate construction
+and do not represent a relaxation trajectory. Static exports and reduced
+motion show the endpoint of each operation.
+The SVG filenames retain existing links from earlier versions of the manual.
+
+* Compare the Li₂O projection with both shifts of the four-step slab. Check
+  the positions of the two outer cuts against half the interplane distance.
+  The carbonate view uses the declared bonds of the synthetic example on
+  docs/understand/molecular-cuts.md. Keep those inputs together.
+* The six index-five LiF patterns use the column HNF enumeration. The last
+  two frames compare the selected form with its Gauss-reduced basis on the
+  same lattice before rotation. The separate rectangle example reads
+  correspondence kernel counts and checks them against the column bands.
+* The Pareto plot follows all 60 matches in lesson 01 by size. The square
+  and rectangle each cost 88 atoms. The strain plot uses 21 builds of that
+  square. The contact comparison builds both occurrences at the endpoints
+  and midpoint. It rotates the rectangle for display and includes repeated
+  sites on the far edges. No calculator runs in these examples.
+* oblique.py selects one of the three 136-atom cells by both integer maps
+  in lesson 01. The edge comparison and stretch ellipse use the unstrained
+  bases in the aligned frame. The angle sweep includes both cell edges, the
+  two diagonals and both principal directions. The contact views use 21
+  separate builds. Compare each A direction with its mapped B direction.
+  The two sets of singular vectors live in different reference planes.
+  In square-oblique-strains.svg a single layer holds both contact views
+  and the markers on all four plots at one alpha. Select both pairs by
+  their ordered matrices. Keep the length and strain scales identical.
+  Plot the square's coincident modes once. Preserve the full A-to-B
+  correspondence for the other two traces even as their signs change
+  between slabs.
+* square-oblique-registry.svg uses the same two occurrences at alpha 0.5.
+  Each contact supplies its own column basis in Å and tiled atoms from
+  the zero-shift build. The static view uses q = (0, 0.25). On the served
+  page the two sliders translate the oxide layers and the displacement
+  markers together. Check the periodic images at both endpoints and at
+  (0, 0.5), where only the square oxygen pattern repeats. A half-step
+  along the first vector restores both patterns. The lower diagrams show
+  Xq before wrapping. For a static frame use oblique.compare_registry(q1, q2).
+* The registry walk and energy comparisons use cu_ni.json. This small data
+  file contains the evaluated proposals and scores, acceptance evidence,
+  saved states and CALM energy components from lesson 03. It contains no
+  project snapshots or calculator settings from the local machine.
+
+To reproduce cu_ni.json, install the project extra and use fresh paths.
+The calculation uses ASE EMT and requires no external weights. The capture
+command opens the example project read-only. It evaluates all three
+conventions on the same relaxed target and checks the saved adhesion.
+
+    python examples/03_refine_relax_evaluate.py --work-dir /tmp/calm-theory-emt
+    python engineering/documentation/figures/capture_cu_ni.py \
+      /tmp/calm-theory-emt/refine-relax-evaluate.calm /tmp/cu_ni.json
+    diff -u engineering/documentation/figures/cu_ni.json /tmp/cu_ni.json
+
+Inspect any changes in the walk, convergence and reference values before
+updating the record and captions. Floating-point details and the registry
+sequence can depend on the calculator version. The manual records one run.
+
+Each stepwise SVG has a named layer per frame. Exactly one is visible in
+the static image. The others have display="none". On a served page,
+docs/javascripts/figures.js selects layers using data-frame and supplies
+the slider value description from data-summary. Use the calm-steps class
+and set data-interval in milliseconds on the Markdown figure. Verify the
+first and last states, keyboard stepping, print and reduced-motion mode.
+Keep a meaningful default frame, caption and alt text for static viewing.
+
+Export a single frame with Inkscape
+-----------------------------------
+
+In the Layers and Objects panel, hide the visible frame layer and show
+the one you want. Leave the common axes and legend visible. The following
+Inkscape 1.4.4 command exports the rejected Cu/Ni proposal at step 6.
+Run it from the checkout root. It changes visibility in memory and writes
+only the PNG to a fresh directory.
+
+    preview=$(mktemp -d)
+    inkscape docs/assets/figures/understand/registry-translation-torus.svg \
+      --actions='select-by-selector:[data-frame];object-set-attribute:display,none;select-clear;select-by-selector:[data-frame="Step 6"];object-set-attribute:display,inline;select-clear;export-filename:'"$preview"'/step-6.png;export-do'
+
+For a different sequence, use its SVG path and the exact layer label in
+place of Step 6. Keep the generated SVG as the source for the manual.
+An exported PNG shows the selected state without the browser controls.

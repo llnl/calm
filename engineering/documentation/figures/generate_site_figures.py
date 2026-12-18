@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 TOOL_ROOT = Path(__file__).resolve().parent
 ROOT = TOOL_ROOT.parents[2]
 PUBLIC_ROOT = ROOT / "docs" / "assets" / "figures" / "site"
-FILENAME = "calm-workflow-map.svg"
+FILENAME = "lif-li2o-registry.svg"
 OWNER = "docs/index.md"
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NAMESPACE)
@@ -20,82 +20,13 @@ ET.register_namespace("", SVG_NAMESPACE)
 if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
-from generate_scientific_figures import SVG  # noqa: E402
-
-
-def _workflow_map() -> SVG:
-    svg = SVG(
-        "CALM coherent-interface workflow",
-        "A project-centered workflow begins with bulk materials and explicit surfaces, continues through bounded coherent matching, candidate selection, and interface construction without a calculator, then optionally uses a calculator for refinement, relaxation, raw energies, and reference calculations. An optional project retains snapshots, selections and provenance.",
-    )
-    svg.text(56, 54, "One project connects geometry, calculator-backed results, and scientific interpretation", "title")
-    svg.text(
-        56,
-        83,
-        "The core geometry path is calculator-free; energetic stages require an explicit compatible calculator and reference process.",
-        "body",
-    )
-
-    # Project boundary.
-    svg.rect(42, 116, 1356, 476, "panel-white", rx=22)
-    svg.text(74, 150, "reopenable CALM project", "label violet-text")
-
-    cards = [
-        (70, "materials", "bulk structures", "panel-a"),
-        (278, "surfaces", "explicit terminations", "panel-a"),
-        (486, "search", "bounded coherent\nmatches", "panel-violet"),
-        (694, "candidates", "size · strain · Pareto", "panel-violet"),
-        (902, "interface", "constructed geometry", "panel-b"),
-    ]
-    y = 202
-    w = 176
-    h = 146
-    gap = 32
-    for index, (x, title, subtitle, panel) in enumerate(cards):
-        svg.rect(x, y, w, h, panel, rx=16)
-        svg.circle(x + 28, y + 29, 18, panel)
-        svg.text(x + 28, y + 35, str(index + 1), "label", anchor="middle")
-        svg.text(x + w / 2, y + 76, title, "panel-title", anchor="middle")
-        subtitle_lines = subtitle.split("\n")
-        if len(subtitle_lines) == 1:
-            svg.text(x + w / 2, y + 105, subtitle_lines[0], "small", anchor="middle")
-        else:
-            svg.text(x + w / 2, y + 101, subtitle_lines[0], "small", anchor="middle")
-            svg.text(x + w / 2, y + 122, subtitle_lines[1], "small", anchor="middle")
-        if index < len(cards) - 1:
-            svg.line(x + w + 5, y + h / 2, x + w + gap - 5, y + h / 2, "line", marker_end="arrow-muted")
-
-    svg.rect(1122, y, 236, h, "panel-amber", rx=16)
-    svg.text(1240, y + 43, "optional calculator path", "panel-title amber-text", anchor="middle")
-    svg.text(1240, y + 77, "refine · relax · raw energy", "small", anchor="middle")
-    svg.text(1240, y + 105, "references · derived quantity", "small", anchor="middle")
-    svg.line(1083, y + h / 2, 1115, y + h / 2, "line-amber", marker_end="arrow-amber")
-
-    # Evidence bands.
-    bands = [
-        (82, 410, 370, "Geometry evidence", "surfaces · matches · built interfaces", "panel-a", "a-text"),
-        (484, 410, 418, "Calculator-backed evidence", "refinement · relaxation · raw energies", "panel-amber", "amber-text"),
-        (934, 410, 408, "Derived interpretation", "explicit area · multiplicity · references", "panel-violet", "violet-text"),
-    ]
-    for x, by, bw, title, subtitle, panel, text_cls in bands:
-        svg.rect(x, by, bw, 112, panel, rx=14)
-        svg.text(x + 22, by + 42, title, f"label {text_cls}")
-        svg.text(x + 22, by + 72, subtitle, "small")
-        svg.text(x + 22, by + 94, "each layer preserves its assumptions", "tiny")
-
-    # Optional study management layer.
-    svg.rect(196, 628, 1048, 92, "panel", rx=18)
-    svg.text(238, 666, "Optional study management", "panel-title")
-    svg.text(238, 695, "snapshots · queries · selections · provenance · reproducible exports", "body")
-    svg.line(720, 592, 720, 620, "line", marker_end="arrow-muted")
-    svg.text(1168, 680, "not required for every study", "small", anchor="end")
-    return svg
+from interface_views import registry_view  # noqa: E402
 
 
 def rendered_figures() -> dict[str, str]:
     """Return deterministic SVG content keyed by public filename."""
 
-    return {FILENAME: _workflow_map().render()}
+    return {FILENAME: registry_view().render()}
 
 
 def _svg_tag(name: str) -> str:

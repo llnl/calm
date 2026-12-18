@@ -1,23 +1,56 @@
 # Molecular groups at a surface cut
 
-<p class="calm-lede">
-A carbonate ion can look split across the edge of a drawing and still be
-intact. To tell a periodic image from a cleavage, check which copy of each
-oxygen belongs to the carbon and which copies the slab retains.
-</p>
+<p class="calm-lede">On Li₂O(100), the two cuts exchange which lithium neighbor is missing from the outermost oxygen. The same calculation tells us whether a cut through a molecular crystal splits a specified group.</p>
 
-## Scientific question
+## Which lithium neighbor survives?
 
-Does the selected termination preserve the bonds of a specified group on
-both faces? Two cuts can contain exactly the same atoms and expose different
-parts of a molecule.
+Keep `oxide` and slab `b` from the [LiF/Li₂O example](index.md#cut-the-two-crystals).
+The [surface calculation](surface-models.md#count-the-occupied-planes)
+put oxygen at the bottom of B. To see what changed, follow just two
+O–Li vectors. We select these pairs as geometric probes. Li₂O is an
+extended crystal and the pairs do not define discrete molecules.
 
-## Physical interpretation
+In the supplied conventional cell, O site 8 sits at the origin. Li site 5
+is at \((1/4,1/4,1/4)\). Site 6 is at \((3/4,1/4,1/4)\), so take its
+image one cell back along the first axis. The two vectors are
 
-First decide which bonds matter. For carbonate, identify the three oxygen
-neighbors of each carbon in the ordered bulk. Nearby lithium ions do not
-belong to that group. A hydrogen bond between two molecules need not be a
-bond within either molecule.
+\[
+d_\pm=\tfrac{a_0}{4}(\pm1,1,1)^{\mathsf T}.
+\]
+
+Both lengths are \(\sqrt{3}a_0/4=2.0151\) Å. Along the outward [100]
+direction their projections have opposite signs, \(+1.1634\) and
+\(-1.1634\) Å. Distance alone cannot distinguish the two.
+
+```python
+probes = {"above": [(8, 5, (0, 0, 0))], "below": [(8, 6, (-1, 0, 0))]}
+other = calm.generate_surfaces(oxide, miller=(1, 0, 0), layers=4).one(
+    termination_shift=0
+)
+for slab in (other, b):
+    cut = slab.diagnose_molecular_cut(source=oxide, groups=probes)
+    for loss in cut["breaks"]:
+        edge = loss["declarations"][0]
+        print(slab.termination_shift, edge["group"], edge["source_face"])
+```
+
+```text
+0 above top
+1 below bottom
+```
+
+At shift 0 the top oxygen lacks the lithium above it. At shift 1 the
+bottom oxygen lacks the lithium below it. The calculation reports one
+missing pair per face in either case. To distinguish the terminations we
+need the identity of the missing neighbor. Keep **shift 1** for the
+[supercell search](surface-supercells.md).
+
+## Which images belong to the slab?
+
+When a material contains a finite group, specify all its internal
+bonds. For carbonate, follow the three oxygen neighbors of each carbon.
+A carbonate ion can look split at the edge of a drawing while all three
+bonds are intact.
 
 A finite slab repeats in the surface plane. A partner across a lateral
 boundary is present. A partner that would require continuing the bulk above
@@ -38,7 +71,7 @@ repeats 0 and 1 leaves one exposed end per face. The two exposed ends
 belong to different bulk copies of the same bond.</figcaption>
 </figure>
 
-## Definition
+## Bonds and image shifts
 
 Label each ordered site in a primitive cell. Write a directed bond as
 \((i,j,\mathbf t)\), where \(\mathbf t\) is a signed integer triple.
@@ -61,7 +94,7 @@ nonzero sum reaches a translated copy of the starting site. This indicates
 a periodic network or an error in a proposed finite group. Check the
 declaration before interpreting the chemistry.
 
-## How CALM uses it
+## Detecting exposed bond ends
 
 `calm.generate_surfaces` makes geometric cuts. After selecting a surface,
 call `surface.diagnose_molecular_cut(...)` to check bonds you specify.
@@ -92,11 +125,37 @@ normal coordinates to the lower boundary. With vacuum, limit this tolerance
 to half the fractional padding on one side. Compare integer orders exactly
 after assigning the images.
 
-Count each retained endpoint whose partner lies outside the slab. A long
-bond can leave several exposed ends per face in different repeats. A bond
-that passes through the slab with both ends outside contributes none.
+### Count the missing images
 
-## What the user controls
+Let \(s_i\) and \(s_j\) be the first retained primitive repeat orders
+for two sites in a slab of \(L\) steps. Site \(i\) occurs at
+\(s_i,\ldots,s_i+L-1\). Its copy \(k\) steps above the first needs a
+partner at offset \(k+\delta\) from the first retained \(j\), where
+
+\[
+\delta=s_i+\mathbf h^{\mathsf T}\mathbf t-s_j.
+\]
+
+The partner exists exactly when \(0\le k+\delta<L\).
+The two integer intervals overlap in \(\max(0,L-|\delta|)\) positions.
+For this one family of bonds the number lost **per face** is therefore
+
+\[
+L-\max(0,L-|\delta|)=\min(L,|\delta|).
+\]
+
+For the downward Li₂O probe at shift 1, the four oxygen planes require
+lithium planes at offsets \(-1,0,1,2\). Only the first lies outside.
+The complementary lithium end is at offset 3 on top. Reducing modulo
+four at the start would hide this cleavage. CALM uses periodic wrapping
+along the normal only to locate the complementary end after detecting
+the loss. A bond with both endpoints outside the slab contributes nothing.
+
+## A carbonate cut in Python
+
+For a finite group, ask whether **every** declared bond survives.
+This independent example uses `bulk` and `surface`, leaving the LiF and
+Li₂O inputs `lif`, `oxide`, `a` and `b` unchanged.
 
 Choose the plane, thickness and termination explicitly. This synthetic
 motif has one carbon and three specified oxygen partners at 1.28 Å.
@@ -135,6 +194,12 @@ At shift 0 carbon is exposed on top and the first oxygen on the bottom.
 At shift 4 the other two oxygens are exposed on top and carbon on the
 bottom. Only shift 2 preserves all three declared bonds in this comparison.
 
+<figure class="calm-figure" markdown>
+
+[![Three projections of the same carbonate motif. The upward C–O bond breaks at shift 0, all three survive at shift 2, and the two downward bonds break at shift 4.](../assets/figures/understand/carbonate-cleavage.svg)](../assets/figures/understand/carbonate-cleavage.svg)
+  <figcaption>Crosses point toward missing partners. The top and bottom fragments come from adjacent bulk copies. Each view centers the retained C and O sites vertically, with the surface normal pointing up. Lithium sites are omitted.</figcaption>
+</figure>
+
 ## Reading the report
 
 Give each connected group a name and a nonempty list of
@@ -162,7 +227,7 @@ shift component of its incoming bond. The intended vector stays the same.
   `top_poscar_index` and `bottom_poscar_index` in `calm.export` order.
   The check writes no files. These indices exclude the POSCAR header.
 
-## Assumptions and limitations
+## What can the bond count establish?
 
 - Use an explicitly ordered model for mixed or partial occupancies.
 - Each bond applies to all primitive translations. An assignment with a
@@ -197,7 +262,7 @@ representative can therefore miss both intact positions. Finding no intact
 cut among the registered shifts cannot rule out an intact physical shift
 that was never assessed.
 
-## Related workflow
+## Choosing a slab
 
 - [Surfaces and terminations](../use/surfaces.md) covers explicit selection.
 - [Surface models](surface-models.md) explains the simulation cell and vacuum.

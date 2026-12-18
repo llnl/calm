@@ -7,9 +7,9 @@ partitioning, registry refinement, relaxation, and reference-based energetics.
 Snapshot projects are optional.
 
 ```bash
-conda env create -f environments/calm-science.yml
-conda activate calm-science
-python -m pip install -e . --no-deps
+conda env create -f environments/calm.yml
+conda activate calm
+python -m pip install -e ".[project]"
 python environments/validate_environment.py --profile science
 python examples/01_first_interface.py \
   --work-dir examples/work/first-interface
@@ -34,9 +34,9 @@ external runtime and parameter files.
 
 ## Find documentation
 
-- Learn: [first interface](docs/learn/first-interface.md), [compare candidates](docs/learn/compare-candidates.md), [refine, relax, evaluate](docs/learn/refine-relax-evaluate.md).
-- Use: [materials](docs/use/materials.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [build/refine](docs/use/build-refine.md), [relax/evaluate](docs/use/relax-evaluate.md), [projects](docs/use/projects.md).
-- Understand: [coherent matching](docs/understand/coherent-matching.md), [strain/registry](docs/understand/strain-registry.md), [energetics](docs/understand/energetics.md).
+- Getting started with [first interface](docs/learn/first-interface.md), [compare candidates](docs/learn/compare-candidates.md), [refine, relax, evaluate](docs/learn/refine-relax-evaluate.md).
+- User guide for [materials](docs/use/materials.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [build/refine](docs/use/build-refine.md), [relax/evaluate](docs/use/relax-evaluate.md), [projects](docs/use/projects.md).
+- [Theory and algorithms](docs/understand/index.md) including [coherent matching](docs/understand/coherent-matching.md), [strain/registry](docs/understand/strain-registry.md), [energetics](docs/understand/energetics.md).
 
 Use ASE structures directly:
 

@@ -26,7 +26,7 @@ def _load_tool():
 def test_tutorial_figure_inventory_and_page_ownership_are_exact() -> None:
     tool = _load_tool()
     assert {figure.filename for figure in tool.FIGURES} == {
-        "first-interface-workflow.svg",
+        "first-interface-contacts.svg",
         "candidate-selection.svg",
         "refine-relax-evaluate.svg",
     }
@@ -35,7 +35,7 @@ def test_tutorial_figure_inventory_and_page_ownership_are_exact() -> None:
     }
 
     owners = {
-        "first-interface-workflow.svg": ROOT / "docs" / "learn" / "first-interface.md",
+        "first-interface-contacts.svg": ROOT / "docs" / "learn" / "first-interface.md",
         "candidate-selection.svg": ROOT / "docs" / "learn" / "compare-candidates.md",
         "refine-relax-evaluate.svg": ROOT / "docs" / "learn" / "refine-relax-evaluate.md",
     }

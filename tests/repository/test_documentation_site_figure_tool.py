@@ -1,4 +1,4 @@
-"""Contracts for the workflow figure owned by the documentation home page."""
+"""Contracts for the registry diagram owned by the documentation home page."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _load_tool():
 
 def test_site_figure_inventory_and_page_ownership_are_exact() -> None:
     tool = _load_tool()
-    assert tool.FILENAME == "calm-workflow-map.svg"
+    assert tool.FILENAME == "lif-li2o-registry.svg"
     assert tool.OWNER == "docs/index.md"
     assert {path.name for path in PUBLIC_ROOT.glob("*.svg")} == {tool.FILENAME}
     text = HOME.read_text(encoding="utf-8")
@@ -62,3 +62,29 @@ def test_other_figure_generators_do_not_publish_into_the_site_tree() -> None:
     ):
         text = (TOOL.parent / name).read_text(encoding="utf-8")
         assert "docs/assets/figures/site" not in text
+
+
+def test_registry_translation_wraps_the_selected_oxygen_plane() -> None:
+    tool = _load_tool()
+    root = ET.parse(PUBLIC_ROOT / tool.FILENAME).getroot()
+    plane = root.find(".//*[@id='oxide']")
+    assert plane is not None
+    period = float(plane.attrib["data-period"])
+    assert period > 0
+    width, height = map(float, root.attrib["viewBox"].split()[2:])
+
+    def visible_sites(shift):
+        sites = set()
+        for marker in plane.findall(f"{{{SVG_NAMESPACE}}}circle"):
+            assert marker.attrib["data-element"] == "O"
+            x = float(marker.attrib["cx"]) + shift * period
+            y = float(marker.attrib["cy"])
+            if 0 <= x < width and 0 <= y < height:
+                sites.add((x, y))
+        return sites
+
+    start = visible_sites(0)
+    assert start and start == visible_sites(1)
+    assert start != visible_sites(0.25)
+    # Two sites along each direction in the square common cell.
+    assert len({(x % period, y % period) for x, y in start}) == 4

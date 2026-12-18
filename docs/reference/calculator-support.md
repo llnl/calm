@@ -41,9 +41,9 @@ The current registry contains five families.
 | Family | CALM boundary | Installation route | Important limitations |
 | --- | --- | --- | --- |
 | `ase` | ASE built-in `EMT`, `LJ`, and `Morse` calculators | Baseline science environment | Intended for demonstrations, tests, and simple baselines; model element coverage and physical validity are limited |
-| `chgnet` | CHGNet pretrained models | `calm-chgnet.yml` or the `chgnet` extra | Requires a supported CHGNet model and its runtime stack |
-| `grace` | GRACE foundation models through `tensorpotential` | `calm-grace.yml` or the `grace` extra | Provider/model availability does not establish interface accuracy |
-| `mace` | MACE foundation models through `mace_mp` | `calm-mace.yml` or the `mace` extra | Device, model download, precision, and stress support must match the workflow |
+| `chgnet` | CHGNet pretrained models | `calm.yml` plus the `chgnet` extra | Requires a supported CHGNet model and its runtime stack |
+| `grace` | GRACE foundation models through `tensorpotential` | `calm.yml` plus the `grace` extra | Provider/model availability does not establish interface accuracy |
+| `mace` | MACE foundation models through `mace_mp` | `calm.yml` plus the `mace` extra | Device, model download, precision, and stress support must match the workflow |
 | `lammps` | ASE `lammpsrun` or `lammpslib` adapter | Baseline science environment plus an external LAMMPS runtime and potential files | CALM cannot validate external executables, libraries, commands, licensed files, or parameterization |
 
 The source-checkout environment guide at `environments/README.md` gives installation and validation commands for each family.
@@ -93,8 +93,8 @@ A live ASE calculator can be passed directly to one standalone operation. A `Pot
 | Material optimization | Energy, forces, and any requested stress/cell behavior |
 | Surface generation | None |
 | Coherent search and interface construction | None |
-| Geometric strain-partition scan | None |
-| Energy-based strain or registry refinement | Energy support for every sampled structure |
+| Choosing `alpha` and `translation` during construction | None |
+| Strain scan or registry search | Energy support for every sampled structure |
 | Fixed-cell atomic relaxation | Energy and force support |
 | Variable-cell relaxation | Energy, force, and reliable stress support |
 | Raw energy | Energy support |
@@ -150,7 +150,7 @@ When a required reference is missing, failed, unconverged, or incompatible, the 
 
 - [Install CALM](../install.md) provides the supported base, science, and calculator-provider installation paths.
 - [Materials](../use/materials.md) explains calculator-backed bulk preparation.
-- [Build and refine interfaces](../use/build-refine.md) explains calculator-free and calculator-backed refinement metrics.
+- [Build and refine interfaces](../use/build-refine.md) covers direct construction and calculator-backed scans.
 - [Relax and evaluate](../use/relax-evaluate.md) gives the operational calculator workflow.
 - [Supported scientific scope](supported-scope.md) states what calculator completion does and does not establish.
 - [Calculation and data troubleshooting](troubleshooting-calculations.md) routes common failure symptoms.

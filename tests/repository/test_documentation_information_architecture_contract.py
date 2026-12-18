@@ -38,9 +38,9 @@ def test_greenfield_contract_defines_the_site_on_its_own_terms() -> None:
     assert contract["schema_version"] == "calm.documentation_site_contract.v1"
     assert contract["status"] == "editorial_integration_complete"
     assert contract["counts"] == {
-        "authored_pages": 24,
+        "authored_pages": 26,
         "generated_api_pages": 4,
-        "top_level_destinations": 6,
+        "top_level_destinations": 5,
     }
     assert contract["objective"] == (
         "A single guided scientific manual with a compact exact public API reference."
@@ -58,27 +58,19 @@ def test_greenfield_contract_defines_the_site_on_its_own_terms() -> None:
     }
 
 
-def test_navigation_has_six_reader_oriented_destinations() -> None:
+def test_navigation_follows_the_scientific_workflow() -> None:
     text = MKDOCS.read_text(encoding="utf-8")
-    expected = (
-        "  - Home: index.md",
-        "  - Install: install.md",
-        "  - Learn:",
-        "  - Use CALM:",
-        "  - Understand:",
-        "  - Reference:",
-    )
-    positions = [text.index(value) for value in expected]
-    assert positions == sorted(positions)
-    for legacy in (
-        "Getting started:",
-        "Tutorials:",
-        "User guide:",
-        "Scientific background:",
-        "Recipes:",
-        "Troubleshooting:",
-    ):
-        assert legacy not in text
+    sections = _contract()["navigation"]
+    assert [group["label"] for group in sections] == [
+        "Home", "Getting started", "User guide", "Theory", "Reference"
+    ]
+    assert len(sections) == _contract()["counts"]["top_level_destinations"]
+    assert _nav_paths() == [row["path"] for row in _entries(sections)]
+    for group in sections:
+        assert f"  - {group['label']}:" in text
+    assert sections[1]["children"][0]["path"] == "install.md"
+    assert sections[2]["children"][0]["path"] == "use/materials.md"
+    assert sections[3]["children"][0]["path"] == "understand/index.md"
     assert "navigation.tabs" in text
     assert "navigation.tabs.sticky" in text
 
@@ -93,7 +85,7 @@ def test_contract_and_mkdocs_own_the_same_pages() -> None:
 
     assert committed == authored | generated
     assert nav_paths == authored | generated
-    assert len(authored) == 24
+    assert len(authored) == contract["counts"]["authored_pages"]
     assert generated == {
         "reference/api/project.md",
         "reference/api/inputs-settings.md",
@@ -102,7 +94,7 @@ def test_contract_and_mkdocs_own_the_same_pages() -> None:
     }
 
 
-def test_completed_greenfield_sections_are_implemented_and_remaining_pages_are_stubs() -> None:
+def test_authored_pages_have_their_required_sections_and_examples() -> None:
     entries = _entries(_contract()["navigation"])
     errors: list[str] = []
     for row in entries:
@@ -122,6 +114,8 @@ def test_completed_greenfield_sections_are_implemented_and_remaining_pages_are_s
             implemented_section = "learn"
         elif relative.startswith("use/"):
             implemented_section = "use"
+        elif relative == "understand/index.md":
+            implemented_section = "overview"
         elif relative.startswith("understand/"):
             implemented_section = "understand"
         elif relative.startswith("reference/"):
@@ -173,17 +167,26 @@ def test_legacy_documentation_trees_and_public_figures_are_deleted() -> None:
         path.relative_to(figure_root).as_posix()
         for path in figure_root.rglob("*.svg")
     } == {
-        "site/calm-workflow-map.svg",
-        "tutorials/first-interface-workflow.svg",
+        "site/lif-li2o-registry.svg",
+        "tutorials/first-interface-contacts.svg",
         "tutorials/candidate-selection.svg",
         "tutorials/refine-relax-evaluate.svg",
+        "understand/lif-li2o-build.svg",
+        "understand/lif-li2o-supercells.svg",
         "understand/surface-construction-workflow.svg",
+        "understand/carbonate-cleavage.svg",
         "understand/cell-map-types.svg",
         "understand/coupled-common-cell.svg",
         "understand/coherent-misfit-principal-strain.svg",
         "understand/pareto-strain-size.svg",
         "understand/strain-partition-path.svg",
+        "understand/lif-li2o-pairings.svg",
         "understand/registry-translation-torus.svg",
+        "understand/oblique-edges.svg",
+        "understand/oblique-directions.svg",
+        "understand/oblique-partition.svg",
+        "understand/square-oblique-strains.svg",
+        "understand/square-oblique-registry.svg",
         "understand/interface-energy-reference-cycles.svg",
     }
 
@@ -257,8 +260,8 @@ def test_g4_scope_owns_the_integrated_workflow_manual() -> None:
 
 def test_g5_scope_owns_the_scientific_manual_and_concept_figures() -> None:
     scope = _contract()["g5_scope"]
-    assert "write the six interpretation-oriented Understand chapters" in scope["included"]
-    assert "publish eight concept-owned accessible SVG figures" in scope["included"]
+    assert "write the seven interpretation-oriented Understand chapters" in scope["included"]
+    assert "publish seventeen concept-owned accessible SVG figures" in scope["included"]
     assert "Reference section prose" in scope["excluded"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
 
@@ -295,7 +298,7 @@ def test_g8_scope_owns_entry_pages_and_editorial_integration() -> None:
 
 def test_repository_readme_routes_to_the_new_reader_modes() -> None:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    for label in ("Learn", "Use", "Understand"):
+    for label in ("Getting started", "User guide", "Theory"):
         assert label in text
     for target in (
         "docs/install.md",

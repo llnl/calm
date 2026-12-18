@@ -18,30 +18,28 @@ def _contract() -> dict[str, object]:
 def test_understand_navigation_is_ordered_by_user_interpretation() -> None:
     text = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     ordered = (
+        "understand/index.md",
         "understand/surface-models.md",
         "understand/molecular-cuts.md",
         "understand/surface-supercells.md",
         "understand/coherent-matching.md",
         "understand/strain-registry.md",
+        "understand/oblique-matching.md",
         "understand/energetics.md",
     )
     positions = [text.index(path) for path in ordered]
     assert positions == sorted(positions)
 
 
-def test_understand_page_anatomy_starts_with_the_scientific_question() -> None:
-    anatomy = _contract()["page_anatomy"]["understand"]
-    assert anatomy[0] == "Scientific question"
-    assert anatomy == [
-        "Scientific question",
-        "Physical interpretation",
-        "Definition",
-        "How CALM uses it",
-        "What the user controls",
-        "Assumptions and limitations",
-        "Related workflow",
-        "References",
-    ]
+def test_theory_overview_links_every_chapter_and_the_worked_example() -> None:
+    overview = (DOCS / "understand/index.md").read_text(encoding="utf-8")
+    for row in _contract()["navigation"]:
+        if row["label"] == "Theory":
+            for chapter in row["children"][1:]:
+                assert f"({Path(chapter['path']).name}" in overview
+    assert "../learn/first-interface.md" in overview
+    assert "../reference/units-conventions.md" in overview
+    assert "42.49" in overview and "0.01916" in overview
 
 
 def test_math_rendering_support_remains_available() -> None:

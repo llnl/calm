@@ -159,14 +159,15 @@ def test_documented_outcomes_and_artifacts_match_expected_output_fixtures() -> N
     for name, page in PAGES.items():
         expected = json.loads((EXPECTED / f"{name}.json").read_text(encoding="utf-8"))
         text = page.read_text(encoding="utf-8")
-        assert expected["outcome"] in text
+        assert f"examples/{SOURCES[name].name}" in text
         for artifact in expected["required_artifacts"]:
             assert artifact in text
-        assert str(expected["calculator_required"]).lower() in text.lower() or (
-            "Calculator:** not required" in text
-            if not expected["calculator_required"]
-            else "Calculator:** ASE EMT" in text
-        )
+        if expected["calculator_required"]:
+            assert expected["calculator"] == "ase:EMT"
+            assert "ASE EMT" in text
+        else:
+            assert "without a calculator" in text
+        assert "## Inspect the result" in text
 
 
 def test_first_interface_tutorial_states_the_construction_boundary() -> None:
@@ -176,7 +177,9 @@ def test_first_interface_tutorial_states_the_construction_boundary() -> None:
         "Geometric feasibility",
         "stage is `built`",
         "does not infer which termination is physically correct",
-        "exact candidate count is not part of the tutorial contract",
+        "first-interface_0000.vasp",
+        "periodic_gap",
+        "project.load(",
     ):
         assert phrase in text
 
@@ -187,8 +190,10 @@ def test_candidate_tutorial_separates_pareto_filtering_from_physical_selection()
         "size–mismatch Pareto front",
         "max_principal_strain=(None, 0.08)",
         "The search score is not a thermodynamic quantity",
-        "does not claim that this candidate is universally best",
-        "not a fixed expected outcome",
+        "occurrence_id",
+        "selected_candidate",
+        "224 atoms",
+        "0.00045",
     ):
         assert phrase in text
 

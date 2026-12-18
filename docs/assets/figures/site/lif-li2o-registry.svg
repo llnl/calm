@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 442" data-calm-figure-version="2">
+<title id="title">Registry at the LiF(100) and Li₂O(100) contact</title>
+<desc id="desc">The outlined square is one common cell. Small lithium dots and large fluorine dots lie in the top LiF plane. Rings mark oxygen in the bottom oxide plane. Pale sites show neighboring cells.</desc>
+<style>
+  .canvas { fill: #fcfdff; }
+  .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-white { fill: #ffffff; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-a { fill: #e0f2f0; stroke: #007c78; stroke-width: 2; }
+  .panel-b { fill: #e8eefb; stroke: #3563c4; stroke-width: 2; }
+  .panel-violet { fill: #efeafb; stroke: #6c4ccf; stroke-width: 2; }
+  .panel-amber { fill: #faead8; stroke: #c97619; stroke-width: 2; }
+  .panel-red { fill: #f8e6e4; stroke: #b34e45; stroke-width: 2; }
+  .ink { stroke: #172033; stroke-width: 2.2; fill: none; }
+  .line { stroke: #536078; stroke-width: 1.8; fill: none; }
+  .line-heavy { stroke: #172033; stroke-width: 3; fill: none; }
+  .line-a { stroke: #007c78; stroke-width: 3; fill: none; }
+  .line-b { stroke: #3563c4; stroke-width: 3; fill: none; }
+  .line-violet { stroke: #6c4ccf; stroke-width: 3; fill: none; }
+  .line-amber { stroke: #c97619; stroke-width: 3; fill: none; }
+  .line-red { stroke: #b34e45; stroke-width: 3; fill: none; }
+  .line-muted { stroke: #aab4c4; stroke-width: 1.3; fill: none; }
+  .dash { stroke-dasharray: 9 7; }
+  .dot { stroke-dasharray: 3 6; }
+  .grid { stroke: #dce2ec; stroke-width: 1; }
+  .grid-strong { stroke: #bdc7d7; stroke-width: 1.4; }
+  .atom-a { fill: #ffffff; stroke: #007c78; stroke-width: 2.2; }
+  .atom-b { fill: #ffffff; stroke: #3563c4; stroke-width: 2.2; }
+  .atom-neutral { fill: #ffffff; stroke: #637087; stroke-width: 1.8; }
+  .point-front { fill: #ffffff; stroke: #007c78; stroke-width: 3; }
+  .point-dominated { fill: #ffffff; stroke: #b34e45; stroke-width: 3; }
+  .point-selected { fill: #6c4ccf; stroke: #ffffff; stroke-width: 2; }
+  .fill-a { fill: #62b9b4; fill-opacity: 0.34; stroke: #007c78; stroke-width: 2.4; }
+  .fill-b { fill: #7f9ddd; fill-opacity: 0.28; stroke: #3563c4; stroke-width: 2.4; }
+  .fill-violet { fill: #9e86df; fill-opacity: 0.25; stroke: #6c4ccf; stroke-width: 2.4; }
+  .fill-amber { fill: #e5a153; fill-opacity: 0.28; stroke: #c97619; stroke-width: 2.4; }
+  .fill-red { fill: #d88881; fill-opacity: 0.22; stroke: #b34e45; stroke-width: 2.4; }
+  .surface-plane { fill: #e5a153; fill-opacity: 0.34; stroke: #c97619; stroke-width: 2.2; }
+  .vacuum { fill: url(#vacuum-hatch); stroke: #aab4c4; stroke-width: 1.4; }
+  .badge { fill: #ffffff; stroke: #bdc7d7; stroke-width: 1.4; }
+  .title { font: 700 28px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; letter-spacing: -0.25px; }
+  .panel-title { font: 700 19px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .label { font: 650 16px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .body { font: 15.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #38445a; }
+  .small { font: 13.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #5c677b; }
+  .tiny { font: 12px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #68748a; }
+  .math { font: italic 17px Cambria, Georgia, 'Times New Roman', serif; fill: #172033; }
+  .math-small { font: italic 14px Cambria, Georgia, 'Times New Roman', serif; fill: #38445a; }
+  .step { font: 700 14px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; }
+  .white { fill: #ffffff; }
+  .a-text { fill: #006e6a; }
+  .b-text { fill: #2d55aa; }
+  .violet-text { fill: #5f40b8; }
+  .amber-text { fill: #a95d10; }
+  .red-text { fill: #963d36; }
+</style>
+<defs>
+
+  <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#172033"/></marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#536078"/></marker>
+  <marker id="arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#007c78"/></marker>
+  <marker id="arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#3563c4"/></marker>
+  <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#6c4ccf"/></marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#c97619"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#b34e45"/></marker>
+  <pattern id="vacuum-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f8fafc"/><line x1="0" y1="0" x2="0" y2="12" stroke="#dce2ec" stroke-width="3"/></pattern>
+  <pattern id="dominated-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f8e6e4" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="10" stroke="#d88881" stroke-width="2"/></pattern>
+
+<clipPath id="field"><rect x="0" y="0" width="600" height="400"/></clipPath>
+</defs>
+<rect class="canvas" width="600" height="442" rx="24"/>
+<rect width="600" height="442" fill="white"/>
+<g clip-path="url(#field)">
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="LiF · top plane" id="fluoride">
+<path d="M-180 360L-84 328 M-180 360L-148 456 M-180 40L-84 8 M-180 40L-148 136 M140 360L236 328 M140 360L44 392 M140 360L108 264 M140 360L172 456 M140 40L236 8 M140 40L44 72 M140 40L108 -56 M140 40L172 136 M460 360L556 328 M460 360L364 392 M460 360L428 264 M460 360L492 456 M460 40L556 8 M460 40L364 72 M460 40L428 -56 M460 40L492 136 M-84 328L-116 232 M-84 328L-52 424 M-84 328L12 296 M-84 8L-116 -88 M-84 8L-52 104 M-84 8L12 -24 M236 328L204 232 M236 328L268 424 M236 328L332 296 M236 8L204 -88 M236 8L268 104 M236 8L332 -24 M556 328L524 232 M556 328L588 424 M556 328L652 296 M556 8L524 -88 M556 8L588 104 M556 8L652 -24 M-116 552L-20 520 M-116 552L-148 456 M-116 232L-20 200 M-116 232L-148 136 M-116 -88L-20 -120 M204 552L300 520 M204 552L172 456 M204 232L300 200 M204 232L108 264 M204 232L172 136 M204 -88L300 -120 M204 -88L108 -56 M524 552L620 520 M524 552L492 456 M524 232L620 200 M524 232L428 264 M524 232L492 136 M524 -88L620 -120 M524 -88L428 -56 M-20 520L-52 424 M-20 520L76 488 M-20 200L-52 104 M-20 200L12 296 M-20 200L76 168 M-20 -120L12 -24 M-20 -120L76 -152 M300 520L268 424 M300 520L396 488 M300 200L268 104 M300 200L332 296 M300 200L396 168 M300 -120L332 -24 M300 -120L396 -152 M620 520L588 424 M620 520L716 488 M620 200L588 104 M620 200L652 296 M620 200L716 168 M620 -120L652 -24 M620 -120L716 -152 M-52 424L44 392 M-52 424L-148 456 M-52 104L44 72 M-52 104L-148 136 M268 424L364 392 M268 424L172 456 M268 104L364 72 M268 104L172 136 M588 424L684 392 M588 424L492 456 M588 104L684 72 M588 104L492 136 M44 392L12 296 M44 392L76 488 M44 72L12 -24 M44 72L76 168 M364 392L332 296 M364 392L396 488 M364 72L332 -24 M364 72L396 168 M684 392L652 296 M684 392L716 488 M684 72L652 -24 M684 72L716 168 M12 296L108 264 M12 -24L108 -56 M332 296L428 264 M332 -24L428 -56 M652 296L748 264 M652 -24L748 -56 M108 264L76 168 M108 -56L76 -152 M428 264L396 168 M428 -56L396 -152 M748 264L716 168 M748 -56L716 -152 M76 488L172 456 M76 168L172 136 M396 488L492 456 M396 168L492 136" class="" stroke="#88b8c4" stroke-width="2"/>
+<circle cx="-180" cy="40" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="-180" cy="360" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="-148" cy="136" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="-148" cy="456" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="-116" cy="-88" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="-116" cy="232" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="-116" cy="552" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="-84" cy="8" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="-84" cy="328" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="-52" cy="104" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="-52" cy="424" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="-20" cy="-120" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="-20" cy="200" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="-20" cy="520" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="12" cy="-24" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="12" cy="296" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="44" cy="72" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="44" cy="392" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="76" cy="-152" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="76" cy="168" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="76" cy="488" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="108" cy="-56" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="108" cy="264" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="140" cy="40" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="140" cy="360" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="172" cy="136" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="172" cy="456" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="204" cy="-88" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="204" cy="232" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="204" cy="552" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="236" cy="8" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="236" cy="328" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="268" cy="104" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="268" cy="424" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="300" cy="-120" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="300" cy="200" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="300" cy="520" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="332" cy="-24" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="332" cy="296" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="364" cy="72" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="364" cy="392" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="396" cy="-152" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="396" cy="168" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="396" cy="488" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="428" cy="-56" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="428" cy="264" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="460" cy="40" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="460" cy="360" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="492" cy="136" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="492" cy="456" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="524" cy="-88" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="524" cy="232" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="524" cy="552" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="556" cy="8" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="556" cy="328" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="588" cy="104" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="588" cy="424" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="620" cy="-120" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="620" cy="200" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="620" cy="520" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="652" cy="-24" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="652" cy="296" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="684" cy="72" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="684" cy="392" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="716" cy="-152" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="716" cy="168" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="716" cy="488" r="8" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.6"/>
+<circle cx="748" cy="-56" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+<circle cx="748" cy="264" r="14" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.8"/>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Li₂O · oxygen plane" id="oxide" data-period="320">
+<path d="M-420 280L-420 440 M-420 280L-420 120 M-420 280L-260 280 M-420 -40L-420 120 M-420 -40L-260 -40 M-100 280L-100 440 M-100 280L-100 120 M-100 280L-260 280 M-100 280L60 280 M-100 -40L-100 120 M-100 -40L-260 -40 M-100 -40L60 -40 M220 280L220 440 M220 280L220 120 M220 280L60 280 M220 280L380 280 M220 -40L220 120 M220 -40L60 -40 M220 -40L380 -40 M540 280L540 440 M540 280L540 120 M540 280L380 280 M540 280L700 280 M540 -40L540 120 M540 -40L380 -40 M540 -40L700 -40 M-420 440L-260 440 M-420 120L-260 120 M-100 440L-260 440 M-100 440L60 440 M-100 120L-260 120 M-100 120L60 120 M220 440L60 440 M220 440L380 440 M220 120L60 120 M220 120L380 120 M540 440L380 440 M540 440L700 440 M540 120L380 120 M540 120L700 120 M-260 280L-260 440 M-260 280L-260 120 M-260 -40L-260 120 M60 280L60 440 M60 280L60 120 M60 -40L60 120 M380 280L380 440 M380 280L380 120 M380 -40L380 120 M700 280L700 440 M700 280L700 120 M700 -40L700 120" class="" stroke="#ce764e" stroke-dasharray="7 5" stroke-width="2"/>
+<circle cx="-420" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-420" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-420" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-420" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-260" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-260" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-260" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-260" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-100" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-100" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-100" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="-100" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="60" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="60" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="60" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="60" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="220" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="220" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="220" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="220" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="380" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="380" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="380" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="380" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="540" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="540" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="540" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="540" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="700" cy="-40" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="700" cy="120" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="700" cy="280" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+<circle cx="700" cy="440" r="19" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="5.5"/>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Common cell and element key" >
+<path d="M0 0H600V400H0Z M140 40H460V360H140Z" class="" fill="white" fill-opacity=".79" fill-rule="evenodd"/>
+<rect x="140" y="40" width="320" height="320" rx="0" class="" stroke="#163853" stroke-width="3" fill="none"/>
+<circle cx="204" cy="422" r="5.28" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.056"/>
+<text x="225" y="428" class="panel-title">Li</text>
+<circle cx="281" cy="422" r="9.24" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="1.188"/>
+<text x="302" y="428" class="panel-title">F</text>
+<circle cx="358" cy="422" r="12.54" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="3.63"/>
+<text x="379" y="428" class="panel-title">O</text>
+</g>
+</svg>

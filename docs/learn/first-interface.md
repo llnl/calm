@@ -1,39 +1,19 @@
 # Build your first interface
 
-<p class="calm-lede">
-Build a dense periodic LiF/Li₂O bicrystal with two coherent interfaces, save it in a CALM project, and export the structure and construction table. No calculator is required.
-</p>
+<p class="calm-lede">The two contacts in a LiF/Li₂O crystal can have identical spacings and different chemistry. Build the cell and follow the sequence of atomic planes through its periodic boundary.</p>
 
-<div class="calm-page-facts" markdown>
-- **Outcome:** one saved, constructed, and unrelaxed interface
-- **Calculator:** not required
-- **Inputs:** package-owned LiF and Li₂O tutorial structures
-- **Canonical program:** `examples/01_first_interface.py`
-</div>
+The script builds an 88-atom model without a calculator. It exports the coordinates in VASP format and saves the
+search and interface in a project. The structure is **constructed but not relaxed**.
 
-## Outcome
+<figure class="calm-figure" markdown>
 
-This tutorial follows the shortest complete CALM geometry workflow:
-
-1. create standalone scientific objects;
-2. add two bulk materials;
-3. generate (100) surface models;
-4. select one explicit termination from each material;
-5. search for bounded coherent matches;
-6. build the top candidate; and
-7. export the interface structure and a construction table.
-
-The final interface is **constructed but not relaxed**. CALM has found a periodic geometric match and assembled the two slabs; it has not established that this interface is stable or experimentally preferred.
-
-<figure class="calm-figure calm-figure--wide" markdown>
-
-[![Workflow from packaged LiF and Li2O structures through materials, explicit surfaces, a bounded coherent-interface search, candidate selection, construction, and exported interface files.](../assets/figures/tutorials/first-interface-workflow.svg)](../assets/figures/tutorials/first-interface-workflow.svg)
-  <figcaption>The first tutorial is entirely geometric. It creates saved materials, surfaces, a search, candidates, and one built interface without loading an atomistic calculator.</figcaption>
+[![Stacking from left to right. LiF touches oxygen in the cell interior. A lithium plane faces the next LiF slab across the periodic boundary. Both gaps are 1.5 Å.](../assets/figures/tutorials/first-interface-contacts.svg)](../assets/figures/tutorials/first-interface-contacts.svg)
+  <figcaption>The stacking normal points right. Each symbol projects a column of atoms along the second in-plane vector. The pale LiF plane belongs to the next copy of the cell.</figcaption>
 </figure>
 
-## Prerequisites
+## Run the example
 
-Use CALM with the `science` and `project` extras. Check the dependencies before starting.
+Follow the [installation guide](../install.md) for the `science` and `project` dependencies. Check the imports in your active environment.
 
 ```bash
 python -c "import calm, ase, spglib, sqlalchemy"
@@ -48,19 +28,17 @@ python examples/01_first_interface.py \
   --work-dir examples/work/first-interface
 ```
 
-## Workflow
+## Load the tutorial structures
 
-### 1. Use only the supported public API
-
-The canonical program imports all CALM objects from the top-level namespace:
+The excerpts below come from `examples/01_first_interface.py`. Run the script above for the full file and directory setup.
 
 ```python
 --8<-- "examples/01_first_interface.py:first-interface-imports"
 ```
 
-`tutorial_structure()` returns a fresh ASE `Atoms` object on each call. The material definitions therefore do not depend on mutable shared objects or repository files.
+`tutorial_structure()` returns a fresh ASE `Atoms` object on each call. You can modify one copy without affecting the next.
 
-### 2. Add materials and choose explicit surfaces
+## Choose which planes touch
 
 ```python
 --8<-- "examples/01_first_interface.py:first-interface-materials-surfaces"
@@ -75,13 +53,13 @@ The canonical program imports all CALM objects from the top-level namespace:
 
 Both interfaces have the same initial spacing, but different atoms meet at each one. CALM does not infer which termination is physically correct.
 
-### 3. Search for bounded coherent matches
+## Search for bounded coherent matches
 
 ```python
 --8<-- "examples/01_first_interface.py:first-interface-search"
 ```
 
-The search is bounded by four controls:
+A limit on the number of returned candidates does not shorten the enumeration.
 
 | Setting | Role in this tutorial |
 |---|---|
@@ -90,11 +68,11 @@ The search is bounded by four controls:
 | `max_atoms=1000` | Rejects candidate interfaces estimated to exceed 1000 atoms. |
 | `max_candidates=500` | Caps the number of retained candidates. |
 
-Check that `search.candidates` is nonempty before selecting a candidate. The search result itself provides candidate populations and Pareto membership; it is buildable without saving a project.
+Check that `search.candidates` is nonempty before selecting a candidate. In this run, 60 distinct matches pass the limits. The [animated construction](../understand/index.md) follows the selected pair from the cubic crystals to the final cell and explains why five LiF surface cells match four Li₂O cells.
 
 These bounds are deliberately permissive enough for a first run. They are not recommended settings for every material pair.
 
-### 4. Build and export one candidate
+## Build and export one candidate
 
 ```python
 --8<-- "examples/01_first_interface.py:first-interface-build-export"
@@ -110,7 +88,9 @@ the search and interface by name. You can build and export without a project.
 
 ## Inspect the result
 
-The program creates this directory layout:
+Open `first-interface_0000.vasp` in an atom viewer. Repeat the structure
+twice along the third cell vector so you can see the contact at the boundary.
+Compare the outermost planes of the two slabs with the side view above.
 
 ```text
 examples/work/first-interface/
@@ -118,55 +98,36 @@ examples/work/first-interface/
 └── outputs/
     ├── interfaces.csv
     ├── run-summary.json
-    └── <one exported VASP structure>
+    └── first-interface_0000.vasp
 ```
 
-The script saves the search and built interface in the project for later use. The files under `outputs/` are exports for inspection and use by other tools.
+The output table records the atom count and area. You can also inspect
+the same structure from Python without repeating the search.
 
-Inspect the machine-readable summary:
+```python
+from calm import open_project
 
-```bash
-python -m json.tool \
-  examples/work/first-interface/outputs/run-summary.json
+with open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
+    saved = project.load("first-interface_0000")
+    print(saved.stage, saved.n_atoms, round(saved.area_A2, 2))
 ```
 
-## Expected output
-
-The stable success conditions are:
-
-- the search contains at least one candidate;
-- one interface is saved;
-- the saved interface stage is `built`;
-- `interfaces.csv` and `run-summary.json` exist;
-- at least one VASP structure is exported.
-
-The outcome is one saved, constructed, and unrelaxed LiF/Li2O interface. Load it by name with `project.load("first-interface_0000")`. A verified run printed the following line, with the path shortened here.
+The stage is `built`. Check the atom count and area against `interfaces.csv`.
 
 ```text
-Built 88 atoms from 60 matches. Inspect …/outputs/first-interface_0000.vasp
+built 88 42.49
 ```
 
-The exact candidate count is not part of the tutorial contract. Changes to search algorithms, numerical tolerances, or tutorial structures may change that count while preserving the scientific workflow.
+The area is in Å². One LiF slab cell has 8 atoms and one Li₂O slab cell
+has 12. Check the total by counting the copies in the selected match,
+\(5 \times 8 + 4 \times 12 = 88\).
 
-## Interpretation
+## What the match tells you
 
-At this point CALM has established that the selected surfaces admit at least one bounded coherent periodic construction under the declared search limits. The project stores the search and the built interface by name, together with the inputs needed to interpret them.
+Geometric feasibility tells you that both slabs fit in the cell under the
+chosen strain limit. To assess stability, compare terminations and registries
+with a suitable potential and consistent energy references. In particular,
+the two contacts here have different outermost planes, so a cell energy
+alone cannot resolve the contribution from each contact.
 
-The result does **not** establish that:
-
-- the selected terminations are the most stable terminations;
-- the top-ranked candidate is the experimentally preferred interface;
-- the initial gap or registry is energetically favorable;
-- the coherent strain is physically accommodated by the real system; or
-- the unrelaxed structure is suitable for production simulation.
-
-## Limitations
-
-!!! warning "A built interface is not a validated interface"
-    Geometric feasibility is necessary for this coherent model, but it is not evidence of thermodynamic stability. A physically meaningful study must justify its terminations, cell size, strain, registry, calculator, relaxation protocol, and energy references.
-
-This tutorial chooses one candidate automatically to keep the first workflow short. In a real study, inspect the candidate population before construction.
-
-## Next step
-
-Continue with [Compare interface candidates](compare-candidates.md) to examine the size–mismatch tradeoff and make an explicit candidate-selection decision.
+[Compare candidates](compare-candidates.md) to investigate how much strain you could save by allowing more atoms.

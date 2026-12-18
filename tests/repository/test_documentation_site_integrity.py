@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import unicodedata
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +29,8 @@ def _text(path: Path) -> str:
 
 
 def _heading_slug(heading: str) -> str:
+    # Python-Markdown normalizes e.g. Li₂O to Li2O when generating IDs.
+    heading = unicodedata.normalize("NFKD", heading).encode("ascii", "ignore").decode()
     normalized = re.sub(r"<[^>]+>", "", heading)
     normalized = re.sub(r"[^\w\- ]", "", normalized.lower()).strip()
     return re.sub(r"[-\s]+", "-", normalized)
@@ -101,17 +104,26 @@ def test_generated_api_pages_are_renderable_and_link_to_greenfield_workflows() -
 def test_public_figures_have_one_explicit_authored_owner() -> None:
     figure_root = DOCS / "assets" / "figures"
     expected = {
-        "site/calm-workflow-map.svg": "index.md",
-        "tutorials/first-interface-workflow.svg": "learn/first-interface.md",
+        "site/lif-li2o-registry.svg": "index.md",
+        "tutorials/first-interface-contacts.svg": "learn/first-interface.md",
         "tutorials/candidate-selection.svg": "learn/compare-candidates.md",
         "tutorials/refine-relax-evaluate.svg": "learn/refine-relax-evaluate.md",
+        "understand/lif-li2o-build.svg": "understand/index.md",
+        "understand/lif-li2o-supercells.svg": "understand/index.md",
         "understand/surface-construction-workflow.svg": "understand/surface-models.md",
+        "understand/carbonate-cleavage.svg": "understand/molecular-cuts.md",
         "understand/cell-map-types.svg": "understand/surface-supercells.md",
         "understand/coupled-common-cell.svg": "understand/coherent-matching.md",
         "understand/coherent-misfit-principal-strain.svg": "understand/coherent-matching.md",
         "understand/pareto-strain-size.svg": "understand/coherent-matching.md",
         "understand/strain-partition-path.svg": "understand/strain-registry.md",
+        "understand/lif-li2o-pairings.svg": "understand/strain-registry.md",
         "understand/registry-translation-torus.svg": "understand/strain-registry.md",
+        "understand/oblique-edges.svg": "understand/oblique-matching.md",
+        "understand/oblique-directions.svg": "understand/oblique-matching.md",
+        "understand/oblique-partition.svg": "understand/oblique-matching.md",
+        "understand/square-oblique-strains.svg": "understand/oblique-matching.md",
+        "understand/square-oblique-registry.svg": "understand/oblique-matching.md",
         "understand/interface-energy-reference-cycles.svg": "understand/energetics.md",
     }
     actual = {

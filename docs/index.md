@@ -1,132 +1,81 @@
-# CALM: coherent interface modeling
+---
+hide:
+  - navigation
+  - toc
+description: Find coherent matches between crystal surfaces and build periodic atomistic interfaces in Python.
+---
 
-<p class="calm-lede">CALM builds periodic coherent solid–solid interface models from bulk structures and explicit surfaces, with optional calculator-backed refinement, relaxation, and energetics.</p>
+<div class="calm-intro" markdown>
+<div markdown>
 
-<div class="calm-page-facts" markdown>
-- **First workflow:** standalone, calculator-free interface construction
-- **Public API:** one top-level `calm` namespace
-- **Saved work:** optional named snapshots
-- **Optional stages:** calculator-backed refinement, relaxation, and energetics
+# Coherent interfaces between crystals
+
+<p class="calm-lede">How much must two crystals stretch to share a periodic cell? CALM is a Python library for finding lattice matches, comparing strain against atom count and building atomistic models.</p>
+
+[Install CALM](install.md){ .md-button .md-button--primary }
+[First interface](learn/first-interface.md){ .md-button }
+
+[From bulk to interface](understand/index.md) · [Python API](reference/public-api.md)
+
+</div>
+<figure class="calm-figure calm-registry" markdown>
+
+[![LiF(100) and Li₂O(100) viewed down the surface normal. Small Li dots and larger F dots form a tilted net. Oxygen rings form a square net. The outline marks one common cell.](assets/figures/site/lif-li2o-registry.svg)](assets/figures/site/lif-li2o-registry.svg)
+
+<div class="registry-controls" hidden>
+  <button type="button">Play</button>
+  <label for="registry-x">Shift Li₂O</label>
+  <input id="registry-x" type="range" min="0" max="1" step="0.01" value="0">
+  <output for="registry-x">0.00</output>
+</div>
+<figcaption>LiF(100) meets Li₂O(100), viewed from above. Moving the oxygen plane by one cell width restores the same registry.</figcaption>
+</figure>
 </div>
 
-## What CALM does
+## A match for LiF and Li₂O
 
-CALM supports a connected scientific workflow:
+<div class="calm-example" markdown>
+<div markdown>
 
-- import or prepare bulk material structures;
-- generate finite surface models for explicit Miller orientations;
-- select the exact surface terminations that will meet;
-- search bounded surface supercells for coherent periodic matches;
-- inspect size, strain, buildability, and Pareto tradeoffs;
-- construct one or more atomistic interfaces;
-- refine strain allocation and in-plane registry;
-- run optional calculator-backed relaxation and energy workflows; and
-- save, query and export exact results with their provenance.
+The smallest pairing puts one surface cell on each side. It takes just **20 atoms** but requires a principal logarithmic strain of **0.131**. With five LiF cells against four Li₂O cells, the strain falls to **0.019**.
 
-Start with standalone scientific objects and operations:
+After [installing CALM](install.md), run the example to build the second match. It uses two crystals shipped with CALM and runs in memory without a calculator or project.
+
+</div>
+<div markdown>
 
 ```python
 import calm
 
-material = calm.Material.from_ase(calm.tutorial_structure("lif"))
-surface = calm.generate_surfaces(material, miller=(1, 0, 0), layers=4).one(
-    termination_top="LiF", termination_shift=0,
-)
+a = calm.generate_surfaces(
+    calm.tutorial_structure("lif"), miller=(1, 0, 0), layers=4
+).one(termination_top="LiF", termination_shift=0)
+b = calm.generate_surfaces(
+    calm.tutorial_structure("li2o"), miller=(1, 0, 0), layers=4
+).one(termination_bottom="O", termination_shift=1)
+
+search = calm.search_interfaces(a, b, max_principal_strain=0.15)
+match = search.top(1)[0]
+interface = match.build(alpha=0.5, gap=1.5)
+print(interface.n_atoms, round(interface.area_A2, 2))
 ```
-
-Use `calm.open_project()` only when saved snapshots or queries are useful.
-
-## Workflow at a glance
-
-<figure class="calm-figure calm-figure--wide" markdown>
-
-[![CALM workflow from bulk materials through surfaces, coherent matching, candidate selection, interface construction, optional calculator-backed refinement and relaxation, energy references, and optional snapshot projects.](assets/figures/site/calm-workflow-map.svg)](assets/figures/site/calm-workflow-map.svg)
-  <figcaption>The geometry path through interface construction does not require a calculator. Refinement metrics based on energy, relaxation, raw energies, and calculated reference states require a compatible calculator. A project can retain the exact inputs and provenance at each stage.</figcaption>
-</figure>
-
-The workflow has three distinct evidence layers:
-
-1. **Geometry:** surfaces, coherent matches, candidates, and constructed interfaces.
-2. **Calculator-backed results:** refined registries, relaxed structures, raw energies, and reference calculations.
-3. **Derived scientific quantities:** values such as work of adhesion, available only when the required compatible references and conventions are explicit.
-
-A later layer does not retroactively validate the assumptions of an earlier one. For example, relaxation convergence does not prove that the selected termination or coherent model is physically preferred.
-
-## Start with one interface
-
-The shortest path is the standalone calculator-free first tutorial. From the repository root:
-
-```bash
-conda env create -f environments/calm-science.yml
-conda activate calm-science
-python -m pip install -e . --no-deps
-python environments/validate_environment.py --profile science
-python examples/01_first_interface.py \
-  --work-dir examples/work/first-interface
-```
-
-The program uses package-owned LiF and Li₂O structures and creates:
 
 ```text
-examples/work/first-interface/
-├── first-interface.calm/
-└── outputs/
-    ├── interfaces.csv
-    ├── run-summary.json
-    └── <exported interface structure>
+88 42.49
 ```
 
-The result is saved and buildable, but it is **constructed and unrelaxed**. Continue with [Build your first interface](learn/first-interface.md) for the decisions and interpretation behind each operation.
-
-## Choose your path
-
-<div class="calm-card-grid" markdown>
-- **Learn CALM**<br>
-  Follow three tested tutorials: [build an interface](learn/first-interface.md), [compare candidates](learn/compare-candidates.md), then [refine, relax, and evaluate](learn/refine-relax-evaluate.md).
-
-- **Use CALM**<br>Follow standalone workflows for [materials](use/materials.md), [surfaces](use/surfaces.md), [searches](use/searches.md), [construction and refinement](use/build-refine.md), or [relaxation and evaluation](use/relax-evaluate.md); then add [optional projects](use/projects.md).
-
-- **Understand the science**<br>
-  Read the interpretation-oriented chapters on [surface models](understand/surface-models.md), [surface supercells](understand/surface-supercells.md), [coherent matching and strain](understand/coherent-matching.md), [strain partitioning and registry](understand/strain-registry.md), and [energy reference conventions](understand/energetics.md).
-
-- **Look something up**<br>
-  Use the [public API reference](reference/public-api.md), [units and conventions](reference/units-conventions.md), [terminology](reference/terminology.md), [supported scope](reference/supported-scope.md), [calculator support](reference/calculator-support.md), or the two troubleshooting indexes.
+</div>
 </div>
 
-## Scientific limits
+## What's in the cell?
 
-CALM makes modeling choices explicit; it does not make them scientifically correct by itself.
+The area of **42.49 Å²** belongs to one contact. Inside the cell, oxygen faces LiF.
+At the periodic boundary, lithium faces the next LiF slab. Both gaps start at
+1.5 Å. The coordinates are unrelaxed. See [strain and registry](understand/strain-registry.md#registry-coordinates) for the meaning of the shift.
 
-CALM does not infer:
+- [Compare candidates](learn/compare-candidates.md) to see how much mismatch you can remove with a larger cell.
+- [Choose surface terminations](use/surfaces.md) when starting from your own crystals.
+- [Save and reopen a project](use/projects.md) to recover the same geometry later.
+- [Calculate adhesion for Cu/Ni](learn/refine-relax-evaluate.md) with a calculator and separate surface references.
 
-- the physically stable surface termination;
-- whether a coherent interface is preferred over an incoherent, defective, reconstructed, charged, or chemically transformed interface;
-- whether the lowest-strain or highest-ranked geometric candidate is experimentally preferred;
-- whether an installed calculator is accurate for the selected elements and environments;
-- whether a converged relaxation is the global minimum; or
-- which thermodynamic reference convention answers the scientific question.
-
-A low-strain candidate is a useful geometric result, not a stability prediction. A calculator that executes successfully is technically usable, not automatically scientifically suitable. A derived interfacial quantity is meaningful only with its declared area, interface multiplicity, calculator identity, structures, relaxation protocol, and reference cycle.
-
-See [Supported scientific scope](reference/supported-scope.md) before interpreting CALM outputs beyond their declared workflow stage.
-
-## Public API
-
-All supported imports originate from `calm`:
-
-```python
-from calm import Material, SearchSettings, open_project, tutorial_structure
-
-project = open_project("study.calm")
-material = Material.from_ase(tutorial_structure("lif"), name="LiF")
-settings = SearchSettings(max_principal_strain=0.10)
-```
-
-Do not teach or depend on implementation package paths. The [public API overview](reference/public-api.md) explains the supported boundary and links to exact live signatures.
-
-## Next step
-
-- New installation: [Install CALM](install.md)
-- First successful workflow: [Build your first interface](learn/first-interface.md)
-- Existing study: [Projects](use/projects.md)
-- Scientific interpretation: [Understand](understand/surface-models.md)
+The search ranks geometry. Predicting [which interface is stable](reference/supported-scope.md) requires a physical model and an energy comparison.

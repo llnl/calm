@@ -16,19 +16,9 @@ PAGES = {
     "surface-supercells": DOCS / "surface-supercells.md",
     "coherent-matching": DOCS / "coherent-matching.md",
     "strain-registry": DOCS / "strain-registry.md",
+    "oblique-matching": DOCS / "oblique-matching.md",
     "energetics": DOCS / "energetics.md",
 }
-
-HEADINGS = (
-    "Scientific question",
-    "Physical interpretation",
-    "Definition",
-    "How CALM uses it",
-    "What the user controls",
-    "Assumptions and limitations",
-    "Related workflow",
-    "References",
-)
 
 
 def _text(name: str) -> str:
@@ -39,7 +29,7 @@ def _compact(value: str) -> str:
     return re.sub(r"\s+", " ", value)
 
 
-def test_understand_pages_are_complete_and_share_one_anatomy() -> None:
+def test_theory_chapters_have_topic_headings_figures_and_references() -> None:
     for path in PAGES.values():
         text = path.read_text(encoding="utf-8")
         assert STUB_MARKER not in text
@@ -47,8 +37,8 @@ def test_understand_pages_are_complete_and_share_one_anatomy() -> None:
         assert text.count("<figure") >= 1
         assert "calm-lede" in text
         assert "doi.org/" in text
-        for heading in HEADINGS:
-            assert f"## {heading}" in text, f"{path}: missing {heading}"
+        assert "## References" in text
+        assert len(re.findall(r"^## ", text, re.M)) >= 3
 
 
 def test_surface_model_chapter_separates_geometry_from_model_choices() -> None:
@@ -76,6 +66,8 @@ def test_surface_supercell_chapter_defines_basis_supercell_and_deformation() -> 
         "index is",
         "Only the last operation is strain",
         "No candidates",
+        "Hermite normal form",
+        "Gauss reduction",
     ):
         assert phrase in compact
     for token in (
@@ -104,7 +96,11 @@ def test_coherent_matching_chapter_matches_public_candidate_quantities() -> None
         assert token in text
     for phrase in (
         "not an elastic energy",
-        "not a scientific ranking",
+        "full admitted population",
+        "lattice saturation",
+        "unimodular change of basis",
+        "IncompleteSearchError",
+        "max_candidates",
         "Low mismatch does not imply",
         "Changing bounds can change the front",
     ):
@@ -123,6 +119,10 @@ def test_strain_registry_chapter_defines_alpha_endpoints_and_periodicity() -> No
     text = _text("strain-registry")
     compact = _compact(text)
     for phrase in (
+        "periodic_gap",
+        "Metropolis",
+        "gamma_eV_per_A2",
+        "potential_energy_density_eV_per_A2",
         "alpha=0",
         "alpha=1",
         "geometric midpoint in metric space",
@@ -145,7 +145,8 @@ def test_energetics_chapter_keeps_relaxation_and_reference_meaning_separate() ->
         "work_of_separation_unrelaxed_surfaces",
         "work_of_adhesion_relaxed_surfaces",
         "EnergyConvention.reference_capability()",
-        "n_interfaces",
+        "n_interfaces=2",
+        "authoritative_interface_area",
         "16.02176634",
     ):
         assert token in text

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 import sys
 import tomllib
@@ -34,13 +35,11 @@ def test_home_and_install_pages_are_complete_and_follow_the_contract() -> None:
     contract = _contract()
     assert _headings(HOME) == contract["page_anatomy"]["home"]
     assert _headings(INSTALL) == contract["page_anatomy"]["install"]
-    minimum_words = {HOME: 650, INSTALL: 900}
     for path in (HOME, INSTALL):
         text = path.read_text(encoding="utf-8")
         assert STUB_MARKER not in text
         assert "calm-lede" in text
         assert "```" in text
-        assert len(text.split()) >= minimum_words[path]
 
 
 def test_home_routes_every_reader_mode_and_states_scientific_boundaries() -> None:
@@ -48,23 +47,39 @@ def test_home_routes_every_reader_mode_and_states_scientific_boundaries() -> Non
     for target in (
         "learn/first-interface.md",
         "use/projects.md",
-        "understand/surface-models.md",
+        "understand/index.md",
+        "understand/strain-registry.md",
         "reference/public-api.md",
         "reference/supported-scope.md",
         "install.md",
     ):
         assert target in text
     for phrase in (
-        "calculator-free",
-        "constructed and unrelaxed",
-        "does not infer",
-        "does not prove",
-        "scientifically suitable",
-        "All supported imports originate from `calm`",
+        "without a calculator or project",
+        "unrelaxed",
+        "periodic boundary",
+        "calm.search_interfaces",
+        "match.build(",
     ):
         assert phrase in text
-    assert "assets/figures/site/calm-workflow-map.svg" in text
-    assert text.count("calm-workflow-map.svg") == 2
+    assert "assets/figures/site/lif-li2o-registry.svg" in text
+    assert text.count("lif-li2o-registry.svg") == 2
+
+
+def test_home_example_builds_the_documented_pair_and_area(capsys) -> None:
+    text = HOME.read_text(encoding="utf-8")
+    code, = re.findall(r"```python\n(.*?)\n```", text, flags=re.S)
+    output, = re.findall(r"```text\n(.*?)\n```", text, flags=re.S)
+    namespace = {}
+    exec(compile(code, str(HOME), "exec"), namespace)
+    assert capsys.readouterr().out.strip() == output
+    model = namespace["interface"]
+    assert (model.candidate.k_a, model.candidate.k_b) == (5, 4)
+    assert model.stage == "built"
+    assert model.gap == model.periodic_gap == 1.5
+    assert model.n_atoms == 5 * model.surface_a.n_atoms + 4 * model.surface_b.n_atoms
+    expected_area = (5 * model.surface_a.area * 4 * model.surface_b.area) ** 0.5
+    assert abs(model.area_A2 - expected_area) < 1e-8
 
 
 def test_install_page_matches_supported_python_and_dependency_layers() -> None:
@@ -76,11 +91,12 @@ def test_install_page_matches_supported_python_and_dependency_layers() -> None:
         "**Base**",
         "**Science extra**",
         "**Project extra**",
-        "**Calculator provider**",
+        "Calculator provider",
+        "conda activate calm",
         "python -m pip install -e .",
         'python -m pip install -e ".[science]"',
         'python -m pip install -e ".[science,project]"',
-        "environments/calm-science.yml",
+        "environments/calm.yml",
         "--profile science",
     ):
         assert token in text
