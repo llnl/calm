@@ -17,11 +17,27 @@ if not relaxation.converged:
     raise RuntimeError(relaxation.termination_reason)
 ```
 
-The result contains the exact input interface, terminal geometry, final force,
-step count, calculator evidence, and convergence status. Convergence means the
-declared optimizer stopping criterion was met; it does not prove a unique or
-global minimum. If relaxation is not converged, do not use it as a relaxed
-reference state.
+When `relaxation.status == "nonconverged"`, `converged` is false and
+`interface` is `None`. Inspect `terminal_interface` for short contacts and
+read `termination_reason`, `n_steps` and `max_force_eV_per_A`. If the step
+budget ran out (`maximum_steps_reached`) with sensible geometry, try more
+steps at the same force threshold. A final force alone gives no trend. Otherwise check both gaps, constraints
+and calculator support before repeating. A calculator exception requires
+[separate diagnosis](../reference/troubleshooting-calculations.md).
+
+Continue only after convergence. Meeting the stopping criterion does
+not establish a global minimum. See the [relaxation result fields](../reference/api/returned-objects.md#relaxationresult).
+
+In the [Cu/Ni tutorial](../learn/refine-relax-evaluate.md#relax-the-registry-refined-interface),
+both contacts narrow as the atoms move within a fixed cell. The figure
+uses that tutorial’s 0.5 eV/Å stopping threshold. The tighter 0.03 eV/Å
+threshold above can require further steps.
+
+<figure class="calm-figure" markdown>
+
+[![The cell height stays at 8.365 Å. The two Cu planes move apart by 0.114 Å each along the normal and the Ni planes by 0.094 Å each.](../assets/figures/use/fixed-cell-relaxation.svg)](../assets/figures/use/fixed-cell-relaxation.svg)
+  <figcaption>ASE EMT relaxation of the registry selected in the tutorial. Positions are drawn to scale. Arrows magnify only the normal displacement by a factor of eight. Each outline spans two in-plane repeats and one repeat along the normal. Each row shows two images of one site. Positive Δz points upward.</figcaption>
+</figure>
 
 ## Raw potential energy
 
@@ -56,7 +72,9 @@ Omit this argument for strained-bulk references.
 For a two-contact periodic bicrystal, `n_interfaces=2` reports an average over
 the two junctions. The junctions may have different terminations.
 
-Example for work of adhesion from a converged fixed-cell interface:
+The [Cu/Ni example](../learn/refine-relax-evaluate.md) shows the relaxed
+bicrystal and the two isolated slabs. To calculate the work of adhesion
+from a converged fixed-cell interface, use the following convention.
 
 ```python
 convention = calm.EnergyConvention(

@@ -107,7 +107,7 @@ def test_coherent_matching_chapter_matches_public_candidate_quantities() -> None
         assert phrase in compact
     for figure in (
         "coupled-common-cell.svg",
-        "coherent-misfit-principal-strain.svg",
+        "shear-diagonals.svg",
         "pareto-strain-size.svg",
     ):
         assert figure in text

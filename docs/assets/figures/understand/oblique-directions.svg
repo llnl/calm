@@ -81,7 +81,7 @@
       .guide {stroke:#496477;stroke-width:1.8;stroke-dasharray:5 5;fill:none}
     </style>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Unit circle and right stretch" >
-<text x="139" y="31" class="heading" text-anchor="middle">Stretch ellipse</text>
+<text x="139" y="31" class="tick" text-anchor="middle">Right stretch U · rotation removed</text>
 <text x="453" y="31" class="heading" text-anchor="middle">Log length change</text>
 <line x1="16" y1="161" x2="263" y2="161" class="rule"/>
 <line x1="139" y1="51" x2="139" y2="271" class="rule"/>

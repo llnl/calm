@@ -3,6 +3,13 @@
 See [surface generation](../../use/surfaces.md) and [construction and refinement](../../use/build-refine.md).
 For reference settings and units see [energy conventions](../../understand/energetics.md).
 
+Where a call accepts `settings` and `**controls`, pass either the named settings
+object or its fields as keywords. Supplying both raises `TypeError`.
+For example, `settings=calm.SearchSettings(max_atoms=200)` and `max_atoms=200`
+are alternative ways to set the same bound. Explicit parameters such as
+`potential` remain separate. A signature default of `<factory>` creates a fresh
+value on each call.
+
 ## `Material` { #material }
 
 Import: `calm.Material`. Immutable validated snapshot of one periodic bulk-material state.
@@ -25,7 +32,7 @@ Request `properties=("energy",)` for an energy-only calculator. Values in
 N×3 in eV/Å with fixed sites zeroed, and stress is a six-vector in eV/Å³
 in ASE order xx, yy, zz, yz, xz, xy. ASE accepts either this form or a 3×3
 stress tensor. Missing, malformed or nonfinite requested outputs raise
-`CalculatorExecutionError`. CALM checks forces before applying `FixAtoms`.
+`calm.CalculationError`. CALM checks forces before applying `FixAtoms`.
 
 ## `Potential` { #potential }
 
@@ -79,6 +86,15 @@ calm.BulkOptimizationSettings(
 ) -> None
 ```
 
+**Fields**
+
+| Field | Meaning |
+| --- | --- |
+| `fmax` | Positive optimizer residual threshold in eV/Å. At fixed cell this limits the maximum force norm. With cell relaxation it also includes scaled cell gradients. Default is ``0.03``. |
+| `steps` | Maximum number of optimizer steps. Default is ``500``. |
+| `relax_cell` | Allow the bulk cell to change as well as the positions. Requires stress from the calculator. Default is ``True``. |
+| `optimizer` | ASE optimizer name. Choose ``"BFGS"``, ``"LBFGS"`` or ``"FIRE"``. The default is ``"BFGS"``. |
+
 **Key attributes:** `fmax`, `steps`, `relax_cell`, `optimizer`
 
 **Public operations**
@@ -130,7 +146,7 @@ See [Preview thickness before building](../../use/surfaces.md#preview-thickness-
 
 ## `generate_surfaces` { #generate-surfaces }
 
-Import: `calm.generate_surfaces`. Generate every baseline decorated termination as standalone surfaces.
+Import: `calm.generate_surfaces`. Return the distinct slab cuts for the signed orientation.
 
 ```text
 calm.generate_surfaces(
@@ -143,6 +159,7 @@ calm.generate_surfaces(
 ) -> SurfaceCollection
 ```
 
+Supplying both or neither sizing option raises `ValueError`.
 Supply either `layers` for an exact stacking count or `thickness`
 for a minimum atom span in Å. Omit `vacuum` for an interface. A positive
 value pads each side of an isolated slab in Å. Use `build(gap=...)` for
@@ -151,7 +168,7 @@ references. Inspect the selected cut in `surface.generation["construction"]`.
 
 ## `search_interfaces` { #search-interfaces }
 
-Import: `calm.search_interfaces`. Search two ordered Surface snapshots using CALM's coupled-v2 kernel.
+Import: `calm.search_interfaces`. Match the top face of A to the bottom face of B within the requested bounds.
 
 ```text
 calm.search_interfaces(
@@ -162,6 +179,13 @@ calm.search_interfaces(
     **controls: Any,
 ) -> InterfaceSearchResult
 ```
+
+Pass `settings` or standalone keyword controls. Mixing them raises `TypeError`.
+The inclusive strain cutoff tests the maximum absolute principal log
+mismatch of each unstrained pair. See the [Mg/ZnO comparison](../../use/searches.md#compare-search-limits-on-mg-and-zno).
+Returns a completed search even if no candidates are admitted or retained.
+A computational bound that prevents completion raises `calm.IncompleteSearchError`.
+`max_candidates` limits retention, not the population used to determine the Pareto front.
 
 ## `SearchSettings` { #searchsettings }
 
@@ -186,7 +210,7 @@ calm.SearchSettings(
 
 | Field | Meaning |
 | --- | --- |
-| `max_principal_strain` | Inclusive upper bound on the absolute principal Hencky strain admitted for either side. Dimensionless. Default: ``0.10``. |
+| `max_principal_strain` | Inclusive upper bound on the absolute principal Hencky mismatch between the unstrained paired cells, before strain partitioning. Dimensionless. Default: ``0.10``. |
 | `max_atoms` | Inclusive upper bound on the estimated interface atom count. ``None`` disables the public atom-count gate. Default: ``1000``. |
 | `max_supercell_index` | Largest positive surface-supercell index enumerated for each side. Default: ``12``. |
 | `max_candidates` | Maximum number of ranked candidates returned after the complete admitted population is classified. ``None`` uses the default result limit. Default: ``25``. |
@@ -338,6 +362,10 @@ calm.relax_interface(
 ) -> RelaxationResult
 ```
 
+Check `converged` before using `interface`. A nonconverged result
+keeps `terminal_interface` and `termination_reason` for diagnosis.
+[Check the stopping criterion](../../use/relax-evaluate.md#relax-at-fixed-cell).
+
 ## `evaluate_energy` { #evaluate-energy }
 
 Import: `calm.evaluate_energy`. Evaluate raw total potential energy for one exact interface snapshot.
@@ -352,6 +380,9 @@ calm.evaluate_energy(
     **controls: Any,
 ) -> EnergyResult
 ```
+
+The raw total is in eV for the whole cell. A failed calculator
+evaluation can raise `calm.CalculationError`.
 
 ## `ManualReferenceEvidence` { #manualreferenceevidence }
 
@@ -429,6 +460,10 @@ calm.derive_interfacial_energy(
 ) -> InterfacialEnergyResult
 ```
 
+Use compatible energies and references for the same target.
+Inspect `value_eV_per_A2` and `value_J_per_m2`. Inconsistent reference
+evidence can raise `calm.IncompatibleReferenceError`.
+
 ## `RelaxSettings` { #relaxsettings }
 
 Import: `calm.RelaxSettings`. Control structural relaxation and convergence.
@@ -490,16 +525,19 @@ calm.EnergyConvention(
 | Field | Meaning |
 | --- | --- |
 | `formula` | Exact reference-process identifier. Supported values are ``"interface_excess_strained_bulk"``, ``"work_of_separation_unrelaxed_surfaces"``, and ``"work_of_adhesion_relaxed_surfaces"``. |
-| `n_interfaces` | Positive number of equivalent interfaces represented by the periodic cell. There is no inferred default. |
-| `area_source` | Area used in the normalization denominator. ``"authoritative_interface_area"`` uses the realized atomistic cell; ``"prototype_interface_area"`` uses the search prototype area. Default: ``"authoritative_interface_area"``. |
+| `n_interfaces` | Contact count in the periodic repeat. Required, with no default. Use ``2`` for the periodic bicrystal. The result is a mean even when the two contacts differ chemically. |
+| `area_source` | Choice of area for one contact in Å². The standalone two-contact calculation requires the realized cell area, the default ``"authoritative_interface_area"``. |
 
 **Key attributes:** `formula`, `n_interfaces`, `area_source`, `quantity`
 
 **Public operations**
 
-- `reference_capability() -> ReferenceEnergyCapability`
+- `reference_capability() -> ReferenceCapability`
 - `validate() -> None`
 - `to_dict() -> dict[str, Any]`
+
+See [ReferenceCapability](returned-objects.md#types-referencecapability)
+for the result of `reference_capability()`.
 
 ## `ReferenceEnergySettings` { #referenceenergysettings }
 

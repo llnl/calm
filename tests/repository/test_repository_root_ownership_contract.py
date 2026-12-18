@@ -30,6 +30,7 @@ def test_repository_root_checker_accepts_the_current_tree() -> None:
         ".gitignore",
         ".gitlab-ci.yml",
         "AGENTS.md",
+        "DOCUMENTATION_STYLE.md",
         "LICENSE",
         "MANIFEST.in",
         "NOTICE",
@@ -53,6 +54,7 @@ def test_repository_root_checker_accepts_the_current_tree() -> None:
         "engineering",
         "environments",
         "examples",
+        "sphinx-manual",
         "tests",
     ]
     assert summary.startswith("CALM repository-root ownership is consistent:")

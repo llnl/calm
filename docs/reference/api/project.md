@@ -1,5 +1,20 @@
 # Snapshot project operations
 
+## `open_project` { #open-project }
+
+Import: `calm.open_project`. Create a local study or reopen its saved calculations.
+
+```text
+calm.open_project(
+    path: str | Path,
+    *,
+    potential: Potential | None = None,
+    read_only: bool = False,
+    retention: str = 'final',
+    trajectory_directory: str | Path | None = None,
+) -> Project
+```
+
 `calm.open_project(path)` returns a `calm.Project` for optional snapshot persistence.
 A new project is permanently geometry-only unless created with
 `calm.open_project(path, potential=potential)`. Reopening by path preserves
@@ -9,9 +24,15 @@ without creating files or allowing writes. Opening a project is passive.
 Standalone scientific operations do not require a project. CALM rejects incompatible
 project files without migrating or modifying them.
 
+A missing read-only project raises `FileNotFoundError`. A conflicting
+potential or a write through a read-only project raises `calm.ProjectPersistenceError`.
+For [an exact round trip](../../use/projects.md#recover-the-match-used-in-a-build),
+compare the loaded build’s candidate with its saved search by `occurrence_id`.
+
 Searches share identical recipes and surface evidence. Each returned
 candidate retains its original search, position, rank and buildability.
-The name and all required data are committed together.
+The name and all required data are saved together. This example uses
+the [two selected slabs](../../learn/first-interface.md#choose-which-planes-touch) from the first lesson.
 
 ```python
 import calm
@@ -19,7 +40,8 @@ import calm
 search = calm.search_interfaces(surface_a, surface_b)
 with calm.open_project("study.calm") as project:
     project.save(search, name="surface-pair-search")
-    reopened = project.load("surface-pair-search")
+with calm.open_project("study.calm", read_only=True) as reader:
+    reopened = reader.load("surface-pair-search")
 ```
 
 Use [Projects](../../use/projects.md) to organize saved results and selections.

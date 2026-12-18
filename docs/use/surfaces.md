@@ -4,6 +4,18 @@
 
 ## Generate and select
 
+Choose the signed Miller indices in the standardized conventional cell.
+Changing orientation changes which translations lie in the plane.
+Reversing all signs reverses the normal, so check the face order again.
+At fixed orientation, the cut (`termination_shift`) selects the stacking
+sequence at the boundary. Changing the thickness can change the opposite
+face and the number of atoms in every candidate. Compare **both** faces
+and composition before attributing a change in energy to thickness alone.
+
+Start with [the LiF slab](../learn/first-interface.md#choose-which-planes-touch).
+The [surface generation reference](../reference/api/inputs-settings.md#generate-surfaces)
+gives the sizing options.
+
 ```python
 import calm
 
@@ -13,6 +25,9 @@ surfaces = calm.generate_surfaces(
     miller=(1, 0, 0),
     layers=4,
 )
+for slab in surfaces:
+    print(slab.termination_shift, slab.termination_bottom, slab.termination_top)
+
 surface_a = surfaces.one(termination_top="LiF", termination_shift=0)
 print(surface_a.miller, surface_a.termination_top)
 print(surface_a.generation["construction"])
@@ -38,8 +53,10 @@ surface_b = calm.generate_surfaces(
 ).one(termination_bottom="O", termination_shift=1)
 ```
 
-`SurfaceCollection.one()` requires exactly one match and raises on no match or
-ambiguity. Enumeration order is not a surface-stability ranking. CALM does not
+If `SurfaceCollection.one()` raises `LookupError`, compare the available
+faces with the request and correct or remove a conflicting criterion.
+For `calm.AmbiguousSelectionError`, narrow the choices by specifying
+the other face or `termination_shift`. Enumeration order is not a surface-stability ranking. CALM does not
 infer the physically preferred cleavage or termination.
 
 For a molecular crystal, [check which bonds the selected cut preserves](../understand/molecular-cuts.md).
@@ -83,6 +100,12 @@ for row in rows:
 - `generation` predicts the shared count used by
   `generate_surfaces(..., thickness=7.0)`. CALM starts with an estimate
   from conventional plane spacing and requires every cut to meet the target.
+
+<figure class="calm-figure" markdown>
+
+[![Three four-step Li₂O(111) cuts aligned on their bottom planes. The two Li faces of shift 1 are closer together than the outer planes of shifts 0 and 2.](../assets/figures/use/oxide-thickness.svg)](../assets/figures/use/oxide-thickness.svg)
+  <figcaption>The three slabs generated for the 7 Å target each contain twelve atoms per primitive surface cell. Each side view shows two in-plane repeats. The brackets measure the occupied span. The dashed line marks the requested minimum above the bottom plane.</figcaption>
+</figure>
 
 Inspect `thickness_A`, `overshoot_A` and `n_atoms` in each size before
 choosing. Counts are for one primitive surface cell. If
@@ -173,6 +196,17 @@ the species and positions at **both** contacts in a common frame.
 If you add just one Cu step and realign the first contact, the registry
 across the periodic boundary can change even when both gaps still
 measure 2.4 Å.
+
+The four-plane comparison below adjusts the Ni translation to restore
+the interior registry of the three-plane model. Follow the top two
+rows across the periodic contact. The first Cu plane of the next
+repeat now sits directly above the last Ni plane.
+
+<figure class="calm-figure" markdown>
+
+[![With three or six Cu planes the next Cu image occupies site A above Ni at C. With four Cu planes both occupy site C.](../assets/figures/use/cu-stacking.svg)](../assets/figures/use/cu-stacking.svg)
+  <figcaption>A, B and C label lateral positions in the close-packed stacking sequence. The dashed lines mark the two 2.4 Å contacts. Ni has three planes in every model. The extra Cu row above Ni belongs to the next repeat.</figcaption>
+</figure>
 
 ## Understand a rejected thickness request
 

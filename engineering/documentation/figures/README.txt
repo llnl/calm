@@ -1,12 +1,8 @@
 CALM documentation figure tools
 =================================
 
-Getting started publishes three tutorial-owned SVG figures. Their
-single source of truth is:
-
-    engineering/documentation/figures/generate_tutorial_figures.py
-
-Regenerate or validate the committed tutorial figures:
+Getting started publishes six tutorial-owned SVG figures. Run these commands
+to regenerate the images and check that the committed copies match.
 
     python engineering/documentation/figures/generate_tutorial_figures.py
     python engineering/documentation/figures/generate_tutorial_figures.py --check
@@ -16,7 +12,31 @@ Write the same figures to an explicit preview directory:
     python engineering/documentation/figures/generate_tutorial_figures.py \
       --output-dir /tmp/calm-tutorial-figures
 
-Theory publishes eighteen SVG figures, including fourteen interactive sequences.
+The User guide publishes six static comparisons. Run
+
+    python engineering/documentation/figures/generate_guide_figures.py
+    python engineering/documentation/figures/generate_guide_figures.py --check
+
+guide_views.py builds the conventional and primitive copper cells, three
+oxide terminations, the Cu(111) stacking series, the Mg/ZnO correspondences
+and both contact-gap settings. In the four-plane control, align Ni on the
+same Cu top site before checking the boundary. For the fixed-cell view,
+capture_cu_ni.py records the registry minimum before relaxation alongside
+the relaxed target. Use minimum-image displacements for the arrows.
+atom_views.py uses ASE to project the structures into the vector drawings.
+
+Theory publishes twenty-two SVG figures, including manual comparisons.
+crystal_diagrams.py projects the positive (100) face of the LiF cube, checks
+two O–Li images with diagnose_molecular_cut and shows the two 88-atom
+correspondences before strain sharing. The reference-state diagram reads
+the strained conventional cells and freshly cleaved slabs captured in
+cu_ni.json, alongside the relaxed structures. The displayed bulk totals
+are weighted to the joined cell composition.
+The static cut, paired grids with strain curves and two contact windows
+are drawn by theory_views.surface_cuts, theory_views.strain_partition
+and interface_views.contact_view. Run both generators above and below.
+The cut panels align the same nine planes, the grid panels share a scale,
+and the contact panels use the same normal and magnification.
 Their public inventory and page ownership are defined by:
 
     engineering/documentation/figures/generate_understand_figures.py
@@ -33,7 +53,7 @@ Write the same figures to an explicit preview directory:
 
 The lower-level scientific and lattice generators remain reusable source
 recipes. They write to the ignored `build/documentation-figures/` tree by
-default; the dedicated tutorial, theory, and site generators are the only
+default; the dedicated tutorial, guide, theory, and site generators are the only
 owners of committed MkDocs figure assets.
 
 Preview the complete scientific recipe set:
@@ -58,7 +78,7 @@ List all maintained lattice recipes:
 The figure tools use repository-owned Python code and do not add runtime
 requirements to CALM's public package.
 
-Regenerate or validate the home page registry view:
+Regenerate or validate the registry view in the strain and registry chapter:
 
     python engineering/documentation/figures/generate_site_figures.py
     python engineering/documentation/figures/generate_site_figures.py --check
@@ -68,10 +88,13 @@ LiF/Li₂O illustrations
 
 Use the environment in environments/calm.yml with the checkout installed.
 interface_views.py builds the first example through the public CALM API. It
-projects the two contacting planes along the normal for the home page and
-projects the whole cell along the second in-plane vector for the first lesson.
-Circles are site markers, not ionic radii. The comparison plot uses the second
-lesson's search and marks both coincident 224-atom matches.
+projects the two contacting planes along the normal for the registry view
+and shows both contact windows along the second in-plane vector for the
+first lesson. tutorial_structures.py renders the complete periodic cell
+with ASE plot_atoms and preserves the projected circles in depth order in
+the SVG. Radii distinguish species. The comparison plot and six square
+nets use the second lesson's search. The two 224-atom matches coincide
+on the plot. The grids show the first of those matches in rank order.
 
 To experiment with Inkscape, write preview copies outside the public tree.
 
@@ -82,17 +105,18 @@ The Layers panel separates LiF, the oxygen plane and the common cell. Test
 line weights or label positions on the copy. Apply refinements in Python
 and regenerate the committed SVG so --check can reproduce it.
 
-The home page uses the linked SVG as its static and print view. When served
+The registry figure uses the linked SVG as its static and print view. When served
 over HTTP, docs/javascripts/figures.js translates the oxide layer by the
 slider fraction times its data-period in SVG units. Keep the oxide ID,
 period and neighboring images together. Check shifts 0, 0.25 and 1 with
 python -m mkdocs serve. The first and last views should coincide. Motion
 starts on request only. In reduced-motion mode the slider remains available.
 
-The Cu/Ni energy diagram uses lesson 03's rounded total_energy_eV columns.
-To refresh it, run examples/03_refine_relax_evaluate.py in a fresh work
-directory and compare raw-energies.csv and reference-energies.csv. Keep
-the two surface energies separate. Compare their sum minus the joined
+The Cu/Ni structure views and energy diagram use the same recorded
+lesson 03 calculation. See “Reproduce the Cu/Ni walk” below. Project
+the joined cell and both relaxed references with ASE at the same scale.
+The 4 × 3 in-plane repeats help expose the stacking. Keep energies per
+original cell. Compare the sum of the slab energies minus the joined
 energy, divided by twice the contact area, to work-of-adhesion.csv.
 Regenerating SVGs never runs an atomistic calculator.
 
@@ -194,6 +218,9 @@ To reproduce cu_ni.json, install the project extra and use fresh paths.
 The calculation uses ASE EMT and requires no external weights. The capture
 command opens the example project read-only. It evaluates all three
 conventions on the same relaxed target and checks the saved adhesion.
+The relaxed_structures entries store species, cell vectors and positions
+in Å from the saved adhesion result. Keys joined, a and b identify the
+bicrystal, Cu slab and Ni slab respectively.
 
     python examples/03_refine_relax_evaluate.py --work-dir /tmp/calm-theory-emt
     python engineering/documentation/figures/capture_cu_ni.py \
@@ -208,8 +235,8 @@ Each stepwise SVG has a named layer per frame. Exactly one is visible in
 the static image. The others have display="none". On a served page,
 docs/javascripts/figures.js selects layers using data-frame and supplies
 the slider value description from data-summary. Use the calm-steps class
-and set data-interval in milliseconds on the Markdown figure. Verify the
-first and last states, keyboard stepping, print and reduced-motion mode.
+on the Markdown figure for manual stepping. Verify the first and last states,
+keyboard stepping and print. Do not add timers or animated transitions.
 Keep a meaningful default frame, caption and alt text for static viewing.
 
 Export a single frame with Inkscape

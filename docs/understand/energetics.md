@@ -1,133 +1,40 @@
 # Interfacial energies
 
-<p class="calm-lede">Slide Li₂O across LiF without changing either cell. How much does the energy change, and which shifts bring it back to its starting value?</p>
+<p class="calm-lede">The total energy belongs to the entire periodic bicrystal. An interfacial quantity measures the energy difference between that cell and a specified reference containing the same atoms.</p>
 
-## Registry energy landscapes
-
-Move the oxygen rings with \(q_1\) and \(q_2\), or select a point on
-either map. Both markers follow the same [fractional translation](oblique-matching.md#move-the-oxide-across-both-cells).
-Each number gives the energy above **that cell’s lowest grid value**,
-averaged over the two contacts.
-
-<figure class="calm-figure calm-registry-pair calm-landscapes" markdown>
-
-[![The square and oblique LiF and Li₂O contact planes above two periodic energy maps. At a quarter step along both vectors the square reaches its grid maximum, 9.518 meV/Å² above its minimum. The oblique cell reads 2.874 meV/Å² above its own minimum.](../assets/figures/understand/registry-energy-landscapes.svg)](../assets/figures/understand/registry-energy-landscapes.svg)
-  <figcaption>GRACE-1L-OMAT single-point energies at α = 0.5 and two fixed 1.5 Å gaps. The projection shows the LiF–oxygen contact. The energy includes the full periodic bicrystal. Each map has its own colour scale, from purple at the minimum to yellow at the maximum. Compare the numbers across panels.</figcaption>
-</figure>
-
-Hold \(q_2=0.25\) and move \(q_1\) from 0 to 0.25. Both energies fall
-at first. Watch the markers cross the purple regions. The square
-reaches a low point at \(q_1=0.10\) and begins to climb. The oblique
-cell keeps falling until \(q_1=0.14\). By the end of the move the
-square is above its starting energy and the oblique cell is below it.
-
-| \(q_1\) | \(q_2\) | Square (meV/Å²) | Oblique (meV/Å²) |
-|---:|---:|---:|---:|
-| 0.00 | 0.00 | 0.000 | 2.874 |
-| 0.00 | 0.25 | 6.841 | 3.539 |
-| 0.10 | 0.25 | 2.694 | 1.100 |
-| 0.14 | 0.25 | 4.058 | 0.499 |
-| 0.25 | 0.25 | 9.518 | 2.874 |
-| 0.40 | 0.02 | 6.899 | 0.000 |
-| 0.00 | 0.50 | 0.000 | 2.874 |
-
-### Which energy changes?
-
-For each match, keep the strained cell and all internal coordinates
-within each slab fixed. Translate the whole oxide slab by \(Xq\).
-Write \(E(q)\) for the raw GRACE energy of the 88- or 136-atom repeat
-in eV and \(A\) for its in-plane area in Å². In meV/Å², the maps show
-
-\[
-\Delta\bar\gamma(q)
-= 1000\,\frac{E(q)-\min_{p\in Q} E(p)}{2A}.
-\]
-
-At fixed strain and composition, the bulk references cancel in this
-difference. The factor of two counts [both contacts](#area-and-multiplicity).
-The [Metropolis search](strain-registry.md#metropolis-registry-search)
-uses \(E/A\) in eV/Å², so a change of 1 meV/Å² on the map corresponds
-to a change of 0.002 eV/Å² in that objective.
-
-The square spans 9.518 meV/Å² and the oblique cell spans 3.539 meV/Å².
-That tells us how sensitive each rigid structure is to sliding.
-The separate zeros prevent a stability ranking between the two cells.
-
-### Why do the energies repeat?
-
-Compare \(q=(0,0)\) with \((0,1/2)\). The [oxygen sites](oblique-matching.md#move-the-oxide-across-both-cells)
-change in the oblique cell, yet its energy returns to the starting value.
-Translate the whole structure to see why. A primitive translation of
-**either** slab leaves the energy unchanged. For the oblique pair,
-
-\[
-\begin{aligned}
-(0,1/2)&=(1/2,1/2)+(-1/2,0),\\
-K_A(1/2,1/2)^{\mathsf T}&=(-1,2)^{\mathsf T},\\
-K_B(-1/2,0)^{\mathsf T}&=(1,0)^{\mathsf T}.
-\end{aligned}
-\]
-
-The second term just permutes oxide sites. Undo the first term by
-shifting the entire bicrystal. This permutes equivalent LiF sites and
-restores the original arrangement relative to them.
-
-### Sampling and precision
-
-The grid \(Q\) contains \(100\times100\) distinct coordinate pairs
-\((i/100,j/100)\) for \(0\le i,j<100\). The far edges repeat zero.
-Primitive translations and the common half-turn \(q\mapsto -q\)
-reduce the calculation to 252 square and 626 oblique single points.
-Every slider position uses a calculated value or a symmetry copy.
-There is no interpolation between grid points.
-
-A grid minimum depends on the spacing. In the oblique cell, a half-step
-check at \((0.395,0.020)\) lies **0.011 meV/Å² below** the grid value at
-\((0.40,0.02)\). The displayed zero stays on the original grid.
-
-### Reproduce one point
-
-With [GRACE installed](../reference/calculator-support.md#registered-provider-families),
-use the [square and oblique candidates](oblique-matching.md#select-the-oblique-pair)
-from the worked example. Reuse one calculator for both evaluations.
-The maps used TensorPotential 0.6.2.2 on CPU in double precision.
-The first call can download the model.
-
-```python
-calculator = calm.Potential.grace("GRACE-1L-OMAT").calculator()
-for pair in (match, oblique):
-    cell = pair.build(alpha=0.5, gap=1.5, periodic_gap=1.5,
-                      translation=(0.25, 0.25))
-    result = calm.evaluate_energy(cell, calculator=calculator)
-    print(cell.n_atoms, round(result.total_energy_eV, 6))
-```
-
-For this shift the raw totals are −388.044477 eV and −599.239771 eV.
-For the square, subtract its grid minimum of −388.853329 eV and
-divide by 84.9844 Å². The resulting 9.518 meV/Å² is the value above
-the left map.
-
-These are predictions from the [GRACE-1L-OMAT model](https://gracemaker.readthedocs.io/en/latest/gracemaker/foundation/)
-on the original tutorial structures. The atoms, gaps and bulk lattice
-parameters have not been relaxed with this potential. The short fixed
-separations can impose strong repulsion. The map alone cannot establish
-a relaxed sliding barrier or the accuracy of the model for this contact.
+In the [88-atom cell](strain-registry.md#two-gaps-per-repeat), oxygen
+faces LiF inside the repeat and lithium faces LiF across its boundary.
+Sliding Li₂O changes both contacts. Adding a whole common translation
+restores the arrangement at both. Even a complete
+[registry scan](#registry-energy-landscapes) measures their combined
+response. It cannot isolate the binding of the oxygen plane.
 
 ## Choose a reference state
 
 A raw total energy is not an interface energy. Start with the
 [unrelaxed square](index.md#share-the-strain-and-stack-the-slabs) at
-\(\alpha=0.5\) and zero translation. Sliding at fixed strain allowed us to cancel
-the bulk terms. To compare different cells we need explicit references.
+\(\alpha=0.5\) and zero translation. Choose which physical process the energy difference represents.
 First work out the composition, strain and area for each one. The
 [Cu/Ni example](#a-calculated-energy-cycle) evaluates three complete
 reference cycles for a different system.
 
-| Question | Reference for the same atoms | Difference |
+| Quantity | Reference for the same atoms | Difference |
 | --- | --- | --- |
-| What does a joined repeat cost relative to its constituents? | Two coherently strained bulks | Joined minus bulk |
-| What work opens both contacts with the atoms frozen? | Two freshly cleaved slabs | Cleaved minus joined |
-| What if the isolated surfaces also relax? | Two independently relaxed slabs | Relaxed slabs minus relaxed joined cell |
+| Interface excess energy | Two coherently strained bulks | Joined minus bulk |
+| Unrelaxed work of separation | Two freshly cleaved slabs | Cleaved minus joined |
+| Relaxed work of adhesion | Two independently relaxed slabs | Relaxed slabs minus relaxed joined cell |
+
+The unrelaxed formula freezes each block as it appears in the selected joined structure, including displacements already present at cleavage. Reconstructing the parent terminations in the common in-plane cell gives a different reference. CALM has no separate formula for that reconstruction.
+
+Relaxed adhesion requires a converged fixed-cell target and converged fixed-cell isolated slabs. Each retains the in-plane cell and has its own fixed height h + 2p at cleavage. Here h is that block’s occupied span and p is the reference padding per face, 10 Å by default and 8 Å in the Cu/Ni tutorial. The relaxed work of separation has the same sign for identical endpoints, constraints and normalization. Positive work is the cost of separating the joined state, or the energy released on reversing the comparison.
+
+Both contacts contribute to the periodic energy. Dividing by 2A gives their mean even when the terminations differ. In a one-contact cell with outer surfaces, strained-bulk subtraction retains the free-surface contributions. Changing the denominator alone cannot isolate the internal contact.
+
+Use total energies in eV from the same calculator and settings.
+A positive excess places the joined cell above its strained bulks.
+A positive separation work means that cleavage costs energy. Positive
+adhesion means that joining lowers the energy relative to the relaxed
+free slabs under the stated constraints. These are different tests.
 
 ### Count formula units on each side
 
@@ -184,13 +91,15 @@ Use the same calculator protocol for the joined cell and the
 references. Total energies depend on the elements, the number of atoms,
 strain, cell and electronic or magnetic state.
 
-Let the single-interface area be
+Let \(\mathbf a,\mathbf b\) be the common in-plane vectors in Å
+and \(n_{\mathrm{int}}\) the number of contacts in the repeat.
+The area of one contact in Å² is
 
 \[
 A=\|\mathbf a\times\mathbf b\|,
 \]
 
-where the vectors come from the realized interface. The standalone
+using the realized cell. The standalone
 two-contact calculations require `area_source="authoritative_interface_area"`
 and `n_interfaces=2`. Thus \(n_{\mathrm{int}}A=2A\).
 This yields a mean over the two contacts. In the LiF/Li₂O cell one contact
@@ -207,6 +116,7 @@ also interact. Equal gaps do not resolve either ambiguity.
 
 ### Strained-bulk interface excess energy
 
+Write \(E_{\mathrm{int}}\) for the total of the joined repeat.
 For compatible strained-bulk reference energies per formula unit \(\mu_A\) and \(\mu_B\) and formula-unit counts \(n_A\) and \(n_B\),
 
 \[
@@ -248,7 +158,9 @@ the difference in mean excess is simply
 
 ### Unrelaxed work of separation
 
-For surfaces cleaved from the interface reference while retaining the compatible unrelaxed coordinates,
+Separate A and B without relaxing the newly exposed faces. Write
+\(E_i^{\mathrm{surf,unrel}}\) for the resulting isolated total of
+slab \(i\), retaining its coordinates at cleavage. The work per area is
 
 \[
 W_{\mathrm{sep}}^{\mathrm{unrel}}
@@ -268,7 +180,9 @@ For a relaxed target, recompute the two spans at cleavage.
 
 ### Relaxed work of adhesion
 
-For independently relaxed fixed-cell surface references derived from the final relaxed interface,
+Start with a relaxed joined cell of energy \(E_{\mathrm{int}}^{\mathrm{rel}}\).
+After cleavage, relax each isolated slab independently at fixed cell,
+giving totals \(E_i^{\mathrm{surf,rel}}\). The work per area is
 
 \[
 W_{\mathrm{ad}}^{\mathrm{rel}}
@@ -312,8 +226,20 @@ The following totals and areas apply only to Cu/Ni.
 
 <figure class="calm-figure" markdown>
 
+[![The relaxed joined Cu/Ni cell is compared with strained bulk Cu and Ni, freshly cleaved slabs and independently relaxed slabs. Both slabs contract upon relaxation.](../assets/figures/understand/cu-ni-reference-states.svg)](../assets/figures/understand/cu-ni-reference-states.svg)
+  <figcaption>The upper left shows conventional cells with boundary images. Half the energy of each four-atom conventional cell accounts for two Cu and two Ni atoms in total. The other views show three in-plane repeats and omit vacuum. Labels in Å give the spans between atomic planes. All energies refer to one Cu₂Ni₂ composition.</figcaption>
+</figure>
+
+Read the upper row from the strained bulks to the joined cell for
+the excess energy. Starting instead at the joined cell, cleavage
+preserves the Cu and Ni plane spacings in the lower left. Allowing
+the free surfaces to relax gives the reference on the lower right.
+For each pair of slabs, subtract the same joined energy from the sum of their energies.
+
+<figure class="calm-figure" markdown>
+
 [![On a common energy scale, strained bulk lies below the joined Cu/Ni cell. Cleaved and relaxed slabs lie above it. The mean excess, separation and adhesion are 0.9187, 2.2273 and 2.0207 J/m².](../assets/figures/understand/interface-energy-reference-cycles.svg)](../assets/figures/understand/interface-energy-reference-cycles.svg)
-  <figcaption>Each arrow runs from the energy being subtracted to the other energy. Divide its interval by twice the contact area, then convert to J/m². The dashed line marks the same relaxed Cu/Ni cell in every row.</figcaption>
+  <figcaption>Each arrow runs from the energy being subtracted to the other energy. Divide its interval by twice the contact area, then convert to J/m². The dashed line marks the same relaxed Cu/Ni cell in every row. Values use unrounded totals and average the two contacts.</figcaption>
 </figure>
 
 The bulk energies cover two Cu and two Ni atoms. Each cleaved slab
@@ -322,6 +248,152 @@ energy by 0.1598 eV. Dividing by \(2(6.1952)\) Å² and converting units
 gives \(0.2066\) J/m², the difference between 2.2273 and 2.0207 J/m².
 The thin slabs illustrate the arithmetic. Converged material predictions
 would require separate tests.
+
+## Registry energy landscapes
+
+At fixed cell, composition and internal slab coordinates, let \(q_1,q_2\)
+be the two fractions of the common vectors by which B moves. The
+registry search ranks the raw total divided by the single contact
+area. To compare changes per contact, the maps instead subtract each
+grid’s minimum and divide by the combined area.
+
+Use the \(q_1\) and \(q_2\) controls or select a point on either map.
+The oxygen rings and both markers follow the same
+[fractional translation](oblique-matching.md#move-the-oxide-across-both-cells).
+Each map reports the energy above its own lowest grid value, averaged
+over the two contacts.
+
+<figure class="calm-figure calm-registry-pair calm-landscapes" markdown>
+
+[![The square and oblique LiF and Li₂O contact planes above two periodic energy maps. At a quarter step along both vectors the square reaches its grid maximum, 9.518 meV/Å² above its minimum. The oblique cell reads 2.874 meV/Å² above its own minimum.](../assets/figures/understand/registry-energy-landscapes.svg)](../assets/figures/understand/registry-energy-landscapes.svg)
+  <figcaption>GRACE-1L-OMAT single-point energies at α = 0.5 and two fixed 1.5 Å gaps. The projection shows the LiF–oxygen contact. The energy includes the full periodic bicrystal. Each map has its own colour scale, from purple at the minimum to yellow at the maximum. Compare the numbers across panels. Each scale starts at its own grid minimum.</figcaption>
+</figure>
+
+Print and the linked SVG show the default state.
+
+At fixed \(q_2=0.25\), both energies first decrease as \(q_1\) moves
+from 0 to 0.25. The square profile has a low point near \(q_1=0.10\);
+the oblique profile continues decreasing to about \(q_1=0.14\).
+At \(q_1=0.25\), the square is above its starting energy and the
+oblique cell is below it.
+
+| \(q_1\) | \(q_2\) | Square (meV/Å²) | Oblique (meV/Å²) |
+|---:|---:|---:|---:|
+| 0.00 | 0.00 | 0.000 | 2.874 |
+| 0.00 | 0.25 | 6.841 | 3.539 |
+| 0.10 | 0.25 | 2.694 | 1.100 |
+| 0.14 | 0.25 | 4.058 | 0.499 |
+| 0.25 | 0.25 | 9.518 | 2.874 |
+| 0.40 | 0.02 | 6.899 | 0.000 |
+| 0.00 | 0.50 | 0.000 | 2.874 |
+
+### Energy normalization in a registry scan { #which-energy-changes }
+
+For each match, keep the strained cell and all internal coordinates
+within each slab fixed. Let \(X\) contain the common cell vectors as columns and \(Q\) be
+the sampled grid of fractional shifts. Translate the whole oxide slab
+by \(Xq\) for \(q=(q_1,q_2)^{\mathsf T}\in Q\).
+Write \(E(q)\) for the raw GRACE energy of the 88- or 136-atom repeat
+in eV and \(A\) for its in-plane area in Å². In meV/Å², the maps show
+
+\[
+\Delta\bar\gamma(q)
+= 1000\,\frac{E(q)-\min_{p\in Q} E(p)}{2A}.
+\]
+
+At fixed strain and composition, the bulk references cancel in this
+difference. The factor of two counts [both contacts](#area-and-multiplicity).
+The [Metropolis search](strain-registry.md#metropolis-registry-search)
+uses \(E/A\) in eV/Å², so a change of 1 meV/Å² on the map corresponds
+to a change of 0.002 eV/Å² in that objective.
+
+The square spans 9.518 meV/Å² and the oblique cell spans 3.539 meV/Å².
+That tells us how sensitive each rigid structure is to sliding.
+The separate zeros prevent a stability ranking between the two cells.
+
+### Periodicity of registry energies { #why-do-the-energies-repeat }
+
+Compare \(q=(0,0)\) with \((0,1/2)\). The [oxygen sites](oblique-matching.md#move-the-oxide-across-both-cells)
+change in the oblique cell, yet its energy returns to the starting value.
+Translate the whole structure to see why. A primitive translation of
+**either** slab leaves the energy unchanged. For the oblique pair,
+
+\[
+\begin{aligned}
+(0,1/2)&=(1/2,1/2)+(-1/2,0),\\
+K_A(1/2,1/2)^{\mathsf T}&=(-1,2)^{\mathsf T},\\
+K_B(-1/2,0)^{\mathsf T}&=(1,0)^{\mathsf T}.
+\end{aligned}
+\]
+
+The second term just permutes oxide sites. Undo the first term by
+shifting the entire bicrystal. This permutes equivalent LiF sites and
+restores the original arrangement relative to them.
+
+### Sampling and precision
+
+The grid \(Q\) contains \(100\times100\) distinct coordinate pairs
+\((i/100,j/100)\) for \(0\le i,j<100\). The far edges repeat zero.
+Primitive translations and the common half-turn \(q\mapsto -q\)
+reduce the calculation to 252 square and 626 oblique single points.
+Every slider position uses a calculated value or a symmetry copy.
+There is no interpolation between grid points.
+
+A grid minimum depends on the spacing. In the oblique cell, a half-step
+check at \((0.395,0.020)\) lies **0.011 meV/Å² below** the grid value at
+\((0.40,0.02)\). The displayed zero stays on the original grid.
+
+### Reproduce one point
+
+With [GRACE installed](../reference/calculator-support.md#registered-provider-families),
+use the [square and oblique candidates](oblique-matching.md#select-the-oblique-pair)
+from the worked example. Reuse one calculator for both evaluations.
+The first call can download the model. The maps used TensorPotential
+0.6.2.2 on CPU in double precision. The six decimals below record that
+calculation. To compare totals at this precision, check the model files
+and software versions as well as the geometry.
+
+<details markdown="1">
+<summary>GRACE checkpoint and calculation environment</summary>
+
+The map calculation used TensorFlow 2.21.0, ASE 3.30.0, NumPy 2.5.5
+and spglib 2.8.0. TensorFlow placed both calculator construction
+and energy evaluations on the CPU.
+The GRACE provider leaves device placement to TensorFlow. Passing
+`device="cpu"` to CALM alone does not select the CPU for this model.
+
+Compare the SHA-256 digest of each file in the model directory.
+
+```text
+0212580880f58d6bc32e2493c65e9efe4ab5439818d157d1e7559940a0843f1d  saved_model.pb
+f7b6bd23d6f17270f9edec9f335985b41253182930ad97c507aee872c711c94d  variables/variables.data-00000-of-00001
+f4304c304df3879ffd06c98632e7fa7ea1507c8e61bd3ab385fa04ea6a1545ac  variables/variables.index
+```
+
+</details>
+
+```python
+import tensorflow as tf
+
+with tf.device("/CPU:0"):
+    calculator = calm.Potential.grace("GRACE-1L-OMAT").calculator()
+    for pair in (match, oblique):
+        cell = pair.build(alpha=0.5, gap=1.5, periodic_gap=1.5,
+                          translation=(0.25, 0.25))
+        result = calm.evaluate_energy(cell, calculator=calculator)
+        print(cell.n_atoms, round(result.total_energy_eV, 6))
+```
+
+For this shift the raw totals are −388.044477 eV and −599.239771 eV.
+For the square, subtract its grid minimum of −388.853329 eV and
+divide by 84.9844 Å². The resulting 9.518 meV/Å² is the value above
+the left map.
+
+These are predictions from the [GRACE-1L-OMAT model](https://gracemaker.readthedocs.io/en/latest/gracemaker/foundation/)
+on the original tutorial structures. The atoms, gaps and bulk lattice
+parameters have not been relaxed with this potential. The short fixed
+separations can impose strong repulsion. The map alone cannot establish
+a relaxed sliding barrier or the accuracy of the model for this contact.
 
 ## Calculating compatible references
 
@@ -375,6 +447,7 @@ incompatible, report the derived result as unavailable. For manual inputs,
 supply the target, actual reference geometries and calculator details with
 `ManualReferenceEvidence`.
 
+Geometric rank predicts neither adhesion nor the equilibrium termination.
 Convergence of one local relaxation does not prove global stability.
 Check slab thickness, lateral size, vacuum and interactions between the
 two contacts. The strained-bulk subtraction requires integer formula-unit

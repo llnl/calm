@@ -2,17 +2,38 @@
 
 <p class="calm-lede">A Miller index identifies a family of bulk lattice planes. Sliding a cut between successive planes can expose different atoms even though the surface lattice stays the same.</p>
 
-Start with the cubic LiF and Li₂O crystals from the
-[worked example](index.md#cut-the-two-crystals). We ask for (100) and
-four stacking steps on both sides. Why does one slab contain four atomic
-planes and the other eight? First find the translations of the crystal,
-then locate the atoms within a single step.
+In the cubic [LiF/Li₂O example](index.md#cut-the-two-crystals), the
+signed (100) normal points along [100], from the bottom face to the
+top. A stacking step advances from one bulk lattice plane to the next
+equivalent one. The atomic basis can put several occupied planes in
+one step. Four steps give four planes in LiF and eight in Li₂O.
 
 <figure class="calm-figure" markdown>
 
-[![Two Li₂O(100) slabs seen edge-on. Shift 0 has a lithium plane below and oxygen above. Shift 1 has oxygen below and lithium above.](../assets/figures/understand/surface-construction-workflow.svg)](../assets/figures/understand/surface-construction-workflow.svg)
-  <figcaption>Four stacking steps give eight atomic planes. Each dashed line bisects a gap between planes in the bulk. Looking along the second in-plane vector, the two lithium sites per surface cell alternate with one oxygen site. The tutorial uses shift 1.</figcaption>
+[![The same nine Li₂O(100) planes seen edge-on. Shifting the pair of cuts up one plane removes the lowest Li layer and includes the highest. Shift 0 has a lithium plane below and oxygen above. Shift 1 has oxygen below and lithium above.](../assets/figures/understand/surface-construction-workflow.svg)](../assets/figures/understand/surface-construction-workflow.svg)
+  <figcaption>Pale sites fall outside the cut. Each dashed line bisects a gap between planes in the bulk. Looking along the second in-plane vector, the two lithium sites per surface cell alternate with one oxygen site. The tutorial uses shift 1. Each shaded Li₂O cut contains eight planes in four stacking steps. Li₂ denotes two Li per primitive surface cell in that plane. Shift 1 puts O against A’s top and Li against the next A bottom.</figcaption>
 </figure>
+
+## Distinct terminations
+
+CALM groups sites by height, retaining species and lateral positions.
+It considers cuts midway between successive layers, including the last
+layer and the first in the next image. It compares the decorated sequences
+seen from each face under the allowed symmetry operations, preserving
+the order of top and bottom. The returned `termination_shift` is a discrete
+index. Two planes with the same outermost species can have different
+subsurface arrangements.
+
+The symmetry classification tracks the lateral shift accumulated over
+stacking steps. If CALM cannot establish a repeat within its bound, see
+[stacking search limits](../use/surfaces.md). For molecules, also check
+[which bonds survive the cut](molecular-cuts.md).
+
+`calm.generate_surfaces()` returns a collection. Use `.one(...)` with enough
+information to select a single slab. At the interior contact, side A
+contributes its **top** face and side B contributes its **bottom** face.
+The other faces meet across the periodic boundary. CALM does not infer
+the physically correct termination.
 
 ## Translations in the Miller plane
 
@@ -21,6 +42,10 @@ CALM reduces the indices by their positive greatest common divisor and
 transforms the plane into the primitive bulk basis. Reversing all signs
 reverses the normal. The zero triple has no normal.
 
+Write the signed conventional indices as a column \(h\). In
+conventional fractional coordinates \(y\), planes of constant height
+satisfy \(h^{\mathsf T}y=\mathrm{constant}\). To find the primitive
+translations, express that condition in primitive coordinates.
 Let \(C\) and \(P\) contain the conventional and primitive cell vectors
 as columns, with \(C=PT\). A point with primitive fractional coordinates
 \(x\) has conventional coordinates \(T^{-1}x\). Substitution in the plane
@@ -69,11 +94,39 @@ These half diagonals are perpendicular. Their cross product points
 along positive \([100]\) and has magnitude \(a_0^2/2\). Using the full
 conventional face would count the primitive surface cell twice.
 
+<figure class="calm-figure" markdown>
+
+[![An arrow points along [100] out of the highlighted LiF face. In the face view two half-diagonals from F to F enclose a primitive square around a Li site.](../assets/figures/understand/lif-100-plane.svg)](../assets/figures/understand/lif-100-plane.svg)
+  <figcaption>The face view looks toward the crystal from the positive [100] side. The two arrows start on the same fluorine site. Translating by either vector reproduces both the Li and F sublattices. Boundary sites include periodic images.</figcaption>
+</figure>
+
 For general indices CALM uses Bézout identities to find \(u,v,w\) with
 \(u\times v=\mathbf m\) and \(\mathbf m^{\mathsf T}w=1\).
-Then \(\det[u\ v\ w]=(u\times v)^{\mathsf T}w=1\), so this construction
-keeps every bulk lattice translation. Gauss reduction shortens the two
-surface vectors. CALM rotates their plane into the slab's \(xy\) plane.
+Then \(\det[u\ v\ w]=(u\times v)^{\mathsf T}w=1\). Consequently any
+integer translation can be written as \(t=i u+j v+k w\) with
+integer \(i,j,k\). Since \(\mathbf m^{\mathsf T}t=k\), the translation
+lies in the surface precisely when \(k=0\). This shows that \(u,v\)
+span the whole in-plane translation lattice, not just a sublattice.
+
+These two translations exhibit the surface lattice. Several directions can be equally short. Use the [recorded rotation](index.md#recover-crystal-directions) to identify the chosen axes.
+
+### Rotate the slab without straining it
+
+[Gauss reduction](surface-supercells.md#gauss-reduction-of-the-fourth-pattern)
+changes which two lattice vectors represent the same plane. After
+choosing the vectors, CALM fixes their orientation in Cartesian
+coordinates. Let \(\hat z\) be the Cartesian unit normal in the signed
+Miller direction, and let \(\hat x\) point along the first reduced
+in-plane vector. Set \(\hat y=\hat z\times\hat x\). Dotting a Cartesian
+position with these three unit vectors gives its slab coordinates.
+
+This is a proper rotation: the frame is orthonormal and right-handed.
+It takes the first surface vector to positive \(x\) and the signed
+normal to positive \(z\). It preserves lengths, angles and handedness.
+A shape comparison can treat some reflected bases as equivalent;
+reflecting an atomic motif is not an allowed substitute for rotating
+it into the slab frame. The later [common-cell deformation](strain-registry.md#the-metric-path)
+changes the lattice when the surfaces have a mismatch.
 
 ## Stacking and cleavage
 
@@ -93,35 +146,14 @@ advances by half the cubic edge and shifts laterally by half an edge.
 After two steps \(2Pw-Pu+Pv=(a_0,0,0)^{\mathsf T}\) restores the
 original lateral registry. The four-step bulk block is \(2a_0\) tall.
 
-### Bounded stacking search
-
-Let \(D=[Pu\ Pv]\) and \(c=Pw\). Within the family \(c+Dz\) with
-\(z\in\mathbb Z^2\), all normal advances are equal. Minimizing the squared
-length over **real** coefficients gives the normal equations
-
-\[
-(D^{\mathsf T}D)z_*=-D^{\mathsf T}c.
-\]
-
-CALM checks integer pairs within two steps in each direction from the
-rounded minimum and chooses a shortest vector in this window. A winner on the search boundary raises
-an error. Even an interior winner can have a shorter equivalent outside
-the square for a skew basis. This choice represents the lattice and
-introduces no physical shear.
-
-### Bounded c-tilt search
-
-In the periodic bulk block used to identify terminations, CALM minimizes
-the lateral projection of the third cell vector. This search extends six
-integer steps on each side of the rounded continuous solution. Adding in-plane vectors leaves
-the normal component unchanged. CALM can therefore compare full squared
-lengths exactly in the primitive lattice before rotation. For an exact tie,
-CALM keeps the historical choice of slab origin by comparing the normalized
-in-plane projections in the rotated frame, then favoring smaller integer
-coefficients. A minimum on the boundary is rejected. A larger
-search can yield a smaller tilt even when the six-step minimum is interior.
-
 ### From a periodic block to a finite slab
+
+**Perpendicular closure** requires a bulk translation exactly parallel
+to the normal. After a chosen number of steps, the accumulated lateral
+shift must be an integer combination of the surface translations. In
+the (100) example a single step misses that condition and two satisfy it.
+A **finite slab** only requires selecting the sites between two cuts.
+Its top need not continue into an identical bulk layer above it.
 
 In FCC (111), successive atomic planes occupy different lateral positions
 in an ABC sequence. A two-layer block needs a sideways translation to
@@ -139,27 +171,6 @@ in the middle third of the cell. The gap to the next copy exceeds the
 slab thickness, which prevents a symmetry operation from exchanging
 layers through the periodic boundary. This check leaves the generated
 slab and the final bicrystal dimensions unchanged.
-
-## Distinct terminations
-
-CALM groups sites by height, retaining species and lateral positions.
-It considers cuts midway between successive layers, including the last
-layer and the first in the next image. It compares the decorated sequences
-seen from each face under the allowed symmetry operations, preserving
-the order of top and bottom. The returned `termination_shift` is a discrete
-index. Two planes with the same outermost species can have different
-subsurface arrangements.
-
-The symmetry classification tracks the lateral shift accumulated over
-stacking steps. If CALM cannot establish a repeat within its bound, see
-[stacking search limits](../use/surfaces.md). For molecules, also check
-[which bonds survive the cut](molecular-cuts.md).
-
-`calm.generate_surfaces()` returns a collection. Use `.one(...)` with enough
-information to select a single slab. At the interior contact, side A
-contributes its **top** face and side B contributes its **bottom** face.
-The other faces meet across the periodic boundary. CALM does not infer
-the physically correct termination.
 
 ### Count the occupied planes
 
@@ -247,6 +258,36 @@ The [image test](molecular-cuts.md#which-lithium-neighbor-survives) follows
 one oxygen across the two possible cuts. For matching, carry the two square
 bases and their 8- and 12-atom motifs into
 [supercell enumeration](surface-supercells.md#enumerating-sublattices).
+
+## Limits of the lattice searches
+
+### Bounded stacking search
+
+Let \(D=[Pu\ Pv]\) and \(c=Pw\). Within the family \(c+Dz\) with
+\(z\in\mathbb Z^2\), all normal advances are equal. Minimizing the squared
+length over **real** coefficients gives the normal equations
+
+\[
+(D^{\mathsf T}D)z_*=-D^{\mathsf T}c.
+\]
+
+CALM checks integer pairs within two steps in each direction from the
+rounded minimum and chooses a shortest vector in this window. A winner on the search boundary raises
+an error. Even an interior winner can have a shorter equivalent outside
+the square for a skew basis. This choice represents the lattice and
+introduces no physical shear.
+
+### Bounded c-tilt search
+
+In the periodic bulk block used to identify terminations, CALM minimizes
+the lateral projection of the third cell vector. This search extends six
+integer steps on each side of the rounded continuous solution. Adding in-plane vectors leaves
+the normal component unchanged. CALM can therefore compare full squared
+lengths exactly in the primitive lattice before rotation. For an exact tie,
+CALM keeps the historical choice of slab origin by comparing the normalized
+in-plane projections in the rotated frame, then favoring smaller integer
+coefficients. A minimum on the boundary is rejected. A larger
+search can yield a smaller tilt even when the six-step minimum is interior.
 
 ## References
 

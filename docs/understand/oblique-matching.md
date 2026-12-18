@@ -1,17 +1,19 @@
 # Shear in an oblique cell
 
-<p class="calm-lede">One edge of a LiF supercell measures 10.4107 Å. Its Li₂O partner measures 10.4060 Å. How can two edges that agree this closely belong to a match that compresses by nearly 11% in one direction?</p>
+<p class="calm-lede">In an oblique match, similar edge lengths do not imply small principal strains. The LiF and Li₂O supercells below have nearly equal second edges but different angles.</p>
 
 Start with the [same (100) surfaces and search](index.md#cut-the-two-crystals)
 as the 88-atom square. Keep the four stacking steps and the oxygen
 termination. This time, pair eight LiF cells with six Li₂O cells.
-Look at the second edge, then measure the two diagonals.
+The second edge and the two diagonals provide distinct measures of the distortion.
 
-<figure class="calm-figure calm-steps" data-interval="3200" markdown>
+<figure class="calm-figure calm-steps" markdown>
 
 [![Two oblique cells at the same scale. The angle closes from 82.875° in LiF to 71.565° in Li₂O. The diagonal from the end of the first edge to the end of the second shortens from 11.5497 to 10.4060 Å.](../assets/figures/understand/oblique-edges.svg)](../assets/figures/understand/oblique-edges.svg)
   <figcaption><span class="calm-still">The dark segments join corresponding corners. The shorter diagonal loses 1.1437 Å even though the second edge changes by less than 0.005 Å. The two panels use the same scale.</span><span class="calm-narration" aria-live="polite"></span></figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
 
 The first vectors point to the right. Each dashed line is perpendicular
 to that direction. In Li₂O the top edge sits farther to the right, so
@@ -20,8 +22,12 @@ of each cell. It helps track the deformation between corresponding points.
 
 ## Select the oblique pair
 
-Run the [worked example](index.md#how-the-search-works) through the
-assignment of `search`. Three candidates have indices 8 and 6. They all
+Start at [Cut the two crystals](index.md#cut-the-two-crystals) and run
+the first two Python blocks in the same session. The second block sets
+`search` and selects the 88-atom square with `match = search.top(1)[0]`.
+Keep `match` for the oxygen-site comparison below.
+
+Three candidates have indices 8 and 6. They all
 cost \(8(8)+6(12)=136\) atoms. Select one by its **two ordered integer
 matrices** so that the calculation follows the correspondence in the
 figure. The one-element unpacking checks that the choice is unique.
@@ -135,11 +141,13 @@ Sweep the angle from 0° to 180°. The open marker tracks the initial
 direction on the dashed unit circle. The diamond shows where the
 stretch sends that point.
 
-<figure class="calm-figure calm-steps" data-interval="380" markdown>
+<figure class="calm-figure calm-steps" markdown>
 
 [![A unit circle becomes an ellipse after removing rigid rotation. A linked graph of log length change peaks at +0.08877 along 38.546° and reaches −0.11500 along 128.546°.](../assets/figures/understand/oblique-directions.svg)](../assets/figures/understand/oblique-directions.svg)
-  <figcaption>The dashed circle has radius one. The solid ellipse uses the true stretches, with no exaggeration. The horizontal axis on the right measures the initial direction from the first LiF edge. The slider includes the two edges, both diagonals and both extrema.</figcaption>
+  <figcaption>The dashed circle has radius one. The solid ellipse uses the true stretches, with no exaggeration. The horizontal axis on the right measures the initial direction from the first LiF edge. The slider includes the two edges, both diagonals and both extrema. For initial direction n the diamond marks Un. The graph measures ln‖Fn‖ = ln‖Un‖ from the first LiF edge.</figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
 
 Set the slider to **0°**. The first edge has exactly the same pair
 of lengths as in the 88-atom square. For the square the whole graph
@@ -175,7 +183,7 @@ the candidate at the original limit of 0.15 and would reject this
 correspondence at 0.03. The area decreases by only 2.59% because
 extension along one axis offsets compression along the other.
 
-### How much of the strain is shear?
+### Shear and the principal strains { #how-much-of-the-strain-is-shear }
 
 The rows of `vt` give the principal axes. Write them as the columns
 of \(V\). In those axes the Hencky strain is diagonal. Rotating back
@@ -195,6 +203,14 @@ where \(\lambda_i\) are the two stretches. The tensor shear component
 \(E_{12}=0.09931\) vanishes when we turn the axes by 38.546°.
 The earlier \(F_{12}=0.19113\) measures the horizontal displacement
 per unit vertical length in the aligned cells.
+
+Here \(E\) in the Python calculation is the Cartesian tensor
+\(E_{\mathrm{cart}}\). The manuscript expresses the same strain in the
+orthonormal frame \(C_A=S_A G_A^{-1/2}\). If \(E_{\mathrm{paper}}\)
+denotes that matrix, then
+\(E_{\mathrm{cart}}=C_A E_{\mathrm{paper}} C_A^{\mathsf T}\).
+The shear component is 0.10162 in the paper’s frame and 0.09931 in the
+first-edge frame. Both frames give the same principal strains.
 
 The first edge shows why the curve plots \(\ln\|Fn\|\).
 Its log length change is \(+0.01916\), whereas \(E_{11}=+0.00965\).
@@ -225,11 +241,18 @@ stretch is \(\lambda_i^{\alpha-1}\). Taking logarithms gives
 \end{aligned}
 \]
 
-<figure class="calm-figure calm-steps" data-interval="480" markdown>
+<figure class="calm-figure calm-steps" markdown>
 
 [![The common contact plane changes from an 82.875° parallelogram to a 71.565° parallelogram. Paired bars give the signed strains on the two slabs in each principal direction.](../assets/figures/understand/oblique-partition.svg)](../assets/figures/understand/oblique-partition.svg)
   <figcaption>Each frame is a separate CALM build. The top LiF plane lies 1.5 Å below the oxygen rings. Edge sites repeat. A bar to the left of zero means compression. Follow either pair of bars from unstrained LiF at α = 0 to unstrained Li₂O at α = 1.</figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
+
+As a numerical check, the full principal mismatches are +0.08877 and
+−0.11500. At α = 0, LiF has zero strain in both directions and Li₂O
+has −0.08877 and +0.11500 in the paired directions. At α = 1, Li₂O is
+unstrained and LiF takes the full mismatch.
 
 At the midpoint LiF stretches along one axis while contracting along
 the perpendicular axis. Li₂O does the reverse. Check both maps against
@@ -280,11 +303,13 @@ the two principal strains rise together. In the oblique cell one rises
 while the other falls. Now follow **Li₂O**. Both principal strains reach
 zero at the opposite end of the slider.
 
-<figure class="calm-figure calm-steps calm-comparison" data-interval="480" markdown>
+<figure class="calm-figure calm-steps calm-comparison" markdown>
 
 [![Two LiF and Li₂O contacts at the same scale with four plots of principal log strain against alpha. Halfway, LiF has two equal strains of +0.00958 in the square and strains of +0.04439 and −0.05750 in the oblique cell. Li₂O has the opposite signs.](../assets/figures/understand/square-oblique-strains.svg)](../assets/figures/understand/square-oblique-strains.svg)
   <figcaption>Each step shows two CALM builds at the same α, drawn to the same scale. The square’s two strains coincide on each slab. In the oblique cell the filled dot follows the 38.546° direction in LiF and its partner in Li₂O. The open dot follows the perpendicular pair.</figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
 
 **Why does one cell grow while the other shrinks?** The two principal
 stretches multiply to give the area ratio. Their logarithms therefore add,
@@ -320,7 +345,9 @@ X_{\rm oblique}q&=(0.5769,\ 2.5305)^{\mathsf T}.
   <figcaption>Each control moves both Li₂O slabs by the same fraction of the selected cell vector. Pale sites belong to adjacent periodic images. The small diagrams track the full displacement from the lower left corner, even when an oxygen crosses an edge. Both gaps remain 1.5 Å.</figcaption>
 </figure>
 
-**Pause at \(q=(0,1/2)\).** In the square the four oxygen rings occupy
+Print and the linked SVG show the default state.
+
+**Set \(q=(0,1/2)\).** In the square the four oxygen rings occupy
 their starting positions as a set. Each ring has exchanged places with
 another. In the oblique cell the oxygen at the centre reaches the top
 edge and reappears at the middle of the bottom edge. The oxygen halfway
@@ -340,7 +367,7 @@ K_{B,\rm oblique}q&=(-1/2,-3/2)^{\mathsf T}.
 \end{aligned}
 \]
 
-Try a half-step along the **first** vector instead. Both maps have
+A half-step along the first vector gives a different comparison. Both maps have
 first column \((-2,0)^{\mathsf T}\), so both oxygen patterns repeat.
 Count how many initial oxygen positions are occupied again in each build.
 
@@ -373,6 +400,8 @@ translation moves the entire oxide slab, so the other contact changes
 with it. [Follow the same two contacts across their energy maps](energetics.md#registry-energy-landscapes).
 At a half-step along the second vector the oblique oxygen pattern
 changes, yet the energy repeats.
+
+Hold the 136-atom match and q = (0,¼) fixed. At α = 0, ½ and 1 the displacement X(α)q in Å is (0.3228, 2.5826), (0.5769, 2.5305) and (0.8227, 2.4680). Even the direction of a fixed fractional shift can change. Moving B adds this shift at A-top/B-bottom and reverses its sign for the other contact.
 
 ## References
 

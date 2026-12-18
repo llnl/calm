@@ -9,6 +9,8 @@ from pathlib import Path
 import sys
 import tomllib
 
+import numpy as np
+
 from calm.calculators.registry import default_registry
 
 
@@ -42,7 +44,8 @@ def test_home_and_install_pages_are_complete_and_follow_the_contract() -> None:
         assert "calm-lede" in text
     assert "```" in INSTALL.read_text(encoding="utf-8")
     intro = HOME.read_text(encoding="utf-8")
-    assert "```" not in intro and "<figure" not in intro
+    assert "```" not in intro and "coherent-supercell-matching.svg" in intro
+    assert "LiF" not in intro and "Li₂O" not in intro
 
 
 def test_home_routes_every_reader_mode_and_states_scientific_boundaries() -> None:
@@ -50,29 +53,30 @@ def test_home_routes_every_reader_mode_and_states_scientific_boundaries() -> Non
     for target in (
         "learn/first-interface.md",
         "use/projects.md",
+        "use/build-refine.md#construct-one-candidate",
+        "use/searches.md#diagnose-an-empty-or-incomplete-search",
+        "reference/troubleshooting-geometry.md",
         "understand/overview.md",
-        "understand/index.md",
-        "understand/strain-registry.md",
         "reference/public-api.md",
         "reference/supported-scope.md",
         "install.md",
     ):
         assert target in text
-    introduction, example = " ".join(text.split()).split("## A match for LiF and Li₂O")
+    introduction = " ".join(text.split()).split("## Using CALM")[0]
     for phrase in (
         "two independent in-plane translations",
         "misfit dislocations",
         "supercell index, atom count and strain",
         "unrelaxed",
+        "machine-learning interatomic potentials (MLIPs)",
+        "Atomic Simulation Environment (ASE) calculators",
         "preferred termination",
         "thermodynamic stability",
     ):
         assert phrase in introduction
-    assert "maximum absolute principal logarithmic mismatch before strain partitioning" in example
-    assert "understand/strain-registry.md#follow-an-oxygen-across-the-boundary" in example
 
 
-def test_registry_setup_reproduces_both_home_matches_and_partition(capsys) -> None:
+def test_registry_setup_reproduces_both_worked_matches_and_partition(capsys) -> None:
     registry = DOCS / "understand/strain-registry.md"
     lesson = registry.read_text(encoding="utf-8").split("### Follow an oxygen across the boundary")[1]
     setup, follow = lesson.split("</details>", 1)
@@ -92,7 +96,7 @@ def test_registry_setup_reproduces_both_home_matches_and_partition(capsys) -> No
 
     # For a square match the unstrained edges follow from the two areas.
     # Equal stretches distinguish the square from the other 88-atom match.
-    home = " ".join(HOME.read_text(encoding="utf-8").split())
+    derivation = (DOCS / "understand/index.md").read_text(encoding="utf-8")
     pairs = sorted(namespace["search"].pareto, key=lambda pair: pair.n_atoms_estimate)
     assert [(pair.k_a, pair.k_b) for pair in pairs] == [(1, 1), (5, 4)]
     assert model.candidate.occurrence_id == pairs[1].occurrence_id
@@ -102,10 +106,34 @@ def test_registry_setup_reproduces_both_home_matches_and_partition(capsys) -> No
         mismatch = log(b / a)
         assert all(abs(e - mismatch) < 1e-10 for e in pair.principal_strains)
         size = pair.build(alpha=0.5, gap=1.5).n_atoms
-        assert f"| {pair.k_a} | {pair.k_b} | {size} | {mismatch:.3f} |" in home
+        row, = (
+            line.split("|")
+            for line in derivation.splitlines()
+            if line.startswith(f"| {pair.k_a} ∶ {pair.k_b} |")
+        )
+        assert (float(row[4]), int(row[5])) == (round(mismatch, 5), size)
     strain_a = 0.5 * log(model.area_A2 / (5 * model.surface_a.area))
     strain_b = 0.5 * log(model.area_A2 / (4 * model.surface_b.area))
-    assert f"+{strain_a:.5f} in LiF and −{-strain_b:.5f} in Li₂O" in home
+    assert f"strain of +{strain_a:.5f} while Li₂O compresses by −{-strain_b:.5f}" in derivation
+
+    # The skew example fixes both ordered integer maps, even off the front.
+    skew, = (candidate for candidate in namespace["search"]
+             if candidate.supercell_a.tolist() == [[1, -3], [2, 2]]
+             and candidate.supercell_b.tolist() == [[-2, -1], [0, -3]])
+    assert not skew.is_pareto
+    for candidate in (model.candidate, skew):
+        # Both primitive nets are square. Rigid alignment leaves singular values unchanged.
+        sa = sqrt(model.surface_a.area) * candidate.supercell_a
+        sb = sqrt(model.surface_b.area) * candidate.supercell_b
+        mismatch = np.log(np.linalg.svd(sb @ np.linalg.inv(sa), compute_uv=False))
+        for alpha in (0.0, 0.5, 1.0):
+            built = candidate.build(alpha=alpha, gap=1.5)
+            common = built.to_ase().cell.array[:2, :2].T
+            for initial, share in ((sa, alpha), (sb, alpha - 1)):
+                strains = np.log(np.linalg.svd(common @ np.linalg.inv(initial), compute_uv=False))
+                np.testing.assert_allclose(
+                    np.sort(strains), np.sort(share * mismatch), rtol=0, atol=1e-10
+                )
 
     # The standalone setup must also work as the input to the adjacent lesson.
     shift, output = re.search(r"```python\n(.*?)\n```\s+```text\n(.*?)\n```", follow, re.S).groups()

@@ -18,6 +18,16 @@ and an optimized cell are distinct scientific inputs.
 Bulk inputs intended for surface generation should be periodic in all three
 directions with a valid nonsingular cell.
 
+The bundled Cu crystal illustrates how the choice of repeat affects
+the atom count. The primitive cell occupies a quarter of the conventional
+cube. Both describe the same face-centred cubic lattice.
+
+<figure class="calm-figure" markdown>
+
+[![The same Cu lattice with a cubic outline on the left and a primitive rhombohedron inside the cube on the right.](../assets/figures/use/cu-cell-choices.svg)](../assets/figures/use/cu-cell-choices.svg)
+  <figcaption>The solid lines enclose one repeat. The ASE views include periodic images to complete the faces. Each corner contributes one eighth of an atom and each face centre contributes one half.</figcaption>
+</figure>
+
 ## Keep the original ASE input
 
 `to_ase()` returns an independent copy in the original atom order and ASE

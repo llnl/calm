@@ -1,11 +1,15 @@
 # Start here
 
-Run **[01_first_interface.py](01_first_interface.py)** first. It builds a
-periodic bicrystal with two interfaces. No calculator is required. Then learn how
-to compare matches in 02 and evaluate a relaxed structure in 03.
+Choose a route:
 
-Each lesson creates its own project and uses structures included with CALM.
-The numbers give a learning order. You can run any lesson on its own.
+- **New to CALM:** run [01: build](01_first_interface.py), [02: compare](02_compare_candidates.py),
+  then [03: refine and evaluate](03_refine_relax_evaluate.py). Each lesson can run on its own.
+- **Working on a specific task:** use the [recipes](recipes/README.md) for slab
+  thickness, search bounds and tables, project verification, or inspecting a
+  nonconverged relaxation.
+- **Working without a project:** see [standalone calculations](standalone/README.md).
+- **Reproducing a study:** see the [advanced research scripts](research/README.md)
+  for the low-index LiF/Li₂O manuscript workflow and its prerequisites.
 
 ## Set up once
 
@@ -22,8 +26,9 @@ The shared helper handles command-line options, directories and file formatting.
 CALM starts quiet. Look at the bottom of 01 and 03 for
 `calm.set_verbosity("summary")`. Lesson 02 uses `calm.verbosity("progress")`
 just for the larger search. Lesson 03 uses `calm.verbosity("quiet")` during
-the saves. CALM sends updates to standard error. The scripts print results
-and file locations to standard output. See [Follow a calculation](../docs/use/searches.md#follow-a-calculation)
+the saves. On the command line, blank lines separate the lesson stages.
+Stage headings and CALM updates go to standard error. The scripts print
+results and file locations to standard output. See [Follow a calculation](../docs/use/searches.md#follow-a-calculation)
 to capture the two streams separately.
 
 The default working directories are under `examples/work/`. To repeat a
@@ -108,11 +113,9 @@ eV/Å², subtract the raw interface energy from the sum of both reference
 energies and divide by twice the contact area printed by the script.
 [Review the reference calculation](../docs/learn/refine-relax-evaluate.md).
 
-## Explore further
+## Reference
 
-- [Standalone examples](standalone/README.md) cover geometry, search, bulk optimization and deformation without a project.
-- [Advanced research scripts](research/README.md) reproduce the low-index LiF/Li₂O manuscript workflow and require separate preparation.
-- [Public API reference](../docs/reference/public-api.md) lists the supported operations.
+The [public API reference](../docs/reference/public-api.md) lists the supported operations.
 
 Each lesson writes `outputs/run-summary.json` beside its exports. The
 [expected results](expected/) describe the files and checks for each lesson.

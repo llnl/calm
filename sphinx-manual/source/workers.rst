@@ -1,0 +1,369 @@
+ML potentials on Apple Silicon
+==============================
+
+**Check a local worker**
+   Run the doctor before sending structures to a separate model environment. :ref:`Doctor and benchmark <sec-workers-run-the-doctor-and-benchmark>`.
+
+**Compare calculator evidence**
+   Record the effective model and worker configuration with the calculation. :doc:`ASE calculators and potentials <calculators>`.
+
+.. _sec-workers-purpose:
+
+Purpose
+-------
+
+Run CALM in one Python session and keep each machine-learned interatomic potential (MLIP) in its own local Conda prefix. Start with **CHGNet on CPU**. The pinned package contains the checkpoint and the four-atom test took less time on CPU than on MPS on our Mac. Use your own system size to choose a device.
+
+.. _sec-workers-what-ran:
+
+What ran
+--------
+
+Supported here means that the named checkpoint passed the CALM tests below on an Apple M1 Max with 32 GiB, native arm64 macOS 27.3. Each passing case produced periodic energy and forces matching direct ASE, nonzero stress checked by finite differences, and converged fixed-cell Cu/Ni adhesion references. These checks establish interoperability on this fixture. Assess accuracy separately for your chemistry.
+
+The six trained models were tested with the worker in revision ``394ebdd``. Adding FAIRChem changed the shared worker hash. Use the original revision for exact replay and rerun the doctor before making new comparisons.
+
+.. list-table::
+   :header-rows: 1
+   :class: calm-table
+
+   * - Checkpoint and task
+     - Worker package
+     - CPU
+     - Apple MPS
+     - Weight source and terms
+   * - MACE-MP-0a small, ``Default`` head
+     - ``mace-torch==0.3.17``
+     - float64
+     - float32
+     - `ACEsuit <https://github.com/ACEsuit/mace-foundations>`__, public MIT model and `MIT code <https://github.com/ACEsuit/mace>`__
+   * - GRACE-1L-OMAT, ``segment_sum`` SavedModel
+     - ``tensorpotential==0.6.2.2``
+     - float64
+     - Unsupported here
+     - `Public inference weights <https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models>`__, :ref:`academic non-commercial terms <sec-workers-grace>` for code and weights
+   * - CHGNet 0.3.0 MPtrj, ``efsm``
+     - ``chgnet==0.4.2``
+     - float32
+     - float32
+     - Packaged, `modified BSD terms <https://github.com/CederGroupHub/chgnet/blob/main/LICENSE>`__
+   * - SevenNet-0, 11 July 2024, single fidelity
+     - ``sevenn==0.13.0``
+     - float32
+     - float32
+     - `Packaged checkpoint <https://sevennet.readthedocs.io/en/latest/user_guide/pretrained.html>`__, `MIT code <https://github.com/MDIL-SNU/SevenNet>`__
+   * - `NequIP-OAM-S 0.1 <https://www.nequip.net/models/mir-group/NequIP-OAM-S%3A0.1>`__, ASE TorchScript
+     - ``nequip==0.19.2``
+     - float32 model
+     - Unsupported here
+     - Public CC BY 4.0 weights, `MIT code <https://github.com/mir-group/nequip>`__
+   * - `Allegro-OAM-L 0.1 <https://www.nequip.net/models/mir-group/Allegro-OAM-L%3A0.1>`__, ASE TorchScript
+     - Same stack with ``nequip-allegro==0.8.3``
+     - float32 model
+     - Unsupported here
+     - Public CC BY 4.0 weights, `MIT code <https://github.com/mir-group/allegro>`__
+
+No authentication was needed for these six checkpoints. The :ref:`experimental FAIRChem UMA worker <sec-workers-experimental-fairchem-uma-worker>` has a separate offline test with random weights. CALM distributes no weights. Retain attribution and review the terms of any artifact before redistribution. For `CC BY 4.0 <https://creativecommons.org/licenses/by/4.0/>`__ artifacts, credit the authors, link the license and indicate modifications when sharing. The packaged CHGNet and SevenNet tests use the files in their official wheels. We did not establish separate redistribution rights for those weights. Other checkpoints, heads, library versions and hardware remain unverified.
+
+.. _sec-workers-install-and-run-the-first-calculation:
+
+Install and run the first calculation
+-------------------------------------
+
+From the root of a checkout containing ``Potential.isolated``, use a native arm64 Conda installation and new prefix paths. The recipes use conda-forge and pip packages from PyPI. You can also activate your existing CALM science environment and skip the host creation and installation steps. Keep the host active while creating workers. For a different model, stop after the host import check and choose a :ref:`tested worker <sec-workers-other-tested-workers>`.
+
+.. code-block:: bash
+
+   export ROOT="$HOME/calm-mlip"
+   export PIP_INDEX_URL=https://pypi.org/simple
+   mkdir -p "$ROOT"
+   conda env create --platform osx-arm64 -p "$ROOT/host" -f environments/calm.yml
+   conda activate "$ROOT/host"
+   python -m pip install -e . --no-deps
+   python -c 'import platform, calm; print(platform.machine(), calm.__file__)'
+
+   conda env create --platform osx-arm64 -p "$ROOT/chgnet" -f environments/workers/chgnet-osx-arm64.yml
+   "$ROOT/chgnet/bin/python" -m pip check
+   export CHG="$ROOT/chgnet/lib/python3.11/site-packages/chgnet/pretrained/0.3.0/chgnet_0.3.0_e29f68s314m37.pth.tar"
+
+Use the directory containing ``bin/python`` as ``prefix``. Find an existing prefix with ``conda env list``. CALM runs its interpreter directly, without activating it or installing CALM there.
+
+.. code-block:: python
+
+   import os
+   from pathlib import Path
+   import calm
+
+   root = Path(os.environ["ROOT"])
+   potential = calm.Potential.isolated(
+       "chgnet", prefix=root / "chgnet", checkpoint=os.environ["CHG"],
+       device="cpu", dtype="float32",
+   )
+   cu = calm.Material.from_ase(calm.tutorial_structure("cu"))
+   result = cu.single_point(potential=potential, properties=("energy", "forces", "stress"))
+   print(result["properties"]["energy"], result["units"])
+   print(result["calculator"]["spec"])
+
+For a model-free check, use ``calm.Potential.isolated("ase", prefix=sys.prefix)`` after importing ``sys`` in the host. Ordinary ``calm.Potential("ase", "EMT")`` runs in-process. Experts can still supply a live ASE instance with ``calculator=`` instead of ``potential=``.
+
+.. _sec-workers-run-the-doctor-and-benchmark:
+
+Run the doctor and benchmark
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The checkout provides a small benchmark and an independent direct ASE invocation in the selected prefix. Run CPU first. Request MPS explicitly in a separate run.
+
+.. code-block:: bash
+
+   export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTORCH_ENABLE_MPS_FALLBACK=0
+   python -m engineering.qualification.mlip_doctor chgnet --prefix "$ROOT/chgnet" --checkpoint "$CHG" --dtype float32 --stress --adhesion
+   python -m engineering.qualification.mlip_doctor chgnet --prefix "$ROOT/chgnet" --checkpoint "$CHG" --dtype float32 --device mps --stress --adhesion
+
+The doctor prints the resolved spec, maximum stress disagreement, total energy, largest force component, timings and adhesion in eV/Å². Omit ``--adhesion`` for a shorter check. ``--stress`` tests all six ASE components against centered cell derivatives at fixed fractional coordinates. The displacement gradients are 0.001 for float32 and 0.00001 for float64. Absolute stress limits of 0.0003 and 0.000001 eV/Å³ respectively allow for energy subtraction at each precision. Direct energy and force agreement limits are 0.00002 for float32 and 1e-9 for float64, in eV and eV/Å. A failed check stops the command. The packaged models use their official names for the direct cross-check.
+
+For a four-atom sheared Cu₃Ni cell, cold time includes registration, hashing, process startup, model loading and the first energy and force call. Warm time is the median of five further evaluations with the ASE cache cleared on the same worker. The first few iterations can include compilation. The command reports each sample. Disk and OS caches may already be warm. Repeat in fresh processes before making speed comparisons. These are single-run observations. MACE uses different precisions across devices.
+
+.. list-table::
+   :header-rows: 1
+   :class: calm-table
+
+   * - Model
+     - CPU cold (s)
+     - CPU warm (ms)
+     - MPS cold (s)
+     - MPS warm (ms)
+   * - CHGNet
+     - 1.59
+     - 26.3
+     - 2.04
+     - 84.5
+   * - MACE
+     - 4.06
+     - 32.8
+     - 3.17
+     - 54.5
+   * - GRACE
+     - 8.22
+     - 7.1
+     - —
+     - —
+   * - SevenNet
+     - 3.81
+     - 39.7
+     - 4.42
+     - 99.7
+   * - NequIP
+     - 3.34
+     - 5.4
+     - —
+     - —
+   * - Allegro
+     - 4.34
+     - 751.0
+     - —
+     - —
+
+.. _sec-workers-other-tested-workers:
+
+Other tested workers
+--------------------
+
+Install only the ones you need. Store checkpoints outside the checkout. Download explicitly while online and check the digest before loading. Use a trusted interpreter and trusted artifacts. Model loaders can execute code. The subprocess separates dependencies and provides no security sandbox.
+
+.. _sec-workers-mace:
+
+MACE
+^^^^
+
+.. code-block:: bash
+
+   conda env create --platform osx-arm64 -p "$ROOT/mace" -f environments/workers/mace-osx-arm64.yml
+   export MACE="$ROOT/small.model"
+   curl -fL 'https://github.com/ACEsuit/mace-mp/releases/download/mace_mp_0/2023-12-10-mace-128-L0_energy_epoch-249.model' -o "$MACE"
+   echo "2ddb079cee0e131eaaf6912ba581b394551ead283e95c99cfe78c605d10b5736  $MACE" | shasum -a 256 -c - &&
+   python -m engineering.qualification.mlip_doctor mace --prefix "$ROOT/mace" --checkpoint "$MACE" --stress --adhesion
+
+Use ``family="mace"`` and ``head="Default"``. Append ``--device mps --dtype float32`` for the MPS doctor. On MPS, the worker casts the published double-precision weights on CPU before transfer. Inference runs on the requested device. The upstream PyTorch loader warns about full model deserialization. A named host loader such as ``Potential.mace()`` can use an upstream download path. For offline work use ``Potential.isolated`` with the exact local file.
+
+.. _sec-workers-sevennet:
+
+SevenNet
+^^^^^^^^
+
+.. code-block:: bash
+
+   conda env create --platform osx-arm64 -p "$ROOT/sevennet" -f environments/workers/sevennet-osx-arm64.yml
+   export SEVEN="$ROOT/sevennet/lib/python3.11/site-packages/sevenn/pretrained_potentials/SevenNet_0__11Jul2024/checkpoint_sevennet_0.pth"
+   python -m engineering.qualification.mlip_doctor sevennet --prefix "$ROOT/sevennet" --checkpoint "$SEVEN" --dtype float32 --stress --adhesion
+
+Use ``family="sevennet"`` with float32 and optionally ``--device mps``. The standard `ASE backend <https://sevennet.readthedocs.io/en/latest/user_guide/ase_calculator.html>`__ warns that optional tensor product acceleration is off. No D3, CUDA extensions or native LAMMPS were tested. CHGNet warns when PyTorch converts its volume tensor to a scalar. Both models passed the independent stress check on this fixture.
+
+.. _sec-workers-nequip-and-allegro:
+
+NequIP and Allegro
+^^^^^^^^^^^^^^^^^^
+
+The two models share a `NequIP ASE loader <https://nequip.readthedocs.io/en/latest/integrations/ase.html>`__. Select **one** `Zenodo package <https://zenodo.org/records/18775904>`__ and compile on the target machine. To use Allegro, set ``MODEL=Allegro-OAM-L-0.1`` instead. The download sizes are 5.6 MB and 80.7 MB respectively. Keep the original package, compiler versions and compiled file.
+
+.. code-block:: bash
+
+   conda env create --platform osx-arm64 -p "$ROOT/nequip" -f environments/workers/nequip-osx-arm64.yml
+   MODEL=NequIP-OAM-S-0.1
+   case "$MODEL" in
+     NequIP-OAM-S-0.1) SHA=63d4bafd872850a014fd21dedeea416b61173a17750dee0b2b8dd2b126f407aa ;;
+     Allegro-OAM-L-0.1) SHA=3f0d3ca7bb136d4c2ee76278170fcbe756436f037e16c673a86e2c57d271c64e ;;
+   esac
+   curl -fL "https://zenodo.org/records/18775904/files/$MODEL.nequip.zip" -o "$ROOT/$MODEL.nequip.zip"
+   echo "$SHA  $ROOT/$MODEL.nequip.zip" | shasum -a 256 -c - &&
+   "$ROOT/nequip/bin/nequip-compile" "$ROOT/$MODEL.nequip.zip" "$ROOT/$MODEL.nequip.pth" --mode torchscript --device cpu --target ase &&
+   python -m engineering.qualification.mlip_doctor nequip --prefix "$ROOT/nequip" --checkpoint "$ROOT/$MODEL.nequip.pth" --dtype float32 --stress --adhesion
+
+Use ``family="nequip"`` with the compiled file in each case. CALM checks the embedded model precision and requires unique element symbols as type names. A different compiled digest creates a distinct identity, including when recompilation changes artifact bytes. This CPU route excludes CUDA-specific compiler options.
+
+.. _sec-workers-grace:
+
+GRACE
+^^^^^
+
+**Check eligibility before installing or downloading.** CALM's MIT license covers CALM. The `Academic Software Licence (ASL) <https://github.com/ICAMS/grace-tensorpotential/blob/master/LICENSE.md>`__ governs TensorPotential and the `GRACE weights <https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models>`__. Section 13 covers academic non-commercial research at qualifying institutions, including governmental institutions, and excludes fee-based services and commercial product or service development. Check the specific work with your institution. The model repository treats download or use as agreement. CALM bundles neither TensorPotential nor its weights.
+
+For eligible users, the commands below fetch the pinned 26.8 MB inference archive. Use a fresh model directory. For offline use, point ``GRACE_DIR`` at an existing trusted, self-contained directory containing ``saved_model.pb``, variables and metadata, then run only the doctor command with your existing prefix.
+
+.. code-block:: bash
+
+   conda env create --platform osx-arm64 -p "$ROOT/grace" -f environments/workers/grace-osx-arm64.yml
+   "$ROOT/grace/bin/python" -m pip check
+   export GRACE_DIR="$ROOT/GRACE-1L-OMAT"
+   archive="$ROOT/GRACE-1L-OMAT-model.tar.gz"
+   curl -fL 'https://huggingface.co/AMS-ICAMS-RUB/grace-foundation-models/resolve/9b5fcdf4c84c3e9aae637697aea52c35a4654041/models/GRACE-1L-OMAT-model.tar.gz' -o "$archive" &&
+   echo "cc72ebdfd18e9a5c58da4b6ce654b3ccb14074779a296e6419312e5b9f168a13  $archive" | shasum -a 256 -c - &&
+   test ! -e "$GRACE_DIR" && tar -xzf "$archive" -C "$ROOT" &&
+   python -m engineering.qualification.mlip_doctor grace --prefix "$ROOT/grace" --checkpoint "$GRACE_DIR" --stress --adhesion
+
+Supply the extracted directory as ``checkpoint``. CALM hashes the files and relative paths inside that directory, so the recorded model digest differs from the archive checksum. Keep the directory free of symlinks and extra files.
+
+.. code-block:: python
+
+   import os
+   from pathlib import Path
+   import calm
+
+   grace = calm.Potential.isolated(
+       "grace", prefix=Path(os.environ["ROOT"]) / "grace",
+       checkpoint=os.environ["GRACE_DIR"], device="cpu", dtype="float64",
+   )
+   cu = calm.Material.from_ase(calm.tutorial_structure("cu"))
+   result = cu.single_point(potential=grace, properties=("energy", "forces", "stress"))
+   print(result["properties"]["energy"], result["units"])
+
+The worker uses TensorFlow 2.20.0 with tf-keras 2.20.1 and disables GPU visibility. TensorFlow Metal is unsupported here. The doctor checks the nonzero stress against all six energy derivatives. The worker also checks for actual model predictions because TensorPotential can substitute zeros for missing outputs. TensorFlow logged a type promotion warning on this Mac, including during direct ASE evaluation. The numerical checks passed. First use can take longer than the timing above while caches are built.
+
+.. _sec-workers-experimental-fairchem-uma-worker:
+
+Experimental FAIRChem UMA worker
+--------------------------------
+
+**CPU only, float32.** The native arm64 installation and offline CALM integration passed with a small, randomly initialized FAIRChem network. Trained UMA performance, memory use, stress and adhesion remain unverified. The worker rejects MPS. No CUDA or UMA Nitro acceleration is used.
+
+For Cu/Ni the first candidate is `UMA-S-1.2.1 <https://facebookresearch.github.io/fairchem/uma/>`__ with the ``omat`` task for inorganic materials. Spin polarization effects are included in that training target, but you cannot select the magnetic state. Use fully periodic cells of nonzero volume and leave charge and spin unset or zero. The worker accepts no head override. It uses `single_point inference <https://facebookresearch.github.io/fairchem/ase-calculator/>`__, one worker and seed 41. It returns raw energies without external isolated-atom or formation-energy tables.
+
+.. _sec-workers-install-and-check-without-model-access:
+
+Install and check without model access
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Keep the host active and set ``ROOT`` as in :ref:`the first calculation <sec-workers-install-and-run-the-first-calculation>`. Skip the first line if the worker is already installed. FAIRChem needs a writable cache even when offline. The test generates a new file and refuses to overwrite it.
+
+.. code-block:: bash
+
+   conda env create --platform osx-arm64 -p "$ROOT/uma" -f environments/workers/uma-osx-arm64.yml
+   export FAIRCHEM_CACHE_DIR="$ROOT/fairchem-cache"
+   "$ROOT/uma/bin/python" -m pip check
+   "$ROOT/uma/bin/python" -B -m engineering.qualification.mlip_uma_fixture "$ROOT/untrained.pt"
+   python -m engineering.qualification.mlip_doctor uma --prefix "$ROOT/uma" --checkpoint "$ROOT/untrained.pt" --dtype float32 --stress --untrained
+
+This checks direct ASE, the persistent calculator and ``Material.single_point`` on the same sheared cell. The doctor also checks all six stress derivatives. Use the generated file only for testing. The ``--untrained`` option suppresses prediction and timing output and excludes ``--adhesion``.
+
+.. _sec-workers-use-a-trained-checkpoint:
+
+Use a trained checkpoint
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+The `FAIRChem library <https://github.com/facebookresearch/fairchem>`__ is MIT-licensed. The `UMA model repository and FAIR Chemistry terms <https://huggingface.co/facebook/UMA>`__ require separate access and sharing account information with the provider. Review authority to accept for your institution, attribution, redistribution and acceptable use, including restrictions concerning military, nuclear and ITAR-related applications. Noncommercial or open-source status alone does not establish eligibility.
+
+After approval, obtain ``checkpoints/uma-s-1p2p1.pt`` through the model repository. Keep the trusted file outside CALM. Record the source revision and verify its SHA-256 against the selected artifact before loading. Set ``UMA`` to that local path. A model name alone is insufficient. The worker uses a path-only loader with Hugging Face offline mode enabled. A checkpoint can execute code.
+
+.. code-block:: bash
+
+   export UMA="$ROOT/uma-s-1p2p1.pt"
+   shasum -a 256 "$UMA"
+   python -m engineering.qualification.mlip_doctor uma --prefix "$ROOT/uma" --checkpoint "$UMA" --dtype float32 --stress --adhesion
+
+.. code-block:: python
+
+   import os
+   from pathlib import Path
+   import calm
+
+   uma = calm.Potential.isolated(
+       "uma", prefix=Path(os.environ["ROOT"]) / "uma",
+       checkpoint=os.environ["UMA"], device="cpu", dtype="float32",
+   )
+   cu = calm.Material.from_ase(calm.tutorial_structure("cu"))
+   result = cu.single_point(potential=uma, properties=("energy", "forces", "stress"))
+   print(result["properties"]["energy"], result["units"])
+
+Use the same ``uma`` throughout the bulk, interface and separated-surface calculations. Check every relaxation for convergence. A successful test with random parameters cannot establish whether a trained checkpoint is suitable for a particular interface.
+
+.. _sec-workers-reuse-a-calculation-safely:
+
+Reuse a calculation safely
+--------------------------
+
+* The host passes atom order, atomic numbers, positions in Å, ASE cell rows, periodic flags and tags. It applies constraints once. Other metadata stays on the host. Nonzero initial charges and magnetic moments are rejected. CHGNet requires full periodicity.
+* Registration probes the prefix and hashes the checkpoint. ``potential.validate()`` checks construction. Test actual structures and requested properties separately. Use ``timeout=240`` for a longer per-exchange deadline in seconds. The default is 120. Missing stress or failed inference raises an error. Never infer variable-cell reliability from an advertised property or a single structure.
+* For a host versus worker comparison, fix the starting geometry. Registry search derives its effective seed from the requested seed and the calculation inputs, including calculator identity. Even host and isolated EMT can sample different shifts. Record the selected translation and rebuild it for each potential before comparing relaxation or adhesion.
+* Use **one potential** for optimized bulks, interface relaxation, raw energy and both independently relaxed surfaces. For work of adhesion check convergence, fixed cells, composition, vacuum and the number of contacts. The doctor uses two periodic contacts and 10 Å of vacuum padding on each isolated face. Its numerical result is a workflow check.
+* Each scoped CALM operation owns a worker. To keep one model loaded across repeated standalone calls, use ``with contextlib.closing(potential.calculator()) as calc:`` after importing ``contextlib``, then pass ``calculator=calc``. Switching models means constructing another calculator. Close the first to release memory.
+* After restarting Python, register the same model again before computing. Saved evidence contains the checkpoint digest, adapter hash, runtime versions, device, dtype and task settings. The local paths stay in memory. Names and paths alone cannot establish identity. Preserve the original worker recipe, ``pip freeze`` output, compiled model, working CALM revision and full result spec. A changed adapter, environment or model can require a separate study.
+* For :doc:`snapshot projects <projects>`, pass the potential at creation. A saved standalone result can lack the execution record needed for full manifest verification. Use ``project.calculate(interface)`` to record a managed calculation. Worker-backed requests recompute even with ``reuse=True``. A recovered project declaration cannot launch an interpreter until you register it locally.
+* The worker sets PyTorch MPS fallback off. CPU preprocessing and data transfer can still occur. For unavailable devices, request CPU explicitly and keep the results separate. A missing package requires fixing that prefix. No worker installs packages or fetches weights during evaluation.
+
+.. _sec-workers-other-frameworks-to-evaluate:
+
+Other frameworks to evaluate
+----------------------------
+
+These are upstream entry points with **no tested CALM worker profile**. CPU, MPS, stress and eligibility for each checkpoint remain unverified. Check model terms independently of package licensing.
+
+.. list-table::
+   :header-rows: 1
+   :class: calm-table
+
+   * - Framework and example
+     - Upstream ASE route
+     - Remaining checks
+   * - `Orb <https://github.com/orbital-materials/orb-models>`__, ``orb_v3_conservative_inf_omat``
+     - ``ORBCalculator``
+     - Apache-2.0 code. Review model terms and native neighbor-list dependencies before inference.
+   * - `MatterSim <https://github.com/microsoft/mattersim>`__, v1.0.0 1M
+     - ``MatterSimCalculator``
+     - MIT code. Check the exact weight and Python 3.12 scientific dependencies.
+   * - `MatGL <https://github.com/materialyzeai/matgl>`__, TensorNet-PES-MatPES-r2SCAN-2025.2
+     - ``matgl.load_model`` and ``PESCalculator``
+     - BSD-3-Clause code. Pin the model revision, backend and ASE stress units.
+   * - `UPET <https://github.com/lab-cosmo/upet>`__, ``pet-mad-s`` 1.6.0
+     - ``upet.ase.UPETCalculator``
+     - BSD-3-Clause code. Check the model card and native metatomic dependencies.
+   * - `DeePMD/DPA <https://docs.deepmodeling.com/projects/deepmd/en/latest/model/pretrained.html>`__, DPA-3.2-5M
+     - `deepmd.calculator.DP <https://docs.deepmodeling.com/projects/deepmd/en/stable/autoapi/deepmd/calculator/index.html>`__
+     - `LGPL-3.0 code <https://github.com/deepmodeling/deepmd-kit>`__. Select a materials head and verify its terms, model format and runtime.
+
+AIMNet2 is outside this periodic solid-interface comparison. No external worker or HPC service is required.
+
+.. _sec-workers-canonical-api-links:
+
+Canonical API links
+-------------------
+
+See :doc:`Potential and settings <inputs>`, :doc:`host calculator support <calculators>` and :doc:`relaxation and references <relaxation>`. ``Potential.available()`` reports host providers. It does not probe worker prefixes.

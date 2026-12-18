@@ -1,7 +1,7 @@
 # Calculator support
 
 <p class="calm-lede">
-Distinguish a registered CALM provider from an installed dependency, a constructible calculator, a compatible model, and a scientifically suitable potential.
+Calculator registration does not verify installation, model compatibility or scientific suitability for a given system.
 </p>
 
 ## Purpose
@@ -96,7 +96,7 @@ A live ASE calculator can be passed directly to one standalone operation. A `Pot
 | Surface generation | None |
 | Coherent search and interface construction | None |
 | Choosing `alpha` and `translation` during construction | None |
-| Strain scan or registry search | Energy support for every sampled structure |
+| Strain scan or registry search | Energy for every sample, an unrelaxed candidate-built interface and [both source bulks optimized with the same identified calculator used for the scan](../use/build-refine.md#compare-strain-partitions) |
 | Fixed-cell atomic relaxation | Energy and force support |
 | Variable-cell relaxation | Energy, force, and reliable stress support |
 | Raw energy | Energy support |
@@ -119,7 +119,7 @@ A model that runs without raising an exception can still give scientifically mis
 
 ### Reference-calculation support
 
-All current public energy formulas expose a first-class calculated-reference workflow:
+CALM can calculate references for the following public energy formulas:
 
 | Formula | Calculated reference kinds | Required scientific consistency |
 | --- | --- | --- |

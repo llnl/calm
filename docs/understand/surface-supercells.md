@@ -1,17 +1,20 @@
 # Surface cells and supercells
 
-<p class="calm-lede">Five LiF squares can make a strip five cells long or a tilted square with side √5. Both choices cost 40 atoms. Only one fits the two-by-two Li₂O square within our strain limit.</p>
+<p class="calm-lede">A surface supercell specifies a larger repeat of the same lattice. Repeats with the same area and atom count can have different shapes and admit different matches.</p>
 
 Take the [primitive surface cells](surface-models.md#count-the-occupied-planes)
 from the [LiF/Li₂O example](index.md#cut-the-two-crystals).
-Their square bases are \(s_A I\) and \(s_B I\), with
+In separate Cartesian frames aligned with the square edges, write \(I\)
+for the two-dimensional identity and \(s_A,s_B\) for the primitive
+edge lengths. Their square bases are \(s_A I\) and \(s_B I\), with
 \(s_A=2.8874\) Å and \(s_B=3.2907\) Å. We will change the periodic
 translations while keeping the atomic spacings fixed.
 
-You can relabel the same lattice, rotate the crystal, choose a larger
-repeat, or deform the crystal. Only the last operation is strain.
+Relabeling the same lattice, rotating the crystal and choosing a
+larger repeat leave the interatomic geometry unchanged. A nonrigid
+deformation changes lengths or angles. Only the last operation is strain.
 
-## Which changes preserve the lattice?
+## Changes of basis, repeat and geometry { #which-changes-preserve-the-lattice }
 
 CALM stores basis vectors as columns. Let the in-plane basis be the column matrix
 
@@ -69,6 +72,13 @@ A_H=nA_0,
 A_0=|\det\mathbf S|.
 \]
 
+For example, choose the LiF translations \(2\mathbf s_1+\mathbf s_2\)
+and \(-\mathbf s_1+2\mathbf s_2\). The corresponding columns give
+\(n=|2(2)-(-1)(1)|=5\). On the square grid the vectors are orthogonal
+and each spans \(\sqrt{5}\) grid intervals. Doubling each primitive
+Li₂O vector gives index four. The areas before strain are about
+41.69 and 43.31 Å². Neither choice alters the spacings within a slab.
+
 An index-\(n\) supercell contains \(n\) primitive lattice cells. For a fixed slab motif of \(N\) atoms, the supercell has \(nN\) atoms.
 
 ### Rotation and deformation
@@ -96,7 +106,9 @@ This time a change in their lengths or included angle measures strain.
 ## Enumerating sublattices
 
 A basis can be relabeled infinitely often. To count each sublattice
-once, take its shortest positive **horizontal** translation \((p,0)\).
+once, work in integer coordinates of the primitive basis. Horizontal
+and vertical refer to this grid, even for skew Cartesian cells. For
+index \(k\), take the sublattice’s shortest positive **horizontal** translation \((p,0)\).
 The vertical components of all its vectors are multiples of some
 smallest positive \(q\). Choose a vector reaching that row and subtract
 multiples of \((p,0)\) until its horizontal component \(r\) lies in
@@ -122,17 +134,21 @@ five patterns every row is occupied and the filled sites move sideways
 by \(r\) intervals per row. Follow the fourth pattern, \(r=2\), through
 the last two frames.
 
-<figure class="calm-figure calm-steps" data-interval="3000" markdown>
+<figure class="calm-figure calm-steps" markdown>
 
 [![The six index-five LiF sublattices. On the fourth, the long skew cell and the tilted square cover the same filled lattice points by translation.](../assets/figures/understand/cell-map-types.svg)](../assets/figures/understand/cell-map-types.svg)
   <figcaption><span class="calm-still">Filled points satisfy x − 2y ≡ 0 modulo 5. The dashed parallelogram and the solid square generate this same set. Each grid interval is 2.8874 Å.</span><span class="calm-narration" aria-live="polite"></span></figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
 
 The count is before symmetry. On the LiF slab, quarter turns exchange
 rows with columns, and reflection takes \(r\) to \(-r\bmod 5\).
 These operations group the six patterns into three sets. For a less
 symmetric termination, a symmetry of the bare grid can exchange unlike
 atoms. CALM checks the decorated slab before using such an operation.
+
+LiF(111) has a triangular net. In a primitive basis with a 60° angle, consecutive F planes advance by c = (⅓,⅓) in fractional coordinates. A 120° rotation changes c by (−1,0), a lattice translation. A 60° turn changes it by (−⅔,⅓). A compensating translation must also preserve the F plane at zero offset, so it must be integral. Both rotations preserve the net. Only the first preserves this decorated stack.
 
 ### Gauss reduction of the fourth pattern
 
@@ -190,6 +206,19 @@ of the reduced bases (`cond_max`). Choosing which B vectors correspond
 to A is a separate step. That is why `match.supercell_b` can differ
 from the reduced B matrix here.
 
+For an oriented supercell, write \(P\) for the in-plane primitive basis.
+The HNF \(H\) selects a sublattice. A unimodular change of generators
+\(U_r\) with determinant +1 keeps every lattice point fixed.
+The reduced drawing uses
+
+\[
+\widetilde S=QPHU_r=QPN,\qquad N=HU_r .
+\]
+
+The proper rotation \(Q\) puts the first reduced supercell vector along
++x. Rotate the atoms with the cell. The integer map \(N\) retains the
+original directions for [pairing the two lattices](coherent-matching.md#which-vectors-can-be-paired).
+
 ## Counting atoms
 
 Let \(n_A\) and \(n_B\) be the input slab atom counts. With paired
@@ -214,9 +243,9 @@ uses the area and the strain bound to discard many of these at once.
 Increasing slab thickness raises this cost even if the in-plane cells
 are unchanged. `max_atoms` bounds the paired count. `max_candidates`
 only limits how many matches you receive after classification.
-“No candidates” from a completed search means none passed the stated
-bounds. Review [the search settings](../use/searches.md) before increasing
-the index limit.
+“No candidates” can mean zero admitted or zero retained. Check
+[the two counts](../use/searches.md#diagnose-an-empty-or-incomplete-search)
+before increasing the index limit.
 
 ## References
 

@@ -1,8 +1,8 @@
 # Molecular groups at a surface cut
 
-<p class="calm-lede">On Li₂O(100), the two cuts exchange which lithium neighbor is missing from the outermost oxygen. The same calculation tells us whether a cut through a molecular crystal splits a specified group.</p>
+<p class="calm-lede">Cut diagnostics report which declared periodic bond images survive in a slab. Li₂O provides a simple example of the image bookkeeping; a separate carbonate example applies it to a molecular group.</p>
 
-## Which lithium neighbor survives?
+## Lithium neighbors at a Li₂O(100) termination { #which-lithium-neighbor-survives }
 
 Keep `oxide` and slab `b` from the [LiF/Li₂O example](index.md#cut-the-two-crystals).
 The [surface calculation](surface-models.md#count-the-occupied-planes)
@@ -18,9 +18,15 @@ image one cell back along the first axis. The two vectors are
 d_\pm=\tfrac{a_0}{4}(\pm1,1,1)^{\mathsf T}.
 \]
 
-Both lengths are \(\sqrt{3}a_0/4=2.0151\) Å. Along the outward [100]
+Both lengths are \(\sqrt{3}a_0/4=2.0151\) Å. Along the positive [100]
 direction their projections have opposite signs, \(+1.1634\) and
 \(-1.1634\) Å. Distance alone cannot distinguish the two.
+
+<figure class="calm-figure" markdown>
+
+[![Both Li neighbors are present in bulk. Shift 0 cuts off the upper Li site at the top face. Shift 1 cuts off the lower image at the bottom face.](../assets/figures/understand/oxide-neighbours.svg)](../assets/figures/understand/oxide-neighbours.svg)
+  <figcaption>The two probes lie in the plane spanned by [100] and [011]. Li 6′ is the image of site 6 one cell back along [100]. The cross marks the missing neighbor of the retained oxygen. Only the two selected pairs are drawn.</figcaption>
+</figure>
 
 ```python
 probes = {"above": [(8, 5, (0, 0, 0))], "below": [(8, 6, (-1, 0, 0))]}
@@ -45,7 +51,7 @@ missing pair per face in either case. To distinguish the terminations we
 need the identity of the missing neighbor. Keep **shift 1** for the
 [supercell search](surface-supercells.md).
 
-## Which images belong to the slab?
+## Image membership in the slab { #which-images-belong-to-the-slab }
 
 When a material contains a finite group, specify all its internal
 bonds. For carbonate, follow the three oxygen neighbors of each carbon.
@@ -197,7 +203,7 @@ bottom. Only shift 2 preserves all three declared bonds in this comparison.
 <figure class="calm-figure" markdown>
 
 [![Three projections of the same carbonate motif. The upward C–O bond breaks at shift 0, all three survive at shift 2, and the two downward bonds break at shift 4.](../assets/figures/understand/carbonate-cleavage.svg)](../assets/figures/understand/carbonate-cleavage.svg)
-  <figcaption>Crosses point toward missing partners. The top and bottom fragments come from adjacent bulk copies. Each view centers the retained C and O sites vertically, with the surface normal pointing up. Lithium sites are omitted.</figcaption>
+  <figcaption>Crosses point toward missing partners. The top and bottom fragments come from adjacent bulk copies. Each view centers the retained C and O sites vertically, with the surface normal pointing up. Lithium sites are omitted. The cut removes one, zero or two partners per face. Inclined bonds can cross it.</figcaption>
 </figure>
 
 ## Reading the report
@@ -227,7 +233,7 @@ shift component of its incoming bond. The intended vector stays the same.
   `top_poscar_index` and `bottom_poscar_index` in `calm.export` order.
   The check writes no files. These indices exclude the POSCAR header.
 
-## What can the bond count establish?
+## Interpretation and limits of the bond count { #what-can-the-bond-count-establish }
 
 - Use an explicitly ordered model for mixed or partial occupancies.
 - Each bond applies to all primitive translations. An assignment with a

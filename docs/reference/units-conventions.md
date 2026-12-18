@@ -45,6 +45,8 @@ CALM rejects such physical placements.
 
 ## Surface and interface axes
 
+[Recover the crystal directions](../understand/index.md#recover-crystal-directions) using the [surface](api/returned-objects.md#surface) transforms and [candidate](api/returned-objects.md#interfacecandidate) rotations for the chosen [interface](api/returned-objects.md#interface).
+
 The first two cell vectors span the surface plane. Their cross product
 defines the positive stacking normal. In generated slabs and built
 bicrystals the third vector is parallel to this normal. The two in-plane
@@ -109,6 +111,9 @@ The endpoint meanings are:
 - `alpha = 1`: side B has zero in-plane stretch;
 - intermediate values share the coherent mismatch.
 
+These values select the partition when `strain_partition="both"`.
+For a one-sided build, the named side receives the mismatch:
+`"a"` uses effective α = 1 and `"b"` uses effective α = 0.
 The midpoint is geometric. It is not automatically the elastic-energy minimum.
 
 ## Raw and derived energy quantities

@@ -38,6 +38,9 @@ Import: `calm.SurfaceCollection`. Small immutable ordered result sequence from s
 - `characterize() -> list[dict[str, Any]]`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
+`one` returns the unique matching slab. No match raises `LookupError`.
+Multiple matches raise `calm.AmbiguousSelectionError`. Check both faces and the shift.
+
 ## `InterfaceSearchResult` { #interfacesearchresult }
 
 Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalone interface search.
@@ -52,6 +55,11 @@ Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalo
 - `write_table(path: str, *, overwrite: bool = False) -> None`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
+`n_admitted` counts distinct matches within the bounds. `n_retained`
+counts the ranked matches returned. A retention cap can set `truncated`
+while `complete` remains true. `best` is `None` if nothing was retained.
+`pareto` returns retained members of the full admitted front.
+
 ## `InterfaceCandidate` { #interfacecandidate }
 
 Import: `calm.InterfaceCandidate`. Immutable scientific view of one exact coupled correspondence.
@@ -63,6 +71,11 @@ Import: `calm.InterfaceCandidate`. Immutable scientific view of one exact couple
 - `build(*, settings: Any = None, **controls: Any)`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
 
+`build` returns an unrelaxed periodic `Interface` for this exact
+`occurrence_id`. Supply [BuildSettings](inputs-settings.md#buildsettings)
+or individual controls. Mixing them raises `TypeError`. An unbuildable
+candidate raises `calm.UnsupportedOperationError`.
+
 ## `CandidateCollection` { #candidatecollection }
 
 Import: `calm.CandidateCollection`. Small ordered finite candidate sequence for initial matching results.
@@ -71,10 +84,17 @@ Import: `calm.CandidateCollection`. Small ordered finite candidate sequence for 
 
 - `where(**filters: Any) -> CandidateCollection`
 - `top(n: int = 1, *, by: str = 'score') -> CandidateCollection`
-- `pareto(*, scope: Literal[search, collection]) -> CandidateCollection`
+- `pareto(*, scope: Literal['search', 'collection']) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+
+`pareto(scope="search")` keeps members of the original admitted
+front and requires evidence from one search. `scope="collection"`
+recomputes dominance on just the supplied matches. A filter on
+`max_principal_strain` here applies only to the current collection.
+An invalid scope or missing search evidence for a nonempty search-scope
+selection raises `ValueError`.
 
 ## `Interface` { #interface }
 
@@ -87,6 +107,10 @@ Import: `calm.Interface`. Immutable atomistic interface state from one exact can
 - `to_ase()`
 - `characterize() -> dict[str, Any]`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+
+`to_ase()` returns an ASE `Atoms` copy with cell vectors as rows.
+`area_A2` measures one contact. `gap` and `periodic_gap` are initial
+normal separations in Å. Inspect the coordinates for relaxed distances.
 
 ## `StrainPartitionScan` { #strainpartitionscan }
 
@@ -213,12 +237,12 @@ Import: `calm.types.RegistryProposal`. Standalone registry trace entry for the e
 
 | Fields or access paths | Meaning and availability |
 | --- | --- |
-| `proposal, step, accepted` | Underlying kernel record, proposal index and acceptance decision. Raw draws and state data remain on proposal. |
+| `proposal, step, accepted` | Proposed move, step number and acceptance decision. Read the original random draws and state on proposal. |
 | `evaluated_translation, proposed_translation, raw_proposed_translation` | Canonical scored fractional translation (also exposed as proposed_translation) and unquantized proposal; two dimensionless fractional components. |
 | `evaluated_score, evaluation_status, sample` | Evaluated objective in eV/Å² and status; sample retains the realized interface, energy in eV, area in Å², and failure message as available. |
 | `current_translation, raw_current_translation, best_translation, state_translation` | Realized and raw chain positions and realized best/current states, all fractional. |
 
-RegistryProposal is the actual standalone trace entry, not an independent kernel draw. Failed evaluated scores use an infinity sentinel; the sample carries the diagnostic and optional finite objective. The trace does not certify global optimality.
+Each RegistryProposal records one attempted move. A failed evaluation has an infinite score. Check the sample for its diagnostic and any finite objective. The lowest sampled energy does not establish a global minimum.
 
 ## `ReferenceCapability` { #types-referencecapability }
 

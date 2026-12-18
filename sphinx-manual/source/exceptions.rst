@@ -1,0 +1,161 @@
+Exceptions and utilities
+========================
+
+* :doc:`Geometry troubleshooting <geometry-help>` for cut and search errors.
+* :doc:`Calculation troubleshooting <energy-help>` for calculator and data errors.
+
+.. list-table::
+   :header-rows: 1
+   :class: calm-table
+
+   * - Exception
+     - Meaning
+     - Recovery guidance
+     - Direct bases
+   * - ``calm.AmbiguousSelectionError``
+     - Raised when the requested surface selectors match multiple slabs.
+     - :doc:`Geometry troubleshooting <geometry-help>`
+     - ``LookupError``
+   * - ``calm.IncompleteSearchError``
+     - A finite matching domain could not be fully enumerated under the limits.
+     - :ref:`Search outcomes <sec-selection-diagnose-an-empty-or-incomplete-search>`
+     - ``RuntimeError``
+   * - ``calm.CalculationError``
+     - Raised when a constructed calculator fails during scientific execution.
+     - :doc:`Calculation troubleshooting <energy-help>`
+     - ``CalculatorError``, ``RuntimeError``
+   * - ``calm.IncompatibleReferenceError``
+     - Reference evidence does not match the target or convention.
+     - :doc:`Energy and reference conventions <energies>`
+     - ``CALMError``, ``ValueError``
+   * - ``calm.UnsupportedOperationError``
+     - The operation does not support the requested scientific state or capability.
+     - :doc:`Build and refine interfaces <building>`
+     - ``CALMError``, ``ValueError``
+   * - ``calm.ProjectPersistenceError``
+     - Report that a directory-backed project cannot be opened or persisted safely.
+     - :doc:`Projects <projects>`; :doc:`Geometry troubleshooting <geometry-help>`
+     - ``CalmPublicAPIError``
+   * - ``calm.UnsupportedReferenceWorkflowError``
+     - Report a thermodynamic reference workflow that CALM does not implement.
+     - :doc:`Relax and evaluate <relaxation>`; :doc:`Energy and reference conventions <energies>`
+     - ``UnsupportedOperationError``
+
+.. _sec-exceptions---version--:
+
+__version__
+-----------
+
+Import: ``calm.__version__``. Installed CALM version.
+
+.. _sec-exceptions-ambiguousselectionerror:
+
+AmbiguousSelectionError
+-----------------------
+
+Import: ``calm.AmbiguousSelectionError``. Raised when the requested surface selectors match multiple slabs.
+
+.. _sec-exceptions-incompletesearcherror:
+
+IncompleteSearchError
+---------------------
+
+Import: ``calm.IncompleteSearchError``. A finite matching domain could not be fully enumerated under the limits.
+
+Read ``settings`` and ``diagnostic`` on the exception. No partial candidate set is returned.
+
+.. _sec-exceptions-calculationerror:
+
+CalculationError
+----------------
+
+Import: ``calm.CalculationError``. Raised when a constructed calculator fails during scientific execution.
+
+.. _sec-exceptions-incompatiblereferenceerror:
+
+IncompatibleReferenceError
+--------------------------
+
+Import: ``calm.IncompatibleReferenceError``. Reference evidence does not match the target or convention.
+
+.. _sec-exceptions-unsupportedoperationerror:
+
+UnsupportedOperationError
+-------------------------
+
+Import: ``calm.UnsupportedOperationError``. The operation does not support the requested scientific state or capability.
+
+.. _sec-exceptions-projectpersistenceerror:
+
+ProjectPersistenceError
+-----------------------
+
+Import: ``calm.ProjectPersistenceError``. Report that a project cannot be opened or saved safely.
+
+.. _sec-exceptions-unsupportedreferenceworkflowerror:
+
+UnsupportedReferenceWorkflowError
+---------------------------------
+
+Import: ``calm.UnsupportedReferenceWorkflowError``. Report a thermodynamic reference workflow that CALM does not implement.
+
+.. _sec-exceptions-tutorial-structure:
+
+tutorial_structure
+------------------
+
+Import: ``calm.tutorial_structure``. Load one package-owned structure used by the public tutorials.
+
+.. calm-signature:: calm.tutorial_structure
+
+**Related workflow:** :doc:`Build your first interface <first-interface>`
+
+.. _sec-exceptions-export:
+
+export
+------
+
+Import: ``calm.export``. Write structures, figures and CSV tables with optional metadata and project tracking.
+
+.. calm-signature:: calm.export
+
+**Related workflow:** :ref:`Export files <sec-exports-export-files>`
+
+Returns absolute paths in output order, followed by companions. Existing destinations raise ``FileExistsError``. Use ``metadata="json"`` to :ref:`verify file checksums and atom order <sec-exports-check-a-poscar-against-its-saved-build>`.
+
+.. _sec-exceptions-verify-manifest:
+
+verify_manifest
+---------------
+
+Import: ``calm.verify_manifest``. Check a manifest against local software, calculator settings and file checksums.
+
+.. calm-signature:: calm.verify_manifest
+
+**Related workflow:** :ref:`Check reproducibility <sec-exports-check-reproducibility>`
+
+.. _sec-exceptions-set-verbosity:
+
+set_verbosity
+-------------
+
+Import: ``calm.set_verbosity``. Set the default console feedback for subsequent CALM operations.
+
+.. calm-signature:: calm.set_verbosity
+
+**Related workflow:** :ref:`Follow a calculation <sec-selection-follow-a-calculation>`
+
+Choose ``"quiet"`` (initial default), ``"summary"`` (one outcome per outer operation) or ``"progress"`` (also show starts and sparse updates). Feedback goes to standard error. Returns ``None``. Invalid modes raise ``ValueError``. Python logging, warnings and project settings are independent.
+
+.. _sec-exceptions-verbosity:
+
+verbosity
+---------
+
+Import: ``calm.verbosity``. Temporarily change console feedback in the current thread and task.
+
+.. calm-signature:: calm.verbosity
+
+**Related workflow:** :ref:`Follow a calculation <sec-selection-follow-a-calculation>`
+
+Use ``with calm.verbosity("progress"):`` to override the current setting within one block. Accepts the same three modes as ``set_verbosity``. Invalid modes raise ``ValueError``. Nested scopes restore the previous mode on exit, including exceptional exit. The override stays in the calling thread and task.

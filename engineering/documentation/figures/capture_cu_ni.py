@@ -11,7 +11,17 @@ import json
 from pathlib import Path
 
 import ase
+from ase import Atoms
 import calm
+
+
+def _geometry(atoms: Atoms) -> dict:
+    """Keep the relaxed sites and periodic cell in Å, without calculator metadata."""
+    return {
+        "symbols": atoms.get_chemical_symbols(),
+        "cell": atoms.cell.array.round(10).tolist(),
+        "positions": atoms.positions.round(10).tolist(),
+    }
 
 
 def capture(project_path: Path) -> dict:
@@ -42,6 +52,7 @@ def capture(project_path: Path) -> dict:
     potential = calm.Potential(family="ase", model="EMT")
     raw = calm.evaluate_energy(target.interface, potential=potential)
     references = {}
+    reference_structures = {}
     for formula, controls in (
         ("interface_excess_strained_bulk", {}),
         ("work_of_separation_unrelaxed_surfaces", dict(reference_vacuum=8.0)),
@@ -54,6 +65,10 @@ def capture(project_path: Path) -> dict:
         refs = calm.evaluate_reference_energies(
             target, convention=convention, potential=potential, **controls
         )
+        if formula != adhesion.convention.formula:
+            reference_structures[formula] = {
+                ref.side: _geometry(ref.atoms) for ref in refs.references
+            }
         result = calm.derive_interfacial_energy(raw, refs, convention=convention)
         if (
             formula == adhesion.convention.formula
@@ -75,6 +90,12 @@ def capture(project_path: Path) -> dict:
         n_interfaces=2,
         walk_eV_per_A2=walk,
         references=references,
+        reference_structures=reference_structures,
+        before_relaxation=_geometry(registry.best_interface.to_ase()),
+        relaxed_structures={
+            "joined": _geometry(adhesion.energy.interface.to_ase()),
+            **{ref.side: _geometry(ref.atoms) for ref in adhesion.references.references},
+        },
     )
 
 

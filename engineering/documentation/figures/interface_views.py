@@ -87,6 +87,8 @@ def _key(svg: SVG, x: float, y: float, scale: float) -> None:
 
 def supercell_view() -> SVG:
     """Draw each unstrained supercell on its surface lattice at the same scale."""
+    from worked_example import _square_sites
+
     model = _model()
     match = model.candidate
     svg = SVG(
@@ -94,9 +96,9 @@ def supercell_view() -> SVG:
         "Each grid square is one surface cell. The arrows are the first and "
         "second columns of each supercell matrix, drawn from the same lattice point.",
         width=640,
-        height=322,
+        height=682,
     )
-    svg.add('<rect width="640" height="322" fill="white"/>')
+    svg.add('<rect width="640" height="682" fill="white"/>')
     for name, surface, matrix, cx, color in (
         ("LiF", model.surface_a, match.supercell_a, 160, "a"),
         ("Li₂O", model.surface_b, match.supercell_b, 480, "red"),
@@ -116,11 +118,58 @@ def supercell_view() -> SVG:
                 svg.line(cx - 120, y, cx + 120, y, "grid-strong")
         corners = [origin, origin + u, origin + u + v, origin + v]
         svg.polygon(corners, f"fill-{color}")
-        for edge in (u, v):
-            svg.line(
-                *origin, *(origin + edge), f"line-{color}", marker_end=f"arrow-{color}"
+        rotation = match.rotation_a if name == "LiF" else match.rotation_b
+        for row, turn in enumerate((np.eye(2), rotation)):
+            basis = np.diag([step, -step]) @ turn @ matrix
+            start = np.array([cx, 160 + 317 * row]) - basis.sum(axis=1) / 2
+            if row:
+                svg.polygon(
+                    [
+                        start,
+                        start + basis[:, 0],
+                        start + basis.sum(axis=1),
+                        start + basis[:, 1],
+                    ],
+                    f"fill-{color}",
+                )
+            sites = list(_square_sites(surface, matrix, name == "LiF"))
+            for symbol, uv in sites:
+                _atom(svg, *(start + basis @ uv), symbol, 0.54)
+            marked = min(
+                (uv for species, uv in sites if species in ("F", "O")),
+                key=lambda uv: tuple(uv),
             )
-        svg.circle(*origin, 5, "", extra='fill="#163853"')
+            svg.circle(
+                *(start + basis @ marked),
+                15,
+                "",
+                extra='stroke="#aa621b" stroke-width="2" fill="none"',
+            )
+            for k, edge in enumerate(basis.T):
+                svg.line(
+                    *start,
+                    *(start + edge),
+                    f"line-{color}",
+                    marker_end=f"arrow-{color}",
+                )
+                offset = np.array([edge[1], -edge[0]]) * (1 if k == 0 else -1)
+                point = start + 0.6 * edge - offset * 18 / np.linalg.norm(edge)
+                svg.text(*point, str(k + 1), "panel-title", anchor="middle")
+            svg.circle(*start, 5, "", extra='fill="#163853"')
+            direction = np.diag([1, -1]) @ turn[:, 0]
+            pivot = np.array([cx - 86 + 151 * row, 620])
+            svg.text(
+                pivot[0], 598, ("Initial", "Aligned")[row], "body", anchor="middle"
+            )
+            svg.line(*pivot, *(pivot + 42 * direction), "line", marker_end="arrow-ink")
+        svg.text(
+            cx,
+            341,
+            "26.565° clockwise" if name == "LiF" else "180° turn",
+            "panel-title",
+            anchor="middle",
+        )
+        svg.text(cx, 670, "Primitive direction 1 · +x → +y ↑", "body", anchor="middle")
         length = hypot(*u) / 25
         svg.text(
             cx, 306, f"Edge length  {length:.3f} Å", "panel-title", anchor="middle"
@@ -140,13 +189,13 @@ def registry_view() -> SVG:
         "fluorine dots lie in the top LiF plane. Rings mark oxygen in the bottom "
         "oxide plane. Pale sites show neighboring cells.",
         width=600,
-        height=442,
+        height=490,
     )
     period = 320
     svg.add_def(
         '<clipPath id="field"><rect x="0" y="0" width="600" height="400"/></clipPath>'
     )
-    svg.add('<rect width="600" height="442" fill="white"/>')
+    svg.add('<rect width="600" height="490" fill="white"/>')
     svg.add('<g clip-path="url(#field)">')
     for is_b, indices in [(False, model.side_a_indices), (True, model.side_b_indices)]:
         z = atoms.positions[list(indices), 2]
@@ -205,55 +254,68 @@ def registry_view() -> SVG:
         extra='stroke="#163853" stroke-width="3" fill="none"',
     )
     _key(svg, 204, 422, 0.66)
+    svg.text(
+        300,
+        470,
+        "Solid Li–F nearest neighbours · dashed O–O translations",
+        "body",
+        anchor="middle",
+    )
     svg.add("</g>")
     return svg
 
 
 def contact_view() -> SVG:
-    """Project along y. Show one repeat in x and the first plane of the next A."""
+    """Compare two planes on either side of each gap along the same normal."""
     model = _model()
     atoms = model.to_ase()
     a, _, c = atoms.cell.lengths()
-    scale = 40
-    svg = SVG(CONTACT_TITLE, CONTACT_DESC, width=800, height=415)
-    svg.add('<rect width="800" height="415" fill="white"/>')
-    left = 45
-    start = 70
-    top = max(atoms.positions[list(model.side_a_indices), 2])
-    middle = left + scale * (top + model.gap / 2)
-    boundary = left + scale * (c - model.periodic_gap / 2)
-    _layer(svg, "Contacts")
-    for cx, label in [(middle, "gap"), (boundary, "periodic_gap")]:
-        svg.line(cx, start - 12, cx, start + a * scale + 12, "line dash")
-        svg.text(cx, 37, label, "panel-title", anchor="middle")
-        svg.text(cx, 371, "1.5 Å", "panel-title", anchor="middle")
-    svg.text((left + middle) / 2, 38, "LiF (A)", "panel-title", anchor="middle")
-    svg.text((middle + boundary) / 2, 38, "Li₂O (B)", "panel-title", anchor="middle")
-    svg.add("</g>")
-    projected = set()
-    for atom in atoms:
-        x = round(float(atom.x / a), 7) % 1
-        projected.add((round(float(atom.z), 6), x, atom.symbol))
-    for repeat in (0, 1):
-        _layer(
-            svg,
-            "Next LiF plane" if repeat else "One repeat",
-            opacity=".5" if repeat else "1",
-        )
-        for z, x, symbol in sorted(projected):
-            if repeat and z > 1e-6:
-                continue
-            _atom(
-                svg,
-                left + scale * (z + c * repeat),
-                start + (0.95 - x) * a * scale,
-                symbol,
-                0.68,
-            )
+    scale = 33
+    svg = SVG(CONTACT_TITLE, CONTACT_DESC, width=600, height=398)
+    svg.add('<rect width="600" height="398" fill="white"/>')
+    svg.add("<style>.panel-title {font-size:21px}</style>")
+    top = atoms.positions[list(model.side_a_indices), 2].max()
+    # In the second window the upper LiF slab is the next periodic image.
+    for cx, label, upper, lower, center, gap in (
+        (
+            150,
+            "Inside the cell",
+            "O   ·   Li₂O bottom",
+            "LiF top",
+            top + model.gap / 2,
+            model.gap,
+        ),
+        (
+            450,
+            "Across the boundary",
+            "Next LiF bottom",
+            "Li   ·   Li₂O top",
+            c - model.periodic_gap / 2,
+            model.periodic_gap,
+        ),
+    ):
+        _layer(svg, label, **{"data-contact": label})
+        svg.text(cx, 32, label, "panel-title", anchor="middle")
+        svg.text(cx, 69, upper, "panel-title", anchor="middle")
+        svg.text(cx, 320, lower, "panel-title", anchor="middle")
+        for sign in (-1, 1):
+            y = 194 + sign * scale * gap / 2
+            svg.line(cx - 121, y, cx + 121, y, "line-muted")
+        svg.text(cx, 201, f"{gap:g} Å", "panel-title", anchor="middle")
+        # Keep the two nearest occupied planes on each side of the gap.
+        projected = set()
+        for atom in atoms:
+            dz = (atom.z - center + c / 2) % c - c / 2
+            if abs(dz) < 3:
+                x = (round(float(atom.x / a), 7) + 0.05) % 1
+                projected.add((round(float(dz), 6), x, atom.symbol))
+        for dz, x, symbol in sorted(projected):
+            _atom(svg, cx + (x - 0.5) * a * scale, 194 - dz * scale, symbol, 0.66)
         svg.add("</g>")
-    _key(svg, 62, 364, 0.68)
-    svg.line(423, 365, 423 + 2 * scale, 365, "line-heavy")
-    svg.text(516, 371, "2 Å", "label")
+    svg.line(300, 48, 300, 330, "line-muted")
+    _key(svg, 59, 365, 0.66)
+    svg.line(374, 365, 374 + 2 * scale, 365, "line-heavy")
+    svg.text(456, 372, "2 Å", "panel-title")
     return svg
 
 
@@ -263,17 +325,21 @@ def comparison_plot() -> SVG:
     front = search.pareto
     selected = front.where(max_principal_strain=(None, 0.08)).top(5, by="score")
     selected_ids = {c.occurrence_id for c in selected}
-    svg = SVG(PLOT_TITLE, PLOT_DESC, width=800, height=488)
-    svg.add('<rect width="800" height="488" fill="white"/>')
-    svg.text(82, 37, "Cell mismatch  d_cell", "panel-title")
-    svg.text(754, 468, "Estimated atoms", "panel-title", anchor="end")
+    svg = SVG(PLOT_TITLE, PLOT_DESC, width=800, height=542)
+    svg.add('<rect width="800" height="542" fill="white"/>')
+    svg.add("""<style>
+      .panel-title {font-size:26px}
+      .label {font-size:24px;paint-order:stroke;stroke:white;stroke-width:4px}
+    </style>""")
+    svg.text(82, 39, "Cell mismatch  d_cell  (dimensionless)", "panel-title")
+    svg.text(754, 473, "Estimated atoms", "panel-title", anchor="end")
     for tick in range(5):
         y = 400 - tick * 82
         svg.line(82, y, 754, y, "grid-strong")
         svg.text(69, y + 6, f"{tick / 10:.1f}", "label", anchor="end")
         x = 82 + tick * 168
         svg.line(x, 72, x, 400, "grid")
-        svg.text(x, 428, str(tick * 100), "label", anchor="middle")
+        svg.text(x, 434, str(tick * 100), "label", anchor="middle")
     counts = Counter((c.n_atoms_estimate, round(c.d_cell, 12)) for c in front)
     for c in sorted(search.candidates, key=lambda c: c.is_pareto):
         x = 82 + 1.68 * c.n_atoms_estimate
@@ -294,7 +360,7 @@ def comparison_plot() -> SVG:
             )
     for (size, mismatch), count in counts.items():
         label = f"{size} atoms" + (f" × {count}" if count > 1 else "")
-        offset = -16 if count > 1 else 16
+        offset = -19 if count > 1 else 19
         svg.text(
             82 + 1.68 * size + offset,
             394 - 820 * mismatch,
@@ -302,6 +368,10 @@ def comparison_plot() -> SVG:
             "label",
             anchor="end" if count > 1 else "start",
         )
-    svg.text(734, 37, "◆  Shortlist", "panel-title a-text", anchor="end")
-    svg.text(581, 37, "○  Other Pareto match", "panel-title red-text", anchor="end")
+    svg.circle(53, 508, 6, "", extra='fill="#476c87"')
+    svg.text(72, 516, "Other matches", "label")
+    svg.circle(278, 508, 8, "", extra='stroke="#b34118" stroke-width="3" fill="white"')
+    svg.text(299, 516, "Excluded Pareto match", "label red-text")
+    svg.path("M605 497l11 11 -11 11 -11 -11Z", "", extra='fill="#007872"')
+    svg.text(626, 516, "Shortlist", "label a-text")
     return svg

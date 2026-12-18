@@ -1,0 +1,15 @@
+<nav aria-label="Documentation" class="bd-docs-nav bd-links">
+  <a class="manual-home" href="{{ pathto('index') }}">CALM documentation</a>
+  {% for group, pages in manual_sections.items() %}
+  <details class="manual-group" {% if pagename in pages|map('first')|list or group == 'Introduction' or (pagename == 'index' and loop.index <= 3) %}open{% endif %}>
+    <summary>{{ group }}</summary>
+    <ul class="nav bd-sidenav">
+      {% for name, label in pages %}
+      <li class="toctree-l1{% if pagename == name %} current active{% endif %}">
+        <a class="reference internal" href="{{ pathto(name) }}"{% if pagename == name %} aria-current="page"{% endif %}>{{ label }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+</nav>

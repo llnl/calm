@@ -181,7 +181,7 @@
       "kind": "function",
       "implementation": "calm.slab.surface.generate_surfaces",
       "group": "science",
-      "purpose": "Generate every baseline decorated termination as standalone surfaces.",
+      "purpose": "Return the distinct slab cuts for the signed orientation.",
       "members": []
     },
     {
@@ -190,7 +190,7 @@
       "kind": "function",
       "implementation": "calm.interface.search.search_interfaces",
       "group": "science",
-      "purpose": "Search two ordered Surface snapshots using CALM's coupled-v2 kernel.",
+      "purpose": "Match the top face of A to the bottom face of B within the requested bounds.",
       "members": []
     },
     {
@@ -1265,12 +1265,12 @@
       "purpose": "Standalone registry trace entry for the exact evaluated translation.",
       "members": [],
       "field_contract": {
-        "proposal, step, accepted": "Underlying kernel record, proposal index and acceptance decision. Raw draws and state data remain on proposal.",
+        "proposal, step, accepted": "Proposed move, step number and acceptance decision. Read the original random draws and state on proposal.",
         "evaluated_translation, proposed_translation, raw_proposed_translation": "Canonical scored fractional translation (also exposed as proposed_translation) and unquantized proposal; two dimensionless fractional components.",
         "evaluated_score, evaluation_status, sample": "Evaluated objective in eV/Å² and status; sample retains the realized interface, energy in eV, area in Å², and failure message as available.",
         "current_translation, raw_current_translation, best_translation, state_translation": "Realized and raw chain positions and realized best/current states, all fractional."
       },
-      "limitations": "RegistryProposal is the actual standalone trace entry, not an independent kernel draw. Failed evaluated scores use an infinity sentinel; the sample carries the diagnostic and optional finite objective. The trace does not certify global optimality."
+      "limitations": "Each RegistryProposal records one attempted move. A failed evaluation has an infinite score. Check the sample for its diagnostic and any finite objective. The lowest sampled energy does not establish a global minimum."
     },
     {
       "name": "ReferenceCapability",

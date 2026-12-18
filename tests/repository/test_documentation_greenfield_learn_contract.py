@@ -33,10 +33,10 @@ SOURCES = {
 
 # Check each lesson's teaching points independently of the AST boundaries.
 REQUIRED_OPERATIONS = {
-    "first-interface-inputs": ('calm.tutorial_structure("lif")', 'calm.tutorial_structure("li2o")'),
-    "first-interface-materials-surfaces": ("termination_top", "termination_bottom"),
+    "first-interface-inputs": ('calm.tutorial_structure("lif")', 'calm.tutorial_structure("li2o")', "for bulk"),
+    "first-interface-materials-surfaces": ("termination_top", "termination_bottom", "for slab"),
     "first-interface-search": ("search_interfaces(", "search.summary()"),
-    "first-interface-build-export": ("search.best.build(", "calm.export("),
+    "first-interface-build-export": ("match.k_a", "match.k_b", "search.best.build(", "calm.export("),
     "first-interface-save": ("calm.open_project(", "project.save(", "project.load("),
     "compare-candidates-search": (
         "calm.generate_surfaces(", 'with calm.verbosity("progress"):', "calm.search_interfaces(",
@@ -74,8 +74,7 @@ def test_learn_pages_follow_one_predictable_anatomy() -> None:
         headings = _headings(text)
         required = contract["page_anatomy"]["learn"]
         assert [title for title in headings if title in required] == required
-        assert text.count("<figure") == 1
-        assert "<figcaption>" in text
+        assert text.count("<figure") == text.count("<figcaption>") == 2
 
 
 def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
@@ -94,6 +93,7 @@ def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
         rendered = render_page(f"learn/{lesson}.md", markdown)
         for name, code in snippets.items():
             covered.add(name)
+            assert "show_stage(" not in code
             for operation in REQUIRED_OPERATIONS[name]:
                 assert operation in code, f"{name} no longer includes {operation}"
             assert code in source or indent(code, "    ") in source
@@ -123,14 +123,14 @@ def test_excerpts_follow_source_edits_without_executing_the_script() -> None:
 @pytest.mark.parametrize(
     ("before", "after", "error"),
     [
-        ("interface =", "renamed =", "expected one 'interface', found 0"),
+        ("match =", "renamed =", "expected one 'match', found 0"),
         (
-            "interface =",
-            "interface = None\n    interface =",
-            "expected one 'interface', found 2",
+            "match =",
+            "match = None\n    match =",
+            "expected one 'match', found 2",
         ),
         ("def run(", "def run(): pass\n\ndef run(", "expected one top-level run"),
-        ("    lif =", "    surface_b = None\n    lif =", "expected one 'surface_b', found 2"),
+        ("    lif =", "    surface_a = None\n    lif =", "expected one 'surface_a', found 2"),
     ],
 )
 def test_unreliable_excerpt_boundaries_fail_closed(
@@ -142,7 +142,14 @@ def test_unreliable_excerpt_boundaries_fail_closed(
 
 
 def test_reversed_boundaries_stop_the_build() -> None:
-    source = "def run():\n    lif = None\n    li2o = None\n    surface_b = None\n    surface_a = None\n"
+    source = """def run():
+    lif = None
+    li2o = None
+    for bulk in (): pass
+    for slab in (): pass
+    surface_b = None
+    surface_a = None
+"""
     with pytest.raises(
         ValueError, match="first-interface-materials-surfaces: reversed"
     ):
@@ -207,6 +214,15 @@ def test_first_interface_tutorial_states_the_construction_boundary() -> None:
 
 def test_candidate_tutorial_separates_pareto_filtering_from_physical_selection() -> None:
     text = PAGES["compare-candidates"].read_text(encoding="utf-8")
+    before_plot = " ".join(text.split("candidate-selection.svg")[0].split())
+    for phrase in (
+        "unstrained",
+        "dimensionless",
+        r"\varepsilon_i = \ln\lambda_i",
+        r"2\sqrt{\varepsilon_1^2+\varepsilon_2^2}",
+        r"larger of \(|\varepsilon_1|\) and \(|\varepsilon_2|\)",
+    ):
+        assert phrase in before_plot
     for phrase in (
         "size–mismatch Pareto front",
         '.where("strain", "<=", strain_limit)',

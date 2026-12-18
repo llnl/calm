@@ -1,6 +1,6 @@
 # Supported scientific scope
 
-<p class="calm-lede">A low-strain cell can still have unfavorable bonding. Each calculation answers a different question about the two crystals.</p>
+<p class="calm-lede">Geometric matching bounds the strain needed for a coherent repeat. It does not establish the stability or bonding of the interface.</p>
 
 ## What each result establishes
 
@@ -12,7 +12,7 @@
 | Refinement | A selected state from a declared finite strain or registry exploration | A global optimum outside the sampled domain |
 | Relaxation | A local optimizer result and convergence evidence under one calculator and protocol | The global minimum or experimental stability |
 | Raw energy | A calculator total energy for one exact structure and calculator identity | An interface excess energy by itself |
-| Derived quantity | A value under one explicit reference convention, area, and interface multiplicity | Convention-independent thermodynamic truth |
+| Derived quantity | A value under one explicit reference convention, area, and interface multiplicity | A value independent of the reference state |
 
 ## Geometric model assumptions
 

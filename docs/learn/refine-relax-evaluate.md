@@ -1,10 +1,21 @@
 # Refine, relax, and evaluate
 
-<p class="calm-lede">How much energy does it take to separate Cu and Ni if the new surfaces can relax? Start with a matched cell, vary its strain and registry, then compare three relaxed structures.</p>
+<p class="calm-lede">This example computes the work of adhesion of a coherent Cu/Ni bicrystal. It selects a strain partition and in-plane translation before relaxing the joined cell and its isolated reference slabs.</p>
 
-The script uses ASE EMT to compute the work of adhesion from
-the periodic Cu/Ni bicrystal and its two isolated slabs. All three share
-the same in-plane cell.
+Separation breaks **both periodic Cu/Ni contacts**. The joined state
+is one relaxed bicrystal. The separated state consists of two slabs,
+each relaxed independently in vacuum with the same in-plane cell as
+the bicrystal. The script uses ASE EMT for all three calculations.
+
+<figure class="calm-figure" markdown>
+
+[![Joined Cu and Ni layers in one periodic cell beside the isolated Ni and Cu slabs used as relaxed surface references.](../assets/figures/tutorials/adhesion-structures.svg)](../assets/figures/tutorials/adhesion-structures.svg)
+  <figcaption>ASE views of the relaxed coordinates at the same scale. Each view shows a 4 × 3 array of in-plane repeats and omits the vacuum around the isolated slabs. Energies refer to one original cell per calculation.</figcaption>
+</figure>
+
+The joined bar below represents the four-atom cell on the left.
+The two segments of the separated bar give the energies of the
+two-atom Cu and Ni slabs on the right.
 
 <figure class="calm-figure" markdown>
 
@@ -78,6 +89,8 @@ Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at bo
 
 ## Refine strain partition and registry
 
+The example selects the lowest sampled total energy per current area. If area varies, a constant offset in total energy can change which partition wins. This score alone cannot establish an equilibrium partition or an interfacial excess.
+
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-strain-registry"
 ```
@@ -88,15 +101,15 @@ sharing the strain at the same fractional shift.
 | `alpha` | Interpretation |
 |---:|---|
 | `0.0` | Leave A (Cu) unstretched and deform B (Ni). |
-| `0.5` | Use the geometric midpoint of the path. The elastic strains can differ. |
+| `0.5` | Before relaxation at α = ½, the in-plane logarithmic strains applied by matching are equal and opposite in corresponding principal modes. Stresses and elastic energies can differ. |
 | `1.0` | Leave B (Ni) unstretched and deform A (Cu). |
 
 Read the two `best_interface` results in order.
 
-1. `strain.best_interface` has the lowest sampled potential energy per area.
+1. `strain.best_interface` has the [lowest sampled potential energy per area](../understand/strain-registry.md#strain-scans).
    For these inputs the scan chooses `alpha=1`, leaving Ni unstretched.
 2. `registry.best_interface` holds that partition fixed and uses the
-   lowest-energy shift found in the walk. The 16 proposals use a fractional
+   [lowest-energy shift found in the walk](../understand/strain-registry.md#following-one-walk). The 16 proposals use a fractional
    step of 0.08 and seed `20260801`. The chosen shift is near `(0, 1)`,
    close to `(0, 0)` under in-plane periodicity.
 
@@ -132,7 +145,7 @@ both periodic contacts.
 
 For this convention, CALM separates the two slabs from the relaxed bicrystal. The argument `reference_vacuum=8.0` adds 8 Å to **each side** of each slab, leaving 16 Å between periodic images at cleavage. CALM then relaxes each isolated slab at fixed cell using the same EMT calculator specification.
 
-**Try a different reference vacuum.** In a notebook, change only
+To assess sensitivity to the reference vacuum, change only
 `reference_vacuum` to 10.0 (the default per side). Rerun the
 `references` and `adhesion` assignments. Compare `adhesion.value_J_per_m2`
 with the 8 Å result. Reuse the same `relaxation` and `raw` because neither

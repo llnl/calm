@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 800 488" data-calm-figure-version="2">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 800 542" data-calm-figure-version="2">
 <title id="title">Size and mismatch for LiF and lithium oxide</title>
 <desc id="desc">Four Pareto matches occupy three positions. The 20-atom cell exceeds the strain cutoff. The shortlist contains one 88-atom and two 224-atom matches.</desc>
 <style>
@@ -67,30 +67,34 @@
 
 
 </defs>
-<rect class="canvas" width="800" height="488" rx="24"/>
-<rect width="800" height="488" fill="white"/>
-<text x="82" y="37" class="panel-title">Cell mismatch  d_cell</text>
-<text x="754" y="468" class="panel-title" text-anchor="end">Estimated atoms</text>
+<rect class="canvas" width="800" height="542" rx="24"/>
+<rect width="800" height="542" fill="white"/>
+<style>
+      .panel-title {font-size:26px}
+      .label {font-size:24px;paint-order:stroke;stroke:white;stroke-width:4px}
+    </style>
+<text x="82" y="39" class="panel-title">Cell mismatch  d_cell  (dimensionless)</text>
+<text x="754" y="473" class="panel-title" text-anchor="end">Estimated atoms</text>
 <line x1="82" y1="400" x2="754" y2="400" class="grid-strong"/>
 <text x="69" y="406" class="label" text-anchor="end">0.0</text>
 <line x1="82" y1="72" x2="82" y2="400" class="grid"/>
-<text x="82" y="428" class="label" text-anchor="middle">0</text>
+<text x="82" y="434" class="label" text-anchor="middle">0</text>
 <line x1="82" y1="318" x2="754" y2="318" class="grid-strong"/>
 <text x="69" y="324" class="label" text-anchor="end">0.1</text>
 <line x1="250" y1="72" x2="250" y2="400" class="grid"/>
-<text x="250" y="428" class="label" text-anchor="middle">100</text>
+<text x="250" y="434" class="label" text-anchor="middle">100</text>
 <line x1="82" y1="236" x2="754" y2="236" class="grid-strong"/>
 <text x="69" y="242" class="label" text-anchor="end">0.2</text>
 <line x1="418" y1="72" x2="418" y2="400" class="grid"/>
-<text x="418" y="428" class="label" text-anchor="middle">200</text>
+<text x="418" y="434" class="label" text-anchor="middle">200</text>
 <line x1="82" y1="154" x2="754" y2="154" class="grid-strong"/>
 <text x="69" y="160" class="label" text-anchor="end">0.3</text>
 <line x1="586" y1="72" x2="586" y2="400" class="grid"/>
-<text x="586" y="428" class="label" text-anchor="middle">300</text>
+<text x="586" y="434" class="label" text-anchor="middle">300</text>
 <line x1="82" y1="72" x2="754" y2="72" class="grid-strong"/>
 <text x="69" y="78" class="label" text-anchor="end">0.4</text>
 <line x1="754" y1="72" x2="754" y2="400" class="grid"/>
-<text x="754" y="428" class="label" text-anchor="middle">400</text>
+<text x="754" y="434" class="label" text-anchor="middle">400</text>
 <circle cx="572.56" cy="392.105" r="4" class="" fill="#476c87" opacity=".48"/>
 <circle cx="572.56" cy="392.105" r="4" class="" fill="#476c87" opacity=".48"/>
 <circle cx="559.12" cy="337.592" r="4" class="" fill="#476c87" opacity=".48"/>
@@ -520,9 +524,13 @@
 <path d="M458.32 388.946l10 10 -10 10 -10 -10Z" class="" fill="#007872" stroke="white" stroke-width="1.5"/>
 <path d="M458.32 388.946l10 10 -10 10 -10 -10Z" class="" fill="#007872" stroke="white" stroke-width="1.5"/>
 <circle cx="115.6" cy="96.8015" r="8" class="" stroke="#b34118" stroke-width="3" fill="white"/>
-<text x="245.84" y="349.571" class="label" text-anchor="start">88 atoms</text>
-<text x="442.32" y="392.946" class="label" text-anchor="end">224 atoms × 2</text>
-<text x="131.6" y="90.8015" class="label" text-anchor="start">20 atoms</text>
-<text x="734" y="37" class="panel-title a-text" text-anchor="end">◆  Shortlist</text>
-<text x="581" y="37" class="panel-title red-text" text-anchor="end">○  Other Pareto match</text>
+<text x="248.84" y="349.571" class="label" text-anchor="start">88 atoms</text>
+<text x="439.32" y="392.946" class="label" text-anchor="end">224 atoms × 2</text>
+<text x="134.6" y="90.8015" class="label" text-anchor="start">20 atoms</text>
+<circle cx="53" cy="508" r="6" class="" fill="#476c87"/>
+<text x="72" y="516" class="label">Other matches</text>
+<circle cx="278" cy="508" r="8" class="" stroke="#b34118" stroke-width="3" fill="white"/>
+<text x="299" y="516" class="label red-text">Excluded Pareto match</text>
+<path d="M605 497l11 11 -11 11 -11 -11Z" class="" fill="#007872"/>
+<text x="626" y="516" class="label a-text">Shortlist</text>
 </svg>

@@ -70,7 +70,8 @@ class SearchSettings:
 
     Attributes:
         max_principal_strain: Inclusive upper bound on the absolute principal
-            Hencky strain admitted for either side. Dimensionless. Default: ``0.10``.
+            Hencky mismatch between the unstrained paired cells, before strain
+            partitioning. Dimensionless. Default: ``0.10``.
         max_atoms: Inclusive upper bound on the estimated interface atom count.
             ``None`` disables the public atom-count gate. Default: ``1000``.
         max_supercell_index: Largest positive surface-supercell index enumerated
@@ -527,20 +528,20 @@ class ReferenceEnergyCapability:
 class EnergyConvention:
     """Explicit convention for a derived interfacial thermodynamic quantity.
 
-    CALM never infers the reference process, periodic-interface multiplicity, or
-    normalization area. These choices are persisted with every derived result.
+    Choose the reference process and contact count explicitly. Derived
+    results record both choices and the area used for normalization.
 
     Attributes:
         formula: Exact reference-process identifier. Supported values are
             ``"interface_excess_strained_bulk"``,
             ``"work_of_separation_unrelaxed_surfaces"``, and
             ``"work_of_adhesion_relaxed_surfaces"``.
-        n_interfaces: Positive number of equivalent interfaces represented by the
-            periodic cell. There is no inferred default.
-        area_source: Area used in the normalization denominator.
-            ``"authoritative_interface_area"`` uses the realized atomistic cell;
-            ``"prototype_interface_area"`` uses the search prototype area.
-            Default: ``"authoritative_interface_area"``.
+        n_interfaces: Contact count in the periodic repeat. Required, with
+            no default. Use ``2`` for the periodic bicrystal. The result is
+            a mean even when the two contacts differ chemically.
+        area_source: Choice of area for one contact in Å². The standalone two-contact
+            calculation requires the realized cell area, the default
+            ``"authoritative_interface_area"``.
     """
 
     formula: str

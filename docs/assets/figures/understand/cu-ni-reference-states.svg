@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 638" data-calm-figure-version="2">
+<title id="title">Cu/Ni reference states for one relaxed interface</title>
+<desc id="desc">The joined total exceeds the composition-matched strained bulks. Cleavage preserves each slab’s coordinates. Independent fixed-cell relaxation shortens both free slabs and lowers their combined energy.</desc>
+<style>
+  .canvas { fill: #fcfdff; }
+  .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-white { fill: #ffffff; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-a { fill: #e0f2f0; stroke: #007c78; stroke-width: 2; }
+  .panel-b { fill: #e8eefb; stroke: #3563c4; stroke-width: 2; }
+  .panel-violet { fill: #efeafb; stroke: #6c4ccf; stroke-width: 2; }
+  .panel-amber { fill: #faead8; stroke: #c97619; stroke-width: 2; }
+  .panel-red { fill: #f8e6e4; stroke: #b34e45; stroke-width: 2; }
+  .ink { stroke: #172033; stroke-width: 2.2; fill: none; }
+  .line { stroke: #536078; stroke-width: 1.8; fill: none; }
+  .line-heavy { stroke: #172033; stroke-width: 3; fill: none; }
+  .line-a { stroke: #007c78; stroke-width: 3; fill: none; }
+  .line-b { stroke: #3563c4; stroke-width: 3; fill: none; }
+  .line-violet { stroke: #6c4ccf; stroke-width: 3; fill: none; }
+  .line-amber { stroke: #c97619; stroke-width: 3; fill: none; }
+  .line-red { stroke: #b34e45; stroke-width: 3; fill: none; }
+  .line-muted { stroke: #aab4c4; stroke-width: 1.3; fill: none; }
+  .dash { stroke-dasharray: 9 7; }
+  .dot { stroke-dasharray: 3 6; }
+  .grid { stroke: #dce2ec; stroke-width: 1; }
+  .grid-strong { stroke: #bdc7d7; stroke-width: 1.4; }
+  .atom-a { fill: #ffffff; stroke: #007c78; stroke-width: 2.2; }
+  .atom-b { fill: #ffffff; stroke: #3563c4; stroke-width: 2.2; }
+  .atom-neutral { fill: #ffffff; stroke: #637087; stroke-width: 1.8; }
+  .point-front { fill: #ffffff; stroke: #007c78; stroke-width: 3; }
+  .point-dominated { fill: #ffffff; stroke: #b34e45; stroke-width: 3; }
+  .point-selected { fill: #6c4ccf; stroke: #ffffff; stroke-width: 2; }
+  .fill-a { fill: #62b9b4; fill-opacity: 0.34; stroke: #007c78; stroke-width: 2.4; }
+  .fill-b { fill: #7f9ddd; fill-opacity: 0.28; stroke: #3563c4; stroke-width: 2.4; }
+  .fill-violet { fill: #9e86df; fill-opacity: 0.25; stroke: #6c4ccf; stroke-width: 2.4; }
+  .fill-amber { fill: #e5a153; fill-opacity: 0.28; stroke: #c97619; stroke-width: 2.4; }
+  .fill-red { fill: #d88881; fill-opacity: 0.22; stroke: #b34e45; stroke-width: 2.4; }
+  .surface-plane { fill: #e5a153; fill-opacity: 0.34; stroke: #c97619; stroke-width: 2.2; }
+  .vacuum { fill: url(#vacuum-hatch); stroke: #aab4c4; stroke-width: 1.4; }
+  .badge { fill: #ffffff; stroke: #bdc7d7; stroke-width: 1.4; }
+  .title { font: 700 28px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; letter-spacing: -0.25px; }
+  .panel-title { font: 700 19px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .label { font: 650 16px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .body { font: 15.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #38445a; }
+  .small { font: 13.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #5c677b; }
+  .tiny { font: 12px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #68748a; }
+  .math { font: italic 17px Cambria, Georgia, 'Times New Roman', serif; fill: #172033; }
+  .math-small { font: italic 14px Cambria, Georgia, 'Times New Roman', serif; fill: #38445a; }
+  .step { font: 700 14px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; }
+  .white { fill: #ffffff; }
+  .a-text { fill: #006e6a; }
+  .b-text { fill: #2d55aa; }
+  .violet-text { fill: #5f40b8; }
+  .amber-text { fill: #a95d10; }
+  .red-text { fill: #963d36; }
+</style>
+<defs>
+
+  <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#172033"/></marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#536078"/></marker>
+  <marker id="arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#007c78"/></marker>
+  <marker id="arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#3563c4"/></marker>
+  <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#6c4ccf"/></marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#c97619"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#b34e45"/></marker>
+  <pattern id="vacuum-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f8fafc"/><line x1="0" y1="0" x2="0" y2="12" stroke="#dce2ec" stroke-width="3"/></pattern>
+  <pattern id="dominated-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f8e6e4" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="10" stroke="#d88881" stroke-width="2"/></pattern>
+
+<radialGradient id="atom-Cu" cx="34%" cy="27%" r="73%"><stop stop-color="#fff"/><stop offset=".46" stop-color="#dd864e"/><stop offset="1" stop-color="#863911"/></radialGradient>
+<radialGradient id="atom-Ni" cx="34%" cy="27%" r="73%"><stop stop-color="#fff"/><stop offset=".46" stop-color="#749fa8"/><stop offset="1" stop-color="#234857"/></radialGradient>
+</defs>
+<rect class="canvas" width="600" height="638" rx="24"/>
+<rect x="0" y="0" width="600" height="638" rx="0" class="" fill="white"/>
+<style>
+      text {font: 19px system-ui, sans-serif;fill:#345267;font-variant-numeric:tabular-nums}
+      .head {font-weight:680;font-size:22px;fill:#15384e}
+      .index {paint-order:stroke;stroke:white;stroke-width:5px}
+      .copper {fill:#924117}
+      .nickel {fill:#245160}
+    </style>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Strained bulk" >
+<text x="143" y="35" class="head" text-anchor="middle">Strained bulks</text>
+<line x1="51.9525" y1="184.073" x2="125.179" y2="178.665" class="line"/>
+<line x1="51.9525" y1="184.073" x2="32.8206" y2="164.392" class="line"/>
+<line x1="51.9525" y1="184.073" x2="51.9525" y2="113.016" class="line"/>
+<line x1="51.9525" y1="113.016" x2="125.179" y2="107.608" class="line"/>
+<line x1="51.9525" y1="113.016" x2="32.8206" y2="93.3355" class="line"/>
+<line x1="32.8206" y1="164.392" x2="106.047" y2="158.984" class="line"/>
+<line x1="32.8206" y1="164.392" x2="32.8206" y2="93.3355" class="line"/>
+<line x1="32.8206" y1="93.3355" x2="106.047" y2="87.9272" class="line"/>
+<line x1="125.179" y1="178.665" x2="106.047" y2="158.984" class="line"/>
+<line x1="125.179" y1="178.665" x2="125.179" y2="107.608" class="line"/>
+<line x1="125.179" y1="107.608" x2="106.047" y2="87.9272" class="line"/>
+<line x1="106.047" y1="158.984" x2="106.047" y2="87.9272" class="line"/>
+<circle cx="106.047" cy="158.984" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="32.8206" cy="164.392" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="69.434" cy="126.16" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="106.047" cy="87.9272" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="32.8206" cy="93.3355" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="79" cy="171.528" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="115.613" cy="133.296" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="42.3866" cy="138.704" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="79" cy="100.472" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="125.179" cy="178.665" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="51.9525" cy="184.073" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="88.566" cy="145.84" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="125.179" cy="107.608" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="51.9525" cy="113.016" r="7.56" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<text x="79" y="217" class="note" text-anchor="middle">½ × Cu₄</text>
+<line x1="182.865" y1="184.005" x2="254.267" y2="178.732" class="line"/>
+<line x1="182.865" y1="184.005" x2="163.733" y2="164.325" class="line"/>
+<line x1="182.865" y1="184.005" x2="182.865" y2="112.949" class="line"/>
+<line x1="182.865" y1="112.949" x2="254.267" y2="107.675" class="line"/>
+<line x1="182.865" y1="112.949" x2="163.733" y2="93.2681" class="line"/>
+<line x1="163.733" y1="164.325" x2="235.135" y2="159.051" class="line"/>
+<line x1="163.733" y1="164.325" x2="163.733" y2="93.2681" class="line"/>
+<line x1="163.733" y1="93.2681" x2="235.135" y2="87.9946" class="line"/>
+<line x1="254.267" y1="178.732" x2="235.135" y2="159.051" class="line"/>
+<line x1="254.267" y1="178.732" x2="254.267" y2="107.675" class="line"/>
+<line x1="254.267" y1="107.675" x2="235.135" y2="87.9946" class="line"/>
+<line x1="235.135" y1="159.051" x2="235.135" y2="87.9946" class="line"/>
+<circle cx="235.135" cy="159.051" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="163.733" cy="164.325" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="199.434" cy="126.16" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="235.135" cy="87.9946" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="163.733" cy="93.2681" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="209" cy="171.528" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="244.701" cy="133.363" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="173.299" cy="138.637" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="209" cy="100.472" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="254.267" cy="178.732" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="182.865" cy="184.005" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="218.566" cy="145.84" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="254.267" cy="107.675" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="182.865" cy="112.949" r="7.56" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<text x="209" y="217" class="note" text-anchor="middle">½ × Ni₄</text>
+<text x="143" y="255" class="head" text-anchor="middle">−0.0182 eV</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Joined" >
+<text x="454" y="35" class="head" text-anchor="middle">Relaxed Cu/Ni</text>
+<circle cx="405.798" cy="200.815" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="458.067" cy="200.815" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="510.336" cy="200.815" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="405.798" cy="112.076" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="458.068" cy="112.076" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="510.337" cy="112.076" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="379.663" cy="158.112" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="431.932" cy="158.112" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="484.202" cy="158.112" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="379.664" cy="71.1855" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="431.933" cy="71.1855" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="484.202" cy="71.1855" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<text x="454" y="255" class="head" text-anchor="middle">0.6922 eV</text>
+<text x="537" y="104" class="head nickel">Ni</text>
+<text x="537" y="189" class="head copper">Cu</text>
+</g>
+<line x1="269" y1="135" x2="347" y2="135" class="line-heavy" marker-end="url(#arrow-ink)"/>
+<text x="301" y="111" class="note" text-anchor="middle">Excess</text>
+<path d="M454 267 V294 H420 M180 294 H146 V324" class="line" marker-end="url(#arrow-muted)"/>
+<text x="300" y="301" class="head" text-anchor="middle">Cleave both contacts</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Freshly cleaved" >
+<text x="146" y="354" class="head" text-anchor="middle">Freshly cleaved</text>
+<circle cx="60.798" cy="443.445" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="113.067" cy="443.445" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="165.337" cy="443.445" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="34.6633" cy="402.555" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="86.9327" cy="402.555" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="139.202" cy="402.555" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<text x="232" y="417" class="head nickel" text-anchor="middle">Ni</text>
+<text x="232" y="443" class="note" text-anchor="middle">1.947 Å</text>
+<circle cx="60.798" cy="554.352" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="113.067" cy="554.352" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="165.337" cy="554.352" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="34.6633" cy="511.648" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="86.9327" cy="511.648" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="139.202" cy="511.648" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<text x="232" y="527" class="head copper" text-anchor="middle">Cu</text>
+<text x="232" y="553" class="note" text-anchor="middle">2.033 Å</text>
+<text x="146" y="614" class="head" text-anchor="middle">2.4147 eV</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Relaxed slabs" >
+<text x="454" y="354" class="head" text-anchor="middle">Relaxed slabs</text>
+<circle cx="368.798" cy="441.733" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="421.067" cy="441.733" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="473.337" cy="441.733" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="342.663" cy="404.267" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="394.933" cy="404.267" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<circle cx="447.202" cy="404.267" r="19.53" class="" data-element="Ni" fill="url(#atom-Ni)" stroke="#234857" stroke-width="0.8"/>
+<text x="540" y="417" class="head nickel" text-anchor="middle">Ni</text>
+<text x="540" y="443" class="note" text-anchor="middle">1.784 Å</text>
+<circle cx="368.798" cy="552.669" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="421.067" cy="552.669" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="473.337" cy="552.669" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="342.663" cy="513.331" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="394.933" cy="513.331" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<circle cx="447.202" cy="513.331" r="19.53" class="" data-element="Cu" fill="url(#atom-Cu)" stroke="#863911" stroke-width="0.8"/>
+<text x="540" y="527" class="head copper" text-anchor="middle">Cu</text>
+<text x="540" y="553" class="note" text-anchor="middle">1.873 Å</text>
+<text x="454" y="614" class="head" text-anchor="middle">2.2549 eV</text>
+</g>
+<line x1="238" y1="478" x2="359" y2="478" class="line-heavy" marker-end="url(#arrow-ink)"/>
+<text x="299" y="455" class="note" text-anchor="middle">Relax</text>
+</svg>

@@ -81,7 +81,7 @@
       .guide {stroke:#496477;stroke-width:1.8;stroke-dasharray:5 5;fill:none}
     </style>
 <text x="24" y="34" class="heading">Reference energy (eV)</text>
-<text x="572" y="34" class="heading" text-anchor="end">Mean (J/m²)</text>
+<text x="572" y="34" class="heading" text-anchor="end">ΔE/(2A) · J/m²</text>
 <line x1="38" y1="84" x2="38" y2="343" class="rule"/>
 <text x="38" y="368" class="tick" text-anchor="middle">0</text>
 <line x1="187" y1="84" x2="187" y2="343" class="rule"/>
@@ -98,16 +98,16 @@
 <text x="572" y="123" class="note" text-anchor="end">Excess</text>
 <text x="572" y="153" class="heading rust" text-anchor="end">0.9187</text>
 </g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Cleaved slabs" >
-<text x="38" y="210" class="note on-grid">Cleaved slabs  ·  2.4147 eV</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Frozen at cleavage" >
+<text x="38" y="210" class="note on-grid">Frozen at cleavage  ·  2.4147 eV</text>
 <line x1="141.14" y1="233" x2="397.791" y2="233" class="line-a" marker-end="url(#arrow-a)"/>
 <circle cx="397.791" cy="233" r="5" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="269.465" y="258" class="tick on-grid" text-anchor="middle">1.7225 eV</text>
 <text x="572" y="212" class="note" text-anchor="end">Separation</text>
 <text x="572" y="242" class="heading green" text-anchor="end">2.2273</text>
 </g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Relaxed slabs" >
-<text x="38" y="299" class="note on-grid">Relaxed slabs  ·  2.2549 eV</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Relaxed separately" >
+<text x="38" y="299" class="note on-grid">Relaxed separately  ·  2.2549 eV</text>
 <line x1="141.14" y1="322" x2="373.983" y2="322" class="line-a" marker-end="url(#arrow-a)"/>
 <circle cx="373.983" cy="322" r="5" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="257.561" y="347" class="tick on-grid" text-anchor="middle">1.5627 eV</text>

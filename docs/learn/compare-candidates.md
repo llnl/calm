@@ -1,15 +1,57 @@
 # Compare interface candidates
 
-<p class="calm-lede">How many more atoms would you simulate to reduce the mismatch? The larger LiF/Li₂O search gives four Pareto matches, but you can only see three distinct positions on the plot.</p>
+<p class="calm-lede">This example compares LiF/Li₂O interface candidates by estimated atom count and lattice mismatch. It applies a strain limit before selecting a candidate to build.</p>
 
-This example runs without a calculator. Compare all candidates with the
-size–mismatch Pareto front and then with the shortlist.
+Each point on the plot represents one or more ways to pair the LiF and
+Li₂O surface lattices. Moving right adds atoms to the periodic cell. Moving
+down reduces the mismatch between the two **unstrained** in-plane
+supercells. The example runs without a calculator.
+
+The vertical axis, `d_cell`, measures how much one supercell must
+deform to match the other. Map the two LiF supercell vectors onto
+their paired Li₂O vectors. Among all in-plane directions, the largest
+and smallest ratios of final to initial length are the principal
+stretches \(\lambda_1\) and \(\lambda_2\). CALM combines their
+[logarithmic strains](../understand/coherent-matching.md#principal-logarithmic-strains)
+into one dimensionless distance
+
+\[
+\varepsilon_i = \ln\lambda_i, \qquad
+d_{\mathrm{cell}} = 2\sqrt{\varepsilon_1^2+\varepsilon_2^2}.
+\]
+
+Compression and extension both increase the distance. Zero means the
+cells fit after a rigid rotation. The **0.08 strain limit** applies to
+the larger of \(|\varepsilon_1|\) and \(|\varepsilon_2|\). It therefore
+cannot be read as a horizontal line on this plot.
+
+Look for matches near the lower left. A candidate belongs to the
+**size–mismatch Pareto front** if no other match improves either
+atom count or `d_cell` without making the other worse.
 
 <figure class="calm-figure" markdown>
 
 [![Four Pareto matches among 429 LiF and lithium oxide candidates. The 20-atom match exceeds the strain cutoff. The 88-atom and both 224-atom matches pass.](../assets/figures/tutorials/candidate-selection.svg)](../assets/figures/tutorials/candidate-selection.svg)
-  <figcaption>The diamonds mark the three shortlisted matches. The two at 224 atoms coincide. Compare their occurrence IDs in the CSV before choosing which structure to build.</figcaption>
+  <figcaption>The four Pareto matches occupy three positions. The 20-atom cell fails the strain limit. The diamonds mark the shortlisted matches, including two distinct correspondences at 224 atoms.</figcaption>
 </figure>
+
+## Why a larger repeat can help
+
+The three sizes on this front all pair square supercells. Compare the
+edge lengths in each column before the two slabs share the strain.
+
+<figure class="calm-figure" markdown>
+
+[![Unstrained LiF and Li₂O squares. Increasing the cell size from 20 to 88 to 224 atoms reduces d_cell from 0.36975 to 0.05418 to 0.00128.](../assets/figures/tutorials/candidate-repeats.svg)](../assets/figures/tutorials/candidate-repeats.svg)
+  <figcaption>Each number inside a square counts primitive surface cells. All six squares use the same scale. The last column shows one of the two 224-atom correspondences. The 13∶10 column shows one of two tied matches. Compare their ordered integer maps to distinguish them.</figcaption>
+</figure>
+
+For the **88-atom match**, five LiF surface cells give an edge of
+6.4565 Å and four Li₂O cells give 6.5813 Å. The same stretch applies
+in both directions. Taking the natural logarithm of the ratio of the
+unrounded lengths gives **0.01916** for each principal strain.
+Combining both strains gives **`d_cell = 0.05418`**. Each strain is
+below 0.08, so the match passes the limit.
 
 ## Run the example
 
@@ -66,12 +108,11 @@ so the rest of the script runs with CALM's quiet default.
 
 ## Query the saved search and build one match
 
-A candidate belongs to the **size–mismatch Pareto front** if no other
-match improves either atom count or cell mismatch (`d_cell`) without
-making the other worse. A larger cell can earn its place by reducing
-mismatch. The search score is not a thermodynamic quantity.
+The search score is not a thermodynamic quantity. Here the aim is to
+build the highest-ranked member of the original Pareto front that
+meets the tighter strain limit.
 
-Save once. The second `with` block can run again on its own, even in a
+Save once. Use the reopening example below in a
 later [project session](../use/projects.md#query-a-study).
 
 ```python
@@ -83,6 +124,35 @@ later [project session](../use/projects.md#query-a-study).
 3. `.order_by("rank").limit(5).page()` retrieves up to five entries in saved rank order.
    `project.load(shortlist[0])` turns the first entry into the exact candidate to build.
    An empty shortlist stops the example. The project remains available to query.
+
+### Reopen a saved comparison
+
+The script reports 0.01916 for the unstrained 88-atom match. At equal partition
+the applied logarithmic strains are +0.00958 and −0.00958. The query filters
+the unstrained mismatch. From the repository root, reopen the script’s saved project as follows.
+For the notebook use `my-candidate-comparison/compare-candidates.calm`
+from its original directory. After reopening, set `output` to a writable `Path` directory and run
+only the `calm.export` line below. The table and plot commands require the original search session.
+
+```python
+import calm
+
+project_dir = "examples/work/compare-candidates/compare-candidates.calm"
+name = "lif-li2o-candidate-comparison"
+strain_limit = 0.08
+with calm.open_project(project_dir, read_only=True) as project:
+    rows = (project.candidates(search=name)
+            .where("strain", "<=", strain_limit)
+            .where("is_pareto", "==", True).order_by("rank").page())
+    choices = [project.load(row) for row in rows]
+    for pair in choices:
+        print(pair.occurrence_id, pair.supercell_a, pair.supercell_b)
+if not choices:
+    raise RuntimeError("No qualifying match. Reconsider the strain limit.")
+selected = choices[0]
+interface = selected.build(alpha=0.5, gap=1.5)
+assert interface.candidate.occurrence_id == selected.occurrence_id
+```
 
 ## Export the model and plot the tradeoff
 
@@ -118,22 +188,17 @@ from `selected.vasp.json` through the tables from the same search.
 | `run-summary.json` | The chosen occurrence under `selected_candidate`. |
 | `candidate-pareto.png` | The full front when you request `--plot`. |
 
-## Which model would you build?
+## Effect of the strain limit { #which-model-would-you-build }
 
-Compare `n_atoms_estimate` and `max_principal_strain` in the shortlist.
+Compare the plot coordinates with `max_principal_strain` in the shortlist.
 
-| Saved rank | Estimated size | Maximum absolute principal strain |
-|---|---|---|
-| 0 | 88 atoms | 0.01916 |
-| 1 | 224 atoms | 0.00045 |
-| 2 | 224 atoms | 0.00045 |
+| Saved rank | Estimated size | `d_cell` | Maximum absolute principal strain |
+|---|---|---|---|
+| 0 | 88 atoms | 0.05418 | 0.01916 |
+| 1 | 224 atoms | 0.00128 | 0.00045 |
+| 2 | 224 atoms | 0.00128 | 0.00045 |
 
-**Try a stricter limit.** Set `strain_limit = 0.01` and rerun just the
-read-only block and the build in your notebook. Check `interface.n_atoms`.
-The 88-atom cell drops out. The two remaining matches have different
-correspondences despite coinciding in the plot. Compare their
-`occurrence_id` values before choosing one. Setting the limit to zero
-leaves no qualifying match for these inputs.
+Rerun the reopening example at 0.01. Both remaining rows have 224 atoms. Compare `supercell_a` and `supercell_b` in order. The first Li₂O columns are (3,−1) and (−3,−1). Inspect both contacts at the same partition and translation. If neither relationship is independently preferred, keep both. Record each `occurrence_id` and verify it against `interface.candidate.occurrence_id` after building. At zero the shortlist is empty. Stop before building, since a notebook may retain a previous selection. See [how different pairings affect the contacts](../use/searches.md#compare-search-limits-on-mg-and-zno) and [record the chosen occurrence](../use/searches.md#inspect-exact-candidate-occurrences).
 
-Continue to the [Cu/Ni example](refine-relax-evaluate.md) to explore
-how strain partition and registry affect the calculated energy.
+The [Cu/Ni example](refine-relax-evaluate.md) uses energy to compare
+strain partitions and registries after geometric matching.

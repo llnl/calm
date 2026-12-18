@@ -199,7 +199,7 @@ def landscapes(q1: float = 0.25, q2: float = 0.25) -> SVG:
     svg.text(
         300,
         677,
-        "GRACE-1L-OMAT   ·   Energy above each grid minimum",
+        "GRACE-1L-OMAT · (E − own grid minimum)/(2A) · meV/Å²",
         "note",
         anchor="middle",
     )

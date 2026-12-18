@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 360" data-calm-figure-version="2">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 398" data-calm-figure-version="2">
 <title id="title">Two 88-atom LiF and Li₂O interfaces at equal contact area</title>
 <desc id="desc">The LiF top and oxide bottom planes viewed along the stacking axis. The square and clockwise-turned rectangle are drawn at the same scale. Opposite edges repeat the same atoms.</desc>
 <style>
@@ -67,8 +67,8 @@
 
 
 </defs>
-<rect class="canvas" width="600" height="360" rx="24"/>
-<rect width="600" height="360" fill="white"/>
+<rect class="canvas" width="600" height="398" rx="24"/>
+<rect width="600" height="398" fill="white"/>
 <style>
       text {font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
       .heading {font-weight:680;font-size:21px;fill:#15384e}
@@ -80,6 +80,7 @@
       .rule {stroke:#b8cbd4;stroke-width:1.4;fill:none}
       .guide {stroke:#496477;stroke-width:1.8;stroke-dasharray:5 5;fill:none}
     </style>
+<text x="300" y="383" class="tick" text-anchor="middle">Rectangle · 90° clockwise for display · edge 1 ↓ · edge 2 →</text>
 <text x="109" y="78" class="heading" text-anchor="middle">Square</text>
 <text x="392" y="78" class="heading" text-anchor="middle">Rectangle</text>
 <line x1="32" y1="305" x2="568" y2="305" class="rule"/>

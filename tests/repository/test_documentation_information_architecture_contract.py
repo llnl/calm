@@ -170,10 +170,26 @@ def test_legacy_documentation_trees_and_public_figures_are_deleted() -> None:
         path.relative_to(figure_root).as_posix()
         for path in figure_root.rglob("*.svg")
     } == {
+        "concepts/registry-period.svg",
+        "concepts/shear-diagonals.svg",
+        "concepts/coherent-supercell-matching.svg",
         "site/lif-li2o-registry.svg",
+        "tutorials/first-interface-cell.svg",
         "tutorials/first-interface-contacts.svg",
+        "tutorials/candidate-repeats.svg",
         "tutorials/candidate-selection.svg",
+        "tutorials/adhesion-structures.svg",
         "tutorials/refine-relax-evaluate.svg",
+        "use/cu-cell-choices.svg",
+        "use/oxide-thickness.svg",
+        "use/cu-stacking.svg",
+        "use/mg-zno-pairings.svg",
+        "use/contact-spacings.svg",
+        "use/fixed-cell-relaxation.svg",
+        "understand/lif-100-plane.svg",
+        "understand/oxide-neighbours.svg",
+        "understand/equal-count-mismatch.svg",
+        "understand/cu-ni-reference-states.svg",
         "understand/lif-li2o-build.svg",
         "understand/lif-li2o-supercells.svg",
         "understand/surface-construction-workflow.svg",
@@ -182,6 +198,8 @@ def test_legacy_documentation_trees_and_public_figures_are_deleted() -> None:
         "understand/coupled-common-cell.svg",
         "understand/coherent-misfit-principal-strain.svg",
         "understand/pareto-strain-size.svg",
+        "understand/square-coincidence.svg",
+        "understand/target-frames.svg",
         "understand/strain-partition-path.svg",
         "understand/lif-li2o-pairings.svg",
         "understand/registry-translation-torus.svg",
@@ -244,7 +262,7 @@ def test_g2_scope_owns_tutorial_infrastructure_without_writing_tutorials() -> No
 def test_g3_scope_owns_learn_prose_and_tutorial_figures_only() -> None:
     scope = _contract()["g3_scope"]
     assert "write the three Learn tutorials from canonical executable sources" in scope["included"]
-    assert "create three tutorial-owned accessible SVG figures" in scope["included"]
+    assert "create six tutorial-owned accessible SVG figures" in scope["included"]
     assert "workflow-manual prose under Use CALM" in scope["excluded"]
     assert "full scientific derivations under Understand" in scope["excluded"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
@@ -257,7 +275,7 @@ def test_g4_scope_owns_the_integrated_workflow_manual() -> None:
     assert "integrate contextual troubleshooting into each workflow chapter" in scope["included"]
     assert "define repository-owned tutorial work directories under examples/work" in scope["included"]
     assert "full scientific derivations under Understand" in scope["excluded"]
-    assert "new public figures" in scope["excluded"]
+    assert "publish six static User guide comparisons" in scope["included"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
 
 
@@ -265,7 +283,7 @@ def test_g4_scope_owns_the_integrated_workflow_manual() -> None:
 def test_g5_scope_owns_the_scientific_manual_and_concept_figures() -> None:
     scope = _contract()["g5_scope"]
     assert "write the seven interpretation-oriented Understand chapters" in scope["included"]
-    assert "publish eighteen concept-owned accessible SVG figures" in scope["included"]
+    assert "publish twenty-two concept-owned accessible SVG figures" in scope["included"]
     assert "Reference section prose" in scope["excluded"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
 
