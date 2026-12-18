@@ -17,20 +17,17 @@
   },
   "owned_files": [
     "README.md",
-    "calm-chgnet.yml",
-    "calm-grace.yml",
-    "calm-mace.yml",
-    "calm-science.yml",
+    "calm.yml",
     "validate_environment.py"
   ],
   "provider_profiles": {
     "ase": {
       "distribution_imports": {},
-      "environment_name": "calm-science",
+      "environment_name": "calm",
       "external_runtime_required": false,
       "extra": null,
       "import_any": [],
-      "recipe": "calm-science.yml",
+      "recipe": "calm.yml",
       "required_imports": [
         "ase"
       ],
@@ -40,11 +37,11 @@
       "distribution_imports": {
         "chgnet": "chgnet"
       },
-      "environment_name": "calm-chgnet",
+      "environment_name": "calm",
       "external_runtime_required": false,
       "extra": "chgnet",
       "import_any": [],
-      "recipe": "calm-chgnet.yml",
+      "recipe": "calm.yml",
       "required_imports": [],
       "runtime_scope": "dependency_and_registry_availability"
     },
@@ -52,24 +49,24 @@
       "distribution_imports": {
         "tensorpotential": "tensorpotential"
       },
-      "environment_name": "calm-grace",
+      "environment_name": "calm",
       "external_runtime_required": false,
       "extra": "grace",
       "import_any": [],
-      "recipe": "calm-grace.yml",
+      "recipe": "calm.yml",
       "required_imports": [],
       "runtime_scope": "dependency_and_registry_availability"
     },
     "lammps": {
       "distribution_imports": {},
-      "environment_name": "calm-science",
+      "environment_name": "calm",
       "external_runtime_required": true,
       "extra": null,
       "import_any": [
         "ase.calculators.lammpslib",
         "ase.calculators.lammpsrun"
       ],
-      "recipe": "calm-science.yml",
+      "recipe": "calm.yml",
       "required_imports": [],
       "runtime_scope": "ase_adapter_only"
     },
@@ -77,11 +74,11 @@
       "distribution_imports": {
         "mace-torch": "mace"
       },
-      "environment_name": "calm-mace",
+      "environment_name": "calm",
       "external_runtime_required": false,
       "extra": "mace",
       "import_any": [],
-      "recipe": "calm-mace.yml",
+      "recipe": "calm.yml",
       "required_imports": [],
       "runtime_scope": "dependency_and_registry_availability"
     }
@@ -99,21 +96,9 @@
     ]
   },
   "recipes": {
-    "calm-chgnet.yml": {
-      "environment_name": "calm-chgnet",
-      "provider_extra": "chgnet"
-    },
-    "calm-grace.yml": {
-      "environment_name": "calm-grace",
-      "provider_extra": "grace"
-    },
-    "calm-mace.yml": {
-      "environment_name": "calm-mace",
-      "provider_extra": "mace"
-    },
-    "calm-science.yml": {
-      "environment_name": "calm-science",
-      "provider_extra": null
+    "calm.yml": {
+      "environment_name": "calm",
+      "pip_extra": "docs"
     }
   },
   "schema_version": "calm.source_environments.v1",

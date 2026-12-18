@@ -1,4 +1,4 @@
-name: calm-chgnet
+name: calm
 channels:
   - conda-forge
   - nodefaults
@@ -10,4 +10,7 @@ dependencies:
   - spglib>=2.6,<3
   - pip
   - pip:
-      - chgnet
+      - mkdocs>=1.5
+      - mkdocs-material>=9.5
+      - mkdocs-gen-files>=0.5
+      - pymdown-extensions>=10.7

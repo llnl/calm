@@ -32,18 +32,12 @@ def test_source_environment_contract_is_exact_and_current() -> None:
         "errors": [],
         "owned_files": [
             "README.md",
-            "calm-chgnet.yml",
-            "calm-grace.yml",
-            "calm-mace.yml",
-            "calm-science.yml",
+            "calm.yml",
             "validate_environment.py",
         ],
         "provider_families": ["ase", "chgnet", "grace", "lammps", "mace"],
         "recipes": [
-            "calm-chgnet.yml",
-            "calm-grace.yml",
-            "calm-mace.yml",
-            "calm-science.yml",
+            "calm.yml",
         ],
         "schema": "calm.source_environments.v1",
     }
@@ -63,38 +57,29 @@ def test_environment_recipes_are_pyproject_derived_runtime_layers() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
     shared = [*project["dependencies"], *project["optional-dependencies"]["science"]]
-    expected_provider_requirements = {
-        "calm-chgnet.yml": project["optional-dependencies"]["chgnet"],
-        "calm-grace.yml": project["optional-dependencies"]["grace"],
-        "calm-mace.yml": project["optional-dependencies"]["mace"],
-        "calm-science.yml": [],
-    }
+    documentation = project["optional-dependencies"]["docs"]
     assert project["dependencies"] == ["numpy>=1.26,<3"]
     assert project["optional-dependencies"]["project"] == ["sqlalchemy>=2.0,<3"]
-    assert shared == ["numpy>=1.26,<3", *project["optional-dependencies"]["science"]]
-
-    for recipe_name, provider_requirements in expected_provider_requirements.items():
-        text = (ENVIRONMENTS / recipe_name).read_text(encoding="utf-8")
-        assert f"  - python{project['requires-python']}" in text
-        assert "  - conda-forge\n  - nodefaults\n" in text
-        for requirement in shared:
-            assert f"  - {requirement}\n" in text
-        for requirement in provider_requirements:
-            assert f"      - {requirement}\n" in text
-        for excluded in (
-            "jupyter",
-            "mkdocs",
-            "notebook",
-            "pytest",
-            "matplotlib",
-            "pandas",
-        ):
-            assert excluded not in text
+    assert sorted(ENVIRONMENTS.glob("*.yml")) == [ENVIRONMENTS / "calm.yml"]
+    text = (ENVIRONMENTS / "calm.yml").read_text(encoding="utf-8")
+    assert f"  - python{project['requires-python']}" in text
+    assert "  - conda-forge\n  - nodefaults\n" in text
+    for requirement in shared:
+        assert f"  - {requirement}\n" in text
+    assert "mkdocs" in text
+    assert text.split("  - pip:\n")[1].splitlines() == [
+        f"      - {requirement}" for requirement in documentation
+    ]
+    for excluded in ("jupyter", "notebook", "pytest", "matplotlib", "pandas"):
+        assert excluded not in text
 
 
 def test_retired_and_unregistered_environment_recipes_are_absent() -> None:
     retired = {
         "calm-base.yml",
+        "calm-chgnet.yml",
+        "calm-mace.yml",
+        "calm-grace.yml",
         "calm-full.yml",
         "calm-grace-gpu.yml",
         "calm-m3gnet.yml",

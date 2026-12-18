@@ -1,21 +1,10 @@
-# CALM source-checkout environments
+# CALM source environment
 
-This directory contains the conda environment specifications used to install and
-validate CALM from a Git checkout. The Python package metadata in
-`pyproject.toml` remains the dependency authority. These recipes are reviewed
-projections of that metadata; they are not lock files and do not establish
-scientific suitability or provider qualification.
-
-CALM distinguishes three installation layers:
-
-1. the base package, which requires NumPy only;
-2. the baseline science environment, which adds SciPy, ASE, and spglib;
-3. optional snapshot persistence (`calm[project]`), which installs SQLAlchemy;
-4. and an optional calculator provider installed in its own environment.
-
-Use one primary provider per environment. Broad `full` or `universal` bundles
-are not maintained because TensorFlow, PyTorch, e3nn, accelerator, and model
-requirements can conflict independently of CALM.
+Use one Conda specification for all source checkouts. It installs the
+scientific dependencies from conda-forge and the MkDocs tools from the
+Python `docs` extra via pip. The version ranges in `pyproject.toml` and
+`calm.yml` are not lock files. The separate [package build
+recipe](../conda-recipe/README.md) builds the base package, which requires NumPy only.
 
 ## Base package only
 
@@ -32,48 +21,53 @@ documentation tools, SQLAlchemy, or calculator runtimes. Install
 `python -m pip install -e ".[project]"` for optional snapshot persistence,
 campaigns, and datasets. Install `.[science]` for atomistic geometry operations.
 
-## Baseline science environment
+## Create the CALM environment
 
-Use the single shared science recipe for geometry, crystallography, matching,
-and ASE baseline calculators:
+The shared environment supports geometry, crystallography, matching,
+ASE calculators and the manual.
 
 ```bash
-conda env create -f environments/calm-science.yml
-conda activate calm-science
+conda env create -f environments/calm.yml
+conda activate calm
 python -m pip install -e . --no-deps
 python environments/validate_environment.py --profile science
 ```
 
-The recipe uses only `conda-forge` and explicitly excludes configured default
-channels for this environment. It includes `pip` only so the checked-out CALM
-package can be installed after the compiled science stack is solved.
+To save projects or run the numbered lessons, install the optional
+`calm[project]` dependencies with
+`python -m pip install -e ".[project]"`.
 
-## Registered ML provider environments
+## Build the manual
 
-Three registered provider families have dedicated source-checkout recipes:
-
-| Family | Recipe | Provider package source |
-| --- | --- | --- |
-| `chgnet` | `calm-chgnet.yml` | `pyproject.toml` extra `chgnet` |
-| `grace` | `calm-grace.yml` | `pyproject.toml` extra `grace` |
-| `mace` | `calm-mace.yml` | `pyproject.toml` extra `mace` |
-
-For example:
+From the checkout root, use the same interpreter as the science examples.
 
 ```bash
-conda env create -f environments/calm-grace.yml
+python -m mkdocs build --strict
+python -m mkdocs serve
+```
+
+For an existing environment without the documentation tools, install
+`python -m pip install -e ".[docs]"`. For test and notebook tools use
+`python -m pip install -e ".[dev]"`.
+
+## Calculator providers
+
+Use one primary provider per environment. To keep ML frameworks isolated,
+create a fresh copy of the same environment under a different name and
+install the desired extra. For example, to use GRACE, run
+
+```bash
+conda env create -n calm-grace -f environments/calm.yml
 conda activate calm-grace
-python -m pip install -e . --no-deps
+python -m pip install -e ".[grace]"
 python environments/validate_environment.py --provider grace
 ```
 
-The provider package is installed by the recipe's pip phase from the same
-requirement owned by the corresponding project extra. The recipe does not pin a
-model, download model data, or prove that the provider is suitable for a
-particular material system.
+For CHGNet or MACE substitute `chgnet` or `mace` for `grace` in the name,
+extra and validation command. Each provider still needs an appropriate model.
 
-The `ase` provider uses `calm-science.yml`. The `lammps` provider also starts
-from `calm-science.yml`, but it additionally requires an external LAMMPS runtime
+The `ase` provider uses `calm.yml`. The `lammps` provider also starts
+from `calm.yml`, but it additionally requires an external LAMMPS runtime
 and compatible potential files. Environment validation can confirm the CALM and
 ASE adapter boundary; it cannot validate an external executable, shared
 library, model file, accelerator driver, or scientific parameterization.
@@ -89,20 +83,6 @@ then install CALM without asking pip to resolve it again:
 python -m pip install -e . --no-deps
 python environments/validate_environment.py --provider <family>
 ```
-
-## Development and documentation tools
-
-Developer, test, notebook, and documentation packages are intentionally absent
-from every runtime recipe. Install the reviewed project extras only where they
-are needed:
-
-```bash
-python -m pip install -e ".[dev,science,project]"
-python -m pip install -e ".[docs]"
-```
-
-For base-only development or testing, install `.[dev]`; add `science` for ASE
-workflows and `project` only when testing snapshot persistence.
 
 ## Frameworks without registered CALM providers
 
@@ -131,7 +111,7 @@ version identity, registered-provider availability, and a disposable project
 create/reopen smoke test. It does not run model inference or certify scientific
 adequacy.
 
-Repository maintainers can verify the recipes and ownership contract without
+Repository maintainers can verify the environment and ownership contract without
 solving the environments:
 
 ```bash
