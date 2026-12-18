@@ -23,20 +23,15 @@ from calm.slab.oriented._lattice import (
     _nonnegative_integer,
     _positive_integer,
 )
-from calm.slab.oriented._thickness import SlabThicknessLimitError, _CutSize
+from calm.slab.oriented._thickness import SlabThicknessLimitError
 from calm.slab.oriented.builder import (
     OrientedSlabTransforms,
     _orthogonalize_c_by_shear,
 )
 from calm.slab.oriented.cell_contract import require_interface_ready_slab_cell
-from calm.slab.oriented.model import _kernel_transforms_to_payload, build_oriented_slab
-from calm.slab.oriented.terminations import (
-    _add_boundary_vacuum,
-    _analyze_terminations,
-    _candidate_for_shift,
-    _shift_periodic_cut,
-    _verify_cut_images,
-)
+from calm.slab.oriented.model import _kernel_transforms_to_payload
+from calm.slab.oriented._finite_cut import _add_boundary_vacuum, _measure_cut, _repeated_block
+from calm.slab.oriented.terminations import _analyze_terminations, _candidate_for_shift
 from calm.slab.oriented.transforms import put_transforms_payload_in_atoms_info
 from calm.slab.surface import (
     Surface,
@@ -233,13 +228,9 @@ def prepare_shear_series(
         raise ValueError(
             f"An exact parent repeat at {exact} steps fits max_n_layers={cap}."
         )
-    result = one if count == 1 else build_oriented_slab(
-        bulk, hkl=hkl, layers=count, vacuum=None, center_slab=False
-    )
+    result = _repeated_block(bulk, hkl, one, count, reduce_inplane=True)
     _certify_residual(bulk.prim_cell, result.transforms, result.block.cell.array)
     phase = cut["cut_fractional"]
-    selected = _shift_periodic_cut(result.block, phase, repeat_count=count)
-    size = _CutSize(count, float(np.ptp(selected.positions[:, 2])), count * len(one.block), 0)
-    _verify_cut_images(one, result, selected, phase, size)
+    selected, _ = _measure_cut(one, result, phase, repeat_count=count)
     block, transforms = _deform_cut(selected, result.transforms, limit)
     return ShearSeries(source, hkl, cut, settings, block, transforms, cap)

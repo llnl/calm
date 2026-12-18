@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 import numpy as np
 from calm.analysis.pareto import strain_size_pareto
 
+from calm.interface import _candidate_view
 from calm.interface.matching.zur_mcgill import zur_mcgill_diagnostic_metadata
 from calm.math2d.paired_lattice import determinantal_divisor_rank2
 from calm.keys._canonical_v2 import (
@@ -1485,21 +1486,7 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
     def where(self, **filters: Any) -> "CandidateCollection":
         """Select candidates by exact scalar values or inclusive numeric ranges."""
 
-        allowed = {
-            "score", "rank", "n_atoms_estimate", "max_principal_strain", "strain_norm",
-            "d_cell", "d_area", "d_shape", "d_size", "rel_da", "rel_db",
-            "d_gamma_deg", "buildable", "is_pareto", "scientific_id", "occurrence_id",
-            "prototype_group_key", "miller_a", "miller_b", "termination_top_a",
-            "termination_bottom_b",
-        }
-        unknown = set(filters) - allowed
-        if unknown:
-            raise ValueError(f"Unknown candidate filter(s): {', '.join(sorted(unknown))}.")
-        predicates = {name: _candidate_filter_predicate(name, value) for name, value in filters.items()}
-        selected = tuple(
-            candidate for candidate in self._candidates
-            if all(predicate(_candidate_filter_value(candidate, name)) for name, predicate in predicates.items())
-        )
+        selected = _candidate_view.select_candidates(self._candidates, filters)
         return CandidateCollection(
             selected,
             _selection_evidence=self._selection_evidence,
@@ -1606,33 +1593,7 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
         )
 
     def to_rows(self) -> list[dict[str, Any]]:
-        rows = []
-        for candidate in self._candidates:
-            row = {
-                "scientific_id": candidate.scientific_id,
-                "occurrence_id": candidate.occurrence_id,
-                "prototype_group_key": candidate.prototype_group_key,
-                "rank": candidate.rank,
-                "score": candidate.score,
-                "is_pareto": candidate.is_pareto,
-                "buildable": candidate.buildable,
-                "miller_a": tuple(candidate.miller_a),
-                "miller_b": tuple(candidate.miller_b),
-                "termination_top_a": candidate.surface_a.termination_top,
-                "termination_bottom_b": candidate.surface_b.termination_bottom,
-                **candidate.metrics,
-                "max_principal_strain": candidate.max_principal_strain,
-                "strain_norm": candidate.strain_norm,
-                "n_atoms_estimate": candidate.n_atoms_estimate,
-            }
-            if self._selection_evidence is not None:
-                row["selection_scope"] = self._selection_evidence["scope"]
-                row["selection_population_id"] = self._selection_evidence["population_id"]
-                row["selection_population_size"] = self._selection_evidence["population_size"]
-                row["selection_policy"] = self._selection_evidence["policy"]
-                row["selection_policy_version"] = self._selection_evidence["version"]
-            rows.append(row)
-        return rows
+        return _candidate_view.table_rows(self._candidates, self._selection_evidence)
 
     def write_table(self, path: str, *, overwrite: bool = False) -> None:
         import csv
@@ -1644,19 +1605,12 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
         if destination.exists() and not overwrite:
             raise FileExistsError(destination)
         rows = self.to_rows()
-        fields = list(rows[0]) if rows else [
-            "scientific_id", "occurrence_id", "prototype_group_key", "rank", "score",
-            "is_pareto", "buildable", "miller_a", "miller_b", "termination_top_a",
-            "termination_bottom_b", "d_cell", "d_area", "d_shape", "d_size",
-            "rel_da", "rel_db", "d_gamma_deg", "max_principal_strain", "strain_norm",
-            "n_atoms_estimate", "selection_scope", "selection_population_id",
-            "selection_population_size", "selection_policy", "selection_policy_version",
-        ]
+        fields = _candidate_view.csv_fields(rows)
         with destination.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
             for row in rows:
-                writer.writerow({key: _csv_value(value) for key, value in row.items()})
+                writer.writerow(_candidate_view.csv_row(row))
 
     def __repr__(self) -> str:
         if not self._candidates:
@@ -1669,61 +1623,6 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
         )
 
     __str__ = __repr__
-
-
-_CANDIDATE_NUMERIC_FILTERS = {
-    "score", "rank", "n_atoms_estimate", "max_principal_strain", "strain_norm",
-    "d_cell", "d_area", "d_shape", "d_size", "rel_da", "rel_db", "d_gamma_deg",
-}
-
-
-def _candidate_filter_value(candidate: InterfaceCandidate, name: str) -> Any:
-    if name == "termination_top_a":
-        return candidate.surface_a.termination_top
-    if name == "termination_bottom_b":
-        return candidate.surface_b.termination_bottom
-    return getattr(candidate, name)
-
-
-def _candidate_filter_predicate(name: str, expected: Any):
-    if name in _CANDIDATE_NUMERIC_FILTERS:
-        if isinstance(expected, tuple):
-            if len(expected) != 2:
-                raise ValueError(f"Numeric range for {name!r} must have two bounds.")
-            lower, upper = expected
-            for bound in (lower, upper):
-                if bound is not None and (
-                    isinstance(bound, bool)
-                    or not isinstance(bound, Real)
-                    or not math.isfinite(float(bound))
-                ):
-                    raise TypeError(f"Numeric bounds for {name!r} must be finite numbers or None.")
-            if lower is not None and upper is not None and lower > upper:
-                raise ValueError(f"Numeric range for {name!r} is inverted.")
-            return lambda value: (lower is None or value >= lower) and (upper is None or value <= upper)
-        if isinstance(expected, bool) or not isinstance(expected, Real) or not math.isfinite(float(expected)):
-            raise TypeError(f"Filter {name!r} requires a finite number or inclusive range.")
-        return lambda value: value == expected
-    if name in {"miller_a", "miller_b"}:
-        if not isinstance(expected, (tuple, list)) or len(expected) != 3 or any(
-            isinstance(value, bool) or not isinstance(value, Integral) for value in expected
-        ):
-            raise TypeError(f"{name} must be an exact Miller triple.")
-        selector = tuple(int(value) for value in expected)
-        return lambda value: tuple(value) == selector
-    if name in {"buildable", "is_pareto"} and not isinstance(expected, bool):
-        raise TypeError(f"Filter {name!r} requires bool.")
-    if name in {"scientific_id", "occurrence_id", "prototype_group_key", "termination_top_a", "termination_bottom_b"} and not isinstance(expected, str):
-        raise TypeError(f"Filter {name!r} requires str.")
-    return lambda value: value == expected
-
-
-def _csv_value(value: Any) -> Any:
-    if isinstance(value, tuple):
-        return ",".join(str(item) for item in value)
-    return value
-
-
 
 
 def _canonical_identity_value(value: Any) -> Any:

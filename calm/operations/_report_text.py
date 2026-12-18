@@ -75,18 +75,55 @@ def status(operation, result) -> str:
     return getattr(result, "status", "completed")
 
 
+def _search_bounds(settings) -> str:
+    return (f"max_supercell_index={settings.max_supercell_index}, "
+            f"max_principal_strain={settings.max_principal_strain:g}, "
+            f"max_atoms={settings.max_atoms}")
+
+
+def incomplete_search(settings, diagnostic) -> str:
+    """Describe the known enumeration stop without quoting exception text."""
+    details = ""
+    if isinstance(diagnostic, dict):
+        required = diagnostic.get("required_entry_bound")
+        limit = diagnostic.get("entry_limit")
+        if required is not None and limit is not None:
+            details = f" · integer enumeration requires bound {required}, limit {limit}"
+    return (f"Incomplete search · requested domain not fully enumerated · {_search_bounds(settings)}"
+            f"{details}. Review the index and strain bounds before retrying")
+
+
 def _search(report, result) -> str:
     pair_label = "" if report.progress else f"{report.pair} · "
     if not result.n_admitted:
-        if report.area_exhausted:
-            return pair_label + "No matches. Area bounds excluded every index pair. Review the index limit."
-        return pair_label + "No matches. Review strain and size limits."
+        detail = ("Area bounds excluded every index pair. Review the index and strain bounds."
+                  if report.area_exhausted else "Review the strain, index and atom bounds.")
+        return f"{pair_label}Complete · No matches · {_search_bounds(result.settings)}. {detail}"
     if not result.n_retained:
-        return pair_label + f"Complete · {result.n_admitted} admitted, 0 retained. Increase max_candidates."
+        return (f"{pair_label}Complete · {result.n_admitted} admitted, 0 retained "
+                "(max_candidates=0). Increase max_candidates to retain matches.")
     front = sum(1 for item in result if item.is_pareto)
-    cap = f" · max_candidates={result.n_retained}" if result.truncated else ""
+    cap = f" · retention capped by max_candidates={result.n_retained}" if result.truncated else ""
     return (f"{pair_label}Complete · {result.n_retained} of {result.n_admitted} matches retained"
             f"{cap} · {front} retained on front")
+
+
+def _optimization(operation: str, result) -> str:
+    is_relaxation = operation == "relax_interface"
+    residual = result.optimizer_residual_eV_per_A if is_relaxation else result.max_optimizer_residual
+    threshold = result.settings.fmax
+    shown = f"{residual:.5g}"
+    # Never round a residual above the target down to the target (or vice versa).
+    if (float(shown) <= threshold) != (residual <= threshold) or float(shown) == threshold:
+        shown = str(residual)
+    measurement = f"optimizer residual {shown} eV/Å (target {threshold} eV/Å)"
+    if result.converged:
+        return f"Converged · {result.n_steps} steps · {measurement}"
+    reason = ("step limit reached" if result.termination_reason == "maximum_steps_reached"
+              else "optimizer stopped without meeting the target")
+    terminal = "terminal_interface" if is_relaxation else "terminal_atoms"
+    return (f"Not converged · {reason} ({result.n_steps}/{result.settings.steps} steps) · "
+            f"terminal {measurement}. Inspect {terminal} before changing settings")
 
 
 def _registry(result) -> str:
@@ -122,15 +159,7 @@ def outcome(report, result) -> str:
     if op == "search_registry":
         return _registry(result)
     if op in ("relax_interface", "optimize_bulk"):
-        residual = (result.optimizer_residual_eV_per_A if op == "relax_interface"
-                    else result.max_optimizer_residual)
-        state = "Converged" if result.converged else f"Not converged ({result.termination_reason})"
-        threshold = result.settings.fmax
-        shown = f"{residual:.5g}"
-        if (float(shown) <= threshold) != (residual <= threshold) or float(shown) == threshold:
-            shown = str(residual)
-        return (f"{state} · {result.n_steps} steps · optimizer residual {shown} eV/Å "
-                f"(target {threshold} eV/Å)")
+        return _optimization(op, result)
     if op == "evaluate_energy":
         return f"Total {result.total_energy_eV:.8g} eV"
     if op in ("manual_reference_energies", "evaluate_reference_energies"):

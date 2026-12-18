@@ -20,6 +20,12 @@ from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
 
 import numpy as np
 
+from calm.slab.oriented._finite_cut import (
+    _add_boundary_vacuum,
+    _cut_depth,
+    _measure_cut,
+    _repeated_block,
+)
 from calm.slab.oriented._primitive import PrimitiveNormalRepeat, primitive_normal_repeat
 from calm.slab.oriented._thickness import _CutSize, _SlabSizing, _minimum_steps, _span_roundoff
 from calm.slab.oriented.termination_identity import (
@@ -415,17 +421,7 @@ def _analyze_terminations(
     surface_metric_tolerance: float = 1e-5,
 ) -> tuple[OrientedSlabResult, list[dict[str, Any]]]:
     """One periodic step and all registered cuts, independent of size."""
-    from calm.slab.oriented.model import build_oriented_slab
-
-    result = build_oriented_slab(
-        bulk,
-        hkl=hkl,
-        layers=1,
-        vacuum=None,
-        reduce_inplane=True,
-        center_slab=False,
-        wrap=True,
-    )
+    result = _repeated_block(bulk, hkl, None, 1, reduce_inplane=True)
     periodic_layers, normal_period, stacking_translation = (
         _extract_decorated_periodic_layers(
             result.block,
@@ -499,83 +495,6 @@ def _candidate_for_shift(
         f"termination_shift={shift} is not a canonical termination "
         f"representative; available shifts are {available}."
     )
-
-
-def _shift_periodic_cut(
-    block: Atoms,
-    cut_fractional: float,
-    *,
-    repeat_count: int,
-) -> Atoms:
-    """Move a one-repeat cleavage phase to the finite-block boundary."""
-
-    repeats = int(repeat_count)
-    if repeats <= 0 or repeats != repeat_count:
-        raise ValueError("repeat_count must be a positive integer")
-    cut = float(cut_fractional)
-    if not np.isfinite(cut):
-        raise ValueError("cut_fractional must be finite")
-    shifted = block.copy()
-    scaled = np.asarray(shifted.get_scaled_positions(wrap=False), dtype=float)
-    block_fractional_cut = cut / repeats
-    scaled[:, 2] = np.mod(scaled[:, 2] - block_fractional_cut, 1.0)
-    shifted.set_scaled_positions(scaled)
-    # Keep the original ASE arithmetic (including last bits in snapshot
-    # IDs) where wrapping z is a no-op. At the top seam it can instead
-    # move a selected site through the tilted c, so wrap only in plane.
-    eps = 1e-5
-    safe_z = bool(np.all(scaled[:, 2] < 1.0 - eps - 1e-12))
-    shifted.wrap(pbc=(True, True, safe_z), eps=eps)
-    return shifted
-
-
-def _add_boundary_vacuum(
-    block: Atoms,
-    *,
-    vacuum: float,
-    center_slab: bool,
-) -> Atoms:
-    padding = float(vacuum)
-    if not np.isfinite(padding) or padding < 0.0:
-        raise ValueError("vacuum must be a nonnegative finite length")
-    # Preserve already-normal unpadded cuts, including their identity.
-    if padding == 0.0 and not np.any(block.cell.array[2, :2]):
-        return block.copy()
-    from calm.slab.oriented.builder import _add_vacuum_along_cartesian_z
-
-    slab, provenance = _add_vacuum_along_cartesian_z(
-        block,
-        padding,
-        center=bool(center_slab),
-        # The selected cleavage phase is already at the periodic boundary.
-        # Re-unwrapping by the largest gap can silently select another cut.
-        unwrap_first=False,
-        z_axis=2,
-        z_tol=1e-10,
-    )
-
-    info = getattr(slab, "info", None)
-    if isinstance(info, dict):
-        from calm.slab.oriented.transforms import (
-            ORIENTED_SLAB_TRANSFORMS_INFO_KEY,
-            OrientedSlabTransforms as CompactOrientedSlabTransforms,
-            from_transforms_payload,
-            put_transforms_payload_in_atoms_info,
-        )
-
-        payload = info.get(ORIENTED_SLAB_TRANSFORMS_INFO_KEY)
-        if payload is not None:
-            current = from_transforms_payload(payload)
-            extra = dict(current.extra)
-            extra["vacuum_info"] = provenance
-            updated = CompactOrientedSlabTransforms(
-                version=current.version,
-                U=current.U,
-                hkl=current.hkl,
-                extra=extra,
-            )
-            put_transforms_payload_in_atoms_info(slab, updated.payload)
-    return slab
 
 
 def build_slab_with_termination(
@@ -656,44 +575,6 @@ def enumerate_all_terminations(
     )
 
 
-def _verify_cut_images(
-    one: OrientedSlabResult,
-    repeated: OrientedSlabResult,
-    shifted: Atoms,
-    cut: float,
-    size: _CutSize,
-) -> None:
-    """Check every selected site against the one-step motif before padding.
-
-    ASE repeats in cell-major order. Undo the common fractional cut shift,
-    then recover each site's integer step and its in-plane lattice image.
-    A reduced c can differ from N one-step translations by a lattice vector.
-    """
-    n = size.layers
-    if len(shifted) != size.atom_count or not np.array_equal(
-        shifted.numbers, np.tile(one.block.numbers, n)
-    ):
-        raise ValueError("The cut does not preserve the ordered primitive species.")
-    frame = repeated.transforms.R_conv_to_slab @ one.transforms.R_slab_to_conv
-    motif = one.block.positions @ frame.T
-    step = frame @ one.block.cell[2]
-    cell = shifted.cell.array
-    expected_z = (repeated.block.positions[:, 2] - (cut / n) * cell[2, 2]) % cell[2, 2]
-    if not np.allclose(shifted.positions[:, 2], expected_z, atol=2e-8, rtol=0):
-        raise ValueError("The cut changed the order of the selected stacking images.")
-    delta = shifted.positions.reshape(n, -1, 3) + (cut / n) * cell[2] - motif
-    orders = np.rint(delta[:, :, 2] / step[2])
-    first = np.ceil(cut - motif[:, 2] / step[2])
-    expected = first + np.arange(n)[:, None]
-    if not np.array_equal(np.sort(orders, axis=0), expected):
-        raise ValueError("The selected cut has missing or incorrect stacking images.")
-    delta -= orders[:, :, None] * step
-    lateral = np.rint(delta[:, :, :2] @ np.linalg.inv(cell[:2, :2]))
-    # Same Cartesian image tolerance as the molecular cut diagnostic.
-    if not np.allclose(delta, lateral @ cell[:2], atol=2e-8, rtol=0):
-        raise ValueError("The selected cut has inconsistent primitive site images.")
-
-
 def _cut_spans(
     one: OrientedSlabResult, candidates: list[dict[str, Any]]
 ) -> dict[int, float]:
@@ -701,37 +582,9 @@ def _cut_spans(
     step = candidates[0]["normal_period_A"]
     z = one.block.positions[:, 2]
     return {
-        item["shift"]: float(np.ptp((z - item["cut_fractional"] * step) % step))
+        item["shift"]: float(np.ptp(_cut_depth(z - item["cut_fractional"] * step, step)))
         for item in candidates
     }
-
-
-def _repeated_block(
-    bulk: Bulk,
-    hkl: tuple[int, int, int],
-    one: OrientedSlabResult,
-    count: int,
-    *,
-    reduce_inplane: bool,
-) -> OrientedSlabResult:
-    """Use the classified block itself when its size and basis already match."""
-    from calm.slab.oriented.model import build_oriented_slab
-
-    if count == 1 and reduce_inplane:
-        return one
-    return build_oriented_slab(
-        bulk, hkl=hkl, layers=count, vacuum=None, reduce_inplane=reduce_inplane,
-        center_slab=False, wrap=True,
-    )
-
-
-def _measure_cut(
-    one: OrientedSlabResult, repeated: OrientedSlabResult, cut: float, size: _CutSize
-) -> tuple[Atoms, float]:
-    """Verify the finite images and measure their span before adding padding."""
-    shifted = _shift_periodic_cut(repeated.block, cut, repeat_count=size.layers)
-    _verify_cut_images(one, repeated, shifted, cut, size)
-    return shifted, float(np.ptp(shifted.positions[:, 2]))
 
 
 def _minimum_cut_sizes(
@@ -771,7 +624,7 @@ def _minimum_cut_sizes(
         repeated = _repeated_block(bulk, hkl, one, count, reduce_inplane=True)
         for item in group:
             shift, cut = item["shift"], item["cut_fractional"]
-            _, span = _measure_cut(one, repeated, cut, sizes[shift])
+            _, span = _measure_cut(one, repeated, cut, repeat_count=count)
             n = count
             if not sizing.accepts(sizes[shift], span, shift=shift):
                 n += 1
@@ -821,7 +674,7 @@ def _build_terminations(
             shift = item["shift"]
             cut = item["cut_fractional"]
             size = sizes[shift]
-            shifted, measured = _measure_cut(one, result, cut, size)
+            shifted, measured = _measure_cut(one, result, cut, repeat_count=count)
             if not sizing.accepts(size, measured, shift=shift):
                 if not sizing.exact_closure:
                     missed = group
