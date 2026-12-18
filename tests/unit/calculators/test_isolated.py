@@ -160,3 +160,45 @@ def test_changed_runtime_fails_before_loading(potential, monkeypatch):
     with pytest.raises(CalculatorExecutionError, match="runtime changed"):
         isolated.create(isolated.CalculatorSpec.from_dict(spec), potential._binding)
     assert closed and None not in closed
+
+
+def test_checkpoint_location_and_mutation(tmp_path, monkeypatch):
+    from calm.calculators.identity import resolved_spec_identity_evidence
+
+    first = tmp_path / "first"
+    other = tmp_path / "alias"
+    first.write_bytes(b"identity fixture only")
+    other.write_bytes(first.read_bytes())
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        response = probe(channel, **request)
+        if not request:
+            response["packages"]["mace-torch"] = "test"
+        return response
+
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+
+    def register(path, **kwargs):
+        return calm.Potential.isolated(
+            "mace", prefix=sys.prefix, checkpoint=path, **kwargs
+        )
+
+    potential = register(first)
+    assert register(other).fingerprint() == potential.fingerprint()
+    spec = isolated.CalculatorSpec.from_dict(potential.to_spec())
+    assert resolved_spec_identity_evidence(spec)["resource_sha256"] == {
+        spec.model: spec.model
+    }
+    for settings in [
+        dict(head="another"),
+        dict(dtype="float32"),
+        dict(device="mps", dtype="float32"),
+    ]:
+        assert register(other, **settings).fingerprint() != potential.fingerprint()
+    first.write_bytes(b"changed")
+    assert register(first).fingerprint() != potential.fingerprint()
+    with pytest.raises(ValueError, match="checkpoint changed"):
+        isolated._worker.build(spec.to_dict(), str(first))
+    with pytest.raises(ValueError, match="existing"):
+        register("medium-mpa-0")

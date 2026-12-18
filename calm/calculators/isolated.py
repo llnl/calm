@@ -114,27 +114,57 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
 
     if not math.isfinite(timeout) or timeout <= 0:
         raise CalculatorSpecError("timeout must be finite and positive")
-    if (family, checkpoint, device, dtype, head) != (
-        "ase",
-        None,
-        "cpu",
-        "float64",
-        None,
-    ):
-        raise CalculatorSpecError("The ASE worker requires EMT on cpu with float64.")
+    path = None
+    if family == "ase":
+        if (checkpoint, device, dtype, head) != (None, "cpu", "float64", None):
+            raise CalculatorSpecError(
+                "The ASE worker requires EMT on cpu with float64."
+            )
+        model, serialization, task = "EMT", "builtin", "EMT"
+    elif family == "mace":
+        if device not in ("cpu", "mps") or dtype not in ("float32", "float64"):
+            raise CalculatorSpecError(
+                "MACE requires cpu or mps with float32 or float64."
+            )
+        if device == "mps" and dtype != "float32":
+            raise CalculatorSpecError("MPS requires float32")
+        if checkpoint is None or not Path(checkpoint).expanduser().is_file():
+            raise CalculatorSpecError(
+                "Supply an existing trusted local checkpoint file."
+            )
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        model, serialization, task = _worker.digest(path), "mace-model", "energy"
+        if head is None:
+            head = "Default"
+        if not isinstance(head, str) or not head.strip():
+            raise CalculatorSpecError("Provide a nonempty head name.")
+    else:
+        raise CalculatorSpecError(f"Unsupported worker family {family!r}")
     binding = _Binding(
-        Path(prefix).expanduser().absolute() / "bin/python", None, timeout
+        Path(prefix).expanduser().absolute() / "bin/python", path, timeout
     )
     channel = _Channel(binding)
     try:
         runtime = channel.request()
     finally:
         channel.close()
-    worker = dict(runtime=runtime, dtype=dtype, format="builtin", task="EMT", head=head)
-    potential = Potential(family, "EMT", device=device, options={"worker": worker})
+    if family == "mace" and "mace-torch" not in runtime["packages"]:
+        raise CalculatorBuildError("Missing mace-torch in worker prefix")
+    worker = dict(
+        runtime=runtime, dtype=dtype, format=serialization, task=task, head=head
+    )
+    potential = Potential(family, model, device=device, options={"worker": worker})
     object.__setattr__(potential, "_binding", binding)
     _bindings[potential.fingerprint()] = binding
     return potential
+
+
+class _Worker:
+    """Marker for a runtime that verified the content-addressed checkpoint."""
+
+
+def is_worker(calculator) -> bool:
+    return isinstance(calculator, _Worker)
 
 
 def create(spec: CalculatorSpec, binding: _Binding | None = None):
@@ -148,7 +178,7 @@ def create(spec: CalculatorSpec, binding: _Binding | None = None):
             "Register this worker locally with Potential.isolated()."
         )
 
-    class WorkerCalculator(Calculator):
+    class WorkerCalculator(Calculator, _Worker):
         calm_release_method = "close"
         calm_spec = spec
 

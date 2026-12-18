@@ -46,3 +46,12 @@ reference checks with native EMT CPU float64. Includes interrupted-request
 cleanup, missing stress at call time, mismatched optimized sources, and a
 disposable saved adhesion result. Local registrations keep independent
 timeouts. Reconstructed specs use the latest matching local registration.
+
+MACE-MP-0a small (Default, energy, 2ddb079cee0e131eaaf6912ba581b394551ead283e95c99cfe78c605d10b5736),
+mace-torch 0.3.17, torch 2.8.0, ASE 3.26.0, Python 3.11.18.
+Native CPU float64 and MPS float32 passed direct/CALM periodic energy and
+force comparison and six centered stress derivatives. Maximum stress errors
+1.03e-10 and 1.72e-5 eV/Å³ respectively. MPS requires conversion of doubles
+before transfer. CPU Cu/Ni adhesion 0.19856559 eV/Å² and snapshot manifest
+match. 128 focused tests passed. Worker recipes live in
+`engineering/qualification/mlip_recipes` to respect exact host folder ownership.
