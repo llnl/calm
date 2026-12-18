@@ -17,10 +17,11 @@ def run(work_dir: Path, *, reset: bool = False, plot: bool = False) -> dict[str,
     surface_b = calm.generate_surfaces(calm.tutorial_structure("li2o"), miller=(1, 0, 0), layers=4).one(
         termination_bottom="O", termination_shift=1,
     )
-    search = calm.search_interfaces(
-        surface_a, surface_b, max_supercell_index=20, max_principal_strain=0.15,
-        max_atoms=1500, max_candidates=1000, mismatch_weight=0.5,
-    )
+    with calm.verbosity("progress"):
+        search = calm.search_interfaces(
+            surface_a, surface_b, max_supercell_index=20, max_principal_strain=0.15,
+            max_atoms=1500, max_candidates=1000, mismatch_weight=0.5,
+        )
     if search.best is None:
         raise RuntimeError(search.summary())
 
@@ -52,7 +53,7 @@ def run(work_dir: Path, *, reset: bool = False, plot: bool = False) -> dict[str,
         view.export(output / "candidate-pareto.png")
         plt.close(view.figure)
 
-    print(f"{len(search)} matches, {len(pareto)} on the front, {len(shortlist)} shortlisted.")
+    print(f"Shortlisted {len(shortlist)} of {len(pareto)} Pareto matches.")
     print(f"Built {interface.n_atoms} atoms at maximum strain {selected.max_principal_strain:.5f}.")
     print(f"Inspect {output / 'candidates-shortlist.csv'}")
     return write_comparison_report(project_dir, name, len(search), shortlist)

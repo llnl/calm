@@ -44,14 +44,13 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     if registry.status != "completed" or registry.best_interface is None:
         raise RuntimeError(f"Registry search did not complete: {registry.status}")
     registry.write_table(output / "refinement-registry.csv")
-    print(f"Best sampled alpha = {strain.best_interface.alpha:g}, shift = {registry.best_translation}")
 
     # Relax the atoms while keeping the matched cell fixed.
     fixed_cell = calm.RelaxSettings(fmax=0.5, steps=100, relax_cell=False)
     relaxation = calm.relax_interface(registry.best_interface, potential=potential, settings=fixed_cell)
     if not relaxation.converged:
         raise RuntimeError(relaxation.termination_reason)
-    print(f"Converged in {relaxation.n_steps} steps. Maximum force = {relaxation.max_force_eV_per_A:.4f} eV/Å")
+    print(f"Maximum force = {relaxation.max_force_eV_per_A:.4f} eV/Å")
 
     raw = calm.evaluate_energy(relaxation.interface, potential=potential)
     # Separate and relax the slabs with 8 Å per side. Average over both contacts.
@@ -64,7 +63,7 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
 
     project_dir = root / "refine-relax-evaluate.calm"
     search_name = "cu-ni-100-emt"
-    with calm.open_project(project_dir, potential=potential) as project:
+    with calm.open_project(project_dir, potential=potential) as project, calm.verbosity("quiet"):
         project.save(search, name=search_name)
         project.save(strain, name="strain")
         project.save(registry, name="registry")
@@ -79,4 +78,5 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
 
 if __name__ == "__main__":
     args = parse_args("refine-relax-evaluate", __doc__)
+    calm.set_verbosity("summary")
     run(args.work_dir, reset=args.reset)

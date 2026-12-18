@@ -40,11 +40,11 @@ def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
         project.save(interface, name=name)
         saved = project.load(name)
 
-    print(f"{len(search)} matches. Built {saved.n_atoms} atoms with area {saved.area_A2:.2f} Å².")
-    print(f"Contact gaps are {saved.gap:g} Å and {saved.periodic_gap:g} Å. Inspect {structure}")
+    print(f"Reloaded {name} at stage '{saved.stage}'. Inspect {structure}")
     return write_interface_report(project_dir, search_name, len(search), saved)
 
 
 if __name__ == "__main__":
     args = parse_args("first-interface", __doc__)
+    calm.set_verbosity("summary")
     run(args.work_dir, reset=args.reset)

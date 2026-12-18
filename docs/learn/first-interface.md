@@ -28,6 +28,15 @@ python examples/01_first_interface.py \
   --work-dir examples/work/first-interface
 ```
 
+CALM starts quiet. At the bottom of the script, `calm.set_verbosity("summary")`
+turns on feedback for the run. Follow the steps from surface generation
+to the two project saves on standard error. Check both gaps on the
+`Build` line. Elapsed times vary.
+
+```text
+Build        Rank 0 · 88 atoms · 42.49 Å² · initial A/B gap 1.5 Å · periodic B/A gap 1.5 Å · 0.00 s
+```
+
 ## Load the tutorial structures
 
 Read `run()` in `examples/01_first_interface.py` from top to bottom.
@@ -41,6 +50,10 @@ import calm
 root = Path("my-first-interface")
 (root / "outputs").mkdir(parents=True)
 ```
+
+For the same feedback in a notebook, call `calm.set_verbosity("summary")`
+after importing CALM. Switch back with `calm.set_verbosity("quiet")` or
+[enable progress for a single block](../use/searches.md#follow-a-calculation).
 
 ```python
 --8<-- "examples/01_first_interface.py:first-interface-inputs"
@@ -125,9 +138,9 @@ examples/work/first-interface/
     └── run-summary.json
 ```
 
-The script prints the number of matches, atom count, contact area and
-both initial gaps. Reopen the script's project in a new Python session
-to recover the same structure without repeating the search.
+The final line on standard output gives the stage of the reloaded
+structure and the path to its VASP file. Reopen the script's project in
+a new Python session to recover the same structure without repeating the search.
 
 ```python
 import calm

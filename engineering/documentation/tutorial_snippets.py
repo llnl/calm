@@ -61,7 +61,7 @@ def _anchor(statement: ast.stmt) -> str | None:
             return ast.unparse(func)
         case ast.If(test=test):
             return f"if {ast.unparse(test)}"
-        case ast.With(items=[ast.withitem(context_expr=ast.Call(func=func))]):
+        case ast.With(items=[ast.withitem(context_expr=ast.Call(func=func)), *_]):
             return f"with {ast.unparse(func)}"
         case ast.For(target=ast.Name(id=name)):
             return f"for {name}"

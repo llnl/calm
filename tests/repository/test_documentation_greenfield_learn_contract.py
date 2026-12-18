@@ -38,7 +38,9 @@ REQUIRED_OPERATIONS = {
     "first-interface-search": ("search_interfaces(", "search.summary()"),
     "first-interface-build-export": ("search.best.build(", "calm.export("),
     "first-interface-save": ("calm.open_project(", "project.save(", "project.load("),
-    "compare-candidates-search": ("calm.generate_surfaces(", "calm.search_interfaces("),
+    "compare-candidates-search": (
+        "calm.generate_surfaces(", 'with calm.verbosity("progress"):', "calm.search_interfaces(",
+    ),
     "compare-candidates-select": (
         "project.save(", "read_only=True", "project.candidates(", "matches.count()",
         'where("is_pareto", "==", True)', 'order_by("rank").limit(5).page()', "if not shortlist:",
@@ -53,7 +55,10 @@ REQUIRED_OPERATIONS = {
         "calm.evaluate_energy(relaxation.interface", "calm.EnergyConvention(", "n_interfaces=2",
         "calm.evaluate_reference_energies(", "reference_vacuum=8.0", "calm.derive_interfacial_energy(",
     ),
-    "refine-save": ("calm.open_project(project_dir, potential=potential)", 'project.save(adhesion, name="adhesion")'),
+    "refine-save": (
+        "calm.open_project(project_dir, potential=potential)", 'calm.verbosity("quiet")',
+        'project.save(adhesion, name="adhesion")',
+    ),
 }
 
 

@@ -58,6 +58,12 @@ Raising the supercell index limit from 12 to 20 and the atom limit from
 --8<-- "examples/02_compare_candidates.py:compare-candidates-search"
 ```
 
+The `with calm.verbosity("progress")` block reports the chosen faces and
+index limit when the search starts. At completion, check for **429 of 429
+matches retained** and **4 retained on front**. Longer searches also report
+completed index pairs. Leaving the block restores the previous setting,
+so the rest of the script runs with CALM's quiet default.
+
 ## Query the saved search and build one match
 
 A candidate belongs to the **size–mismatch Pareto front** if no other
@@ -91,11 +97,12 @@ exceeds the strain limit. `view.export` saves the plot as a PNG.
 
 ## Inspect the result
 
-The script prints the counts and the size of the selected model.
+Search progress goes to standard error. The script prints the query results
+and the size of the selected model to standard output.
 
 ```text
 52 saved matches meet the strain limit.
-429 matches, 4 on the front, 3 shortlisted.
+Shortlisted 3 of 4 Pareto matches.
 Built 88 atoms at maximum strain 0.01916.
 ```
 

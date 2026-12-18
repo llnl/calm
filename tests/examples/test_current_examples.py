@@ -131,7 +131,9 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
     root = workflow / "refine_relax_evaluate"
     with calm.open_project(root / "refine-relax-evaluate.calm") as project:
         assert (project.potential.family, project.potential.model) == ("ase", "EMT")
+        search = project.load("cu-ni-100-emt")
         strain, registry, relaxed, adhesion = (project.load(name) for name in ("strain", "registry", "relaxation", "adhesion"))
+    assert search.pareto[0].occurrence_id == strain.source_interface.candidate.occurrence_id
     assert strain.status == registry.status == "completed"
     assert [point.alpha for point in strain.points] == [0.0, 0.5, 1.0]
     assert strain.best_interface.alpha == min(strain.points, key=lambda point: point.objective_value).alpha

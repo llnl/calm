@@ -31,6 +31,11 @@ python examples/03_refine_relax_evaluate.py \
   --work-dir examples/work/refine-relax-evaluate
 ```
 
+The script calls `calm.set_verbosity("summary")` before `run()`. Follow
+the `Strain scan`, `Registry` and `Relaxation` lines on standard error.
+If you run the excerpts in a notebook, you can turn on the same setting
+after importing CALM.
+
 !!! note "What EMT can tell us here"
     EMT is a workflow demonstration. Check a potential against the properties of the bulk crystals, surfaces and contacts you want to study before using it to predict adhesion.
 
@@ -157,6 +162,10 @@ with the same potential and save the results by name.
 --8<-- "examples/03_refine_relax_evaluate.py:refine-save"
 ```
 
+`calm.verbosity("quiet")` suppresses the five save summaries inside
+this block. All five results are still saved, and any error still
+propagates. On exit, CALM restores the previous verbosity.
+
 ## Inspect the result
 
 The script creates the following files.
@@ -180,11 +189,12 @@ python -m json.tool \
   examples/work/refine-relax-evaluate/outputs/run-summary.json
 ```
 
-For the bundled structures, the script prints
+For the bundled structures, look for `3/3 valid` in the strain scan
+and `Converged` in the interface relaxation summary. The script checks
+the returned results before evaluating adhesion. Its standard output is
 
 ```text
-Best sampled alpha = 1, shift = (1.597e-05, 0.99933935)
-Converged in 2 steps. Maximum force = 0.3624 eV/Å
+Maximum force = 0.3624 eV/Å
 Contact area A = 6.1952 Å²
 EMT demonstration work of adhesion = 2.0207 J/m²
 Inspect …/outputs/work-of-adhesion.csv

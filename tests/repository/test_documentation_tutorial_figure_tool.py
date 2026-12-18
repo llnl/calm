@@ -7,6 +7,8 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 import sys
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "engineering" / "documentation" / "figures" / "generate_tutorial_figures.py"
@@ -14,17 +16,19 @@ PUBLIC_ROOT = ROOT / "docs" / "assets" / "figures" / "tutorials"
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 
 
-def _load_tool():
+@pytest.fixture
+def tool(monkeypatch):
+    # Match Python's script directory lookup for the generator's sibling imports.
+    monkeypatch.syspath_prepend(TOOL.parent)
     spec = importlib.util.spec_from_file_location("calm_tutorial_figures", TOOL)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
+    monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
     return module
 
 
-def test_tutorial_figure_inventory_and_page_ownership_are_exact() -> None:
-    tool = _load_tool()
+def test_tutorial_figure_inventory_and_page_ownership_are_exact(tool) -> None:
     assert {figure.filename for figure in tool.FIGURES} == {
         "first-interface-contacts.svg",
         "candidate-selection.svg",
@@ -47,8 +51,7 @@ def test_tutorial_figure_inventory_and_page_ownership_are_exact() -> None:
         assert '<img ' not in text
 
 
-def test_tutorial_figures_are_deterministic_accessible_vector_assets(tmp_path: Path) -> None:
-    tool = _load_tool()
+def test_tutorial_figures_are_deterministic_accessible_vector_assets(tmp_path: Path, tool) -> None:
     first = tool.rendered_figures()
     second = tool.rendered_figures()
     assert first == second
