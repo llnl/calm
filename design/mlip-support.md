@@ -79,3 +79,12 @@ Review found that TensorPotential 0.6.2.2 can substitute zeros for absent
 model outputs. Guard raw per-call energy, forces and virial before caching
 and reject incomplete cells for GRACE stress. Mock missing-output and real
 EMT rank-deficient stress cases passed (7 focused).
+
+Extended the CPU profile to locally compiled NequIP-OAM-S 0.1 and
+Allegro-OAM-L 0.1, distinct CC BY 4.0 Zenodo artifacts. NequIP 0.19.2,
+nequip-allegro 0.8.3 and matscipy 1.3.1 use ASE 3.30.0 after the 3.26.0
+pin failed resolution. Both compiled for CPU TorchScript and passed
+direct ASE parity plus stress derivatives, with float32 model metadata.
+NequIP adhesion 0.18745726 eV/Å². No MPS or CUDA claim. 69 calculator,
+manifest and import tests passed. Changing worker code during an initial
+run correctly invalidated the registration. Reran on the fixed script.

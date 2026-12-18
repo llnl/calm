@@ -41,6 +41,12 @@ def direct(args):
         return TPCalculator(
             model=str(args.checkpoint), enable_uq_if_available=False, mode="diverse"
         )
+    if args.family == "nequip":
+        from nequip.integrations.ase import NequIPCalculator
+
+        return NequIPCalculator.from_compiled_model(
+            str(args.checkpoint), device=args.device
+        )
     if args.family == "sevennet":
         from sevenn.calculator import SevenNetCalculator
 

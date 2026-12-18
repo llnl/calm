@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+from zipfile import ZipFile
 import socket
 import subprocess
 import time
@@ -135,6 +136,38 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
             "tf-saved-model",
             "segment_sum",
         )
+    elif family == "nequip":
+        if device != "cpu" or dtype not in ("float32", "float64") or head is not None:
+            raise CalculatorSpecError(
+                "NequIP requires cpu, a compiled model dtype and no head."
+            )
+        if not checkpoint or not str(checkpoint).endswith(".nequip.pth"):
+            raise CalculatorSpecError("Supply a CPU TorchScript .nequip.pth file.")
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        from ase.data import atomic_numbers
+
+        with ZipFile(path) as archive:
+            keys = [
+                key for key in archive.namelist() if key.endswith("/extra/model_dtype")
+            ]
+            if len(keys) != 1 or archive.read(keys[0]) != dtype.encode():
+                raise CalculatorSpecError(
+                    "Compiled NequIP model_dtype does not match dtype"
+                )
+            symbols = (
+                archive.read(keys[0].removesuffix("model_dtype") + "type_names")
+                .decode()
+                .split()
+            )
+            if (
+                not symbols
+                or len(symbols) != len(set(symbols))
+                or not all(atomic_numbers.get(symbol) for symbol in symbols)
+            ):
+                raise CalculatorSpecError(
+                    "Expected unique element symbols as NequIP types."
+                )
+        model, serialization, task = _worker.digest(path), "nequip-torchscript", "ase"
     elif family in ("mace", "chgnet", "sevennet"):
         if device not in ("cpu", "mps") or dtype not in ("float32", "float64"):
             raise CalculatorSpecError(
@@ -187,6 +220,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
     package = {
         "chgnet": "chgnet",
         "sevennet": "sevenn",
+        "nequip": "nequip",
         "mace": "mace-torch",
         "grace": "tensorpotential",
         "ase": "ase",

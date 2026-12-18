@@ -28,6 +28,9 @@ def runtime() -> dict:
             "torch",
             "chgnet",
             "sevenn",
+            "nequip",
+            "nequip-allegro",
+            "lightning",
             "torch-geometric",
             "torch_geometric",
             "pymatgen",
@@ -80,6 +83,17 @@ def torch_calculator(spec: dict, path: str):
         raise RuntimeError("Requested MPS device unavailable")
     settings = spec["options"]["worker"]
     dtype = settings["dtype"]
+    if spec["family"] == "nequip":
+        from nequip.integrations.ase import NequIPCalculator
+
+        # Frozen TorchScript modules inline the weights. Registration checks
+        # the compiled artifact's embedded model_dtype before hashing it.
+        calc = NequIPCalculator.from_compiled_model(
+            path, device=device, chemical_species_to_atom_type_map=True
+        )
+        if calc.device.type != device:
+            raise ValueError("Unexpected NequIP device")
+        return calc
     if spec["family"] == "mace":
         from mace.calculators import MACECalculator
 

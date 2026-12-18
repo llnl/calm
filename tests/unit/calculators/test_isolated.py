@@ -66,7 +66,9 @@ def test_runtime_stress_and_metadata_errors(potential):
         assert "stress" in worker.implemented_properties
         atoms.calc = worker
         assert np.isfinite(atoms.get_potential_energy())
-        with pytest.raises(CalculatorExecutionError, match="PropertyNotImplementedError"):
+        with pytest.raises(
+            CalculatorExecutionError, match="PropertyNotImplementedError"
+        ):
             atoms.get_stress()
         atoms.set_initial_charges([1.0, -1.0])
         with pytest.raises(CalculatorExecutionError, match="initial_charges"):
@@ -301,3 +303,22 @@ def test_reply_missing_requested_stress_is_rejected(potential, monkeypatch):
             worker.get_stress(crystal())
     finally:
         worker.close()
+
+
+def test_nequip_compiled_type_and_precision_contract(tmp_path):
+    from zipfile import ZipFile
+
+    path = tmp_path / "example.nequip.pth"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("example/extra/model_dtype", "float32")
+        archive.writestr("example/extra/type_names", "Cu Ni_Cu")
+    with pytest.raises(ValueError, match="model_dtype"):
+        calm.Potential.isolated("nequip", prefix=sys.prefix, checkpoint=path)
+    with pytest.raises(ValueError, match="element symbols"):
+        calm.Potential.isolated(
+            "nequip", prefix=sys.prefix, checkpoint=path, dtype="float32"
+        )
+    with pytest.raises(ValueError, match="cpu"):
+        calm.Potential.isolated(
+            "nequip", prefix=sys.prefix, checkpoint=path, device="mps"
+        )
