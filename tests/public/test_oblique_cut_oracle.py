@@ -17,9 +17,13 @@ from scipy.optimize import linear_sum_assignment
 
 import calm
 from calm.bulk.bulk import Bulk
-from calm.slab.oriented.model import build_oriented_slab
+from calm.slab.oriented._finite_cut import (
+    _add_boundary_vacuum,
+    _measure_cut,
+    _repeated_block,
+    _shift_periodic_cut,
+)
 from calm.slab.oriented.termination_identity import StackingOrderExhausted
-from calm.slab.oriented.terminations import _add_boundary_vacuum, _shift_periodic_cut
 
 ALBITE = (
     Path(__file__).resolve().parents[1]
@@ -159,27 +163,15 @@ def _independent_frame(bulk, hkl, rotation, cell, layers):
         ("skew", (1, 0, 0), 3, 2e-6),
         ("skew", (1, 0, 0), 3, 0.61 - 2e-6),
         ("skew", (1, 0, 0), 3, 0.61 + 2e-6),
-        pytest.param(
-            "skew",
-            (1, 0, 0),
-            3,
-            0.61,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="private cut helper can move an exactly coincident Si site to the upper seam",
-            ),
-            id="skew-exact-si-plane",
-        ),
+        pytest.param("skew", (1, 0, 0), 3, 0.61, id="skew-exact-si-plane"),
         ("fcc", (1, 1, 1), 3, 1.0 - 2e-6),
         ("fcc", (1, 1, 1), 2, 0.5),
     ],
 )
 def test_finite_cut_matches_independent_bulk_images(name, hkl, layers, phase):
     _, bulk = _bulk(name)
-    result = build_oriented_slab(
-        bulk, hkl=hkl, layers=layers, vacuum=None, center_slab=False
-    )
+    one = _repeated_block(bulk, hkl, None, 1, reduce_inplane=True)
+    result = _repeated_block(bulk, hkl, one, layers, reduce_inplane=True)
     cell = result.block.cell.array
     rotation = result.transforms.R_conv_to_slab
     parent, d, m = _independent_frame(bulk, hkl, rotation, cell, layers)
@@ -196,7 +188,8 @@ def test_finite_cut_matches_independent_bulk_images(name, hkl, layers, phase):
         parent, rotation, cell[:2], layers * d, origin
     )
     assert len(numbers) == layers * len(parent)
-    cut = _shift_periodic_cut(result.block, phase, repeat_count=layers)
+    cut, span = _measure_cut(one, result, phase, repeat_count=layers)
+    assert span == pytest.approx(np.ptp(reference[:, 2]), rel=0, abs=TOL_A)
     np.testing.assert_allclose(cut.cell.array, cell, rtol=0, atol=TOL_A)
     np.testing.assert_array_equal(cut.pbc, [True, True, True])
     _assert_same_motif(cut.numbers, cut.positions, numbers, reference, cell[:2])
@@ -216,7 +209,7 @@ def test_finite_cut_matches_independent_bulk_images(name, hkl, layers, phase):
 @pytest.mark.parametrize("hkl", [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1)])
 def test_finite_geometry_does_not_imply_classified_albite(hkl):
     raw, bulk = _bulk("albite")
-    block = build_oriented_slab(bulk, hkl=hkl, layers=2, vacuum=None).block
+    block = _repeated_block(bulk, hkl, None, 2, reduce_inplane=True).block
     assert len(block) == 52
     material = calm.Material.from_ase(raw, property_policy="original_only")
     with pytest.raises(
@@ -237,3 +230,47 @@ def test_completed_empty_matching_is_distinct_from_unclassified_surface():
         *surfaces, max_supercell_index=1, max_principal_strain=0.01
     )
     assert search.complete and search.n_admitted == search.n_retained == 0
+
+
+def test_resolvable_subpicometer_phase_offsets_stay_on_the_correct_side():
+    # Exactly coincident = lower boundary. An offset larger than the stored
+    # fractional resolution must not be snapped, even if it is much smaller
+    # than the Cartesian motif-comparison tolerance in the other tests.
+    cell = [[4.0, 0, 0], [0, 4.0, 0], [1.0, 0.7, 5.0]]
+    atom = Atoms("Si", cell=cell, scaled_positions=[[0, 0, 0.25]], pbc=True)
+    delta = 4e-12
+    below = _shift_periodic_cut(atom, 0.25 - delta, repeat_count=1)
+    coincident = _shift_periodic_cut(atom, 0.25, repeat_count=1)
+    above = _shift_periodic_cut(atom, 0.25 + delta, repeat_count=1)
+    assert 0 < below.positions[0, 2] < 1e-9
+    assert coincident.positions[0, 2] == 0
+    assert 5.0 - 1e-9 < above.positions[0, 2] < 5.0
+    # Selecting the upper image translates it along the full tilted c vector.
+    np.testing.assert_allclose(above.positions[0, :2], [1.0, 0.7], atol=1e-10, rtol=0)
+
+
+@pytest.mark.parametrize("offset", [5.00e-13, 5.03e-13, 4e-12])
+def test_seam_writer_and_verifier_agree_at_stored_resolution(offset):
+    _, bulk = _bulk("albite")
+    one = _repeated_block(bulk, (1, 1, 1), None, 1, reduce_inplane=True)
+    phase = 0.20398 + offset  # Al site at this phase in the archived primitive motif.
+    cut, _ = _measure_cut(one, one, phase, repeat_count=1)
+    i = np.argmin(np.abs(one.block.get_scaled_positions(wrap=False)[:, 2] - 0.20398))
+    if offset == 5.00e-13:
+        assert cut.positions[i, 2] == pytest.approx(0, abs=1e-14, rel=0)
+    else:
+        assert one.block.cell[2, 2] - 1e-9 < cut.positions[i, 2] < one.block.cell[2, 2]
+
+
+@pytest.mark.parametrize("phase", [0.7818500000025029, 0.2952200000025029])
+def test_three_step_verifier_accounts_for_rounding_and_ownership_window(phase):
+    # A one-step rounded motif and a three-step rounded stored block disagree
+    # on ownership by more than the width of either error considered alone.
+    _, bulk = _bulk("albite")
+    hkl = (1, 1, 1)
+    one = _repeated_block(bulk, hkl, None, 1, reduce_inplane=True)
+    repeated = _repeated_block(bulk, hkl, one, 3, reduce_inplane=True)
+    cut, _ = _measure_cut(one, repeated, phase, repeat_count=3)
+    assert len(cut) == 3 * len(one.block)
+    assert np.all(cut.positions[:, 2] >= 0.0)
+    assert np.all(cut.positions[:, 2] < cut.cell[2, 2])
