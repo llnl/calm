@@ -60,6 +60,42 @@ In an existing environment, use the same settings for a single build.
 NO_MKDOCS_2_WARNING=1 DISABLE_MKDOCS_2_WARNING=true python -m mkdocs build --strict
 ```
 
+### Verify generated content
+
+MkDocs still handles builds and live preview. To inspect the Markdown before
+rendering, run the same tutorial extractor and API generator independently.
+Choose a new destination outside `docs/` for each run.
+
+```bash
+work=$(mktemp -d)
+python -m engineering.documentation.prepare "$work/manual"
+```
+
+Open `$work/manual/learn/first-interface.md` to see the Python excerpts.
+Preparation reads the numbered scripts without executing them, regenerates
+`reference/api/` from CALM and its public contract, and copies the site assets.
+It leaves the source pages and checked-in API snapshots untouched.
+
+Run the offline documentation tests and build the manual from the checkout root.
+
+```bash
+python -m pytest -q tests/repository/test_documentation_*.py
+python -m mkdocs build --strict
+```
+
+For a separate browser regression check, run the following against that build.
+It requires Chrome or Chromium and access to the manual's MathJax CDN. The
+check uses a temporary profile and serves a copy of the site on loopback.
+It compares code, API descriptions and anchors with the prepared Markdown,
+checks typeset equations and exercises the interactive SVG controls.
+
+```bash
+python -m engineering.documentation.check_browser site
+```
+
+The default executable is `google-chrome`. On macOS, append
+`--chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`.
+
 ## Calculator providers
 
 Use one primary provider per environment. To keep ML frameworks isolated,

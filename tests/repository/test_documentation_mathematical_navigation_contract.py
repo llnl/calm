@@ -49,6 +49,11 @@ def test_math_rendering_support_remains_available() -> None:
     assert (DOCS / "javascripts" / "mathjax.js").is_file()
 
 
+def test_energy_conversion_uses_mathjax_supported_angstrom() -> None:
+    units = (DOCS / "reference/units-conventions.md").read_text(encoding="utf-8")
+    assert r"1\ \mathrm{eV/Å^2}=16.02176634\ \mathrm{J/m^2}" in units
+
+
 def test_implementation_math_trees_are_not_reintroduced() -> None:
     for path in (
         DOCS / "mathematics",

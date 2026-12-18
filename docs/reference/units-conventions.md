@@ -22,7 +22,7 @@
 The energy-per-area conversion used by CALM is
 
 \[
-1\ \mathrm{eV/\AA^2}=16.02176634\ \mathrm{J/m^2}.
+1\ \mathrm{eV/Å^2}=16.02176634\ \mathrm{J/m^2}.
 \]
 
 ## Basis-vector layout
