@@ -40,6 +40,18 @@ def write_csv(path: Path, header, *rows) -> None:
         csv.writer(stream).writerows((header, *rows))
 
 
+def write_interface_report(project: Path, search: str, count: int, saved) -> dict[str, object]:
+    write_csv(
+        project.parent / "outputs" / "interfaces.csv",
+        ("scientific_id", "stage", "area_A2", "n_atoms"),
+        (saved.scientific_id, saved.stage, saved.area_A2, saved.n_atoms),
+    )
+    return write_run_summary(
+        project, search, ["lif", "li2o"], candidate_count=count,
+        interface=saved.scientific_id, interface_stage=saved.stage,
+    )
+
+
 def write_energy_tables(output: Path, relaxation, references, raw, energy) -> None:
     write_csv(output / "relaxation-results.csv",
               ("converged", "n_steps", "max_force_eV_per_A"),

@@ -30,13 +30,24 @@ python examples/01_first_interface.py \
 
 ## Load the tutorial structures
 
-The excerpts below come from `examples/01_first_interface.py`. Run the script above for the full file and directory setup.
+Read `run()` in `examples/01_first_interface.py` from top to bottom.
+The script uses `import calm`. To try the excerpts in a notebook, start
+with an empty directory for your own files.
 
 ```python
---8<-- "examples/01_first_interface.py:first-interface-imports"
+from pathlib import Path
+import calm
+
+root = Path("my-first-interface")
+(root / "outputs").mkdir(parents=True)
 ```
 
-`tutorial_structure()` returns a fresh ASE `Atoms` object on each call. You can modify one copy without affecting the next.
+```python
+--8<-- "examples/01_first_interface.py:first-interface-inputs"
+```
+
+Each call to `calm.tutorial_structure()` returns a fresh ASE `Atoms`
+object. Pass these bulk crystals directly to `calm.generate_surfaces()`.
 
 ## Choose which planes touch
 
@@ -68,7 +79,10 @@ A limit on the number of returned candidates does not shorten the enumeration.
 | `max_atoms=1000` | Rejects candidate interfaces estimated to exceed 1000 atoms. |
 | `max_candidates=500` | Caps the number of retained candidates. |
 
-Check that `search.candidates` is nonempty before selecting a candidate. In this run, 60 distinct matches pass the limits. The [animated construction](../understand/index.md) follows the selected pair from the cubic crystals to the final cell and explains why five LiF surface cells match four Li₂O cells.
+`search.best` returns the first ranked candidate, or `None` if there are
+no matches. Here 60 matches pass the limits. The
+[animated construction](../understand/index.md) shows why five LiF
+surface cells match four Li₂O cells.
 
 These bounds are deliberately permissive enough for a first run. They are not recommended settings for every material pair.
 
@@ -82,9 +96,18 @@ Omitting `vacuum` from `generate_surfaces()` adds no padding. The resulting bicr
 
 With the default `strain_partition="both"`, `alpha=0.5` selects the geometric midpoint of the strain-partition path. The translation `(0.0, 0.0)` leaves the in-plane registry unshifted.
 
-`search.top(1)[0]` selects a match and `selected.build(...)` constructs
-that exact candidate. The script exports the ASE structure, then saves
-the search and interface by name. You can build and export without a project.
+`calm.export()` writes the unrelaxed structure as a VASP POSCAR.
+The writer groups atoms by species. The companion JSON records the
+candidate and maps each exported atom back to its index in the interface.
+
+## Save the match and the structure
+
+The search, build and export work without a database. Save both objects
+if you want to revisit the other matches or recover the exact structure.
+
+```python
+--8<-- "examples/01_first_interface.py:first-interface-save"
+```
 
 ## Inspect the result
 
@@ -96,18 +119,20 @@ Compare the outermost planes of the two slabs with the side view above.
 examples/work/first-interface/
 ├── first-interface.calm/
 └── outputs/
+    ├── first-interface_0000.vasp
+    ├── first-interface_0000.vasp.json
     ├── interfaces.csv
-    ├── run-summary.json
-    └── first-interface_0000.vasp
+    └── run-summary.json
 ```
 
-The output table records the atom count and area. You can also inspect
-the same structure from Python without repeating the search.
+The script prints the number of matches, atom count, contact area and
+both initial gaps. Reopen the script's project in a new Python session
+to recover the same structure without repeating the search.
 
 ```python
-from calm import open_project
+import calm
 
-with open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
+with calm.open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
     saved = project.load("first-interface_0000")
     print(saved.stage, saved.n_atoms, round(saved.area_A2, 2))
 ```
@@ -129,5 +154,11 @@ chosen strain limit. To assess stability, compare terminations and registries
 with a suitable potential and consistent energy references. In particular,
 the two contacts here have different outermost planes, so a cell energy
 alone cannot resolve the contribution from each contact.
+
+**Try one change.** Rebuild `search.best` with `gap=2.0` in your notebook.
+Check `interface.gap` and `interface.periodic_gap` on the new model. Each
+gap grows by 0.5 Å, so the cell height grows by 1 Å. The atom count and
+in-plane area stay the same. To investigate a thicker slab instead,
+[preview the available thicknesses](../use/surfaces.md#preview-thickness-before-building).
 
 [Compare candidates](compare-candidates.md) to investigate how much strain you could save by allowing more atoms.

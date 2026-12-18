@@ -29,20 +29,21 @@ in the selected directory.
 python examples/01_first_interface.py
 ```
 
-Follow `generate_surfaces` from bulk LiF and Li₂O to the chosen contact faces.
-`search_interfaces` finds ways to match their in-plane cells. Build the
-first ranked match and inspect the unrelaxed structure in
+Follow `calm.generate_surfaces` from bulk LiF and Li₂O to the chosen contact faces.
+`calm.search_interfaces` finds 60 matches. Follow `search.best.build()` to
+the 88-atom bicrystal, then inspect the unrelaxed structure written by `calm.export()` in
 `examples/work/first-interface/outputs/first-interface_0000.vasp`.
 Both interfaces have a 1.5 Å gap. Look for one inside the cell and the other
 where the cell repeats. Check the atom count and area against `interfaces.csv`.
+The companion `.vasp.json` maps the VASP atom order to the saved structure.
 
 The geometry exists before the project opens. Try loading it again without
 rerunning the search.
 
 ```python
-from calm import open_project
+import calm
 
-with open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
+with calm.open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
     interface = project.load("first-interface_0000")
     print(interface.stage, interface.n_atoms, interface.area_A2)
 ```

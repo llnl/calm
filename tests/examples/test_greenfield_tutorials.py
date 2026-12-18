@@ -114,7 +114,7 @@ def test_tutorial_sources_use_only_the_top_level_calm_api() -> None:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     assert not alias.name.startswith("calm."), (name, alias.name)
-        assert "from calm import" in text
+        assert "import calm" in text or "from calm import" in text
         assert "tutorial_structure" in text
         assert "examples/Structures" not in text
         assert "EXAMPLES_DIR" not in text
@@ -124,8 +124,7 @@ def test_tutorial_sources_use_only_the_top_level_calm_api() -> None:
 def test_first_interface_reads_identity_from_the_saved_project_record() -> None:
     text = SCRIPTS["first-interface"].read_text(encoding="utf-8")
     assert "saved = project.load(name)" in text
-    assert "interface=saved.scientific_id" in text
-    assert "interface_stage=saved.stage" in text
+    assert "write_interface_report(project_dir, search_name, len(search), saved)" in text
     assert "interface = interfaces.get(" not in text
 
 
@@ -152,7 +151,9 @@ def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) ->
     )
     summary = _assert_summary("first-interface", work_dir)
     assert summary["interface_stage"] == "built"
-    assert int(summary["candidate_count"]) >= 1
+    assert summary["candidate_count"] == 60
+    assert "88 atoms with area 42.49 Å²" in result.stdout
+    assert "Contact gaps are 1.5 Å and 1.5 Å" in result.stdout
 
 
 @pytest.fixture(scope="module")

@@ -68,6 +68,9 @@ def test_first_interface_preserves_selected_geometry(workflow):
     assert search.surface_b.termination_bottom == "O" and search.surface_b.termination_shift == 1
     assert search.surface_a.miller == search.surface_b.miller == (1, 0, 0)
     assert built.candidate.occurrence_id == search.top(1)[0].occurrence_id
+    assert (built.candidate.k_a, built.candidate.k_b) == (5, 4)
+    assert built.n_atoms == 5 * 8 + 4 * 12
+    assert built.translation == (0.0, 0.0)
     assert built.stage == "built" and built.alpha == 0.5 and built.gap == 1.5
     _assert_initial_contacts(
         built, 1.5, inside=({"Li", "F"}, {"O"}), across_boundary=({"Li"}, {"Li", "F"})
@@ -80,10 +83,21 @@ def test_first_interface_preserves_selected_geometry(workflow):
     assert row["scientific_id"] == built.scientific_id
     assert int(row["n_atoms"]) == built.n_atoms
     assert float(row["area_A2"]) == built.area_A2
-    atoms = read(out / "first-interface_0000.vasp")
-    np.testing.assert_array_equal(atoms.numbers, built.to_ase().numbers)
-    np.testing.assert_allclose(atoms.cell.array, built.to_ase().cell.array, rtol=0, atol=1e-12)
-    np.testing.assert_allclose(atoms.positions, built.to_ase().positions, rtol=0, atol=1e-12)
+    _check_poscar(out / "first-interface_0000.vasp", built)
+
+
+def _check_poscar(path, built):
+    atoms = read(path)
+    member, = json.loads(path.with_suffix(".vasp.json").read_text())["members"]
+    assert member["scientific_id"] == built.scientific_id
+    assert member["occurrence_id"] == built.candidate.occurrence_id
+    original = built.to_ase()
+    symbols = original.get_chemical_symbols()
+    order = sorted(range(len(original)), key=symbols.__getitem__)
+    assert member["output_to_source"] == order
+    np.testing.assert_array_equal(atoms.numbers, original.numbers[order])
+    np.testing.assert_allclose(atoms.cell.array, original.cell.array, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(atoms.positions, original.positions[order], rtol=0, atol=1e-12)
 
 
 def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):

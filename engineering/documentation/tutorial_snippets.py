@@ -27,10 +27,11 @@ LESSONS = {
 }
 SECTIONS = {
     "first-interface": {
-        "first-interface-imports": ("from calm", "from calm"),
-        "first-interface-materials-surfaces": ("lif", "b"),
-        "first-interface-search": ("search", "if not search.candidates"),
-        "first-interface-build-export": ("selected", "with open_project"),
+        "first-interface-inputs": ("lif", "li2o"),
+        "first-interface-materials-surfaces": ("surface_a", "surface_b"),
+        "first-interface-search": ("search", "if search.best is None"),
+        "first-interface-build-export": ("interface", "calm.export"),
+        "first-interface-save": ("project_dir", "with calm.open_project"),
     },
     "compare-candidates": {
         "compare-candidates-search": ("search", "with open_project"),
@@ -75,13 +76,8 @@ def excerpts(lesson: str, source: str) -> dict[str, str]:
     ]
     if len(runs) != 1:
         raise ValueError(f"{path}: expected one top-level run(), found {len(runs)}")
-    imports = [
-        s
-        for s in module.body
-        if isinstance(s, ast.ImportFrom) and s.level == 0 and s.module == "calm"
-    ]
-    statements = [*imports, *runs[0].body]
-    labels = ["from calm"] * len(imports) + [_anchor(s) for s in runs[0].body]
+    statements = runs[0].body
+    labels = [_anchor(s) for s in statements]
     lines = source.splitlines()
     result = {}
     previous_end = 0

@@ -33,10 +33,11 @@ SOURCES = {
 
 # Check each lesson's teaching points independently of the AST boundaries.
 REQUIRED_OPERATIONS = {
-    "first-interface-imports": ("from calm import", "tutorial_structure"),
+    "first-interface-inputs": ('calm.tutorial_structure("lif")', 'calm.tutorial_structure("li2o")'),
     "first-interface-materials-surfaces": ("termination_top", "termination_bottom"),
     "first-interface-search": ("search_interfaces(", "search.summary()"),
-    "first-interface-build-export": ("selected.build(", "project.load("),
+    "first-interface-build-export": ("search.best.build(", "calm.export("),
+    "first-interface-save": ("calm.open_project(", "project.save(", "project.load("),
     "compare-candidates-search": ("search_interfaces(", "project.candidates(", "matches.count()"),
     "compare-candidates-select": ("candidates.pareto(", "eligible.top("),
     "compare-candidates-export": ("candidates.write_table(", "search.plot(", "plt.close("),
@@ -93,30 +94,30 @@ def test_excerpts_follow_source_edits_without_executing_the_script() -> None:
     source = SOURCES["first-interface"].read_text(encoding="utf-8")
     source = 'raise AssertionError("do not execute")\n' + source
     updated = source.replace(
-        "    search = search_interfaces(",
+        "    search = calm.search_interfaces(",
         "    if False:\n        search = None\n\n"
-        "    # Compare Å and strain.\n    search = search_interfaces(  # keep me",
+        "    # Compare Å and strain.\n    search = calm.search_interfaces(  # keep me",
     )
     snippet = excerpts("first-interface", updated)["first-interface-search"]
     assert snippet.startswith(
-        "# Compare Å and strain.\nsearch = search_interfaces(  # keep me\n    a, b,"
+        "# Compare Å and strain.\nsearch = calm.search_interfaces(  # keep me\n    surface_a, surface_b,"
     )
     assert snippet.endswith(
-        "if not search.candidates:\n    raise RuntimeError(search.summary())"
+        "if search.best is None:\n    raise RuntimeError(search.summary())"
     )
 
 
 @pytest.mark.parametrize(
     ("before", "after", "error"),
     [
-        ("selected =", "renamed =", "expected one 'selected', found 0"),
+        ("interface =", "renamed =", "expected one 'interface', found 0"),
         (
-            "selected =",
-            "selected = None\n    selected =",
-            "expected one 'selected', found 2",
+            "interface =",
+            "interface = None\n    interface =",
+            "expected one 'interface', found 2",
         ),
         ("def run(", "def run(): pass\n\ndef run(", "expected one top-level run"),
-        ("    lif =", "    b = None\n    lif =", "expected one 'b', found 2"),
+        ("    lif =", "    surface_b = None\n    lif =", "expected one 'surface_b', found 2"),
     ],
 )
 def test_unreliable_excerpt_boundaries_fail_closed(
@@ -128,7 +129,7 @@ def test_unreliable_excerpt_boundaries_fail_closed(
 
 
 def test_reversed_boundaries_stop_the_build() -> None:
-    source = "from calm import Material\n\ndef run():\n    b = None\n    lif = None\n"
+    source = "def run():\n    lif = None\n    li2o = None\n    surface_b = None\n    surface_a = None\n"
     with pytest.raises(
         ValueError, match="first-interface-materials-surfaces: reversed"
     ):
@@ -139,7 +140,7 @@ def test_reversed_boundaries_stop_the_build() -> None:
     "replacement",
     [
         "",
-        '--8<-- "examples/02_compare_candidates.py:first-interface-imports"',
+        '--8<-- "examples/02_compare_candidates.py:first-interface-inputs"',
         '--8<-- "examples/01_first_interface.py:unknown"',
         '--8<-- "examples/01_first_interface.py:first-interface-search"',
     ],
@@ -147,7 +148,7 @@ def test_reversed_boundaries_stop_the_build() -> None:
 def test_missing_wrong_or_repeated_references_stop_the_build(replacement: str) -> None:
     text = PAGES["first-interface"].read_text(encoding="utf-8")
     changed = text.replace(
-        '--8<-- "examples/01_first_interface.py:first-interface-imports"', replacement
+        '--8<-- "examples/01_first_interface.py:first-interface-inputs"', replacement
     )
     with pytest.raises(
         ValueError, match="first-interface.md: expected tutorial excerpts"
