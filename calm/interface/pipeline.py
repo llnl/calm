@@ -756,6 +756,8 @@ def construct_candidate_interface(
 
     recipe_a = SimpleNamespace(N_tot=candidate._map_a, R_sup=candidate._rotation_a)
     recipe_b = SimpleNamespace(N_tot=candidate._map_b, R_sup=candidate._rotation_b)
+    # Keep one owned matching input per side. The kernel copies before
+    # modifying geometry, and Interface owns its retained slab snapshots.
     matching_slab_a = SimpleNamespace(atoms=candidate._matching_slab_a_atoms)
     matching_slab_b = SimpleNamespace(atoms=candidate._matching_slab_b_atoms)
     basis_a = _rotated_supercell_basis_3d(matching_slab_a, recipe_a)
@@ -779,8 +781,8 @@ def construct_candidate_interface(
     from calm.interface.building._kernel import build_interface_atoms
 
     built = build_interface_atoms(
-        candidate._matching_slab_a_atoms,
-        candidate._matching_slab_b_atoms,
+        matching_slab_a.atoms,
+        matching_slab_b.atoms,
         N_A3=_embed_2x2_in_3x3(candidate._map_a, dtype="int"),
         N_B3=_embed_2x2_in_3x3(candidate._map_b, dtype="int"),
         R_A3=_embed_2x2_in_3x3(candidate._rotation_a, dtype="float"),
@@ -871,8 +873,8 @@ def construct_candidate_interface(
         side_b_indices=built.upper_indices,
         strain_state={**strain_evidence, "prototype_uid": candidate.prototype_group_key},
         scientific_id=interface_uid,
-        slab_a=SimpleNamespace(atoms=candidate._matching_slab_a_atoms),
-        slab_b=SimpleNamespace(atoms=candidate._matching_slab_b_atoms),
+        slab_a=matching_slab_a,
+        slab_b=matching_slab_b,
     )
 
 
