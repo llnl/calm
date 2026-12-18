@@ -32,7 +32,8 @@ def dependencies(project, name):
             for edge in graph.edges if edge["owner_id"] == graph.root_content_id}
 
 
-def test_bounded_manuscript_workflow(tmp_path, monkeypatch):
+@pytest.fixture
+def manuscript_project(tmp_path, monkeypatch):
     # All six tools must still find the same project after moving the scripts.
     root = Path(__file__).resolve().parents[2]
     original = root / "examples" / "work" / "lif-li2o-low-index-pareto" / "lif-li2o-low-index-grace.calm"
@@ -76,6 +77,11 @@ def test_bounded_manuscript_workflow(tmp_path, monkeypatch):
 
     with calm.open_project(project_dir, potential=potential) as project:
         producer.run(project, potential)
+    return project_dir, output, potential, name
+
+
+def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
+    project_dir, output, potential, name = manuscript_project
 
     with calm.open_project(project_dir) as project:
         search = project.load(name)
@@ -155,6 +161,173 @@ def test_bounded_manuscript_workflow(tmp_path, monkeypatch):
         monkeypatch.setattr(refine, operation, must_not_run)
     with calm.open_project(project_dir) as project:
         assert refine.run(project, potential)["summary"] == results["summary"]
+
+
+def test_terminal_failure_keeps_saved_relaxation_and_retries_only_energy(
+    manuscript_project, monkeypatch, capsys,
+):
+    project_dir, output, potential, _ = manuscript_project
+    monkeypatch.setattr(refine, "MAX_SELECTED_CANDIDATES", 2)
+    # Plot rendering is covered in the full bounded workflow.
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *args, **kwargs: None)
+    attempted = []
+
+    def fail_first(interface, **kwargs):
+        attempted.append(project.lineage(interface).root_content_id)
+        if len(attempted) == 1:
+            raise calm.CalculationError("terminal evaluation failed")
+        return calm.evaluate_energy(interface, **kwargs)
+
+    monkeypatch.setattr(refine, "evaluate_energy", fail_first)
+    with calm.open_project(project_dir) as project:
+        result = refine.run(project, potential)
+    first, second = result["selected_candidates"]
+    assert first["occurrence_id"] != second["occurrence_id"]
+    key = first["candidate_key"]
+    relax_name = stage_name(key, "relaxation")
+    energy_name = stage_name(key, "terminal-energy")
+    failure, = result["failures"]
+    pair, = result["summary"]
+    assert failure["candidate_uid"] == first["occurrence_id"]
+    assert pair["candidate_uid"] == second["occurrence_id"]
+    assert failure["relaxation_converged"] is True
+    assert failure["failure_stage"] == "terminal_energy"
+    assert failure["failure"] == "terminal evaluation failed"
+    assert "Terminal energy failed" in capsys.readouterr().out
+
+    with open_existing_snapshot_project(project_dir) as project:
+        saved = project.load(relax_name)
+        assert saved.converged and saved.interface.candidate.occurrence_id == first["occurrence_id"]
+        assert len(attempted) == 2 and energy_name not in project.names()
+        assert dependencies(project, relax_name)["terminal_interface", 0] == attempted[0]
+        assert dependencies(project, pair["terminal_energy_snapshot_name"])["interface", 0] == attempted[1]
+        uid = project.lineage(relax_name).root_content_id
+        for row in (failure, result["relaxation_results"][0]):
+            assert row["uid_full"] == uid and row["terminal_interface_uid"] == saved.interface.scientific_id
+            assert row["status"] == "completed" and row["converged"] is True
+            assert row["max_force_eV_per_A"] == saved.max_force_eV_per_A
+            assert row["n_steps"] == saved.n_steps and row["termination_reason"] == saved.termination_reason
+            assert row["terminal_energy_status"] == "failed" and row["final_energy_eV"] is None
+            assert row["terminal_energy_snapshot_name"] is row["terminal_energy_snapshot_uid"] is None
+        candidates = partial.candidate_index(output / "candidates-all.csv")
+        _, _, selected, complete, warnings = partial.collect_snapshots(project, candidates)
+        assert len(selected) == 2 and not warnings
+        assert [row["candidate_uid"] for row in complete] == [second["occurrence_id"]]
+
+    for directory in (refine.OUTPUT_DIR, refine.CHECKPOINT_DIR):
+        failed, = rows(directory / "incomplete-candidates.csv")
+        relaxed, other = rows(directory / "relaxation-results.csv")
+        assert failed["relaxation_converged"] == relaxed["converged"] == "True"
+        assert failed["uid_full"] == relaxed["uid_full"] == uid
+        assert failed["terminal_energy_status"] == relaxed["terminal_energy_status"] == "failed"
+        assert other["terminal_energy_status"] == "completed"
+    status, = rows(refine.CHECKPOINT_DIR / "checkpoint-status.csv")
+    assert status["successful_relaxations"] == "2"
+    assert status["complete_relaxation_pairs"] == status["incomplete_candidates"] == "1"
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Retry reran an already saved calculation")
+
+    for operation in ("scan_strain_partition", "search_registry", "relax_interface"):
+        monkeypatch.setattr(refine, operation, unexpected)
+    with calm.open_project(project_dir) as project:
+        retried = refine.run(project, potential)
+        assert project.lineage(relax_name).root_content_id == uid
+        assert dependencies(project, energy_name)["interface", 0] == attempted[0]
+    assert attempted[2:] == [attempted[0]]
+    assert len(retried["summary"]) == 2 and not retried["failures"]
+    assert retried["summary"][1] == pair
+
+
+@pytest.mark.parametrize("outcome", ["nonconverged", "failed"])
+def test_unsuccessful_relaxation_skips_energy(manuscript_project, monkeypatch, outcome):
+    project_dir, _, potential, _ = manuscript_project
+    if outcome == "failed":
+        def fail(*args, **kwargs):
+            raise calm.CalculationError("optimizer failed")
+
+        monkeypatch.setattr(refine, "relax_interface", fail)
+    else:
+        settings = calm.RelaxSettings(fmax=1e-8, steps=1, relax_cell=False)
+        monkeypatch.setattr(refine, "RELAX_SETTINGS", settings)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Energy requested without a converged relaxation")
+
+    monkeypatch.setattr(refine, "evaluate_energy", unexpected)
+    with calm.open_project(project_dir) as project:
+        result = refine.run(project, potential)
+        failure, = result["failures"]
+        assert not result["summary"] and failure["status"] == outcome
+        assert failure["failure_stage"] == "relaxation"
+        assert failure["terminal_energy_status"] == "not_attempted"
+        key = failure["candidate_key"]
+        assert stage_name(key, "terminal-energy") not in project.names()
+        if outcome == "failed":
+            assert failure["failure"] == "optimizer failed"
+            assert failure["relaxation_converged"] is None
+            assert stage_name(key, "relaxation") not in project.names()
+        else:
+            saved = project.load(stage_name(key, "relaxation"))
+            assert failure["relaxation_converged"] is saved.converged is False
+            assert failure["failure"] == saved.termination_reason
+
+
+def test_partial_scan_with_valid_points_still_stops_refinement(manuscript_project, monkeypatch):
+    from ase.calculators.emt import EMT
+
+    project_dir, _, potential, _ = manuscript_project
+    original = EMT.get_potential_energy
+    sampled = []
+
+    def fail_midpoint(self, atoms, *args, **kwargs):
+        alpha = atoms.info["calm:interface_construction"]["settings"]["alpha"]
+        sampled.append(alpha)
+        if alpha == 0.5:
+            raise calm.CalculationError("midpoint failed")
+        return original(self, atoms, *args, **kwargs)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Started registry search with a partial scan")
+
+    monkeypatch.setattr(EMT, "get_potential_energy", fail_midpoint)
+    monkeypatch.setattr(refine, "search_registry", unexpected)
+    with calm.open_project(project_dir) as project:
+        with pytest.raises(RuntimeError, match="Incomplete strain scan .*partial"):
+            refine.run(project, potential)
+        assert sampled == [0.0, 0.5, 1.0]
+        assert not any(name.endswith("-strain") for name in project.names())
+
+
+@pytest.mark.parametrize("stage", ["tables", "figures", "status"])
+def test_checkpoint_write_failure_does_not_announce_completion(tmp_path, monkeypatch, capsys, stage):
+    monkeypatch.setattr(refine, "CHECKPOINT_DIR", tmp_path)
+    monkeypatch.setattr(refine, "CHECKPOINT_EVERY_N_CANDIDATES", 1)
+    status = tmp_path / "checkpoint-status.csv"
+    status.write_text("state\ncomplete\n", encoding="utf-8")
+    original = refine.write_csv
+
+    def write(path, *args, **kwargs):
+        original(path, *args, **kwargs)
+        if stage == "tables" and path.name == "strain-partition-points.csv":
+            raise OSError("table write failed")
+        if stage == "status" and path.name == status.name:
+            raise OSError("status write failed")
+
+    def failed_write(*args, **kwargs):
+        if stage == "figures":
+            raise OSError("figure write failed")
+
+    monkeypatch.setattr(refine, "write_csv", write)
+    monkeypatch.setattr(refine, "make_summary_figures", failed_write)
+    results = {key: [] for key in ("selected_candidates", "strain_points", "registry_results",
+                                   "registry_trace", "unrelaxed_results", "relaxation_results",
+                                   "summary", "failures")}
+    with pytest.raises(OSError, match="write failed"):
+        state = "starting" if stage == "tables" else "complete"
+        refine.checkpoint_results(results, completed=0, total=0, state=state, force=True)
+    assert not status.exists()
+    assert "[checkpoint]" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("kind", ("missing", "directory", "zero-byte", "empty-sqlite", "legacy"))

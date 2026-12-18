@@ -13,6 +13,11 @@ workflow for each selected candidate:
 5. relax atomic positions at fixed cell; and
 6. calculate ``(E_relaxed - E_unrelaxed) / N``.
 
+In ``relaxation-results.csv``, ``status`` describes relaxation and
+``terminal_energy_status`` describes the subsequent energy evaluation.
+Only complete pairs enter the energy summary. Check ``incomplete-candidates.csv``
+for the affected stage and reason. A retry can reuse a saved relaxation.
+
 The script checkpoints aggregate CSV outputs and the three relaxation-summary
 figures periodically. The first two detail figures below are optional:
 
@@ -48,6 +53,7 @@ from collections import defaultdict
 from itertools import product
 from math import ceil, isfinite
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Iterable, Mapping, Sequence
 
 import matplotlib.pyplot as plt
@@ -609,6 +615,42 @@ def write_refinement_tables(directory, strain_rows, registry_row, trace_rows, st
         }])
 
 
+def _relax_and_evaluate(project, selected, potential, relax_name, energy_name, evidence, names):
+    """Keep the saved relaxation evidence even when its terminal energy fails."""
+    try:
+        relaxation = completed_stage(
+            project, relax_name, RelaxationResult, selected, RELAX_SETTINGS, evidence,
+            lambda: relax_interface(selected, settings=RELAX_SETTINGS, potential=potential),
+            names=names,
+        )
+    except CalculationError as exc:
+        return {
+            "target_uid_full": selected.scientific_id, "status": "failed", "converged": None,
+            "terminal_energy_status": "not_attempted", "failure_stage": "relaxation", "failure": str(exc),
+        }
+
+    if not relaxation.converged:
+        return {
+            **relaxation_table(project, relax_name, relaxation),
+            "terminal_energy_status": "not_attempted", "failure_stage": "relaxation",
+            "failure": relaxation.termination_reason,
+        }
+    try:
+        energy = completed_stage(
+            project, energy_name, EnergyResult, relaxation.interface, None, evidence,
+            lambda: evaluate_energy(relaxation.interface, potential=potential), names=names,
+        )
+    except CalculationError as exc:
+        return {
+            **relaxation_table(project, relax_name, relaxation),
+            "terminal_energy_status": "failed", "failure_stage": "terminal_energy", "failure": str(exc),
+        }
+    return {
+        **relaxation_table(project, relax_name, relaxation, energy_name, energy),
+        "terminal_energy_status": energy.status,
+    }
+
+
 def run_candidate_followups(
     project: Any,
     selected_rows: Sequence[Mapping[str, Any]],
@@ -709,25 +751,20 @@ def run_candidate_followups(
                                   "objective_units": registry_row["objective_units"],
                                   "area_A2": area, "energy_eV": initial,
                                   "energy_source": "registry_selected_objective_times_area"})
-        try:
-            relaxation = completed_stage(project, relax_name, RelaxationResult, selected, RELAX_SETTINGS,
-                                         evidence, lambda: relax_interface(selected, settings=RELAX_SETTINGS,
-                                                                            potential=potential), names=names)
-            energy = completed_stage(project, energy_name, EnergyResult, relaxation.interface,
-                                     None, evidence, lambda: evaluate_energy(relaxation.interface,
-                                                                            potential=potential), names=names
-                                     ) if relaxation.converged else None
-            relaxed_row = relaxation_table(project, relax_name, relaxation, energy_name if energy else None, energy)
-        except CalculationError as exc:
-            relaxed_row = {"status": "failed", "converged": False, "failure": str(exc),
-                           "target_uid_full": selected.scientific_id}
+        relaxed_row = _relax_and_evaluate(project, selected, potential, relax_name, energy_name, evidence, names)
         relaxation_results.append({**metadata, **relaxed_row})
-        if relaxed_row["converged"]:
+        if relaxed_row["terminal_energy_status"] == "completed":
             summary_rows.append(energy_summary(target, relaxed_row))
         else:
             failure_rows.append({**target, **relaxed_row, "unrelaxed_energy_ok": True,
-                                 "relaxation_converged": False})
-            print(f"WARNING: {key} lacks a converged relaxation/energy pair.")
+                                 "relaxation_converged": relaxed_row["converged"]})
+            if relaxed_row["failure_stage"] == "terminal_energy":
+                reason = "Terminal energy failed after relaxation converged"
+            elif relaxed_row["status"] == "nonconverged":
+                reason = "Relaxation did not converge"
+            else:
+                reason = "Relaxation failed"
+            print(f"WARNING: {key}. {reason}. Skipping energy comparison.")
 
         checkpoint_results(
             snapshot(),
@@ -1318,30 +1355,27 @@ def checkpoint_results(
     if not force and completed < total and completed % interval != 0:
         return
 
+    # A previous run's status ceases to describe the files as soon as we
+    # start replacing them. Publish a fresh marker only after every write.
+    marker = CHECKPOINT_DIR / "checkpoint-status.csv"
+    marker.unlink(missing_ok=True)
     write_aggregate_outputs(results, output_dir=CHECKPOINT_DIR)
-    write_csv(
-        CHECKPOINT_DIR / "checkpoint-status.csv",
-        [
-            {
-                "state": state,
-                "completed_candidates": completed,
-                "total_candidates": total,
-                "successful_relaxations": len(results["summary"]),
-                "incomplete_candidates": len(results["failures"]),
-            }
-        ],
-        preferred=(
-            "state",
-            "completed_candidates",
-            "total_candidates",
-            "successful_relaxations",
-            "incomplete_candidates",
-        ),
-    )
     if CHECKPOINT_INCLUDE_DETAIL_FIGURES and INCLUDE_DETAIL_FIGURES:
         make_figures(results, output_dir=CHECKPOINT_DIR)
     else:
         make_summary_figures(results, output_dir=CHECKPOINT_DIR)
+    status = {
+        "state": state,
+        "completed_candidates": completed,
+        "total_candidates": total,
+        "successful_relaxations": sum(1 for row in results["relaxation_results"] if row["converged"]),
+        "complete_relaxation_pairs": len(results["summary"]),
+        "incomplete_candidates": len(results["failures"]),
+    }
+    with TemporaryDirectory(dir=CHECKPOINT_DIR) as scratch:
+        pending = Path(scratch) / marker.name
+        write_csv(pending, [status], preferred=tuple(status))
+        pending.replace(marker)
     print(
         "[checkpoint] "
         f"{completed}/{total} attempted; "
