@@ -21,7 +21,12 @@
     "calm-grace.yml",
     "calm-mace.yml",
     "calm-science.yml",
-    "validate_environment.py"
+    "validate_environment.py",
+    "workers/chgnet-osx-arm64.yml",
+    "workers/grace-osx-arm64.yml",
+    "workers/mace-osx-arm64.yml",
+    "workers/nequip-osx-arm64.yml",
+    "workers/sevennet-osx-arm64.yml"
   ],
   "provider_profiles": {
     "ase": {

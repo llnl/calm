@@ -53,8 +53,10 @@ Native CPU float64 and MPS float32 passed direct/CALM periodic energy and
 force comparison and six centered stress derivatives. Maximum stress errors
 1.03e-10 and 1.72e-5 eV/Å³ respectively. MPS requires conversion of doubles
 before transfer. CPU Cu/Ni adhesion 0.19856559 eV/Å² and snapshot manifest
-match. 128 focused tests passed. Worker recipes live in
-`engineering/qualification/mlip_recipes` to respect exact host folder ownership.
+match. 128 focused tests passed. The original qualification-only location
+was unsuitable for public installation. The source environment contract now
+owns five exact paths under `environments/workers/` separately from the
+four host recipes. Retain this list when integrating the base consolidation.
 
 MACE MPS fixed-cell adhesion passed (0.19856565 eV/Å²). GRACE
 TensorPotential 0.6.2.2 / TensorFlow 2.20.0 / tf-keras 2.20.1 resolved in
