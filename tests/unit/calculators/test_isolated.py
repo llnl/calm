@@ -247,10 +247,13 @@ def test_mock_grace_uses_local_savedmodel_cpu(monkeypatch):
         isolated._worker.grace_calculator("/local")
 
 
-def test_chgnet_rejects_unknown_checkpoint(tmp_path):
+@pytest.mark.parametrize(
+    ("family", "message"), [("chgnet", "packaged CHGNet"), ("sevennet", "SevenNet-0")]
+)
+def test_packaged_models_reject_unknown_checkpoint(tmp_path, family, message):
     file = tmp_path / "0.3.0.pth.tar"
     file.write_bytes(b"misleading name")
-    with pytest.raises(ValueError, match="packaged CHGNet"):
+    with pytest.raises(ValueError, match=message):
         calm.Potential.isolated(
-            "chgnet", prefix=sys.prefix, checkpoint=file, dtype="float32"
+            family, prefix=sys.prefix, checkpoint=file, dtype="float32"
         )

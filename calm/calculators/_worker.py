@@ -27,6 +27,9 @@ def runtime() -> dict:
             "e3nn",
             "torch",
             "chgnet",
+            "sevenn",
+            "torch-geometric",
+            "torch_geometric",
             "pymatgen",
             "pymatgen-core",
             "pymatgen_core",
@@ -96,6 +99,11 @@ def torch_calculator(spec: dict, path: str):
         if calc.head != settings["head"]:
             raise ValueError(f"Requested MACE head unavailable, got {calc.head!r}")
         model = calc.models[0]
+    elif spec["family"] == "sevennet":
+        from sevenn.calculator import SevenNetCalculator
+
+        calc = SevenNetCalculator(model=path, file_type="checkpoint", device=device)
+        model = calc.model
     elif spec["family"] == "chgnet":
         from chgnet.model import CHGNet
         from chgnet.model.dynamics import CHGNetCalculator

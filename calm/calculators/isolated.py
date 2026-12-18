@@ -135,7 +135,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
             "tf-saved-model",
             "segment_sum",
         )
-    elif family in ("mace", "chgnet"):
+    elif family in ("mace", "chgnet", "sevennet"):
         if device not in ("cpu", "mps") or dtype not in ("float32", "float64"):
             raise CalculatorSpecError(
                 f"{family} requires cpu or mps with float32 or float64."
@@ -148,7 +148,16 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
             )
         path = Path(checkpoint).expanduser().resolve(strict=True)
         model = _worker.digest(path)
-        if family == "chgnet":
+        if family == "sevennet":
+            if (
+                model
+                != "7052cb42b7b3be42b40b97fa0d21077a48c54b5548948fc4dcf346629f813c36"
+            ):
+                raise CalculatorSpecError("Expected SevenNet-0 dated 11Jul2024")
+            if dtype != "float32" or head is not None:
+                raise CalculatorSpecError("SevenNet-0 requires float32 and no head.")
+            serialization, task = "sevenn-checkpoint", "7net-0_11Jul2024"
+        elif family == "chgnet":
             if (
                 model
                 != "d14ab7c0f093efe64b60a7bcd540bca10e74fb7f46c86108a079af60524659d1"
@@ -177,6 +186,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         channel.close()
     package = {
         "chgnet": "chgnet",
+        "sevennet": "sevenn",
         "mace": "mace-torch",
         "grace": "tensorpotential",
         "ase": "ase",

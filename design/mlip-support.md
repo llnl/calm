@@ -68,3 +68,9 @@ torch 2.8.0. Direct ASE parity, six stress derivatives (max error
 1.86e-5 eV/Å³) and fixed-cell adhesion (0.19093284 eV/Å²) passed on both.
 Upstream warns about tensor-to-scalar conversion in volume setup. Doctor
 now normalizes NumPy scalar energies for JSON. 16 focused tests passed.
+
+SevenNet-0 11Jul2024 (sevenn 0.13.0, torch 2.8.0, e3nn 0.6.0,
+torch-geometric 2.8.1) passed CPU and MPS float32 direct ASE parity, stress
+derivatives (max error 1.57e-5 eV/Å³), fixed-cell Cu/Ni adhesion
+(0.20696216 and 0.20696208 eV/Å²). Standard backend only. No D3,
+CUDA tensor-product kernels or LAMMPS. 13 isolation checks passed.

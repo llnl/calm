@@ -41,6 +41,10 @@ def direct(args):
         return TPCalculator(
             model=str(args.checkpoint), enable_uq_if_available=False, mode="diverse"
         )
+    if args.family == "sevennet":
+        from sevenn.calculator import SevenNetCalculator
+
+        return SevenNetCalculator(model="7net-0_11Jul2024", device=args.device)
     if args.family == "chgnet":
         from chgnet.model import CHGNet
         from chgnet.model.dynamics import CHGNetCalculator
