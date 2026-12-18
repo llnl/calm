@@ -2,11 +2,6 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from calm.interface.search import IncompleteSearchError
-
 LABELS = {
     "generate_surfaces": "Surfaces",
     "optimize_bulk": "Bulk",
@@ -86,15 +81,15 @@ def _search_bounds(settings) -> str:
             f"max_atoms={settings.max_atoms}")
 
 
-def incomplete_search(exc: IncompleteSearchError) -> str:
+def incomplete_search(settings, diagnostic) -> str:
     """Describe the known enumeration stop without quoting exception text."""
     details = ""
-    if isinstance(exc.diagnostic, dict):
-        required = exc.diagnostic.get("required_entry_bound")
-        limit = exc.diagnostic.get("entry_limit")
+    if isinstance(diagnostic, dict):
+        required = diagnostic.get("required_entry_bound")
+        limit = diagnostic.get("entry_limit")
         if required is not None and limit is not None:
             details = f" · integer enumeration requires bound {required}, limit {limit}"
-    return (f"Incomplete search · requested domain not fully enumerated · {_search_bounds(exc.settings)}"
+    return (f"Incomplete search · requested domain not fully enumerated · {_search_bounds(settings)}"
             f"{details}. Review the index and strain bounds before retrying")
 
 

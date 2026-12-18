@@ -316,7 +316,7 @@ class _Report:
             if self.returned and not self.published:
                 message = "Operation finished. Recording unconfirmed. Check project history before retrying"
             elif type(exc).__name__ == "IncompleteSearchError":
-                message = text.incomplete_search(exc)
+                message = text.incomplete_search(exc.settings, exc.diagnostic)
             elif self.operation in ("export", "export_manifest"):
                 message = "Export stopped. Check requested files before retrying"
             else:

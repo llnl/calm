@@ -115,21 +115,18 @@ def test_oriented_slab_has_one_source_package() -> None:
     for module in (slab / "__init__.py", slab / "surface.py", slab / "slab.py",
                    PACKAGE / "api.py", PACKAGE / "__init__.py"):
         assert not any(name.split(".")[-1] == "_molecular" for name in _imported_modules(module))
-    assert _python_names(slab / "oriented") == {
-        "__init__.py",
-        "_coordination.py",
-        "_lattice.py",
-        "_primitive.py",
-        "_thickness.py",
-        "builder.py",
-        "cell_contract.py",
-        "model.py",
-        "sidecar.py",
-        "termination_identity.py",
-        "terminations.py",
-        "tilt.py",
-        "transforms.py",
-    }
+    # Require the owners of the construction/serialization pipeline, not an
+    # prohibition on adding helpers. A separate provenance test guards against
+    # direct raw-builder imports even when a new helper is added.
+    assert {
+        "__init__.py", "_coordination.py", "_finite_cut.py", "_lattice.py",
+        "_primitive.py", "_thickness.py", "builder.py", "cell_contract.py",
+        "model.py", "sidecar.py", "termination_identity.py", "terminations.py",
+        "tilt.py", "transforms.py",
+    } <= _python_names(slab / "oriented")
+    assert _python_names(slab / "oriented").isdisjoint({
+        "legacy.py", "oriented_slab.py", "oriented_slab_transforms.py",
+    })
     assert not any((slab / "ops").rglob("*.py"))
     assert not (slab / "_json.py").exists()
 
