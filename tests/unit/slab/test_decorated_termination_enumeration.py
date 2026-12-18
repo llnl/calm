@@ -8,6 +8,7 @@ from calm.symmetry.surface_group import (
     SurfaceSymmetryProvenance,
     SurfaceSymmetryResolution,
 )
+from calm.slab.oriented import _finite_cut
 from calm.slab.oriented import terminations as enumeration
 from calm.slab.oriented.termination_identity import TERMINATION_IDENTITY_VERSION
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
@@ -108,7 +109,7 @@ def test_surface_frame_aligns_normal_with_stacking_vector():
 def test_periodic_cut_is_scaled_by_finite_repeat_count():
     block = _ScaledBlock([[0.0, 0.0, 0.0], [0.0, 0.0, 0.125]])
 
-    shifted = enumeration._shift_periodic_cut(
+    shifted = _finite_cut._shift_periodic_cut(
         block,
         0.75,
         repeat_count=4,
@@ -137,7 +138,7 @@ def test_vacuum_insertion_preserves_selected_cleavage_boundary(monkeypatch):
     )
     block = object()
 
-    result = enumeration._add_boundary_vacuum(
+    result = _finite_cut._add_boundary_vacuum(
         block,
         vacuum=8.0,
         center_slab=True,
@@ -167,7 +168,7 @@ def test_boundary_vacuum_persists_representation_provenance(monkeypatch):
         lambda *args, **kwargs: (slab, provenance),
     )
 
-    result = enumeration._add_boundary_vacuum(
+    result = _finite_cut._add_boundary_vacuum(
         object(),
         vacuum=8.0,
         center_slab=True,

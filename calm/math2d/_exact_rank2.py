@@ -47,13 +47,17 @@ def ensure_np_int_tuple(
 
 
 def exact_integer_tuple(
-    matrix: np.ndarray,
+    matrix: object,
     *,
     shape: tuple[int, int],
     name: str,
 ) -> tuple[int, ...]:
     """Validate one exact integer matrix and return its row-major tuple."""
-    array = np.asarray(matrix)
+    # A raw Python container may mix bools and ints. Preserve its element
+    # types until validation; keep the existing ndarray path allocation-free.
+    array = np.asarray(matrix) if isinstance(matrix, np.ndarray) else np.asarray(
+        matrix, dtype=object
+    )
     if array.shape != shape:
         raise ValueError(f"{name}: expected shape {shape}, got {array.shape}")
     if array.dtype.kind == "b":
@@ -71,7 +75,7 @@ def exact_integer_tuple(
     return tuple(values)
 
 
-def exact_matrix2_tuple(matrix: np.ndarray, *, name: str) -> Matrix2Tuple:
+def exact_matrix2_tuple(matrix: object, *, name: str) -> Matrix2Tuple:
     """Validate and flatten one exact ``2 x 2`` integer matrix."""
     return cast(
         Matrix2Tuple,
@@ -79,7 +83,7 @@ def exact_matrix2_tuple(matrix: np.ndarray, *, name: str) -> Matrix2Tuple:
     )
 
 
-def exact_matrix4x2_tuple(matrix: np.ndarray, *, name: str) -> Matrix4x2Tuple:
+def exact_matrix4x2_tuple(matrix: object, *, name: str) -> Matrix4x2Tuple:
     """Validate and flatten one exact ``4 x 2`` integer matrix."""
     return cast(
         Matrix4x2Tuple,
@@ -117,6 +121,23 @@ def multiply2_tuple(
         c * e + d * g,
         c * f + d * h,
     )
+
+
+def inverse_unimodular2_tuple(matrix: Matrix2Tuple) -> Matrix2Tuple:
+    """Invert an exact det ±1 map without narrowing the intermediate."""
+    determinant = det2_tuple(matrix)
+    if abs(determinant) != 1:
+        raise ValueError("Expected a unimodular 2x2 matrix")
+    a, b, c, d = matrix
+    inverse = (
+        determinant * d,
+        -determinant * b,
+        -determinant * c,
+        determinant * a,
+    )
+    if multiply2_tuple(matrix, inverse) != (1, 0, 0, 1):
+        raise RuntimeError("Exact unimodular inversion failed")
+    return inverse
 
 
 def left_multiply2_tuple(
@@ -223,6 +244,7 @@ __all__ = [
     "exact_matrix2_tuple",
     "exact_matrix4x2_tuple",
     "hnf2_col_with_transform_tuple",
+    "inverse_unimodular2_tuple",
     "left_multiply2_tuple",
     "multiply2_tuple",
     "right_multiply_rows_tuple",

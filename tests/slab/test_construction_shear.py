@@ -9,6 +9,7 @@ import pytest
 import calm
 from calm.interface.building._contacts import compare_thickness
 from calm.slab import _shear
+from calm.slab.oriented import builder
 from calm.slab.oriented._thickness import SlabThicknessLimitError
 from calm.slab.oriented.termination_identity import StackingOrderExhausted
 from tests.slab.carbonate_oracle import ATOL, CUTS
@@ -110,7 +111,7 @@ def test_growth_freezes_the_derivative_and_preserves_both_contacts(monkeypatch):
         pytest.fail("Growth must not re-optimize or shear the derivative again.")
 
     monkeypatch.setattr(_shear, "_orthogonalize_c_by_shear", unexpected)
-    monkeypatch.setattr(_shear, "build_oriented_slab", unexpected)
+    monkeypatch.setattr(builder, "build_oriented_slab", unexpected)
     monkeypatch.setattr(_shear, "_analyze_terminations", unexpected)
     grown = series.build(repeats=2)
     record = grown.transforms

@@ -282,6 +282,7 @@ class Material(Plottable, ObservableInput):
 
     def _evaluate_calculator(self, resolved: Any, properties: tuple[str, ...]):
         """Evaluate on detached working atoms under an existing runtime scope."""
+        from calm.calculators._output import real_array, scalar_energy_eV
         from calm.calculators.exceptions import CalculatorExecutionError
         from calm.calculators.runtime import attach_calculator
 
@@ -298,7 +299,11 @@ class Material(Plottable, ObservableInput):
         for name in properties:
             try:
                 if name == "energy":
-                    raw, shapes = atoms.get_potential_energy(), ((),)
+                    results[name] = scalar_energy_eV(
+                        atoms.get_potential_energy(),
+                        nonfinite_message="Requested property must contain only finite values.",
+                    )
+                    continue
                 elif name == "forces":
                     # Validate before FixAtoms can hide a nonfinite component.
                     raw, shapes = atoms.get_forces(apply_constraint=False), ((len(atoms), 3),)
@@ -306,11 +311,8 @@ class Material(Plottable, ObservableInput):
                     # Validate and promote before ASE averages tensor shear
                     # pairs. The only supported constraint is FixAtoms.
                     raw, shapes = atoms.calc.get_stress(atoms), ((6,), (3, 3))
-                array = np.asarray(raw)
-                if array.shape not in shapes or array.dtype.kind not in "iuf":
-                    raise ValueError(f"Expected real numeric shape in {shapes}, got {array.shape} ({array.dtype}).")
+                value = real_array(raw, shapes)
                 with np.errstate(over="raise", invalid="raise"):
-                    value = array.astype(np.float64, copy=True)
                     if name == "stress" and value.ndim == 2:
                         from ase.stress import full_3x3_to_voigt_6_stress
 
@@ -320,7 +322,7 @@ class Material(Plottable, ObservableInput):
                 if name == "forces":
                     for constraint in atoms.constraints:
                         constraint.adjust_forces(atoms, value)
-                results[name] = float(value) if name == "energy" else value
+                results[name] = value
             except Exception as exc:
                 raise CalculatorExecutionError(
                     f"Calculator failed while evaluating Material {name}: {type(exc).__name__}: {exc}"

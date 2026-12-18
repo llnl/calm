@@ -5,11 +5,19 @@ These helpers validate each versioned energy payload and target relationship.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from math import isclose, isfinite
-from numbers import Integral, Real
+from collections.abc import Mapping
+from math import isclose
 from typing import Any
 
+from calm.interface._result_validation import (
+    _canonical_json_value,
+    _finite_real,
+    _nonempty_string,
+    _nonnegative_int,
+    _optional_finite,
+    _optional_nonnegative_int,
+    _require_exact_fields,
+)
 from calm.interface.energy.contract import (
     EV_PER_A2_TO_J_PER_M2,
     canonical_energy_formula,
@@ -153,89 +161,11 @@ _REFERENCE_KIND_BY_FORMULA = {
 }
 
 
-def _nonempty_string(name: str, value: Any) -> str:
-    if not isinstance(value, str) or not value or value != value.strip():
-        raise TypeError(f"{name} must be a non-empty, whitespace-trimmed string.")
-    return value
-
-
-def _finite_real(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise TypeError(f"{name} must be a finite real number.")
-    result = float(value)
-    if not isfinite(result):
-        raise ValueError(f"{name} must be finite.")
-    return result
-
-
-def _optional_finite(name: str, value: Any) -> float | None:
-    if value is None:
-        return None
-    return _finite_real(name, value)
-
-
-def _nonnegative_int(name: str, value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, Integral):
-        raise TypeError(f"{name} must be a non-negative integer.")
-    result = int(value)
-    if result < 0:
-        raise ValueError(f"{name} must be a non-negative integer.")
-    return result
-
-
 def _positive_int(name: str, value: Any) -> int:
     result = _nonnegative_int(name, value)
     if result < 1:
         raise ValueError(f"{name} must be a positive integer.")
     return result
-
-
-def _optional_nonnegative_int(name: str, value: Any) -> int | None:
-    if value is None:
-        return None
-    return _nonnegative_int(name, value)
-
-
-def _require_exact_fields(
-    name: str,
-    value: Mapping[str, Any],
-    fields: frozenset[str],
-) -> dict[str, Any]:
-    stored = dict(value)
-    missing = sorted(fields - stored.keys())
-    if missing:
-        raise ValueError(
-            f"{name} is missing required current field(s): " + ", ".join(missing) + "."
-        )
-    unsupported = sorted(stored.keys() - fields)
-    if unsupported:
-        raise ValueError(
-            f"{name} contains unsupported or historical field(s): "
-            + ", ".join(unsupported)
-            + "."
-        )
-    return stored
-
-
-def _canonical_json_value(name: str, value: Any) -> Any:
-    if value is None or isinstance(value, (str, bool)):
-        return value
-    if isinstance(value, Integral) and not isinstance(value, bool):
-        return int(value)
-    if isinstance(value, Real) and not isinstance(value, bool):
-        return _finite_real(name, value)
-    if isinstance(value, Mapping):
-        out: dict[str, Any] = {}
-        for key, item in value.items():
-            canonical_key = _nonempty_string(f"{name} key", key)
-            out[canonical_key] = _canonical_json_value(f"{name}.{canonical_key}", item)
-        return out
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        return [
-            _canonical_json_value(f"{name}[{index}]", item)
-            for index, item in enumerate(value)
-        ]
-    raise TypeError(f"{name} must contain only JSON-native values.")
 
 
 def _canonical_mapping(name: str, value: Any) -> dict[str, Any]:
