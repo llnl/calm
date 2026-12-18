@@ -108,7 +108,12 @@ def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):
     assert search.surface_b.termination_bottom == "O" and search.surface_b.termination_shift == 1
     front = search.candidates.pareto(scope="search")
     limited = front.where(max_principal_strain=(None, 0.08))
-    shortlist = (limited or front).top(5, by="score")
+    shortlist = limited.top(5, by="score")
+    assert (len(search), len(front), len(shortlist)) == (429, 4, 3)
+    assert [match.rank for match in shortlist] == [0, 1, 2]
+    assert [match.n_atoms_estimate for match in shortlist] == [88, 224, 224]
+    assert len({match.occurrence_id for match in shortlist}) == 3
+    _check_poscar(root / "outputs" / "selected.vasp", shortlist[0].build(alpha=0.5, gap=1.5))
     for name, selected in (("all", search.candidates), ("pareto", front), ("shortlist", shortlist)):
         rows = _rows(root / "outputs" / f"candidates-{name}.csv")
         assert [row["occurrence_id"] for row in rows] == [candidate.occurrence_id for candidate in selected]

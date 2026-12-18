@@ -5,7 +5,9 @@
     "candidates-all.csv",
     "candidates-pareto.csv",
     "candidates-shortlist.csv",
-    "run-summary.json"
+    "run-summary.json",
+    "selected.vasp",
+    "selected.vasp.json"
   ],
   "schema_version": "calm.tutorial_expectation.v1",
   "structures": [

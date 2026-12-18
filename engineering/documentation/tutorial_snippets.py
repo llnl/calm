@@ -1,7 +1,7 @@
 """Expand named Learn excerpts from the executable lessons without running them.
 
-Each pair names the first and last statement (inclusive) in run(), or the
-module-level CALM import. Only the boundaries use the AST. Copy the original
+Each pair names the first and last statement (inclusive) in run().
+Only the boundaries use the AST. Copy the original
 lines so readers see the same comments, spacing and multiline calls as in Python.
 """
 
@@ -34,9 +34,9 @@ SECTIONS = {
         "first-interface-save": ("project_dir", "with calm.open_project"),
     },
     "compare-candidates": {
-        "compare-candidates-search": ("search", "with open_project"),
-        "compare-candidates-select": ("candidates", "shortlist"),
-        "compare-candidates-export": ("candidates.write_table", "if plot"),
+        "compare-candidates-search": ("surface_a", "if search.best is None"),
+        "compare-candidates-select": ("project_dir", "interface"),
+        "compare-candidates-export": ("calm.export", "if plot"),
     },
     "refine-relax-evaluate": {
         "refine-configure-materials": ("potential", "for name"),

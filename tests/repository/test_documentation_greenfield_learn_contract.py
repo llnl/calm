@@ -38,9 +38,13 @@ REQUIRED_OPERATIONS = {
     "first-interface-search": ("search_interfaces(", "search.summary()"),
     "first-interface-build-export": ("search.best.build(", "calm.export("),
     "first-interface-save": ("calm.open_project(", "project.save(", "project.load("),
-    "compare-candidates-search": ("search_interfaces(", "project.candidates(", "matches.count()"),
-    "compare-candidates-select": ("candidates.pareto(", "eligible.top("),
-    "compare-candidates-export": ("candidates.write_table(", "search.plot(", "plt.close("),
+    "compare-candidates-search": ("calm.generate_surfaces(", "calm.search_interfaces("),
+    "compare-candidates-select": (
+        "project.save(", "read_only=True", "project.candidates(", "matches.count()",
+        'where("is_pareto", "==", True)', 'order_by("rank").limit(5).page()', "if not shortlist:",
+        "project.load(shortlist[0])", "selected.build(",
+    ),
+    "compare-candidates-export": ("calm.export(", "candidates.write_table(", "search.plot(", "plt.close("),
     "refine-configure-materials": ("Potential(", "optimize_bulk(", "surfaces.append("),
     "refine-build": ("search_interfaces(", "search.pareto.top(", "shortlist[0].build("),
     "refine-strain-registry": ("scan_strain_partition(", "search_registry(", "registry.write_table("),
@@ -189,7 +193,8 @@ def test_candidate_tutorial_separates_pareto_filtering_from_physical_selection()
     text = PAGES["compare-candidates"].read_text(encoding="utf-8")
     for phrase in (
         "size–mismatch Pareto front",
-        "max_principal_strain=(None, 0.08)",
+        '.where("strain", "<=", strain_limit)',
+        "0.08",
         "The search score is not a thermodynamic quantity",
         "occurrence_id",
         "selected_candidate",

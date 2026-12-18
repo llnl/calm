@@ -175,6 +175,8 @@ def test_compare_candidates_tutorial_executes_independently(comparison) -> None:
     output = work_dir / "outputs"
     with (output / "candidates-all.csv").open(newline="", encoding="utf-8") as stream:
         expected = sum(float(row["max_principal_strain"]) <= 0.08 for row in csv.DictReader(stream))
+    assert expected == 52
+    assert "Built 88 atoms at maximum strain 0.01916." in stdout.splitlines()
     assert f"{expected} saved matches meet the strain limit." in stdout.splitlines()
     assert "candidate-pareto.png" not in summary["artifacts"]
 
@@ -187,8 +189,11 @@ def test_optional_pareto_plot_uses_the_same_shortlist(tmp_path: Path, comparison
     assert result.returncode == 0, result.stderr
     summary = _assert_summary("compare-candidates", work_dir)
     output = work_dir / "outputs"
-    for table in ("candidates-all.csv", "candidates-pareto.csv", "candidates-shortlist.csv"):
-        assert (output / table).read_bytes() == (plain / "outputs" / table).read_bytes()
+    for artifact in (
+        "candidates-all.csv", "candidates-pareto.csv", "candidates-shortlist.csv",
+        "selected.vasp", "selected.vasp.json",
+    ):
+        assert (output / artifact).read_bytes() == (plain / "outputs" / artifact).read_bytes()
     with (output / "candidates-shortlist.csv").open(newline="", encoding="utf-8") as stream:
         assert next(csv.DictReader(stream))["occurrence_id"] == summary["selected_candidate"]
     assert "candidate-pareto.png" in summary["artifacts"]

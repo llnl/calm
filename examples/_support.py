@@ -52,6 +52,20 @@ def write_interface_report(project: Path, search: str, count: int, saved) -> dic
     )
 
 
+def write_comparison_report(project: Path, search: str, count: int, shortlist) -> dict[str, object]:
+    # Copy the complete Pareto table fields in query order, including tied matches.
+    output = project.parent / "outputs"
+    with (output / "candidates-pareto.csv").open(newline="", encoding="utf-8") as stream:
+        table = csv.DictReader(stream)
+        rows = {row["occurrence_id"]: row for row in table}
+    ids = [entry.details["occurrence_id"] for entry in shortlist]
+    write_csv(output / "candidates-shortlist.csv", table.fieldnames, *(rows[key].values() for key in ids))
+    return write_run_summary(
+        project, search, ["lif", "li2o"], candidate_count=count, pareto_count=len(rows),
+        shortlist_count=len(ids), selected_candidate=ids[0],
+    )
+
+
 def write_energy_tables(output: Path, relaxation, references, raw, energy) -> None:
     write_csv(output / "relaxation-results.csv",
               ("converged", "n_steps", "max_force_eV_per_A"),

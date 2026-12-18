@@ -57,17 +57,19 @@ with calm.open_project("examples/work/first-interface/first-interface.calm", rea
 python examples/02_compare_candidates.py
 ```
 
-This lesson runs a larger search on the same faces. Compare the count
-from the project query with the smaller Pareto shortlist.
-Open `examples/work/compare-candidates/outputs/candidates-shortlist.csv`.
-Find the same `occurrence_id` in `candidates-all.csv` and `candidates-pareto.csv`
-from that run. How much does lowering `d_cell` cost in estimated atom
-count? The shortlist limits the largest absolute principal Hencky strain to 0.08 and ranks by
-score. If none qualify, the script announces that it is ranking the full
-Pareto front.
+Reopen the larger LiF/Li₂O search with `calm.open_project`. Follow
+`project.candidates(...).where(...)` from 429 matches to 52 with strain
+at most 0.08. Three also belong to the original Pareto front.
+`project.load(shortlist[0])` retrieves the exact match to build.
 
-For a plot, install the `plot` extra and add `--plot` on a fresh run.
-`search.plot("pareto")` highlights the front in `outputs/candidate-pareto.png`.
+Open `examples/work/compare-candidates/outputs/candidates-shortlist.csv`.
+Compare the 88-atom and 224-atom choices. Try `strain_limit = 0.01` in a
+fresh run and inspect `selected.vasp`. If no match qualifies, the script
+stops and leaves the saved search available.
+
+For a plot, install the `plot` extra and add `--plot` to the command above.
+Choose a new `--work-dir` if you already ran this example.
+`search.plot("pareto")` highlights the full front in `outputs/candidate-pareto.png`.
 [Explore the selection rules](../docs/learn/compare-candidates.md)
 or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
 
