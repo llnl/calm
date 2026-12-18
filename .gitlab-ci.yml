@@ -186,6 +186,9 @@ qualification:linux-py311-contract:
 
 docs:mkdocs:
   stage: docs
+  variables:
+    NO_MKDOCS_2_WARNING: "1"
+    DISABLE_MKDOCS_2_WARNING: "true"
   tags:
     - dane
     - shell
@@ -244,6 +247,9 @@ build:dist:
 
 pages:
   stage: deploy
+  variables:
+    NO_MKDOCS_2_WARNING: "1"
+    DISABLE_MKDOCS_2_WARNING: "true"
   tags:
     - dane
     - shell

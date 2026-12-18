@@ -64,6 +64,8 @@ def test_environment_recipes_are_pyproject_derived_runtime_layers() -> None:
     project = pyproject["project"]
     shared = [*project["dependencies"], *project["optional-dependencies"]["science"]]
     documentation = project["optional-dependencies"]["docs"]
+    assert "mkdocs>=1.6,<2" in documentation
+    assert "mkdocs>=1.6,<2" in project["optional-dependencies"]["dev"]
     assert project["dependencies"] == ["numpy>=1.26,<3"]
     assert project["optional-dependencies"]["project"] == ["sqlalchemy>=2.0,<3"]
     assert sorted(ENVIRONMENTS.glob("*.yml")) == [ENVIRONMENTS / "calm.yml"]

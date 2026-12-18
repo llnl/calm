@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -33,6 +34,27 @@ def test_active_documentation_has_no_repository_host_lock_in() -> None:
         if "czgitlab.llnl.gov" in text:
             offenders.append(path.relative_to(ROOT).as_posix())
     assert offenders == [], f"Host-locked active documentation: {offenders}"
+
+
+def test_docs_builds_opt_out_of_migration_notices_and_keep_strict_checks() -> None:
+    notices = {"NO_MKDOCS_2_WARNING": "1", "DISABLE_MKDOCS_2_WARNING": "true"}
+    matrix = ROOT / "engineering" / "qualification" / "qualification-matrix.json"
+    checks = json.loads(matrix.read_text(encoding="utf-8"))["profiles"]["docs"]["checks"]
+    build = next(check for check in checks if check["id"] == "mkdocs-strict")
+    assert "--strict" in build["command"]
+    assert build["env"] == notices
+
+    github = GITHUB_PAGES.read_text(encoding="utf-8")
+    gitlab = GITLAB_CI.read_text(encoding="utf-8")
+    jobs = [
+        github.split("- name: Build strict documentation", 1)[1].split("- name:", 1)[0],
+        gitlab.split("\ndocs:mkdocs:\n", 1)[1].split("\n\n", 1)[0],
+        gitlab.split("\npages:\n", 1)[1].split("\n\n", 1)[0],
+    ]
+    for job in jobs:
+        assert "-m mkdocs build --strict" in job
+        for key, value in notices.items():
+            assert f'{key}: "{value}"' in job
 
 
 def test_github_pages_workflow_builds_and_deploys_strict_site() -> None:

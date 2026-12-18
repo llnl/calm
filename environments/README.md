@@ -50,6 +50,16 @@ For an existing environment without the documentation tools, install
 `python -m pip install -e ".[docs]"`. For test and notebook tools use
 `python -m pip install -e ".[dev]"`.
 
+CALM uses `mkdocs>=1.6,<2`. New environments created from `calm.yml` and
+the CI documentation jobs disable the Material and ProperDocs migration
+notices. Strict builds still fail on documentation warnings.
+
+In an existing environment, use the same settings for a single build.
+
+```bash
+NO_MKDOCS_2_WARNING=1 DISABLE_MKDOCS_2_WARNING=true python -m mkdocs build --strict
+```
+
 ## Calculator providers
 
 Use one primary provider per environment. To keep ML frameworks isolated,
