@@ -83,6 +83,7 @@ _EXPECTED_OWNED_FILES = [
     "workers/mace-osx-arm64.yml",
     "workers/nequip-osx-arm64.yml",
     "workers/sevennet-osx-arm64.yml",
+    "workers/uma-osx-arm64.yml",
 ]
 _EXPECTED_RECIPES = {
     "calm-chgnet.yml",

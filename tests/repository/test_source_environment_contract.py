@@ -42,6 +42,7 @@ def test_source_environment_contract_is_exact_and_current() -> None:
             "workers/mace-osx-arm64.yml",
             "workers/nequip-osx-arm64.yml",
             "workers/sevennet-osx-arm64.yml",
+            "workers/uma-osx-arm64.yml",
         ],
         "provider_families": ["ase", "chgnet", "grace", "lammps", "mace"],
         "recipes": [
@@ -133,6 +134,7 @@ def test_worker_recipes_pin_separate_native_provider_stacks():
         "mace": "mace-torch==0.3.17",
         "nequip": "nequip==0.19.2",
         "sevennet": "sevenn==0.13.0",
+        "uma": "fairchem-core==2.27.0",
     }
     for family, provider in profiles.items():
         recipe = ENVIRONMENTS / "workers" / f"{family}-osx-arm64.yml"
@@ -144,6 +146,8 @@ def test_worker_recipes_pin_separate_native_provider_stacks():
         assert set(pinned).intersection(profiles.values()) == {provider}
         if family == "grace":
             assert "tensorflow==2.20.0" in pinned
+        elif family == "uma":
+            assert "torch==2.13.0" in pinned
         else:
             assert "torch==2.8.0" in pinned
         if family == "nequip":

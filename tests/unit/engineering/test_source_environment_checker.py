@@ -25,6 +25,7 @@ REQUIRED_FILES = (
     "environments/workers/mace-osx-arm64.yml",
     "environments/workers/nequip-osx-arm64.yml",
     "environments/workers/sevennet-osx-arm64.yml",
+    "environments/workers/uma-osx-arm64.yml",
     "engineering/architecture/current-source-environments.json",
     "engineering/qualification/qualification-matrix.json",
 )
