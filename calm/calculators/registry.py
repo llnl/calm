@@ -124,6 +124,10 @@ class CalculatorRegistry:
             raise TypeError(
                 "CalculatorRegistry.create requires a CalculatorSpec instance."
             )
+        if "worker" in spec.options:
+            from .isolated import create
+
+            return create(spec)
         provider = self.provider(spec.family)
         try:
             normalized = provider.normalize_spec(spec)

@@ -1,0 +1,14 @@
+name: calm-worker-nequip
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - ase==3.30.0
+      - torch==2.8.0
+      - nequip==0.19.2
+      - nequip-allegro==0.8.3

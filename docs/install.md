@@ -66,7 +66,11 @@ python environments/validate_environment.py --provider ase
 python examples/03_refine_relax_evaluate.py --work-dir examples/work/refine-relax-evaluate
 ```
 
-For other frameworks, use a separate environment for each provider. Reuse
+To keep CALM in this environment and run a model in a separate local
+worker, see [ML potentials on Apple Silicon](reference/mlip-workers.md)
+for tested checkpoints, installation and CPU or MPS checks.
+
+To install a framework directly, use a separate environment for each provider. Reuse
 the same file and give the environment a distinct name.
 
 ```bash

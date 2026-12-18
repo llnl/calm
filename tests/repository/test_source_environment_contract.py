@@ -34,6 +34,12 @@ def test_source_environment_contract_is_exact_and_current() -> None:
             "README.md",
             "calm.yml",
             "validate_environment.py",
+            "workers/chgnet-osx-arm64.yml",
+            "workers/grace-osx-arm64.yml",
+            "workers/mace-osx-arm64.yml",
+            "workers/nequip-osx-arm64.yml",
+            "workers/sevennet-osx-arm64.yml",
+            "workers/uma-osx-arm64.yml",
         ],
         "provider_families": ["ase", "chgnet", "grace", "lammps", "mace"],
         "recipes": [
@@ -104,3 +110,30 @@ def test_environment_validator_uses_profile_selection_not_name_inference() -> No
     assert "CONDA_DEFAULT_ENV" in source
     assert "permitted, so this is informational." in source
     assert "JUPYTER" not in source.upper()
+
+
+def test_worker_recipes_pin_separate_native_provider_stacks():
+    profiles = {
+        "chgnet": "chgnet==0.4.2",
+        "grace": "tensorpotential==0.6.2.2",
+        "mace": "mace-torch==0.3.17",
+        "nequip": "nequip==0.19.2",
+        "sevennet": "sevenn==0.13.0",
+        "uma": "fairchem-core==2.27.0",
+    }
+    for family, provider in profiles.items():
+        recipe = ENVIRONMENTS / "workers" / f"{family}-osx-arm64.yml"
+        text = recipe.read_text()
+        assert f"name: calm-worker-{family}\n" in text
+        assert "  - conda-forge\n  - nodefaults\n" in text
+        pinned = [line.strip()[2:] for line in text.splitlines() if line.startswith("      - ")]
+        assert all("==" in entry for entry in pinned)
+        assert set(pinned).intersection(profiles.values()) == {provider}
+        if family == "grace":
+            assert "tensorflow==2.20.0" in pinned
+        elif family == "uma":
+            assert "torch==2.13.0" in pinned
+        else:
+            assert "torch==2.8.0" in pinned
+        if family == "nequip":
+            assert "nequip-allegro==0.8.3" in pinned

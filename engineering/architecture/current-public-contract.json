@@ -68,6 +68,7 @@
         "options",
         "quiet",
         "name",
+        "isolated",
         "grace",
         "mace",
         "from_ase",

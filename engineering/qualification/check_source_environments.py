@@ -75,6 +75,12 @@ _EXPECTED_OWNED_FILES = [
     "README.md",
     "calm.yml",
     "validate_environment.py",
+    "workers/chgnet-osx-arm64.yml",
+    "workers/grace-osx-arm64.yml",
+    "workers/mace-osx-arm64.yml",
+    "workers/nequip-osx-arm64.yml",
+    "workers/sevennet-osx-arm64.yml",
+    "workers/uma-osx-arm64.yml",
 ]
 _EXPECTED_RECIPES = {
     "calm.yml",
@@ -265,7 +271,9 @@ def _effective_environment_entries(
         relative = PurePosixPath(relative_text)
         if not relative.parts or relative.parts[0] != "environments":
             continue
-        if len(relative.parts) == 2:
+        if len(relative.parts) == 3 and relative.parts[1] == "workers":
+            files.add(relative.relative_to("environments").as_posix())
+        elif len(relative.parts) == 2:
             files.add(relative.parts[1])
         elif len(relative.parts) > 2:
             directories.add(relative.parts[1])
@@ -535,7 +543,7 @@ def validate(
         )
     if actual_directories:
         errors.append(
-            "environments/ must not contain subdirectories: "
+            "Unexpected environments/ subdirectories: "
             + ", ".join(actual_directories)
         )
 
@@ -672,7 +680,8 @@ def main() -> int:
         return 1
     print(
         "CALM source environments are exact: "
-        "one Conda environment, "
+        f"{len(result['recipes'])} host recipe, "
+        f"{sum(name.startswith('workers/') for name in result['owned_files'])} worker recipes, "
         f"{len(result['provider_families'])} registered providers."
     )
     return 0

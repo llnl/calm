@@ -45,6 +45,7 @@ calm.Potential(
 
 **Public operations**
 
+- `isolated(family: str, *, prefix: str | PathLike, checkpoint: str | PathLike | None = None, device: str = 'cpu', dtype: str = 'float64', head: str | None = None, timeout: float = 120.0) -> Potential`
 - `grace(model: str = 'GRACE-1L-OMAT', *, device: str = 'cpu', quiet: bool = False, **kwargs) -> Potential`
 - `mace(model: str = 'medium-mpa-0', *, device: str = 'cpu', quiet: bool = False, **kwargs) -> Potential`
 - `from_ase(calculator: Any, *, name: str = 'ase-calculator', quiet: bool = False) -> Potential`

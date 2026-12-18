@@ -38,7 +38,7 @@ def test_greenfield_contract_defines_the_site_on_its_own_terms() -> None:
     assert contract["schema_version"] == "calm.documentation_site_contract.v1"
     assert contract["status"] == "editorial_integration_complete"
     assert contract["counts"] == {
-        "authored_pages": 26,
+        "authored_pages": 27,
         "generated_api_pages": 4,
         "top_level_destinations": 5,
     }

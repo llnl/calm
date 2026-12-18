@@ -348,8 +348,19 @@ def verify_manifest(
         if expected["family"] != "ase" and not resources:
             check("model resource identity", None, expected["model"])
         for resource, digest in sorted(resources.items()):
-            target = _location(resource, remap)
-            check("resource " + resource, digest, _file_digest(target))
+            if "worker" in expected["options"]:
+                # Worker resources are content addresses, never paths from a manifest.
+                binding = getattr(potential, "_binding", None)
+                target = getattr(binding, "checkpoint", None)
+                from calm.calculators._worker import digest as worker_digest
+
+                try:
+                    observed = worker_digest(target) if target is not None else None
+                except (OSError, ValueError):
+                    observed = None
+            else:
+                observed = _file_digest(_location(resource, remap))
+            check("resource " + resource, digest, observed)
     elif potential is not None:
         check("scope", "geometry", "potential")
     for ref in sorted(trajectories, key=lambda item: item.owner):

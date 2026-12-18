@@ -58,7 +58,9 @@ def _identity(scope, functions):
     from calm.calculators import runtime as calculators
 
     potential = scope.potential
-    if potential is None or potential.family != "ase":
+    # The code below verifies host ASE routines only. Isolated EMT runs
+    # another interpreter, just like the MLIP workers.
+    if potential is None or potential.family != "ase" or "worker" in potential.options:
         return None
     provider = default_registry().provider("ase")
     if type(provider) is not ASEProvider:

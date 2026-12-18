@@ -7,7 +7,8 @@ initialization during API exploration.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from os import PathLike
 from typing import Any, Mapping
 
 
@@ -33,6 +34,7 @@ class Potential:
     device: str = "cpu"
     options: Mapping[str, Any] | None = None
     quiet: bool = False
+    _binding: Any = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         from calm.calculators.spec import CalculatorSpec
@@ -43,6 +45,10 @@ class Potential:
             device=self.device,
             options={} if self.options is None else self.options,
         )
+        if "worker" in snapshot.options:
+            worker = snapshot.options["worker"]
+            if not isinstance(worker, Mapping) or worker.get("dtype") not in ("float32", "float64"):
+                raise ValueError("Use Potential.isolated() to register a worker.")
         # CalculatorSpec recursively freezes JSON-like mappings/sequences and
         # validates finite values. Retain its private immutable tree here.
         object.__setattr__(self, "options", snapshot.options)
@@ -50,6 +56,29 @@ class Potential:
     @property
     def name(self) -> str:
         return f"{self.family}:{self.model}" if self.model else str(self.family)
+
+    @classmethod
+    def isolated(
+        cls,
+        family: str,
+        *,
+        prefix: str | PathLike,
+        checkpoint: str | PathLike | None = None,
+        device: str = "cpu",
+        dtype: str = "float64",
+        head: str | None = None,
+        timeout: float = 120.0,
+    ) -> "Potential":
+        """Register a trusted local prefix and snapshot its runtime and model.
+
+        Probe the prefix immediately. Model construction waits for calculator
+        use. The deadline in seconds applies to each worker exchange. Register
+        again after restarting Python, including before reusing a saved spec.
+        Explicit calculator() callers own the worker and must call close().
+        """
+        from .isolated import register
+
+        return register(prefix, family, checkpoint, device, dtype, head, timeout)
 
     @classmethod
     def grace(
@@ -104,7 +133,7 @@ class Potential:
             "version": None,
             "source": None,
             "device": self.device,
-            "dtype": None,
+            "dtype": self.options["worker"]["dtype"] if "worker" in self.options else None,
             "options": (
                 CalculatorSpec(
                     family=self.family,
@@ -118,11 +147,10 @@ class Potential:
     def calculator(self):
         # Each explicit request constructs an independent runtime. The immutable
         # specification never owns or caches a mutable calculator instance.
-        from calm.calculators.runtime import construct_calculator
+        from calm.calculators.runtime import _construct_from_snapshot
         from calm.calculators.spec import CalculatorSpec
 
-        spec_obj = CalculatorSpec.from_dict(self.to_spec())
-        return construct_calculator(spec_obj, quiet=self.quiet)
+        return _construct_from_snapshot(CalculatorSpec.from_dict(self.to_spec()), self)
 
     def check(
         self, structure: Any | None = None, *, elements: list[str] | None = None
@@ -137,8 +165,10 @@ class Potential:
                 elements = sorted(set(atoms.get_chemical_symbols()))
         # Provider-specific elemental support is not yet centralized; for now
         # check only that the calculator can be constructed.
-        self.calculator()
-        return True
+        from .runtime import resolve_calculator
+
+        with resolve_calculator(potential=self):
+            return True
 
     def validate(
         self, structure: Any | None = None, *, elements: list[str] | None = None

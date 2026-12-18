@@ -200,6 +200,11 @@ def calculator_identity_evidence(
         }
     # A live calculator may have loaded different bytes from the same path.
     # Only the provider construction path can attest to the files it used.
+    if "worker" in spec.options:
+        from .isolated import is_worker
+
+        if is_worker(calculator):
+            return resolved_spec_identity_evidence(spec)
     return _spec_evidence(spec, {})
 
 
@@ -256,6 +261,12 @@ def resource_digests(spec: CalculatorSpec) -> dict[str, str]:
     """Identify explicitly supplied local weight and parameter files by content."""
     if spec.family == "ase":
         return {}
+    if "worker" in spec.options:
+        # A worker verifies these exact bytes at load time. There is no path
+        # in saved data, only the content address of the local artifact.
+        if not re.fullmatch("[0-9a-f]{64}", spec.model):
+            raise CalculatorFingerprintError("Expected a checkpoint SHA-256.")
+        return {spec.model: spec.model}
     options = spec.options_dict()
     paths = []
     if spec.family != "lammps" and Path(spec.model).expanduser().is_file():

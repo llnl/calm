@@ -170,6 +170,15 @@ def _provider_release(runtime: Any, spec: CalculatorSpec):
     return None
 
 
+def _construct_from_snapshot(spec: CalculatorSpec, potential: Any) -> Any:
+    """Use the same spec for execution and evidence, including local workers."""
+    if potential._binding is not None:
+        from .isolated import create
+
+        return create(spec, potential._binding)
+    return construct_calculator(spec, quiet=potential.quiet)
+
+
 def create_calculator_from_potential(potential: Any) -> ResolvedCalculator:
     """Construct one provider runtime from an immutable Potential snapshot."""
     from calm.calculators.potential import Potential
@@ -178,7 +187,7 @@ def create_calculator_from_potential(potential: Any) -> ResolvedCalculator:
         raise TypeError("potential must be a Potential specification.")
     spec = CalculatorSpec.from_dict(potential.to_spec())
     evidence = resolved_spec_identity_evidence(spec)
-    runtime = construct_calculator(spec, quiet=potential.quiet)
+    runtime = _construct_from_snapshot(spec, potential)
     if spec.family == "lammps" and callable(getattr(runtime, "clean", None)):
         object.__setattr__(runtime, "calm_release_method", "clean")
     return ResolvedCalculator(
