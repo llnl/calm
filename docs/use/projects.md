@@ -462,10 +462,13 @@ another code. POSCAR cannot preserve arbitrary ASE arrays or nested metadata.
 
 Omit `metadata` to write only the requested files. With `"json"` or `"yaml"`,
 a batch has one `metadata.json` or `metadata.yaml` by default. Pass
-`per_member=True` for one companion per structure. Companions use relative
-filenames and include SHA-256 checksums. CSV exports use the supplied rows in
-order. Missing columns on a CALM page become empty cells. For a figure, use
-`calm.export(figure, "outputs/plot.pdf")` with the desired file extension.
+`per_member=True` for one companion per structure. CALM writes JSON companions
+with two-space indentation and keeps symbols such as Å and Li₂O readable.
+Companions use relative filenames and include SHA-256 checksums.
+
+CSV exports use the supplied rows in order. Missing columns on a CALM page
+become empty cells. For a figure, use `calm.export(figure, "outputs/plot.pdf")`
+with the desired file extension.
 
 Tracking is optional. `track_in=project` logs paths, checksums and links
 to already saved inputs, including positions loaded from a selection.

@@ -11,6 +11,13 @@ from ase.io import read
 import calm
 
 
+def _read_json_companion(path):
+    text = path.read_text(encoding="utf-8")
+    document = json.loads(text)
+    assert text == json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    return document["members"]
+
+
 @pytest.fixture(scope="module")
 def pair():
     a, b = [
@@ -50,7 +57,7 @@ def test_poscar_mapping_and_batch_order(tmp_path, pair, tracking):
             )
         )
         assert set(paths) == set(out.iterdir())
-        entries = json.loads(paths[-1].read_text())["members"]
+        entries = _read_json_companion(paths[-1])
         for index, (record, member, file) in enumerate(
             zip(entries, (b, a, b), paths[:-1], strict=True)
         ):
@@ -111,7 +118,7 @@ def test_companions_are_opt_in_and_preserve_order(tmp_path, fmt, per_member):
         if per_member:
             assert path.name == paths[i].name + "." + fmt
         if fmt == "json":
-            rows.extend(json.loads(path.read_text())["members"])
+            rows.extend(_read_json_companion(path))
         else:
             doc = path.read_text().splitlines()
             assert doc[:3] == ["---", 'schema: "calm.export.v1"', "members:"]
@@ -138,9 +145,7 @@ def test_csv_and_headless_plot_with_tracking(tmp_path, pair):
             filename = tmp_path / f"plot-{tracking}.png"
             out, doc = calm.export(fig, filename, metadata="json", track_in=track)
             assert out == filename and out.read_bytes().startswith(b"\x89PNG")
-            assert (
-                json.loads(doc.read_text())["members"][0]["axes"][0]["x"] == "Gap (Å)"
-            )
+            assert _read_json_companion(doc)[0]["axes"][0]["x"] == "Gap (Å)"
             table = tmp_path / f"table-{tracking}.csv"
             (out,) = calm.export(
                 [item.characterize() for item in pair], table, track_in=track
@@ -154,6 +159,14 @@ def test_csv_and_headless_plot_with_tracking(tmp_path, pair):
             )
         assert [row["files"][0]["format"] for row in p.history()] == ["png", "csv"]
         assert p.summary()["structures"] == 0
+
+
+def test_csv_companion_preserves_escaped_text(tmp_path):
+    column = 'Gap "A"\n(Å)'
+    _, doc = calm.export([{column: 1.5}], tmp_path / "gaps.csv", metadata="json")
+    (member,) = _read_json_companion(doc)
+    assert member["columns"] == [column]
+    assert member["rows"] == 1
 
 
 def test_no_partial_members_or_overwrites(tmp_path, pair, monkeypatch):
@@ -191,9 +204,7 @@ def test_original_array_and_lightweight_tracking(tmp_path, monkeypatch):
     source.new_array("calm:export_order", np.arange(len(source)) + 100)
     material = calm.Material.from_ase(source)
     _, doc = calm.export(material, tmp_path / "first", metadata="json")
-    assert json.loads(doc.read_text())["members"][0]["output_to_source"] == list(
-        range(len(source))
-    )
+    assert _read_json_companion(doc)[0]["output_to_source"] == list(range(len(source)))
     assert material.to_ase().arrays["calm:export_order"][0] == 100
     with calm.open_project(tmp_path / "p") as p:
         p.save(material, name="cu")

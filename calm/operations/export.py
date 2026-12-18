@@ -138,29 +138,34 @@ def _figure(value, output):
 
 @contextmanager
 def _companion(path):
-    """Stream member mappings in input order, including YAML 1.2 flow records."""
+    """Stream indented JSON or YAML 1.2 flow records in input order."""
     yaml = path.suffix == ".yaml"
     with path.open("w", encoding="utf-8") as stream:
         if yaml:
             stream.write('---\nschema: "calm.export.v1"\nmembers:\n')
         else:
-            stream.write('{"schema": "calm.export.v1", "members": [\n')
+            stream.write('{\n  "schema": "calm.export.v1",\n  "members": [\n')
+            encoder = json.JSONEncoder(indent=2, ensure_ascii=False, allow_nan=False)
         first = True
 
         def append(record):
             nonlocal first
+            member = json_native(record)
             if yaml:
                 stream.write("  - ")
-            elif not first:
-                stream.write(",\n")
-            json.dump(json_native(record), stream, ensure_ascii=False, allow_nan=False)
-            if yaml:
+                json.dump(member, stream, ensure_ascii=False, allow_nan=False)
                 stream.write("\n")
+                return
+
+            stream.write("    " if first else ",\n    ")
+            # The encoder starts at depth zero. Nest each member two levels in.
+            for chunk in encoder.iterencode(member):
+                stream.write(chunk.replace("\n", "\n    "))
             first = False
 
         yield append
         if not yaml:
-            stream.write("]}\n")
+            stream.write("\n  ]\n}\n")
 
 
 def export(
