@@ -17,13 +17,14 @@ def make_calculator(
     spec: CalculatorSpec,
     *,
     registry: CalculatorRegistry | None = None,
+    quiet: bool = False,
 ) -> Any:
     """Construct an ASE-compatible calculator from ``spec``."""
 
     if not isinstance(spec, CalculatorSpec):
         raise TypeError("make_calculator requires a CalculatorSpec instance.")
     reg = default_registry() if registry is None else registry
-    return reg.create(spec)
+    return reg.create(spec, quiet=quiet)
 
 
 def list_providers(

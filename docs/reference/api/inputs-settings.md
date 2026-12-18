@@ -58,6 +58,13 @@ calm.Potential(
 - `unsupported_elements(structure: Any) -> tuple[str, ...]`
 - `fingerprint() -> str`
 
+`quiet=True` requests quieter construction for GRACE, MACE and CHGNet when
+the installed loader or constructor accepts a `quiet` or `verbose` keyword
+with a Boolean default. Explicit options for that call take precedence.
+Imports, native libraries and providers without a local control can still
+emit output. CALM leaves application streams, logging settings and
+environment variables alone.
+
 ## `BulkOptimizationSettings` { #bulkoptimizationsettings }
 
 Import: `calm.BulkOptimizationSettings`. Control calculator-backed bulk relaxation and cell optimization.

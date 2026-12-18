@@ -20,6 +20,10 @@ class Potential:
     deferred until ``calculator()``, ``validate()``, or another calculator-
     backed workflow is invoked.
 
+    ``quiet=True`` requests less output from providers with a local control.
+    Explicit provider options take precedence. Imports and other third-party
+    output may still be visible. CALM leaves application output untouched.
+
     Successful construction establishes runtime availability only. It does not by
     itself establish scientific suitability for a material system.
     """

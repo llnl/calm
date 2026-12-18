@@ -20,6 +20,7 @@ from .exceptions import (
     OptionalDependencyError,
 )
 from .spec import CalculatorSpec
+from .quiet import request_quiet
 
 
 class CalculatorProvider:
@@ -118,7 +119,7 @@ class CalculatorRegistry:
             )
         return tuple(out)
 
-    def create(self, spec: CalculatorSpec) -> Any:
+    def create(self, spec: CalculatorSpec, *, quiet: bool = False) -> Any:
         if not isinstance(spec, CalculatorSpec):
             raise TypeError(
                 "CalculatorRegistry.create requires a CalculatorSpec instance."
@@ -130,7 +131,12 @@ class CalculatorRegistry:
                 raise CalculatorRegistryError(
                     f"Provider {provider.family!r} returned an invalid normalized specification."
                 )
-            return provider.create(normalized)
+            controls: dict[str, Any] = {}
+            if quiet:
+                # Adapters opt in by explicitly accepting quiet=False. Keep
+                # existing create(spec) providers on their original call path.
+                request_quiet(provider.create, controls, adapter=True)
+            return provider.create(normalized, **controls)
         except CalculatorError:
             raise
         except Exception as e:

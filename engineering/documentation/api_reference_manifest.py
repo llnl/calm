@@ -594,6 +594,12 @@ N×3 in eV/Å with fixed sites zeroed, and stress is a six-vector in eV/Å³
 in ASE order xx, yy, zz, yz, xz, xy. ASE accepts either this form or a 3×3
 stress tensor. Missing, malformed or nonfinite requested outputs raise
 `CalculatorExecutionError`. CALM checks forces before applying `FixAtoms`.""",
+    "Potential": """`quiet=True` requests quieter construction for GRACE, MACE and CHGNet when
+the installed loader or constructor accepts a `quiet` or `verbose` keyword
+with a Boolean default. Explicit options for that call take precedence.
+Imports, native libraries and providers without a local control can still
+emit output. CALM leaves application streams, logging settings and
+environment variables alone.""",
     "StrainedBulkReference": """`total_energy_eV` is the energy of the reference cell in `atoms`. It equals
 `reference_formula_units * energy_eV_per_formula_unit`. The contribution
 subtracted for the target slab is `n_formula_units * energy_eV_per_formula_unit`.

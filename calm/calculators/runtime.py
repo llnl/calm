@@ -260,10 +260,4 @@ def construct_calculator(
 
     from .api import make_calculator
 
-    if not quiet:
-        return make_calculator(spec)
-
-    from .quiet import suppress_mlip_output
-
-    with suppress_mlip_output():
-        return make_calculator(spec)
+    return make_calculator(spec, quiet=True) if quiet else make_calculator(spec)

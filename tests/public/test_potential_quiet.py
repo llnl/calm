@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-import sys
 import importlib
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -9,18 +12,96 @@ from calm.calculators.exceptions import CalculatorBuildError
 from calm.calculators.potential import Potential
 
 
+@pytest.mark.parametrize("outcome", ["success", "failure"])
+def test_quiet_construction_keeps_host_output_and_state(outcome):
+    # A regression can redirect even pytest's file descriptors. Isolate the
+    # process and make the constructor wait for a concurrent host writer.
+    probe = """
+import logging
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+
+from calm import Potential
+from calm.calculators.exceptions import CalculatorBuildError
+from calm.calculators.registry import ASEProvider
+
+root = logging.getLogger()
+root.setLevel(logging.INFO)
+handler = logging.StreamHandler(sys.stderr)
+root.addHandler(handler)
+providers = [logging.getLogger(name) for name in
+             ('absl', 'tensorflow', 'torch', 'grpc', 'mace', 'chgnet', 'grace')]
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '1'
+
+def state():
+    return (root.level, tuple(root.handlers), handler.level,
+            [logger.level for logger in providers], dict(os.environ),
+            sys.stdout, sys.stderr, os.fstat(1)[:3], os.fstat(2)[:3])
+
+def host():
+    print('host stdout', flush=True)
+    print('host stderr', file=sys.stderr, flush=True)
+    logging.getLogger('host').info('host info')
+    return state()
+
+before = state()
+during = []
+error = CalculatorBuildError('controlled failure')
+runtime = object()
+
+def create(spec):
+    during.append(pool.submit(host).result(timeout=5))
+    if sys.argv[1] == 'failure':
+        raise error
+    return runtime
+
+with ThreadPoolExecutor(max_workers=1) as pool, patch.object(ASEProvider, 'create', side_effect=create) as build:
+    try:
+        result = Potential('ase', 'EMT', quiet=True).calculator()
+    except CalculatorBuildError as caught:
+        assert sys.argv[1] == 'failure' and caught is error
+    else:
+        assert sys.argv[1] == 'success' and result is runtime
+    build.assert_called_once()
+    assert state() == before
+    assert during == [before]
+"""
+    child = subprocess.run(
+        [sys.executable, "-c", probe, outcome],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert child.returncode == 0, child.stderr
+    assert child.stdout.splitlines() == ["host stdout"]
+    assert child.stderr.splitlines() == ["host stderr", "host info"]
+
+
 def test_potential_creation_does_not_import_calculators():
-    # Creating a Potential should not import the heavy calculators package.
-    # Ensure calm.calculators is not present after construction.
-    sys.modules.pop("calm.calculators", None)
-    Potential.grace("GRACE-1L-OMAT", device="cpu", quiet=True)
-    assert "calm.calculators" not in sys.modules
+    # The lightweight package owns Potential and its spec. Constructing them
+    # must not load the registry, adapters or calculator backends.
+    child = subprocess.run(
+        [sys.executable, "-c", """
+import sys
+from calm import Potential
+Potential.grace(quiet=True)
+Potential.mace(quiet=True)
+backends = {'calm.calculators.providers', 'calm.calculators.registry',
+            'ase.calculators.emt', 'tensorpotential', 'mace', 'chgnet'}
+assert not backends.intersection(sys.modules), backends.intersection(sys.modules)
+"""],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert child.returncode == 0, child.stderr
 
 
 def test_potential_calculator_uses_registry_with_quiet(monkeypatch):
     called = {}
 
-    def make_calculator(spec):
+    def make_calculator(spec, *, quiet):
+        assert quiet is True
         called["made"] = True
         return "FAKE_CALC"
 
@@ -35,7 +116,8 @@ def test_potential_calculator_uses_registry_with_quiet(monkeypatch):
 
 
 def test_validate_is_the_only_eager_validation_method(monkeypatch):
-    def make_calculator(spec):
+    def make_calculator(spec, *, quiet):
+        assert quiet is True
         return "FAKE_CALC"
 
     calculator_api = importlib.import_module("calm.calculators.api")
@@ -66,6 +148,30 @@ def test_potential_to_spec_preserves_provider_options() -> None:
     }
 
 
+@pytest.mark.parametrize("family", ["grace", "mace"])
+def test_backend_quiet_switch_preserves_model_and_options(monkeypatch, family):
+    from calm.calculators.registry import default_registry
+
+    package, module, function = (
+        ("tensorpotential", "calculator", "grace_fm") if family == "grace"
+        else ("mace", "calculators", "mace_mp")
+    )
+    provider = default_registry().provider(family)
+    monkeypatch.setattr(provider, "is_available", lambda: True)
+    backend = ModuleType(f"{package}.{module}")
+
+    def factory(model, *, quiet=False, **kwargs):
+        return model, quiet, kwargs
+
+    setattr(backend, function, factory)
+    monkeypatch.setitem(sys.modules, package, ModuleType(package))
+    monkeypatch.setitem(sys.modules, backend.__name__, backend)
+    potential = Potential(family, provider.DEFAULT_MODEL, quiet=True)
+    model, quiet, options = potential.calculator()
+    assert model == provider.DEFAULT_MODEL and quiet is True
+    assert options == ({"device": "cpu", "stress": True} if family == "mace" else {})
+
+
 def test_mace_default_matches_provider_model_name() -> None:
     assert Potential.mace().model == "medium-mpa-0"
 
@@ -76,8 +182,9 @@ def test_quiet_potential_construction_failure_is_not_retried(
     calculator_api = importlib.import_module("calm.calculators.api")
     calls = 0
 
-    def fail(spec):
+    def fail(spec, *, quiet):
         nonlocal calls
+        assert quiet is True
         del spec
         calls += 1
         raise CalculatorBuildError("construction failed")
