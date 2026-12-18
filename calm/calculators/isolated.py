@@ -257,7 +257,10 @@ def create(spec: CalculatorSpec, binding: _Binding | None = None):
 
     class WorkerCalculator(Calculator, _Worker):
         calm_release_method = "close"
-        calm_spec = spec
+
+        @property
+        def calm_spec(self) -> CalculatorSpec:
+            return spec
 
         def __init__(self):
             super().__init__()

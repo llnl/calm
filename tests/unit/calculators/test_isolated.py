@@ -322,3 +322,57 @@ def test_nequip_compiled_type_and_precision_contract(tmp_path):
         calm.Potential.isolated(
             "nequip", prefix=sys.prefix, checkpoint=path, device="mps"
         )
+
+
+def test_worker_spec_cannot_be_relabelled(potential):
+    worker = potential.calculator()
+    try:
+        with pytest.raises(AttributeError):
+            worker.calm_spec = isolated.CalculatorSpec("ase", "LJ")
+        evidence = calm.Material.from_ase(crystal()).single_point(calculator=worker)[
+            "calculator"
+        ]
+        assert evidence["spec"] == potential.to_spec()
+    finally:
+        worker.close()
+
+
+def test_worker_manifest_verifies_relocated_bytes_without_launch(tmp_path, monkeypatch):
+    import subprocess
+
+    pytest.importorskip("sqlalchemy")
+
+    def metadata(channel, **request):
+        return {"packages": {"mace-torch": "fixture"}}
+
+    monkeypatch.setattr(isolated._Channel, "request", metadata)
+    path = tmp_path / "first"
+    path.write_bytes(b"mock model")
+    potential = calm.Potential.isolated("mace", prefix=sys.prefix, checkpoint=path)
+    with calm.open_project(tmp_path / "study", potential=potential) as study:
+        report = study.export_manifest(tmp_path / "study.jsonl")
+    moved = path.rename(tmp_path / "elsewhere")
+    other = calm.Potential.isolated("mace", prefix=sys.prefix, checkpoint=moved)
+    assert str(moved) not in report.read_text()
+    assert calm.verify_manifest(report, potential=other)["status"] == "match"
+    moved.write_bytes(b"replaced")
+    assert calm.verify_manifest(report, potential=other)["status"] == "mismatch"
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+import calm
+from unittest.mock import patch
+with patch('subprocess.Popen', side_effect=AssertionError('unexpected launch')):
+    assert calm.verify_manifest(sys.argv[1])['status'] == 'unverifiable'
+    with calm.open_project(sys.argv[2], read_only=True):
+        pass
+""",
+            str(report),
+            str(tmp_path / "study"),
+        ],
+        check=True,
+        timeout=20,
+    )

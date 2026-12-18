@@ -41,6 +41,10 @@ class Potential:
             device=self.device,
             options={} if self.options is None else self.options,
         )
+        if "worker" in snapshot.options:
+            worker = snapshot.options["worker"]
+            if not isinstance(worker, Mapping) or worker.get("dtype") not in ("float32", "float64"):
+                raise ValueError("Use Potential.isolated() to register a worker.")
         # CalculatorSpec recursively freezes JSON-like mappings/sequences and
         # validates finite values. Retain its private immutable tree here.
         object.__setattr__(self, "options", snapshot.options)

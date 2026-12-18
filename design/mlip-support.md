@@ -88,3 +88,8 @@ direct ASE parity plus stress derivatives, with float32 model metadata.
 NequIP adhesion 0.18745726 eV/Å². No MPS or CUDA claim. 69 calculator,
 manifest and import tests passed. Changing worker code during an initial
 run correctly invalidated the registration. Reran on the fixed script.
+
+Allegro CPU fixed-cell adhesion passed (0.20186226 eV/Å²). Quality
+review follow-up protects the live worker spec from reassignment and
+checks relocated and altered model bytes plus reading a manifest and
+project in a fresh unregistered process. Two targeted checks passed.
