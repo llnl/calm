@@ -13,7 +13,7 @@ import numpy as np
 from calm.operations.plotting import Plottable
 from calm.operations.observation import observed
 from calm.interface.refinement.contract import stable_registry_seed
-from calm.interface.refinement.registry import RegistryProposalRecord
+from calm.interface.refinement.registry import PERSISTED_REGISTRY_TEMPERATURE, RegistryProposalRecord
 from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
@@ -22,7 +22,10 @@ from calm.interface.settings import RegistrySettings
 from calm.exceptions import UnsupportedOperationError
 
 
+_LEGACY_SEED_POLICY = "calm.registry.scientific_operation.v1"
 _SEED_POLICY = "calm.registry.scientific_operation.v2"
+_SHEAR_SEED_POLICY = "calm.registry.scientific_operation.v3"
+_POLICY_VERSIONS = {_LEGACY_SEED_POLICY: 1, _SEED_POLICY: 2, _SHEAR_SEED_POLICY: 3}
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,9 +210,18 @@ class RegistrySearchResult(Plottable):
         )
 
 
-def _registry_side(surface: Any, supercell: np.ndarray, rotation: np.ndarray) -> dict[str, Any]:
+def _seed_policy(candidate: Any) -> str:
+    """Keep ordinary sampling reproducible. A derivative also needs its physical map."""
+    if any(s._transforms.get("shear_info") for s in (candidate._surface_a, candidate._surface_b)):
+        return _SHEAR_SEED_POLICY
+    return _SEED_POLICY
+
+
+def _registry_side(
+    surface: Any, supercell: np.ndarray, rotation: np.ndarray, policy: str,
+) -> dict[str, Any]:
     """Describe the selected crystal cut and build map before slab padding."""
-    return {
+    side = {
         "material": surface.material.scientific_id,
         "miller": surface.miller,
         "layers": surface.layers,
@@ -219,46 +231,57 @@ def _registry_side(surface: Any, supercell: np.ndarray, rotation: np.ndarray) ->
         "supercell": supercell,
         "rotation": rotation,
     }
+    shear = surface._transforms.get("shear_info")
+    if policy == _SHEAR_SEED_POLICY and shear is not None:
+        side["F_construction_slab"] = np.asarray(shear["F_shear_cart"], dtype=np.float64)
+    return side
 
 
 def _registry_declaration(
-    interface: Any, settings: RegistrySettings, calculator_uid: str
+    interface: Any, settings: RegistrySettings, calculator_uid: str, policy: str,
 ) -> dict[str, Any]:
     # The exact surface and interface IDs include the isolated slab cells.
     # Use the construction inputs to avoid hashing padding or roundoff from
     # centering the slabs. Keep the exact source in the operation ID below.
     candidate = interface.candidate
+    controls = {
+        "steps": settings.steps,
+        "translation_step": settings.operational_translation_step,
+        "objective": "unrelaxed_total_energy_density_eV_per_A2",
+        "contact_gaps_A": (interface.gap, interface.periodic_gap),
+    }
+    if policy == _LEGACY_SEED_POLICY:
+        # The original sampler used the full source ID, including padding.
+        inputs = (interface.scientific_id,)
+    else:
+        controls.update(alpha=interface.alpha, initial_translation=interface.translation)
+        inputs = (
+            _registry_side(candidate._surface_a, candidate._map_a, candidate._rotation_a, policy),
+            _registry_side(candidate._surface_b, candidate._map_b, candidate._rotation_b, policy),
+        )
     return {
-        "schema": _SEED_POLICY,
-        "version": 2,
+        "schema": policy,
+        "version": _POLICY_VERSIONS[policy],
         "operation": "search_registry",
         "protocol": {
             "id": "fractional_translation_torus_metropolis",
             "version": 1,
             "rng": "numpy.random.PCG64",
             "rng_version": 1,
-            "temperature_eV_per_A2": 0.03,
+            "temperature_eV_per_A2": PERSISTED_REGISTRY_TEMPERATURE,
         },
-        "inputs": (
-            _registry_side(interface.surface_a, candidate._map_a, candidate._rotation_a),
-            _registry_side(interface.surface_b, candidate._map_b, candidate._rotation_b),
-        ),
-        "settings": {
-            "steps": settings.steps,
-            "translation_step": settings.operational_translation_step,
-            "objective": "unrelaxed_total_energy_density_eV_per_A2",
-            "alpha": interface.alpha,
-            "initial_translation": interface.translation,
-            "contact_gaps_A": (interface.gap, interface.periodic_gap),
-        },
+        "inputs": inputs,
+        "settings": controls,
         "calculator": {"status": "identified", "calculator_uid": calculator_uid},
     }
 
 
 def _registry_seed_base(
-    interface: Any, settings: RegistrySettings, calculator_uid: str
+    interface: Any, settings: RegistrySettings, calculator_uid: str, policy: str | None = None,
 ) -> str:
-    declaration = _registry_declaration(interface, settings, calculator_uid)
+    declaration = _registry_declaration(
+        interface, settings, calculator_uid, policy or _seed_policy(interface.candidate)
+    )
     digest = canonical_identity_digest_v2(
         {
             "schema": "calm.scientific_snapshot",
@@ -271,21 +294,130 @@ def _registry_seed_base(
     return f"science:operation:v1:{digest}:registry"
 
 
-def _operation_id(seed_base: str, requested_seed: int | None, source_id: str) -> str:
+def _operation_id(seed_base: str, requested_seed: int | None, source_id: str | None) -> str:
+    payload = {
+        "declaration_id": seed_base.removesuffix(":registry"),
+        "requested_seed": requested_seed,
+    }
+    if source_id is not None:
+        payload["source_interface_id"] = source_id
     digest = canonical_identity_digest_v2(
         {
             "schema": "calm.scientific_snapshot",
             "version": 1,
             "kind": "operation",
-            "payload": {
-                "declaration_id": seed_base.removesuffix(":registry"),
-                "source_interface_id": source_id,
-                "requested_seed": requested_seed,
-            },
+            "payload": payload,
         },
         domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
     )
     return f"science:operation:v1:{digest}"
+
+
+def _validate_registry_binding(result: RegistrySearchResult) -> None:
+    """Verify the sampling declaration and exact selected build without running a calculator."""
+    source = result.source_interface
+    candidate = source.candidate
+    if source.stage != "built" or candidate is None or not result.samples:
+        raise ValueError("Registry search requires its original candidate-built interface.")
+    policy = result.seed_base_policy
+    # Pre-ST07 derivative traces also used v2. Retain those exact draws.
+    if policy not in (_LEGACY_SEED_POLICY, _SEED_POLICY, _seed_policy(candidate)):
+        raise ValueError("Registry seed policy is incompatible with the source.")
+    uid = result.calculator.get("calculator_uid")
+    if result.calculator.get("status") != "identified" or not uid:
+        raise ValueError("Registry seed requires an identified calculator.")
+    base = _registry_seed_base(source, result.settings, uid, policy)
+    source_id = None if policy == _LEGACY_SEED_POLICY else source.scientific_id
+    if (
+        result.declaration_id != base.removesuffix(":registry")
+        or result.operation_id != _operation_id(base, result.requested_seed, source_id)
+    ):
+        raise ValueError("Registry declaration differs from the selected source interface.")
+    if (
+        result.requested_seed != result.settings.seed
+        or result.effective_seed != stable_registry_seed(base, result.requested_seed)
+    ):
+        raise ValueError("Registry seed differs from the sampling declaration.")
+    if result.samples[0].translation != source.translation:
+        raise ValueError("Registry initial translation differs from the source.")
+    steps = 0 if result.status == "failed" else result.settings.steps
+    if len(result.samples) != steps + 1 or len(result.proposal_trace) != steps:
+        raise ValueError("Registry trial count differs from the declared steps.")
+    for sample in result.samples:
+        trial = sample.interface
+        if sample.status == "completed" and (
+            sample.total_energy_eV is None or not isfinite(sample.total_energy_eV)
+            or sample.area_A2 != source.area_A2
+            or sample.objective_value != sample.total_energy_eV / sample.area_A2
+        ):
+            raise ValueError("Registry objective differs from the sampled energy per area.")
+        if trial is None and sample.status == "failed":
+            continue
+        if (
+            trial is None or trial.stage != "built" or trial.candidate is None
+            or trial.candidate.scientific_id != candidate.scientific_id
+            or trial.candidate.occurrence_id != candidate.occurrence_id
+            or trial.alpha != source.alpha or trial.gap != source.gap
+            or trial.periodic_gap != source.periodic_gap
+            or trial.translation != sample.translation
+        ):
+            raise ValueError("Registry trial differs from its selected candidate, gaps or translation.")
+    if steps:
+        _validate_registry_draws(result)
+
+
+def _validate_registry_draws(result: RegistrySearchResult) -> None:
+    """Stream the saved scores through the original draws without rebuilding any cells."""
+    from calm.interface.building._kernel import quantize_translation_frac
+    from calm.interface.refinement.registry import _accept_proposal, _propose_state
+
+    rng = np.random.Generator(np.random.PCG64(result.effective_seed))
+    current = np.asarray(result.source_interface.translation)
+    score = result.samples[0].objective_value
+    if score is None or not isfinite(score):
+        raise ValueError("Registry trace lacks a finite starting score.")
+    realized = best_translation = raw_best = result.samples[0].translation
+    best_score = score
+    for index, record in enumerate(result.proposal_trace, start=1):
+        sample = result.samples[index]
+        draw = _propose_state(
+            rng, translation=current, z=None, step_scale=result.settings.operational_translation_step,
+            z_step_scale=0.0, z_min=0.0, z_max=None, p_z=0.0,
+        )
+        proposed = float("inf") if sample.objective_value is None else sample.objective_value
+        decision = _accept_proposal(
+            rng, incumbent=score, proposed=proposed, temperature=PERSISTED_REGISTRY_TEMPERATURE
+        )
+        if decision.accepted:
+            current, score = draw.translation, proposed
+            realized = sample.translation
+            if score < best_score:
+                best_translation, best_score = realized, score
+                raw_best = tuple(current)
+        proposal = record.proposal
+        if (
+            proposal.step != index or proposal.temperature != PERSISTED_REGISTRY_TEMPERATURE
+            or proposal.move_kind != draw.move_kind
+            or proposal.translation_increment != draw.translation_increment
+            or proposal.proposed_translation != tuple(draw.translation)
+            or sample.translation != quantize_translation_frac(draw.translation, 8)
+            or proposal.proposed_score != proposed
+            or proposal.acceptance_uniform != decision.acceptance_uniform
+            or proposal.log_acceptance_ratio != decision.log_acceptance_ratio
+            or proposal.accepted != decision.accepted
+            or proposal.current_translation != tuple(current)
+            or proposal.current_score != score
+            or proposal.best_score != best_score or proposal.best_translation != raw_best
+        ):
+            raise ValueError(f"Registry trial {index} disagrees with the seeded proposal trace.")
+        if (
+            record.evaluated_score != proposed or record.evaluation_status != sample.status
+            or record.evaluated_translation != sample.translation
+            or record.raw_current_translation != proposal.current_translation
+            or record.current_translation != realized or record.state_translation != realized
+            or record.best_translation != best_translation
+        ):
+            raise ValueError(f"Registry trial {index} reports a different score or translation.")
 
 
 @observed
@@ -304,7 +436,7 @@ def search_registry(
     interfacial excess energy nor a global optimizer. The source bulk structures
     must have identified optimizer evidence for the same calculator used here.
     The effective seed combines the requested seed with the ordered crystal
-    cuts, build maps, strain partition, contact gaps, starting translation,
+    cuts, construction shear, build maps, strain partition, contact gaps, starting translation,
     search controls and calculator. Isolated slab vacuum is excluded.
     """
     from calm.calculators.runtime import attach_calculator, clear_calculator_cache, resolve_calculator
@@ -432,7 +564,7 @@ def search_registry(
                 objective,
                 n_steps=settings.steps,
                 step_scale=settings.operational_translation_step,
-                temperature=0.03,
+                temperature=PERSISTED_REGISTRY_TEMPERATURE,
                 seed=effective_seed,
                 x0=start,
                 keep_trace=True,
@@ -451,7 +583,7 @@ def search_registry(
                 ),
                 requested_seed=settings.seed,
                 effective_seed=effective_seed,
-                seed_base_policy=_SEED_POLICY,
+                seed_base_policy=_seed_policy(candidate),
                 declaration_id=seed_base.removesuffix(":registry"),
                 operation_id=operation_id,
                 calculator=dict(resolved.evidence),
@@ -533,7 +665,7 @@ def search_registry(
         ),
         requested_seed=settings.seed,
         effective_seed=effective_seed,
-        seed_base_policy=_SEED_POLICY,
+        seed_base_policy=_seed_policy(candidate),
         declaration_id=seed_base.removesuffix(":registry"),
         operation_id=operation_id,
         calculator=runtime_evidence,

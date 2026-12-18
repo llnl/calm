@@ -245,7 +245,9 @@ def _surface_slab_spec_payload(
 ) -> dict[str, Any]:
     """Extract baseline canonical slab-equivalence controls from snapshot state."""
 
-    generation = surface.generation
+    # Matching uses the recorded controls, without computing an inspection
+    # summary of the parent normal repeat for every search.
+    generation = surface._generation
     payload: dict[str, Any] = {
         "miller": surface.miller,
         "n_layers": surface.layers,

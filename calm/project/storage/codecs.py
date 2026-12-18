@@ -506,7 +506,9 @@ def encode_surface(surface: Surface, *, material_content_id: str) -> StoredSnaps
         "termination_bottom_identity": _tree_encode(surface.termination_bottom_identity),
         "termination_pair_identity": _tree_encode(surface.termination_pair_identity),
         "transforms": _tree_encode(surface.transforms),
-        "generation": _tree_encode(surface.generation),
+        # Store the original controls. The public construction summary is
+        # derived from the bound material, cut and transforms on inspection.
+        "generation": _tree_encode(surface._generation),
         "layers": surface.layers,
         "identity_payload": _tree_encode(surface._identity_payload),
     }
@@ -2390,12 +2392,13 @@ def _registry_float(value: Any) -> Any:
 
 
 def encode_registry_search_result(result: Any, *, dependency_content_ids: tuple[str | None, ...]) -> StoredSnapshot:
-    from calm.interface.refinement.registry_search import RegistrySearchResult
+    from calm.interface.refinement.registry_search import RegistrySearchResult, _validate_registry_binding
 
     if not isinstance(result, RegistrySearchResult) or len(dependency_content_ids) != 1 + len(result.samples):
         raise ValueError("Registry result codec requires source plus one ID per ordered sample.")
     if dependency_content_ids[0] is None:
         raise ValueError("Registry result requires its source Interface snapshot.")
+    _validate_registry_binding(result)
     source_id, *sample_ids = dependency_content_ids
     edges = [("source_interface", 0, source_id)]
     rows = []
@@ -2441,7 +2444,9 @@ def encode_registry_search_result(result: Any, *, dependency_content_ids: tuple[
 
 
 def decode_registry_search_result(snapshot: StoredSnapshot, dependencies: tuple[Any, ...]) -> Any:
-    from calm.interface.refinement.registry_search import RegistrySample, RegistrySearchResult, RegistryTraceRecord
+    from calm.interface.refinement.registry_search import (
+        RegistrySample, RegistrySearchResult, RegistryTraceRecord, _validate_registry_binding,
+    )
     from calm.interface.refinement.registry import RegistryProposalRecord
     from calm.interface.settings import RegistrySettings
 
@@ -2547,7 +2552,7 @@ def decode_registry_search_result(snapshot: StoredSnapshot, dependencies: tuple[
         raise ValueError("Registry best-sample selection is inconsistent with objective values.")
     if sum(record.accepted for record in proposal_trace) != payload["n_accepted"]:
         raise ValueError("Registry acceptance count differs from proposal trace.")
-    return RegistrySearchResult(
+    result = RegistrySearchResult(
         source_interface=by_edge[("source_interface", 0)], settings=settings,
         requested_seed=payload["requested_seed"], effective_seed=payload["effective_seed"],
         seed_base_policy=payload["seed_base_policy"], declaration_id=payload["declaration_id"],
@@ -2557,6 +2562,8 @@ def decode_registry_search_result(snapshot: StoredSnapshot, dependencies: tuple[
         score_trace=tuple(tuple(_registry_float(x) for x in row) for row in score_trace),
         proposal_trace=tuple(proposal_trace), protocol=payload["protocol"],
     )
+    _validate_registry_binding(result)
+    return result
 
 
 @suspended()

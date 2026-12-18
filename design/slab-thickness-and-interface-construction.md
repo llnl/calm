@@ -1,8 +1,9 @@
 # Slab thickness and periodic bicrystal construction
 
-**ST01–ST06 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
-ST07–ST08 remain proposed. The public API, scientific defaults, saved
-projects and release decisions are unchanged.
+**ST01–ST07 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+ST08 remains proposed. ST07 changes the default padding for new surfaces
+and exposes construction evidence. Existing snapshots keep their recorded
+geometry. Release decisions remain open.
 
 ## Scientific requirement
 
@@ -187,10 +188,9 @@ existing public entry points and keep the historical fixtures intact.
    for both initial contacts, with `periodic_gap` as the explicit asymmetric
    override. Keep `reference_vacuum` independent at 10 Å per side by
    default. Test 2.4 Å at both contacts and 16 Å between reference images
-   for 8 Å per side. Remove standalone slab padding from the ordinary
-   interface workflow once approved. Keep padding for isolated export
-   independent. Verify
-   candidate maps, registry trials, snapshot IDs, exact reopen and POSCAR
+   for 8 Å per side. Default to zero added slab padding. Keep padding for
+   isolated export independent. Verify candidate maps, registry trials,
+   snapshot IDs, exact reopen and POSCAR
    site order. Include the sizing rule, achieved span, cut, phase, closure
    evidence and any physical deformation in scientific provenance before
    exposing new behavior. Reject incompatible reuse.
@@ -213,10 +213,13 @@ existing public entry points and keep the historical fixtures intact.
   principal logarithmic strains separately. Require a classified cut and
   an explicit size budget that excludes the next exact repeat. Stop on
   missing evidence or excessive shear. There is no automatic fallback.
-* **API and saved results.** Decide how users anchor a thickness series,
-  request isolated slab padding and inspect sizing evidence. Decide how
-  changed scientific identities and saved models are handled before
-  exposing new behavior. No implicit migration or reclassification.
+* **Spacing and evidence (approved for ST07).** Omit `vacuum` for no
+  added slab padding. Retain explicit `vacuum` for isolated slabs. Show
+  derived construction evidence in `Surface.generation["construction"]`
+  and optional POSCAR metadata. Preserve recorded IDs and cells.
+* **Thickness series.** Public anchoring, exact-closure requests and
+  handling changed identities for future sizing rules remain open.
+  No implicit migration or reclassification.
 
 ## Implementation evidence
 
@@ -447,6 +450,55 @@ existing public entry points and keep the historical fixtures intact.
     the three tutorials with ASE/EMT enabled passed 1,483 tests in
     138.79 s. Both final runs had zero failures or skips. Ruff passed on
     both changed Python files.
+
+- [x] **ST07** separated [standalone slab padding](../docs/use/surfaces.md)
+  from both contact gaps and the vacuum used for isolated energy references.
+  - Omission now gives the same surface as explicit `vacuum=0`. A caller
+    reproducing the previous default can specify `vacuum=10`. The source
+    slab cell participates in scientific identity, so new default calls
+    can change IDs even when the final bicrystal has the same geometry.
+  - The [construction record](../calm/slab/surface.py) derives the sizing
+    rule, achieved span, cut, parent phase, shortest normal translation
+    and physical gradient from the bound material and slab snapshot.
+    It adds no stored identity fields. [FCC checks](../tests/slab/test_zero_vacuum_surfaces.py)
+    distinguish an orthogonal cell from exact parent closure. Four
+    Cu(111) steps have phase one modulo three with either 0 or 8 Å padding.
+  - [Replay controls](../tests/unit/project/test_spacing_replay.py) used
+    an explicitly selected second Ni/Cu(111) occurrence. Both gaps
+    measured 2.4 Å, or 2.4 and 1.7 Å with the override. Cleaving either
+    the ordinary or padded build left 20 Å between reference images by
+    default and 16 Å with `reference_vacuum=8`. Matched maps, rotations,
+    registry trials and energies agreed across padding. Reuse required
+    the exact saved calculation. POSCAR metadata preserved the two source
+    cuts and the output-to-source atom permutation after species sorting.
+  - With ASE/EMT and seed 17, nine Cu(210) steps grown from three and
+    nine refitted steps against seven Ni steps gave initial energies of
+    6.24211435 and 8.20512976 eV. On `c526f8a` both sampling declarations
+    gave seed 900627332. New sheared searches include the construction
+    map in sampling policy v3 and gave 591291116 and 1533660701.
+    Padding the first derivative by 8 Å retained 591291116. Ordinary
+    searches keep v2. These are reproducibility checks only.
+  - The science and storage reviews prompted validation of historical
+    declarations, counts, raw draws and reported states against saved
+    scores. Substituted sources, occurrences, seeds, traces and table
+    values now fail before publication or on read. Validation uses
+    constant additional space and no calculator or geometry rebuild.
+    A disposable pre-ST07 five-name project reopened read-only with its
+    original 10 Å padding, IDs, v2 derivative traces and database checksum.
+    Separate processes produced identical POSCARs, companions and trial
+    rows for a new ordinary build and two distinct derivatives.
+  - In `calm-science`, 140 existing checks passed on `c526f8a`. Running
+    the two updated test files on that revision passed 16 existing cases
+    and failed all eight new cases as expected. In a disposable copy of
+    that revision with only ST07 changes, 262 focused tests passed with
+    zero failures or skips. `python -m mkdocs build --strict` passed with
+    upstream theme and plugin notices. The six surface guide examples ran
+    in order, including reopening the saved inputs and reading the POSCAR.
+    The wider run passed 1,856 tests in 190.08 s with no failures or
+    skips. It covered slab and interface science, project storage and
+    reuse, exports, public workflows, all three tutorials (ASE/EMT
+    enabled), architecture and the affected documentation contracts.
+    Ruff passed on all eight changed Python files.
 
 ### ST03 performance
 

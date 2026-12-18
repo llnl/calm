@@ -71,7 +71,7 @@ python -m pytest -q tests/examples/test_greenfield_tutorials.py
 
 The tutorial optimizes Cu and Ni with `relax_cell=False` and `steps=100`; the implemented bulk-force threshold is `fmax=0.03` eV/Å. It checks convergence before generating surfaces. This fixed-cell EMT preparation is a demonstration input, not evidence of converged lattice parameters or suitability for another material.
 
-The program prepares two-layer (100) slabs of Cu and Ni. Leave `vacuum` at its default here. You will choose the padding for the energy references in step 5.
+The program prepares two-layer (100) slabs of Cu and Ni. By default CALM adds no padding. You will choose the padding for the energy references in step 5.
 
 ### 2. Build a dense periodic bicrystal
 
@@ -81,7 +81,7 @@ The program prepares two-layer (100) slabs of Cu and Ni. Leave `vacuum` at its d
 
 The search limits the maximum absolute principal strain to 0.05, the supercell index to 2 and the atom count to 100. The script builds the top Pareto candidate with an initial in-plane translation of `(0.2, 0.35)`.
 
-The build removes the isolated-slab vacuum. Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at both interfaces**. Cu meets Ni inside the cell, and Ni meets the next copy of Cu across the periodic boundary.
+Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at both interfaces**. Cu meets Ni inside the cell, and Ni meets the next copy of Cu across the periodic boundary.
 
 ### 3. Refine strain partition and registry
 

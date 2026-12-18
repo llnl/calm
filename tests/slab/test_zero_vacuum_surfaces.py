@@ -6,6 +6,46 @@ import pytest
 import calm
 
 
+@pytest.mark.parametrize("steps", [1, 3, 4])
+def test_default_slab_separates_parent_closure_from_boundary_shape(steps):
+    cu = calm.tutorial_structure("cu")
+    spec = dict(miller=(1, 1, 1), layers=steps)
+    slab = calm.generate_surfaces(cu, **spec).one()
+    bare = calm.generate_surfaces(cu, **spec, vacuum=0).one()
+    isolated = calm.generate_surfaces(cu, **spec, vacuum=8).one()
+    assert slab.scientific_id == bare.scientific_id != isolated.scientific_id
+    assert slab.vacuum_per_side == 0 and isolated.vacuum_per_side == 8
+    assert isolated.vacuum == pytest.approx(16, abs=1e-11)
+    assert slab.vacuum == pytest.approx(3.61 / np.sqrt(3), abs=1e-11)
+    for surface in (slab, isolated):
+        record = surface.generation["construction"]
+        assert record["sizing_rule"] == "exact_layers"
+        assert record["requested_layers"] == record["layers"] == steps
+        assert record["thickness_A"] == pytest.approx((steps - 1) * 3.61 / np.sqrt(3), abs=1e-11)
+        assert record["cut_fractional"] == pytest.approx(0.5, abs=1e-12)
+        assert record["termination_shift"] == 0
+        assert record["parent_normal_repeat_order"] == 3
+        assert record["parent_phase_steps"] == steps % 3
+        assert record["parent_bulk_closes"] is (steps == 3)
+        assert record["sheared_repeat_layers"] is None
+        np.testing.assert_array_equal(record["F_construction_slab"], np.eye(3))
+        record["F_construction_slab"][0][2] = 2
+        assert surface.generation["construction"]["F_construction_slab"][0][2] == 0
+
+
+def test_minimum_span_preserves_the_signed_parent_translation():
+    slab = calm.generate_surfaces(
+        calm.tutorial_structure("cu"), miller=(-2, -2, -2), thickness=5,
+    ).one()
+    record = slab.generation["construction"]
+    assert record["sizing_rule"] == "minimum_cartesian_atom_span"
+    assert record["target_thickness_A"] == 5 and record["requested_layers"] is None
+    assert record["layers"] == 4 and record["parent_phase_steps"] == 1
+    primitive = slab.material.primitive_atoms().cell.array
+    direction = record["parent_translation_primitive"] @ primitive
+    np.testing.assert_allclose(direction, [-3.61] * 3, atol=1e-11, rtol=0)
+
+
 @pytest.mark.parametrize("layers", [1, 2, 3, 4])
 def test_cu_111_keeps_fcc_stacking_and_normal_repeat(layers):
     copper = calm.tutorial_structure("cu")

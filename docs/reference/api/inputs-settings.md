@@ -105,9 +105,15 @@ calm.generate_surfaces(
     miller: tuple[int, int, int],
     layers: int | None = None,
     thickness: float | None = None,
-    vacuum: float = 10.0,
+    vacuum: float = 0.0,
 ) -> SurfaceCollection
 ```
+
+Supply either `layers` for an exact stacking count or `thickness`
+for a minimum atom span in Å. Omit `vacuum` for an interface. A positive
+value pads each side of an isolated slab in Å. Use `build(gap=...)` for
+the two initial contacts and `reference_vacuum` for isolated energy
+references. Inspect the selected cut in `surface.generation["construction"]`.
 
 ## `search_interfaces` { #search-interfaces }
 

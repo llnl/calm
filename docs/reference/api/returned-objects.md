@@ -239,7 +239,11 @@ Import: `calm.types.SurfaceGenerationEvidence`. Mapping annotation for evidence 
 | Fields or access paths | Meaning and availability |
 | --- | --- |
 | `Surface.generation` | Detached mapping. size_mode distinguishes layers from thickness; requested_layers and target_thickness_A are alternative requests (the unused value is None). layers is the realized repeat count; thickness_A is the realized normal span in Å. |
-| `requested_vacuum_per_side_A, total_vacuum_A` | Requested padding on each side and total realized vacuum in Å, respectively. |
+| `requested_vacuum_per_side_A, total_vacuum_A` | Added padding per side (default 0 Å) and realized gap between periodic images in Å. The latter can include natural interlayer spacing. |
+| `construction` | Derived cut and sizing evidence, also included in optional POSCAR metadata. sizing_rule identifies exact_layers or minimum_cartesian_atom_span. cut_fractional locates the cut within a stacking step. termination_shift selects the registered cut. |
+| `construction.parent_normal_repeat_order, parent_translation_primitive` | Shortest exact normal repeat in steps and its integer translation in the stored primitive basis. For a rounded metric the exact order can be large. |
+| `construction.parent_phase_steps, parent_bulk_closes` | Remainder of layers divided by the parent repeat order, and whether it is zero. These describe the parent lattice before any physical deformation. |
+| `construction.F_construction_slab, sheared_repeat_layers` | Dimensionless 3×3 gradient on Cartesian columns in the original slab frame before matching (identity for an undeformed cut). The derivative repeat count is None without construction shear. |
 | `surface_symmetry, requested_miller` | Symmetry mode, policy/version and tolerances; requested_miller is present when different from the realized Miller tuple. Position and stacking tolerances suffixed _frac are fractional. |
 | `Surface.transforms, Surface.termination_top_identity, Surface.termination_bottom_identity` | Retained frame and transform record, and separate identities for both realized faces. |
 

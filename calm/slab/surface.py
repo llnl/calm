@@ -304,7 +304,42 @@ class Surface(Plottable, ObservableInput):
 
     @property
     def generation(self) -> dict[str, Any]:
-        return deepcopy(self._generation)
+        """Detached sizing inputs and construction evidence for this finite cut.
+
+        The phase counts primitive steps modulo the exact normal repeat of
+        the stored parent lattice. A perpendicular cell alone does not imply
+        parent closure. The construction gradient acts on Cartesian columns
+        in the original slab frame, before matching or adding vacuum.
+        """
+        return {**deepcopy(self._generation), "construction": self._construction_evidence()}
+
+    def _construction_evidence(self) -> dict[str, Any]:
+        """Project the sealed snapshot without regenerating or reclassifying the cut."""
+        from calm.slab.oriented._primitive import primitive_normal_repeat
+
+        repeat = primitive_normal_repeat(
+            self._material.primitive_atoms().cell.array.T, self._transforms["miller_primitive"]
+        )
+        phase = self.layers % repeat.order
+        shear = self._transforms.get("shear_info")
+        return {
+            "sizing_rule": self._generation.get("target_width_policy", "exact_layers"),
+            "requested_layers": self._generation["requested_layers"],
+            "target_thickness_A": self._generation["target_thickness_A"],
+            "layers": self.layers,
+            "thickness_A": self.thickness,
+            "vacuum_per_side_A": self.vacuum_per_side,
+            "termination_shift": self.termination_shift,
+            "cut_fractional": float(self._identity_payload["termination"]["cut_fractional"]),
+            "parent_normal_repeat_order": repeat.order,
+            "parent_translation_primitive": list(repeat.translation_primitive),
+            "parent_phase_steps": phase,
+            "parent_bulk_closes": phase == 0,
+            "sheared_repeat_layers": self._generation.get("sheared_repeat_layers"),
+            "F_construction_slab": (
+                np.eye(3).tolist() if shear is None else deepcopy(shear["F_shear_cart"])
+            ),
+        }
 
     @property
     def transforms(self) -> dict[str, Any]:
@@ -619,16 +654,18 @@ def generate_surfaces(
     miller: tuple[int, int, int],
     layers: int | None = None,
     thickness: float | None = None,
-    vacuum: float = 10.0,
+    vacuum: float = 0.0,
 ) -> SurfaceCollection:
     """Generate every baseline decorated termination as standalone surfaces.
 
     Supply exactly one of ``layers`` (fixed number of stacking repeats) or
     ``thickness`` (minimum atom-span target in angstrom). ``vacuum`` is the
-    padding added on **each** side. Each slab has a third vector normal to
-    the surface plane. With ``vacuum=0`` the original normal repeat height is
-    retained, so the gap between outermost planes (``Surface.vacuum``) can
-    still be positive. No project is used.
+    padding in angstroms on **each** side of a standalone slab. By default
+    no padding is added. The third vector is normal to the surface and
+    retains the block height, so the gap between outermost planes
+    (``Surface.vacuum``) can still be positive. Set positive padding for an
+    isolated export. Interface gaps and reference vacuum are independent.
+    No project is used.
     """
 
     source_material, standardization = _surface_material(material)

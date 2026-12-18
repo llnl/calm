@@ -566,6 +566,11 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
 
 
 _SCIENTIFIC_NOTES = {
+    "generate_surfaces": """Supply either `layers` for an exact stacking count or `thickness`
+for a minimum atom span in Å. Omit `vacuum` for an interface. A positive
+value pads each side of an isolated slab in Å. Use `build(gap=...)` for
+the two initial contacts and `reference_vacuum` for isolated energy
+references. Inspect the selected cut in `surface.generation["construction"]`.""",
     "evaluate_reference_energies": """For separation and adhesion, `reference_vacuum` sets positive finite
 padding in Å on each side of each isolated slab at cleavage. Omitting it
 or passing `None` uses 10 Å per side independently of the original surface

@@ -14,6 +14,19 @@ from calm.operations.files import checksum, staged_files
 from calm.serialization.json import json_native
 
 
+def _surface_evidence(surface):
+    return dict(
+        scientific_id=surface.scientific_id,
+        material_id=surface.material.scientific_id,
+        miller=surface.miller,
+        termination_top=surface.termination_top,
+        termination_bottom=surface.termination_bottom,
+        termination_shift=surface.termination_shift,
+        layers=surface.layers,
+        construction=surface._construction_evidence(),
+    )
+
+
 def _poscar(value, output, *, describe):
     from ase.io import write
     from calm.structure.io import _ordered_poscar, _prepare_atoms_for_write
@@ -48,21 +61,19 @@ def _poscar(value, output, *, describe):
         units={"cell": "Å", "positions": "Å"},
     )
     if hasattr(value, "candidate"):
+        candidate = value.candidate
         item.update(
             settings=value.settings.to_dict(),
             stage=value.stage,
-            occurrence_id=value.candidate.occurrence_id,
-            candidate_id=value.candidate.scientific_id,
+            occurrence_id=candidate.occurrence_id,
+            candidate_id=candidate.scientific_id,
+            surface_a=_surface_evidence(candidate._surface_a),
+            surface_b=_surface_evidence(candidate._surface_b),
+            supercell_a=candidate.supercell_a.tolist(),
+            supercell_b=candidate.supercell_b.tolist(),
         )
     elif hasattr(value, "miller"):
-        item.update(
-            miller=value.miller,
-            termination_top=value.termination_top,
-            termination_bottom=value.termination_bottom,
-            termination_shift=value.termination_shift,
-            layers=value.layers,
-            material_id=value.material.scientific_id,
-        )
+        item.update(_surface_evidence(value))
     else:
         item["state"] = value.state
     return item
@@ -166,6 +177,8 @@ def export(
     or CSV table. An ordered sequence of structures uses a directory. Existing
     files raise FileExistsError. Choose metadata="json" or "yaml" to include
     one companion, or set per_member=True for separate batch companions.
+    POSCAR companions include the output-to-source atom order and each
+    source slab's construction evidence. The exported cell is unchanged.
     All data files are published before their companions. After interruption,
     check every requested path and checksum or retry in a fresh directory.
     Pass an open writable project as track_in to save lightweight history.
