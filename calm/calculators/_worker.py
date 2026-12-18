@@ -140,6 +140,15 @@ def grace_calculator(path: str):
     }
     if types != {"float64"}:
         raise ValueError(f"Expected float64 GRACE inputs, got {types}")
+    from tensorpotential import constants
+
+    # TPCalculator can populate ASE results with zeros for absent outputs.
+    # Inspect its raw model outputs on every evaluation, before host caching.
+    calc._calm_output_keys = {
+        "energy": constants.PREDICT_TOTAL_ENERGY,
+        "forces": constants.PREDICT_FORCES,
+        "stress": constants.PREDICT_VIRIAL,
+    }
     return calc
 
 
@@ -169,12 +178,28 @@ def evaluate(calc, request: dict) -> dict:
     # Explicitly invalidate even after failures and for tag-only changes.
     calc.results = {}
     calc.atoms = None
-    for name in request["properties"]:
+    requested = request["properties"]
+    if (
+        hasattr(calc, "_calm_output_keys")
+        and "stress" in requested
+        and atoms.cell.rank != 3
+    ):
+        raise ValueError("stress requires a full-rank cell")
+    for name in requested:
         calc.get_property(name, atoms)
+    raw_keys = getattr(calc, "_calm_output_keys", None)
+    available = set(UNITS)
+    if raw_keys is not None:
+        outputs = getattr(calc, "outputs", None)
+        for name, key in raw_keys.items():
+            if not outputs or any(output.get(key) is None for output in outputs):
+                if name in requested:
+                    raise ValueError(f"Missing raw GRACE {name} output")
+                available.discard(name)
     return {
         key: np.asarray(value).tolist()
         for key, value in calc.results.items()
-        if key in UNITS and (key != "stress" or key in request["properties"])
+        if key in available and (key != "stress" or key in requested)
     }
 
 

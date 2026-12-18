@@ -66,9 +66,7 @@ def test_runtime_stress_and_metadata_errors(potential):
         assert "stress" in worker.implemented_properties
         atoms.calc = worker
         assert np.isfinite(atoms.get_potential_energy())
-        with pytest.raises(
-            CalculatorExecutionError, match="PropertyNotImplementedError"
-        ):
+        with pytest.raises(CalculatorExecutionError, match="PropertyNotImplementedError"):
             atoms.get_stress()
         atoms.set_initial_charges([1.0, -1.0])
         with pytest.raises(CalculatorExecutionError, match="initial_charges"):
@@ -227,6 +225,15 @@ def test_mock_grace_uses_local_savedmodel_cpu(monkeypatch):
     from types import SimpleNamespace as NS
     from unittest.mock import Mock
 
+    monkeypatch.setitem(
+        sys.modules,
+        "tensorpotential",
+        NS(
+            constants=NS(
+                PREDICT_TOTAL_ENERGY="e", PREDICT_FORCES="f", PREDICT_VIRIAL="v"
+            )
+        ),
+    )
     config = Mock()
     config.get_visible_devices.return_value = []
     monkeypatch.setitem(sys.modules, "tensorflow", NS(config=config))
@@ -257,3 +264,40 @@ def test_packaged_models_reject_unknown_checkpoint(tmp_path, family, message):
         calm.Potential.isolated(
             family, prefix=sys.prefix, checkpoint=file, dtype="float32"
         )
+
+
+@pytest.mark.parametrize("name", ["stress", "forces", "energy"])
+def test_zero_filled_missing_grace_property_not_cached(name):
+    from types import SimpleNamespace
+
+    calc = SimpleNamespace(
+        _calm_output_keys={"stress": "v", "energy": "e", "forces": "f"}
+    )
+
+    def fake_get_property(requested, atoms):
+        calc.results = {
+            "energy": 0.0,
+            "forces": np.zeros((len(atoms), 3)),
+            "stress": np.zeros(6),
+        }
+        calc.outputs = [{"v": 1, "e": 1, "f": 1, calc._calm_output_keys[name]: None}]
+        return calc.results[requested]
+
+    calc.get_property = fake_get_property
+    request = dict(
+        atoms=dict(symbols="Cu", cell=[3, 3, 3], pbc=True), properties=[name]
+    )
+    with pytest.raises(ValueError, match=f"Missing raw GRACE {name}"):
+        isolated._worker.evaluate(calc, request)
+    request["properties"] = ["energy" if name != "energy" else "forces"]
+    assert name not in isolated._worker.evaluate(calc, request)
+
+
+def test_reply_missing_requested_stress_is_rejected(potential, monkeypatch):
+    worker = potential.calculator()
+    try:
+        monkeypatch.setattr(worker.channel, "request", lambda **kwargs: {"energy": 0.0})
+        with pytest.raises(CalculatorExecutionError, match="requested stress"):
+            worker.get_stress(crystal())
+    finally:
+        worker.close()

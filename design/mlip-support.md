@@ -74,3 +74,8 @@ torch-geometric 2.8.1) passed CPU and MPS float32 direct ASE parity, stress
 derivatives (max error 1.57e-5 eV/Å³), fixed-cell Cu/Ni adhesion
 (0.20696216 and 0.20696208 eV/Å²). Standard backend only. No D3,
 CUDA tensor-product kernels or LAMMPS. 13 isolation checks passed.
+
+Review found that TensorPotential 0.6.2.2 can substitute zeros for absent
+model outputs. Guard raw per-call energy, forces and virial before caching
+and reject incomplete cells for GRACE stress. Mock missing-output and real
+EMT rank-deficient stress cases passed (7 focused).
