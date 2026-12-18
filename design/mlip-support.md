@@ -62,3 +62,9 @@ a Python 3.11 native pip dry run. CPU float64 segment_sum SavedModel adapter
 tested with mocks only, 21 isolated and manifest tests passed. Package and
 foundation weights use ASL. Local inference pending confirmation of eligible
 use. No weights fetched, no TensorFlow Metal support.
+
+CHGNet 0.4.2 with packaged MPtrj 0.3.0 only, float32 CPU and MPS,
+torch 2.8.0. Direct ASE parity, six stress derivatives (max error
+1.86e-5 eV/Å³) and fixed-cell adhesion (0.19093284 eV/Å²) passed on both.
+Upstream warns about tensor-to-scalar conversion in volume setup. Doctor
+now normalizes NumPy scalar energies for JSON. 16 focused tests passed.

@@ -125,7 +125,7 @@ class Potential:
             "version": None,
             "source": None,
             "device": self.device,
-            "dtype": None,
+            "dtype": self.options["worker"]["dtype"] if "worker" in self.options else None,
             "options": (
                 CalculatorSpec(
                     family=self.family,

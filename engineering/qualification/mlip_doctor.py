@@ -41,6 +41,12 @@ def direct(args):
         return TPCalculator(
             model=str(args.checkpoint), enable_uq_if_available=False, mode="diverse"
         )
+    if args.family == "chgnet":
+        from chgnet.model import CHGNet
+        from chgnet.model.dynamics import CHGNetCalculator
+
+        model = CHGNet.load(model_name="0.3.0", use_device=args.device)
+        return CHGNetCalculator(model=model, use_device=args.device)
     if args.family == "mace":
         import torch
         from mace.calculators import MACECalculator
@@ -59,7 +65,9 @@ def direct(args):
 
 def evaluate(calc, atoms):
     atoms.calc = calc
-    return dict(energy=atoms.get_potential_energy(), forces=atoms.get_forces().tolist())
+    return dict(
+        energy=float(atoms.get_potential_energy()), forces=atoms.get_forces().tolist()
+    )
 
 
 def stress_derivative(calc, atoms, dtype):

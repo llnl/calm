@@ -245,3 +245,12 @@ def test_mock_grace_uses_local_savedmodel_cpu(monkeypatch):
     tensor.dtype.name = "float32"
     with pytest.raises(ValueError, match="float64"):
         isolated._worker.grace_calculator("/local")
+
+
+def test_chgnet_rejects_unknown_checkpoint(tmp_path):
+    file = tmp_path / "0.3.0.pth.tar"
+    file.write_bytes(b"misleading name")
+    with pytest.raises(ValueError, match="packaged CHGNet"):
+        calm.Potential.isolated(
+            "chgnet", prefix=sys.prefix, checkpoint=file, dtype="float32"
+        )

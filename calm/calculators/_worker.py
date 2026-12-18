@@ -26,6 +26,10 @@ def runtime() -> dict:
             "mace-torch",
             "e3nn",
             "torch",
+            "chgnet",
+            "pymatgen",
+            "pymatgen-core",
+            "pymatgen_core",
             "matscipy",
             "tensorflow",
             "tf-keras",
@@ -92,6 +96,12 @@ def torch_calculator(spec: dict, path: str):
         if calc.head != settings["head"]:
             raise ValueError(f"Requested MACE head unavailable, got {calc.head!r}")
         model = calc.models[0]
+    elif spec["family"] == "chgnet":
+        from chgnet.model import CHGNet
+        from chgnet.model.dynamics import CHGNetCalculator
+
+        model = CHGNet.from_file(path, mlp_out_bias=False, version="0.3.0")
+        calc = CHGNetCalculator(model=model, use_device=device)
     else:
         raise ValueError("Unsupported worker calculator")
     parameter = next(model.parameters())

@@ -135,10 +135,10 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
             "tf-saved-model",
             "segment_sum",
         )
-    elif family == "mace":
+    elif family in ("mace", "chgnet"):
         if device not in ("cpu", "mps") or dtype not in ("float32", "float64"):
             raise CalculatorSpecError(
-                "MACE requires cpu or mps with float32 or float64."
+                f"{family} requires cpu or mps with float32 or float64."
             )
         if device == "mps" and dtype != "float32":
             raise CalculatorSpecError("MPS requires float32")
@@ -147,11 +147,24 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 "Supply an existing trusted local checkpoint file."
             )
         path = Path(checkpoint).expanduser().resolve(strict=True)
-        model, serialization, task = _worker.digest(path), "mace-model", "energy"
-        if head is None:
-            head = "Default"
-        if not isinstance(head, str) or not head.strip():
-            raise CalculatorSpecError("Provide a nonempty head name.")
+        model = _worker.digest(path)
+        if family == "chgnet":
+            if (
+                model
+                != "d14ab7c0f093efe64b60a7bcd540bca10e74fb7f46c86108a079af60524659d1"
+            ):
+                raise CalculatorSpecError(
+                    "Expected the packaged CHGNet 0.3.0 checkpoint"
+                )
+            if dtype != "float32" or head is not None:
+                raise CalculatorSpecError("CHGNet requires float32 and no head.")
+            serialization, task = "chgnet-0.3.0", "efsm"
+        else:
+            serialization, task = "mace-model", "energy"
+            if head is None:
+                head = "Default"
+            if not isinstance(head, str) or not head.strip():
+                raise CalculatorSpecError("Provide a nonempty head name.")
     else:
         raise CalculatorSpecError(f"Unsupported worker family {family!r}")
     binding = _Binding(
@@ -162,7 +175,12 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         runtime = channel.request()
     finally:
         channel.close()
-    package = {"mace": "mace-torch", "grace": "tensorpotential", "ase": "ase"}[family]
+    package = {
+        "chgnet": "chgnet",
+        "mace": "mace-torch",
+        "grace": "tensorpotential",
+        "ase": "ase",
+    }[family]
     if package not in runtime["packages"]:
         raise CalculatorBuildError(f"Missing {package} in worker prefix")
     worker = dict(
@@ -222,6 +240,8 @@ def create(spec: CalculatorSpec, binding: _Binding | None = None):
             super().calculate(atoms, properties, system_changes)
             self.results = {}
             atoms = self.atoms
+            if spec.family == "chgnet" and not atoms.pbc.all():
+                raise CalculatorExecutionError("CHGNet requires full periodicity")
             for name in ("initial_charges", "initial_magmoms"):
                 if atoms.has(name) and atoms.arrays[name].any():
                     raise CalculatorExecutionError(f"Unsupported worker input: {name}")
