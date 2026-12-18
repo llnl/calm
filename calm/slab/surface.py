@@ -19,8 +19,18 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
-from calm.slab.oriented._thickness import _SlabSizing
-from calm.slab.oriented.terminations import _build_terminations
+from calm.slab.oriented._thickness import (
+    _closing_count,
+    _conventional_floor,
+    _CutSize,
+    _SlabSizing,
+    interplanar_spacing_A,
+)
+from calm.slab.oriented.terminations import (
+    _analyze_terminations,
+    _build_terminations,
+    _minimum_cut_sizes,
+)
 from calm.slab.oriented.transforms import (
     ORIENTED_SLAB_TRANSFORMS_INFO_KEY,
     from_transforms_payload,
@@ -647,6 +657,120 @@ def _generation_settings(
     return symmetry_settings, common
 
 
+def _classification_settings(symmetry: dict[str, Any], common: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **symmetry,
+        "tolerance": common["layer_tolerance_A"],
+        "position_tolerance_frac": common["position_tolerance_frac"],
+        "stacking_tolerance_frac": common["stacking_tolerance_frac"],
+        "max_stacking_order": common["max_stacking_order"],
+    }
+
+
+def _surface_miller(miller: tuple[int, int, int]) -> tuple[int, int, int]:
+    if not isinstance(miller, tuple) or len(miller) != 3:
+        raise TypeError("miller must be a tuple of three exact integers.")
+    if any(isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) for value in miller):
+        raise TypeError("miller values must be exact integers.")
+    hkl = tuple(exact_integer(f"miller[{index}]", value) for index, value in enumerate(miller))
+    if hkl == (0, 0, 0):
+        raise ValueError("Miller index (0, 0, 0) is invalid.")
+    return hkl
+
+
+def _thickness_target(thickness: float) -> float:
+    if isinstance(thickness, (bool, np.bool_)) or not isinstance(thickness, Real):
+        raise TypeError("thickness must be a finite positive real number.")
+    try:
+        target = float(thickness)
+    except OverflowError as exc:
+        raise ValueError("thickness must be finite and positive.") from exc
+    if not isfinite(target) or target <= 0.0:
+        raise ValueError("thickness must be finite and positive.")
+    return target
+
+
+def _size_record(
+    minimum: _CutSize, count: int, step: float, order: int, sizing: _SlabSizing,
+) -> dict[str, Any]:
+    """Report one primitive surface cell without expanding its stacking repeat."""
+    assert sizing.target_width_A is not None
+    try:
+        span = minimum.span_A + (count - minimum.layers) * step
+    except OverflowError as exc:
+        raise ValueError("Normal repeat span exceeds the representable range in Å.") from exc
+    if not isfinite(span):
+        raise ValueError("Normal repeat span exceeds the representable range in Å.")
+    return {
+        "layers": count,
+        "thickness_A": span,
+        "overshoot_A": max(0.0, span - sizing.target_width_A),
+        "n_atoms": count * (minimum.atom_count // minimum.layers),
+        "parent_phase_steps": count % order,
+        "parent_bulk_closes": count % order == 0,
+        "within_layer_limit": count <= sizing.max_n_layers,
+    }
+
+
+def preview_thickness(
+    material: Material | Atoms,
+    *,
+    miller: tuple[int, int, int],
+    thickness: float,
+) -> list[dict[str, Any]]:
+    """Compare finite, exactly closing and shared slab sizes for each registered cut.
+
+    Use the same bulk input and signed conventional Miller triple as
+    ``generate_surfaces``. The positive target in Å excludes padding and gaps.
+    Each detached row contains ``minimum`` for that cut, ``exact`` for the
+    first whole normal repeat meeting the target and ``generation`` for
+    the shared count required by ``generate_surfaces(thickness=...)``.
+
+    Each size reports stacking steps, predicted atom span and overshoot
+    in Å, atoms per primitive surface cell, parent phase and closure.
+    ``within_layer_limit`` compares the count to the automatic thickness
+    limit. A shared count above the limit would be rejected by generation.
+    The exact order uses the stored primitive metric and may be much
+    larger than the first return within the classification tolerance.
+    Over-limit sizes are estimates only. Classification and input errors
+    propagate as in surface generation. No surface is saved or selected
+    and the input is unchanged.
+    """
+    source, standardization = _surface_material(material)
+    hkl = _surface_miller(miller)
+    target = _thickness_target(thickness)
+    sizing = _SlabSizing(target_width_A=target)
+    spacing = interplanar_spacing_A(source.conventional_atoms().cell.array, hkl)
+    floor = _conventional_floor(target, sizing.width_tolerance_A, spacing, sizing.max_n_layers)
+    bulk = _surface_bulk(source, standardization)
+    symmetry, common = _generation_settings(bulk.symprec, target)
+    one, cuts = _analyze_terminations(bulk, hkl, **_classification_settings(symmetry, common))
+    minima = _minimum_cut_sizes(bulk, hkl, one, cuts, sizing)
+    shared = max(floor, max(size.layers for size in minima.values()))
+    rows = []
+    for cut in cuts:
+        minimum = minima[cut["shift"]]
+        order = cut["normal_repeat_order"]
+        step = cut["normal_period_A"]
+        exact = _closing_count(minimum.layers, order)
+        rows.append({
+            "miller": hkl,
+            "termination_shift": cut["shift"],
+            "termination_top": cut["top_composition"],
+            "termination_bottom": cut["bottom_composition"],
+            "cut_fractional": cut["cut_fractional"],
+            "target_thickness_A": target,
+            "width_tolerance_A": sizing.width_tolerance_A,
+            "max_n_layers": sizing.max_n_layers,
+            "stacking_translation_order": cut["stacking_translation_order"],
+            "parent_normal_repeat_order": order,
+            "minimum": _size_record(minimum, minimum.layers, step, order, sizing),
+            "exact": _size_record(minimum, exact, step, order, sizing),
+            "generation": _size_record(minimum, shared, step, order, sizing),
+        })
+    return rows
+
+
 @observed
 def generate_surfaces(
     material: Material | Atoms,
@@ -669,13 +793,7 @@ def generate_surfaces(
     """
 
     source_material, standardization = _surface_material(material)
-    if not isinstance(miller, tuple) or len(miller) != 3:
-        raise TypeError("miller must be a tuple of three exact integers.")
-    if any(isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) for value in miller):
-        raise TypeError("miller values must be exact integers.")
-    hkl = tuple(exact_integer(f"miller[{index}]", value) for index, value in enumerate(miller))
-    if hkl == (0, 0, 0):
-        raise ValueError("Miller index (0, 0, 0) is invalid.")
+    hkl = _surface_miller(miller)
     if (layers is None) == (thickness is None):
         raise ValueError("Supply exactly one of layers or thickness.")
     if layers is not None:
@@ -687,11 +805,7 @@ def generate_surfaces(
         size_mode = "layers"
         sizing = _SlabSizing(layers=resolved_layers)
     else:
-        if isinstance(thickness, (bool, np.bool_)) or not isinstance(thickness, Real):
-            raise TypeError("thickness must be a finite positive real number.")
-        target_thickness = float(thickness)
-        if not isfinite(target_thickness) or target_thickness <= 0.0:
-            raise ValueError("thickness must be finite and positive.")
+        target_thickness = _thickness_target(thickness)
         requested_layers = None
         size_mode = "thickness"
 
@@ -717,11 +831,7 @@ def generate_surfaces(
         vacuum=resolved_vacuum,
         reduce_inplane=True,
         center_slab=True,
-        tolerance=common["layer_tolerance_A"],
-        position_tolerance_frac=common["position_tolerance_frac"],
-        stacking_tolerance_frac=common["stacking_tolerance_frac"],
-        max_stacking_order=common["max_stacking_order"],
-        **symmetry_settings,
+        **_classification_settings(symmetry_settings, common),
     )
     surfaces: list[Surface] = []
     for item in generated:

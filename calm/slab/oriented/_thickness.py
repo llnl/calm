@@ -13,6 +13,8 @@ from calm.slab.oriented._lattice import _check_signed_range
 
 SLAB_TARGET_WIDTH_POLICY = "minimum_cartesian_atom_span"
 SLAB_TARGET_WIDTH_POLICY_VERSION = 1
+_WIDTH_TOLERANCE_A = 1e-4
+_MAX_WIDTH_LAYERS = 10
 
 
 class SlabThicknessLimitError(ValueError):
@@ -115,6 +117,14 @@ def target_width_policy_metadata() -> dict[str, object]:
     }
 
 
+def _conventional_floor(target: float, tolerance: float, spacing: float, cap: int) -> int:
+    """Initial count for the shared width policy, before enforcing its cap."""
+    estimate = max(target - tolerance, 0.0) / spacing
+    if not isfinite(estimate):
+        raise SlabThicknessLimitError(f"target_width exceeds max_n_layers={cap}.")
+    return max(1, ceil(estimate) + 1)
+
+
 def plan_target_width_layers(
     cell_rows_A: object,
     hkl: Iterable[object],
@@ -136,11 +146,7 @@ def plan_target_width_layers(
     cap = _positive_integer("max_n_layers", max_n_layers)
     hkl_reduced = reduce_miller_index(hkl)
     spacing = interplanar_spacing_A(cell_rows_A, hkl_reduced)
-    effective_target = max(target - tolerance, 0.0)
-    estimate = effective_target / spacing
-    if not isfinite(estimate):
-        raise SlabThicknessLimitError(f"target_width exceeds max_n_layers={cap}.")
-    required = max(1, int(ceil(estimate)) + 1)
+    required = _conventional_floor(target, tolerance, spacing, cap)
     if required > cap:
         raise SlabThicknessLimitError(
             "target_width requires at least "
@@ -188,9 +194,9 @@ class _SlabSizing:
 
     layers: int | None = None
     target_width_A: float | None = None
-    width_tolerance_A: float = 1e-4
+    width_tolerance_A: float = _WIDTH_TOLERANCE_A
     minimum_layers: int = 1
-    max_n_layers: int = 10
+    max_n_layers: int = _MAX_WIDTH_LAYERS
     exact_closure: bool = False
     max_span_A: float | None = None
     max_atoms: int | None = None
@@ -202,8 +208,8 @@ class _SlabSizing:
         hkl: Iterable[int],
         *,
         target_width_A: float,
-        width_tolerance_A: float = 1e-4,
-        max_n_layers: int = 10,
+        width_tolerance_A: float = _WIDTH_TOLERANCE_A,
+        max_n_layers: int = _MAX_WIDTH_LAYERS,
     ) -> _SlabSizing:
         """Preserve the conventional estimate as the version-1 count floor."""
         plan = plan_target_width_layers(
@@ -293,7 +299,7 @@ class _SlabSizing:
             counts = {}
             for shift, span in spans.items():
                 needed = _minimum_steps(span, step, target, tol + uncertainty)
-                count = ((max(needed, floor) + q - 1) // q) * q
+                count = _closing_count(max(needed, floor), q)
                 if count > cap:
                     raise SlabThicknessLimitError(
                         f"Shift {shift} requires {count} steps ({count * atoms} atoms), "
@@ -319,6 +325,11 @@ class _SlabSizing:
             excess = 0.0 if target is None else max(0.0, span - target)
             sizes[shift] = _CutSize(count, span, count * atoms, excess)
         return sizes
+
+
+def _closing_count(minimum: int, order: int) -> int:
+    """Round up in integer arithmetic even for long formal lattice repeats."""
+    return ((minimum + order - 1) // order) * order
 
 
 def _span_roundoff(count: int, step: float) -> float:

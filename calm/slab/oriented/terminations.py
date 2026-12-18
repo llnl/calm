@@ -15,12 +15,13 @@ from __future__ import annotations
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
+from math import ulp
 from typing import TYPE_CHECKING, Any, Iterable, NamedTuple
 
 import numpy as np
 
 from calm.slab.oriented._primitive import PrimitiveNormalRepeat, primitive_normal_repeat
-from calm.slab.oriented._thickness import _CutSize, _SlabSizing
+from calm.slab.oriented._thickness import _CutSize, _SlabSizing, _minimum_steps, _span_roundoff
 from calm.slab.oriented.termination_identity import (
     DecoratedLayerAtom,
     DecoratedPeriodicLayer,
@@ -693,6 +694,92 @@ def _verify_cut_images(
         raise ValueError("The selected cut has inconsistent primitive site images.")
 
 
+def _cut_spans(
+    one: OrientedSlabResult, candidates: list[dict[str, Any]]
+) -> dict[int, float]:
+    """Measure the single-step site extrema, including corrugated faces."""
+    step = candidates[0]["normal_period_A"]
+    z = one.block.positions[:, 2]
+    return {
+        item["shift"]: float(np.ptp((z - item["cut_fractional"] * step) % step))
+        for item in candidates
+    }
+
+
+def _repeated_block(
+    bulk: Bulk,
+    hkl: tuple[int, int, int],
+    one: OrientedSlabResult,
+    count: int,
+    *,
+    reduce_inplane: bool,
+) -> OrientedSlabResult:
+    """Use the classified block itself when its size and basis already match."""
+    from calm.slab.oriented.model import build_oriented_slab
+
+    if count == 1 and reduce_inplane:
+        return one
+    return build_oriented_slab(
+        bulk, hkl=hkl, layers=count, vacuum=None, reduce_inplane=reduce_inplane,
+        center_slab=False, wrap=True,
+    )
+
+
+def _measure_cut(
+    one: OrientedSlabResult, repeated: OrientedSlabResult, cut: float, size: _CutSize
+) -> tuple[Atoms, float]:
+    """Verify the finite images and measure their span before adding padding."""
+    shifted = _shift_periodic_cut(repeated.block, cut, repeat_count=size.layers)
+    _verify_cut_images(one, repeated, shifted, cut, size)
+    return shifted, float(np.ptp(shifted.positions[:, 2]))
+
+
+def _minimum_cut_sizes(
+    bulk: Bulk,
+    hkl: tuple[int, int, int],
+    one: OrientedSlabResult,
+    candidates: list[dict[str, Any]],
+    sizing: _SlabSizing,
+) -> dict[int, _CutSize]:
+    """Preview independent finite cuts, measuring only in-budget rounding ties."""
+    step = candidates[0]["normal_period_A"]
+    spans = _cut_spans(one, candidates)
+    atoms = len(one.block)
+    target = sizing.target_width_A
+    assert target is not None
+    if ulp(target) >= step:
+        raise ValueError("Requested thickness is too large to distinguish adjacent stacking steps.")
+    tol = sizing.width_tolerance_A
+    uncertainty = _span_roundoff(sizing.max_n_layers, step)
+    sizes = {}
+    ties: dict[int, list[dict[str, Any]]] = {}
+    for item in candidates:
+        shift = item["shift"]
+        count = _minimum_steps(spans[shift], step, target, tol + uncertainty)
+        span = spans[shift] + (count - 1) * step
+        if count <= sizing.max_n_layers and span + tol <= target + uncertainty:
+            ties.setdefault(count, []).append(item)
+        elif span + tol < target:
+            # Never allocate an over-budget slab to resolve a numerical tie.
+            count += 1
+            span = spans[shift] + (count - 1) * step
+        sizes[shift] = _CutSize(count, span, count * atoms, max(0.0, span - target))
+
+    # At a tolerance boundary use the same rounded ASE images and final
+    # acceptance test as generation. Share one block for all tied cuts.
+    for count, group in ties.items():
+        repeated = _repeated_block(bulk, hkl, one, count, reduce_inplane=True)
+        for item in group:
+            shift, cut = item["shift"], item["cut_fractional"]
+            _, span = _measure_cut(one, repeated, cut, sizes[shift])
+            n = count
+            if not sizing.accepts(sizes[shift], span, shift=shift):
+                n += 1
+                span = spans[shift] + count * step
+            sizes[shift] = _CutSize(n, span, n * atoms, max(0.0, span - target))
+    return sizes
+
+
 def _build_terminations(
     bulk: Bulk,
     hkl: tuple[int, int, int],
@@ -705,18 +792,11 @@ def _build_terminations(
     **classification: Any,
 ) -> list[EnumeratedTermination]:
     """Build one periodic block per distinct count and retain canonical order."""
-    from calm.slab.oriented.model import build_oriented_slab
-
     one, candidates = _analyze_terminations(bulk, hkl, **classification)
     if termination_shift is not None:
         candidates = [_candidate_for_shift(candidates, termination_shift)]
     step = candidates[0]["normal_period_A"]
-    # Measure actual sites. A layer centroid can hide a corrugated face.
-    z = one.block.positions[:, 2]
-    spans = {
-        item["shift"]: float(np.ptp((z - item["cut_fractional"] * step) % step))
-        for item in candidates
-    }
+    spans = _cut_spans(one, candidates)
     order = candidates[0]["normal_repeat_order"]
     sizes = sizing.plan(
         spans,
@@ -733,19 +813,7 @@ def _build_terminations(
         # rebuilding its block or retaining earlier blocks in memory.
         count = min(groups)
         group = groups.pop(count)
-        result = (
-            one
-            if count == 1 and reduce_inplane
-            else build_oriented_slab(
-                bulk,
-                hkl=hkl,
-                layers=count,
-                vacuum=None,
-                reduce_inplane=reduce_inplane,
-                center_slab=False,
-                wrap=True,
-            )
-        )
+        result = _repeated_block(bulk, hkl, one, count, reduce_inplane=reduce_inplane)
         missed = []
         if not sizing.exact_closure:
             group.sort(key=lambda item: sizes[item["shift"]].span_A)
@@ -753,9 +821,7 @@ def _build_terminations(
             shift = item["shift"]
             cut = item["cut_fractional"]
             size = sizes[shift]
-            shifted = _shift_periodic_cut(result.block, cut, repeat_count=count)
-            _verify_cut_images(one, result, shifted, cut, size)
-            measured = float(np.ptp(shifted.positions[:, 2]))
+            shifted, measured = _measure_cut(one, result, cut, size)
             if not sizing.accepts(size, measured, shift=shift):
                 if not sizing.exact_closure:
                     missed = group

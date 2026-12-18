@@ -53,6 +53,48 @@ standardized conventional basis in `material.conventional_atoms().cell`
 before considering another orientation. Increasing the slab
 thickness or vacuum does not change the classification bound.
 
+## Preview thickness before building
+
+Use `calm.preview_thickness` to compare slab sizes for every registered
+cut. For example, the outermost atoms of Li₂O(111) can be closer together
+on one termination than on another, even at the same step count.
+
+```python
+import calm
+
+oxide = calm.tutorial_structure("li2o")
+rows = calm.preview_thickness(oxide, miller=(1, 1, 1), thickness=7.0)
+for row in rows:
+    print(row["termination_shift"], row["minimum"]["layers"],
+          row["exact"]["layers"], row["generation"]["layers"])
+```
+
+| Shift | Top / bottom | Minimum steps | Exactly closing steps | Current generation steps |
+| ---: | --- | ---: | ---: | ---: |
+| 0 | O / Li | 3 | 3 | 4 |
+| 1 | Li / Li | 4 | 6 | 4 |
+| 2 | Li / O | 3 | 3 | 4 |
+
+- `minimum` gives the smallest count meeting the target for that cut,
+  allowing 0.0001 Å of numerical tolerance.
+- `exact` gives the first compatible count that also completes a whole
+  number of parent lattice repeats. For shift 1 this means 18 atoms
+  spanning 14.778 Å, well above the 7 Å request.
+- `generation` predicts the shared count used by
+  `generate_surfaces(..., thickness=7.0)`. CALM starts with an estimate
+  from conventional plane spacing and requires every cut to meet the target.
+
+Inspect `thickness_A`, `overshoot_A` and `n_atoms` in each size before
+choosing. Counts are for one primitive surface cell. If
+`row["generation"]["within_layer_limit"]` is false, automatic generation
+would reject the request. A small stacking shift within tolerance can
+still give an enormous exact repeat in the stored lattice. Check the
+size before using an explicit count.
+
+To build the six-step Li/Li model deliberately, use
+`calm.generate_surfaces(oxide, miller=(1, 1, 1), layers=6).one(termination_shift=1)`.
+Previewing leaves the input unchanged and requires no project or calculator.
+
 ## Use surfaces directly or save them
 
 Standalone surfaces are ready for matching:

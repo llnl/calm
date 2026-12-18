@@ -127,6 +127,13 @@ def _run_guide_example(heading):
     return namespace
 
 
+def test_guide_previews_each_registered_oxide_cut(capsys):
+    rows = _run_guide_example("Preview thickness before building")["rows"]
+    assert capsys.readouterr().out.splitlines() == ["0 3 3 4", "1 4 6 4", "2 3 3 4"]
+    assert rows[1]["exact"]["n_atoms"] == 18
+    assert round(rows[1]["exact"]["thickness_A"], 3) == 14.778
+
+
 def test_guide_series_preserves_maps_and_both_registries(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     series = _run_guide_example("Grow Cu without changing either contact")["series"]

@@ -55,6 +55,7 @@ provides signatures and result attributes.
 | calm.optimize_bulk | function | science | Optimize a periodic bulk with an ASE calculator or Potential. |
 | calm.Surface | class | results | A realized, detached finite slab derived from one bulk ``Material``. |
 | calm.SurfaceCollection | class | results | Small immutable ordered result sequence from surface generation. |
+| calm.preview_thickness | function | science | Compare finite, exactly closing and shared slab sizes for each registered cut. |
 | calm.generate_surfaces | function | science | Generate every baseline decorated termination as standalone surfaces. |
 | calm.search_interfaces | function | science | Search two ordered Surface snapshots using CALM's coupled-v2 kernel. |
 | calm.InterfaceSearchResult | class | results | Immutable result of one completed standalone interface search. |

@@ -204,10 +204,10 @@ existing public entry points and keep the historical fixtures intact.
 
 ## Decisions for the owner before public behavior changes
 
-* **Sizing.** Recommend keeping exact counts hard, resolving a minimum
-  separately for each cut, and showing a size preview with optional upper
-  limits. Confirm whether new thickness requests should require exact bulk
-  closure and how to handle impractical overshoot or differing counts.
+* **Sizing.** The approved thickness preview reports both policies per cut
+  and the current shared generation count. Explicit counts remain hard.
+  Choosing a policy for automatic construction and configuring its size
+  limits are separate follow-up work.
 * **Approximation (approved for ST05).** Shear requires an explicit request
   and a caller-supplied dimensionless upper bound on \(\|r\|/H\). Report
   principal logarithmic strains separately. Require a classified cut and
@@ -220,6 +220,56 @@ existing public entry points and keep the historical fixtures intact.
 * **Thickness series.** Public anchoring, exact-closure requests and
   handling changed identities for future sizing rules remain open.
   No implicit migration or reclassification.
+
+## Thickness workflow after ST08
+
+- [x] **Preview sizes.** The approved
+  [`calm.preview_thickness`](../docs/use/surfaces.md#preview-thickness-before-building)
+  returns detached rows in registered order. Each compares the finite
+  minimum, the first whole parent repeat meeting the target and the shared
+  count required by generation. The ten-step limit governs automatic
+  generation. Larger counts are projections only. No changes to surface
+  selection, construction defaults, scientific IDs or storage were required.
+  - On `dfcda1e`, 154 baseline checks passed. Cu(111) at 8 Å gave five
+    steps. The preview additionally reports six for exact closure.
+    Li₂O(111) at 7 Å gives minima 3/4/3, exact counts 3/6/3 and a shared
+    count of four. At 5.7 Å every minimum is three, while the conventional
+    estimate still requires four. For Cu(210) at 7.5 Å, the preview
+    reports 11 and 20 steps even though generation rejects the request.
+  - [Build-count checks](../tests/slab/test_cut_sizing.py) observed one
+    classification block per ordinary or oversized request. At 9.0251 Å
+    Cu(100) also needed a six-step block for the rounding tie. Its measured
+    span fell just below the tolerance and the preview correctly gave seven.
+    The exact repeat order is never an allocation bound.
+  - [Regression controls](../tests/slab/test_thickness_preview.py) cover
+    signed and noncoprime indices, site extrema, detached results, closure,
+    classification, limits and numerical precision. Science and quality
+    review prompted the extreme-target guard and controls where the shared
+    count alone exceeds the cap. Architecture review checked that ordinary
+    generation and the preview share verified image construction.
+  - A disposable comparison used Cu, Ni, LiF and Li₂O on (100), (111)
+    and (210) at 0.0001, 5.7, 7.5, 9.0251 and 14 Å. Explicit builds for
+    counts 1 through 10 verified the first admissible minimum and exact
+    repeat against all 85 cut rows from 60 requests. All 51 successful
+    generation requests (75 cuts) matched in shift, step and atom counts
+    and within 2 × 10⁻⁸ Å in span. All nine predicted rejections occurred.
+  - The first focused run caught a stale documentation export count
+    (206 passed, one failed). Updating just the count gave 208 passes
+    with the additional cap test. The first wider run caught a duplicated
+    block construction path (931 passed, one failed). Sharing the block
+    builder and span measurement preserved the provenance check. After
+    the fix 48 targeted checks passed, then 933 tests passed in 70.72 s
+    with no failures, errors or skips in a disposable source copy with
+    ASE/EMT enabled. This covered slabs, symmetry, public workflows,
+    architecture, matching, fixed contacts, energy, replay, regression,
+    tutorials and affected documentation contracts. Ruff, the public API
+    consistency checker and strict MkDocs passed. All nine surface guide
+    examples ran and the selected six-step Li/Li build gave 18 atoms
+    spanning 14.777510 Å.
+- [ ] **Next, grow from an existing unrelaxed interface.** Preserve the
+  chosen cuts, stacking phases, in-plane maps, deformation and both
+  contacts. Follow with configurable sizing policies, then thickness
+  series and energy convergence workflows.
 
 ## Implementation evidence
 

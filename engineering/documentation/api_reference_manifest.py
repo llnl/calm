@@ -566,6 +566,18 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
 
 
 _SCIENTIFIC_NOTES = {
+    "preview_thickness": """Return one detached dictionary per registered cut, in generation order.
+Use a positive minimum atom span in Å and signed Miller indices in the
+standardized conventional frame. Each row identifies the shift, faces and
+cut fraction. Compare `minimum` for that cut, `exact` for whole parent
+repeats and `generation` for the current shared count. Each reports
+`layers`, `thickness_A`, `overshoot_A`, `n_atoms`, `parent_phase_steps`,
+`parent_bulk_closes` and `within_layer_limit`. Counts exclude in-plane
+replication. A shared count exceeding `max_n_layers` predicts rejection.
+The exact `parent_normal_repeat_order` can greatly exceed the approximate
+`stacking_translation_order`. No surface is selected or saved. Invalid
+inputs and exhausted classification raise as in `generate_surfaces`.
+See [Preview thickness before building](../../use/surfaces.md#preview-thickness-before-building).""",
     "generate_surfaces": """Supply either `layers` for an exact stacking count or `thickness`
 for a minimum atom span in Å. Omit `vacuum` for an interface. A positive
 value pads each side of an isolated slab in Å. Use `build(gap=...)` for

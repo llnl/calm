@@ -166,6 +166,15 @@
       ]
     },
     {
+      "name": "preview_thickness",
+      "import_path": "calm.preview_thickness",
+      "kind": "function",
+      "implementation": "calm.slab.surface.preview_thickness",
+      "group": "science",
+      "purpose": "Compare finite, exactly closing and shared slab sizes for each registered cut.",
+      "members": []
+    },
+    {
       "name": "generate_surfaces",
       "import_path": "calm.generate_surfaces",
       "kind": "function",

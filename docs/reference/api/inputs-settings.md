@@ -94,6 +94,32 @@ calm.optimize_bulk(
 ) -> BulkOptimizationResult
 ```
 
+## `preview_thickness` { #preview-thickness }
+
+Import: `calm.preview_thickness`. Compare finite, exactly closing and shared slab sizes for each registered cut.
+
+```text
+calm.preview_thickness(
+    material: Material | Atoms,
+    *,
+    miller: tuple[int, int, int],
+    thickness: float,
+) -> list[dict[str, Any]]
+```
+
+Return one detached dictionary per registered cut, in generation order.
+Use a positive minimum atom span in Å and signed Miller indices in the
+standardized conventional frame. Each row identifies the shift, faces and
+cut fraction. Compare `minimum` for that cut, `exact` for whole parent
+repeats and `generation` for the current shared count. Each reports
+`layers`, `thickness_A`, `overshoot_A`, `n_atoms`, `parent_phase_steps`,
+`parent_bulk_closes` and `within_layer_limit`. Counts exclude in-plane
+replication. A shared count exceeding `max_n_layers` predicts rejection.
+The exact `parent_normal_repeat_order` can greatly exceed the approximate
+`stacking_translation_order`. No surface is selected or saved. Invalid
+inputs and exhausted classification raise as in `generate_surfaces`.
+See [Preview thickness before building](../../use/surfaces.md#preview-thickness-before-building).
+
 ## `generate_surfaces` { #generate-surfaces }
 
 Import: `calm.generate_surfaces`. Generate every baseline decorated termination as standalone surfaces.

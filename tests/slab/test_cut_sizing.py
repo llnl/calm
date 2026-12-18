@@ -124,6 +124,40 @@ def test_public_width_keeps_shared_count_and_conventional_floor(builds):
     assert builds == [1, 4, 1, 2]
 
 
+def test_preview_only_builds_a_repeated_block_to_resolve_a_rounding_tie(builds):
+    source = calm.tutorial_structure("cu")
+    for hkl, target, minimum, exact in (
+        ((1, 1, 1), 8, 5, 6),
+        ((2, 1, 0), 7.5, 11, 20),
+        ((1, 0, 0), 100, 57, 58),
+        ((1, 0, 0), 9.0251, 7, 8),
+    ):
+        row, = calm.preview_thickness(source, miller=hkl, thickness=target)
+        assert row["minimum"]["layers"] == row["generation"]["layers"] == minimum
+        assert row["exact"]["layers"] == exact
+        assert row["generation"]["within_layer_limit"] is (minimum <= 10)
+        assert row["exact"]["within_layer_limit"] is (exact <= 10)
+    # The final target misses at six by ~4e-12 Å. No seven-step
+    # materialization or over-limit allocation is needed to preview it.
+    assert builds == [1, 1, 1, 1, 6]
+
+
+def test_preview_distinguishes_a_short_return_from_the_stored_metric(builds):
+    source = Atoms("Si", cell=[[3, 0, 0], [0.5, 4, 0], [0.875, 1, 5]], pbc=True)
+    row, = calm.preview_thickness(source, miller=(0, 0, 1), thickness=12)
+    # c advances by (a + b) / 4 within the classification tolerance.
+    # Standardizing the cell can perturb that rational relation.
+    assert row["stacking_translation_order"] == 4
+    assert row["minimum"]["layers"] == 4
+    assert builds == [1]
+    surface = calm.generate_surfaces(source, miller=(0, 0, 1), layers=4).one()
+    order = surface.generation["construction"]["parent_normal_repeat_order"]
+    assert row["parent_normal_repeat_order"] == order
+    assert row["exact"]["layers"] == row["exact"]["n_atoms"] == order
+    assert row["minimum"]["parent_bulk_closes"] is (order == 4)
+    assert row["exact"]["within_layer_limit"] is (order <= 10)
+
+
 @pytest.mark.parametrize("internal", [True, False])
 def test_width_skips_intermediate_blocks(builds, internal):
     cu = calm.tutorial_structure("cu")
