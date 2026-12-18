@@ -30,7 +30,7 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
       - name: Install documentation dependencies
-        run: python -m pip install -e ".[docs]"
+        run: python -m pip install -e ".[docs,science]"
       - name: Build strict documentation
         env:
           NO_MKDOCS_2_WARNING: "1"

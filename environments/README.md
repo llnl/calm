@@ -47,7 +47,8 @@ python -m mkdocs serve
 ```
 
 For an existing environment without the documentation tools, install
-`python -m pip install -e ".[docs]"`. For test and notebook tools use
+`python -m pip install -e ".[docs,science]"` to enable build-time scientific
+examples. For test and notebook tools use
 `python -m pip install -e ".[dev]"`.
 
 CALM uses `mkdocs>=1.6,<2`. New environments created from `calm.yml` and
