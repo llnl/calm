@@ -32,6 +32,7 @@ def test_interface_root_contains_only_shared_composition_modules() -> None:
     assert _python_names(interface) == {
         "__init__.py",
         "_candidate_view.py",
+        "_result_validation.py",
         "config.py",
         "derived_interface_contract.py",
         "model.py",
