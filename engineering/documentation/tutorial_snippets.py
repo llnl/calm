@@ -43,7 +43,8 @@ SECTIONS = {
         "refine-build": ("search", "interface"),
         "refine-strain-registry": ("strain", "registry.write_table"),
         "refine-relaxation": ("fixed_cell", "if not relaxation.converged"),
-        "refine-energies": ("convention", "energy"),
+        "refine-energies": ("raw", "adhesion"),
+        "refine-save": ("project_dir", "with calm.open_project"),
     },
 }
 DIRECTIVE = re.compile(r'^```python\n--8<-- "([^":\n]+):([\w-]+)"\n```$', re.MULTILINE)

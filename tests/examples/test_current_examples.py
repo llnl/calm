@@ -133,6 +133,9 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
         assert (project.potential.family, project.potential.model) == ("ase", "EMT")
         strain, registry, relaxed, adhesion = (project.load(name) for name in ("strain", "registry", "relaxation", "adhesion"))
     assert strain.status == registry.status == "completed"
+    assert [point.alpha for point in strain.points] == [0.0, 0.5, 1.0]
+    assert strain.best_interface.alpha == min(strain.points, key=lambda point: point.objective_value).alpha
+    assert registry.best_translation == registry.best_interface.translation
     for interface in (strain.source_interface, strain.best_interface, relaxed.input_interface):
         _assert_initial_contacts(
             interface, 2.4, inside=({"Cu"}, {"Ni"}), across_boundary=({"Ni"}, {"Cu"})
@@ -156,6 +159,13 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
     expected = (sum(ref.total_energy_eV for ref in refs) - adhesion.energy.total_energy_eV) / (2 * relaxed.interface.area_A2)
     assert adhesion.value_eV_per_A2 == pytest.approx(expected, rel=0, abs=1e-12)
     out = root / "outputs"
+    trials = _rows(out / "refinement-registry.csv")
+    assert len(trials) == 17  # Starting position and 16 proposals.
+    best = min(trials, key=lambda row: float(row["objective_value"]))
+    np.testing.assert_allclose(json.loads(best["translation"]), registry.best_translation, rtol=0, atol=1e-8)
+    result, = _rows(out / "relaxation-results.csv")
+    assert result["converged"] == "True" and int(result["n_steps"]) == relaxed.n_steps
+    assert float(result["max_force_eV_per_A"]) == relaxed.max_force_eV_per_A
     raw, = _rows(out / "raw-energies.csv")
     assert raw["interface_id"] == relaxed.interface.scientific_id
     assert float(raw["total_energy_eV"]) == adhesion.energy.total_energy_eV

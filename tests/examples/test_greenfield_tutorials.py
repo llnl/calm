@@ -114,7 +114,10 @@ def test_tutorial_sources_use_only_the_top_level_calm_api() -> None:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     assert not alias.name.startswith("calm."), (name, alias.name)
-        assert "import calm" in text or "from calm import" in text
+        assert any(
+            isinstance(node, ast.Import) and any(alias.name == "calm" and alias.asname is None for alias in node.names)
+            for node in tree.body
+        ), name
         assert "tutorial_structure" in text
         assert "examples/Structures" not in text
         assert "EXAMPLES_DIR" not in text
@@ -221,9 +224,16 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
         "work_of_adhesion_relaxed_surfaces"
     )
     assert summary["refinement_ok"] is True
-    assert int(summary["relaxation_results"]) >= 1
-    assert int(summary["raw_energy_results"]) >= 1
-    assert int(summary["thermodynamic_results"]) >= 1
+    assert "Best sampled alpha = 1, shift =" in result.stdout
+    assert "Converged in" in result.stdout and "eV/Å" in result.stdout
+    assert "EMT demonstration work of adhesion = 2.0207 J/m²" in result.stdout
+    for field, filename in (
+        ("relaxation_results", "relaxation-results.csv"),
+        ("raw_energy_results", "raw-energies.csv"),
+        ("thermodynamic_results", "work-of-adhesion.csv"),
+    ):
+        with (work_dir / "outputs" / filename).open(newline="", encoding="utf-8") as stream:
+            assert summary[field] == len(list(csv.DictReader(stream))) == 1
 
 
 def test_canonical_tutorial_work_directories_live_under_examples() -> None:

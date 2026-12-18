@@ -36,11 +36,26 @@ python examples/03_refine_relax_evaluate.py \
 
 ## Configure the calculator and prepare bulk structures
 
+Follow `run()` in `examples/03_refine_relax_evaluate.py`. To run the excerpts
+in a notebook, set up a fresh output directory first.
+
+```python
+from pathlib import Path
+import calm
+
+root = Path("my-cu-ni-calculation")
+output = root / "outputs"
+output.mkdir(parents=True)
+```
+
 ```python
 --8<-- "examples/03_refine_relax_evaluate.py:refine-configure-materials"
 ```
 
-`Potential(family="ase", model="EMT")` is a lazy calculator specification. The script passes it explicitly to each calculation. Opening the new project with `potential=potential` fixes that project to the same EMT specification.
+`calm.Potential` describes the calculator to use throughout the lesson.
+`calm.optimize_bulk` takes a bulk structure and returns a result. Check
+`result.converged` before passing `result.material` to surface generation.
+The Cu slab becomes A and the Ni slab becomes B.
 
 The script allows up to 100 steps to reach a force threshold of 0.03 eV/Å. Since `relax_cell=False`, the bulk lattice parameters remain at their input values.
 
@@ -62,17 +77,26 @@ Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at bo
 --8<-- "examples/03_refine_relax_evaluate.py:refine-strain-registry"
 ```
 
-The strain-partition scan evaluates three allocations:
+The initial build uses `alpha=0.4`. The scan compares three other ways of
+sharing the strain at the same fractional shift.
 
 | `alpha` | Interpretation |
 |---:|---|
 | `0.0` | Leave A (Cu) unstretched and deform B (Ni). |
-| `0.5` | Geometric midpoint of the strain-partition path, not necessarily equal elastic strain. |
+| `0.5` | Use the geometric midpoint of the path. The elastic strains can differ. |
 | `1.0` | Leave B (Ni) unstretched and deform A (Cu). |
 
-The target metric is raw potential-energy density in eV/Å². CALM then explores periodic in-plane registry translations using 16 steps, a translation step of `0.08`, and explicit seed `20260801`. Changing only the vacuum around the input slabs leaves the sampling seed unchanged.
+Read the two `best_interface` results in order.
 
-The script saves the scan and registry results under the project names `strain` and `registry`.
+1. `strain.best_interface` has the lowest sampled potential energy per area.
+   For these inputs the scan chooses `alpha=1`, leaving Ni unstretched.
+2. `registry.best_interface` holds that partition fixed and uses the
+   lowest-energy shift found in the walk. The 16 proposals use a fractional
+   step of 0.08 and seed `20260801`. The chosen shift is near `(0, 1)`,
+   close to `(0, 0)` under in-plane periodicity.
+
+Check `refinement-registry.csv`. Compare the row with the lowest
+`objective_value` to the last row. The walk can end away from its best point.
 
 ## Relax the registry-refined interface
 
@@ -80,15 +104,14 @@ The script saves the scan and registry results under the project names `strain` 
 --8<-- "examples/03_refine_relax_evaluate.py:refine-relaxation"
 ```
 
-The relaxation starts from `registry.best_interface` and uses:
+The fixed-cell relaxation starts from `registry.best_interface`. The optimizer has up
+to 100 steps to bring the maximum force below 0.5 eV/Å.
+With `relax_cell=False`, the coherent cell stays fixed. The atoms can move,
+so the two gaps can change from their initial 2.4 Å.
 
-- a force threshold of `0.5` eV/Å;
-- at most 100 optimization steps; and
-- `relax_cell=False`.
-
-The cell vectors stay fixed, preserving the coherent in-plane match. The atoms can move, so the two gaps can change from their initial 2.4 Å during relaxation.
-
-A converged relaxation meets the chosen force threshold. This alone cannot establish a local minimum. It does not prove global stability.
+Convergence at this threshold does not prove global stability or even
+establish a local minimum. If relaxation fails, the script stops before
+it calculates adhesion.
 
 ## Evaluate raw and referenced energies
 
@@ -96,18 +119,19 @@ A converged relaxation meets the chosen force threshold. This alone cannot estab
 --8<-- "examples/03_refine_relax_evaluate.py:refine-energies"
 ```
 
-The tutorial declares:
-
-```python
-EnergyConvention(
-    formula="work_of_adhesion_relaxed_surfaces",
-    n_interfaces=2,
-)
-```
+`calm.evaluate_energy` gives the total energy in eV of the relaxed
+bicrystal. To calculate work of adhesion, CALM also needs the energies
+of the separated slabs. The convention
+`work_of_adhesion_relaxed_surfaces` with `n_interfaces=2` accounts for
+both periodic contacts.
 
 For this convention, CALM separates the two slabs from the relaxed bicrystal. The argument `reference_vacuum=8.0` adds 8 Å to **each side** of each slab, leaving 16 Å between periodic images at cleavage. CALM then relaxes each isolated slab at fixed cell using the same EMT calculator specification.
 
-Try changing only `reference_vacuum` and evaluating the references again with the same `relaxation` and `raw` results. The default is 10 Å per side. Check convergence for your own system and calculator.
+**Try a different reference vacuum.** In a notebook, change only
+`reference_vacuum` to 10.0 (the default per side). Rerun the
+`references` and `adhesion` assignments. Compare `adhesion.value_J_per_m2`
+with the 8 Å result. Reuse the same `relaxation` and `raw` because neither
+the registry search nor the bicrystal depends on this padding.
 
 The work of adhesion is
 
@@ -118,18 +142,24 @@ W_\mathrm{ad}
      {n_\mathrm{int} A},
 \]
 
-where:
-
-- \(E_\mathrm{int}\) is the relaxed interface-cell energy;
-- \(E_A^\mathrm{rel}\) and \(E_B^\mathrm{rel}\) are the independently relaxed fixed-cell surface-reference energies;
-- \(A\) is the selected interface area; and
-- \(n_\mathrm{int}=2\) counts both interfaces in the periodic cell. Dividing by \(2A\) gives the average work of adhesion across the two interfaces.
+where the numerator is the sum of the two relaxed slab totals in eV
+minus the relaxed bicrystal energy. Each contact has area \(A\).
+Dividing by \(2A\) gives the average work of adhesion over both contacts.
 
 The raw energies remain separate from the derived result. Changing the reference process, area source, or interface multiplicity changes the scientific meaning of the derived quantity.
 
+## Save the calculation
+
+The calculations above run without an open project. Create the project
+with the same potential and save the results by name.
+
+```python
+--8<-- "examples/03_refine_relax_evaluate.py:refine-save"
+```
+
 ## Inspect the result
 
-The program creates:
+The script creates the following files.
 
 ```text
 examples/work/refine-relax-evaluate/
@@ -143,7 +173,7 @@ examples/work/refine-relax-evaluate/
     └── run-summary.json
 ```
 
-Inspect the summary:
+Check the result counts and the energy convention in the summary.
 
 ```bash
 python -m json.tool \
@@ -153,6 +183,8 @@ python -m json.tool \
 For the bundled structures, the script prints
 
 ```text
+Best sampled alpha = 1, shift = (1.597e-05, 0.99933935)
+Converged in 2 steps. Maximum force = 0.3624 eV/Å
 Contact area A = 6.1952 Å²
 EMT demonstration work of adhesion = 2.0207 J/m²
 Inspect …/outputs/work-of-adhesion.csv
@@ -169,14 +201,9 @@ contacts have a combined area of \(2 \times 6.1952\) Å².
   \simeq 2.02\ \mathrm{J/m^2}.
 \]
 
-Use the full precision values from the CSV files to reproduce the last digit.
-
-| Output | What it communicates |
-|---|---|
-| Refinement results | Which sampled strain allocation and registry minimized the chosen calculator-backed metric. |
-| Relaxation results | Whether the selected structures converged under the declared fixed-cell relaxation settings. |
-| Raw energies | Calculator total energies for specific saved structures. |
-| Work of adhesion | A derived quantity tied to independently relaxed fixed-cell surfaces, area normalization, and two periodic contacts. |
+For the full precision calculation, take the Cu and Ni totals from
+`reference-energies.csv` and the joined total from `raw-energies.csv`.
+Compare the result with both columns in `work-of-adhesion.csv`.
 
 ## Testing convergence
 

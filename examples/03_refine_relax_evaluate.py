@@ -1,87 +1,80 @@
-"""Lesson 3. Use ASE EMT to demonstrate Cu/Ni workflow mechanics and reference bookkeeping."""
+"""Lesson 3. Refine a Cu/Ni bicrystal and calculate work of adhesion with ASE EMT."""
 
 from pathlib import Path
 
-from calm import (
-    EnergyConvention, Material, Potential, RelaxSettings, derive_interfacial_energy,
-    evaluate_energy, evaluate_reference_energies, generate_surfaces, open_project,
-    optimize_bulk, relax_interface, scan_strain_partition, search_interfaces,
-    search_registry, tutorial_structure,
-)
-from _support import parse_args, prepare_directory, write_energy_tables, write_run_summary
+import calm
+from _support import parse_args, prepare_directory, write_energy_report
 
 
 def run(work_dir: Path, *, reset: bool = False) -> dict[str, object]:
     root = prepare_directory(work_dir, reset=reset)
     output = root / "outputs"
-    project_dir = root / "refine-relax-evaluate.calm"
 
-    # Use the same demonstration potential for the bulks, interface and references.
-    potential = Potential(family="ase", model="EMT")
+    # Use one demonstration potential for both bulks, the interface and the references.
+    potential = calm.Potential(family="ase", model="EMT")
     surfaces = []
     for name in ("cu", "ni"):
-        bulk = Material.from_ase(tutorial_structure(name))
-        result = optimize_bulk(bulk, potential=potential, relax_cell=False, steps=100)
+        bulk = calm.tutorial_structure(name)
+        result = calm.optimize_bulk(bulk, potential=potential, relax_cell=False, steps=100)
         if not result.converged:
             raise RuntimeError(f"Bulk optimization failed for {name}.")
-        surface = generate_surfaces(result.material, miller=(1, 0, 0), layers=2).one()
+        surface = calm.generate_surfaces(result.material, miller=(1, 0, 0), layers=2).one()
         surfaces.append(surface)
 
-    search = search_interfaces(
+    search = calm.search_interfaces(
         *surfaces, max_principal_strain=0.05, max_supercell_index=2,
         max_atoms=100, max_candidates=1, surface_symmetry_mode="identity_only",
     )
     shortlist = search.pareto.top(1)
     if not shortlist:
         raise RuntimeError(search.summary())
-    # Start both Cu/Ni interfaces at 2.4 Å, including the one across the cell boundary.
+    # Start both periodic contacts at 2.4 Å.
     interface = shortlist[0].build(alpha=0.4, gap=2.4, translation=(0.2, 0.35))
 
-    # Choose how to share strain, then search in-plane shifts at that partition.
-    strain = scan_strain_partition(
+    # Choose how to share strain, then vary the in-plane shift at that partition.
+    strain = calm.scan_strain_partition(
         interface, potential=potential, alphas=(0.0, 0.5, 1.0),
         target_metric="potential_energy_density_eV_per_A2",
     )
     if strain.status != "completed" or strain.best_interface is None:
         raise RuntimeError(f"Strain scan did not complete: {strain.status}")
-    registry = search_registry(
+    registry = calm.search_registry(
         strain.best_interface, potential=potential, steps=16, translation_step=0.08, seed=20260801,
     )
     if registry.status != "completed" or registry.best_interface is None:
         raise RuntimeError(f"Registry search did not complete: {registry.status}")
     registry.write_table(output / "refinement-registry.csv")
+    print(f"Best sampled alpha = {strain.best_interface.alpha:g}, shift = {registry.best_translation}")
 
-    fixed_cell = RelaxSettings(fmax=0.5, steps=100, relax_cell=False)
-    relaxation = relax_interface(registry.best_interface, potential=potential, settings=fixed_cell)
+    # Relax the atoms while keeping the matched cell fixed.
+    fixed_cell = calm.RelaxSettings(fmax=0.5, steps=100, relax_cell=False)
+    relaxation = calm.relax_interface(registry.best_interface, potential=potential, settings=fixed_cell)
     if not relaxation.converged:
         raise RuntimeError(relaxation.termination_reason)
+    print(f"Converged in {relaxation.n_steps} steps. Maximum force = {relaxation.max_force_eV_per_A:.4f} eV/Å")
 
-    # Average the work of adhesion over both interfaces.
-    convention = EnergyConvention(formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2)
-    # Isolate each cleaved slab with 8 Å of vacuum on each side.
-    references = evaluate_reference_energies(
+    raw = calm.evaluate_energy(relaxation.interface, potential=potential)
+    # Separate and relax the slabs with 8 Å per side. Average over both contacts.
+    convention = calm.EnergyConvention(formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2)
+    references = calm.evaluate_reference_energies(
         relaxation, convention=convention, potential=potential,
         reference_vacuum=8.0, surface_relaxation=fixed_cell,
     )
-    raw = evaluate_energy(relaxation.interface, potential=potential)
-    energy = derive_interfacial_energy(raw, references, convention=convention)
+    adhesion = calm.derive_interfacial_energy(raw, references, convention=convention)
 
-    with open_project(project_dir, potential=potential) as project:
-        project.save(search, name="cu-ni-100-emt")
+    project_dir = root / "refine-relax-evaluate.calm"
+    search_name = "cu-ni-100-emt"
+    with calm.open_project(project_dir, potential=potential) as project:
+        project.save(search, name=search_name)
         project.save(strain, name="strain")
         project.save(registry, name="registry")
         project.save(relaxation, name="relaxation")
-        project.save(energy, name="adhesion")
+        project.save(adhesion, name="adhesion")
 
-    write_energy_tables(output, relaxation, references, raw, energy)
     print(f"Contact area A = {relaxation.interface.area_A2:.4f} Å²")
-    print(f"EMT demonstration work of adhesion = {energy.value_J_per_m2:.4f} J/m²")
+    print(f"EMT demonstration work of adhesion = {adhesion.value_J_per_m2:.4f} J/m²")
     print(f"Inspect {output / 'work-of-adhesion.csv'}")
-    return write_run_summary(
-        project_dir, "cu-ni-100-emt", ["cu", "ni"], calculator="ase:EMT",
-        reference_convention=convention.formula, refinement_ok=True,
-        relaxation_results=1, raw_energy_results=1, thermodynamic_results=1,
-    )
+    return write_energy_report(project_dir, search_name, potential, strain, registry, relaxation, adhesion)
 
 
 if __name__ == "__main__":

@@ -42,4 +42,4 @@ def test_project_and_tutorial_pass_typed_interfaces_to_standalone_operations() -
         ("relax_interface", "registry.best_interface"),
         ("evaluate_energy", "relaxation.interface"),
     ):
-        assert _arguments(tutorial, action) == [[argument]]
+        assert _arguments(tutorial, f"calm.{action}") == [[argument]]

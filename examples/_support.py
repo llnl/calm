@@ -35,9 +35,10 @@ def prepare_directory(path: Path, *, reset: bool) -> Path:
     return path
 
 
-def write_csv(path: Path, header, *rows) -> None:
+def write_csv(path: Path, header, *rows) -> int:
     with path.open("x", newline="", encoding="utf-8") as stream:
         csv.writer(stream).writerows((header, *rows))
+    return len(rows)
 
 
 def write_interface_report(project: Path, search: str, count: int, saved) -> dict[str, object]:
@@ -66,16 +67,33 @@ def write_comparison_report(project: Path, search: str, count: int, shortlist) -
     )
 
 
-def write_energy_tables(output: Path, relaxation, references, raw, energy) -> None:
-    write_csv(output / "relaxation-results.csv",
-              ("converged", "n_steps", "max_force_eV_per_A"),
-              (relaxation.converged, relaxation.n_steps, relaxation.max_force_eV_per_A))
-    write_csv(output / "reference-energies.csv", ("side", "total_energy_eV"),
-              *((ref.side, ref.total_energy_eV) for ref in references.references))
-    write_csv(output / "raw-energies.csv", ("interface_id", "total_energy_eV"),
-              (raw.interface.scientific_id, raw.total_energy_eV))
-    write_csv(output / "work-of-adhesion.csv", ("quantity", "value_eV_per_A2", "value_J_per_m2"),
-              (energy.quantity, energy.value_eV_per_A2, energy.value_J_per_m2))
+def write_energy_report(
+    project: Path, search: str, potential, strain, registry, relaxation, adhesion,
+) -> dict[str, object]:
+    output = project.parent / "outputs"
+    raw = adhesion.energy
+    relaxations = write_csv(
+        output / "relaxation-results.csv", ("converged", "n_steps", "max_force_eV_per_A"),
+        (relaxation.converged, relaxation.n_steps, relaxation.max_force_eV_per_A),
+    )
+    write_csv(
+        output / "reference-energies.csv", ("side", "total_energy_eV"),
+        *((ref.side, ref.total_energy_eV) for ref in adhesion.references.references),
+    )
+    energies = write_csv(
+        output / "raw-energies.csv", ("interface_id", "total_energy_eV"),
+        (raw.interface.scientific_id, raw.total_energy_eV),
+    )
+    derived = write_csv(
+        output / "work-of-adhesion.csv", ("quantity", "value_eV_per_A2", "value_J_per_m2"),
+        (adhesion.quantity, adhesion.value_eV_per_A2, adhesion.value_J_per_m2),
+    )
+    return write_run_summary(
+        project, search, ["cu", "ni"], calculator=f"{potential.family}:{potential.model}",
+        reference_convention=adhesion.convention.formula,
+        refinement_ok=strain.status == registry.status == "completed",
+        relaxation_results=relaxations, raw_energy_results=energies, thermodynamic_results=derived,
+    )
 
 
 def write_run_summary(project: Path, search: str, structures: list[str], **details) -> dict[str, object]:

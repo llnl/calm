@@ -49,7 +49,11 @@ REQUIRED_OPERATIONS = {
     "refine-build": ("search_interfaces(", "search.pareto.top(", "shortlist[0].build("),
     "refine-strain-registry": ("scan_strain_partition(", "search_registry(", "registry.write_table("),
     "refine-relaxation": ("RelaxSettings(", "relax_interface(", "relaxation.termination_reason"),
-    "refine-energies": ("EnergyConvention(", "evaluate_reference_energies(", "derive_interfacial_energy("),
+    "refine-energies": (
+        "calm.evaluate_energy(relaxation.interface", "calm.EnergyConvention(", "n_interfaces=2",
+        "calm.evaluate_reference_energies(", "reference_vacuum=8.0", "calm.derive_interfacial_energy(",
+    ),
+    "refine-save": ("calm.open_project(project_dir, potential=potential)", 'project.save(adhesion, name="adhesion")'),
 }
 
 

@@ -79,12 +79,15 @@ or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
 python examples/03_refine_relax_evaluate.py
 ```
 
-Build a dense Cu/Ni bicrystal with 2.4 Å spacing at both interfaces. Follow
-the match through strain partitioning, in-plane translation and fixed-cell
-relaxation. The atoms can move during relaxation, so the gaps can change.
-ASE supplies the EMT calculator.
-It demonstrates the workflow. Validate a potential for your own system
-before drawing scientific conclusions.
+Follow the two `best_interface` results in `run()`. The strain scan picks
+how Cu and Ni share the strain. The registry search uses that cell to
+find an in-plane shift. The bicrystal starts with **2.4 Å at both contacts**.
+`calm.relax_interface` moves the atoms at fixed cell, so the gaps can change.
+
+Check the maximum force before interpreting the energy. In this ASE EMT
+demonstration the relaxed bicrystal and its two isolated slabs give
+about **2.02 J/m²**. Validate a potential for your system before drawing
+scientific conclusions.
 
 Only the surface reference calculation requests `reference_vacuum=8.0`.
 It adds 8 Å on each side of each separated slab. You can vary this padding
