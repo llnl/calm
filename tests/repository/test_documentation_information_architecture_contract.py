@@ -187,6 +187,7 @@ def test_legacy_documentation_trees_and_public_figures_are_deleted() -> None:
         "understand/oblique-partition.svg",
         "understand/square-oblique-strains.svg",
         "understand/square-oblique-registry.svg",
+        "understand/registry-energy-landscapes.svg",
         "understand/interface-energy-reference-cycles.svg",
     }
 
@@ -261,7 +262,7 @@ def test_g4_scope_owns_the_integrated_workflow_manual() -> None:
 def test_g5_scope_owns_the_scientific_manual_and_concept_figures() -> None:
     scope = _contract()["g5_scope"]
     assert "write the seven interpretation-oriented Understand chapters" in scope["included"]
-    assert "publish seventeen concept-owned accessible SVG figures" in scope["included"]
+    assert "publish eighteen concept-owned accessible SVG figures" in scope["included"]
     assert "Reference section prose" in scope["excluded"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
 

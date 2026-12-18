@@ -124,6 +124,7 @@ def test_public_figures_have_one_explicit_authored_owner() -> None:
         "understand/oblique-partition.svg": "understand/oblique-matching.md",
         "understand/square-oblique-strains.svg": "understand/oblique-matching.md",
         "understand/square-oblique-registry.svg": "understand/oblique-matching.md",
+        "understand/registry-energy-landscapes.svg": "understand/energetics.md",
         "understand/interface-energy-reference-cycles.svg": "understand/energetics.md",
     }
     actual = {

@@ -1,16 +1,127 @@
 # Interfacial energies
 
-<p class="calm-lede">The square LiF/Li₂O cell contains 88 atoms and two chemically distinct contacts. Which bulk energies should we subtract, and what area belongs in the denominator?</p>
+<p class="calm-lede">Slide Li₂O across LiF without changing either cell. How much does the energy change, and which shifts bring it back to its starting value?</p>
+
+## Registry energy landscapes
+
+Move the oxygen rings with \(q_1\) and \(q_2\), or select a point on
+either map. Both markers follow the same [fractional translation](oblique-matching.md#move-the-oxide-across-both-cells).
+Each number gives the energy above **that cell’s lowest grid value**,
+averaged over the two contacts.
+
+<figure class="calm-figure calm-registry-pair calm-landscapes" markdown>
+
+[![The square and oblique LiF and Li₂O contact planes above two periodic energy maps. At a quarter step along both vectors the square reaches its grid maximum, 9.518 meV/Å² above its minimum. The oblique cell reads 2.874 meV/Å² above its own minimum.](../assets/figures/understand/registry-energy-landscapes.svg)](../assets/figures/understand/registry-energy-landscapes.svg)
+  <figcaption>GRACE-1L-OMAT single-point energies at α = 0.5 and two fixed 1.5 Å gaps. The projection shows the LiF–oxygen contact. The energy includes the full periodic bicrystal. Each map has its own colour scale, from purple at the minimum to yellow at the maximum. Compare the numbers across panels.</figcaption>
+</figure>
+
+Hold \(q_2=0.25\) and move \(q_1\) from 0 to 0.25. Both energies fall
+at first. Watch the markers cross the purple regions. The square
+reaches a low point at \(q_1=0.10\) and begins to climb. The oblique
+cell keeps falling until \(q_1=0.14\). By the end of the move the
+square is above its starting energy and the oblique cell is below it.
+
+| \(q_1\) | \(q_2\) | Square (meV/Å²) | Oblique (meV/Å²) |
+|---:|---:|---:|---:|
+| 0.00 | 0.00 | 0.000 | 2.874 |
+| 0.00 | 0.25 | 6.841 | 3.539 |
+| 0.10 | 0.25 | 2.694 | 1.100 |
+| 0.14 | 0.25 | 4.058 | 0.499 |
+| 0.25 | 0.25 | 9.518 | 2.874 |
+| 0.40 | 0.02 | 6.899 | 0.000 |
+| 0.00 | 0.50 | 0.000 | 2.874 |
+
+### Which energy changes?
+
+For each match, keep the strained cell and all internal coordinates
+within each slab fixed. Translate the whole oxide slab by \(Xq\).
+Write \(E(q)\) for the raw GRACE energy of the 88- or 136-atom repeat
+in eV and \(A\) for its in-plane area in Å². In meV/Å², the maps show
+
+\[
+\Delta\bar\gamma(q)
+= 1000\,\frac{E(q)-\min_{p\in Q} E(p)}{2A}.
+\]
+
+At fixed strain and composition, the bulk references cancel in this
+difference. The factor of two counts [both contacts](#area-and-multiplicity).
+The [Metropolis search](strain-registry.md#metropolis-registry-search)
+uses \(E/A\) in eV/Å², so a change of 1 meV/Å² on the map corresponds
+to a change of 0.002 eV/Å² in that objective.
+
+The square spans 9.518 meV/Å² and the oblique cell spans 3.539 meV/Å².
+That tells us how sensitive each rigid structure is to sliding.
+The separate zeros prevent a stability ranking between the two cells.
+
+### Why do the energies repeat?
+
+Compare \(q=(0,0)\) with \((0,1/2)\). The [oxygen sites](oblique-matching.md#move-the-oxide-across-both-cells)
+change in the oblique cell, yet its energy returns to the starting value.
+Translate the whole structure to see why. A primitive translation of
+**either** slab leaves the energy unchanged. For the oblique pair,
+
+\[
+\begin{aligned}
+(0,1/2)&=(1/2,1/2)+(-1/2,0),\\
+K_A(1/2,1/2)^{\mathsf T}&=(-1,2)^{\mathsf T},\\
+K_B(-1/2,0)^{\mathsf T}&=(1,0)^{\mathsf T}.
+\end{aligned}
+\]
+
+The second term just permutes oxide sites. Undo the first term by
+shifting the entire bicrystal. This permutes equivalent LiF sites and
+restores the original arrangement relative to them.
+
+### Sampling and precision
+
+The grid \(Q\) contains \(100\times100\) distinct coordinate pairs
+\((i/100,j/100)\) for \(0\le i,j<100\). The far edges repeat zero.
+Primitive translations and the common half-turn \(q\mapsto -q\)
+reduce the calculation to 252 square and 626 oblique single points.
+Every slider position uses a calculated value or a symmetry copy.
+There is no interpolation between grid points.
+
+A grid minimum depends on the spacing. In the oblique cell, a half-step
+check at \((0.395,0.020)\) lies **0.011 meV/Å² below** the grid value at
+\((0.40,0.02)\). The displayed zero stays on the original grid.
+
+### Reproduce one point
+
+With [GRACE installed](../reference/calculator-support.md#registered-provider-families),
+use the [square and oblique candidates](oblique-matching.md#select-the-oblique-pair)
+from the worked example. Reuse one calculator for both evaluations.
+The maps used TensorPotential 0.6.2.2 on CPU in double precision.
+The first call can download the model.
+
+```python
+calculator = calm.Potential.grace("GRACE-1L-OMAT").calculator()
+for pair in (match, oblique):
+    cell = pair.build(alpha=0.5, gap=1.5, periodic_gap=1.5,
+                      translation=(0.25, 0.25))
+    result = calm.evaluate_energy(cell, calculator=calculator)
+    print(cell.n_atoms, round(result.total_energy_eV, 6))
+```
+
+For this shift the raw totals are −388.044477 eV and −599.239771 eV.
+For the square, subtract its grid minimum of −388.853329 eV and
+divide by 84.9844 Å². The resulting 9.518 meV/Å² is the value above
+the left map.
+
+These are predictions from the [GRACE-1L-OMAT model](https://gracemaker.readthedocs.io/en/latest/gracemaker/foundation/)
+on the original tutorial structures. The atoms, gaps and bulk lattice
+parameters have not been relaxed with this potential. The short fixed
+separations can impose strong repulsion. The map alone cannot establish
+a relaxed sliding barrier or the accuracy of the model for this contact.
 
 ## Choose a reference state
 
 A raw total energy is not an interface energy. Start with the
 [unrelaxed square](index.md#share-the-strain-and-stack-the-slabs) at
-\(\alpha=0.5\) and zero translation. Before choosing a potential we can
-work out the composition, strain and area for every reference. The
-LiF/Li₂O calculation below stops at those quantities. The
-[Cu/Ni example](#a-calculated-energy-cycle) supplies numerical energies
-for a different system.
+\(\alpha=0.5\) and zero translation. Sliding at fixed strain allowed us to cancel
+the bulk terms. To compare different cells we need explicit references.
+First work out the composition, strain and area for each one. The
+[Cu/Ni example](#a-calculated-energy-cycle) evaluates three complete
+reference cycles for a different system.
 
 | Question | Reference for the same atoms | Difference |
 | --- | --- | --- |
@@ -276,6 +387,7 @@ for model requirements.
 
 ## References
 
+- Y. Lysogorskiy, A. Bochkarev, and R. Drautz, “Graph atomic cluster expansion for foundational machine learning interatomic potentials,” *npj Computational Materials* **12**, 114 (2026), [doi:10.1038/s41524-026-01979-1](https://doi.org/10.1038/s41524-026-01979-1).
 - M. W. Finnis, “The theory of metal–ceramic interfaces,” *Journal of Physics: Condensed Matter* **8**, 5811–5836 (1996), [doi:10.1088/0953-8984/8/32/003](https://doi.org/10.1088/0953-8984/8/32/003).
 - I. G. Batyrev, A. Alavi, and M. W. Finnis, “Equilibrium and adhesion of Nb/sapphire: The effect of oxygen partial pressure,” *Physical Review B* **62**, 4698 (2000), [doi:10.1103/PhysRevB.62.4698](https://doi.org/10.1103/PhysRevB.62.4698).
 - A. H. Larsen *et al.*, “The Atomic Simulation Environment—A Python library for working with atoms,” *Journal of Physics: Condensed Matter* **29**, 273002 (2017), [doi:10.1088/1361-648X/aa680e](https://doi.org/10.1088/1361-648X/aa680e).

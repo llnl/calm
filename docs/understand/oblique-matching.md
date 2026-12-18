@@ -370,8 +370,9 @@ for pair in (match, oblique):
 The last column checks a full step. The slider shows the distance
 travelled, while CALM stores \((0,1)\) as \((0,0)\). The same rigid
 translation moves the entire oxide slab, so the other contact changes
-with it. These counts describe the oxygen pattern at the displayed
-contact and say nothing about its energy.
+with it. [Follow the same two contacts across their energy maps](energetics.md#registry-energy-landscapes).
+At a half-step along the second vector the oblique oxygen pattern
+changes, yet the energy repeats.
 
 ## References
 

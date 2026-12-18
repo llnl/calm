@@ -669,6 +669,11 @@
         "purpose": "Translate the two oxide planes by the same fractional coordinates and compare displacements in Å."
       },
       {
+        "path": "docs/assets/figures/understand/registry-energy-landscapes.svg",
+        "owner": "docs/understand/energetics.md",
+        "purpose": "Link both LiF/Li₂O contact projections to their GRACE-1L-OMAT grid energies for the selected registry."
+      },
+      {
         "path": "docs/assets/figures/understand/interface-energy-reference-cycles.svg",
         "owner": "docs/understand/energetics.md",
         "purpose": "Compare bulk excess, separation and adhesion for one relaxed Cu/Ni cell."
@@ -686,7 +691,7 @@
     "included": [
       "write the seven interpretation-oriented Understand chapters",
       "connect equations directly to CALM settings and outputs",
-      "publish seventeen concept-owned accessible SVG figures",
+      "publish eighteen concept-owned accessible SVG figures",
       "include scientific references and contextual limitations",
       "add focused scientific-content and figure regression contracts"
     ],

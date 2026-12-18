@@ -16,7 +16,7 @@ Write the same figures to an explicit preview directory:
     python engineering/documentation/figures/generate_tutorial_figures.py \
       --output-dir /tmp/calm-tutorial-figures
 
-Theory publishes seventeen SVG figures, including thirteen interactive sequences.
+Theory publishes eighteen SVG figures, including fourteen interactive sequences.
 Their public inventory and page ownership are defined by:
 
     engineering/documentation/figures/generate_understand_figures.py
@@ -152,10 +152,43 @@ The SVG filenames retain existing links from earlier versions of the manual.
   (0, 0.5), where only the square oxygen pattern repeats. A half-step
   along the first vector restores both patterns. The lower diagrams show
   Xq before wrapping. For a static frame use oblique.compare_registry(q1, q2).
-* The registry walk and energy comparisons use cu_ni.json. This small data
+* registry-energy-landscapes.svg reuses the two contact layers. Each
+  marker selects a single energy-grid node. The map tiles have 32 colours
+  and the embedded readouts use integer micro-eV per square Å, rounded
+  after subtracting each cell's sampled minimum and dividing by twice
+  its own area. The axes meet periodically at the seams.
+* The Cu/Ni registry walk and energy comparisons use cu_ni.json. This small data
   file contains the evaluated proposals and scores, acceptance evidence,
   saved states and CALM energy components from lesson 03. It contains no
   project snapshots or calculator settings from the local machine.
+
+Reproduce the LiF/Li₂O energy maps
+-----------------------------------
+
+Routine site builds and tests read lif_li2o_registry.json without loading
+TensorFlow or the model. To repeat the calculation, use a separate CALM
+environment with the science and grace extras. Match the versions recorded
+in the file, including tensorpotential 0.6.2.2. The provider downloads the
+GRACE-1L-OMAT SavedModel on first use if missing. Check its terms and the
+recorded SHA-256 digests. Never substitute a differently named model.
+
+    PYTHONPATH=. SPGLIB_OLD_ERROR_HANDLING=False TF_NUM_INTRAOP_THREADS=4 \
+      TF_NUM_INTEROP_THREADS=1 python engineering/documentation/figures/capture_registry_energy.py \
+      /tmp/lif_li2o_registry.json
+
+The integer triples in samples_eV and checks_eV use column index i, row
+index j and the raw single-point total in eV. Divide i and j by grid to get
+q1 and q2. The separate minimum_patch_q1_q2_eV rows use actual fractional
+coordinates. They test finer spacing near a sampled minimum and do not
+change the displayed grid. Compare the ordered maps, geometry digests,
+calculator, direct checks and energy differences before replacing data.
+The capture records occurrence identifiers for provenance. Rendering
+matches the ordered cells and zero-shift atom geometry, since numerical
+libraries can change the search record without moving an atom appreciably.
+Keep model files outside the repository.
+
+Reproduce the Cu/Ni walk
+------------------------
 
 To reproduce cu_ni.json, install the project extra and use fresh paths.
 The calculation uses ASE EMT and requires no external weights. The capture

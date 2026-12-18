@@ -49,6 +49,7 @@ def test_understand_figure_inventory_and_page_ownership_are_exact() -> None:
         "oblique-partition.svg",
         "square-oblique-strains.svg",
         "square-oblique-registry.svg",
+        "registry-energy-landscapes.svg",
         "interface-energy-reference-cycles.svg",
     }
     assert {figure.filename for figure in tool.FIGURES} == expected
@@ -377,9 +378,12 @@ def test_each_chapter_reproduces_its_results_from_the_same_worked_example(
     for name, count in chapters.items():
         page = ROOT / "docs" / "understand" / f"{name}.md"
         # A paired output block identifies a calculation in the LiF/Li₂O example.
-        # Each chapter can be run directly after the overview, in any order.
+        # Stop at the first closing fence so an optional calculator example
+        # can't consume the next calculation and its output.
         blocks = re.findall(
-            r"```python\n(.*?)\n```\s+```text\n(.*?)\n```", page.read_text(), re.S
+            r"```python\n((?:(?!\n```).)*)\n```\s+```text\n(.*?)\n```",
+            page.read_text(),
+            re.S,
         )
         assert len(blocks) == count, name
         session = overview.copy()
@@ -810,3 +814,146 @@ def test_tiled_registry_planes_agree_with_wrapped_builds() -> None:
                 distances = np.linalg.norm(expected[:, None] - drawn, axis=2)
                 # Six significant digits per SVG coordinate.
                 assert np.max(distances.min(axis=1)) < 0.0008
+
+
+def test_registry_scan_symmetries_preserve_every_layer_and_energy() -> None:
+    import json
+    import numpy as np
+
+    tool = _load_tool()
+    energy = tool.registry_energy
+    data = json.loads(energy.DATA.read_text())
+    assert data["model"] == "GRACE-1L-OMAT" and data["precision"] == "fp64"
+    assert data["model_sha256"]["variables/variables.data-00000-of-00001"] == (
+        "f7b6bd23d6f17270f9edec9f335985b41253182930ad97c507aee872c711c94d"
+    )
+    # Independent generators in hundredths of a cell. Each translation
+    # must preserve all planes of the indicated slab, including species.
+    for shape, pair, count, generators, span in (
+        (
+            "square",
+            tool.oblique._square_match(),
+            252,
+            [(0, 40, 80), (1, 50, 0), (1, 0, 50)],
+            9.517660,
+        ),
+        ("oblique", tool.oblique._match(), 626, [(0, 25, 75), (1, 50, 0)], 3.539252),
+    ):
+        model = pair.build(alpha=0.5, gap=1.5, translation=(0, 0))
+        atoms = model.to_ase()
+        table = energy.total_energies(model, data, shape)
+        scan = data[shape]
+        assert len(scan["samples_eV"]) == count
+        assert len(scan["checks_eV"]) == 8
+        for i, j, e in scan["samples_eV"] + scan["checks_eV"]:
+            assert abs(table[j % 100, i % 100] - e) < 1e-7
+        assert isclose(np.ptp(table) * 500 / model.area_A2, span, abs_tol=1e-6)
+        for side, indices in enumerate((model.side_a_indices, model.side_b_indices)):
+            coords = atoms.get_scaled_positions()[indices]
+            numbers = atoms.numbers[indices]
+
+            def sites(points):
+                return {
+                    (z, *point)
+                    for z, point in zip(
+                        numbers, np.rint(points * 1e8).astype(int) % 10**8, strict=True
+                    )
+                }
+
+            assert sites(coords) == sites(coords * [-1, -1, 1])
+            for slab, i, j in generators:
+                if side == slab:
+                    assert sites(coords) == sites(coords + [i / 100, j / 100, 0])
+                    np.testing.assert_array_equal(
+                        table, np.roll(table, (j, i), axis=(0, 1))
+                    )
+        j, i = np.indices(table.shape)
+        np.testing.assert_array_equal(table, table[-j, -i])
+        patch = scan["minimum_patch_q1_q2_eV"]
+        assert len(patch) == 9 and abs(patch[4][2] - table.min()) < 1e-7
+        improvement = (table.min() - min(row[2] for row in patch)) * 500 / model.area_A2
+        assert round(improvement, 3) == (0.011 if shape == "oblique" else 0.0)
+
+
+def test_energy_map_pixels_and_readouts_follow_fractional_axes() -> None:
+    import json
+    import re
+    import numpy as np
+
+    tool = _load_tool()
+    energy = tool.registry_energy
+    data = json.loads(energy.DATA.read_text())
+    svg = ET.parse(PUBLIC_ROOT / "registry-energy-landscapes.svg")
+    assert svg.find(".//*[@data-fractions]").get("data-fractions") == "0.25 0.25"
+    panels = svg.findall("./*[@data-basis]")
+    for panel, pair, shape in zip(
+        panels,
+        (tool.oblique._square_match(), tool.oblique._match()),
+        ("square", "oblique"),
+        strict=True,
+    ):
+        model = pair.build(alpha=0.5, gap=1.5, translation=(0, 0))
+        raw = energy.total_energies(model, data, shape)
+        values = 1000 * (raw - raw.min()) / (2 * model.area_A2)
+        chart = panel.find("./*[@data-map]")
+        x, y, width = map(int, chart.get("data-map").split())
+        assert (
+            chart.find("./*[@data-cursor]").get("transform")
+            == f"translate({x + width // 4} {y - width // 4})"
+        )
+        assert chart.findtext("./*[@data-energy]") == f"{values[25, 25]:.3f} meV/Å²"
+        lookup = np.fromstring(chart.get("data-values"), sep=" ").reshape(100, 100)
+        np.testing.assert_allclose(lookup / 1000, values, rtol=0, atol=0.000501)
+
+        # Unpack every colour run, including the periodic half tiles at 1.
+        raster, legend = panel.findall("./*[@shape-rendering='crispEdges']")
+        assert raster.get("transform") == f"translate({x} {y}) scale(1 -1)"
+        pixels = np.full((width, width), -1)
+        assert len(raster) == len(legend) == 32
+        for level, (path, swatch) in enumerate(zip(raster, legend, strict=True)):
+            assert path.get("fill") == swatch.get("fill")
+            for start, bottom, w, h in re.findall(
+                r"M(\d+) (\d+)h(\d+)v(\d+)h-\d+Z", path.get("d")
+            ):
+                px, py = int(start), int(bottom)
+                pixels[py : py + int(h), px : px + int(w)] = level
+        nodes = ((np.arange(width) + 1) // 2) % 100
+        expected = np.minimum((32 * values / values.max()).astype(int), 31)
+        np.testing.assert_array_equal(pixels, expected[np.ix_(nodes, nodes)])
+
+
+def test_printed_registries_and_turning_points_match_the_interactive_maps() -> None:
+    import numpy as np
+
+    svg = ET.parse(PUBLIC_ROOT / "registry-energy-landscapes.svg")
+    square, oblique = [
+        np.fromstring(chart.get("data-values"), sep=" ", dtype=int).reshape(100, 100)
+        for chart in svg.findall(".//*[@data-map]")
+    ]
+    # Follow the quarter-cell line cut from the chapter on the shared grid.
+    assert square[25, :26].argmin() == 10
+    assert oblique[25, :26].argmin() == 14
+    page = (ROOT / "docs" / "understand" / "energetics.md").read_text()
+    for i, j in [(0, 0), (0, 25), (10, 25), (14, 25), (25, 25), (40, 2), (0, 50)]:
+        row = (
+            f"| {i / 100:.2f} | {j / 100:.2f} | "
+            f"{square[j, i] / 1000:.3f} | {oblique[j, i] / 1000:.3f} |"
+        )
+        assert row in page
+
+
+def test_energy_map_rejects_a_stale_or_partial_scan() -> None:
+    import json
+    import pytest
+
+    tool = _load_tool()
+    energy = tool.registry_energy
+    data = json.loads(energy.DATA.read_text())
+    pair = tool.oblique._square_match()
+    wrong = pair.build(alpha=0.5, gap=1.5, periodic_gap=1.7)
+    with pytest.raises(ValueError, match="geometry or protocol"):
+        energy.total_energies(wrong, data, "square")
+    model = pair.build(alpha=0.5, gap=1.5, translation=(0, 0))
+    data["square"]["samples_eV"].pop()
+    with pytest.raises(ValueError, match="Incomplete"):
+        energy.total_energies(model, data, "square")

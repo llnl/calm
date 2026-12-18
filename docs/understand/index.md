@@ -237,8 +237,9 @@ contact LiF faces oxygen. At the other it faces lithium. The area of
 The positions in `atoms` are unrelaxed. The integer search establishes
 geometric compatibility. It cannot tell us whether this termination or
 [registry](strain-registry.md#registry-coordinates) is energetically favored.
-A calculated excess divided by twice the area would give a mean over
-these two chemically distinct contacts.
+[Slide the square and oblique cells across their GRACE energy maps](energetics.md#registry-energy-landscapes)
+to compare changes in energy at fixed strain. Dividing by twice the
+area gives a mean over the two chemically distinct contacts.
 
 To inspect the coordinates in a viewer, [export the first interface](../learn/first-interface.md#build-and-export-one-candidate).
 For a calculation with a potential, see the [Cu/Ni example](../learn/refine-relax-evaluate.md)

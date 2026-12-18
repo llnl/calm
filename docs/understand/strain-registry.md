@@ -232,7 +232,8 @@ for q1 in (0.0, 0.25, 1.25):
 [Move Li₂O across the square and oblique cells together](oblique-matching.md#move-the-oxide-across-both-cells).
 Try half of each cell vector in turn. The oxygen pattern repeats after
 a half-step along either vector in the square, and only along the first
-vector in the oblique cell.
+vector in the oblique cell. The [energy maps](energetics.md#registry-energy-landscapes)
+show why the two energies can still repeat together.
 
 Both contacts change together. Measured from the lower to the upper
 block, the interior shift is \(+Xq\) and the change across the periodic

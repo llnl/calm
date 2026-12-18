@@ -37,6 +37,49 @@
     return controls;
   }
 
+  function energyReadout(figure, svg, map, inputs) {
+    const [left, base, width] = map.dataset.map.split(" ").map(Number);
+    const n = Number(map.dataset.grid);
+    const values = map.dataset.values.split(" ").map(Number);
+    const cursor = map.querySelector("[data-cursor]");
+    const output = map.querySelector("[data-energy]");
+    const link = figure.querySelector("a");
+    const view = svg.documentElement.viewBox.baseVal;
+    // Keep the standalone SVG link outside the maps. Tapping either map
+    // selects a grid node on both, using the ordinary slider controls.
+    let pointer;
+    link.addEventListener("pointerup", event => { pointer = event; });
+    link.addEventListener("click", event => {
+      if (!event.detail || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const rect = link.getBoundingClientRect();
+      // Some browsers round click positions to whole CSS pixels. Retain
+      // the fractional pointer coordinate on the small mobile plots.
+      const point = pointer && Math.abs(pointer.clientX - event.clientX) < 1
+        && Math.abs(pointer.clientY - event.clientY) < 1 ? pointer : event;
+      const u = ((point.clientX - rect.left) * view.width / rect.width - left) / width;
+      const v = (base - (point.clientY - rect.top) * view.height / rect.height) / width;
+      // Round before testing the border so both halves of a seam tile
+      // remain selectable even when its centre falls between pixels.
+      const i = Math.round(u * n);
+      const j = Math.round(v * n);
+      if (i < 0 || i > n || j < 0 || j > n) return;
+      event.preventDefault();
+      inputs[0].value = i / n;
+      inputs[1].value = j / n;
+      for (const input of inputs) input.dispatchEvent(new Event("input"));
+    });
+
+    return (u, v) => {
+      // At 1 the cursor reaches the far edge, which shares the energy at 0.
+      const i = Math.round(u * n) % n;
+      const j = Math.round(v * n) % n;
+      const value = (values[j * n + i] / 1000).toFixed(3);
+      cursor.setAttribute("transform", `translate(${left + u * width} ${base - v * width})`);
+      output.textContent = value + " meV/Å²";
+      return value + " millielectronvolts per square angstrom above the grid minimum";
+    };
+  }
+
   // The two cells share q. Each SVG layer carries its own column vectors in Å.
   function mountRegistryPair(figure, svg) {
     const fractions = svg.querySelector("[data-fractions]");
@@ -59,8 +102,10 @@
       const [ux, uy, vx, vy] = cell.dataset.basis.split(" ").map(Number);
       const plane = cell.querySelector("[data-oxide-scale]");
       const vector = cell.querySelector("[data-vector-scale]");
-      const line = vector.querySelector("line");
-      const tip = vector.querySelector("circle:last-child");
+      const map = cell.querySelector("[data-map]");
+      const energy = map && energyReadout(figure, svg, map, inputs);
+      const line = vector?.querySelector("line");
+      const tip = vector?.querySelector("circle:last-child");
       const dx = cell.querySelector('[data-component="x"]');
       const dy = cell.querySelector('[data-component="y"]');
       return (u, v) => {
@@ -69,6 +114,7 @@
         // SVG y increases downward. The translated plane already includes its images.
         const scale = Number(plane.dataset.oxideScale);
         plane.setAttribute("transform", `translate(${x * scale} ${-y * scale})`);
+        if (energy) return energy(u, v);
         const vectorScale = Number(vector.dataset.vectorScale);
         line.setAttribute("x2", x * vectorScale);
         line.setAttribute("y2", -y * vectorScale);

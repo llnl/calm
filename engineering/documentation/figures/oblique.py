@@ -508,20 +508,30 @@ def compare_partitions() -> SVG:
 
 
 def _registry_field(
-    svg: SVG, model: calm.Interface, cx: int, name: str, shift: np.ndarray
+    svg: SVG,
+    model: calm.Interface,
+    cx: int,
+    name: str,
+    shift: np.ndarray,
+    *,
+    scale: int = 25,
+    cy: int = 200,
+    height: int = 306,
 ) -> None:
     """Tile the two contact planes over the visible field for every q in [0,1]²."""
-    scale = 25
+    top = cy - height // 2
     edges = np.diag([scale, -scale]) @ model.cell[:2, :2]
-    origin = np.array([cx, 200]) - edges.sum(axis=1) / 2
+    origin = np.array([cx, cy]) - edges.sum(axis=1) / 2
     corners = _corners(origin, edges)
     svg.add_def(
-        f'<clipPath id="{name}-field"><rect x="{cx - 141}" y="47" width="282" height="306"/></clipPath>'
+        f'<clipPath id="{name}-field"><rect x="{cx - 141}" y="{top}" width="282" height="{height}"/></clipPath>'
     )
     svg.add(f'<g clip-path="url(#{name}-field)">')
     # Invert the window corners, allowing for the ring radius and one
     # complete additional period of motion along each lattice vector.
-    window = np.array(list(product((cx - 157, cx + 157), (31, 369))))
+    window = np.array(
+        list(product((cx - 157, cx + 157), (top - 16, top + height + 16)))
+    )
     bounds = np.linalg.solve(edges, (window - origin).T)
     lower = np.floor(bounds.min(axis=1)).astype(int)
     upper = np.ceil(bounds.max(axis=1)).astype(int)
@@ -539,11 +549,16 @@ def _registry_field(
         ):
             for symbol, site in sites:
                 if (symbol == "O") == moving:
-                    _atom(svg, *(origin + edges @ (site + image)), symbol, 0.7)
+                    _atom(
+                        svg,
+                        *(origin + edges @ (site + image)),
+                        symbol,
+                        0.7 * scale / 25,
+                    )
         svg.add("</g>")
     outline = "M" + "L".join(f"{x:g} {y:g}" for x, y in corners) + "Z"
     svg.path(
-        f"M{cx - 141} 47h282v306h-282Z " + outline,
+        f"M{cx - 141} {top}h282v{height}h-282Z " + outline,
         "",
         extra='fill="white" fill-opacity=".78" fill-rule="evenodd"',
     )

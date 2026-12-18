@@ -258,6 +258,9 @@
     max-width: max(460px, calc((100svh - 12.5rem) * 600 / 588));
     margin-inline: auto;
   }
+  .md-content .md-typeset .calm-landscapes > p > a {
+    max-width: max(440px, calc((100svh - 12.5rem) * 600 / 690));
+  }
 }
 
 .md-content .md-typeset .calm-figure a:focus-visible {

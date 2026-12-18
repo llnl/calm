@@ -22,6 +22,7 @@ if str(TOOL_ROOT) not in sys.path:
 from generate_scientific_figures import SVG  # noqa: E402
 from interface_views import supercell_view  # noqa: E402
 import oblique  # noqa: E402
+import registry_energy  # noqa: E402
 import theory_views  # noqa: E402
 from worked_example import build_sequence  # noqa: E402
 
@@ -107,6 +108,11 @@ FIGURES = (
         "square-oblique-registry.svg",
         "docs/understand/oblique-matching.md",
         oblique.compare_registry,
+    ),
+    FigureAsset(
+        "registry-energy-landscapes.svg",
+        "docs/understand/energetics.md",
+        registry_energy.landscapes,
     ),
     FigureAsset(
         "interface-energy-reference-cycles.svg",
