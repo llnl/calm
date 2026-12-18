@@ -188,6 +188,9 @@
       "checks": [
         {
           "id": "full-dependency-enabled-suite",
+          "env": {
+            "CALM_RUN_CALCULATOR_TUTORIAL": "1"
+          },
           "command": [
             "{python}",
             "-m",
@@ -265,7 +268,10 @@
             "{report_dir}/site"
           ],
           "requires_modules": [
-            "mkdocs"
+            "mkdocs",
+            "ase",
+            "spglib",
+            "scipy"
           ],
           "timeout_seconds": 900
         }
