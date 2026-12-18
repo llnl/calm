@@ -35,8 +35,12 @@ _bindings: dict[str, _Binding] = {}
 
 
 class _Channel:
-    def __init__(self, binding: _Binding):
+    def __init__(self, binding: _Binding, *, family: str):
         self.timeout = binding.timeout
+        env = {**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "0"}
+        if family == "grace":
+            # TensorPotential requires tf-keras before TensorFlow initializes.
+            env["TF_USE_LEGACY_KERAS"] = "1"
         self.socket, child = socket.socketpair()
         with child:
             try:
@@ -51,7 +55,7 @@ class _Channel:
                     pass_fds=(child.fileno(),),
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
-                    env={**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "0"},
+                    env=env,
                 )
             except OSError as exc:
                 self.socket.close()
@@ -212,7 +216,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
     binding = _Binding(
         Path(prefix).expanduser().absolute() / "bin/python", path, timeout
     )
-    channel = _Channel(binding)
+    channel = _Channel(binding, family=family)
     try:
         runtime = channel.request()
     finally:
@@ -230,6 +234,8 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
     worker = dict(
         runtime=runtime, dtype=dtype, format=serialization, task=task, head=head
     )
+    if family == "grace":
+        worker["tf_use_legacy_keras"] = True
     potential = Potential(family, model, device=device, options={"worker": worker})
     object.__setattr__(potential, "_binding", binding)
     _bindings[potential.fingerprint()] = binding
@@ -264,7 +270,7 @@ def create(spec: CalculatorSpec, binding: _Binding | None = None):
 
         def __init__(self):
             super().__init__()
-            self.channel = _Channel(binding)
+            self.channel = _Channel(binding, family=spec.family)
             self._release = weakref.finalize(self, self.channel.close)
             try:
                 details = self.channel.request(

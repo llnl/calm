@@ -150,6 +150,9 @@ def main():
             )
     finally:
         calc.close()
+    env = {**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "0"}
+    if args.family == "grace":
+        env["TF_USE_LEGACY_KERAS"] = "1"
     oracle = subprocess.run(
         [
             str(args.prefix / "bin/python"),
@@ -163,7 +166,7 @@ def main():
         timeout=120,
         text=True,
         stdout=subprocess.PIPE,
-        env={**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "0"},
+        env=env,
     )
     direct_result = json.loads(oracle.stdout.split("DIRECT=")[-1].splitlines()[0])
     single = calm.Material.from_ase(atoms).single_point(potential=potential)[

@@ -1,6 +1,7 @@
 """Native subprocess checks using only the host science dependencies."""
 
 from dataclasses import replace
+import os
 import sys
 
 import numpy as np
@@ -221,6 +222,41 @@ def test_grace_directory_identity_and_device(tmp_path):
     (tmp_path / "alias").symlink_to(weights)
     with pytest.raises(ValueError, match="symlinks"):
         isolated._worker.digest(tmp_path)
+
+
+def test_grace_selects_legacy_keras_only_in_child(tmp_path, monkeypatch):
+    (tmp_path / "saved_model.pb").write_bytes(b"test manifest")
+    monkeypatch.setattr(isolated, "_bindings", {})
+    monkeypatch.setenv("TF_USE_LEGACY_KERAS", "0")
+    launch = isolated.subprocess.Popen
+    values = []
+
+    def record(*args, **kwargs):
+        values.append(kwargs["env"].get("TF_USE_LEGACY_KERAS"))
+        return launch(*args, **kwargs)
+
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        if request:
+            return {"units": isolated._worker.UNITS, "properties": ["energy"]}
+        runtime = probe(channel)
+        runtime["packages"]["tensorpotential"] = "test"
+        return runtime
+
+    monkeypatch.setattr(isolated.subprocess, "Popen", record)
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+    potential = calm.Potential.isolated("grace", prefix=sys.prefix, checkpoint=tmp_path)
+    potential.calculator().close()
+    calm.Potential.isolated("ase", prefix=sys.prefix)
+    assert values == ["1", "1", "0"]
+    assert os.environ["TF_USE_LEGACY_KERAS"] == "0"
+    options = potential.to_spec()["options"]
+    assert options["worker"].pop("tf_use_legacy_keras") is True
+    previous = replace(potential, options=options)
+    assert previous.fingerprint() != potential.fingerprint()
+    with pytest.raises(CalculatorBuildError, match="Register"):
+        previous.calculator()
 
 
 def test_mock_grace_uses_local_savedmodel_cpu(monkeypatch):
