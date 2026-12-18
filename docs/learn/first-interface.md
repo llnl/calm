@@ -1,19 +1,27 @@
 # Build your first interface
 
-<p class="calm-lede">The two contacts in a LiF/Li₂O crystal can have identical spacings and different chemistry. Build the cell and follow the sequence of atomic planes through its periodic boundary.</p>
+<p class="calm-lede">Build a periodic LiF(100)/Li₂O(100) bicrystal, export it as a VASP POSCAR and inspect its two chemically distinct contacts.</p>
 
-The script builds an 88-atom model without a calculator. It exports the coordinates in VASP format and saves the
-search and interface in a project. The structure is **constructed but not relaxed**.
+Each slab has two faces. Inside the cell, the top of LiF meets the
+bottom of Li₂O. Across the periodic boundary, the top of Li₂O meets
+the bottom of the next LiF slab. Choosing a cut fixes which atoms
+each face exposes, so the choice affects both contacts.
+
+In this **unrelaxed 88-atom model**, LiF faces oxygen inside the cell
+and lithium across the boundary. Both gaps start at 1.5 Å.
 
 <figure class="calm-figure" markdown>
 
 [![Stacking from left to right. LiF touches oxygen in the cell interior. A lithium plane faces the next LiF slab across the periodic boundary. Both gaps are 1.5 Å.](../assets/figures/tutorials/first-interface-contacts.svg)](../assets/figures/tutorials/first-interface-contacts.svg)
-  <figcaption>The stacking normal points right. Each symbol projects a column of atoms along the second in-plane vector. The pale LiF plane belongs to the next copy of the cell.</figcaption>
+  <figcaption>Read from left to right along the stacking normal. Each symbol represents a column of atoms viewed along the second in-plane vector. The pale LiF plane belongs to the next repeat and shows the second contact with the lithium plane.</figcaption>
 </figure>
 
 ## Run the example
 
-Follow the [installation guide](../install.md) for the `science` and `project` dependencies. Check the imports in your active environment.
+The script builds and exports the structure without a calculator, then
+saves the search and the model for later inspection. Follow the
+[installation guide](../install.md) for the `science` and `project` dependencies.
+Check the imports in your active environment.
 
 ```bash
 python -c "import calm, ase, spglib, sqlalchemy"
@@ -64,18 +72,23 @@ object. Pass these bulk crystals directly to `calm.generate_surfaces()`.
 
 ## Choose which planes touch
 
+Choose the oxygen face of Li₂O for the contact inside the cell.
+For this slab thickness, that leaves a lithium plane on the opposite face.
+
 ```python
 --8<-- "examples/01_first_interface.py:first-interface-materials-surfaces"
 ```
 
-`generate_surfaces()` returns a `SurfaceCollection`. Each call to `.one(...)` selects a whole slab, including both of its faces. Periodic stacking creates two interfaces per repeat. The chosen shifts (`0` for LiF and `1` for Li₂O) determine which atomic layers meet.
+`generate_surfaces()` returns a `SurfaceCollection`. Each call to `.one(...)`
+selects a whole slab, including both of its faces. The shifts are `0` for
+LiF (A) and `1` for Li₂O (B).
 
 | Location | Faces that meet |
 |---|---|
 | Inside the cell | The LiF top face of A meets the oxygen layer on the bottom of B. |
 | Across the periodic boundary | The lithium layer on top of B meets the LiF bottom face of the next copy of A. |
 
-Both interfaces have the same initial spacing, but different atoms meet at each one. CALM does not infer which termination is physically correct.
+CALM does not infer which termination is physically correct.
 
 ## Search for bounded coherent matches
 

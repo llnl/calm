@@ -15,8 +15,9 @@ def _contract() -> dict[str, object]:
     return json.loads(CONTRACT.read_text(encoding="utf-8"))
 
 
-def test_theory_section_has_overview_and_seven_scientific_chapters() -> None:
+def test_theory_has_overview_seven_scientific_chapters_and_derivation() -> None:
     expected = {
+        "overview.md",
         "index.md",
         "surface-models.md",
         "molecular-cuts.md",
@@ -59,8 +60,9 @@ def test_scientific_chapters_cite_sources() -> None:
 
     collect(_contract()["navigation"])
     scientific = [row for row in entries if str(row["path"]).startswith("understand/")]
-    overview, *scientific = scientific
-    assert overview["path"] == "understand/index.md"
+    overview, *scientific, derivation = scientific
+    assert overview["path"] == "understand/overview.md"
+    assert derivation["path"] == "understand/index.md"
     assert len(scientific) == 7
     assert {row["phase"] for row in scientific} == {"G5"}
     for row in scientific:

@@ -36,7 +36,7 @@ external runtime and parameter files.
 
 - Getting started with [first interface](docs/learn/first-interface.md), [compare candidates](docs/learn/compare-candidates.md), [refine, relax, evaluate](docs/learn/refine-relax-evaluate.md).
 - User guide for [materials](docs/use/materials.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [build/refine](docs/use/build-refine.md), [relax/evaluate](docs/use/relax-evaluate.md), [projects](docs/use/projects.md).
-- [Theory and algorithms](docs/understand/index.md) including [coherent matching](docs/understand/coherent-matching.md), [strain/registry](docs/understand/strain-registry.md), [energetics](docs/understand/energetics.md).
+- [Theory and algorithms](docs/understand/overview.md) including [coherent matching](docs/understand/coherent-matching.md), [strain and registry](docs/understand/strain-registry.md), [energetics](docs/understand/energetics.md) and a [worked LiF/Li₂O derivation](docs/understand/index.md).
 
 Use ASE structures directly:
 

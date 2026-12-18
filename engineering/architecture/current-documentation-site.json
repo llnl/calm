@@ -21,7 +21,7 @@
       "label": "Home",
       "path": "index.md",
       "kind": "authored",
-      "purpose": "Build and inspect a LiF/Li₂O match and explore its periodic registry.",
+      "purpose": "Explain coherent interface models, the bounds of CALM's search and the tradeoff between cell size and mismatch.",
       "phase": "G8",
       "implemented": true
     },
@@ -40,7 +40,7 @@
           "label": "Build your first interface",
           "path": "learn/first-interface.md",
           "kind": "authored",
-          "purpose": "This calculator-free tutorial will take a new user from packaged tutorial structures to one saved, constructed, and unrelaxed coherent interface.",
+          "purpose": "Build, export and inspect the two chemically distinct contacts in an unrelaxed periodic LiF/Li₂O bicrystal.",
           "phase": "G3",
           "implemented": true,
           "canonical_source": "examples/01_first_interface.py"
@@ -122,10 +122,10 @@
       "label": "Theory",
       "children": [
         {
-          "label": "From bulk to interface",
-          "path": "understand/index.md",
+          "label": "Overview",
+          "path": "understand/overview.md",
           "kind": "authored",
-          "purpose": "Follow the first LiF/Li₂O tutorial from the two cubic crystals through matching and assembly, with executable checks.",
+          "purpose": "Define the coherent model and relate surface choice, correspondence, strain partitioning, registry and energy references.",
           "implemented": true
         },
         {
@@ -182,6 +182,13 @@
           "kind": "authored",
           "purpose": "This chapter will explain local relaxation, convergence versus stability, raw total energies, normalization, explicit reference cycles, and derived interfacial quantities.",
           "phase": "G5",
+          "implemented": true
+        },
+        {
+          "label": "Worked derivation — LiF(100)/Li₂O(100)",
+          "path": "understand/index.md",
+          "kind": "authored",
+          "purpose": "Derive the five-to-four square correspondence and the resulting 88-atom bicrystal, with optional numerical checks.",
           "implemented": true
         }
       ]
@@ -289,7 +296,7 @@
     }
   ],
   "counts": {
-    "authored_pages": 27,
+    "authored_pages": 28,
     "generated_api_pages": 4,
     "top_level_destinations": 5
   },
@@ -304,6 +311,11 @@
       "Scientific interpretation"
     ],
     "overview": [
+      "Surface lattices and terminations",
+      "Correspondence and coherent strain",
+      "Registry and energy comparisons"
+    ],
+    "derivation": [
       "Cut the two crystals",
       "How the search works",
       "Why five cells match four",
@@ -318,8 +330,7 @@
       "Canonical API links"
     ],
     "home": [
-      "A match for LiF and Li₂O",
-      "What's in the cell?"
+      "A match for LiF and Li₂O"
     ],
     "install": [
       "With Conda",
@@ -780,7 +791,7 @@
     "figures": [
       {
         "path": "docs/assets/figures/site/lif-li2o-registry.svg",
-        "owner": "docs/index.md",
+        "owner": "docs/understand/strain-registry.md",
         "purpose": "Show the contacting planes and translate the Li₂O motif through one period of the selected match."
       }
     ],

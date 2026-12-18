@@ -186,8 +186,15 @@ def test_documented_outcomes_and_artifacts_match_expected_output_fixtures() -> N
 
 def test_first_interface_tutorial_states_the_construction_boundary() -> None:
     text = PAGES["first-interface"].read_text(encoding="utf-8")
+    opening = " ".join(text.split("## Run the example")[0].split())
     for phrase in (
-        "constructed but not relaxed",
+        "periodic LiF(100)/Li₂O(100) bicrystal",
+        "unrelaxed 88-atom model",
+        "oxygen inside the cell and lithium across the boundary",
+        "Both gaps start at 1.5 Å",
+    ):
+        assert phrase in opening
+    for phrase in (
         "Geometric feasibility",
         "stage is `built`",
         "does not infer which termination is physically correct",

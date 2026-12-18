@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from math import log, sqrt
 import re
 from pathlib import Path
 import sys
@@ -39,7 +40,9 @@ def test_home_and_install_pages_are_complete_and_follow_the_contract() -> None:
         text = path.read_text(encoding="utf-8")
         assert STUB_MARKER not in text
         assert "calm-lede" in text
-        assert "```" in text
+    assert "```" in INSTALL.read_text(encoding="utf-8")
+    intro = HOME.read_text(encoding="utf-8")
+    assert "```" not in intro and "<figure" not in intro
 
 
 def test_home_routes_every_reader_mode_and_states_scientific_boundaries() -> None:
@@ -47,6 +50,7 @@ def test_home_routes_every_reader_mode_and_states_scientific_boundaries() -> Non
     for target in (
         "learn/first-interface.md",
         "use/projects.md",
+        "understand/overview.md",
         "understand/index.md",
         "understand/strain-registry.md",
         "reference/public-api.md",
@@ -54,25 +58,30 @@ def test_home_routes_every_reader_mode_and_states_scientific_boundaries() -> Non
         "install.md",
     ):
         assert target in text
+    introduction, example = " ".join(text.split()).split("## A match for LiF and Li₂O")
     for phrase in (
-        "without a calculator or project",
+        "two independent in-plane translations",
+        "misfit dislocations",
+        "supercell index, atom count and strain",
         "unrelaxed",
-        "periodic boundary",
-        "calm.search_interfaces",
-        "match.build(",
+        "preferred termination",
+        "thermodynamic stability",
     ):
-        assert phrase in text
-    assert "assets/figures/site/lif-li2o-registry.svg" in text
-    assert text.count("lif-li2o-registry.svg") == 2
+        assert phrase in introduction
+    assert "maximum absolute principal logarithmic mismatch before strain partitioning" in example
+    assert "understand/strain-registry.md#follow-an-oxygen-across-the-boundary" in example
 
 
-def test_home_example_builds_the_documented_pair_and_area(capsys) -> None:
-    text = HOME.read_text(encoding="utf-8")
-    code, = re.findall(r"```python\n(.*?)\n```", text, flags=re.S)
-    output, = re.findall(r"```text\n(.*?)\n```", text, flags=re.S)
+def test_registry_setup_reproduces_both_home_matches_and_partition(capsys) -> None:
+    registry = DOCS / "understand/strain-registry.md"
+    lesson = registry.read_text(encoding="utf-8").split("### Follow an oxygen across the boundary")[1]
+    setup, follow = lesson.split("</details>", 1)
+    assert "without a calculator or project" in setup
+    code, = re.findall(r"```python\n(.*?)\n```", setup, flags=re.S)
     namespace = {}
-    exec(compile(code, str(HOME), "exec"), namespace)
-    assert capsys.readouterr().out.strip() == output
+    exec(compile(code, str(registry), "exec"), namespace)
+    assert capsys.readouterr().out.strip() == "88 42.49"
+    assert "`88 42.49`" in setup
     model = namespace["interface"]
     assert (model.candidate.k_a, model.candidate.k_b) == (5, 4)
     assert model.stage == "built"
@@ -80,6 +89,28 @@ def test_home_example_builds_the_documented_pair_and_area(capsys) -> None:
     assert model.n_atoms == 5 * model.surface_a.n_atoms + 4 * model.surface_b.n_atoms
     expected_area = (5 * model.surface_a.area * 4 * model.surface_b.area) ** 0.5
     assert abs(model.area_A2 - expected_area) < 1e-8
+
+    # For a square match the unstrained edges follow from the two areas.
+    # Equal stretches distinguish the square from the other 88-atom match.
+    home = " ".join(HOME.read_text(encoding="utf-8").split())
+    pairs = sorted(namespace["search"].pareto, key=lambda pair: pair.n_atoms_estimate)
+    assert [(pair.k_a, pair.k_b) for pair in pairs] == [(1, 1), (5, 4)]
+    assert model.candidate.occurrence_id == pairs[1].occurrence_id
+    for pair in pairs:
+        a = sqrt(pair.k_a * model.surface_a.area)
+        b = sqrt(pair.k_b * model.surface_b.area)
+        mismatch = log(b / a)
+        assert all(abs(e - mismatch) < 1e-10 for e in pair.principal_strains)
+        size = pair.build(alpha=0.5, gap=1.5).n_atoms
+        assert f"| {pair.k_a} | {pair.k_b} | {size} | {mismatch:.3f} |" in home
+    strain_a = 0.5 * log(model.area_A2 / (5 * model.surface_a.area))
+    strain_b = 0.5 * log(model.area_A2 / (4 * model.surface_b.area))
+    assert f"+{strain_a:.5f} in LiF and −{-strain_b:.5f} in Li₂O" in home
+
+    # The standalone setup must also work as the input to the adjacent lesson.
+    shift, output = re.search(r"```python\n(.*?)\n```\s+```text\n(.*?)\n```", follow, re.S).groups()
+    exec(compile(shift, str(registry), "exec"), namespace)
+    assert capsys.readouterr().out.strip() == output
 
 
 def test_install_page_matches_supported_python_and_dependency_layers() -> None:

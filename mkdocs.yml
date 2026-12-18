@@ -50,7 +50,7 @@ nav:
       - Relax and evaluate: use/relax-evaluate.md
       - Projects: use/projects.md
   - Theory:
-      - From bulk to interface: understand/index.md
+      - Overview: understand/overview.md
       - Surfaces and terminations: understand/surface-models.md
       - Molecular cuts: understand/molecular-cuts.md
       - Surface supercells: understand/surface-supercells.md
@@ -58,6 +58,7 @@ nav:
       - Strain and registry: understand/strain-registry.md
       - Shear in an oblique cell: understand/oblique-matching.md
       - Interfacial energies: understand/energetics.md
+      - Worked derivation — LiF(100)/Li₂O(100): understand/index.md
   - Reference:
       - Public API: reference/public-api.md
       - Inputs and settings: reference/api/inputs-settings.md

@@ -1,27 +1,35 @@
 # Strain partitioning and registry
 
-<p class="calm-lede">The unstrained LiF and Li₂O squares have edges of 6.4565 and 6.5813 Å. How much should each crystal stretch or compress to reach a common length?</p>
+<p class="calm-lede">A lattice correspondence determines the mismatch between two unstrained supercells. Choosing a common in-plane cell fixes the deformation of each crystal. The relative in-plane translation of the slabs, called the registry, remains an independent geometric degree of freedom.</p>
 
 ## Sharing the mismatch
 
-Start with the [selected square](index.md#how-the-search-works).
-The [matching step](coherent-matching.md#which-vectors-can-be-paired)
-gave the integer maps \(K_A=N_A\) and \(K_B=-2I\). CALM rotates the paired
-bases so that the first vectors point along positive \(x\). In this case
+In the [square correspondence](coherent-matching.md#which-vectors-can-be-paired),
+five LiF(100) surface cells form a square of edge \(L_A=6.4565\,\mathrm{Å}\).
+Four Li₂O(100) cells form a square of edge \(L_B=6.5813\,\mathrm{Å}\). The integer
+maps from the primitive surface bases to these unstrained supercells are
+
+\[
+K_A=\begin{pmatrix}2&-1\\1&2\end{pmatrix},
+\qquad K_B=-2I.
+\]
+
+CALM rotates the paired bases so that their first vectors point along
+positive \(x\). The rotations are
 
 \[
 R_A=\frac{1}{\sqrt5}\begin{pmatrix}2&1\\-1&2\end{pmatrix},
 \qquad R_B=-I.
 \]
 
-Both determinants are +1. Since \(R_A N_A=\sqrt5 I\) and
-\(R_B(-2I)=2I\), the aligned cells are \(S_A=L_A I\) and \(S_B=L_B I\).
+Both determinants are +1. Since \(R_A K_A=\sqrt5 I\) and
+\(R_B K_B=2I\), the aligned cells are \(S_A=L_A I\) and \(S_B=L_B I\).
 The rotations remove the tilt and half-turn without changing a length.
 
-For a film on a thick substrate, you might hold the substrate at its
-bulk lattice spacing. For two finite crystals, you might let both stretch.
-With `strain_partition="both"`, the parameter `alpha` sets the common
-cell between these endpoints.
+For a film on a thick substrate, a common choice is to keep the substrate
+at its bulk lattice spacing. With `strain_partition="both"`, `alpha=0`
+leaves A unstrained in the plane and `alpha=1` leaves B unstrained.
+At intermediate values in this example, LiF expands and Li₂O contracts.
 
 <figure class="calm-figure calm-steps" data-interval="380" markdown>
 
@@ -104,7 +112,8 @@ A(\alpha)=A_A^{1-\alpha}A_B^\alpha.
 
 The [two 88-atom matches](coherent-matching.md#two-ways-to-build-88-atoms)
 have the same \(A_A,A_B\). Their areas must therefore agree at **every**
-partition. Build both occurrences from `search` to check the midpoint.
+partition. The midpoint check below uses `search` from the
+[worked derivation](index.md#how-the-search-works).
 
 ```python
 for pair in search.candidates:
@@ -127,9 +136,7 @@ for pair in search.candidates:
 </figure>
 
 In the rectangle the LiF short edge stretches and its long edge
-contracts. In the square both stretch. Continue with the square
-`match` from the worked example. Its `interface` is unchanged by the
-two builds above.
+contracts. In the square both stretch.
 
 The [oblique example](oblique-matching.md#share-the-shear-between-the-slabs)
 uses a third shape from this search. Neither principal direction follows
@@ -204,11 +211,55 @@ primitive basis \(S\). Applying the same linear map to the cell
 and its sites preserves those fractions. For side B, add \(q\) and
 reduce each component modulo one.
 
-The bottom oxygen on `b` has \(f=(1/2,1/2)^{\mathsf T}\). With
+The bottom oxygen in the Li₂O slab has \(f=(1/2,1/2)^{\mathsf T}\). With
 \(K_B=-2I\) its four images have each coordinate equal to \(1/4\) or
-\(3/4\). A quarter-period move takes their first coordinates to
-\(1/2\) and 0. The displacement is \(6.5186/4=1.6297\) Å. Try this
-on the [registry slider](../index.md) or inspect the built sites.
+\(3/4\). Translating Li₂O by a quarter of the first cell vector moves
+these sites by \(6.5186/4=1.6297\) Å. Their first coordinates become
+\(1/2\) and 0 as the sites at \(3/4\) cross the periodic boundary.
+The slider varies this shift while holding LiF and the cell fixed.
+
+<figure class="calm-figure calm-registry" markdown>
+
+[![LiF(100) and Li₂O(100) viewed down the surface normal. Small Li dots and larger F dots form a tilted net. Oxygen rings form a square net. The outline marks one common cell.](../assets/figures/site/lif-li2o-registry.svg)](../assets/figures/site/lif-li2o-registry.svg)
+
+<div class="registry-controls" hidden>
+  <button type="button">Play</button>
+  <label for="registry-x">Shift Li₂O</label>
+  <input id="registry-x" type="range" min="0" max="1" step="0.01" value="0">
+  <output for="registry-x">0.00</output>
+</div>
+<figcaption>The square outlines one repeat of the 88-atom cell viewed along the surface normal. Rings mark oxygen in the bottom plane of Li₂O above lithium and fluorine in the top plane of LiF. A shift of one cell width restores the original registry.</figcaption>
+</figure>
+
+<details markdown="1">
+<summary>Build the square match in Python</summary>
+
+This setup runs without a calculator or project. If you already have
+`match` from the [worked derivation](index.md#how-the-search-works),
+continue with the oxygen coordinates below.
+
+```python
+import calm
+
+a = calm.generate_surfaces(
+    calm.tutorial_structure("lif"), miller=(1, 0, 0), layers=4
+).one(termination_top="LiF", termination_shift=0)
+b = calm.generate_surfaces(
+    calm.tutorial_structure("li2o"), miller=(1, 0, 0), layers=4
+).one(termination_bottom="O", termination_shift=1)
+
+search = calm.search_interfaces(a, b, max_principal_strain=0.15)
+match = search.top(1)[0]
+interface = match.build(alpha=0.5, gap=1.5)
+print(interface.n_atoms, round(interface.area_A2, 2))
+```
+
+The output `88 42.49` gives the atom count and the area of one contact
+in Å². The two initial gaps are both 1.5 Å.
+
+</details>
+
+Compare a quarter-cell shift with the same shift plus one full period.
 
 ```python
 import numpy as np

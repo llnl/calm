@@ -2,80 +2,59 @@
 hide:
   - navigation
   - toc
-description: Find coherent matches between crystal surfaces and build periodic atomistic interfaces in Python.
+description: Construct periodic coherent interfaces from two crystal surfaces and compare the lattice mismatch and atom count of possible cells.
 ---
 
 <div class="calm-intro" markdown>
-<div markdown>
 
 # Coherent interfaces between crystals
 
-<p class="calm-lede">How much must two crystals stretch to share a periodic cell? CALM is a Python library for finding lattice matches, comparing strain against atom count and building atomistic models.</p>
+<p class="calm-lede">A periodic coherent interface between two chosen crystal surfaces requires two independent in-plane translations. Each must reproduce the atomic arrangement on both sides.</p>
 
-[Install CALM](install.md){ .md-button .md-button--primary }
-[First interface](learn/first-interface.md){ .md-button }
+The orientations set the surface lattices, and the terminations determine
+which atomic planes meet. Integer combinations of each surface’s lattice
+vectors define possible supercells. A larger repeat can reduce the strain
+needed to fit two supercells together, but the extra atoms make calculations
+more expensive.
 
-[From bulk to interface](understand/index.md) · [Python API](reference/public-api.md)
+A coherent model is useful for comparing atomic arrangements at a
+prescribed strain. It excludes mismatch relief by misfit dislocations.
 
-</div>
-<figure class="calm-figure calm-registry" markdown>
+CALM is a Python library for constructing these models. You supply bulk
+crystal structures and choose the orientations, slab thicknesses and
+terminations. CALM searches for pairs of supercells and ways to match
+their in-plane vectors. It returns geometric candidates ranked by size
+and mismatch within your limits on supercell index, atom count and strain.
 
-[![LiF(100) and Li₂O(100) viewed down the surface normal. Small Li dots and larger F dots form a tilted net. Oxygen rings form a square net. The outline marks one common cell.](assets/figures/site/lif-li2o-registry.svg)](assets/figures/site/lif-li2o-registry.svg)
-
-<div class="registry-controls" hidden>
-  <button type="button">Play</button>
-  <label for="registry-x">Shift Li₂O</label>
-  <input id="registry-x" type="range" min="0" max="1" step="0.01" value="0">
-  <output for="registry-x">0.00</output>
-</div>
-<figcaption>LiF(100) meets Li₂O(100), viewed from above. Moving the oxygen plane by one cell width restores the same registry.</figcaption>
-</figure>
-</div>
+Building a candidate gives **unrelaxed coordinates**. Relaxation requires
+a model of the interatomic forces. Comparing interfacial energies also
+requires consistent reference states. The geometric ranking cannot
+identify the preferred termination or establish
+[thermodynamic stability](reference/supported-scope.md).
 
 ## A match for LiF and Li₂O
 
-<div class="calm-example" markdown>
-<div markdown>
+These two square matches use the same LiF(100) and Li₂O(100) slabs.
+Matching five LiF surface cells to four Li₂O cells reduces the mismatch
+nearly sevenfold. The last column gives the **maximum absolute principal
+logarithmic mismatch before strain partitioning**.
 
-The smallest pairing puts one surface cell on each side. It takes just **20 atoms** but requires a principal logarithmic strain of **0.131**. With five LiF cells against four Li₂O cells, the strain falls to **0.019**.
+| LiF cells | Li₂O cells | Atoms | Mismatch |
+| ---: | ---: | ---: | ---: |
+| 1 | 1 | 20 | 0.131 |
+| 5 | 4 | 88 | 0.019 |
 
-After [installing CALM](install.md), run the example to build the second match. It uses two crystals shipped with CALM and runs in memory without a calculator or project.
+<a id="whats-in-the-cell"></a>
 
-</div>
-<div markdown>
+In the 88-atom model, [sharing the mismatch equally](understand/strain-registry.md#why-the-midpoint-is-geometric)
+gives in-plane logarithmic strains of +0.00958 in LiF and −0.00958
+in Li₂O. The relative lateral position of the slabs, or
+[registry](understand/strain-registry.md#follow-an-oxygen-across-the-boundary),
+can still vary at fixed strain.
 
-```python
-import calm
+[Install CALM](install.md) and [build the 88-atom bicrystal](learn/first-interface.md),
+or [compare candidates](learn/compare-candidates.md) over a wider range of cell sizes.
 
-a = calm.generate_surfaces(
-    calm.tutorial_structure("lif"), miller=(1, 0, 0), layers=4
-).one(termination_top="LiF", termination_shift=0)
-b = calm.generate_surfaces(
-    calm.tutorial_structure("li2o"), miller=(1, 0, 0), layers=4
-).one(termination_bottom="O", termination_shift=1)
-
-search = calm.search_interfaces(a, b, max_principal_strain=0.15)
-match = search.top(1)[0]
-interface = match.build(alpha=0.5, gap=1.5)
-print(interface.n_atoms, round(interface.area_A2, 2))
-```
-
-```text
-88 42.49
-```
+[Theory overview](understand/overview.md) · [Worked LiF/Li₂O derivation](understand/index.md) · [Surface terminations](use/surfaces.md) · [Saving results](use/projects.md) · [Python API](reference/public-api.md)
 
 </div>
-</div>
-
-## What's in the cell?
-
-The area of **42.49 Å²** belongs to one contact. Inside the cell, oxygen faces LiF.
-At the periodic boundary, lithium faces the next LiF slab. Both gaps start at
-1.5 Å. The coordinates are unrelaxed. See [strain and registry](understand/strain-registry.md#registry-coordinates) for the meaning of the shift.
-
-- [Compare candidates](learn/compare-candidates.md) to see how much mismatch you can remove with a larger cell.
-- [Choose surface terminations](use/surfaces.md) when starting from your own crystals.
-- [Save and reopen a project](use/projects.md) to recover the same geometry later.
-- [Calculate adhesion for Cu/Ni](learn/refine-relax-evaluate.md) with a calculator and separate surface references.
-
-The search ranks geometry. Predicting [which interface is stable](reference/supported-scope.md) requires a physical model and an energy comparison.

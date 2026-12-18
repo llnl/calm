@@ -1,4 +1,4 @@
-"""Contracts for the registry diagram owned by the documentation home page."""
+"""Contracts for the diagram in the registry example."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "engineering" / "documentation" / "figures" / "generate_site_figures.py"
 PUBLIC_ROOT = ROOT / "docs" / "assets" / "figures" / "site"
-HOME = ROOT / "docs" / "index.md"
+REGISTRY = ROOT / "docs" / "understand" / "strain-registry.md"
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 
 
@@ -27,10 +27,12 @@ def _load_tool():
 def test_site_figure_inventory_and_page_ownership_are_exact() -> None:
     tool = _load_tool()
     assert tool.FILENAME == "lif-li2o-registry.svg"
-    assert tool.OWNER == "docs/index.md"
+    assert ROOT / tool.OWNER == REGISTRY
     assert {path.name for path in PUBLIC_ROOT.glob("*.svg")} == {tool.FILENAME}
-    text = HOME.read_text(encoding="utf-8")
+    text = REGISTRY.read_text(encoding="utf-8").split("### Follow an oxygen across the boundary")[1].split("## Strain scans")[0]
     assert text.count(tool.FILENAME) == 2
+    assert 'id="registry-x"' in text
+    assert "A shift of one cell width restores the original registry." in text
     assert "<figcaption>" in text
     assert '[![' in text
     assert '<img ' not in text

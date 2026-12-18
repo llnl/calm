@@ -16,7 +16,7 @@ The editable installation picks up changes in your checkout. The `project`
 extra adds SQLAlchemy so the tutorials can save and reopen their results.
 
 For geometry alone, use `python -m pip install -e . --no-deps` in the new
-Conda environment. You can run the [LiF/Li₂O example](index.md#a-match-for-lif-and-li2o)
+Conda environment. You can run the [LiF/Li₂O example](understand/strain-registry.md#follow-an-oxygen-across-the-boundary)
 without creating any files.
 
 ## With pip

@@ -1,14 +1,19 @@
 # Coherent lattice matching
 
-<p class="calm-lede">Two 88-atom LiF/Li₂O matches use the same area of LiF and the same area of Li₂O. One needs a maximum log strain of 0.01916. The other needs 0.13073. What distinguishes them?</p>
+<p class="calm-lede">A lattice correspondence pairs two independent translations of one surface supercell with two translations of the other. The deformation between the paired bases determines the principal logarithmic mismatch. Supercells with the same areas and atom counts can require very different deformations.</p>
 
 ## From two supercells to a correspondence
 
-Keep the [worked search](index.md#how-the-search-works) with
-`max_supercell_index=12` and strain limit \(\eta=0.15\). Both matches use five LiF cells and four Li₂O cells.
-The [surface spacings](surface-models.md#count-the-occupied-planes) are
-\(s_A=2.8874\) Å and \(s_B=3.2907\) Å. Write the actual paired lengths
-in units of those spacings.
+Consider LiF(100) and Li₂O(100) slabs four stacking steps thick. Five
+primitive surface cells of LiF and four of Li₂O give 88 atoms whether
+the paired supercells are squares or long rectangles. The maximum
+absolute principal logarithmic mismatch before strain partitioning is
+0.01916 for the squares and 0.13073 for the rectangles.
+
+The table gives edge lengths in units of each crystal’s
+[surface spacing](surface-models.md#count-the-occupied-planes),
+\(s_A=2.8874\) Å for LiF and \(s_B=3.2907\) Å for Li₂O. The ratios
+compare the physical lengths.
 
 | Pair of cells | LiF edges | Li₂O edges | Ratios of B to A |
 | --- | --- | --- | --- |
@@ -22,7 +27,9 @@ can be met. With a tighter limit of 0.03 only the square would qualify.
 
 ### Finite enumeration
 
-The [supercell enumeration](surface-supercells.md#enumerating-sublattices)
+The [worked search](index.md#how-the-search-works) uses
+`max_supercell_index=12` and a strain limit of \(\eta=0.15\).
+At this index limit, [supercell enumeration](surface-supercells.md#enumerating-sublattices)
 gives 127 forms per side. First consider only the two indices \(k_A,k_B\).
 The ratio of unstrained areas is the product of the stretches, so
 
@@ -193,7 +200,9 @@ so `d_area = 0`.
 
 ### Two ways to build 88 atoms
 
-Check both 5∶4 matches with an independent singular value calculation.
+The following check uses `a`, `b` and `search` from the
+[slab and search calculations](index.md#cut-the-two-crystals) to compute
+the singular values independently for both 5∶4 matches.
 The surface bases below have column vectors after transposing the ASE
 cells. Rigid rotations on either side leave the singular values unchanged.
 
@@ -350,8 +359,8 @@ the limit. It fills spare slots in rank order and returns the selected
 set in rank order. Compare `search.n_admitted` with `search.n_retained`
 before interpreting a plot as the whole search.
 
-Carry `match` into [strain partitioning](strain-registry.md#the-metric-path).
-Its full mismatch is 0.01916 before either slab is strained.
+For the square match, [strain partitioning](strain-registry.md#the-metric-path)
+determines how much of the full mismatch of 0.01916 each slab accommodates.
 
 See [searches and candidates](../use/searches.md) to select a match and
 [build and refine](../use/build-refine.md) to construct it.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the public SVG figure owned by CALM's documentation home page."""
+"""Generate the LiF/Li₂O diagram for the registry example."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ TOOL_ROOT = Path(__file__).resolve().parent
 ROOT = TOOL_ROOT.parents[2]
 PUBLIC_ROOT = ROOT / "docs" / "assets" / "figures" / "site"
 FILENAME = "lif-li2o-registry.svg"
-OWNER = "docs/index.md"
+OWNER = "docs/understand/strain-registry.md"
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NAMESPACE)
 

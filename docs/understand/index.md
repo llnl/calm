@@ -1,6 +1,6 @@
 # From bulk crystals to a coherent interface
 
-<p class="calm-lede">How can LiF and Li₂O share a periodic boundary when their surface spacings differ by 14%? Follow one pair of (100) faces from the cubic crystals to an 88-atom interface.</p>
+<p class="calm-lede">The primitive surface spacings of LiF(100) and Li₂O(100) differ by about 14%. This worked derivation shows how a rotated square of five LiF surface cells nearly coincides with four Li₂O cells and how the remaining mismatch is shared in an 88-atom bicrystal.</p>
 
 <figure class="calm-figure calm-steps" data-interval="5600" markdown>
 
@@ -8,17 +8,16 @@
   <figcaption><span class="calm-still">The shaded faces are perpendicular to the first crystal axis. Boundary sites also appear in neighboring cells. The example below follows these two crystals through the construction.</span><span class="calm-narration" aria-live="polite"></span></figcaption>
 </figure>
 
-A coherent interface needs two independent translations that repeat both
-crystals along the contact. We will choose two surfaces, find a pair of
-nearly equal squares on them and stretch those squares to the same size.
-The animation shows how the model is built. The sphere sizes distinguish
-elements, and the movements illustrate geometric operations.
+The key comparison is between **edge lengths**. For primitive square
+edges \(s_A\) and \(s_B\), the larger squares have edges \(\sqrt{5}\,s_A\)
+and \(2s_B\). Their ratio is closer to one in both in-plane directions.
+The animation illustrates the geometric operations, with sphere sizes
+distinguishing the elements.
 
-Run the Python blocks in order after [installing CALM](../install.md).
-They use the same inputs and search bounds as the [first tutorial](../learn/first-interface.md).
-Everything stays in memory. You can check the geometry without a calculator
-or project. Keep the session open to
-[explore the individual algorithms](#explore-the-algorithms) in any order.
+The numerical checks use the inputs and bounds of the
+[first tutorial](../learn/first-interface.md). To reproduce them after
+[installing CALM](../install.md), run the Python blocks in order in one
+session. They need neither a project nor a calculator.
 
 ## Cut the two crystals
 
@@ -251,8 +250,9 @@ and returned quantities.
 
 ## Explore the algorithms
 
-Each chapter picks up the same calculation. The right column lists
-the variables to keep from the Python blocks on this page.
+The [Theory overview](overview.md) connects the methods used here.
+For the optional Python checks in each chapter, the table lists the
+variables defined in this derivation.
 
 | Question | Variables |
 | --- | --- |

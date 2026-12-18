@@ -45,47 +45,29 @@
   padding: 1em 1.2em;
 }
 
-.md-content .md-typeset .calm-intro,
-.md-content .md-typeset .calm-example {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-  gap: clamp(1rem, 5vw, 4rem);
+/* Keep the opening explanation readable without sidebars. */
+.md-content .md-typeset .calm-intro {
+  max-width: 44rem;
+  margin-inline: auto;
 }
 
-.calm-intro { align-items: center; }
 .md-typeset .calm-intro h1 {
-  font-size: clamp(1.95rem, 3.8vw, 2.72rem);
-  line-height: 1.04;
-  font-weight: 650;
-  letter-spacing: -.035em;
+  font-size: clamp(1.65rem, 3.5vw, 2.15rem);
   text-wrap: balance;
   margin-bottom: .45em;
 }
 
-.md-content .md-typeset .calm-intro .calm-lede {
-  font-size: 1.2em;
-  color: #28485e;
-  line-height: 1.54;
+.md-content .md-typeset .calm-intro table:not([class]) {
+  display: table;
+  width: 100%;
 }
 
-.md-typeset .calm-intro .md-button {
-  display: inline-block;
-  margin: .2rem .3rem .2rem 0;
-  padding: .5em 1em;
-  border: 1px solid #006c71;
-  border-radius: .2rem;
-  color: #006c71;
+.md-content .md-typeset .calm-intro table:not([class]) :is(th, td) {
+  min-width: 0;
+  padding-inline: clamp(.35em, 2vw, 1.25em);
 }
 
-.md-typeset .calm-intro .md-button--primary,
-.md-typeset .calm-intro .md-button:hover,
-.md-typeset .calm-intro .md-button:focus {
-  color: white;
-  background-color: #006c71;
-}
-
-.md-content .md-typeset .calm-intro .calm-registry { margin: 0; width: 100%; }
-.md-content .md-typeset .calm-registry > p { border: 0; }
+.md-content .md-typeset .calm-figure.calm-registry { max-width: 29rem; }
 .md-content .md-typeset .calm-figure > p > a { position: relative; }
 .calm-figure object {
   position: absolute;
@@ -144,18 +126,9 @@
   .calm-steps .registry-controls output { flex-basis: 100%; }
   .calm-steps .registry-controls button { flex: 1; }
 }
-@media screen and (max-width: 49.99em) {
-  .md-content .md-typeset .calm-intro,
-  .md-content .md-typeset .calm-example {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-}
 @media print {
   .registry-controls:not([hidden]), .calm-figure object { display: none; }
   .calm-figure.is-interactive img { opacity: 1; }
-  .md-content .md-typeset .calm-intro,
-  .md-content .md-typeset .calm-example { display: block; }
 }
 
 .md-content .md-typeset {

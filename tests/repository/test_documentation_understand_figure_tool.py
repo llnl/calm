@@ -304,7 +304,7 @@ def test_energy_intervals_use_the_same_joined_cell_and_two_contacts() -> None:
         assert f"{density:.4f}" in chart
 
 
-def _run_overview(capsys) -> dict:
+def _run_derivation(capsys) -> dict:
     import re
 
     page = ROOT / "docs" / "understand" / "index.md"
@@ -320,7 +320,7 @@ def _run_overview(capsys) -> dict:
 def test_worked_example_runs_in_order_and_draws_the_selected_occurrence(capsys) -> None:
     from collections import Counter
 
-    session = _run_overview(capsys)
+    session = _run_derivation(capsys)
     model = session["interface"]
     atoms = session["atoms"]
     candidate = model.candidate
@@ -364,8 +364,8 @@ def test_each_chapter_reproduces_its_results_from_the_same_worked_example(
 ) -> None:
     import re
 
-    overview = _run_overview(capsys)
-    match = overview["match"]
+    derivation = _run_derivation(capsys)
+    match = derivation["match"]
     chapters = {
         "surface-models": 2,
         "molecular-cuts": 1,
@@ -386,7 +386,7 @@ def test_each_chapter_reproduces_its_results_from_the_same_worked_example(
             re.S,
         )
         assert len(blocks) == count, name
-        session = overview.copy()
+        session = derivation.copy()
         for code, output in blocks:
             exec(compile(code, str(page), "exec"), session)
             assert capsys.readouterr().out.strip() == output, name

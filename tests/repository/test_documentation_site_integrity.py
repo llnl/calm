@@ -104,7 +104,7 @@ def test_generated_api_pages_are_renderable_and_link_to_greenfield_workflows() -
 def test_public_figures_have_one_explicit_authored_owner() -> None:
     figure_root = DOCS / "assets" / "figures"
     expected = {
-        "site/lif-li2o-registry.svg": "index.md",
+        "site/lif-li2o-registry.svg": "understand/strain-registry.md",
         "tutorials/first-interface-contacts.svg": "learn/first-interface.md",
         "tutorials/candidate-selection.svg": "learn/compare-candidates.md",
         "tutorials/refine-relax-evaluate.svg": "learn/refine-relax-evaluate.md",
@@ -140,7 +140,7 @@ def test_public_figures_have_one_explicit_authored_owner() -> None:
         for figure in expected:
             if figure in text:
                 references[figure].append(relative)
-        if relative not in {"index.md"} and not relative.startswith(("learn/", "understand/")):
+        if not relative.startswith(("learn/", "understand/")):
             assert "<figure" not in text
             assert "assets/figures" not in text
 

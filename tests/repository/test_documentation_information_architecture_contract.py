@@ -38,7 +38,7 @@ def test_greenfield_contract_defines_the_site_on_its_own_terms() -> None:
     assert contract["schema_version"] == "calm.documentation_site_contract.v1"
     assert contract["status"] == "editorial_integration_complete"
     assert contract["counts"] == {
-        "authored_pages": 27,
+        "authored_pages": 28,
         "generated_api_pages": 4,
         "top_level_destinations": 5,
     }
@@ -70,7 +70,8 @@ def test_navigation_follows_the_scientific_workflow() -> None:
         assert f"  - {group['label']}:" in text
     assert sections[1]["children"][0]["path"] == "install.md"
     assert sections[2]["children"][0]["path"] == "use/materials.md"
-    assert sections[3]["children"][0]["path"] == "understand/index.md"
+    assert sections[3]["children"][0]["path"] == "understand/overview.md"
+    assert sections[3]["children"][-1]["path"] == "understand/index.md"
     assert "navigation.tabs" in text
     assert "navigation.tabs.sticky" in text
 
@@ -114,8 +115,10 @@ def test_authored_pages_have_their_required_sections_and_examples() -> None:
             implemented_section = "learn"
         elif relative.startswith("use/"):
             implemented_section = "use"
-        elif relative == "understand/index.md":
+        elif relative == "understand/overview.md":
             implemented_section = "overview"
+        elif relative == "understand/index.md":
+            implemented_section = "derivation"
         elif relative.startswith("understand/"):
             implemented_section = "understand"
         elif relative.startswith("reference/"):
@@ -143,9 +146,9 @@ def test_authored_pages_have_their_required_sections_and_examples() -> None:
         for heading in headings:
             if f"## {heading}" not in text:
                 errors.append(f"{relative}: missing {heading!r} section")
-        if implemented_section in {"home", "install", "learn", "use"} and "```" not in text:
+        if implemented_section in {"install", "learn", "use"} and "```" not in text:
             errors.append(f"{relative}: missing executable examples")
-        if implemented_section in {"home", "learn", "understand"} and "<figure" not in text:
+        if implemented_section in {"learn", "understand", "derivation"} and "<figure" not in text:
             errors.append(f"{relative}: missing owned figure")
     assert errors == [], "\n".join(errors)
 
