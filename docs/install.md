@@ -29,7 +29,10 @@ In an existing Python environment, install the extras you need.
 | **Science extra** — build atomistic models | `python -m pip install -e ".[science]"` |
 | **Project extra** with science — run the numbered tutorials | `python -m pip install -e ".[science,project]"` |
 | Plot candidates or work with data frames | `python -m pip install -e ".[plot,dataframe]"` |
-| Build this manual | `python -m pip install -e ".[docs]"` |
+| Build this manual | `python -m pip install -e ".[docs,science]"` |
+
+The documentation build imports scientific API objects to generate the
+reference. Install the science extra alongside the documentation tools.
 
 Use the checkout for these commands. `pip install calm` is not yet a supported installation instruction.
 

@@ -87,6 +87,7 @@ pytest:py311:
       aud: https://lc.llnl.gov/gitlab
   variables:
     COVERAGE_FILE: ".coverage.${CI_NODE_INDEX}"
+    CALM_RUN_CALCULATOR_TUTORIAL: "1"
   before_script:
     - source engineering/ci/bootstrap_python.sh
   script:

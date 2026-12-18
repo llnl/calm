@@ -129,12 +129,14 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
     assert contract["dependency_tracks"] == ["current", "minimum-direct"]
 
     science = {
-        check["id"]: check["command"]
+        check["id"]: check
         for check in matrix["profiles"]["science"]["checks"]
     }
-    assert "--junitxml" in science["full-dependency-enabled-suite"]
-    assert "not real_backend" in science["full-dependency-enabled-suite"]
-    gate = science["science-skip-allowlist"]
+    full_suite = science["full-dependency-enabled-suite"]
+    assert "--junitxml" in full_suite["command"]
+    assert "not real_backend" in full_suite["command"]
+    assert full_suite["env"]["CALM_RUN_CALCULATOR_TUTORIAL"] == "1"
+    gate = science["science-skip-allowlist"]["command"]
     assert "--allow-skipped" not in gate
     assert int(gate[gate.index("--minimum-tests") + 1]) >= 2583
 
