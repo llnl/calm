@@ -32,6 +32,7 @@ def interrupt(frame, event, arg):
 
 with calm.open_project(root / "project") as project:
     material = project.load("copper")
+    calm.set_verbosity("progress")
     sys.setprofile(interrupt)
     if count == 1:
         calm.export(material, root / "out" / "POSCAR", metadata="json", track_in=project)
@@ -57,6 +58,7 @@ def test_interrupted_publication_and_safe_retry(tmp_path, count):
         capture_output=True, text=True, timeout=45,
     )
     assert process.returncode == 78, process.stderr
+    assert "Wrote" not in process.stderr
     visible = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
     expected = {"POSCAR"} if count == 1 else {"000000.POSCAR", "000001.POSCAR"}
     assert set(visible) == expected | {"notes.txt"}
@@ -81,7 +83,7 @@ def test_interrupted_publication_and_safe_retry(tmp_path, count):
         assert [entry["operation"] for entry in reader.history()] == ["export"]
 
 
-def test_handled_interrupt_after_link_rolls_back(tmp_path):
+def test_handled_interrupt_after_link_rolls_back(tmp_path, capsys):
     import os
     from calm.operations import files
 
@@ -97,11 +99,13 @@ def test_handled_interrupt_after_link_rolls_back(tmp_path):
         material = calm.Material.from_ase(calm.tutorial_structure("cu"))
         previous = sys.getprofile()
         try:
-            with pytest.raises(KeyboardInterrupt):
+            with calm.verbosity("progress"), pytest.raises(KeyboardInterrupt):
                 sys.setprofile(stop)
                 calm.export(material, out / "POSCAR", metadata="json", track_in=project)
         finally:
             sys.setprofile(previous)
         assert not project.history()
+    output = capsys.readouterr().err
+    assert output.count("Export stopped") == 1 and "Wrote" not in output
     assert list(out.iterdir()) == [note]
     assert note.read_bytes() == b"original"

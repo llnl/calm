@@ -174,9 +174,12 @@ def _dispatch(args):
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Return a script-friendly exit code. Preserve normal argparse help and usage."""
+    from calm.operations.reporting import silent
+
     args = _parser().parse_args(argv)
     try:
-        report = _dispatch(args)
+        with silent():
+            report = _dispatch(args)
         print(json.dumps(report, allow_nan=False))
     except Exception as exc:
         print(

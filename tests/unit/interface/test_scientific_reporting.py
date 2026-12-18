@@ -1,0 +1,285 @@
+"""Reporting must preserve exact selections, calculator work and outcomes."""
+
+from __future__ import annotations
+
+import logging
+
+from ase.calculators.emt import EMT
+import pytest
+
+import calm
+from calm.operations import reporting
+
+
+@pytest.fixture(scope="module")
+def surfaces():
+    a, b = (calm.generate_surfaces(calm.tutorial_structure(name), miller=(1, 0, 0), layers=4)
+            for name in ("lif", "li2o"))
+    return a.one(), b.one(termination_bottom="O", termination_shift=1)
+
+
+def _search(surfaces, cap=500):
+    return calm.search_interfaces(
+        *surfaces, max_supercell_index=12, max_principal_strain=0.15, max_atoms=1000,
+        max_candidates=cap, mismatch_weight=0.5,
+    )
+
+
+@pytest.mark.parametrize("cap, retained, front", [(500, 60, 2), (1, 1, 1), (0, 0, 0)])
+def test_search_population_scope(surfaces, cap, retained, front, capsys, caplog):
+    caplog.set_level(logging.DEBUG, logger="calm.diagnostics")
+    with calm.verbosity("summary"):
+        result = _search(surfaces, cap)
+    out, err = capsys.readouterr()
+    assert not out and len(err.splitlines()) == 1
+    assert "LiF (100) top LiF shift 0 / Li2O (100) bottom O shift 1" in err
+    assert "index_limit=12 area_rejected=104 scheduled=40" in caplog.text
+    assert result.complete and result.n_accepted_correspondences == 1392
+    assert result.n_admitted == 60 and len(result) == retained and len(result.pareto) == front
+    if retained:
+        assert f"{retained} of 60 matches retained" in err
+        assert f"{front} retained on front" in err
+    else:
+        assert "60 admitted, 0 retained" in err and "Increase max_candidates" in err
+        assert "No matches" not in err
+
+
+def test_no_matches_domain_failure_and_broken_label(surfaces, capsys, monkeypatch):
+    with calm.verbosity("progress"):
+        result = calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=.08)
+        assert result.complete and result.n_admitted == 0
+        assert "Area bounds excluded every index pair" in capsys.readouterr().err
+        with pytest.raises(calm.IncompleteSearchError) as caught:
+            calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=1000.0)
+        assert caught.value.diagnostic and caught.value.__cause__ is not None
+        err = capsys.readouterr().err
+        assert err.count("Incomplete search") == 1 and "Complete" not in err and "Traceback" not in err
+
+        def broken(*args):
+            raise RuntimeError("broken formatting")
+
+        monkeypatch.setattr(reporting.text, "pair", broken)
+        same = calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=.08)
+        assert same.scientific_id == result.scientific_id
+
+
+def test_progress_counts_only_completed_pairs(surfaces, capsys, monkeypatch):
+    from calm.interface.matching import _orchestrator as matching
+
+    clock = [0.]
+    monkeypatch.setattr(reporting, "monotonic", lambda: clock[0])
+    traverse = matching._traverse_scheduled_index_pair
+
+    def slow(*args, **kwargs):
+        traverse(*args, **kwargs)
+        clock[0] += 15
+
+    monkeypatch.setattr(matching, "_traverse_scheduled_index_pair", slow)
+    with calm.verbosity("progress"):
+        result = _search(surfaces)
+    lines = capsys.readouterr().err.splitlines()
+    updates = [line for line in lines if "index pairs finished" in line]
+    assert len(updates) == 20 and "Matching 2/40 " in updates[0] and "40/40" in updates[-1]
+    assert result.n_admitted == 60 and "Complete" in lines[-1]
+
+
+def test_only_progress_wraps_the_matching_schedule(surfaces, caplog, monkeypatch):
+    schedule = reporting.matching_pairs
+    wrapped = []
+
+    def record(pairs, limit):
+        result = schedule(pairs, limit)
+        wrapped.append(result is not pairs)
+        return result
+
+    monkeypatch.setattr(reporting, "matching_pairs", record)
+    for mode in ("quiet", "summary", "progress", "debug"):
+        if mode == "debug":
+            caplog.set_level(logging.DEBUG, logger="calm.diagnostics")
+        with calm.verbosity("quiet" if mode == "debug" else mode):
+            calm.search_interfaces(*surfaces, max_supercell_index=3, max_principal_strain=.15)
+    assert wrapped == [False, False, True, False]
+
+
+@pytest.mark.parametrize("all_failed", [True, False])
+def test_strain_failure_stage_and_valid_count(potential_candidate, monkeypatch, capsys, caplog, all_failed):
+    candidate, potential = potential_candidate
+    built = candidate.build(gap=2.4)
+    real = EMT.get_potential_energy
+
+    def trial(self, atoms, *args, **kwargs):
+        alpha = atoms.info["calm:interface_construction"]["settings"]["alpha"]
+        if all_failed or alpha == .5:
+            raise RuntimeError("private model detail")
+        return real(self, atoms, *args, **kwargs)
+
+    monkeypatch.setattr(EMT, "get_potential_energy", trial)
+    caplog.set_level(logging.DEBUG, logger="calm.diagnostics")
+    with calm.verbosity("progress"):
+        scan = calm.scan_strain_partition(
+            built, potential=potential, target_metric="potential_energy_density_eV_per_A2",
+            alphas=(0., .5, 1.),
+        )
+    err = capsys.readouterr().err
+    assert scan.status == "partial" and "private model detail" in scan.points[1].failure
+    assert "private model detail" not in err + caplog.text
+    assert len(err.splitlines()) == 3 and "Build" not in err
+    assert caplog.text.count("stage=energy") == 1 and ".trial:" in caplog.text
+    if all_failed:
+        assert scan.best_point is None and "0/3 valid" in err and "no best point" in err
+        assert "3 energy failures" in err
+    else:
+        assert "2/3 valid" in err and "points[1] alpha=0.5" in err and "best sampled alpha" in err
+
+
+def test_scan_distinguishes_reference_failure_from_raw_energy(potential_candidate, monkeypatch, capsys, caplog):
+    from calm.interface.energy import standalone
+
+    candidate, potential = potential_candidate
+    built = candidate.build(gap=2.4)
+    convention = calm.EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
+    raw = calm.evaluate_energy(built, potential=potential)
+    evaluate = standalone.evaluate_reference_energies
+
+    def references(interface, **kwargs):
+        if interface.settings.alpha == .5:
+            raise RuntimeError("midpoint reference failure")
+        return evaluate(interface, **kwargs)
+
+    caplog.set_level(logging.DEBUG, logger="calm.diagnostics")
+    with monkeypatch.context() as patch, calm.verbosity("progress"):
+        patch.setattr(standalone, "evaluate_reference_energies", references)
+        scan = calm.scan_strain_partition(
+            built, potential=potential, convention=convention, target_metric="gamma_eV_per_A2",
+            alphas=(0., .5, 1.),
+        )
+    midpoint = scan.points[1]
+    assert scan.status == "partial" and midpoint.total_energy_eV == raw.total_energy_eV
+    assert midpoint.references is midpoint.interfacial_energy is None
+    assert "midpoint reference failure" in midpoint.failure
+    assert all(scan.points[i].interfacial_energy is not None for i in (0, 2))
+    err = capsys.readouterr().err
+    assert len(err.splitlines()) == 3 and "2/3 valid" in err
+    assert "1 reference failure" in err and "points[1] alpha=0.5" in err
+    assert caplog.text.count("stage=references") == caplog.text.count("stage=returned") == 1
+
+    with calm.verbosity("summary"):
+        refs = calm.evaluate_reference_energies(built, potential=potential, convention=convention)
+        result = calm.derive_interfacial_energy(raw, refs, convention=convention)
+    lines = capsys.readouterr().err.splitlines()
+    assert len(lines) == 2 and "2 references" in lines[0]
+    assert f"{result.value_J_per_m2:.6g} J/m² · 2 contacts" in lines[1]
+
+
+@pytest.mark.parametrize("failed_call", [1, 2])
+def test_registry_initial_and_proposal_failures(potential_candidate, monkeypatch, capsys, failed_call):
+    candidate, potential = potential_candidate
+    built = candidate.build(gap=2.4)
+    real = EMT.get_potential_energy
+    calls = 0
+
+    def trial(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == failed_call:
+            raise RuntimeError("controlled failure")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(EMT, "get_potential_energy", trial)
+    with calm.verbosity("summary"):
+        registry = calm.search_registry(built, potential=potential, steps=4, seed=7)
+    err = capsys.readouterr().err
+    assert len(err.splitlines()) == 1
+    if failed_call == 1:
+        assert registry.status == "failed" and calls == 1
+        assert "No proposals attempted" in err and "best sampled" not in err
+    else:
+        assert registry.status == "partial" and calls == 5
+        assert "proposal 1" in err and "1 failed" in err and "best sampled fractional shift" in err
+        assert f"{3 - registry.n_accepted} rejected" in err
+
+
+def test_modes_preserve_science_and_calculator_work(potential_candidate, monkeypatch, capsys, caplog):
+    candidate, potential = potential_candidate
+    calls = []
+    original = EMT.calculate
+
+    def counted(self, atoms=None, properties=None, *args, **kwargs):
+        calls.append(tuple(properties))
+        return original(self, atoms, properties, *args, **kwargs)
+
+    monkeypatch.setattr(EMT, "calculate", counted)
+    controls = []
+    for mode in ("quiet", "summary", "progress", "debug"):
+        if mode == "debug":
+            caplog.set_level(logging.DEBUG, logger="calm.diagnostics")
+        calls.clear()
+        with calm.verbosity("quiet" if mode == "debug" else mode):
+            result = calm.search_interfaces(candidate.surface_a, candidate.surface_b,
+                                            max_supercell_index=2, max_candidates=5)
+            selected = result[-1]
+            interface = selected.build(gap=2.4, alpha=.4)
+            registry = calm.search_registry(interface, potential=potential, steps=5, seed=123)
+            relaxed = calm.relax_interface(registry.best_interface, potential=potential,
+                                           fmax=1e-8, steps=1, relax_cell=False)
+        controls.append((
+            [item.occurrence_id for item in result], result.audit, result.scientific_id,
+            interface.candidate.occurrence_id, interface.scientific_id, registry.effective_seed,
+            registry.score_trace, [item.to_dict() for item in registry.proposal_trace],
+            relaxed.terminal_interface.scientific_id, relaxed.retained.to_dict(), list(calls),
+        ))
+        assert calls and interface.candidate.occurrence_id == selected.occurrence_id
+        err = capsys.readouterr().err
+        if mode in ("summary", "progress"):
+            assert f"Rank {selected.rank}" in err and "Not converged" in err and "optimizer residual" in err
+        else:
+            assert not err
+    assert all(value == controls[0] for value in controls)
+
+
+def test_progress_preserves_near_boundary_values(potential_candidate, capsys):
+    from types import SimpleNamespace
+
+    candidate, potential = potential_candidate
+    with calm.verbosity("summary"):
+        item = candidate.build(gap=2.0, periodic_gap=2.000001)
+        scan = calm.scan_strain_partition(
+            item, potential=potential, alphas=(.9999999,),
+            target_metric="potential_energy_density_eV_per_A2",
+        )
+    assert scan.best_point.alpha == .9999999
+    err = capsys.readouterr().err
+    assert "initial A/B gap 2.0 Å · periodic B/A gap 2.000001 Å" in err and "alpha=0.9999999" in err
+    registry = SimpleNamespace(status="completed", proposal_trace=(), n_accepted=0,
+                               best_translation=(0.99999999, 0.))
+    assert "fractional shift (0.99999999, 0.0)" in reporting.text._registry(registry)
+
+    relaxation = SimpleNamespace(optimizer_residual_eV_per_A=.0500001, n_steps=5,
+                                 settings=calm.RelaxSettings(fmax=.05), converged=False,
+                                 termination_reason="maximum_steps_reached")
+    report = SimpleNamespace(operation="relax_interface")
+    assert "0.0500001 eV/Å (target 0.05 eV/Å)" in reporting.text.outcome(report, relaxation)
+
+
+def test_optional_optimizer_hook_cannot_abort_relaxation(potential_candidate, monkeypatch):
+    from ase.optimize import BFGS
+
+    candidate, potential = potential_candidate
+    item = candidate.build(gap=2.4)
+    original = BFGS.attach
+    calls = []
+
+    def attach(self, callback, *args, **kwargs):
+        if callback.__name__ == "optimizer_step":
+            calls.append(True)
+            raise RuntimeError("unsupported observer")
+        return original(self, callback, *args, **kwargs)
+
+    monkeypatch.setattr(BFGS, "attach", attach)
+    settings = calm.RelaxSettings(fmax=0.5, steps=100, relax_cell=False)
+    expected = calm.relax_interface(item, potential=potential, settings=settings)
+    with calm.verbosity("progress"):
+        result = calm.relax_interface(item, potential=potential, settings=settings)
+    assert calls == [True]
+    assert result.terminal_interface.scientific_id == expected.terminal_interface.scientific_id
+    assert result.n_steps == expected.n_steps and result.retained == expected.retained

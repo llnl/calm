@@ -12,6 +12,7 @@ from calm.operations.files import external_directory
 from calm.calculators.potential import Potential
 from calm.exceptions import ProjectPersistenceError
 from calm.operations.observation import observe_with, suspended
+from calm.operations.reporting import reported
 from calm.operations import retention as retention_policy
 from calm.project.discovery import Inventory, InventoryEntry, LineageSummary
 from calm.project.recording import Origins, POLICIES, Recorder
@@ -45,6 +46,7 @@ class SnapshotProject:
         """Return the fixed potential declaration, or None for a geometry-only project."""
         return self._store.scope.potential
 
+    @reported
     @suspended()
     def save(self, obj: ScientificObject | Inventory, *, name: str) -> None:
         """Bind one exact name to a scientific snapshot or an inventory definition.
@@ -270,6 +272,7 @@ class SnapshotProject:
         with _cleanup_lock(self.path / ".campaign.lock"):
             return cleanup.apply(self._store, preview)
 
+    @reported
     def export_manifest(
         self, path: str | Path, *, result: str | InventoryEntry | None = None
     ) -> Path:
@@ -293,6 +296,7 @@ class SnapshotProject:
         with self._inspection(result) as (conn, root):
             return write_manifest(conn, Path(path), root, self._store.scope)
 
+    @reported
     def calculate(self, interface: Any, *, operation: str = "evaluate_energy",
                   settings: Any = None, reuse: bool = False,
                   retention: str | None = None) -> Any:

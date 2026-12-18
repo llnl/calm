@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
 import os
+import sys
 from threading import get_ident
 from typing import Callable, Iterator, TypeVar
 
@@ -13,10 +14,10 @@ from typing import Callable, Iterator, TypeVar
 def _owner() -> tuple:
     # Async tasks copy context variables, and a fork copies the entire context.
     # Neither should inherit a live observer.
-    from asyncio import current_task
-
+    # A synchronous scientific script need not import the asyncio stack.
+    current_task = getattr(sys.modules.get("asyncio"), "current_task", None)
     try:
-        task = current_task()
+        task = current_task() if current_task is not None else None
     except RuntimeError:
         task = None
     return os.getpid(), get_ident(), task
@@ -54,14 +55,20 @@ def observe_with(observer: Callable) -> Iterator[None]:
 @contextmanager
 def suspended() -> Iterator[None]:
     """Keep codec validation and reconstruction outside observation."""
+    from .reporting import silent
+
     token = _active.set(None)
     try:
-        yield
+        with silent():
+            yield
     finally:
         _active.reset(token)
 
 
 def observed(operation: Callable[..., _T]) -> Callable[..., _T]:
+    from .reporting import reported
+
+    @reported
     @wraps(operation)
     def invoke(*args, **kwargs):
         scope = _active.get()

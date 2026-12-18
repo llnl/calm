@@ -21,6 +21,7 @@ from calm.interface.model import InterfaceCandidate
 from calm.interface.results import InterfaceSearchResult
 from calm.slab.surface import SurfaceCollection
 from calm.operations.observation import ObservableInput, suspended
+from calm.operations.reporting import current
 from calm.operations.retention import owning_attempt
 from calm.project.storage.history import ATTEMPT
 from calm.project.storage.store import SnapshotStore, StoredSnapshot, _normalize
@@ -186,7 +187,12 @@ class Recorder:
                     raise error from failure
             raise
         else:
+            report = current(operation.__name__) if len(self._stack) == 1 else None
+            if report is not None:
+                report.returned = True
             self._finish(attempt, operation, args, kwargs, result=result)
+            if report is not None:
+                report.published = True
             return result
         finally:
             self._stack.pop()

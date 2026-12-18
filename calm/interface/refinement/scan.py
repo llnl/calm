@@ -11,6 +11,7 @@ import numpy as np
 
 from calm.operations.plotting import Plottable
 from calm.operations.observation import observed
+from calm.operations.reporting import current
 from calm.exceptions import UnsupportedOperationError
 
 from calm.interface.refinement.contract import (
@@ -220,7 +221,13 @@ def scan_strain_partition(
                 "Strain-partition scan calculator must match the identified "
                 "calculator used to optimize both source bulks."
             )
-        for alpha in settings.resolve_alphas():
+        report = current("scan_strain_partition")
+        alphas = settings.resolve_alphas()
+        for alpha in alphas:
+            if report is not None:
+                report.checkpoint("Strain scan · {}/{} finished · sampling alpha={}",
+                                  len(samples), len(alphas), alpha)
+            stage = "build"
             sample = None
             energy = None
             area = None
@@ -234,6 +241,7 @@ def scan_strain_partition(
                     translation=original_settings.translation,
                 )
                 sample = interface.candidate.build(settings=sample_settings)
+                stage = "energy"
                 atoms = sample.to_ase()
                 area = float(sample.area_A2)
                 if not isfinite(area) or area <= 0.0:
@@ -260,11 +268,13 @@ def scan_strain_partition(
                         settings=EnergySettings(),
                         calculator_evidence=dict(resolved.evidence),
                     )
+                    stage = "references"
                     references = evaluate_reference_energies(
                         sample,
                         convention=convention,
                         _resolved_calculator=resolved,
                     )
+                    stage = "derivation"
                     interfacial_energy = derive_interfacial_energy(
                         raw_energy, references, convention=convention
                     )
@@ -289,6 +299,8 @@ def scan_strain_partition(
                         interfacial_energy=interfacial_energy,
                     )
                 )
+                if report is not None:
+                    report.problem(stage, f"points[{len(samples) - 1}] alpha={alpha}", exc)
                 continue
             samples.append(
                 StrainPartitionSample(

@@ -13,6 +13,7 @@ import numpy as np
 
 from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
+from calm.operations.reporting import current, follow_optimizer
 from calm.exceptions import IncompatibleReferenceError, UnsupportedOperationError
 
 from calm.keys._canonical_v2 import (
@@ -575,6 +576,7 @@ def _relax_isolated_surface(
     work = atoms.copy()
     attach_calculator(work, calculator)
     optimizer = BFGS(work, logfile=None)
+    follow_optimizer(optimizer, "Relaxing isolated surface")
     try:
         reported = bool(optimizer.run(fmax=settings.fmax, steps=settings.steps))
         energy = float(work.get_potential_energy())
@@ -685,7 +687,11 @@ def _evaluate_surface_references(
         if source_ids and source_ids != {evidence["calculator_uid"]}:
             raise ValueError("Surface reference calculator must match optimized source-bulk calculators.")
         results = []
+        report = current("evaluate_reference_energies")
         for side, atoms, vacuum, geometry in prepared:
+            if report is not None:
+                report.phase("Evaluating isolated surface " + side.upper())
+                report.diagnostic("surface_reference", side=side, vacuum_per_side=vacuum)
             atoms = atoms.copy()
             convergence = None
             settings_evidence = None
@@ -1420,7 +1426,11 @@ def evaluate_reference_energies(
         # Work only on detached ASE copies; calculations cannot attach runtime
         # state to the source Interface, Surface, Material, or reference result.
         evaluated = []
+        report = current("evaluate_reference_energies")
         for side, entry in prepared.items():
+            if report is not None:
+                report.phase("Evaluating strained bulk " + side.upper())
+                report.diagnostic("bulk_reference", side=side)
             atoms = entry.atoms.copy()
             attach_calculator(atoms, resolved.calculator)
             try:

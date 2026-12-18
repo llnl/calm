@@ -761,6 +761,24 @@
       "members": []
     },
     {
+      "name": "set_verbosity",
+      "import_path": "calm.set_verbosity",
+      "kind": "function",
+      "implementation": "calm.operations.reporting.set_verbosity",
+      "group": "utilities",
+      "purpose": "Set the default console feedback for subsequent CALM operations.",
+      "members": []
+    },
+    {
+      "name": "verbosity",
+      "import_path": "calm.verbosity",
+      "kind": "function",
+      "implementation": "calm.operations.reporting.verbosity",
+      "group": "utilities",
+      "purpose": "Temporarily change console feedback in the current thread and task.",
+      "members": []
+    },
+    {
       "name": "plot",
       "import_path": "calm.plot",
       "kind": "function",

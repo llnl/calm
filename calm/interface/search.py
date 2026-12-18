@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from calm.operations.observation import observed
+from calm.operations.reporting import current
 
 from calm.analysis.pareto import STRAIN_SIZE_PARETO_POLICY, STRAIN_SIZE_PARETO_VERSION
 from calm.bulk.material import Material
@@ -71,6 +72,9 @@ def search_interfaces(
         raise TypeError("settings must be SearchSettings or None.")
     requested_settings.validate()
     config = requested_settings.to_internal_config()
+    report = current("search_interfaces")
+    if report is not None:
+        report.search(surface_a, surface_b, config.k_max)
     effective_settings = _resolve_effective_settings(requested_settings)
     effective = _canonical_identity_value(effective_settings.to_dict())
     owned_surface_a = surface_a.snapshot_copy()
@@ -82,6 +86,8 @@ def search_interfaces(
         owned_surface_a, owned_surface_b, requested_settings
     )
 
+    if report is not None:
+        report.phase("Preparing surface supercells and symmetry")
     try:
         result = find_prototypes(slab_a, slab_b, config=config)
     except Exception as exc:
@@ -105,6 +111,8 @@ def search_interfaces(
         ) from exc
     if result.enumeration_audit is None:
         raise RuntimeError("Completed matching kernel lacks enumeration audit.")
+    if report is not None:
+        report.phase("Preparing retained matches and search evidence")
     admitted = int(result.n_admitted or result.pareto_population_size)
     if result.pareto_population_size != admitted or not result.admitted_population_digest:
         raise RuntimeError("Matching result lacks the complete admitted-population witness.")

@@ -12,6 +12,7 @@ from calm.interface.settings import EnergySettings, RelaxSettings
 from calm.operations import retention
 from calm.operations.implementation import runtime
 from calm.operations.observation import observe_with
+from calm.operations.reporting import current
 from calm.project.recording import Recorder
 from calm.project.storage import codecs, history
 from calm.serialization.json import canonical_json
@@ -206,6 +207,16 @@ def calculate(project, interface, operation, settings, reuse, level):
                     retention.requested_level(),
                     decision,
                 )
+        report = current("calculate")
+        if report is not None:
+            report.operation = operation
+            if value is not None:
+                report.reuse = "Reused verified result. Calculation skipped"
+            else:
+                if reuse:
+                    report.reuse = "Recomputed. " + decision["reason"]
+                report.start()
+            report.diagnostic("reuse", requested=reuse, matched=value is not None, reason=decision["reason"])
         with observe_with(
             Recorder(project, "default", decision=decision, previous=value)
         ):

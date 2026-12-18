@@ -79,3 +79,33 @@ calm.verify_manifest(
     remap: Mapping | None = None,
 ) -> dict[str, Any]
 ```
+
+## `set_verbosity` { #set-verbosity }
+
+Import: `calm.set_verbosity`. Set the default console feedback for subsequent CALM operations.
+
+```text
+calm.set_verbosity(mode: str) -> None
+```
+
+**Related workflow:** [Follow a calculation](../../use/searches.md#follow-a-calculation)
+
+Choose `"quiet"` (initial default), `"summary"` (one outcome per outer
+operation) or `"progress"` (also show starts and sparse updates). Feedback
+goes to standard error. Returns `None`. Invalid modes raise `ValueError`.
+Python logging, warnings and project settings are independent.
+
+## `verbosity` { #verbosity }
+
+Import: `calm.verbosity`. Temporarily change console feedback in the current thread and task.
+
+```text
+calm.verbosity(mode: str) -> AbstractContextManager[None]
+```
+
+**Related workflow:** [Follow a calculation](../../use/searches.md#follow-a-calculation)
+
+Use `with calm.verbosity("progress"):` to override the current setting
+within one block. Accepts the same three modes as `set_verbosity`. Invalid
+modes raise `ValueError`. Nested scopes restore the previous mode on exit,
+including exceptional exit. The override stays in the calling thread and task.

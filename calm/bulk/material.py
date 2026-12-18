@@ -19,6 +19,7 @@ from calm.keys._canonical_v2 import (
     canonical_identity_digest_v2,
 )
 from calm.operations.observation import ObservableInput
+from calm.operations.reporting import reported
 from calm.structure import input_properties
 from calm.structure.validation import validate_atoms
 
@@ -247,6 +248,7 @@ class Material(Plottable, ObservableInput):
             masses_excluded=self._source_atoms.has("masses") and not atoms.has("masses"),
         )
 
+    @reported
     def single_point(
         self,
         *,

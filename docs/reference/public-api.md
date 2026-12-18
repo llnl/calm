@@ -17,6 +17,10 @@ surface_b = calm.generate_surfaces(li2o, miller=(1, 0, 0), layers=4).one(
 search = calm.search_interfaces(surface_a, surface_b)
 ```
 
+To [follow a long calculation](../use/searches.md#follow-a-calculation),
+use `calm.set_verbosity("progress")` in a script or
+`with calm.verbosity("progress"):` around a single operation.
+
 Generated references document exact constructors and returns:
 
 - [Inputs and settings](api/inputs-settings.md)

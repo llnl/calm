@@ -12,6 +12,7 @@ import numpy as np
 
 from calm.operations.plotting import Plottable
 from calm.operations.observation import observed
+from calm.operations.reporting import current
 from calm.interface.refinement.contract import stable_registry_seed
 from calm.interface.refinement.registry import PERSISTED_REGISTRY_TEMPERATURE, RegistryProposalRecord
 from calm.keys._canonical_v2 import (
@@ -495,7 +496,12 @@ def search_registry(
             tuple[tuple[float, float], Any | None, float | None, float | None, str | None]
         ] = []
 
+        report = current("search_registry")
+
         def objective(translation: np.ndarray) -> float:
+            if report is not None and evaluated:
+                report.checkpoint("Registry · initial evaluation and {}/{} proposals finished",
+                                  len(evaluated) - 1, settings.steps)
             key = quantize_translation_frac(translation, 8)
             sample = construct_candidate_interface(
                 candidate,
@@ -556,6 +562,9 @@ def search_registry(
             except Exception as exc:
                 clear_calculator_cache(resolved.calculator)
                 evaluated.append((key, sample, None, None, f"{type(exc).__name__}: {exc}"))
+                if report is not None:
+                    index = len(evaluated) - 1
+                    report.problem("energy", f"proposal {index}" if index else "initial evaluation", exc)
                 return float("inf")
 
         start = tuple(float(value) for value in interface.translation)

@@ -13,6 +13,7 @@ from ase import Atoms
 
 from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
+from calm.operations.reporting import current
 from calm.bulk.bulk import Bulk
 from calm.bulk.material import Material
 from calm.keys._canonical_v2 import (
@@ -833,6 +834,9 @@ def generate_surfaces(
         center_slab=True,
         **_classification_settings(symmetry_settings, common),
     )
+    report = current("generate_surfaces")
+    if report is not None:
+        report.phase("Preparing registered surface terminations")
     surfaces: list[Surface] = []
     for item in generated:
         atoms = item.slab
@@ -854,6 +858,8 @@ def generate_surfaces(
             generation_common=common,
         )
         surfaces.append(surface)
+        if report is not None:
+            report.checkpoint("{} surfaces prepared", len(surfaces))
     return SurfaceCollection(surfaces)
 
 

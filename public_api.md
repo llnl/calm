@@ -96,6 +96,8 @@ provides signatures and result attributes.
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
 | calm.export | function | utilities | Write structures, figures and CSV tables with optional metadata and project tracking. |
 | calm.verify_manifest | function | utilities | Check a manifest against local software, calculator settings and file checksums. |
+| calm.set_verbosity | function | utilities | Set the default console feedback for subsequent CALM operations. |
+| calm.verbosity | function | utilities | Temporarily change console feedback in the current thread and task. |
 | calm.plot | function | science | Plot existing scientific observations and inspect the underlying data. |
 <!-- public-api-table:end -->
 

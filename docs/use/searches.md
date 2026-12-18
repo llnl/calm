@@ -29,6 +29,85 @@ inclusive bound on the maximum absolute principal Hencky strain, not on the
 Frobenius strain norm. Search settings bound enumeration, estimated interface
 size, and retained candidates.
 
+## Follow a calculation
+
+CALM starts quietly. Use `calm.set_verbosity("summary")` once at the top of
+a script for one outcome per operation. Switch to `"progress"` for a long
+calculation. In a notebook, use a block to restore the previous setting
+when the cell finishes, even if an exception interrupts the call.
+
+```python
+with calm.verbosity("progress"):
+    search = calm.search_interfaces(
+        surface_a, surface_b, max_supercell_index=12,
+        max_principal_strain=0.15, max_atoms=1000, max_candidates=500,
+        mismatch_weight=0.5,
+    )
+print(search.summary())
+```
+
+With the two four-layer surfaces from [the first lesson](../learn/first-interface.md),
+the progress lines look like this. Elapsed time varies.
+
+```text
+Search       LiF (100) top LiF shift 0 / Li2O (100) bottom O shift 1 · index ≤ 12
+Search       Complete · 60 of 60 matches retained · 2 retained on front · 0.43 s
+```
+
+For longer runs, CALM reports major stages and counts completed index
+pairs at most once every 30 seconds. The pairs vary in cost. The count
+measures work completed, not time remaining. A calculator call can stay
+silent until it returns. When the retention limit is zero, a search can
+admit matches and return none. Increase `max_candidates` to inspect them.
+
+Progress also covers surface generation, construction, refinement,
+relaxation, energy evaluation, saves and exports. Inspect a partial scan's
+`points` or a registry search's `samples` for individual failures. A saved
+relaxation and a successful energy evaluation are separate outcomes.
+For many short calls, use `with calm.verbosity("quiet"):` inside your loop
+and print your own totals. Warnings and exceptions remain active.
+
+### Scripts, batch jobs and diagnostics
+
+Progress goes to the current standard error stream. Redirect it separately
+from any results you print to standard output.
+
+```bash
+python -u search.py > matches.txt 2> progress.log
+```
+
+Use a separate output directory per job and enable progress on just the
+reporting process. Temporary settings belong to the current thread and
+async task. New processes start quiet. The `calm` command keeps its JSON
+output in every mode.
+
+Technical details use Python's `calm.diagnostics` logger at `DEBUG` in
+all modes. CALM installs no handlers. If your application already routes
+debug records, use that configuration. To capture a diagnostic file in
+a standalone script, add a handler for the duration of the calculation.
+
+```python
+import logging
+
+log = logging.getLogger("calm.diagnostics")
+previous = log.level, log.propagate
+file = logging.FileHandler("diagnostics.log", encoding="utf-8")
+try:
+    log.setLevel(logging.DEBUG)
+    log.propagate = False
+    log.addHandler(file)
+    search = calm.search_interfaces(surface_a, surface_b, max_supercell_index=12)
+finally:
+    log.removeHandler(file)
+    file.close()
+    log.setLevel(previous[0])
+    log.propagate = previous[1]
+```
+
+Diagnostic records can explain exclusions, reuse decisions and exception
+locations. The caller handles the original traceback. Keep scientific
+results and their provenance in [the project](projects.md) or explicit exports.
+
 ## Inspect exact candidate occurrences
 
 ```python

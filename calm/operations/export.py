@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from calm.operations.files import checksum, staged_files
+from calm.operations.reporting import current, reported
 from calm.serialization.json import json_native
 
 
@@ -168,6 +169,7 @@ def _companion(path):
             stream.write("\n  ]\n}\n")
 
 
+@reported
 def export(
     value: Any,
     path: str | Path,
@@ -219,10 +221,13 @@ def export(
     companions = []
     sources = []
     outputs = []
+    report = current("export")
     with staged_files(directory) as (stage, publish, confirm):
         with ExitStack() as stack:
             append = None
             for index, obj in enumerate(value if batch else (value,)):
+                if report is not None and index:
+                    report.checkpoint("Export · {} structures staged", index)
                 name = f"{index:06d}.POSCAR" if batch else path.name
                 target = stage(name)
                 outputs.append(directory / name)
@@ -272,6 +277,8 @@ def export(
                             companions.append(companion)
                             append = stack.enter_context(_companion(companion))
                         append(record)
+        if report is not None:
+            report.phase("Publishing staged files")
         publish()
         if track_in is not None:
             from calm.project.export_history import record_export

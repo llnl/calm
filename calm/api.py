@@ -141,6 +141,8 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "tutorial_structure": ("calm.structure.tutorials", "tutorial_structure"),
     "export": ("calm.operations.export", "export"),
     "verify_manifest": ("calm.project.manifest", "verify_manifest"),
+    "set_verbosity": ("calm.operations.reporting", "set_verbosity"),
+    "verbosity": ("calm.operations.reporting", "verbosity"),
     "plot": ("calm.viz.plot", "plot"),
 }
 

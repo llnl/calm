@@ -21,6 +21,7 @@ from ase.calculators.calculator import compare_atoms
 
 from calm.operations.files import checksum, external_directory
 from calm.operations.observation import _owner
+from calm.operations.reporting import follow_optimizer
 from calm._version import __version__
 
 _LEVELS = ("final", "history", "trajectory")
@@ -385,6 +386,7 @@ class Capture:
     def attach(self, optimizer, atoms):
         if self.level != "final":
             optimizer.attach(self._observe, 1, proxy(optimizer), atoms)
+        follow_optimizer(optimizer, "Relaxing")
 
     def _observe(self, optimizer, atoms):
         self._step(atoms, int(optimizer.nsteps), _available(atoms))

@@ -57,6 +57,8 @@ EXCEPTION_GUIDES = {
 }
 
 UTILITY_GUIDES = {
+    "set_verbosity": (("Follow a calculation", "../../use/searches.md#follow-a-calculation"),),
+    "verbosity": (("Follow a calculation", "../../use/searches.md#follow-a-calculation"),),
     "tutorial_structure": (("Build your first interface", "../../learn/first-interface.md"),),
     "load_structure": (("Materials", "../../use/materials.md"),),
     "write_structure": (("Materials", "../../use/materials.md"),),
@@ -566,6 +568,14 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
 
 
 _SCIENTIFIC_NOTES = {
+    "set_verbosity": """Choose `"quiet"` (initial default), `"summary"` (one outcome per outer
+operation) or `"progress"` (also show starts and sparse updates). Feedback
+goes to standard error. Returns `None`. Invalid modes raise `ValueError`.
+Python logging, warnings and project settings are independent.""",
+    "verbosity": """Use `with calm.verbosity("progress"):` to override the current setting
+within one block. Accepts the same three modes as `set_verbosity`. Invalid
+modes raise `ValueError`. Nested scopes restore the previous mode on exit,
+including exceptional exit. The override stays in the calling thread and task.""",
     "preview_thickness": """Return one detached dictionary per registered cut, in generation order.
 Use a positive minimum atom span in Å and signed Miller indices in the
 standardized conventional frame. Each row identifies the shift, faces and

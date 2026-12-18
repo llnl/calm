@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 import numpy as np
 
+from calm.operations import reporting
 from calm.interface.matching.conditioning import DEFAULT_SUPERCELL_CONDITION_LIMIT
 from calm.math2d._exact_rank2 import (
     Matrix2Tuple,
@@ -1416,7 +1417,7 @@ def enumerate_coupled_match_classes_core(
         point_group_b=point_group_B,
         audit=audit,
     )
-    for k_a, k_b in plan.index_pairs:
+    for k_a, k_b in reporting.matching_pairs(plan.index_pairs, k_max):
         _traverse_scheduled_index_pair(
             plan,
             state,
