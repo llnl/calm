@@ -60,7 +60,7 @@ def _repository(tmp_path: Path) -> tuple[Path, Path]:
     )
     (root / "pyproject.toml").write_text(
         "[build-system]\n"
-        'requires = ["setuptools>=77", "wheel"]\n'
+        'requires = ["setuptools>=84.1.0", "wheel"]\n'
         'build-backend = "setuptools.build_meta"\n\n'
         "[project]\n"
         'name = "calm"\n'

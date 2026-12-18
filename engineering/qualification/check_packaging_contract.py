@@ -427,9 +427,9 @@ def validate() -> dict[str, object]:
         )
 
     build_requirements = set(data.get("build-system", {}).get("requires", ()))
-    if build_requirements != {"setuptools>=77", "wheel"}:
+    if build_requirements != {"setuptools>=84.1.0", "wheel"}:
         errors.append(
-            "build-system requirements must be exactly setuptools>=77 and wheel"
+            "build-system requirements must be exactly setuptools>=84.1.0 and wheel"
         )
     setuptools_config = data.get("tool", {}).get("setuptools", {})
     if setuptools_config.get("include-package-data") is not False:
