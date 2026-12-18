@@ -449,3 +449,134 @@ def test_legacy_interface_string_representation_is_preserved():
         upper_indices=np.arange(len(atoms) // 2, len(atoms)),
     )
     assert "Interface(stage='built'" in repr(legacy)
+
+
+class _EnergyPayload(_EmtEvidence):
+    """Return controlled energy without changing ASE's real force/stress path."""
+
+    def __init__(self, response):
+        super().__init__()
+        self.response = response
+        self.executions = 0
+
+    def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        self.executions += 1
+        self.results["energy"] = self.response(atoms, self.executions)
+
+
+@pytest.mark.parametrize("bad", [True, "1.25", np.array([1.25]), np.nan, np.inf])
+def test_public_interface_energy_rejects_malformed_calculator_scalar(candidate, bad):
+    import calm
+
+    calculator = _EnergyPayload(lambda atoms, count: bad)
+    with pytest.raises(calm.CalculationError, match="(real numeric|non-finite)"):
+        calm.evaluate_energy(_interface(candidate), calculator=calculator)
+    assert calculator.executions == 1
+
+
+@pytest.mark.parametrize("valid", [2, 1.25, np.float64(1.25), np.array(1.25)])
+def test_public_interface_energy_accepts_numeric_zero_dimensional_scalars(candidate, valid):
+    import calm
+
+    calculator = _EnergyPayload(lambda atoms, count: valid)
+    result = calm.evaluate_energy(_interface(candidate), calculator=calculator)
+    assert result.total_energy_eV == float(valid)
+    assert calculator.executions == 1
+
+
+def test_malformed_energy_does_not_win_strain_scan_or_registry_search(candidate):
+    import calm
+
+    scan_calculator = _EnergyPayload(
+        lambda atoms, count: -500 if count != 2 else "-5000",
+    )
+    scan = calm.scan_strain_partition(
+        _interface(candidate), calculator=scan_calculator, alphas=(0.0, 0.5, 1.0),
+        target_metric="potential_energy_density_eV_per_A2",
+    )
+    assert scan.status == "partial"
+    assert [item.status for item in scan.points] == ["completed", "failed", "completed"]
+    assert scan.points[1].objective_value is None
+    assert "real numeric" in scan.points[1].failure
+    assert scan_calculator.executions == 3
+
+    registry_calculator = _EnergyPayload(
+        lambda atoms, count: -500 if count != 2 else np.array([-5000]),
+    )
+    registry = calm.search_registry(
+        _interface(candidate), calculator=registry_calculator, steps=3,
+        translation_step=1e-12, seed=4,
+    )
+    assert registry.status == "partial"
+    assert [item.status for item in registry.samples[:3]] == ["completed", "failed", "completed"]
+    assert registry.best_point.total_energy_eV == -500
+    assert "real numeric" in registry.samples[1].failure
+    assert not registry.proposal_trace[0].accepted
+    assert registry_calculator.executions >= 3
+
+
+@pytest.mark.parametrize(("formula", "is_calculation_error"), [
+    ("interface_excess_strained_bulk", True),
+    ("work_of_separation_unrelaxed_surfaces", False),
+])
+def test_calculated_references_reject_malformed_ase_energy(candidate, formula, is_calculation_error):
+    import calm
+
+    calculator = _EnergyPayload(lambda atoms, count: "1.25")
+    convention = calm.EnergyConvention(formula=formula, n_interfaces=2)
+    error = calm.CalculationError if is_calculation_error else ValueError
+    with pytest.raises(error, match="real numeric"):
+        calm.evaluate_reference_energies(
+            _interface(candidate), convention=convention, calculator=calculator,
+        )
+    assert calculator.executions == 1
+
+
+@pytest.mark.parametrize(("formula", "is_calculation_error"), [
+    (None, True),
+    ("interface_excess_strained_bulk", True),
+    ("work_of_separation_unrelaxed_surfaces", False),
+])
+def test_bad_array_adapter_stays_chained_at_public_energy_boundaries(
+    candidate, formula, is_calculation_error,
+):
+    import calm
+
+    class _BrokenArray:
+        def __array__(self, dtype=None, copy=None):
+            raise RuntimeError("adapter failed to expose energy")
+
+    calculator = _EnergyPayload(lambda atoms, count: _BrokenArray())
+    error = calm.CalculationError if is_calculation_error else ValueError
+    with pytest.raises(error, match="adapter failed to expose energy") as exc:
+        if formula is None:
+            calm.evaluate_energy(_interface(candidate), calculator=calculator)
+        else:
+            convention = calm.EnergyConvention(formula=formula, n_interfaces=2)
+            calm.evaluate_reference_energies(
+                _interface(candidate), convention=convention, calculator=calculator,
+            )
+    assert isinstance(exc.value.__cause__, RuntimeError)
+    assert calculator.executions == 1
+
+
+def test_optimizers_do_not_certify_invalid_terminal_energy(candidate):
+    import calm
+
+    interface = _interface(candidate)
+    # ASE formats the objective before CALM validates the terminal result.
+    # Boolean values reach that boundary without tripping ASE's own formatter.
+    calculator = _EnergyPayload(lambda atoms, count: True)
+    with pytest.raises(calm.CalculationError, match="real numeric"):
+        calm.relax_interface(
+            interface, calculator=calculator, steps=1, fmax=10.0, relax_cell=False,
+        )
+    assert calculator.executions >= 1
+    calculator = _EnergyPayload(lambda atoms, count: True)
+    with pytest.raises(calm.CalculationError, match="real numeric"):
+        calm.optimize_bulk(
+            interface.surface_a.material, calculator=calculator,
+            steps=1, fmax=10.0, relax_cell=False,
+        )
+    assert calculator.executions >= 1

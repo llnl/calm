@@ -440,6 +440,7 @@ def search_registry(
     cuts, construction shear, build maps, strain partition, contact gaps, starting translation,
     search controls and calculator. Isolated slab vacuum is excluded.
     """
+    from calm.calculators._output import scalar_energy_eV
     from calm.calculators.runtime import attach_calculator, clear_calculator_cache, resolve_calculator
     from calm.interface.pipeline import construct_candidate_interface
     from calm.interface.building._kernel import quantize_translation_frac
@@ -553,9 +554,12 @@ def search_registry(
             atoms = sample.to_ase()
             attach_calculator(atoms, resolved.calculator)
             try:
-                energy = float(atoms.get_potential_energy())
+                energy = scalar_energy_eV(
+                    atoms.get_potential_energy(),
+                    nonfinite_message="Registry energy density is non-finite.",
+                )
                 value = energy / sample_area
-                if not isfinite(energy) or not isfinite(value):
+                if not isfinite(value):
                     raise ValueError("Registry energy density is non-finite.")
                 evaluated.append((key, sample, energy, value, None))
                 return value
