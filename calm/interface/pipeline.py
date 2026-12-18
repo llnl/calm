@@ -101,6 +101,13 @@ from calm.interface.model import (  # noqa: E402
 )
 
 from calm.interface.results import EnergyResult, PrototypeSearchResult, StrainState  # noqa: E402
+from calm.math2d._exact_rank2 import (  # noqa: E402
+    det2_tuple,
+    exact_matrix2_tuple,
+    inverse_unimodular2_tuple,
+    multiply2_tuple,
+    tuple_to_int_array,
+)
 
 try:
     from calm.interface.refinement.strain import compute_strain_2d
@@ -345,23 +352,17 @@ def _retain_ranked_prototypes(
     return [item for item in records if item.prototype_uid in selected_uids]
 
 
-def _determinant_2d_exact(matrix: np.ndarray) -> int:
-    array = np.asarray(matrix)
-    return int(array[0, 0]) * int(array[1, 1]) - int(array[0, 1]) * int(array[1, 0])
-
-
-def _inverse_unimodular_2d(matrix: np.ndarray) -> np.ndarray:
-    array = np.asarray(matrix, dtype=int)
-    determinant = _determinant_2d_exact(array)
-    if abs(determinant) != 1:
-        raise ValueError("Expected a unimodular 2x2 matrix")
-    inverse = determinant * np.array(
-        [[array[1, 1], -array[0, 1]], [-array[1, 0], array[0, 0]]],
-        dtype=int,
-    )
-    if not np.array_equal(array @ inverse, np.eye(2, dtype=int)):
-        raise RuntimeError("Exact unimodular inversion failed")
-    return inverse
+def _build_to_source_right_factor(
+    build_transform: np.ndarray,
+    source_right_factor: np.ndarray,
+) -> np.ndarray:
+    """Compose the exact witness, narrowing only the final stored matrix."""
+    build = exact_matrix2_tuple(build_transform, name="build common right transform")
+    source = exact_matrix2_tuple(source_right_factor, name="source right factor")
+    # The inverse is transient; it can exceed np.int_ even when the verified
+    # composition fits. Narrow only the witness written into provenance.
+    witness = multiply2_tuple(inverse_unimodular2_tuple(build), source)
+    return tuple_to_int_array(witness, shape=(2, 2), name="build-to-source right factor")
 
 
 def _primitive_recipe_from_match_class(
@@ -388,7 +389,9 @@ def _primitive_recipe_from_match_class(
     physical_3d = rotation_3d @ cell_columns @ integer_3d
     physical_2d = np.asarray(physical_3d[:2, :2], dtype=float)
     gram = physical_2d.T @ physical_2d
-    determinant = abs(_determinant_2d_exact(integer_map))
+    determinant = abs(
+        det2_tuple(exact_matrix2_tuple(integer_map, name="build supercell map"))
+    )
     return SupercellRecipe2D(
         k=determinant,
         N_tot=np.asarray(integer_map, dtype=int),
@@ -417,8 +420,9 @@ def _prototype_from_primitive_match_class(
     candidate = match_class.representative
     policy = candidate.pair_identity_policy
     internal_provenance = candidate.source_provenance
-    build_inverse = _inverse_unimodular_2d(candidate.build_common_right_transform)
-    build_to_source = build_inverse @ internal_provenance.source_right_factor
+    build_to_source = _build_to_source_right_factor(
+        candidate.build_common_right_transform, internal_provenance.source_right_factor,
+    )
     source_pairs = tuple(sorted(match_class.source_index_pairs))
     minimum_pair = min(source_pairs, key=lambda pair: (max(pair), pair))
     pair_identity = PairIdentity2D(
