@@ -465,7 +465,7 @@ class _EnergyPayload(_EmtEvidence):
         self.results["energy"] = self.response(atoms, self.executions)
 
 
-@pytest.mark.parametrize("bad", [True, "1.25", np.array([1.25]), np.nan, np.inf])
+@pytest.mark.parametrize("bad", [True, "1.25", np.array([1.25]), np.nan, np.inf, np.ma.array(-5000.0, mask=True)])
 def test_public_interface_energy_rejects_malformed_calculator_scalar(candidate, bad):
     import calm
 
@@ -485,11 +485,12 @@ def test_public_interface_energy_accepts_numeric_zero_dimensional_scalars(candid
     assert calculator.executions == 1
 
 
-def test_malformed_energy_does_not_win_strain_scan_or_registry_search(candidate):
+@pytest.mark.parametrize("bad", ["-5000", np.array([-5000]), np.ma.array(-5000.0, mask=True)])
+def test_malformed_energy_does_not_win_strain_scan_or_registry_search(candidate, bad):
     import calm
 
     scan_calculator = _EnergyPayload(
-        lambda atoms, count: -500 if count != 2 else "-5000",
+        lambda atoms, count: -500 if count != 2 else bad,
     )
     scan = calm.scan_strain_partition(
         _interface(candidate), calculator=scan_calculator, alphas=(0.0, 0.5, 1.0),
@@ -502,7 +503,7 @@ def test_malformed_energy_does_not_win_strain_scan_or_registry_search(candidate)
     assert scan_calculator.executions == 3
 
     registry_calculator = _EnergyPayload(
-        lambda atoms, count: -500 if count != 2 else np.array([-5000]),
+        lambda atoms, count: -500 if count != 2 else bad,
     )
     registry = calm.search_registry(
         _interface(candidate), calculator=registry_calculator, steps=3,
@@ -580,3 +581,32 @@ def test_optimizers_do_not_certify_invalid_terminal_energy(candidate):
             steps=1, fmax=10.0, relax_cell=False,
         )
     assert calculator.executions >= 1
+
+
+def test_relaxed_adhesion_rejects_masked_energy_from_side_b(candidate):
+    import calm
+
+    evaluated_masked_nickel = False
+
+    def response(atoms, count):
+        nonlocal evaluated_masked_nickel
+        if set(atoms.get_chemical_symbols()) == {"Ni"}:
+            evaluated_masked_nickel = True
+            return np.ma.array(-5000.0, mask=True)
+        return -500.0
+
+    calculator = _EnergyPayload(response)
+    settings = calm.RelaxSettings(fmax=100.0, steps=2, relax_cell=False)
+    target = calm.relax_interface(
+        _interface(candidate), calculator=calculator, settings=settings
+    )
+    assert target.converged
+    convention = calm.EnergyConvention(
+        formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2
+    )
+    with pytest.raises(ValueError, match="Isolated surface relaxation failed.*masked"):
+        calm.evaluate_reference_energies(
+            target, convention=convention, calculator=calculator,
+            surface_relaxation=settings,
+        )
+    assert evaluated_masked_nickel

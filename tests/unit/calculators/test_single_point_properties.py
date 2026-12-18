@@ -34,6 +34,7 @@ class Response(Calculator):
     ("energy", np.nan), ("energy", np.inf), ("energy", True),
     ("energy", np.ones(1)), ("energy", "1.23"),
     ("forces", np.full((3, 3), np.nan)), ("forces", np.ones((1, 3))),
+    ("forces", np.ma.array(np.ones((3, 3)), mask=np.eye(3, dtype=bool))),
     ("forces", np.zeros((3, 2))), ("stress", np.full(6, np.inf)),
     ("stress", np.ones((3, 3), dtype=bool)),
     ("stress", np.full((3, 3), np.nan)), ("stress", np.ones(3)),

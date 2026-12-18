@@ -9,6 +9,8 @@ import numpy as np
 
 def real_array(value: Any, shapes: tuple[tuple[int, ...], ...]) -> np.ndarray:
     """Check the *original* shape and dtype before applying numeric coercion."""
+    if np.ma.is_masked(value):
+        raise ValueError("Expected real numeric output without masked values.")
     array = np.asarray(value)
     if array.shape not in shapes or array.dtype.kind not in "iuf":
         raise ValueError(
