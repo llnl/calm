@@ -1,0 +1,162 @@
+"""Native subprocess checks using only the host science dependencies."""
+
+from dataclasses import replace
+import sys
+
+import numpy as np
+import pytest
+from ase import Atoms
+from ase.calculators.emt import EMT
+from ase.constraints import Hookean
+
+import calm
+from calm.calculators import isolated
+from calm.calculators.exceptions import CalculatorBuildError, CalculatorExecutionError
+
+
+@pytest.fixture
+def potential():
+    return calm.Potential.isolated("ase", prefix=sys.prefix)
+
+
+def crystal():
+    return Atoms(
+        "CuNiCu",
+        scaled_positions=[[0.09, 0.21, 0.37], [0.68, 0.53, 0.74], [0.36, 0.31, 0.59]],
+        cell=[[4.7, 0.2, 0.4], [0.4, 5.2, -0.3], [-0.7, 0.1, 5.6]],
+        pbc=True,
+        tags=[1, 3, 2],
+    )
+
+
+@pytest.mark.parametrize("pbc", [True, (True, False, True)])
+def test_triclinic_order_constraints_and_lifetime(potential, pbc):
+    atoms = crystal()
+    atoms.pbc = pbc
+    atoms.set_constraint(Hookean(0, 1, k=1.3, rt=1.0))
+    worker = potential.calculator()
+    try:
+        process = worker.channel.process
+        for displacement in [0, 0.021]:
+            atoms.positions[1, 2] += displacement
+            atoms.calc = EMT()
+            expected = (
+                atoms.get_potential_energy(),
+                atoms.get_forces(),
+                atoms.get_stress(),
+            )
+            atoms.calc = worker
+            assert atoms.get_potential_energy() == pytest.approx(expected[0], abs=1e-12)
+            np.testing.assert_allclose(
+                atoms.get_forces(), expected[1], atol=1e-12, rtol=0
+            )
+            np.testing.assert_allclose(
+                atoms.get_stress(), expected[2], atol=1e-12, rtol=0
+            )
+            assert process is worker.channel.process and process.poll() is None
+    finally:
+        worker.close()
+    assert process.poll() is not None
+
+
+def test_runtime_stress_and_metadata_errors(potential):
+    atoms = Atoms("Cu2", positions=[[0, 0, 0], [2.5, 0, 0]])
+    worker = potential.calculator()
+    try:
+        assert "stress" in worker.implemented_properties
+        atoms.calc = worker
+        assert np.isfinite(atoms.get_potential_energy())
+        with pytest.raises(
+            CalculatorExecutionError, match="PropertyNotImplementedError"
+        ):
+            atoms.get_stress()
+        atoms.set_initial_charges([1.0, -1.0])
+        with pytest.raises(CalculatorExecutionError, match="initial_charges"):
+            atoms.get_forces()
+    finally:
+        worker.close()
+
+
+def test_deadline_reaps_worker(potential):
+    worker = potential.calculator()
+    worker.channel.timeout = 1e-12
+    with pytest.raises(CalculatorExecutionError, match="TimeoutError"):
+        worker.get_forces(crystal())
+    assert worker.channel.process.poll() is not None
+    worker.close()
+
+
+def test_registration_identity_and_trust(potential, monkeypatch, tmp_path):
+    assert sys.prefix not in str(potential.to_spec())
+    assert (
+        potential.fingerprint()
+        == calm.Potential.isolated("ase", prefix=sys.prefix, timeout=12).fingerprint()
+    )
+    altered = potential.to_spec()["options"]
+    altered["worker"]["runtime"]["python"] = "different"
+    assert replace(potential, options=altered).fingerprint() != potential.fingerprint()
+    assert potential.fingerprint() != calm.Potential("ase", "EMT").fingerprint()
+    with pytest.raises(ValueError, match="cpu"):
+        calm.Potential.isolated("ase", prefix=sys.prefix, device="mps")
+    with pytest.raises(CalculatorBuildError, match="launch"):
+        calm.Potential.isolated("ase", prefix=tmp_path)
+    worker = potential.calculator()
+    try:
+        assert worker.channel.timeout == 120
+    finally:
+        worker.close()
+    monkeypatch.setattr(isolated, "_bindings", {})
+    with pytest.raises(CalculatorBuildError, match="Register"):
+        replace(potential).calculator()
+
+
+def test_fixed_cell_adhesion_project(tmp_path, potential_candidate, potential):
+    pytest.importorskip("sqlalchemy")
+    candidate, direct = potential_candidate
+    from engineering.qualification.mlip_adhesion import adhesion
+
+    with pytest.raises(ValueError, match="incompatible"):
+        calm.relax_interface(candidate.build(gap=1.5), potential=potential)
+    value = adhesion(potential)
+    assert value.value_eV_per_A2 == pytest.approx(
+        adhesion(direct).value_eV_per_A2, abs=1e-12, rel=0
+    )
+    with calm.open_project(tmp_path, potential=potential) as project:
+        project.save(value, name="adhesion")
+    with calm.open_project(tmp_path, read_only=True) as reader:
+        assert reader.load("adhesion").value_eV_per_A2 == value.value_eV_per_A2
+
+
+def test_interrupted_exchange_cannot_replay_previous_structure(potential, monkeypatch):
+    worker = potential.calculator()
+    channel = worker.channel
+
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(isolated.socket.socket, "recv", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            worker.get_forces(crystal())
+    assert channel.process.poll() is not None
+    other = crystal()
+    other.positions[0, 1] += 0.2
+    with pytest.raises(CalculatorExecutionError):
+        worker.get_forces(other)
+    worker.close()
+
+
+def test_changed_runtime_fails_before_loading(potential, monkeypatch):
+    spec = potential.to_spec()
+    spec["options"]["worker"]["runtime"]["python"] = "unexpected"
+    closed = []
+    close = isolated._Channel.close
+
+    def record(channel):
+        close(channel)
+        closed.append(channel.process.poll())
+
+    monkeypatch.setattr(isolated._Channel, "close", record)
+    with pytest.raises(CalculatorExecutionError, match="runtime changed"):
+        isolated.create(isolated.CalculatorSpec.from_dict(spec), potential._binding)
+    assert closed and None not in closed

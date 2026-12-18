@@ -178,7 +178,7 @@ def create_calculator_from_potential(potential: Any) -> ResolvedCalculator:
         raise TypeError("potential must be a Potential specification.")
     spec = CalculatorSpec.from_dict(potential.to_spec())
     evidence = resolved_spec_identity_evidence(spec)
-    runtime = construct_calculator(spec, quiet=potential.quiet)
+    runtime = potential.calculator()
     if spec.family == "lammps" and callable(getattr(runtime, "clean", None)):
         object.__setattr__(runtime, "calm_release_method", "clean")
     return ResolvedCalculator(

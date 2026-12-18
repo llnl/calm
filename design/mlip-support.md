@@ -40,3 +40,9 @@ ASE 3.30.0, NumPy 2.5.5. With spglib exception mode, 92 passed in
 4. Publish a dedicated install, doctor and timing guide with evidence by model.
    No variable-cell claim without stress derivatives. Rootstock and native
    LAMMPS deployment remain outside this local qualification.
+
+Isolation passed 117 focused calculator, adhesion, architecture and generated
+reference checks with native EMT CPU float64. Includes interrupted-request
+cleanup, missing stress at call time, mismatched optimized sources, and a
+disposable saved adhesion result. Local registrations keep independent
+timeouts. Reconstructed specs use the latest matching local registration.

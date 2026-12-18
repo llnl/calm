@@ -1,0 +1,216 @@
+"""Process-local registration and bounded JSON transport for trusted ASE workers."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import math
+import os
+from pathlib import Path
+import socket
+import subprocess
+import time
+import weakref
+
+from . import _worker
+from .exceptions import (
+    CalculatorBuildError,
+    CalculatorExecutionError,
+    CalculatorSpecError,
+)
+from .spec import CalculatorSpec
+
+
+@dataclass(frozen=True)
+class _Binding:
+    python: Path
+    checkpoint: Path | None
+    timeout: float
+
+
+# A persisted declaration cannot authorize execution of a path. Re-register
+# local resources after restarting Python. Never cache calculators here.
+_bindings: dict[str, _Binding] = {}
+
+
+class _Channel:
+    def __init__(self, binding: _Binding):
+        self.timeout = binding.timeout
+        self.socket, child = socket.socketpair()
+        with child:
+            try:
+                self.process = subprocess.Popen(
+                    [
+                        str(binding.python),
+                        "-I",
+                        "-B",
+                        _worker.__file__,
+                        str(child.fileno()),
+                    ],
+                    pass_fds=(child.fileno(),),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    env={**os.environ, "PYTORCH_ENABLE_MPS_FALLBACK": "0"},
+                )
+            except OSError as exc:
+                self.socket.close()
+                raise CalculatorBuildError(f"Cannot launch worker: {exc}") from exc
+
+    def close(self):
+        self.socket.close()
+        try:
+            self.process.wait(timeout=0.3)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+
+    def request(self, **payload) -> dict:
+        deadline = time.monotonic() + self.timeout
+        try:
+            message = json.dumps(
+                dict(protocol=_worker.VERSION, **payload), allow_nan=False
+            )
+            self.socket.settimeout(self.timeout)
+            self.socket.sendall(message.encode() + b"\n")
+            data = bytearray()
+            while not data.endswith(b"\n"):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("deadline exceeded")
+                self.socket.settimeout(remaining)
+                chunk = self.socket.recv(65536)
+                if not chunk or len(data) + len(chunk) > 128 * 1024 * 1024:
+                    raise ValueError("worker exited or response exceeds 128 MiB")
+                data.extend(chunk)
+            response = json.loads(data)
+            if (
+                not isinstance(response, dict)
+                or response.get("protocol") != _worker.VERSION
+            ):
+                raise ValueError("incompatible protocol")
+            if "error" in response:
+                raise CalculatorExecutionError(response["error"])
+            if not isinstance(response.get("result"), dict):
+                raise ValueError("invalid response")
+            return response["result"]
+        except (ValueError, OSError) as exc:
+            self.close()
+            raise CalculatorExecutionError(
+                f"Worker transport {type(exc).__name__}: {exc}"
+            ) from exc
+
+        except CalculatorExecutionError:
+            # A complete error reply consumed the request.
+            raise
+        except BaseException:
+            # Never let a retry consume an interrupted exchange's reply.
+            self.close()
+            raise
+
+
+def register(prefix, family, checkpoint, device, dtype, head, timeout):
+    """Probe one prefix without importing its providers into CALM."""
+    from .potential import Potential
+
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise CalculatorSpecError("timeout must be finite and positive")
+    if (family, checkpoint, device, dtype, head) != (
+        "ase",
+        None,
+        "cpu",
+        "float64",
+        None,
+    ):
+        raise CalculatorSpecError("The ASE worker requires EMT on cpu with float64.")
+    binding = _Binding(
+        Path(prefix).expanduser().absolute() / "bin/python", None, timeout
+    )
+    channel = _Channel(binding)
+    try:
+        runtime = channel.request()
+    finally:
+        channel.close()
+    worker = dict(runtime=runtime, dtype=dtype, format="builtin", task="EMT", head=head)
+    potential = Potential(family, "EMT", device=device, options={"worker": worker})
+    object.__setattr__(potential, "_binding", binding)
+    _bindings[potential.fingerprint()] = binding
+    return potential
+
+
+def create(spec: CalculatorSpec, binding: _Binding | None = None):
+    """Build a persistent ASE calculator only for a locally registered spec."""
+    import numpy as np
+    from ase.calculators.calculator import Calculator, all_changes
+
+    binding = binding or _bindings.get(spec.fingerprint())
+    if binding is None:
+        raise CalculatorBuildError(
+            "Register this worker locally with Potential.isolated()."
+        )
+
+    class WorkerCalculator(Calculator):
+        calm_release_method = "close"
+        calm_spec = spec
+
+        def __init__(self):
+            super().__init__()
+            self.channel = _Channel(binding)
+            self._release = weakref.finalize(self, self.channel.close)
+            try:
+                details = self.channel.request(
+                    spec=spec.to_dict(),
+                    checkpoint=str(binding.checkpoint) if binding.checkpoint else None,
+                )
+                if details["units"] != _worker.UNITS:
+                    raise CalculatorBuildError("Incompatible worker units")
+                self.implemented_properties = details["properties"]
+            except BaseException:
+                self.close()
+                raise
+
+        def close(self):
+            self._release()
+
+        def calculate(
+            self, atoms=None, properties=("energy",), system_changes=all_changes
+        ):
+            super().calculate(atoms, properties, system_changes)
+            self.results = {}
+            atoms = self.atoms
+            for name in ("initial_charges", "initial_magmoms"):
+                if atoms.has(name) and atoms.arrays[name].any():
+                    raise CalculatorExecutionError(f"Unsupported worker input: {name}")
+            values = self.channel.request(
+                atoms=dict(
+                    numbers=atoms.numbers.tolist(),
+                    positions=atoms.positions.tolist(),
+                    cell=atoms.cell.array.tolist(),
+                    pbc=atoms.pbc.tolist(),
+                    tags=atoms.get_tags().tolist(),
+                ),
+                properties=list(properties),
+            )
+            shapes = {
+                "energy": ((),),
+                "forces": ((len(atoms), 3),),
+                "stress": ((6,), (3, 3)),
+            }
+            for key, value in values.items():
+                array = np.asarray(value)
+                if (
+                    array.shape not in shapes.get(key, ())
+                    or array.dtype.kind not in "fiu"
+                    or not np.isfinite(array).all()
+                ):
+                    raise CalculatorExecutionError(f"Invalid worker {key}")
+            for key in properties:
+                if key not in values:
+                    raise CalculatorExecutionError(
+                        f"Worker did not return requested {key}"
+                    )
+            self.results = {
+                key: float(value) if key == "energy" else np.asarray(value, float)
+                for key, value in values.items()
+            }
+
+    return WorkerCalculator()

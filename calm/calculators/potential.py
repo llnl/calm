@@ -7,7 +7,8 @@ initialization during API exploration.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from os import PathLike
 from typing import Any, Mapping
 
 
@@ -29,6 +30,7 @@ class Potential:
     device: str = "cpu"
     options: Mapping[str, Any] | None = None
     quiet: bool = False
+    _binding: Any = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         from calm.calculators.spec import CalculatorSpec
@@ -46,6 +48,29 @@ class Potential:
     @property
     def name(self) -> str:
         return f"{self.family}:{self.model}" if self.model else str(self.family)
+
+    @classmethod
+    def isolated(
+        cls,
+        family: str,
+        *,
+        prefix: str | PathLike,
+        checkpoint: str | PathLike | None = None,
+        device: str = "cpu",
+        dtype: str = "float64",
+        head: str | None = None,
+        timeout: float = 120.0,
+    ) -> "Potential":
+        """Register a trusted local prefix and snapshot its runtime and model.
+
+        Probe the prefix immediately. Model construction waits for calculator
+        use. The deadline in seconds applies to each worker exchange. Register
+        again after restarting Python, including before reusing a saved spec.
+        Explicit calculator() callers own the worker and must call close().
+        """
+        from .isolated import register
+
+        return register(prefix, family, checkpoint, device, dtype, head, timeout)
 
     @classmethod
     def grace(
@@ -118,6 +143,10 @@ class Potential:
         from calm.calculators.spec import CalculatorSpec
 
         spec_obj = CalculatorSpec.from_dict(self.to_spec())
+        if self._binding is not None:
+            from .isolated import create
+
+            return create(spec_obj, self._binding)
         return construct_calculator(spec_obj, quiet=self.quiet)
 
     def check(
@@ -133,8 +162,10 @@ class Potential:
                 elements = sorted(set(atoms.get_chemical_symbols()))
         # Provider-specific elemental support is not yet centralized; for now
         # check only that the calculator can be constructed.
-        self.calculator()
-        return True
+        from .runtime import resolve_calculator
+
+        with resolve_calculator(potential=self):
+            return True
 
     def validate(
         self, structure: Any | None = None, *, elements: list[str] | None = None
