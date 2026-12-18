@@ -1,7 +1,7 @@
 # Slab thickness and periodic bicrystal construction
 
-**ST01–ST07 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
-ST08 remains proposed. ST07 changes the default padding for new surfaces
+**ST01–ST08 implemented** on `develop/v1.1` from baseline `be3132868637adcdf757f1fa1e18e5bf8d67cff2`.
+ST07 changes the default padding for new surfaces
 and exposes construction evidence. Existing snapshots keep their recorded
 geometry. Release decisions remain open.
 
@@ -499,6 +499,127 @@ existing public entry points and keep the historical fixtures intact.
     reuse, exports, public workflows, all three tutorials (ASE/EMT
     enabled), architecture and the affected documentation contracts.
     Ruff passed on all eight changed Python files.
+
+- [x] **ST08** qualified the completed series and added two executable
+  [surface guide examples](../docs/use/surfaces.md#grow-cu-without-changing-either-contact).
+  The production code is unchanged from ST07.
+  - The [crystal matrix](../tests/slab/test_interface_ready_crystal_system_matrix.py)
+    exercised 21 orientations in seven systems, each with 0 and 6 Å padding.
+    All 42 finite geometries gave the requested 2.4 Å at both contacts
+    after in-plane doubling. The separate 2 and 4 Å control also passed.
+  - Public generation and index-one self-matching succeeded on 12 of
+    the 21 orientations. The remaining nine correctly stopped at the
+    96-step classification limit. An independent primitive-coordinate
+    sweep found a minimum fractional residual above 0.001 for each stop.
+    These were tetragonal (101), orthorhombic (111), hexagonal (101),
+    trigonal (111), monoclinic (100, 101) and triclinic (100, 010, 111).
+    An additional triclinic (001) with lateral offset \((a+b)/4\) gave
+    a 10 Å atom span and a 24.8 Å periodic cell with two 2.4 Å gaps.
+    Every system therefore has a positive public control. None of these
+    checks bypasses classification or implies every cut is supported.
+  - Review prompted an exact check separate from the bounded search.
+    For primitive rows \(P\) and reduced signed plane indices \(m\), check
+    \(PP^Tt\) parallel to \(m\) in rational arithmetic on the stored floats.
+    Coprime components of the reported translation \(t\) establish
+    minimality. Its sign gives \(q=m^Tt>0\). A near return in the bounded
+    search can precede this exact repeat.
+  - The [guide checks](../tests/slab/test_thickness_identity.py) kept
+    maps, rotations and the common in-plane cell fixed. Three, six and
+    nine Cu(111) steps against three Ni steps gave 6, 9 and 12 atoms.
+    B minus A offsets modulo one stayed (⅓,⅓) and (⅔,⅔) with 2.4 Å
+    gaps. Cu(210) at 7.5 Å required 11 steps and failed the ten-step
+    target cap. Explicit counts 10, 11 and 20 gave phases 0, 1 and 0.
+  - In `calm-science` the initial selection passed 180 tests. With the
+    expanded matrix and thickness checks, 244 focused tests passed,
+    including the six surface families and nine pairs of the v1.0.0
+    matching fixture, declared molecular cuts, sheared energies and
+    [project replay](../tests/unit/project/test_spacing_replay.py).
+    Science, performance and quality review led to extra checks for the
+    common frame, closure flag and capped ranking.
+  - In a disposable source copy excluding unrelated working edits,
+    `python engineering/qualification/run_numbered_examples.py --passes 2`
+    with a fresh `--work-root` passed all six executions. Each pass
+    built 88 atoms from 60 matches, shortlisted three of 429 candidates
+    in the second lesson and obtained 2.0207 J/m² in the ASE/EMT
+    adhesion demonstration. All eight guide snippets ran in order.
+    Reopening recovered four saved IDs and the exported slab had 16 Å
+    between images. Ruff passed on both changed Python files and
+    `python -m mkdocs build --strict` passed with upstream theme and
+    plugin notices.
+  - The wider run passed 1,884 tests in 198.10 s, including the 244
+    focused cases, with zero failures, errors or skips. It repeated
+    the ST07 selection with `CALM_RUN_CALCULATOR_TUTORIAL=1` and added
+    the Use CALM documentation contract. The final matrix assertion
+    comparing the closure flag to the independent order was verified
+    in the focused rerun. This completes local qualification. Public
+    series anchoring and exact-closure sizing remain owner decisions.
+
+### ST08 matched public workflows
+
+Compare the full thickness series from `be31328` to `c62a4c1` using
+separate Git archives of `calm/`. Only the two revisions' Python sources
+and bundled tutorial inputs participated. Both ran on Apple M1 Max,
+macOS 27.3 arm64 in the science environment below. Each row used six
+fresh processes per revision, alternating which revision ran first,
+serially with hash seed zero and numerical thread limits of one.
+Each process prepared the two ASE inputs before timing. The timed call
+generated and selected the surfaces, searched including ranking and
+built the best candidate at `alpha=0.5`, `translation=(0.2, 0.35)` and
+`gap=2.4`. It excluded verification, export and project I/O.
+
+All searches used index 5 and mismatch weight 0.5. Cu/Ni used strain
+limit 0.05, 40 atoms and cap 25. The 14 Å target applied to both sides.
+LiF/Li₂O used (100) with four steps each, LiF top shift 0 and O bottom
+shift 1, strain limit 0.15, 1,000 atoms and cap 500. The capped control
+used `surface_symmetry_mode="identity_only"` and cap 7. Zero means
+explicit `vacuum=0`. Default means omission, changing from 10 to 0 Å
+per side. Candidate counts below are identical before and after.
+
+| Inputs | A + B slab atoms | Built atoms | Accepted correspondences | Admitted | Retained | Retained on front |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cu/Ni(111), 3/3 | 3 + 3 | 6 | 126 | 2 | 2 | 2 |
+| Cu/Ni(111), 9/3 | 9 + 3 | 12 | 126 | 2 | 2 | 2 |
+| Cu/Ni(100), 14 Å | 9 + 9 | 18 | 84 | 1 | 1 | 1 |
+| LiF/Li₂O | 8 + 12 | 88 | 108 | 4 | 4 | 2 |
+| LiF/Li₂O, capped | 8 + 12 | 88 | 108 | 28 | 7 | 7 |
+
+Across all six final warm samples per row and independent first-call
+controls, admitted-population digests and ordered retained primitive
+keys, ranks, maps, rotations, scores, cell mismatch, maximum strain,
+Pareto membership and estimated atom counts matched. After performance
+review, repeating the capped control with cap 500 on each revision
+confirmed 28 retained, 12 on the front and exactly the same first seven.
+The best build had the predicted atom count, ordered species, normal
+**c** and both requested gaps. Explicit zero preserved exact IDs, cells
+and positions. Changing the default changed IDs with maximum absolute
+cell or position difference below 8 × 10⁻¹⁵ Å. Explicit `vacuum=10` on
+ST07 recovered the old default IDs and coordinates for all three rows.
+
+Values are medians ± median absolute deviation over processes. Warm
+uses the mean of two subsequent calls per process. Peak RSS is the
+whole process high-water mark after all three calls and before checking
+outputs, using macOS `ru_maxrss` bytes divided by 2²⁰. Parentheses give
+the change in the median, computed before rounding.
+
+| Inputs and padding | First call (ms) | Warm call (ms) | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: |
+| 3/3, zero | 728.44 ± 9.22 → 700.02 ± 6.72 (−28.42) | 186.10 ± 1.24 → 166.09 ± 0.58 (−20.01) | 98.70 ± 1.59 → 97.10 ± 0.47 (−1.59) |
+| 3/3, default | 721.30 ± 7.14 → 718.29 ± 22.94 (−3.01) | 184.19 ± 0.36 → 165.77 ± 1.65 (−18.42) | 98.20 ± 0.95 → 98.03 ± 0.66 (−0.17) |
+| 9/3, zero | 730.06 ± 4.97 → 710.36 ± 8.76 (−19.70) | 186.89 ± 0.66 → 166.93 ± 1.54 (−19.96) | 99.32 ± 0.96 → 97.64 ± 1.27 (−1.68) |
+| 14 Å, zero | 910.18 ± 7.49 → 710.45 ± 12.57 (−199.73) | 377.35 ± 3.47 → 160.63 ± 1.03 (−216.72) | 97.52 ± 1.27 → 98.13 ± 1.39 (+0.61) |
+| 14 Å, default | 908.64 ± 6.92 → 701.45 ± 7.42 (−207.18) | 369.26 ± 3.99 → 158.62 ± 0.62 (−210.63) | 98.32 ± 0.80 → 98.29 ± 0.94 (−0.03) |
+| LiF/Li₂O, default | 850.39 ± 7.07 → 806.36 ± 10.44 (−44.03) | 313.51 ± 2.38 → 261.71 ± 2.44 (−51.80) | 98.46 ± 0.32 → 98.94 ± 1.05 (+0.48) |
+| LiF/Li₂O, capped, zero | 888.74 ± 17.47 → 832.70 ± 5.70 (−56.04) | 334.24 ± 2.36 → 284.42 ± 1.76 (−49.82) | 100.57 ± 1.16 → 99.17 ± 0.74 (−1.40) |
+
+Preparation accounted for most of the time saved. For 14 Å with explicit
+zero, warm preparation fell from 335.84 ± 3.53 to 120.10 ± 1.02 ms,
+search including ranking from 35.83 ± 0.20 to 35.46 ± 0.25 ms and build
+from 5.22 ± 0.10 to 5.05 ± 0.10 ms. The other six preparation savings
+ranged from 19.05 to 210.18 ms. Search changes ranged from −1.74 to
++0.40 ms and build from −0.43 to +0.09 ms. The measurements establish
+no separate ranking speedup or consistent peak memory reduction. The
+3/3 default first-call change is small relative to dispersion. These
+workloads do not measure large searches, calculator time or HPC scaling.
 
 ### ST03 performance
 

@@ -93,6 +93,67 @@ only to change the second spacing. For example, `cu` has two of the three
 steps in an FCC (111) repeat. Its **c** axis is normal to the surface,
 yet the parent stacking has not returned to its starting position.
 
+## Grow Cu without changing either contact
+
+Keep Ni(111) at three steps. Add one full ABC repeat of Cu(111) at a
+time so that both Cu faces return to the same stacking phase. Here we
+use a single in-plane cell on each side and hold the strain partition,
+registry and gaps fixed.
+
+```python
+import calm
+
+cu_bulk = calm.tutorial_structure("cu")
+ni = calm.generate_surfaces(calm.tutorial_structure("ni"), miller=(1, 1, 1), layers=3).one()
+series = []
+for steps in (3, 6, 9):
+    cu = calm.generate_surfaces(cu_bulk, miller=(1, 1, 1), layers=steps).one()
+    match = calm.search_interfaces(
+        cu, ni, max_supercell_index=1, max_principal_strain=0.05,
+        surface_symmetry_mode="identity_only",
+    ).best
+    model = match.build(alpha=0.5, gap=2.4, translation=(0.0, 0.0))
+    series.append(model)
+    phase = cu.generation["construction"]["parent_phase_steps"]
+    print(steps, phase, round(cu.thickness, 3), len(model.to_ase()))
+```
+
+| Cu steps | Cu phase | Cu atom span (Å) | Bicrystal atoms |
+| ---: | ---: | ---: | ---: |
+| 3 | 0 | 4.168 | 6 |
+| 6 | 0 | 10.421 | 9 |
+| 9 | 0 | 16.674 | 12 |
+
+For these inputs the best match keeps the same two supercell maps and
+rotations. In other searches the ranking can change with thickness.
+Before comparing energies, verify the maps and rotations and compare
+the species and positions at **both** contacts in a common frame.
+If you add just one Cu step and realign the first contact, the registry
+across the periodic boundary can change even when both gaps still
+measure 2.4 Å.
+
+## Understand a rejected thickness request
+
+The `thickness` target measures the distance between the outermost atomic
+planes. CALM allows up to ten steps for this sizing mode.
+
+```python
+import calm
+
+cu_bulk = calm.tutorial_structure("cu")
+try:
+    calm.generate_surfaces(cu_bulk, miller=(2, 1, 0), thickness=7.5)
+except ValueError as error:
+    print(error)
+```
+
+Ten Cu(210) steps span only 7.265 Å. The error reports that shift 0
+needs 11 steps, exceeding `max_n_layers=10`. If you want exactly 11
+steps, use `layers=11` **instead of** `thickness`. This satisfies the
+span but changes the stacking phase. For whole repeats of this Cu(210)
+lattice the next choice is 20 steps, spanning 15.337 Å. Check the
+resulting atom count before committing to the larger model.
+
 ## Export an isolated slab
 
 Request padding explicitly for a separate surface calculation.

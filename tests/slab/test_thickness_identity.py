@@ -1,5 +1,7 @@
 """Independent controls for stacking phase, atom span and both contacts."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from ase.build import bulk
@@ -116,6 +118,51 @@ def _contacts(interface):
     return offsets, sites
 
 
+def _run_guide_example(heading):
+    page = Path(__file__).resolve().parents[2] / "docs/use/surfaces.md"
+    section = page.read_text(encoding="utf-8").split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+    code = section.split("```python\n", 1)[1].split("\n```", 1)[0]
+    namespace = {}
+    exec(compile(code, str(page), "exec"), namespace)
+    return namespace
+
+
+def test_guide_series_preserves_maps_and_both_registries(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    series = _run_guide_example("Grow Cu without changing either contact")["series"]
+    reference = series[0].candidate
+    inplane = series[0].to_ase().cell.array[:2]
+    for steps, model in zip((3, 6, 9), series, strict=True):
+        match = model.candidate
+        np.testing.assert_array_equal(match.supercell_a, reference.supercell_a)
+        np.testing.assert_array_equal(match.supercell_b, reference.supercell_b)
+        np.testing.assert_allclose(match.rotation_a, reference.rotation_a, atol=1e-12, rtol=0)
+        np.testing.assert_allclose(match.rotation_b, reference.rotation_b, atol=1e-12, rtol=0)
+        offsets, (cu, ni) = _contacts(model)
+        assert (len(cu), len(ni)) == (steps, 3)
+        # ABC stacking gives one third at the first contact and two
+        # thirds at the second, both expressed as Ni minus Cu modulo 1.
+        expected = [[1 / 3, 1 / 3], [2 / 3, 2 / 3]]
+        np.testing.assert_allclose(offsets % 1, expected, atol=1e-10, rtol=0)
+        atoms = model.to_ase()
+        np.testing.assert_allclose(atoms.cell.array[:2], inplane, atol=1e-12, rtol=0)
+        np.testing.assert_allclose(atoms.cell.array[2, :2], 0, atol=1e-12, rtol=0)
+        z = atoms.positions[:, 2]
+        gaps = [z[ni[0]] - z[cu[-1]], z[cu[0]] + atoms.cell[2, 2] - z[ni[-1]]]
+        np.testing.assert_allclose(gaps, 2.4, atol=1e-10, rtol=0)
+    assert capsys.readouterr().out.splitlines() == [
+        "3 0 4.168 6", "6 0 10.421 9", "9 0 16.674 12",
+    ]
+
+
+def test_guide_rejected_request_explains_required_steps(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _run_guide_example("Understand a rejected thickness request")
+    message = capsys.readouterr().out
+    assert "Shift 0 requires 11 steps" in message
+    assert "max_n_layers=10" in message
+
+
 def test_one_step_phase_error_changes_the_boundary_contact_at_fixed_first_contact():
     # One atom per (111) plane. Use the same determinant-one maps and
     # check the ABC advance of every site in this common fractional basis.
@@ -195,11 +242,12 @@ def test_current_minimum_span_and_step_cap_baseline():
     with pytest.raises(SlabThicknessLimitError, match="max_n_layers=10"):
         sizes("cu", 7.5, (2, 1, 0))
     # The target-width cap does not restrict explicitly requested counts.
-    for n in (10, 20):
+    for n in (10, 11, 20):
         surface = calm.generate_surfaces(
             calm.tutorial_structure("cu"), miller=(2, 1, 0), layers=n, vacuum=0
         ).one()
         assert surface.layers == n
+        assert surface.generation["construction"]["parent_phase_steps"] == n % 10
         assert surface.thickness == pytest.approx(
             (n - 1) * 3.61 / (2 * np.sqrt(5)), abs=1e-10
         )
