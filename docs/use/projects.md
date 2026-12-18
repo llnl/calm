@@ -1,7 +1,7 @@
 # Optional snapshot projects
 
 <p class="calm-lede">
-Keep a search, a built interface and its results together in one local project. Standalone calculations and ASE export work without a database.
+A local project stores named snapshots of inputs, searches and results. Standalone calculations and ASE export do not require a project.
 </p>
 
 ## Choose the project scope
@@ -60,6 +60,32 @@ A conflicting or unidentified result is rejected without publishing a partial
 snapshot. You can still use a standalone calculator outside the project.
 
 ## Find a saved result
+
+### Recover the match used in a build
+
+In the [first lesson](../learn/first-interface.md#save-the-match-and-the-structure),
+saving the search keeps the other retained choices. Saving the build also
+keeps its strain sharing, registry and gaps. From the checkout root,
+reopen the script’s project and locate the selected occurrence in that
+search. The check works even if several matches have the same size.
+
+```python
+from pathlib import Path
+import calm
+
+root = Path("examples/work/first-interface")
+with calm.open_project(root / "first-interface.calm", read_only=True) as reader:
+    saved = reader.load("first-interface_0000")
+    matches = reader.load("lif-li2o-100")
+chosen, = [c for c in matches if c.occurrence_id == saved.candidate.occurrence_id]
+print(chosen.k_a, chosen.k_b, saved.n_atoms)
+```
+
+Expect `5 4 88`. To change one parameter, [rebuild this candidate](build-refine.md#construct-one-candidate)
+with `candidate = chosen`. Compare identifiers within the saved study.
+Independently regenerated floating-point inputs can yield different identifiers.
+
+### Browse by material and surface
 
 Start with `project.summary()` to see the scientific inventories and recorded
 outcomes. Counts include unnamed dependencies. Multiple names for one search
@@ -459,6 +485,30 @@ POSCAR, CALM groups atoms by species. Use the companion's zero-based
 `output_to_source` array to map each file position to its original atom.
 Check the cell, periodicity and supported constraints when transferring to
 another code. POSCAR cannot preserve arbitrary ASE arrays or nested metadata.
+
+### Check a POSCAR against its saved build
+
+Using `root`, `saved` and `chosen` from [the reopened lesson](#recover-the-match-used-in-a-build),
+verify that the file matches its companion and that the companion refers
+to the chosen build. Run these checks before transferring the coordinates.
+
+```python
+from hashlib import sha256
+import json
+
+path = root / "outputs/first-interface_0000.vasp"
+member, = json.loads(path.with_suffix(".vasp.json").read_text())["members"]
+assert member["path"] == path.name
+assert sha256(path.read_bytes()).hexdigest() == member["sha256"]
+assert member["scientific_id"] == saved.scientific_id
+assert member["occurrence_id"] == chosen.occurrence_id
+assert sorted(member["output_to_source"]) == list(range(saved.n_atoms))
+```
+
+These checks detect missing, changed or mismatched files when the
+companion is trusted. See [export formats and options](../reference/api/exceptions-utilities.md#export).
+
+### Export multiple results
 
 Omit `metadata` to write only the requested files. With `"json"` or `"yaml"`,
 a batch has one `metadata.json` or `metadata.yaml` by default. Pass

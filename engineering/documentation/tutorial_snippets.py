@@ -27,10 +27,10 @@ LESSONS = {
 }
 SECTIONS = {
     "first-interface": {
-        "first-interface-inputs": ("lif", "li2o"),
-        "first-interface-materials-surfaces": ("surface_a", "surface_b"),
+        "first-interface-inputs": ("lif", "for bulk"),
+        "first-interface-materials-surfaces": ("surface_a", "for slab"),
         "first-interface-search": ("search", "if search.best is None"),
-        "first-interface-build-export": ("interface", "calm.export"),
+        "first-interface-build-export": ("match", "calm.export"),
         "first-interface-save": ("project_dir", "with calm.open_project"),
     },
     "compare-candidates": {

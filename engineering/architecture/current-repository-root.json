@@ -4,6 +4,7 @@
     ".gitignore": "Generated-artifact and local-worktree exclusion policy.",
     ".gitlab-ci.yml": "GitLab CI entry point required at the repository root.",
     "AGENTS.md": "Repository-specific development guidance for coding agents and maintainers.",
+    "DOCUMENTATION_STYLE.md": "Editorial conventions for CALM documentation.",
     "LICENSE": "Authoritative MIT license text distributed with source and package artifacts.",
     "MANIFEST.in": "Setuptools manifest for the minimal installation-source sdist.",
     "NOTICE": "Required U.S. Department of Energy and LLNL auspice and disclaimer notice.",
@@ -27,6 +28,7 @@
     "engineering": "Executable and machine-readable architecture, CI, documentation-build, and qualification infrastructure.",
     "environments": "Source-checkout conda environments and environment validation tooling.",
     "examples": "Executable public-workflow examples and bundled example inputs.",
+    "sphinx-manual": "Sphinx user and scientific documentation sources and downloadable examples.",
     "tests": "Architecture, repository, public, unit, and integration tests."
   },
   "forbidden_root_ignore_suffixes": [

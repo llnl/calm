@@ -1,0 +1,102 @@
+"""Exercise the task-oriented recipes through their documented commands."""
+
+import csv
+from pathlib import Path
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def run_recipe(tmp_path):
+    pytest.importorskip("ase")
+    pytest.importorskip("spglib")
+
+    def run(module):
+        command = [
+            sys.executable, "-m", f"examples.recipes.{module}",
+            "--work-dir", str(tmp_path / module),
+        ]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
+        assert result.returncode == 0, result.stderr
+        return tmp_path / module, result.stdout
+
+    return run
+
+
+def test_choose_slab_thickness(run_recipe):
+    from ase.io import read
+
+    root, text = run_recipe("choose_slab_thickness")
+    shared = read(root / "outputs" / "shared.vasp")
+    closing = read(root / "outputs" / "closing.vasp")
+    assert len(shared) == 12 and len(closing) == 18
+    assert 7.0 <= np.ptp(shared.positions[:, 2]) < np.ptp(closing.positions[:, 2])
+    assert "Shared: 4 steps" in text and "Closing: 6 steps" in text
+
+
+def test_diagnose_search_bounds(run_recipe):
+    root, text = run_recipe("diagnose_search_bounds")
+    cases = [line.split()[-3:] for line in text.splitlines()[1:5]]
+    assert cases == [["0", "0", "True"], ["2", "0", "True"], ["2", "1", "True"], ["2", "2", "True"]]
+    with (root / "outputs" / "retained-matches.csv").open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [int(row["rank"]) for row in rows] == [0, 1]
+    assert [int(row["n_atoms_estimate"]) for row in rows] == [12, 12]
+    assert len({row["occurrence_id"] for row in rows}) == 2
+    for row in rows:
+        assert row["is_pareto"] == "True"
+        assert float(row["max_principal_strain"]) == pytest.approx(np.log(3.250 / 3.209))
+    assert "Mg  3.209 × 3.209 Å  60.0°  4 atoms" in text
+    assert "ZnO  3.250 × 3.250 Å  60.0°  8 atoms" in text
+    assert "ZnO columns [[0, -1], [1, -1]]" in text
+    assert "ZnO columns [[0, 1], [-1, 1]]" in text
+    large, small = text.split("Index 8, at most 80 atoms, 2 admitted")
+    assert "Index 8, at most 1000 atoms, 4 admitted" in large
+    assert large.count("7 × 7 indices, 84 atoms, mismatch 0.01270, Pareto False") == 2
+    assert small.count("1 × 1 indices, 12 atoms, mismatch 0.01270, Pareto True") == 2
+
+
+def test_audit_geometry_project(run_recipe):
+    pytest.importorskip("sqlalchemy")
+    import calm
+
+    root, text = run_recipe("audit_geometry_project")
+    output = root / "outputs"
+    assert "Manifest: match" in text
+    with calm.open_project(root / "geometry.calm", read_only=True) as reader:
+        geometry = reader.load("as-built")
+        selection = reader.load("build-order")
+        original, = selection.page()
+        assert geometry.candidate.occurrence_id == reader.load(original).occurrence_id
+        assert geometry.n_atoms == 4
+        assert geometry.gap == 2.4 and geometry.periodic_gap == 3.0
+    manifest = output / "study.jsonl.gz"
+    assert calm.verify_manifest(manifest)["status"] == "match"
+    # Corrupt only the test's disposable output, not the recorded structure.
+    (output / "POSCAR").write_text("changed\n", encoding="utf-8")
+    assert calm.verify_manifest(manifest)["status"] == "mismatch"
+
+
+def test_inspect_relaxation_evidence(run_recipe):
+    pytest.importorskip("sqlalchemy")
+    import calm
+
+    root, text = run_recipe("inspect_relaxation_evidence")
+    assert "nonconverged: maximum_steps_reached (1/1 steps)" in text
+    assert "Converged interface available: False" in text
+    with calm.open_project(root / "attempt.calm", read_only=True) as reader:
+        result = reader.load("one-step")
+        assert not result.converged and result.interface is None
+        assert result.optimizer_residual_eV_per_A > result.settings.fmax
+        retained = result.retained
+        assert len(retained.history) == 2
+        assert retained.trajectory.verify() == "match"
+        with retained.trajectory.open() as frames:
+            assert len(frames) == 2
+            assert len(frames[-1]) == result.terminal_interface.n_atoms

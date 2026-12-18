@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from collections import Counter, defaultdict
 import csv
 import importlib.util
 import json
@@ -56,6 +57,15 @@ def _run(script: Path, work_dir: Path, *extra: str) -> subprocess.CompletedProce
         timeout=900,
         check=False,
     )
+
+
+
+def _assert_section_spacing(stderr: str, *headings: str) -> None:
+    lines = stderr.splitlines()
+    positions = [lines.index(heading) for heading in headings]
+    assert positions == sorted(positions)
+    for index in positions:
+        assert index > 0 and lines[index - 1] == ""
 
 
 def _require_science_environment() -> None:
@@ -153,6 +163,8 @@ def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) ->
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+    _assert_section_spacing(result.stderr, "Prepare bulk surfaces", "Match and build",
+                            "Save and reload the project", "Result")
     summary = _assert_summary("first-interface", work_dir)
     assert summary["interface_stage"] == "built"
     assert summary["candidate_count"] == 60
@@ -163,6 +175,29 @@ def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) ->
     assert result.stderr.count("Interface saved") == 1
     assert "Reloaded first-interface_0000 at stage 'built'" in result.stdout
     assert "first-interface_0000.vasp" in result.stdout
+    for checkpoint in (
+        "(1, 0, 0) bottom LiF top LiF", "(1, 0, 0) bottom O top Li₂",
+        "60 admitted, 60 retained", "5 4 surface cells, mismatch 0.01916",
+        "Gaps 1.5 1.5 Å",
+    ):
+        assert checkpoint in result.stdout
+    from ase.io import read
+
+    atoms = read(work_dir / "outputs/first-interface_0000.vasp", format="vasp")
+    assert len(atoms) == 5 * 8 + 4 * 12
+    assert atoms.cell.cellpar() == pytest.approx(
+        [6.5186, 6.5186, 17.2691, 90, 90, 90], abs=0.00005
+    )
+    # Measure the actual contacts along the stacking normal in this POSCAR.
+    planes = defaultdict(Counter)
+    for atom in atoms:
+        planes[round(float(atom.z), 6)][atom.symbol] += 1
+    heights = sorted(planes)
+    assert [planes[z] for z in heights] == (
+        [{"Li": 5, "F": 5}] * 4 + [{"O": 4}, {"Li": 8}] * 4
+    )
+    assert heights[4] - heights[3] == pytest.approx(1.5, abs=1e-6)
+    assert heights[0] + atoms.cell[2, 2] - heights[-1] == pytest.approx(1.5, abs=1e-6)
     assert "matches retained" not in result.stdout and "Reloaded" not in result.stderr
 
 
@@ -174,6 +209,7 @@ def comparison(tmp_path_factory):
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+    _assert_section_spacing(result.stderr, "Search surface matches", "Save and filter matches", "Results")
     assert result.stderr.count("index ≤ 20") == 1
     assert result.stderr.count("429 of 429 matches retained") == 1
     assert "4 retained on front" in result.stderr
@@ -234,6 +270,9 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+    _assert_section_spacing(result.stderr, "Prepare Cu and Ni surfaces", "Match and build",
+                            "Refine strain and registry", "Relax at fixed cell",
+                            "Evaluate energy and references", "Results")
     summary = _assert_summary("refine-relax-evaluate", work_dir)
     assert summary["calculator"] == "ase:EMT"
     assert summary["reference_convention"] == (

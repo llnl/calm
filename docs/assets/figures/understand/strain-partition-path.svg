@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 342" data-calm-figure-version="2">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 574" data-calm-figure-version="2">
 <title id="title">Partitioning the five-to-four mismatch</title>
 <desc id="desc">The common edge grows from 6.456 to 6.581 Å. At the midpoint LiF stretches and Li₂O compresses with equal absolute logarithmic strain.</desc>
 <style>
@@ -67,8 +67,8 @@
 
 
 </defs>
-<rect class="canvas" width="600" height="342" rx="24"/>
-<rect width="600" height="342" fill="white"/>
+<rect class="canvas" width="600" height="574" rx="24"/>
+<rect width="600" height="574" fill="white"/>
 <style>
       text {font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
       .heading {font-weight:680;font-size:21px;fill:#15384e}
@@ -80,193 +80,54 @@
       .rule {stroke:#b8cbd4;stroke-width:1.4;fill:none}
       .guide {stroke:#496477;stroke-width:1.8;stroke-dasharray:5 5;fill:none}
     </style>
-<text x="39" y="34" class="heading">Log strain</text>
-<line x1="94" y1="258" x2="434" y2="258" class="rule"/>
-<text x="82" y="264" class="tick" text-anchor="end">−0.02</text>
-<line x1="94" y1="208" x2="434" y2="208" class="rule"/>
-<text x="82" y="214" class="tick" text-anchor="end">−0.01</text>
-<line x1="94" y1="158" x2="434" y2="158" class="line"/>
-<text x="82" y="164" class="tick" text-anchor="end">0</text>
-<line x1="94" y1="108" x2="434" y2="108" class="rule"/>
-<text x="82" y="114" class="tick" text-anchor="end">+0.01</text>
-<line x1="94" y1="58" x2="434" y2="58" class="rule"/>
-<text x="82" y="64" class="tick" text-anchor="end">+0.02</text>
-<text x="94" y="284" class="tick" text-anchor="middle">0</text>
-<text x="179" y="284" class="tick" text-anchor="middle">0.25</text>
-<text x="264" y="284" class="tick" text-anchor="middle">0.5</text>
-<text x="349" y="284" class="tick" text-anchor="middle">0.75</text>
-<text x="434" y="284" class="tick" text-anchor="middle">1</text>
-<text x="264" y="319" class="note" text-anchor="middle">Strain partition   α</text>
-<path d="M94 158L111 153.211L128 148.422L145 143.633L162 138.844L179 134.055L196 129.266L213 124.477L230 119.688L247 114.899L264 110.11L281 105.321L298 100.532L315 95.7427L332 90.9537L349 86.1647L366 81.3757L383 76.5866L400 71.7976L417 67.0086L434 62.2196" class="line-a" />
-<text x="455" y="82" class="heading green">LiF</text>
-<path d="M94 253.78L111 248.991L128 244.202L145 239.413L162 234.624L179 229.835L196 225.046L213 220.257L230 215.468L247 210.679L264 205.89L281 201.101L298 196.312L315 191.523L332 186.734L349 181.945L366 177.156L383 172.367L400 167.578L417 162.789L434 158" class="line-red" />
-<text x="455" y="208" class="heading rust">Li₂O</text>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.00" data-frame="α = 0.00" data-summary="Edge 6.4565 Å. LiF strain +0.00000, Li₂O strain -0.01916." display="none">
-<line x1="94" y1="52" x2="94" y2="263" class="guide"/>
-<circle cx="94" cy="158" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M94 245.78l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">0</text>
-<text x="455" y="238" class="heading">−0.01916</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.00  ·  Edge  6.4565 Å</text>
+<text x="156" y="31" class="heading" text-anchor="middle">LiF   ·   5 cells</text>
+<line x1="51" y1="56.3774" x2="261" y2="56.3774" class="rule"/>
+<line x1="51" y1="114.126" x2="261" y2="114.126" class="rule"/>
+<line x1="69.3774" y1="48" x2="69.3774" y2="238" class="rule"/>
+<line x1="51" y1="171.874" x2="261" y2="171.874" class="rule"/>
+<line x1="127.126" y1="48" x2="127.126" y2="238" class="rule"/>
+<line x1="51" y1="229.623" x2="261" y2="229.623" class="rule"/>
+<line x1="184.874" y1="48" x2="184.874" y2="238" class="rule"/>
+<line x1="242.623" y1="48" x2="242.623" y2="238" class="rule"/>
+<polygon points="127.126,229.623 242.623,171.874 184.874,56.3774 69.3774,114.126" class="line-a" />
+<text x="156" y="265" class="heading" text-anchor="middle">6.4565 Å</text>
+<text x="444" y="31" class="heading" text-anchor="middle">Li₂O   ·   4 cells</text>
+<line x1="378.187" y1="48" x2="378.187" y2="238" class="rule"/>
+<line x1="444" y1="48" x2="444" y2="238" class="rule"/>
+<line x1="509.813" y1="48" x2="509.813" y2="238" class="rule"/>
+<line x1="339" y1="77.1866" x2="549" y2="77.1866" class="rule"/>
+<line x1="339" y1="143" x2="549" y2="143" class="rule"/>
+<line x1="339" y1="208.813" x2="549" y2="208.813" class="rule"/>
+<polygon points="509.813,77.1866 378.187,77.1866 378.187,208.813 509.813,208.813" class="line-red dash" />
+<text x="444" y="265" class="heading" text-anchor="middle">6.5813 Å</text>
+<line x1="25" y1="284" x2="575" y2="284" class="rule"/>
+<text x="300" y="315" class="heading" text-anchor="middle">Principal log strain (dimensionless)</text>
+<line x1="118" y1="348" x2="482" y2="348" class="rule"/>
+<line x1="118" y1="430" x2="482" y2="430" class="rule"/>
+<line x1="118" y1="512" x2="482" y2="512" class="rule"/>
+<path d="M118 430L136.2 426.073L154.4 422.146L172.6 418.219L190.8 414.292L209 410.365L227.2 406.438L245.4 402.511L263.6 398.584L281.8 394.657L300 390.73L318.2 386.803L336.4 382.876L354.6 378.949L372.8 375.022L391 371.095L409.2 367.168L427.4 363.241L445.6 359.314L463.8 355.387L482 351.46" class="line-a" />
+<path d="M118 508.54L136.2 504.613L154.4 500.686L172.6 496.759L190.8 492.832L209 488.905L227.2 484.978L245.4 481.051L263.6 477.124L281.8 473.197L300 469.27L318.2 465.343L336.4 461.416L354.6 457.489L372.8 453.562L391 449.635L409.2 445.708L427.4 441.781L445.6 437.854L463.8 433.927L482 430" class="line-red dash" />
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.00" data-edge="6.4565">
+<line x1="118" y1="343" x2="118" y2="518" class="guide"/>
+<circle cx="118" cy="430" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<path d="M118 500.54l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
+<text x="118" y="551" class="heading" text-anchor="middle">α = 0</text>
 </g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.05" data-frame="α = 0.05" data-summary="Edge 6.4627 Å. LiF strain +0.00096, Li₂O strain -0.01820." display="none">
-<line x1="111" y1="52" x2="111" y2="263" class="guide"/>
-<circle cx="111" cy="153.211" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M111 240.991l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00096</text>
-<text x="455" y="238" class="heading">−0.01820</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.05  ·  Edge  6.4627 Å</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.50" data-edge="6.5186">
+<line x1="300" y1="343" x2="300" y2="518" class="guide"/>
+<circle cx="300" cy="390.73" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<path d="M300 461.27l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
+<text x="300" y="551" class="heading" text-anchor="middle">α = 0.5</text>
 </g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.10" data-frame="α = 0.10" data-summary="Edge 6.4688 Å. LiF strain +0.00192, Li₂O strain -0.01724." display="none">
-<line x1="128" y1="52" x2="128" y2="263" class="guide"/>
-<circle cx="128" cy="148.422" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M128 236.202l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00192</text>
-<text x="455" y="238" class="heading">−0.01724</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.10  ·  Edge  6.4688 Å</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 1.00" data-edge="6.5813">
+<line x1="482" y1="343" x2="482" y2="518" class="guide"/>
+<circle cx="482" cy="351.46" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<path d="M482 422l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
+<text x="482" y="551" class="heading" text-anchor="middle">α = 1</text>
 </g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.15" data-frame="α = 0.15" data-summary="Edge 6.4750 Å. LiF strain +0.00287, Li₂O strain -0.01628." display="none">
-<line x1="145" y1="52" x2="145" y2="263" class="guide"/>
-<circle cx="145" cy="143.633" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M145 231.413l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00287</text>
-<text x="455" y="238" class="heading">−0.01628</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.15  ·  Edge  6.4750 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.20" data-frame="α = 0.20" data-summary="Edge 6.4812 Å. LiF strain +0.00383, Li₂O strain -0.01532." display="none">
-<line x1="162" y1="52" x2="162" y2="263" class="guide"/>
-<circle cx="162" cy="138.844" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M162 226.624l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00383</text>
-<text x="455" y="238" class="heading">−0.01532</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.20  ·  Edge  6.4812 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.25" data-frame="α = 0.25" data-summary="Edge 6.4875 Å. LiF strain +0.00479, Li₂O strain -0.01437." display="none">
-<line x1="179" y1="52" x2="179" y2="263" class="guide"/>
-<circle cx="179" cy="134.055" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M179 221.835l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00479</text>
-<text x="455" y="238" class="heading">−0.01437</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.25  ·  Edge  6.4875 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.30" data-frame="α = 0.30" data-summary="Edge 6.4937 Å. LiF strain +0.00575, Li₂O strain -0.01341." display="none">
-<line x1="196" y1="52" x2="196" y2="263" class="guide"/>
-<circle cx="196" cy="129.266" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M196 217.046l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00575</text>
-<text x="455" y="238" class="heading">−0.01341</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.30  ·  Edge  6.4937 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.35" data-frame="α = 0.35" data-summary="Edge 6.4999 Å. LiF strain +0.00670, Li₂O strain -0.01245." display="none">
-<line x1="213" y1="52" x2="213" y2="263" class="guide"/>
-<circle cx="213" cy="124.477" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M213 212.257l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00670</text>
-<text x="455" y="238" class="heading">−0.01245</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.35  ·  Edge  6.4999 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.40" data-frame="α = 0.40" data-summary="Edge 6.5061 Å. LiF strain +0.00766, Li₂O strain -0.01149." display="none">
-<line x1="230" y1="52" x2="230" y2="263" class="guide"/>
-<circle cx="230" cy="119.688" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M230 207.468l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00766</text>
-<text x="455" y="238" class="heading">−0.01149</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.40  ·  Edge  6.5061 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.45" data-frame="α = 0.45" data-summary="Edge 6.5124 Å. LiF strain +0.00862, Li₂O strain -0.01054." display="none">
-<line x1="247" y1="52" x2="247" y2="263" class="guide"/>
-<circle cx="247" cy="114.899" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M247 202.679l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00862</text>
-<text x="455" y="238" class="heading">−0.01054</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.45  ·  Edge  6.5124 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.50" data-frame="α = 0.50" data-summary="Edge 6.5186 Å. LiF strain +0.00958, Li₂O strain -0.00958." display="inline">
-<line x1="264" y1="52" x2="264" y2="263" class="guide"/>
-<circle cx="264" cy="110.11" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M264 197.89l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.00958</text>
-<text x="455" y="238" class="heading">−0.00958</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.50  ·  Edge  6.5186 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.55" data-frame="α = 0.55" data-summary="Edge 6.5248 Å. LiF strain +0.01054, Li₂O strain -0.00862." display="none">
-<line x1="281" y1="52" x2="281" y2="263" class="guide"/>
-<circle cx="281" cy="105.321" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M281 193.101l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01054</text>
-<text x="455" y="238" class="heading">−0.00862</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.55  ·  Edge  6.5248 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.60" data-frame="α = 0.60" data-summary="Edge 6.5311 Å. LiF strain +0.01149, Li₂O strain -0.00766." display="none">
-<line x1="298" y1="52" x2="298" y2="263" class="guide"/>
-<circle cx="298" cy="100.532" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M298 188.312l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01149</text>
-<text x="455" y="238" class="heading">−0.00766</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.60  ·  Edge  6.5311 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.65" data-frame="α = 0.65" data-summary="Edge 6.5374 Å. LiF strain +0.01245, Li₂O strain -0.00670." display="none">
-<line x1="315" y1="52" x2="315" y2="263" class="guide"/>
-<circle cx="315" cy="95.7427" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M315 183.523l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01245</text>
-<text x="455" y="238" class="heading">−0.00670</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.65  ·  Edge  6.5374 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.70" data-frame="α = 0.70" data-summary="Edge 6.5436 Å. LiF strain +0.01341, Li₂O strain -0.00575." display="none">
-<line x1="332" y1="52" x2="332" y2="263" class="guide"/>
-<circle cx="332" cy="90.9537" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M332 178.734l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01341</text>
-<text x="455" y="238" class="heading">−0.00575</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.70  ·  Edge  6.5436 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.75" data-frame="α = 0.75" data-summary="Edge 6.5499 Å. LiF strain +0.01437, Li₂O strain -0.00479." display="none">
-<line x1="349" y1="52" x2="349" y2="263" class="guide"/>
-<circle cx="349" cy="86.1647" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M349 173.945l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01437</text>
-<text x="455" y="238" class="heading">−0.00479</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.75  ·  Edge  6.5499 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.80" data-frame="α = 0.80" data-summary="Edge 6.5562 Å. LiF strain +0.01532, Li₂O strain -0.00383." display="none">
-<line x1="366" y1="52" x2="366" y2="263" class="guide"/>
-<circle cx="366" cy="81.3757" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M366 169.156l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01532</text>
-<text x="455" y="238" class="heading">−0.00383</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.80  ·  Edge  6.5562 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.85" data-frame="α = 0.85" data-summary="Edge 6.5625 Å. LiF strain +0.01628, Li₂O strain -0.00287." display="none">
-<line x1="383" y1="52" x2="383" y2="263" class="guide"/>
-<circle cx="383" cy="76.5866" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M383 164.367l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01628</text>
-<text x="455" y="238" class="heading">−0.00287</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.85  ·  Edge  6.5625 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.90" data-frame="α = 0.90" data-summary="Edge 6.5687 Å. LiF strain +0.01724, Li₂O strain -0.00192." display="none">
-<line x1="400" y1="52" x2="400" y2="263" class="guide"/>
-<circle cx="400" cy="71.7976" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M400 159.578l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01724</text>
-<text x="455" y="238" class="heading">−0.00192</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.90  ·  Edge  6.5687 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.95" data-frame="α = 0.95" data-summary="Edge 6.5750 Å. LiF strain +0.01820, Li₂O strain -0.00096." display="none">
-<line x1="417" y1="52" x2="417" y2="263" class="guide"/>
-<circle cx="417" cy="67.0086" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M417 154.789l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01820</text>
-<text x="455" y="238" class="heading">−0.00096</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 0.95  ·  Edge  6.5750 Å</text>
-</g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 1.00" data-frame="α = 1.00" data-summary="Edge 6.5813 Å. LiF strain +0.01916, Li₂O strain +0.00000." display="none">
-<line x1="434" y1="52" x2="434" y2="263" class="guide"/>
-<circle cx="434" cy="62.2196" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
-<path d="M434 150l8 8 -8 8 -8 -8Z" class="" fill="#b5421f" stroke="white" stroke-width="1.5"/>
-<text x="455" y="112" class="heading">+0.01916</text>
-<text x="455" y="238" class="heading">0</text>
-<text x="572" y="34" class="heading" text-anchor="end">α = 1.00  ·  Edge  6.5813 Å</text>
-</g>
+<text x="102" y="356" class="heading" text-anchor="end">+0.02</text>
+<text x="102" y="437" class="heading" text-anchor="end">0</text>
+<text x="102" y="519" class="heading" text-anchor="end">−0.02</text>
+<text x="504" y="356" class="heading green">LiF</text>
+<text x="504" y="437" class="heading rust">Li₂O</text>
 </svg>

@@ -10,6 +10,7 @@ from collections.abc import Callable, Sequence
 import sys
 import xml.etree.ElementTree as ET
 
+import tutorial_structures as structures
 from generate_scientific_figures import SVG
 from interface_views import (
     CONTACT_DESC,
@@ -43,35 +44,43 @@ ADHESION_DESC = (
 
 
 def _refine_relax_evaluate() -> SVG:
-    """Use the rounded lesson 03 CSV values, without running a calculator on build."""
-    # raw-energies.csv and reference-energies.csv, in eV per periodic cell.
-    joined, cu, ni = 0.6922, 0.8840, 1.3709
+    """Read the same three calculator totals as the structure views."""
+    energies = structures.adhesion_energies()
+    joined, cu, ni = energies["joined"], energies["a"], energies["b"]
     svg = SVG(ADHESION_TITLE, ADHESION_DESC, width=800, height=324)
     svg.add('<rect width="800" height="324" fill="white"/>')
-    origin, scale = 144, 258
+    svg.add('<style>.panel-title,.label {font-size:24px}</style>')
+    origin, scale = 154, 258
     svg.text(origin, 36, "Total potential energy (eV)", "panel-title")
     for step in range(5):
         x = origin + scale * step / 2
         svg.line(x, 56, x, 276, "grid-strong")
-        svg.text(x, 303, f"{step / 2:.1f}", "label", anchor="middle")
+        svg.text(x, 307, f"{step / 2:.1f}", "label", anchor="middle")
     for label, y in (("Joined", 78), ("Separated", 209)):
-        svg.text(origin - 16, y + 31, label, "panel-title", anchor="end")
+        svg.text(origin - 12, y + 33, label, "panel-title", anchor="end")
     for x, y, energy, label, color in (
         (origin, 78, joined, "Cu/Ni", "#153a54"),
-        (origin, 209, cu, "Cu", "#9f451d"),
-        (origin + cu * scale, 209, ni, "Ni", "#006e6a"),
+        (origin, 209, cu, "Cu", "#93421a"),
+        (origin + cu * scale, 209, ni, "Ni", "#275361"),
     ):
         svg.rect(x, y, energy * scale, 50, "", rx=0, extra=f'fill="{color}"')
-        svg.text(x + energy * scale / 2, y + 31, f"{label}   {energy:.4f}",
+        svg.text(x + energy * scale / 2, y + 33, f"{label}   {energy:.4f}",
                  "panel-title white", anchor="middle")
     x1, x2 = origin + joined * scale, origin + (cu + ni) * scale
     svg.path(f"M{x1:g} 128V188M{x2:g} 209V156M{x1:g} 177H{x2:g}", "line-heavy")
-    svg.text((x1 + x2) / 2, 165, f"Difference   {cu + ni - joined:.4f} eV",
+    svg.text((x1 + x2) / 2, 161, f"Difference   {cu + ni - joined:.4f} eV",
              "panel-title", anchor="middle")
     return svg
 
 
 FIGURES: tuple[TutorialFigure, ...] = (
+    TutorialFigure(
+        name="first-interface-cell",
+        filename="first-interface-cell.svg",
+        title=structures.CELL_TITLE,
+        description=structures.CELL_DESC,
+        build=structures.first_cell,
+    ),
     TutorialFigure(
         name="first-interface-contacts",
         filename="first-interface-contacts.svg",
@@ -80,11 +89,25 @@ FIGURES: tuple[TutorialFigure, ...] = (
         build=contact_view,
     ),
     TutorialFigure(
+        name="candidate-repeats",
+        filename="candidate-repeats.svg",
+        title=structures.NET_TITLE,
+        description=structures.NET_DESC,
+        build=structures.square_nets,
+    ),
+    TutorialFigure(
         name="candidate-selection",
         filename="candidate-selection.svg",
         title=PLOT_TITLE,
         description=PLOT_DESC,
         build=comparison_plot,
+    ),
+    TutorialFigure(
+        name="adhesion-structures",
+        filename="adhesion-structures.svg",
+        title=structures.METAL_TITLE,
+        description=structures.METAL_DESC,
+        build=structures.adhesion_cells,
     ),
     TutorialFigure(
         name="refine-relax-evaluate",

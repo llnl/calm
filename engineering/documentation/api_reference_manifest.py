@@ -5,10 +5,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 import inspect
+from io import StringIO
+from itertools import accumulate
 import importlib
 import json
 from pathlib import Path
 import re
+import tokenize
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +38,7 @@ EXCEPTION_GUIDES = {
     "IncompatibleReferenceError": (("Energy and reference conventions", "../../understand/energetics.md"),),
     "UnsupportedOperationError": (("Build and refine interfaces", "../../use/build-refine.md"),),
     "AmbiguousSelectionError": (("Geometry troubleshooting", "../troubleshooting-geometry.md"),),
-    "IncompleteSearchError": (("Geometry troubleshooting", "../troubleshooting-geometry.md"),),
+    "IncompleteSearchError": (("Search outcomes", "../../use/searches.md#diagnose-an-empty-or-incomplete-search"),),
     "CalculationError": (("Calculation troubleshooting", "../troubleshooting-calculations.md"),),
     "CalmPublicAPIError": (("Public API overview", "../public-api.md"),),
     "CalmDependencyError": (
@@ -63,6 +66,8 @@ UTILITY_GUIDES = {
     "load_structure": (("Materials", "../../use/materials.md"),),
     "write_structure": (("Materials", "../../use/materials.md"),),
     "write_json": (("Projects", "../../use/projects.md"),),
+    "export": (("Export files", "../../use/projects.md#export-files"),),
+    "verify_manifest": (("Check reproducibility", "../../use/projects.md#check-reproducibility"),),
 }
 
 PROJECT_PURPOSE_OVERRIDES = {
@@ -188,13 +193,76 @@ def _format_annotation(annotation: Any) -> str:
         text = annotation
     else:
         text = inspect.formatannotation(annotation)
+        if "Literal" in text:
+            # inspect can strip qualifiers inside runtime typing reprs, even
+            # inside an enclosing Union. Protect values from the raw repr.
+            raw = repr(annotation)
+            if _literal_string_spans(raw):
+                text = raw
+    # A quoted forward reference is a type name; a quoted Literal value is
+    # data, and must not have its quotes or even its spelling normalized.
+    pieces = []
+    offset = 0
+    for start, stop in _literal_string_spans(text):
+        pieces.extend((_simplify_annotation_names(text[offset:start]), text[start:stop]))
+        offset = stop
+    pieces.append(_simplify_annotation_names(text[offset:]))
+    text = "".join(pieces)
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"'", '"'}:
+        text = text[1:-1]
+    return text
+
+
+def _simplify_annotation_names(text: str) -> str:
     text = text.replace("typing.", "")
     text = text.replace("_CampaignCaseVariant", "Any")
+    text = re.sub(r"\bSnapshotProject\b", "Project", text)
+    text = re.sub(r"\bReferenceEnergyCapability\b", "ReferenceCapability", text)
     text = re.sub(r"'([A-Za-z_][A-Za-z0-9_]*)'", r"\1", text)
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"\'", "\""}:
-        text = text[1:-1]
-    text = re.sub(r"calm(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.([A-Za-z_][A-Za-z0-9_]*)", r"\1", text)
-    return text
+    return re.sub(r"calm(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.([A-Za-z_][A-Za-z0-9_]*)", r"\1", text)
+
+
+def _literal_string_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Find strings inside Literal subscriptions without evaluating types."""
+    if "Literal" not in text:
+        return ()
+    try:
+        tokens = [
+            token for token in tokenize.generate_tokens(StringIO(text).readline)
+            if token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.ENDMARKER)
+        ]
+    except (IndentationError, tokenize.TokenError):
+        return ()
+    if (
+        len(tokens) == 1 and tokens[0].type == tokenize.STRING
+        and text[0] == text[-1] and text[0] in {"'", '"'}
+    ):
+        # A forward annotation may explicitly quote the entire type expression.
+        return tuple((a + 1, b + 1) for a, b in _literal_string_spans(text[1:-1]))
+
+    offsets = tuple(accumulate(map(len, StringIO(text)), initial=0))
+    inside_literal: list[bool] = []
+    spans = []
+    previous = None
+    for token in tokens:
+        if token.type == tokenize.OP:
+            if token.string in {"[", "(", "{"}:
+                starts_literal = (
+                    token.string == "[" and previous is not None
+                    and previous.type == tokenize.NAME and previous.string == "Literal"
+                )
+                enclosing_literal = bool(inside_literal) and inside_literal[-1]
+                inside_literal.append(starts_literal or enclosing_literal)
+            elif token.string in {"]", ")", "}"} and inside_literal:
+                inside_literal.pop()
+        elif token.type == tokenize.STRING and inside_literal and inside_literal[-1]:
+            (start_line, start_column), (stop_line, stop_column) = token.start, token.end
+            spans.append((
+                offsets[start_line - 1] + start_column,
+                offsets[stop_line - 1] + stop_column,
+            ))
+        previous = token
+    return tuple(spans)
 
 
 def _format_parameter(parameter: inspect.Parameter) -> str:
@@ -409,6 +477,12 @@ def render_project(payload: dict[str, Any]) -> str:
     lines = [
         "# Snapshot project operations",
         "",
+        "## `open_project` { #open-project }",
+        "",
+        "Import: `calm.open_project`. Create a local study or reopen its saved calculations.",
+        "",
+        _signature_block("calm.open_project", _load_symbol("calm.open_project")),
+        "",
         "`calm.open_project(path)` returns a `calm.Project` for optional snapshot persistence.",
         "A new project is permanently geometry-only unless created with",
         "`calm.open_project(path, potential=potential)`. Reopening by path preserves",
@@ -418,9 +492,15 @@ def render_project(payload: dict[str, Any]) -> str:
         "Standalone scientific operations do not require a project. CALM rejects incompatible",
         "project files without migrating or modifying them.",
         "",
+        "A missing read-only project raises `FileNotFoundError`. A conflicting",
+        "potential or a write through a read-only project raises `calm.ProjectPersistenceError`.",
+        "For [an exact round trip](../../use/projects.md#recover-the-match-used-in-a-build),",
+        "compare the loaded build’s candidate with its saved search by `occurrence_id`.",
+        "",
         "Searches share identical recipes and surface evidence. Each returned",
         "candidate retains its original search, position, rank and buildability.",
-        "The name and all required data are committed together.",
+        "The name and all required data are saved together. This example uses",
+        "the [two selected slabs](../../learn/first-interface.md#choose-which-planes-touch) from the first lesson.",
         "",
         "```python",
         "import calm",
@@ -428,7 +508,8 @@ def render_project(payload: dict[str, Any]) -> str:
         "search = calm.search_interfaces(surface_a, surface_b)",
         'with calm.open_project("study.calm") as project:',
         '    project.save(search, name="surface-pair-search")',
-        '    reopened = project.load("surface-pair-search")',
+        'with calm.open_project("study.calm", read_only=True) as reader:',
+        '    reopened = reader.load("surface-pair-search")',
         "```",
         "",
         "Use [Projects](../../use/projects.md) to organize saved results and selections.",
@@ -568,6 +649,39 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
 
 
 _SCIENTIFIC_NOTES = {
+    "SurfaceCollection": """`one` returns the unique matching slab. No match raises `LookupError`.
+Multiple matches raise `calm.AmbiguousSelectionError`. Check both faces and the shift.""",
+    "InterfaceSearchResult": """`n_admitted` counts distinct matches within the bounds. `n_retained`
+counts the ranked matches returned. A retention cap can set `truncated`
+while `complete` remains true. `best` is `None` if nothing was retained.
+`pareto` returns retained members of the full admitted front.""",
+    "CandidateCollection": """`pareto(scope="search")` keeps members of the original admitted
+front and requires evidence from one search. `scope="collection"`
+recomputes dominance on just the supplied matches. A filter on
+`max_principal_strain` here applies only to the current collection.
+An invalid scope or missing search evidence for a nonempty search-scope
+selection raises `ValueError`.""",
+    "EnergyConvention": """See [ReferenceCapability](returned-objects.md#types-referencecapability)\nfor the result of `reference_capability()`.""",
+    "InterfaceCandidate": """`build` returns an unrelaxed periodic `Interface` for this exact
+`occurrence_id`. Supply [BuildSettings](inputs-settings.md#buildsettings)
+or individual controls. Mixing them raises `TypeError`. An unbuildable
+candidate raises `calm.UnsupportedOperationError`.""",
+    "Interface": """`to_ase()` returns an ASE `Atoms` copy with cell vectors as rows.
+`area_A2` measures one contact. `gap` and `periodic_gap` are initial
+normal separations in Å. Inspect the coordinates for relaxed distances.""",
+    "IncompleteSearchError": """Read `settings` and `diagnostic` on the exception.
+No partial candidate set is returned.""",
+    "export": """Returns absolute paths in output order, followed by companions.
+Existing destinations raise `FileExistsError`. Use `metadata="json"` to
+[verify file checksums and atom order](../../use/projects.md#check-a-poscar-against-its-saved-build).""",
+    "relax_interface": """Check `converged` before using `interface`. A nonconverged result
+keeps `terminal_interface` and `termination_reason` for diagnosis.
+[Check the stopping criterion](../../use/relax-evaluate.md#relax-at-fixed-cell).""",
+    "evaluate_energy": """The raw total is in eV for the whole cell. A failed calculator
+evaluation can raise `calm.CalculationError`.""",
+    "derive_interfacial_energy": """Use compatible energies and references for the same target.
+Inspect `value_eV_per_A2` and `value_J_per_m2`. Inconsistent reference
+evidence can raise `calm.IncompatibleReferenceError`.""",
     "set_verbosity": """Choose `"quiet"` (initial default), `"summary"` (one outcome per outer
 operation) or `"progress"` (also show starts and sparse updates). Feedback
 goes to standard error. Returns `None`. Invalid modes raise `ValueError`.
@@ -588,11 +702,18 @@ The exact `parent_normal_repeat_order` can greatly exceed the approximate
 `stacking_translation_order`. No surface is selected or saved. Invalid
 inputs and exhausted classification raise as in `generate_surfaces`.
 See [Preview thickness before building](../../use/surfaces.md#preview-thickness-before-building).""",
-    "generate_surfaces": """Supply either `layers` for an exact stacking count or `thickness`
+    "generate_surfaces": """Supplying both or neither sizing option raises `ValueError`.
+Supply either `layers` for an exact stacking count or `thickness`
 for a minimum atom span in Å. Omit `vacuum` for an interface. A positive
 value pads each side of an isolated slab in Å. Use `build(gap=...)` for
 the two initial contacts and `reference_vacuum` for isolated energy
 references. Inspect the selected cut in `surface.generation["construction"]`.""",
+    "search_interfaces": """Pass `settings` or standalone keyword controls. Mixing them raises `TypeError`.
+The inclusive strain cutoff tests the maximum absolute principal log
+mismatch of each unstrained pair. See the [Mg/ZnO comparison](../../use/searches.md#compare-search-limits-on-mg-and-zno).
+Returns a completed search even if no candidates are admitted or retained.
+A computational bound that prevents completion raises `calm.IncompleteSearchError`.
+`max_candidates` limits retention, not the population used to determine the Pareto front.""",
     "evaluate_reference_energies": """For separation and adhesion, `reference_vacuum` sets positive finite
 padding in Å on each side of each isolated slab at cleavage. Omitting it
 or passing `None` uses 10 Å per side independently of the original surface
@@ -603,7 +724,7 @@ Request `properties=("energy",)` for an energy-only calculator. Values in
 N×3 in eV/Å with fixed sites zeroed, and stress is a six-vector in eV/Å³
 in ASE order xx, yy, zz, yz, xz, xy. ASE accepts either this form or a 3×3
 stress tensor. Missing, malformed or nonfinite requested outputs raise
-`CalculatorExecutionError`. CALM checks forces before applying `FixAtoms`.""",
+`calm.CalculationError`. CALM checks forces before applying `FixAtoms`.""",
     "Potential": """`quiet=True` requests quieter construction for GRACE, MACE and CHGNet when
 the installed loader or constructor accepts a `quiet` or `verbose` keyword
 with a Boolean default. Explicit options for that call take precedence.
@@ -668,7 +789,13 @@ def rendered_pages() -> dict[Path, str]:
         OUTPUT_ROOT / "inputs-settings.md": inventory("Inputs, settings, and scientific operations", (
             row for row in exports if row["group"] in {"inputs", "science"}), (
                 "See [surface generation](../../use/surfaces.md) and [construction and refinement](../../use/build-refine.md).",
-                "For reference settings and units see [energy conventions](../../understand/energetics.md).", "")),
+                "For reference settings and units see [energy conventions](../../understand/energetics.md).", "",
+                "Where a call accepts `settings` and `**controls`, pass either the named settings",
+                "object or its fields as keywords. Supplying both raises `TypeError`.",
+                "For example, `settings=calm.SearchSettings(max_atoms=200)` and `max_atoms=200`",
+                "are alternative ways to set the same bound. Explicit parameters such as",
+                "`potential` remain separate. A signature default of `<factory>` creates a fresh",
+                "value on each call.", "")),
         OUTPUT_ROOT / "returned-objects.md": inventory("Returned objects and supporting types", (
             *[row for row in exports if row["group"] == "results"], *payload["supporting_types"]), (
                 "Scientific results come from their owning operations; their constructors are not part of the normal workflow.",

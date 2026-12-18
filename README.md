@@ -20,6 +20,12 @@ It saves a named snapshot and exports the constructed interface.
 Follow the [numbered examples](examples/README.md) to compare candidates and calculate adhesion,
 then [optional snapshot workflows](docs/use/projects.md).
 
+## Documentation
+
+The published manual uses MkDocs. The repository also contains a
+[Sphinx comparison manual](sphinx-manual/README.md) with local build and
+verification instructions.
+
 ## Install optional components
 
 The base package requires NumPy. Install `.[science]` for ASE-based geometry

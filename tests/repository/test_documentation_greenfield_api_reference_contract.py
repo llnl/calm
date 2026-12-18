@@ -52,6 +52,35 @@ def test_public_api_overview_is_complete_and_routes_every_lookup_mode() -> None:
         assert phrase in text
 
 
+def test_public_api_overview_builds_and_documents_one_sided_partitions() -> None:
+    from math import isclose
+
+    example, = re.findall(r"```python\n(.*?)\n```", OVERVIEW.read_text(encoding="utf-8"), re.S)
+    state = {}
+    exec(compile(example, str(OVERVIEW), "exec"), state)
+
+    assert len(state["atoms"]) == 88
+    assert all(state["atoms"].pbc)
+    candidate = state["candidate"]
+    surface_a, surface_b = state["surface_a"], state["surface_b"]
+    area_a, area_b = 5 * surface_a.area, 4 * surface_b.area
+    assert isclose(state["interface"].area_A2, (area_a * area_b) ** 0.5)
+    a_receives = candidate.build(strain_partition="a", alpha=0.25)
+    b_receives = candidate.build(strain_partition="b", alpha=0.75)
+    assert a_receives.alpha == 1.0 and isclose(a_receives.area_A2, area_b)
+    assert b_receives.alpha == 0.0 and isclose(b_receives.area_A2, area_a)
+    assert candidate.build(translation=(0.999999999, 0.0)).translation == (0.0, 0.0)
+
+
+def test_generated_api_shows_public_error_and_literal_parameter_choices() -> None:
+    pages = _pages()
+    inputs = pages[Path("reference/api/inputs-settings.md")]
+    results = pages[Path("reference/api/returned-objects.md")]
+    assert "`calm.CalculationError`" in inputs
+    assert "CalculatorExecutionError" not in inputs
+    assert "scope: Literal['search', 'collection']" in results
+
+
 def test_api_reference_contract_records_exact_live_coverage() -> None:
     site = _site_contract()["api_reference"]
     public = _public_contract()
@@ -88,12 +117,12 @@ def test_settings_reference_renders_every_field_meaning() -> None:
     public = _public_contract()
     page = _pages()[Path("reference/api/inputs-settings.md")]
     for row in public["exports"]:
-        if row["group"] != "settings":
+        if not row["name"].endswith("Settings") and row["name"] != "EnergyConvention":
             continue
         cls = manifest._load_symbol(row["implementation"])
         assert dataclasses.is_dataclass(cls)
-        section = page.split(f"### `calm.{row['name']}`", 1)[1]
-        section = section.split("\n### `calm.", 1)[0]
+        section = page.split(f"## `{row['name']}` {{", 1)[1]
+        section = section.split("\n## ", 1)[0]
         assert "**Fields**" in section
         for field in dataclasses.fields(cls):
             assert f"| `{field.name}` |" in section

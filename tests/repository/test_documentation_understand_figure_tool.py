@@ -33,6 +33,12 @@ def _load_tool():
 def test_understand_figure_inventory_and_page_ownership_are_exact() -> None:
     tool = _load_tool()
     expected = {
+        "target-frames.svg",
+        "square-coincidence.svg",
+        "lif-100-plane.svg",
+        "oxide-neighbours.svg",
+        "equal-count-mismatch.svg",
+        "cu-ni-reference-states.svg",
         "lif-li2o-build.svg",
         "lif-li2o-supercells.svg",
         "surface-construction-workflow.svg",
@@ -58,7 +64,9 @@ def test_understand_figure_inventory_and_page_ownership_are_exact() -> None:
     for figure in tool.FIGURES:
         owner = ROOT / figure.owner
         text = owner.read_text(encoding="utf-8")
-        assert text.count(figure.filename) == 2
+        # Older slideshows remain reproducible reference assets.
+        unembedded = {"lif-li2o-build.svg", "coherent-misfit-principal-strain.svg"}
+        assert text.count(figure.filename) == (0 if figure.filename in unembedded else 2)
         assert "<figcaption>" in text
         assert "[![" in text
         assert "<img " not in text
@@ -67,7 +75,7 @@ def test_understand_figure_inventory_and_page_ownership_are_exact() -> None:
 def test_drawn_supercells_reproduce_the_logarithmic_strain() -> None:
     root = ET.parse(PUBLIC_ROOT / "lif-li2o-supercells.svg").getroot()
     squares = root.findall(f".//{{{SVG_NAMESPACE}}}polygon")
-    assert len(squares) == 2
+    assert len(squares) == 4
     edges = []
     for square in squares:
         origin, a, _, b = [
@@ -81,7 +89,9 @@ def test_drawn_supercells_reproduce_the_logarithmic_strain() -> None:
         assert isclose(hypot(*u), hypot(*v), rel_tol=1e-5)
         assert abs(u[0] * v[0] + u[1] * v[1]) < 1e-5 * hypot(*u) ** 2
         edges.append(hypot(*u))
-    assert round(log(edges[1] / edges[0]), 5) == 0.01916
+    assert isclose(edges[0], edges[1], rel_tol=1e-5)
+    assert isclose(edges[2], edges[3], rel_tol=1e-5)
+    assert round(log(edges[2] / edges[0]), 5) == 0.01916
 
 
 def test_understand_figures_are_deterministic_accessible_vector_assets(
@@ -154,7 +164,6 @@ def test_animated_layers_have_a_static_view_and_distinct_descriptions() -> None:
         "oblique-directions.svg": 42,
         "oblique-partition.svg": 21,
         "square-oblique-strains.svg": 21,
-        "strain-partition-path.svg": 21,
         "registry-translation-torus.svg": 17,
     }
     for filename, count in counts.items():
@@ -172,7 +181,15 @@ def test_animated_layers_have_a_static_view_and_distinct_descriptions() -> None:
 def test_cut_lines_bisect_interplane_gaps_even_for_unequal_plane_populations() -> None:
     root = ET.parse(PUBLIC_ROOT / "surface-construction-workflow.svg")
     groups = root.findall(f"{{{SVG_NAMESPACE}}}g")
-    assert len(groups) == 2
+    excluded = [g for g in groups if g.get("data-excluded")]
+    groups = [g for g in groups if not g.get("data-excluded")]
+    assert len(groups) == len(excluded) == 2
+    # Nine identical projected bulk planes, with different end planes excluded.
+    def sites_in(*layers):
+        return sorted((el.get("data-element"), float(el.get("cy")))
+                      for layer in layers for el in layer.findall(".//*[@data-element]"))
+
+    assert sites_in(groups[0], excluded[0]) == sites_in(groups[1], excluded[1])
     for group, first in zip(groups, ("O", "Li")):
         sites = group.findall(".//*[@data-element]")
         planes = {
@@ -233,13 +250,24 @@ def test_rectangle_column_bounds_and_strain_cutoff_are_separate() -> None:
 def test_square_partition_layers_follow_geometric_edge_interpolation() -> None:
     a = (5 * 8.337188635203164) ** 0.5
     b = (4 * 10.828502629302319) ** 0.5
-    for k, layer in enumerate(_frames("strain-partition-path.svg")):
-        alpha = k / 20
-        length = a ** (1 - alpha) * b**alpha
-        info = layer.attrib["data-summary"]
-        assert f"Edge {length:.4f}" in info
-        assert f"LiF strain {log(length / a):+.5f}" in info
-        assert f"Li₂O strain {log(length / b):+.5f}" in info
+    root = ET.parse(PUBLIC_ROOT / "strain-partition-path.svg")
+    assert not _frames("strain-partition-path.svg")
+    # Read the actual paths against the plotted tick positions, including all 21 builds.
+    curves = root.findall(f"{{{SVG_NAMESPACE}}}path")
+    assert len(curves) == 2
+    for curve, initial in zip(curves, (a, b), strict=True):
+        points = curve.get("d").removeprefix("M").split("L")
+        assert len(points) == 21
+        for k, point in enumerate(points):
+            x, y = map(float, point.split())
+            alpha = k / 20
+            length = a ** (1 - alpha) * b**alpha
+            assert isclose((x - 118) / 364, alpha, abs_tol=1e-6)
+            assert isclose((430 - y) * 0.02 / 82, log(length / initial), abs_tol=2e-7)
+    marked = root.findall(".//*[@data-edge]")
+    assert [g.get("data-edge") for g in marked] == [
+        f"{length:.4f}" for length in (a, (a*b)**0.5, b)
+    ]
 
 
 def test_registry_frames_match_the_metropolis_decisions_and_the_best_sample() -> None:
@@ -309,7 +337,7 @@ def _run_derivation(capsys) -> dict:
 
     page = ROOT / "docs" / "understand" / "index.md"
     blocks = re.findall(r"```(python|text)\n(.*?)\n```", page.read_text(), re.S)
-    assert [kind for kind, _ in blocks] == ["python", "text"] * 5
+    assert [kind for kind, _ in blocks] == ["python", "text"] * 6
     session = {}
     for (_, code), (_, expected) in zip(blocks[::2], blocks[1::2]):
         exec(compile(code, str(page), "exec"), session)
@@ -393,6 +421,43 @@ def test_each_chapter_reproduces_its_results_from_the_same_worked_example(
         assert session["match"] is match
         assert session["interface"].candidate.occurrence_id == match.occurrence_id
         assert session["interface"].translation == (0.0, 0.0)
+
+
+def test_oblique_chapter_runs_from_the_two_setup_blocks(capsys) -> None:
+    import re
+
+    theory = ROOT / "docs" / "understand"
+    page = theory / "oblique-matching.md"
+    text = page.read_text()
+    assert "index.md#cut-the-two-crystals" in text
+    assert "match = search.top(1)[0]" in text
+    session = {}
+    for source, count in ((theory / "index.md", 2), (page, 5)):
+        blocks = re.findall(
+            r"```python\n(.*?)\n```\s+```text\n(.*?)\n```", source.read_text(), re.S
+        )
+        if source == page:
+            assert len(blocks) == count
+        for code, expected in blocks[:count]:
+            exec(compile(code, str(source), "exec"), session)
+            assert capsys.readouterr().out.strip() == expected
+    assert session["match"].n_atoms_estimate == 88
+    assert session["oblique"].n_atoms_estimate == 136
+
+
+def test_registry_checkpoint_matches_the_published_environment() -> None:
+    import json
+
+    data = json.loads(_load_tool().registry_energy.DATA.read_text())
+    page = (ROOT / "docs" / "understand" / "energetics.md").read_text()
+    section = page.split("### Reproduce one point")[1].split(
+        "## Calculating compatible references"
+    )[0]
+    for name, digest in data["model_sha256"].items():
+        assert f"{digest}  {name}" in section
+    prose = " ".join(section.lower().split())
+    for package, version in data["versions"].items():
+        assert f"{package} {version}" in prose
 
 
 def test_index_five_reduction_preserves_the_selected_lattice_sites() -> None:
@@ -957,3 +1022,35 @@ def test_energy_map_rejects_a_stale_or_partial_scan() -> None:
     data["square"]["samples_eV"].pop()
     with pytest.raises(ValueError, match="Incomplete"):
         energy.total_energies(model, data, "square")
+
+
+def test_target_drawing_preserves_metrics_and_marked_sites() -> None:
+    import numpy as np
+
+    root = ET.parse(PUBLIC_ROOT / "target-frames.svg").getroot()
+    cells = root.findall(f".//{{{SVG_NAMESPACE}}}polygon")
+    assert len(cells) == 9
+    dots = root.findall(f"./{{{SVG_NAMESPACE}}}circle")
+    assert len(dots) == 9
+    for i, alpha in enumerate((0, 0.5, 1)):
+        t = alpha / 4
+        symmetric = np.array([[np.cosh(t), np.sinh(t)], [np.sinh(t), np.cosh(t)]])
+        angle = -np.arctan(np.tanh(t))
+        rotation = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        for row, expected in enumerate((np.exp(t)*np.eye(2), symmetric, rotation @ symmetric)):
+            n = 3*i + row
+            pts = np.array([list(map(float, p.split(","))) for p in cells[n].get("points").split()])
+            basis = ((pts[[1, 3]] - pts[0]) / [88, -88]).T
+            np.testing.assert_allclose(basis, expected, atol=2e-5)
+            dot = [float(dots[n].get(k)) for k in ("cx", "cy")]
+            np.testing.assert_allclose((dot-pts[0])/[88,-88], expected@[.23,.31], atol=2e-5)
+
+
+def test_square_pairing_arrows_follow_primitive_directions() -> None:
+    import numpy as np
+
+    root = ET.parse(PUBLIC_ROOT / "square-coincidence.svg").getroot()
+    arrows = root.findall(".//*[@marker-end]")
+    assert len(arrows) == 4
+    vectors = [[float(a.get(axis+"2"))-float(a.get(axis+"1")) for axis in "xy"] for a in arrows]
+    np.testing.assert_allclose(np.array(vectors)/[38,-38], [[1,0],[1,0],[1,0],[.8,-.6]])

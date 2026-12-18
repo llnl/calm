@@ -69,25 +69,26 @@
 </defs>
 <rect class="canvas" width="800" height="324" rx="24"/>
 <rect width="800" height="324" fill="white"/>
-<text x="144" y="36" class="panel-title">Total potential energy (eV)</text>
-<line x1="144" y1="56" x2="144" y2="276" class="grid-strong"/>
-<text x="144" y="303" class="label" text-anchor="middle">0.0</text>
-<line x1="273" y1="56" x2="273" y2="276" class="grid-strong"/>
-<text x="273" y="303" class="label" text-anchor="middle">0.5</text>
-<line x1="402" y1="56" x2="402" y2="276" class="grid-strong"/>
-<text x="402" y="303" class="label" text-anchor="middle">1.0</text>
-<line x1="531" y1="56" x2="531" y2="276" class="grid-strong"/>
-<text x="531" y="303" class="label" text-anchor="middle">1.5</text>
-<line x1="660" y1="56" x2="660" y2="276" class="grid-strong"/>
-<text x="660" y="303" class="label" text-anchor="middle">2.0</text>
-<text x="128" y="109" class="panel-title" text-anchor="end">Joined</text>
-<text x="128" y="240" class="panel-title" text-anchor="end">Separated</text>
-<rect x="144" y="78" width="178.588" height="50" rx="0" class="" fill="#153a54"/>
-<text x="233.294" y="109" class="panel-title white" text-anchor="middle">Cu/Ni   0.6922</text>
-<rect x="144" y="209" width="228.072" height="50" rx="0" class="" fill="#9f451d"/>
-<text x="258.036" y="240" class="panel-title white" text-anchor="middle">Cu   0.8840</text>
-<rect x="372.072" y="209" width="353.692" height="50" rx="0" class="" fill="#006e6a"/>
-<text x="548.918" y="240" class="panel-title white" text-anchor="middle">Ni   1.3709</text>
-<path d="M322.588 128V188M725.764 209V156M322.588 177H725.764" class="line-heavy" />
-<text x="524.176" y="165" class="panel-title" text-anchor="middle">Difference   1.5627 eV</text>
+<style>.panel-title,.label {font-size:24px}</style>
+<text x="154" y="36" class="panel-title">Total potential energy (eV)</text>
+<line x1="154" y1="56" x2="154" y2="276" class="grid-strong"/>
+<text x="154" y="307" class="label" text-anchor="middle">0.0</text>
+<line x1="283" y1="56" x2="283" y2="276" class="grid-strong"/>
+<text x="283" y="307" class="label" text-anchor="middle">0.5</text>
+<line x1="412" y1="56" x2="412" y2="276" class="grid-strong"/>
+<text x="412" y="307" class="label" text-anchor="middle">1.0</text>
+<line x1="541" y1="56" x2="541" y2="276" class="grid-strong"/>
+<text x="541" y="307" class="label" text-anchor="middle">1.5</text>
+<line x1="670" y1="56" x2="670" y2="276" class="grid-strong"/>
+<text x="670" y="307" class="label" text-anchor="middle">2.0</text>
+<text x="142" y="111" class="panel-title" text-anchor="end">Joined</text>
+<text x="142" y="242" class="panel-title" text-anchor="end">Separated</text>
+<rect x="154" y="78" width="178.591" height="50" rx="0" class="" fill="#153a54"/>
+<text x="243.295" y="111" class="panel-title white" text-anchor="middle">Cu/Ni   0.6922</text>
+<rect x="154" y="209" width="228.075" height="50" rx="0" class="" fill="#93421a"/>
+<text x="268.038" y="242" class="panel-title white" text-anchor="middle">Cu   0.8840</text>
+<rect x="382.075" y="209" width="353.694" height="50" rx="0" class="" fill="#275361"/>
+<text x="558.922" y="242" class="panel-title white" text-anchor="middle">Ni   1.3709</text>
+<path d="M332.591 128V188M735.769 209V156M332.591 177H735.769" class="line-heavy" />
+<text x="534.18" y="161" class="panel-title" text-anchor="middle">Difference   1.5627 eV</text>
 </svg>

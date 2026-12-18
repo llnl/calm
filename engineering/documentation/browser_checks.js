@@ -14,6 +14,9 @@ function checkFigure(figure) {
   check(figure.matches(".is-interactive") && svg && object.checkVisibility({visibilityProperty: true}),
     "Interactive SVG failed to load " + figure.querySelector("img").src);
   const inputs = figure.querySelectorAll("input");
+  const buttons = [...figure.querySelectorAll(".registry-controls button")];
+  check(buttons.every(button => ["Previous", "Next"].includes(button.textContent.trim())),
+    "Playback control reached the published manual");
   if (figure.matches(".calm-steps")) {
     const frames = [...svg.querySelectorAll("[data-frame]")];
     check(frames.length > 1, "Missing construction steps");
@@ -24,6 +27,14 @@ function checkFigure(figure) {
         figure.querySelector("output").value === frame.dataset.frame,
         "Wrong frame or label for " + frame.dataset.frame);
     }
+    const [back, next] = buttons;
+    check(buttons.length === 2 && next.disabled, "Manual next button must stop at the last frame");
+    back.click();
+    check(inputs[0].valueAsNumber === frames.length - 2, "Previous did not step back");
+    next.click();
+    check(inputs[0].valueAsNumber === frames.length - 1, "Next did not step forward");
+    setSlider(inputs[0], 0);
+    check(back.disabled, "Manual previous button must stop at the first frame");
     return frames.length;
   }
   if (figure.matches(".calm-registry")) {

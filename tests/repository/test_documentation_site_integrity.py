@@ -64,6 +64,8 @@ def test_all_local_markdown_links_and_heading_fragments_resolve() -> None:
                     for line in resolved_text.splitlines()
                     if line.startswith("#")
                 }
+                headings.update(re.findall(r"\{\s*#([\w-]+)\s*\}", resolved_text))
+                headings.update(re.findall(r'<a\s+id="([\w-]+)"', resolved_text))
                 if fragment not in headings:
                     errors.append(f"{page.relative_to(ROOT)} -> {target_text} missing anchor")
     assert errors == [], "\n".join(errors)
@@ -101,13 +103,31 @@ def test_generated_api_pages_are_renderable_and_link_to_greenfield_workflows() -
         assert legacy not in project
 
 
-def test_public_figures_have_one_explicit_authored_owner() -> None:
+def test_public_figures_have_only_declared_page_references() -> None:
     figure_root = DOCS / "assets" / "figures"
     expected = {
+        "concepts/registry-period.svg": "understand/overview.md",
+        "concepts/shear-diagonals.svg": "understand/overview.md",
+        "concepts/coherent-supercell-matching.svg": "index.md",
         "site/lif-li2o-registry.svg": "understand/strain-registry.md",
+        "tutorials/first-interface-cell.svg": "learn/first-interface.md",
         "tutorials/first-interface-contacts.svg": "learn/first-interface.md",
+        "tutorials/candidate-repeats.svg": "learn/compare-candidates.md",
         "tutorials/candidate-selection.svg": "learn/compare-candidates.md",
+        "tutorials/adhesion-structures.svg": "learn/refine-relax-evaluate.md",
         "tutorials/refine-relax-evaluate.svg": "learn/refine-relax-evaluate.md",
+        "use/cu-cell-choices.svg": "use/materials.md",
+        "use/oxide-thickness.svg": "use/surfaces.md",
+        "use/cu-stacking.svg": "use/surfaces.md",
+        "use/mg-zno-pairings.svg": "use/searches.md",
+        "use/contact-spacings.svg": "use/build-refine.md",
+        "use/fixed-cell-relaxation.svg": "use/relax-evaluate.md",
+        "understand/target-frames.svg": "understand/strain-registry.md",
+        "understand/square-coincidence.svg": "understand/coherent-matching.md",
+        "understand/lif-100-plane.svg": "understand/surface-models.md",
+        "understand/oxide-neighbours.svg": "understand/molecular-cuts.md",
+        "understand/equal-count-mismatch.svg": "understand/coherent-matching.md",
+        "understand/cu-ni-reference-states.svg": "understand/energetics.md",
         "understand/lif-li2o-build.svg": "understand/index.md",
         "understand/lif-li2o-supercells.svg": "understand/index.md",
         "understand/surface-construction-workflow.svg": "understand/surface-models.md",
@@ -133,24 +153,36 @@ def test_public_figures_have_one_explicit_authored_owner() -> None:
     }
     assert actual == set(expected)
 
-    references: dict[str, list[str]] = defaultdict(list)
+    # The old slideshows remain generated and geometry-tested but are
+    # no longer embedded. Three static figures are intentionally reused.
+    offline_examples = {"understand/lif-li2o-build.svg", "understand/coherent-misfit-principal-strain.svg"}
+    extra_pages = {
+        "concepts/shear-diagonals.svg": "understand/coherent-matching.md",
+        "tutorials/first-interface-contacts.svg": "understand/index.md",
+        "understand/surface-construction-workflow.svg": "understand/index.md",
+    }
+    references: dict[str, set[str]] = defaultdict(set)
     for page in DOCS.rglob("*.md"):
         relative = page.relative_to(DOCS).as_posix()
         text = _text(page)
         for figure in expected:
             if figure in text:
-                references[figure].append(relative)
-        if not relative.startswith(("learn/", "understand/")):
+                references[figure].add(relative)
+        if relative not in expected.values() and relative not in extra_pages.values():
             assert "<figure" not in text
             assert "assets/figures" not in text
 
-    assert references == {figure: [owner] for figure, owner in expected.items()}
+    allowed = {figure: {owner} for figure, owner in expected.items() if figure not in offline_examples}
+    for figure, page in extra_pages.items():
+        allowed[figure].add(page)
+    assert references == allowed
     for owner in sorted(set(expected.values())):
         text = _text(DOCS / owner)
         assert text.count("<figure") >= 1
         assert "<figure" in text and " markdown>" in text
         assert "![" in text
-        assert "<figcaption>" in text
+        if owner != "index.md":
+            assert "<figcaption>" in text
 
 
 def test_figure_urls_use_mkdocs_rewritten_markdown_links() -> None:

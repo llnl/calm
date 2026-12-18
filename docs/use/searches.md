@@ -1,6 +1,6 @@
 # Search interfaces and compare candidates
 
-<p class="calm-lede">Search two ordered Surface objects over a bounded supercell domain, inspect the complete retained population, and compare exact candidate occurrences by strain and size.</p>
+<p class="calm-lede">Search for paired surface supercells within limits on supercell index, atom count and mismatch. Compare the returned candidates by size and strain.</p>
 
 ## Search an ordered surface pair
 
@@ -18,16 +18,103 @@ search = calm.search_interfaces(
         mismatch_weight=0.5,
     ),
 )
-if not search.complete:
-    raise RuntimeError(search.summary())
 print(search.summary())
+print(f"{search.n_retained} retained of {search.n_admitted} admitted")
+if search.best is None:
+    print("No candidate is available to build.")
 ```
 
 `surface_a` and `surface_b` are ordered: A supplies its top contact face, B its
 bottom face. The operation is calculator-free. `max_principal_strain` is the
-inclusive bound on the maximum absolute principal Hencky strain, not on the
-Frobenius strain norm. Search settings bound enumeration, estimated interface
-size, and retained candidates.
+inclusive bound on the largest absolute principal Hencky mismatch between
+the **unstrained** paired cells. It is not the strain later assigned to one
+slab. For example, a limit of 0.10 admits principal length ratios between
+approximately 0.905 and 1.105 (the exponentials of −0.10 and +0.10).
+Pass a `SearchSettings` object **or** individual search keywords, not both.
+
+The supercell index, estimated atom count and strain limit determine
+which matches are admitted. `max_candidates` limits only how many are
+retained for inspection, after the admitted population has been ranked.
+Increasing `max_supercell_index` allows larger multiples of **each**
+primitive surface area and more pairs to test. A fixed `max_atoms` can
+still exclude them, especially for thick slabs. Record `max_atoms` alongside
+`mismatch_weight` when comparing ranks. The cap also sets the
+[scale of the size penalty](../understand/coherent-matching.md#ranking-and-retention),
+so changing it can reorder the same matches. Changing `alpha` at
+construction cannot recover a pair outside the mismatch bound.
+
+### Diagnose an empty or incomplete search
+
+| Observation | What it establishes | Next calculation |
+| --- | --- | --- |
+| `search.complete` and `search.n_admitted == 0` | No match met all the bounds for these ordered slabs. The count alone cannot identify the limiting bound. | Check the cuts and estimated size. If affordable, raise the index bound alone and compare. |
+| `search.n_admitted > 0` and `search.n_retained == 0` | The search found matches but kept none. | Repeat with positive `max_candidates` and the same scientific limits. |
+| [`calm.IncompleteSearchError`](../reference/api/exceptions-utilities.md#incompletesearcherror) | CALM stopped before covering the requested pairs. There is no result to rank. | Inspect the exception’s `settings` and `diagnostic`. Compare `required_entry_bound` with `entry_limit` when reported. Check units, then try a smaller index or tighter mismatch limit and record the reduced scope. |
+
+For the [first lesson](../learn/first-interface.md), limiting each surface
+to one primitive cell at `max_principal_strain=0.08` admits zero matches.
+With the lesson’s original bounds and `max_candidates=0` the counts are
+60 admitted and zero retained. Both calls complete. Reducing the retention
+cap cannot make an incomplete enumeration finish.
+
+See [search settings](../reference/api/inputs-settings.md#searchsettings)
+for defaults. [Build a selected match](build-refine.md#construct-one-candidate) to choose the strain on each side. For problems with the cuts, [check the selected faces](surfaces.md#generate-and-select).
+
+### Compare search limits on Mg and ZnO
+
+For Mg on polar ZnO, two different orientations of the atomic motifs can
+give the same geometric score. Keep both until you have a physical reason
+to choose. This calculator-free recipe uses unrelaxed hcp Mg and wurtzite
+ZnO with illustrative lattice constants. Run it from the checkout root
+with the science dependencies and an unused output directory.
+
+```bash
+python -m examples.recipes.diagnose_search_bounds --work-dir examples/work/mg-zno
+```
+
+The signed basal cut is `(0, 0, 1)` in three-index notation. Two stacking
+steps give four Mg atoms on A and eight atoms on B, with O on the bottom
+of B and Zn on top. Each primitive surface cell is a rhombus with a 60°
+angle. The edges are 3.209 Å for Mg and 3.250 Å for ZnO. The shapes
+agree, so the principal log mismatches in both directions are
+\(\ln(3.250/3.209)\simeq0.01270\).
+
+| Maximum index | Mismatch limit | Atom limit | Retention cap | Admitted | Retained |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.010 | 1000 | 5 | 0 | 0 |
+| 1 | 0.035 | 1000 | 0 | 2 | 0 |
+| 1 | 0.035 | 1000 | 1 | 2 | 1 |
+| 1 | 0.035 | 1000 | 5 | 2 | 2 |
+| 8 | 0.035 | 1000 | 5 | 4 | 4 |
+| 8 | 0.035 | 80 | 5 | 2 | 2 |
+
+At index one, the tighter mismatch limit excludes the primitive pair.
+With the looser limit both 12-atom matches lie on the search Pareto
+front. The script prints the two ZnO columns in order. Negating both
+columns rotates the pairing by 180° while preserving the lengths and
+angle. The decorated surfaces distinguish these correspondences.
+A cap of one discards a tied choice.
+
+Build both primitive pairs at the same fractional translation to see
+what the score leaves unresolved. In the first orientation, O projects
+onto a surface Mg site. In the second, O projects into a hollow
+between three Mg atoms.
+
+<figure class="calm-figure" markdown>
+
+[![Plan views at zero translation. Oxygen rings surround the Mg sites for rank 0 and sit between Mg sites for rank 1.](../assets/figures/use/mg-zno-pairings.svg)](../assets/figures/use/mg-zno-pairings.svg)
+  <figcaption>The outline encloses one common cell. Only the outermost Mg and O planes are shown. Both builds use the same Mg frame, a midpoint strain partition and two 2 Å gaps. Changing the translation can change which sites coincide.</figcaption>
+</figure>
+
+Raising the index bound to eight admits two more pairs, each of index
+seven on both sides. They cost 84 atoms without reducing the mismatch.
+An 80-atom budget excludes them before ranking. For this comparison,
+keeping both small matches is more informative than raising the index.
+
+Inspect `outputs/retained-matches.csv` in the work directory. It contains
+the two index-one choices from the fourth row. Use `occurrence_id` to
+distinguish them. The geometry cannot establish whether this polar cut
+is stable or which orientation binds more strongly.
 
 ## Follow a calculation
 
@@ -57,8 +144,20 @@ Search       Complete · 60 of 60 matches retained · 2 retained on front · 0.4
 For longer runs, CALM reports major stages and counts completed index
 pairs at most once every 30 seconds. The pairs vary in cost. The count
 measures work completed, not time remaining. A calculator call can stay
-silent until it returns. When the retention limit is zero, a search can
-admit matches and return none. Increase `max_candidates` to inspect them.
+silent until it returns. Read the outcome before changing a bound:
+
+- A completed search with no matches found none within the stated index, strain,
+  and atom bounds.
+- A completed search with capped retention found matches but returned only those
+  permitted by `max_candidates`. A cap of zero can return none even if matches
+  were admitted.
+- An incomplete search stopped before covering its requested domain. This is
+  not evidence of no matches. Inspect `IncompleteSearchError.settings` and
+  `IncompleteSearchError.diagnostic` before deciding whether to narrow the bounds.
+
+In an unconverged optimization, compare the terminal optimizer residual with the
+target and check whether the step budget was exhausted. Inspect the terminal
+geometry before changing settings.
 
 Progress also covers surface generation, construction, refinement,
 relaxation, energy evaluation, saves and exports. Inspect a partial scan's
@@ -69,8 +168,9 @@ and print your own totals. Warnings and exceptions remain active.
 
 ### Scripts, batch jobs and diagnostics
 
-Progress goes to the current standard error stream. Redirect it separately
-from any results you print to standard output.
+Progress goes to the current standard error stream. On a terminal, long
+messages wrap under their label; redirected feedback retains one line per
+message. Redirect it separately from any results you print to standard output.
 
 ```bash
 python -u search.py > matches.txt 2> progress.log
@@ -117,9 +217,11 @@ print(len(candidates), len(front))
 rows = candidates.to_rows()
 ```
 
-The search Pareto front is computed from the complete admitted population and
-retains authoritative membership evidence. It is a size–mismatch tradeoff, not
-a thermodynamic ranking. `score` is a geometric ranking, not an energy.
+CALM determines the Pareto front across all admitted matches, but
+`search.pareto` contains only retained members of that front. A front
+recomputed on a filtered collection answers a different question: what
+is nondominated within that subset? The front is a size–mismatch tradeoff.
+`score` is a geometric ranking, not an energy.
 
 Candidate CSV files preserve `occurrence_id`, which identifies the candidate
 in this particular search. Use that field when recording an exact shortlist or
@@ -134,6 +236,8 @@ shortlist.write_table("candidates-shortlist.csv")
 Use ASE directly for further inspection:
 
 ```python
+if not shortlist:
+    raise RuntimeError("No retained Pareto match meets the shortlist limit.")
 candidate = shortlist[0]
 interface = candidate.build()
 atoms = interface.to_ase()
@@ -170,8 +274,11 @@ print(path)
 
 The default search plot marks retained members of the search Pareto front.
 The full admitted population determined those flags. The axes show estimated
-atom count and the dimensionless lattice distance. To compare size and
-maximum absolute principal Hencky strain on existing axes, use the following.
+atom count and the dimensionless lattice distance `d_cell`. The
+[LiF/Li₂O comparison](../learn/compare-candidates.md#why-a-larger-repeat-can-help)
+shows how increasing the repeat size can reduce this distance.
+To compare size and maximum absolute principal Hencky strain on
+existing axes, use the following.
 
 ```python
 import matplotlib.pyplot as plt

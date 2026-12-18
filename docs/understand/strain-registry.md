@@ -4,6 +4,12 @@
 
 ## Sharing the mismatch
 
+It helps to start with two squares. Once they have been aligned, the
+only difference is the edge length. If the common edge is between the
+two unstrained lengths, the smaller square expands and the larger one
+contracts. This section follows that construction before generalizing
+it to cells whose angles also differ.
+
 In the [square correspondence](coherent-matching.md#which-vectors-can-be-paired),
 five LiF(100) surface cells form a square of edge \(L_A=6.4565\,\mathrm{Å}\).
 Four Li₂O(100) cells form a square of edge \(L_B=6.5813\,\mathrm{Å}\). The integer
@@ -29,17 +35,50 @@ The rotations remove the tilt and half-turn without changing a length.
 For a film on a thick substrate, a common choice is to keep the substrate
 at its bulk lattice spacing. With `strain_partition="both"`, `alpha=0`
 leaves A unstrained in the plane and `alpha=1` leaves B unstrained.
-At intermediate values in this example, LiF expands and Li₂O contracts.
+The one-sided settings name the side that **receives** the mismatch:
+`strain_partition="a"` keeps B unstrained (effective α = 1);
+`strain_partition="b"` keeps A unstrained (effective α = 0).
+With `"both"`, the default α is 0.5. At intermediate values in this
+example, LiF expands and Li₂O contracts.
 
-<figure class="calm-figure calm-steps" data-interval="380" markdown>
+<figure class="calm-figure" markdown>
 
-[![Signed log strains of LiF and Li₂O versus alpha for the five-to-four match. At alpha one half they are plus and minus 0.00958.](../assets/figures/understand/strain-partition-path.svg)](../assets/figures/understand/strain-partition-path.svg)
-  <figcaption>The circle tracks LiF and the diamond tracks Li₂O. Each position uses the deformation of a built interface. The edge grows from 6.456 to 6.581 Å. Each strain varies linearly with α even though the length varies exponentially.</figcaption>
+[![Unstrained five-cell LiF and four-cell Li₂O squares with edges 6.4565 and 6.5813 Å. As alpha increases, LiF extends and Li₂O compression decreases. At alpha one half they are plus and minus 0.00958.](../assets/figures/understand/strain-partition-path.svg)](../assets/figures/understand/strain-partition-path.svg)
+  <figcaption>The grids show unstrained primitive cells at the same scale. Solid and dashed outlines follow the selected square repeats. The curves use 21 builds, with circles for LiF and diamonds for Li₂O at the endpoints and midpoint.</figcaption>
 </figure>
+
+### Why the midpoint is geometric
+
+For the aligned squares, let \(\varepsilon\) denote the logarithmic
+mismatch from A to B. A fraction \(\alpha\) of that change takes the
+edge of A to the common length \(L(\alpha)\). Exponentiating gives
+
+\[
+\begin{aligned}
+L(\alpha)&=L_A\exp(\alpha\varepsilon),\\
+\varepsilon&=\ln(L_B/L_A)=0.019156\ldots
+\end{aligned}
+\]
+
+The two signed log strains are
+\(\ln(L/L_A)=\alpha\varepsilon\) and
+\(\ln(L/L_B)=-(1-\alpha)\varepsilon\).
+At \(\alpha=1/2\) the common length is \(\sqrt{L_A L_B}=6.5186\) Å.
+The strains are \(+0.00958\) and \(-0.00958\). This is a geometric midpoint in
+metric space. It is not automatically the elastic-energy minimum because
+the slabs can differ in thickness and stiffness.
+
+| Partition | Common edge (Å) | LiF log strain | Li₂O log strain |
+| --- | ---: | ---: | ---: |
+| α = 0 | 6.4565 | 0 | −0.01916 |
+| α = ½ | 6.5186 | +0.00958 | −0.00958 |
+| α = 1 | 6.5813 | +0.01916 | 0 |
 
 ### The metric path
 
-Let \(\mathbf S_A\) and \(\mathbf S_B\) be the matched candidate bases, with metrics
+In an [oblique pair](oblique-matching.md#what-the-edges-miss) the
+angle changes as well. Use both vectors as columns in an orthonormal
+in-plane frame. Let \(\mathbf S_A\) and \(\mathbf S_B\) be the matched candidate bases, with metrics
 
 \[
 \mathbf G_A=\mathbf S_A^{\mathsf T}\mathbf S_A,
@@ -78,28 +117,28 @@ The two in-plane deformation maps are then
 \]
 
 Both maps satisfy \(F_A S_A=F_B S_B=X\). At `alpha=0`, the target
-metric is \(G_A\), so A has zero in-plane stretch. At `alpha=1`, B has
-zero stretch.
+metric is \(G_A\), so A has unit in-plane stretches and zero strain. At `alpha=1`, B has
+unit stretches and zero strain.
 
-### Why the midpoint is geometric
-
-For the two squares, \(M=(L_B/L_A)^2 I\). Taking its power and the
-positive square root reduces the entire construction to
+The partition rule also applies when the cells are oblique. In the
+A-normalized coordinates used to define \(M\), the three metrics
+\(G_A\), \(G(\alpha)\) and \(G_B\) become \(I\), \(M^\alpha\) and \(M\).
+Along a principal direction with eigenvalue \(\mu_i\), the squared
+stretch from A to the target is \(\mu_i^\alpha/1\); from B to the target
+it is \(\mu_i^\alpha/\mu_i\). Taking half the logarithm gives the two
+slab strains associated with this mode,
 
 \[
-\begin{aligned}
-L(\alpha)&=L_A\exp(\alpha\varepsilon),\\
-\varepsilon&=\ln(L_B/L_A)=0.019156\ldots
-\end{aligned}
+\varepsilon_i^{(A)}=\alpha\varepsilon_i,\qquad
+\varepsilon_i^{(B)}=-(1-\alpha)\varepsilon_i,\qquad
+\varepsilon_i=\tfrac12\ln\mu_i .
 \]
 
-The two signed log strains are
-\(\ln(L/L_A)=\alpha\varepsilon\) and
-\(\ln(L/L_B)=-(1-\alpha)\varepsilon\).
-At \(\alpha=1/2\) the common length is \(\sqrt{L_A L_B}=6.5186\) Å.
-The strains are \(+0.00958\) and \(-0.00958\). This is a geometric midpoint in
-metric space. It is not automatically the elastic-energy minimum because
-the slabs can differ in thickness and stiffness.
+These are paired by mode. For intermediate α, ascending order by
+signed strain on A corresponds to descending order on B. The statement concerns principal
+strains, not individual changes in edge length or angle.
+
+### Area along the path
 
 Taking determinants gives a result valid even for skew cells. Since
 area is the square root of the metric determinant,
@@ -107,6 +146,43 @@ area is the square root of the metric determinant,
 \[
 A(\alpha)=A_A^{1-\alpha}A_B^\alpha.
 \]
+
+### Two drawings of the same target
+
+For any proper rotation \(O\), \((OX)^{\mathsf T}(OX)=X^{\mathsf T}X\).
+Writing \(G_\alpha=L_\alpha L_\alpha^{\mathsf T}\) with lower triangular
+\(L_\alpha\) and positive diagonal gives the paper’s \(S_\alpha=X=L_\alpha^{\mathsf T}\).
+For \(G_\alpha=\begin{pmatrix}a&b\\b&c\end{pmatrix}\),
+
+\[
+X=\begin{pmatrix}\sqrt a&b/\sqrt a\\0&\sqrt{c-b^2/a}\end{pmatrix}.
+\]
+
+The second vector has positive y and either sign of x is possible.
+Here \(S_A,S_B\) already include the [build correspondence](coherent-matching.md#from-pairing-to-build).
+Apply each map to cell and sites together.
+
+Start from a square of edge \(\ell\). The symmetric drawing uses
+\(\ell\exp(\alpha E)\). Take \(E=0.25I\) for uniform expansion.
+For pure shape change put 0.25 in both off-diagonal entries and zero
+on the diagonal. The principal axes then lie at ±45°. The dot and diamond
+mark fixed fractional positions on the two sides.
+
+<figure class="calm-figure" markdown>
+
+[![At equal sharing the deviatoric cell turns 7.09° clockwise to put the first column along +x. Both marks turn together.](../assets/figures/understand/target-frames.svg)](../assets/figures/understand/target-frames.svg)
+  <figcaption>At each α the two lower drawings show the same cell. Both crystals turn together, preserving their relative orientation, lengths, angle and signed strains. The symmetric drawing illustrates the stretch. CALM returns the upper-triangular basis in the bottom row.</figcaption>
+</figure>
+
+The clockwise angle is \(\arctan(\tanh(0.25\alpha))\) in the second
+example. Both drawings give the same signed strains in corresponding modes.
+This differs from [turning B relative to A](coherent-matching.md#equal-metrics-and-distinct-crystal-directions).
+
+Zero stretch can include rotation. At fixed correspondence take
+\(C=\begin{pmatrix}2&1\\0&3\end{pmatrix}\) and a 90° turn \(Q\).
+Passing \(QC,C\) directly to the partition calculation gives \(X=C\),
+\(F_A=Q^{\mathsf T}\) and \(F_B=I\) at every partition. If the build
+alignment already applied that turn, both remaining maps are identity.
 
 ### Same area, different atomic arrangements
 
@@ -129,11 +205,13 @@ for pair in search.candidates:
 [3.0825, 13.7852] 42.4922
 ```
 
-<figure class="calm-figure calm-steps" data-interval="3200" markdown>
+<figure class="calm-figure calm-steps" markdown>
 
 [![Contact planes in the square and rectangular LiF and Li₂O cells at equal strain partition. Each contains five Li sites, five F sites and four O sites per repeat.](../assets/figures/understand/lif-li2o-pairings.svg)](../assets/figures/understand/lif-li2o-pairings.svg)
-  <figcaption><span class="calm-still">Both cells enclose 42.4922 Å² at the midpoint. The rectangle is turned clockwise by 90° for display. Points on opposite edges are periodic copies. Rings show the oxide plane 1.5 Å above LiF.</span><span class="calm-narration" aria-live="polite"></span></figcaption>
+  <figcaption><span class="calm-still">Both cells enclose 42.4922 Å² at the midpoint. Points on opposite edges are periodic copies. Rings show the oxide plane 1.5 Å above LiF.</span><span class="calm-narration" aria-live="polite"></span> The long horizontal edge of the displayed rectangle is the second cell vector. Both 88-atom cells have the same area at each α.</figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
 
 In the rectangle the LiF short edge stretches and its long edge
 contracts. In the square both stretch.
@@ -145,6 +223,15 @@ of α](oblique-matching.md#compare-the-square-and-oblique-cells) to see
 how the angle and the two principal strains change together.
 
 ## Two gaps per repeat
+
+Take A below B. The interior contact joins A’s top to B’s bottom.
+The other joins B’s top to the next A bottom across the periodic
+boundary. In the square example these expose O and Li, respectively,
+to LiF. The two normal separations can be equal even though the
+contact planes differ.
+
+Let \(h_A,h_B\) be the spans between outermost occupied planes and
+\(g,g_{\rm periodic}\) the interior and boundary separations, all in Å.
 
 The builder applies the in-plane maps to every site, leaving normal
 coordinates unchanged. It removes the isolated slabs' vacuum and
@@ -158,7 +245,7 @@ z'_{B,i}&=z_{B,i}-\min z_B+h_A+g.
 \end{aligned}
 \]
 
-With normal atom spans \(h_A,h_B\), the repeat height becomes
+The repeat height is the sum of the two occupied spans and both gaps,
 
 \[
 c=h_A+g+h_B+g_{\rm periodic}.
@@ -173,7 +260,9 @@ the nearest interatomic distance even at fixed spacing.
 
 ## Registry coordinates
 
-Let the common basis be \(\mathbf X=[\mathbf x_1\ \mathbf x_2]\). A fractional registry coordinate
+Slide B parallel to the interface while holding A fixed. This changes
+the lateral alignment of the facing planes without changing either
+normal spacing or the strain. Let the common basis in Å be \(\mathbf X=[\mathbf x_1\ \mathbf x_2]\). A fractional registry coordinate
 
 \[
 \mathbf q=(q_1,q_2)^{\mathsf T},
@@ -187,7 +276,15 @@ defines the rigid translation
 \mathbf t=\mathbf X\mathbf q.
 \]
 
-The builder translates B while holding A fixed. Fractional coordinates
+Both contacts change together. Measured from the lower to the upper
+block, the change in interior shift is \(+Xq\) and the change across the periodic
+boundary is \(-Xq\). A single translation cannot tune them independently.
+
+For a build, CALM
+reduces each fractional component modulo one, rounds to eight decimal
+places, and wraps again. A value such as `0.999999999` therefore
+canonicalizes to `0.0`. This is a numerical convention for recording
+the built state, not a physical threshold. Fractional coordinates
 are periodic,
 
 \[
@@ -223,13 +320,14 @@ The slider varies this shift while holding LiF and the cell fixed.
 [![LiF(100) and Li₂O(100) viewed down the surface normal. Small Li dots and larger F dots form a tilted net. Oxygen rings form a square net. The outline marks one common cell.](../assets/figures/site/lif-li2o-registry.svg)](../assets/figures/site/lif-li2o-registry.svg)
 
 <div class="registry-controls" hidden>
-  <button type="button">Play</button>
   <label for="registry-x">Shift Li₂O</label>
   <input id="registry-x" type="range" min="0" max="1" step="0.01" value="0">
   <output for="registry-x">0.00</output>
 </div>
-<figcaption>The square outlines one repeat of the 88-atom cell viewed along the surface normal. Rings mark oxygen in the bottom plane of Li₂O above lithium and fluorine in the top plane of LiF. A shift of one cell width restores the original registry.</figcaption>
+<figcaption>The square outlines one repeat of the 88-atom cell viewed along the surface normal. Rings mark oxygen in the bottom plane of Li₂O above lithium and fluorine in the top plane of LiF. The solid segments connect unlike neighbours. Translating LiF by one such segment exchanges species. A shift of one cell width restores the original registry.</figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
 
 <details markdown="1">
 <summary>Build the square match in Python</summary>
@@ -286,10 +384,6 @@ a half-step along either vector in the square, and only along the first
 vector in the oblique cell. The [energy maps](energetics.md#registry-energy-landscapes)
 show why the two energies can still repeat together.
 
-Both contacts change together. Measured from the lower to the upper
-block, the interior shift is \(+Xq\) and the change across the periodic
-boundary is \(-Xq\). A single translation cannot tune them independently.
-
 ## Strain scans
 
 `calm.scan_strain_partition()` evaluates a sorted grid of distinct
@@ -310,6 +404,8 @@ This is one reason the two objectives can select different samples.
 
 Inspect the sample statuses and the selected interface. An endpoint
 minimum may call for finer sampling near that endpoint.
+
+For fixed composition, comparing \([E(\alpha)-E(\alpha_0)]/A_{\rm ref}\) in postprocessing with one fixed positive reference area cancels a constant offset. It does not subtract strained-bulk energies.
 
 ## Metropolis registry search
 
@@ -354,6 +450,8 @@ role. The search returns the best sampled state, which can differ from
 the final accepted state. A finite walk may miss other minima, and the
 best unrelaxed registry may change after atomic relaxation.
 
+For fixed area A, the total-energy form in the manuscript overview has β = 1/(AΘ), where Θ (τ here) is the energy-per-area acceptance scale. The initial structure competes with every successful evaluation. The first occurrence of the lowest unrounded score wins. Failed evaluations have no score. A failed start leaves no best state. Check the result status before using the geometry.
+
 ### Following one walk
 
 For an evaluated sequence, the [Cu/Ni tutorial](../learn/refine-relax-evaluate.md)
@@ -362,11 +460,13 @@ uses ASE EMT, seed
 fractional coordinates, with \(q_1\) increasing to the right and \(q_2\)
 upward. The right panel follows the energy per area of the current state.
 
-<figure class="calm-figure calm-steps" data-interval="1050" markdown>
+<figure class="calm-figure calm-steps" markdown>
 
 [![Replay of a 16-step Metropolis walk. Steps 6 and 11 are rejected, step 10 crosses the left edge, and step 14 has the lowest energy density.](../assets/figures/understand/registry-translation-torus.svg)](../assets/figures/understand/registry-translation-torus.svg)
-  <figcaption>Crosses mark rejected proposals. The line stays at the previous energy when a move fails the acceptance test. The current state is ringed when it is also the best. Lines join observations and do not estimate energies between them.</figcaption>
+  <figcaption>The line stays at the previous energy when a move fails the acceptance test. The current state is ringed when it is also the best. Lines join observations and do not estimate energies between them. Opposite edges coincide. Crosses mark rejected trials. Step 16 was accepted, but step 14 supplies the returned registry.</figcaption>
 </figure>
+
+Print and the linked SVG show the default state.
 
 - **Step 6.** The proposed energy density rises from 0.16759 to 0.17987 eV/Å².
   The acceptance probability is 0.664. The uniform draw of 0.878 exceeds it,

@@ -330,7 +330,7 @@
       "Canonical API links"
     ],
     "home": [
-      "A match for LiF and Li₂O"
+      "Using CALM"
     ],
     "install": [
       "With Conda",
@@ -546,14 +546,29 @@
     "generator": "engineering/documentation/figures/generate_tutorial_figures.py",
     "figures": [
       {
+        "path": "docs/assets/figures/tutorials/first-interface-cell.svg",
+        "owner": "docs/learn/first-interface.md",
+        "purpose": "Show all 88 sites in one unrelaxed periodic LiF/Li₂O cell with ASE."
+      },
+      {
         "path": "docs/assets/figures/tutorials/first-interface-contacts.svg",
         "owner": "docs/learn/first-interface.md",
         "purpose": "Compare both contact planes of the built periodic LiF/Li₂O cell."
       },
       {
+        "path": "docs/assets/figures/tutorials/candidate-repeats.svg",
+        "owner": "docs/learn/compare-candidates.md",
+        "purpose": "Compare the unstrained surface nets, edge lengths and mismatch of three Pareto sizes."
+      },
+      {
         "path": "docs/assets/figures/tutorials/candidate-selection.svg",
         "owner": "docs/learn/compare-candidates.md",
         "purpose": "Plot the retained LiF/Li₂O matches, including coincident members of the Pareto front."
+      },
+      {
+        "path": "docs/assets/figures/tutorials/adhesion-structures.svg",
+        "owner": "docs/learn/refine-relax-evaluate.md",
+        "purpose": "Show the relaxed Cu/Ni cell and both isolated slabs used in the work of adhesion."
       },
       {
         "path": "docs/assets/figures/tutorials/refine-relax-evaluate.svg",
@@ -574,7 +589,7 @@
       "write the three Learn tutorials from canonical executable sources",
       "extract tutorial excerpts from canonical programs using Python AST",
       "document expected outputs without fixing brittle candidate counts",
-      "create three tutorial-owned accessible SVG figures",
+      "create six tutorial-owned accessible SVG figures",
       "add tutorial prose and figure regression contracts"
     ],
     "excluded": [
@@ -589,6 +604,7 @@
   "g4_scope": {
     "included": [
       "write the seven task-oriented Use CALM chapters",
+      "publish six static User guide comparisons",
       "integrate focused procedures into their canonical workflow chapters",
       "integrate contextual troubleshooting into each workflow chapter",
       "define repository-owned tutorial work directories under examples/work",
@@ -596,10 +612,45 @@
     ],
     "excluded": [
       "full scientific derivations under Understand",
-      "new public figures",
       "API-reference redesign",
       "calculator registry and supported-scope reference prose",
       "changes to CALM scientific algorithms"
+    ]
+  },
+  "use_visual_system": {
+    "public_figure_root": "docs/assets/figures/use",
+    "generator": "engineering/documentation/figures/generate_guide_figures.py",
+    "figures": [
+      {
+        "path": "docs/assets/figures/use/cu-cell-choices.svg",
+        "owner": "docs/use/materials.md",
+        "purpose": "Compare the conventional and primitive cells on the same face-centred Cu lattice."
+      },
+      {
+        "path": "docs/assets/figures/use/oxide-thickness.svg",
+        "owner": "docs/use/surfaces.md",
+        "purpose": "Compare the occupied spans of three four-step Li₂O(111) terminations."
+      },
+      {
+        "path": "docs/assets/figures/use/cu-stacking.svg",
+        "owner": "docs/use/surfaces.md",
+        "purpose": "Track the two contacts when changing the thickness of Cu(111) on Ni(111)."
+      },
+      {
+        "path": "docs/assets/figures/use/mg-zno-pairings.svg",
+        "owner": "docs/use/searches.md",
+        "purpose": "Distinguish the two primitive Mg/ZnO correspondences at fixed translation."
+      },
+      {
+        "path": "docs/assets/figures/use/contact-spacings.svg",
+        "owner": "docs/use/build-refine.md",
+        "purpose": "Vary the interior gap independently of the periodic gap and slab vacuum."
+      },
+      {
+        "path": "docs/assets/figures/use/fixed-cell-relaxation.svg",
+        "owner": "docs/use/relax-evaluate.md",
+        "purpose": "Resolve atomic displacements at fixed cell in the Cu/Ni tutorial."
+      }
     ]
   },
   "understand_visual_system": {
@@ -607,6 +658,26 @@
     "public_figure_root": "docs/assets/figures/understand",
     "generator": "engineering/documentation/figures/generate_understand_figures.py",
     "figures": [
+      {
+        "path": "docs/assets/figures/understand/lif-100-plane.svg",
+        "owner": "docs/understand/surface-models.md",
+        "purpose": "Locate both primitive surface translations and the positive normal on LiF(100)."
+      },
+      {
+        "path": "docs/assets/figures/understand/oxide-neighbours.svg",
+        "owner": "docs/understand/molecular-cuts.md",
+        "purpose": "Follow the two oxygen-to-lithium probe vectors across the two cuts."
+      },
+      {
+        "path": "docs/assets/figures/understand/equal-count-mismatch.svg",
+        "owner": "docs/understand/coherent-matching.md",
+        "purpose": "Resolve the area and shape contributions to mismatch for the two 88-atom cells."
+      },
+      {
+        "path": "docs/assets/figures/understand/cu-ni-reference-states.svg",
+        "owner": "docs/understand/energetics.md",
+        "purpose": "Relate the three Cu/Ni energy differences to strained bulks, the relaxed joined cell and the two pairs of isolated slabs."
+      },
       {
         "path": "docs/assets/figures/understand/lif-li2o-build.svg",
         "owner": "docs/understand/index.md",
@@ -710,7 +781,7 @@
     "included": [
       "write the seven interpretation-oriented Understand chapters",
       "connect equations directly to CALM settings and outputs",
-      "publish eighteen concept-owned accessible SVG figures",
+      "publish twenty-two concept-owned accessible SVG figures",
       "include scientific references and contextual limitations",
       "add focused scientific-content and figure regression contracts"
     ],

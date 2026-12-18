@@ -3,7 +3,7 @@
 | Exception | Meaning | Recovery guidance | Direct bases |
 | --- | --- | --- | --- |
 | `calm.AmbiguousSelectionError` | Raised when the requested surface selectors match multiple slabs. | [Geometry troubleshooting](../troubleshooting-geometry.md) | `LookupError` |
-| `calm.IncompleteSearchError` | A finite matching domain could not be fully enumerated under the limits. | [Geometry troubleshooting](../troubleshooting-geometry.md) | `RuntimeError` |
+| `calm.IncompleteSearchError` | A finite matching domain could not be fully enumerated under the limits. | [Search outcomes](../../use/searches.md#diagnose-an-empty-or-incomplete-search) | `RuntimeError` |
 | `calm.CalculationError` | Raised when a constructed calculator fails during scientific execution. | [Calculation troubleshooting](../troubleshooting-calculations.md) | `CalculatorError`, `RuntimeError` |
 | `calm.IncompatibleReferenceError` | Reference evidence does not match the target or convention. | [Energy and reference conventions](../../understand/energetics.md) | `CALMError`, `ValueError` |
 | `calm.UnsupportedOperationError` | The operation does not support the requested scientific state or capability. | [Build and refine interfaces](../../use/build-refine.md) | `CALMError`, `ValueError` |
@@ -21,6 +21,9 @@ Import: `calm.AmbiguousSelectionError`. Raised when the requested surface select
 ## `IncompleteSearchError` { #incompletesearcherror }
 
 Import: `calm.IncompleteSearchError`. A finite matching domain could not be fully enumerated under the limits.
+
+Read `settings` and `diagnostic` on the exception.
+No partial candidate set is returned.
 
 ## `CalculationError` { #calculationerror }
 
@@ -67,6 +70,12 @@ calm.export(
 ) -> tuple[Path, ...]
 ```
 
+**Related workflow:** [Export files](../../use/projects.md#export-files)
+
+Returns absolute paths in output order, followed by companions.
+Existing destinations raise `FileExistsError`. Use `metadata="json"` to
+[verify file checksums and atom order](../../use/projects.md#check-a-poscar-against-its-saved-build).
+
 ## `verify_manifest` { #verify-manifest }
 
 Import: `calm.verify_manifest`. Check a manifest against local software, calculator settings and file checksums.
@@ -79,6 +88,8 @@ calm.verify_manifest(
     remap: Mapping | None = None,
 ) -> dict[str, Any]
 ```
+
+**Related workflow:** [Check reproducibility](../../use/projects.md#check-reproducibility)
 
 ## `set_verbosity` { #set-verbosity }
 

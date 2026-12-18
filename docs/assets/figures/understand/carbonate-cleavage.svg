@@ -127,5 +127,5 @@
 <circle cx="149" cy="366" r="9.69" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.805"/>
 <text x="169" y="372" class="note">O</text>
 <path d="M248 361l10 10m0 -10l-10 10" class="" stroke="#b5421f" stroke-width="3.5"/>
-<text x="272" y="372" class="note">Missing partner along normal</text>
+<text x="272" y="372" class="note">Partner beyond cut</text>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 425" data-calm-figure-version="2">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 535" data-calm-figure-version="2">
 <title id="title">Sixteen Cu/Ni registry proposals</title>
 <desc id="desc">The accepted path wraps across both axes. Proposals six and eleven are rejected. Step fourteen gives the lowest energy density. The walk ends at a different state.</desc>
 <style>
@@ -67,8 +67,8 @@
 
 <clipPath id="unit"><rect x="44" y="63" width="220" height="220"/></clipPath>
 </defs>
-<rect class="canvas" width="600" height="425" rx="24"/>
-<rect width="600" height="425" fill="white"/>
+<rect class="canvas" width="600" height="535" rx="24"/>
+<rect width="600" height="535" fill="white"/>
 <style>
       text {font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
       .heading {font-weight:680;font-size:21px;fill:#15384e}
@@ -98,11 +98,11 @@
 <line x1="264" y1="63" x2="264" y2="283" class="rule"/>
 <text x="574" y="308" class="tick" text-anchor="middle">16</text>
 <text x="44" y="308" class="tick" text-anchor="middle">0</text>
-<text x="38" y="289" class="tick" text-anchor="end">0</text>
+<text x="28" y="289" class="tick" text-anchor="end">0</text>
 <text x="154" y="308" class="tick" text-anchor="middle">0.5</text>
-<text x="38" y="179" class="tick" text-anchor="end">0.5</text>
+<text x="28" y="179" class="tick" text-anchor="end">0.5</text>
 <text x="264" y="308" class="tick" text-anchor="middle">1</text>
-<text x="38" y="69" class="tick" text-anchor="end">1</text>
+<text x="28" y="69" class="tick" text-anchor="end">1</text>
 <line x1="350" y1="283" x2="574" y2="283" class="rule"/>
 <text x="340" y="288" class="tick" text-anchor="end">0.15</text>
 <line x1="350" y1="213" x2="574" y2="213" class="rule"/>
@@ -131,6 +131,7 @@
 <circle cx="350" cy="133.43" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">0   ·   Start</text>
 <text x="566" y="405" class="note" text-anchor="end">Initial evaluation</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 1" data-frame="Step 1" data-summary="Accepted. Shift (0.14232, 0.43093). Energy density 0.1690263 eV per square ångström. Current step 1. Lowest energy at step 1." display="none">
 <g clip-path="url(#unit)">
@@ -147,6 +148,7 @@
 <circle cx="364" cy="149.816" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">1   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 2" data-frame="Step 2" data-summary="Accepted. Shift (0.14987, 0.30979). Energy density 0.1647625 eV per square ångström. Current step 2. Lowest energy at step 2." display="none">
 <g clip-path="url(#unit)">
@@ -167,6 +169,7 @@
 <circle cx="378" cy="179.663" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">2   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 3" data-frame="Step 3" data-summary="Accepted. Shift (0.14075, 0.23436). Energy density 0.1602961 eV per square ångström. Current step 3. Lowest energy at step 3." display="none">
 <g clip-path="url(#unit)">
@@ -191,6 +194,7 @@
 <circle cx="392" cy="210.928" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">3   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 4" data-frame="Step 4" data-summary="Accepted. Shift (0.20451, 0.17524). Energy density 0.1606980 eV per square ångström. Current step 4. Lowest energy at step 3." display="none">
 <g clip-path="url(#unit)">
@@ -219,6 +223,7 @@
 <circle cx="406" cy="208.114" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">4   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">p = 0.987  ·  draw = 0.534</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 5" data-frame="Step 5" data-summary="Accepted. Shift (0.25973, 0.22486). Energy density 0.1675935 eV per square ångström. Current step 5. Lowest energy at step 3." display="none">
 <g clip-path="url(#unit)">
@@ -251,6 +256,7 @@
 <circle cx="420" cy="159.845" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">5   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">p = 0.795  ·  draw = 0.267</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 6" data-frame="Step 6" data-summary="Rejected. Shift (0.30302, 0.32315). Energy density 0.1798694 eV per square ångström. Current step 5. Lowest energy at step 3." display="none">
 <g clip-path="url(#unit)">
@@ -287,6 +293,7 @@
 <circle cx="434" cy="159.845" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">6   ·   Rejected</text>
 <text x="566" y="405" class="note" text-anchor="end">p = 0.664  ·  draw = 0.878</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 7" data-frame="Step 7" data-summary="Accepted. Shift (0.22938, 0.20300). Energy density 0.1639012 eV per square ångström. Current step 7. Lowest energy at step 3." display="none">
 <g clip-path="url(#unit)">
@@ -327,6 +334,7 @@
 <circle cx="448" cy="185.692" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">7   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 8" data-frame="Step 8" data-summary="Accepted. Shift (0.04373, 0.16873). Energy density 0.1544722 eV per square ångström. Current step 8. Lowest energy at step 8." display="none">
 <g clip-path="url(#unit)">
@@ -371,6 +379,7 @@
 <circle cx="462" cy="251.694" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">8   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 9" data-frame="Step 9" data-summary="Accepted. Shift (0.00114, 0.21419). Energy density 0.1555331 eV per square ångström. Current step 9. Lowest energy at step 8." display="none">
 <g clip-path="url(#unit)">
@@ -419,6 +428,7 @@
 <circle cx="476" cy="244.269" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">9   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">p = 0.965  ·  draw = 0.158</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 10" data-frame="Step 10" data-summary="Accepted. Shift (0.95905, 0.26386). Energy density 0.1575906 eV per square ångström. Current step 10. Lowest energy at step 8." display="none">
 <g clip-path="url(#unit)">
@@ -472,6 +482,7 @@
 <circle cx="490" cy="229.866" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">10   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">p = 0.934  ·  draw = 0.902</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 11" data-frame="Step 11" data-summary="Rejected. Shift (0.83064, 0.34819). Energy density 0.1683651 eV per square ångström. Current step 10. Lowest energy at step 8." display="none">
 <g clip-path="url(#unit)">
@@ -529,6 +540,7 @@
 <circle cx="504" cy="229.866" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">11   ·   Rejected</text>
 <text x="566" y="405" class="note" text-anchor="end">p = 0.698  ·  draw = 0.917</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 12" data-frame="Step 12" data-summary="Accepted. Shift (0.96232, 0.15957). Energy density 0.1541267 eV per square ångström. Current step 12. Lowest energy at step 12." display="none">
 <g clip-path="url(#unit)">
@@ -590,6 +602,7 @@
 <circle cx="518" cy="254.113" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">12   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 13" data-frame="Step 13" data-summary="Accepted. Shift (0.98704, 0.15342). Energy density 0.1537447 eV per square ångström. Current step 13. Lowest energy at step 13." display="none">
 <g clip-path="url(#unit)">
@@ -655,6 +668,7 @@
 <circle cx="532" cy="256.787" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">13   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 14" data-frame="Step 14" data-summary="Accepted. Shift (0.00002, 0.99934). Energy density 0.1518050 eV per square ångström. Current step 14. Lowest energy at step 14." display="none">
 <g clip-path="url(#unit)">
@@ -727,6 +741,7 @@
 <circle cx="546" cy="270.365" r="10" class="" fill="none" stroke="#15384e" stroke-width="2"/>
 <text x="34" y="405" class="heading">14   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 15" data-frame="Step 15" data-summary="Accepted. Shift (0.01549, 0.05956). Energy density 0.1520995 eV per square ångström. Current step 15. Lowest energy at step 14." display="none">
 <g clip-path="url(#unit)">
@@ -804,6 +819,7 @@
 <circle cx="560" cy="268.304" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">15   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">p = 0.990  ·  draw = 0.407</text>
+<text x="300" y="473" class="note" text-anchor="middle">Opposite edges of the square coincide</text>
 </g>
 <g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Step 16" data-frame="Step 16" data-summary="Accepted. Shift (0.99953, 0.99714). Energy density 0.1518056 eV per square ångström. Current step 16. Lowest energy at step 14." display="inline">
 <g clip-path="url(#unit)">
@@ -888,5 +904,13 @@
 <circle cx="574" cy="270.361" r="7" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
 <text x="34" y="405" class="heading">16   ·   Accepted</text>
 <text x="566" y="405" class="note" text-anchor="end">Downhill move</text>
+<line x1="117" y1="428" x2="117" y2="519" class="guide"/>
+<line x1="117" y1="451" x2="204" y2="451" class="rule"/>
+<text x="216" y="456" class="note">Lowest 14   ·   0.1518050 eV/Å²</text>
+<line x1="104.85" y1="506.066" x2="204" y2="506.066" class="rule"/>
+<text x="216" y="511.066" class="note">Last accepted 16   ·   0.1518056 eV/Å²</text>
+<path d="M117 443l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<circle cx="104.85" cy="506.066" r="6" class="" fill="white" stroke="#15384e" stroke-width="1.8"/>
+<text x="300" y="481" class="tick" text-anchor="middle">Magnified seam · open copy at q₁ − 1</text>
 </g>
 </svg>

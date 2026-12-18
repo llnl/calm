@@ -1,0 +1,36 @@
+name: Check Sphinx manual
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sphinx:
+    runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
+      SPGLIB_OLD_ERROR_HANDLING: "False"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install TeX and SVG renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y texlive-latex-extra texlive-fonts-extra dvisvgm
+      - name: Install CALM and Sphinx
+        run: |
+          python -m pip install -e ".[science,project,plot,dataframe]"
+          python -m pip install -r engineering/ci/requirements-sphinx-py312.txt
+          python -m pip freeze
+      - name: Build the manual with warnings treated as errors
+        run: python -m sphinx -j 1 -n -W --keep-going -b html sphinx-manual/source "${{ runner.temp }}/calm-sphinx"
+      - name: Check internal links and assets
+        run: python engineering/documentation/check_sphinx_links.py "${{ runner.temp }}/calm-sphinx"
+      - name: Execute downloadable examples
+        run: python engineering/documentation/check_sphinx_examples.py

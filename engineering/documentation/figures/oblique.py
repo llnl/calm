@@ -168,7 +168,7 @@ def directional_strain() -> SVG:
         return log(np.linalg.norm(f @ vector(theta)))
 
     _layer(svg, "Unit circle and right stretch")
-    svg.text(139, 31, "Stretch ellipse", "heading", anchor="middle")
+    svg.text(139, 31, "Right stretch U · rotation removed", "tick", anchor="middle")
     svg.text(453, 31, "Log length change", "heading", anchor="middle")
     svg.line(16, 161, 263, 161, "rule")
     svg.line(139, 51, 139, 271, "rule")

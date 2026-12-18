@@ -86,50 +86,90 @@ def surface_cuts() -> SVG:
         "Li₂O(100) terminations at four stacking steps",
         "Each slab contains eight planes. Shift zero exposes lithium below and oxygen above. "
         "Shift one exchanges those faces. Dashed lines mark the outer half spacings.",
-        388,
+        530,
     )
     surfaces = calm.generate_surfaces(
         calm.tutorial_structure("li2o"), miller=(1, 0, 0), layers=4
     )
-    for shift, cx in enumerate((158, 442)):
+    svg.text(
+        300, 30, "Li₂O (100)   ·   Eight planes per cut", "heading", anchor="middle"
+    )
+    # Align both cuts on the same nine planes of the parent crystal.
+    scale = 224 / surfaces[0].to_ase().cell.lengths()[2]
+    for shift, cx in enumerate((156, 444)):
         surface = surfaces.one(termination_shift=shift)
         atoms = surface.to_ase()
-        z = atoms.positions[:, 2]
-        span = np.ptp(z)
-        spacing = np.diff(np.unique(z.round(6)))
-        if len(spacing) != 7 or np.ptp(spacing) > 1e-5:
+        spacing = np.diff(np.unique(atoms.positions[:, 2].round(6)))
+        if len(spacing) != 7 or not np.allclose(spacing * scale, 28, atol=1e-4):
             raise ValueError("Expected eight equally spaced planes.")
+        low = 362 - shift * 28
+        high = low - 224
         _layer(svg, f"Shift {shift}")
-        svg.text(cx, 32, f"Shift {shift}", "heading", anchor="middle")
-        svg.text(cx, 62, f"Top    {surface.termination_top}", "note", anchor="middle")
-        scale = 224 / (span + spacing.mean())
+        svg.text(cx, 65, f"Shift {shift}", "heading", anchor="middle")
+        svg.text(cx, 94, f"Top   {surface.termination_top}", "heading", anchor="middle")
+        svg.add(
+            f'<rect x="{cx - 121}" y="{high}" width="242" height="224" fill="#eff6fa"/>'
+        )
+        for y in (low, high):
+            svg.line(cx - 121, y, cx + 121, y, "guide")
         period = atoms.cell.lengths()[0] * scale
-        for y in (78, 302):
-            svg.line(cx - 120, y, cx + 120, y, "guide")
+        sites = []
         for atom, fractional in zip(atoms, atoms.get_scaled_positions()):
             u = round(float(fractional[0]), 7) % 1
-            for repeat in range(-1, 2):
+            for repeat in range(-2, 3):
                 x = cx + (u + repeat) * period
-                if abs(x - cx) < 120:
+                if abs(x - cx) < 115:
+                    sites.append((x, atom))
                     _atom(
                         svg,
                         x,
-                        190 - (atom.z - (z.min() + z.max()) / 2) * scale,
+                        low - atom.z * scale,
                         atom.symbol,
-                        0.53 if atom.symbol == "O" else 0.78,
+                        0.51 if atom.symbol == "O" else 0.8,
                     )
         svg.text(
-            cx, 331, f"Bottom    {surface.termination_bottom}", "note", anchor="middle"
+            cx,
+            390,
+            f"Bottom   {surface.termination_bottom}",
+            "heading",
+            anchor="middle",
         )
         svg.add("</g>")
-    _atom(svg, 61, 363, "Li", 0.78)
-    svg.text(81, 369, "Li", "note")
-    _atom(svg, 146, 363, "O", 0.53)
-    svg.text(166, 369, "O", "note")
-    svg.line(231, 363, 278, 363, "guide")
-    svg.text(290, 369, "Cut", "note")
-    svg.line(444, 363, 444 + scale * 2, 363, "line-heavy")
-    svg.text(453 + scale * 2, 369, "2 Å", "note")
+        # The eight-plane block closes in the parent. Continue by one image.
+        outer = atoms.positions[:, 2].max() if shift else atoms.positions[:, 2].min()
+        svg.add('<g opacity=".23" data-excluded="true">')
+        for x, atom in sites:
+            if np.isclose(atom.z, outer):
+                image_y = low - atom.z * scale + (224 if shift else -224)
+                _atom(svg, x, image_y, atom.symbol, 0.8)
+        svg.add("</g>")
+    _atom(svg, 51, 430, "Li", 0.8)
+    svg.text(68, 437, "Li", "heading")
+    _atom(svg, 133, 430, "O", 0.51)
+    svg.text(153, 437, "O", "heading")
+    svg.line(211, 430, 260, 430, "guide")
+    svg.text(271, 437, "Cut", "heading")
+    svg.line(396, 430, 396 + scale * 2, 430, "line-heavy")
+    svg.text(462, 437, "2 Å", "heading")
+    svg.line(300, 246, 300, 190, "line-a", marker_end="arrow-a")
+    svg.text(300, 175, "+z", "tick on-grid", anchor="middle")
+    for y in (208, 264):
+        svg.line(566, y, 580, y, "line-a")
+    svg.line(576, 208, 576, 264, "line-a")
+    svg.text(
+        300,
+        471,
+        "[100] ↑   ·   Bracket = one O-to-O stacking step",
+        "note",
+        anchor="middle",
+    )
+    svg.text(
+        300,
+        507,
+        "Shift 1   ·   O meets A top   ·   Li meets next A bottom",
+        "note",
+        anchor="middle",
+    )
     return svg
 
 
@@ -214,7 +254,7 @@ def carbonate_cuts() -> SVG:
     _atom(svg, 149, 366, "O", 0.51)
     svg.text(169, 372, "O", "note")
     _cross(svg, 253, 366)
-    svg.text(272, 372, "Missing partner along normal", "note")
+    svg.text(272, 372, "Partner beyond cut", "note")
     return svg
 
 
@@ -299,7 +339,7 @@ def correspondence() -> SVG:
         "Enumerating integer correspondences for a 2 by 3 Å rectangle",
         "For each column, filled points satisfy the two length bounds. At a strain limit of 0.30 "
         "six of sixteen pairs have determinant one. Only two pass the final strain test.",
-        370,
+        404,
     )
     g = np.diag([4.0, 9.0])
     columns = ((166, 2, "first"), (458, 3, "second"))
@@ -313,6 +353,13 @@ def correspondence() -> SVG:
         svg.text(cx - 96, 257, "−2", "tick", anchor="middle")
         svg.text(cx - 131, 111, "1", "tick", anchor="end")
         svg.text(cx - 131, 207, "−1", "tick", anchor="end")
+    svg.text(
+        300,
+        391,
+        "a →    b ↑     ·     Filled points pass the length test",
+        "note",
+        anchor="middle",
+    )
     for limit in (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.33, 0.35, 0.40, 0.41, 0.45):
         stats = {}
         admitted = enumerate_basis_correspondences_2d(
@@ -525,7 +572,14 @@ def contact_pairings() -> SVG:
         "The LiF top and oxide bottom planes viewed along the stacking axis. "
         "The square and clockwise-turned rectangle are drawn at the same scale. "
         "Opposite edges repeat the same atoms.",
-        360,
+        398,
+    )
+    svg.text(
+        300,
+        383,
+        "Rectangle · 90° clockwise for display · edge 1 ↓ · edge 2 →",
+        "tick",
+        anchor="middle",
     )
     svg.text(109, 78, "Square", "heading", anchor="middle")
     svg.text(392, 78, "Rectangle", "heading", anchor="middle")
@@ -603,9 +657,28 @@ def strain_partition() -> SVG:
         "Partitioning the five-to-four mismatch",
         "The common edge grows from 6.456 to 6.581 Å. At the midpoint LiF stretches and "
         "Li₂O compresses with equal absolute logarithmic strain.",
-        342,
+        574,
     )
     candidate = lesson_search().top(1)[0]
+    # Same scale for both unstrained grids. The outline follows the actual columns.
+    for cx, label, surface, matrix, style in (
+        (156, "LiF", candidate.surface_a, candidate.supercell_a, "line-a"),
+        (444, "Li₂O", candidate.surface_b, candidate.supercell_b, "line-red dash"),
+    ):
+        step = surface.area**0.5 * 20
+        u, v = matrix.T * [step, -step]
+        origin = np.array([cx, 143]) - (u + v) / 2
+        index = abs(round(np.linalg.det(matrix)))
+        svg.text(cx, 31, f"{label}   ·   {index} cells", "heading", anchor="middle")
+        for offset in range(-3, 4):
+            x, y = origin + offset * step
+            if abs(x - cx) < 105:
+                svg.line(x, 48, x, 238, "rule")
+            if abs(y - 143) < 95:
+                svg.line(cx - 105, y, cx + 105, y, "rule")
+        svg.polygon([origin, origin + u, origin + u + v, origin + v], style)
+        svg.text(cx, 265, f"{np.linalg.norm(u) / 20:.4f} Å", "heading", anchor="middle")
+    svg.line(25, 284, 575, 284, "rule")
     results = []
     for k in range(21):
         model = candidate.build(alpha=k / 20, gap=1.5)
@@ -618,49 +691,30 @@ def strain_partition() -> SVG:
                 log(stretch.mean()) if abs(stretch.mean() - 1) > 1e-12 else 0.0
             )
         results.append((model.alpha, np.linalg.norm(model.cell[:, 0]), *strains))
-    svg.text(39, 34, "Log strain", "heading")
-    for tick in (-0.02, -0.01, 0, 0.01, 0.02):
-        y = 158 - 5000 * tick
-        svg.line(94, y, 434, y, "rule" if tick else "line")
-        svg.text(
-            82,
-            y + 6,
-            f"{tick:+.2f}".replace("-", "−") if tick else "0",
-            "tick",
-            anchor="end",
-        )
-    for i in range(5):
-        svg.text(94 + i * 85, 284, f"{i / 4:g}", "tick", anchor="middle")
-    svg.text(264, 319, "Strain partition   α", "note", anchor="middle")
-    for j, color, label in ((2, "line-a", "LiF"), (3, "line-red", "Li₂O")):
+    svg.text(
+        300, 315, "Principal log strain (dimensionless)", "heading", anchor="middle"
+    )
+    for y in (348, 430, 512):
+        svg.line(118, y, 482, y, "rule")
+    for j, style in ((2, "line-a"), (3, "line-red dash")):
         svg.path(
             "M"
-            + "L".join(f"{94 + r[0] * 340:g} {158 - 5000 * r[j]:g}" for r in results),
-            color,
+            + "L".join(f"{118 + r[0] * 364:g} {430 - 4100 * r[j]:g}" for r in results),
+            style,
         )
-        svg.text(
-            455,
-            82 if j == 2 else 208,
-            label,
-            "heading green" if j == 2 else "heading rust",
-        )
-    for alpha, edge, a, b in results:
-        _frame(
-            svg,
-            f"α = {alpha:.2f}",
-            f"Edge {edge:.4f} Å. LiF strain {a:+.5f}, Li₂O strain {b:+.5f}.",
-            visible=alpha == 0.5,
-        )
-        x = 94 + 340 * alpha
-        svg.line(x, 52, x, 263, "guide")
-        _dot(svg, x, 158 - 5000 * a, 8, TEAL)
-        _diamond(svg, x, 158 - 5000 * b, RUST)
-        for y, e in ((112, a), (238, b)):
-            svg.text(455, y, f"{e:+.5f}".replace("-", "−") if e else "0", "heading")
-        svg.text(
-            572, 34, f"α = {alpha:.2f}  ·  Edge  {edge:.4f} Å", "heading", anchor="end"
-        )
+    for alpha, edge, a, b in results[::10]:
+        x = 118 + 364 * alpha
+        _layer(svg, f"α = {alpha:.2f}", **{"data-edge": f"{edge:.4f}"})
+        svg.line(x, 343, x, 518, "guide")
+        _dot(svg, x, 430 - 4100 * a, 8, TEAL)
+        _diamond(svg, x, 430 - 4100 * b, RUST)
+        svg.text(x, 551, f"α = {alpha:g}", "heading", anchor="middle")
         svg.add("</g>")
+    svg.text(102, 356, "+0.02", "heading", anchor="end")
+    svg.text(102, 437, "0", "heading", anchor="end")
+    svg.text(102, 519, "−0.02", "heading", anchor="end")
+    svg.text(504, 356, "LiF", "heading green")
+    svg.text(504, 437, "Li₂O", "heading rust")
     return svg
 
 
@@ -684,7 +738,7 @@ def registry_walk() -> SVG:
         "Sixteen Cu/Ni registry proposals",
         "The accepted path wraps across both axes. Proposals six and eleven are rejected. "
         "Step fourteen gives the lowest energy density. The walk ends at a different state.",
-        425,
+        535,
     )
     data = json.loads(DATA.read_text())
     walk = data["walk_eV_per_A2"]
@@ -699,7 +753,7 @@ def registry_walk() -> SVG:
         svg.text(350 + 56 * j, 308, str(4 * j), "tick", anchor="middle")
     for j in (0, 0.5, 1):
         svg.text(44 + 220 * j, 308, f"{j:g}", "tick", anchor="middle")
-        svg.text(38, 289 - 220 * j, f"{j:g}", "tick", anchor="end")
+        svg.text(28, 289 - 220 * j, f"{j:g}", "tick", anchor="end")
 
     def score_point(i: int, value: float) -> tuple[float, float]:
         return 350 + 14 * i, 283 - 7000 * (value - 0.15)
@@ -785,6 +839,40 @@ def registry_walk() -> SVG:
         )
         svg.text(34, 405, f"{i}   ·   {status}", "heading")
         svg.text(566, 405, info, "note", anchor="end")
+        if i == len(walk) - 1:
+            best_index = min(range(len(walk)), key=lambda n: walk[n]["density"])
+            start = np.array([117, 451])
+            shift = np.subtract(walk[i]["q"], walk[best_index]["q"])
+            end = start + (shift - np.rint(shift)) * [25000, -25000]
+            svg.line(117, 428, 117, 519, "guide")
+            for point, label, n in [
+                (start, "Lowest", best_index),
+                (end, "Last accepted", i),
+            ]:
+                svg.line(*point, 204, point[1], "rule")
+                svg.text(
+                    216,
+                    point[1] + 5,
+                    f"{label} {n}   ·   {walk[n]['density']:.7f} eV/Å²",
+                    "note",
+                )
+            _diamond(svg, *start, TEAL)
+            _dot(svg, *end, 6, "white", INK)
+            svg.text(
+                300,
+                481,
+                "Magnified seam · open copy at q₁ − 1",
+                "tick",
+                anchor="middle",
+            )
+        else:
+            svg.text(
+                300,
+                473,
+                "Opposite edges of the square coincide",
+                "note",
+                anchor="middle",
+            )
         svg.add("</g>")
     return svg
 
@@ -800,7 +888,7 @@ def energy_references() -> SVG:
         385,
     )
     svg.text(24, 34, "Reference energy (eV)", "heading")
-    svg.text(572, 34, "Mean (J/m²)", "heading", anchor="end")
+    svg.text(572, 34, "ΔE/(2A) · J/m²", "heading", anchor="end")
 
     def x(e: float) -> float:
         return 38 + 149 * e
@@ -811,8 +899,8 @@ def energy_references() -> SVG:
     for i, (name, formula) in enumerate(
         (
             ("Strained bulk", "interface_excess_strained_bulk"),
-            ("Cleaved slabs", "work_of_separation_unrelaxed_surfaces"),
-            ("Relaxed slabs", "work_of_adhesion_relaxed_surfaces"),
+            ("Frozen at cleavage", "work_of_separation_unrelaxed_surfaces"),
+            ("Relaxed separately", "work_of_adhesion_relaxed_surfaces"),
         )
     ):
         ref = refs[formula]
@@ -862,4 +950,151 @@ def energy_references() -> SVG:
             anchor="end",
         )
         svg.add("</g>")
+    return svg
+
+
+def target_frames() -> SVG:
+    """Compare two embeddings of the same metric in fixed Cartesian axes."""
+    svg = _canvas(
+        "One target at fixed correspondence",
+        "Both marks rotate with the deviatoric cell. CALM places edge one along +x.",
+        705,
+    )
+    for j, alpha in enumerate((0, 0.5, 1)):
+        x = 100 + j * 200
+        svg.text(x, 23, f"α = {alpha:g}", "heading", anchor="middle")
+        svg.text(
+            x,
+            45,
+            ("A unstretched", "Equal sharing", "B unstretched")[j],
+            "tick",
+            anchor="middle",
+        )
+        t = alpha / 4
+        symmetric = np.array([[np.cosh(t), np.sinh(t)], [np.sinh(t), np.cosh(t)]])
+        target = np.linalg.cholesky(symmetric.T @ symmetric).T
+        for row, (y, basis) in enumerate(
+            zip(
+                (218, 418, 632), (np.exp(t) * np.eye(2), symmetric, target), strict=True
+            )
+        ):
+            origin = np.array([x - 56, y])
+            svg.line(x - 68, y, x + 76, y, "rule")
+            svg.line(x - 56, y + 8, x - 56, y - 130, "rule")
+            svg.text(x + 73, y + 5, "+x", "tick")
+            svg.text(x - 64, y - 103, "+y", "tick", anchor="end")
+            matrix = np.diag([88, -88]) @ basis
+            u, v = matrix.T
+            svg.polygon([origin, origin + u, origin + u + v, origin + v], "fill-a")
+            if row == 1:
+                for first, last in ((origin, origin + u + v), (origin + u, origin + v)):
+                    svg.line(*first, *last, "guide")
+            for k, edge in enumerate((u, v)):
+                svg.line(*origin, *(origin + edge), "line-a", marker_end="arrow-a")
+                svg.text(
+                    *(origin + 0.57 * edge + ([-4, 18] if k == 0 else [-21, 3])),
+                    str(k + 1),
+                    "tick",
+                )
+            _dot(svg, *(origin + matrix @ [0.23, 0.31]), 5, INK)
+            _diamond(svg, *(origin + matrix @ [0.71, 0.42]), RUST)
+        svg.text(x, 259, f"Area × {np.exp(2 * t):.5f}", "note", anchor="middle")
+        angle = np.degrees(np.arctan(np.tanh(t)))
+        svg.text(x, 464, f"{angle:.2f}° clockwise", "tick", anchor="middle")
+    for y, title in [
+        (72, "Isotropic · both frames"),
+        (290, "Deviatoric · symmetric illustration only"),
+        (494, "Deviatoric · CALM output"),
+    ]:
+        svg.text(300, y, title, "heading", anchor="middle")
+    svg.text(
+        300,
+        674,
+        "Both crystals turn together · deviatoric area unchanged",
+        "note",
+        anchor="middle",
+    )
+    svg.text(
+        300,
+        697,
+        "Midpoint ASE rows / ℓ   [1.015585, 0]   [0.248736, 0.984654]",
+        "tick",
+        anchor="middle",
+    )
+    return svg
+
+
+def square_coincidence() -> SVG:
+    """Keep A fixed and superpose the ordered B source columns."""
+    svg = _canvas(
+        "Coincidence in fixed A crystal axes",
+        "All aligned sites coincide. One in five coincides in the rotated pairing.",
+        425,
+    )
+    svg.text(
+        300, 26, "Fixed A axes · before final alignment", "heading", anchor="middle"
+    )
+    svg.add("<style>.primitive {stroke-width:1.8}</style>")
+    first = np.array([[2, -1], [1, 2]])
+    for j, second in enumerate((first, np.array([[1, -2], [2, 1]]))):
+        x = 150 + j * 300
+        origin = np.array([x - 20, 238])
+        scale = np.diag([38, -38])
+        rotation = first @ np.linalg.inv(second)
+        svg.text(
+            x, 58, ("Aligned · C₁ / C₁", "Σ5 · C₁ / C₂")[j], "heading", anchor="middle"
+        )
+        for side, transform in enumerate((np.eye(2), rotation)):
+            for ij in product(range(-7, 8), repeat=2):
+                a, b = origin + scale @ transform @ ij
+                if abs(a - x) < 131 and 78 < b < 291:
+                    if side:
+                        svg.rect(
+                            a - 5,
+                            b - 5,
+                            10,
+                            10,
+                            "",
+                            rx=0,
+                            extra=f'fill="none" stroke="{RUST}" stroke-width="2"',
+                        )
+                    else:
+                        _dot(svg, a, b, 3, INK)
+        for lattice, style in [(first, "guide"), (first if j else np.eye(2), "line-a")]:
+            u, v = (scale @ lattice).T
+            svg.polygon([origin, origin + u, origin + u + v, origin + v], style)
+        for k, edge in enumerate((scale @ first).T):
+            svg.text(*(origin + edge + [9, -9]), str(k + 1), "tick on-grid")
+        for side, transform in enumerate((np.eye(2), rotation)):
+            end = origin + scale @ transform[:, 0]
+            color = ("a", "red")[side]
+            svg.line(*origin, *end, f"line-{color} primitive", marker_end=f"arrow-{color}")
+            offsets = ((9, 17), (14, 14)) if j else ((9, -7), (9, 17))
+            svg.text(
+                *(end + offsets[side]),
+                ("A", "B")[side],
+                "tick on-grid",
+            )
+        if j:
+            svg.path(f"M{x} 238 a20 20 0 0 1 -4 12", "line-red")
+        svg.text(
+            x, 317, ("r = 5 · (1, 1)", "r = 1 · (5, 5)")[j], "heading", anchor="middle"
+        )
+        svg.text(
+            x,
+            343,
+            ("Dashed source · solid minimum", "−36.87° · source = minimum")[j],
+            "note",
+            anchor="middle",
+        )
+    svg.text(
+        300,
+        380,
+        "A dots · B squares · arrows follow each crystal’s +x",
+        "note",
+        anchor="middle",
+    )
+    svg.text(
+        300, 408, "+x right · +y up · spacing 1 · both source metrics 5I", "note", anchor="middle"
+    )
     return svg

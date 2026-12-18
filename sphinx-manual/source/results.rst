@@ -1,0 +1,219 @@
+Structures and calculation results
+==================================
+
+* :doc:`Lattice matching <matching>` for selecting a candidate.
+* :doc:`Interface construction and refinement <building>` for building and inspecting the result.
+* :doc:`Work of adhesion <adhesion>` for a converged energy workflow.
+
+Scientific results come from their owning operations; their constructors are not part of the normal workflow. Use ``to_rows()`` for detached values and ``write_table()`` where supported.
+
+.. _sec-results-bulkoptimizationresult:
+
+BulkOptimizationResult
+----------------------
+
+Import: ``calm.BulkOptimizationResult``. Report bulk optimization outcome, terminal geometry, and stopping evidence.
+
+**Key attributes:** ``input_material``, ``material``, ``terminal_atoms``, ``converged``, ``settings``, ``calculator``, ``final_energy_eV``, ``n_steps``, ``max_atomic_force_eV_per_A``, ``max_optimizer_residual``, ``termination_reason``, ``geometry_transition``, ``terminal_stress_eV_per_A3``, ``optimizer_reported_converged``, ``status``, ``retained``
+
+**Public operations**
+
+* :calm-signature:`BulkOptimizationResult.plot`
+
+.. _sec-results-surface:
+
+Surface
+-------
+
+Import: ``calm.Surface``. A realized, detached finite slab derived from one bulk ``Material``.
+
+**Key attributes:** ``scientific_id``, ``material``, ``miller``, ``generation``
+
+**Public operations**
+
+* :calm-signature:`Surface.to_ase`
+* :calm-signature:`Surface.characterize`
+* :calm-signature:`Surface.diagnose_molecular_cut`
+* :calm-signature:`Surface.plot`
+
+.. _sec-results-surfacecollection:
+
+SurfaceCollection
+-----------------
+
+Import: ``calm.SurfaceCollection``. Small immutable ordered result sequence from surface generation.
+
+**Public operations**
+
+* :calm-signature:`SurfaceCollection.one`
+* :calm-signature:`SurfaceCollection.where`
+* :calm-signature:`SurfaceCollection.characterize`
+* :calm-signature:`SurfaceCollection.plot`
+
+``one`` returns the unique matching slab. No match raises ``LookupError``. Multiple matches raise ``calm.AmbiguousSelectionError``. Check both faces and the shift.
+
+.. _sec-results-interfacesearchresult:
+
+InterfaceSearchResult
+---------------------
+
+Import: ``calm.InterfaceSearchResult``. Immutable result of one completed standalone interface search.
+
+**Key attributes:** ``scientific_id``, ``candidates``, ``complete``, ``truncated``, ``n_admitted``, ``n_retained``, ``best``, ``pareto``
+
+**Public operations**
+
+* :calm-signature:`InterfaceSearchResult.top`
+* :calm-signature:`InterfaceSearchResult.where`
+* :calm-signature:`InterfaceSearchResult.to_rows`
+* :calm-signature:`InterfaceSearchResult.write_table`
+* :calm-signature:`InterfaceSearchResult.plot`
+
+``n_admitted`` counts distinct matches within the bounds. ``n_retained`` counts the ranked matches returned. A retention cap can set ``truncated`` while ``complete`` remains true. ``best`` is ``None`` if nothing was retained. ``pareto`` returns retained members of the full admitted front.
+
+.. _sec-results-interfacecandidate:
+
+InterfaceCandidate
+------------------
+
+Import: ``calm.InterfaceCandidate``. Immutable scientific view of one exact coupled correspondence.
+
+**Key attributes:** ``scientific_id``, ``occurrence_id``, ``origin``, ``buildable``
+
+**Public operations**
+
+* :calm-signature:`InterfaceCandidate.build`
+* :calm-signature:`InterfaceCandidate.plot`
+
+``build`` returns an unrelaxed periodic ``Interface`` for this exact ``occurrence_id``. Supply :ref:`BuildSettings <sec-search-api-buildsettings>` or individual controls. Mixing them raises ``TypeError``. An unbuildable candidate raises ``calm.UnsupportedOperationError``.
+
+.. _sec-results-candidatecollection:
+
+CandidateCollection
+-------------------
+
+Import: ``calm.CandidateCollection``. Small ordered finite candidate sequence for initial matching results.
+
+**Public operations**
+
+* :calm-signature:`CandidateCollection.where`
+* :calm-signature:`CandidateCollection.top`
+* :calm-signature:`CandidateCollection.pareto`
+* :calm-signature:`CandidateCollection.to_rows`
+* :calm-signature:`CandidateCollection.write_table`
+* :calm-signature:`CandidateCollection.plot`
+
+``pareto(scope="search")`` keeps members of the original admitted front and requires evidence from one search. ``scope="collection"`` recomputes dominance on just the supplied matches. A filter on ``max_principal_strain`` here applies only to the current collection. An invalid scope or missing search evidence for a nonempty search-scope selection raises ``ValueError``.
+
+.. _sec-results-interface:
+
+Interface
+---------
+
+Import: ``calm.Interface``. Immutable atomistic interface state from one exact candidate recipe.
+
+**Key attributes:** ``scientific_id``, ``stage``, ``history``, ``candidate``, ``area_A2``
+
+**Public operations**
+
+* :calm-signature:`Interface.to_ase`
+* :calm-signature:`Interface.characterize`
+* :calm-signature:`Interface.plot`
+
+``to_ase()`` returns an ASE ``Atoms`` copy with cell vectors as rows. ``area_A2`` measures one contact. ``gap`` and ``periodic_gap`` are initial normal separations in Å. Inspect the coordinates for relaxed distances.
+
+.. _sec-results-strainpartitionscan:
+
+StrainPartitionScan
+-------------------
+
+Import: ``calm.StrainPartitionScan``. Store ordered standalone strain-partition samples, including sampled states, failures, effective settings, and deterministic best-state selection.
+
+**Key attributes:** ``source_interface``, ``settings``, ``points``, ``best_point``, ``best_interface``, ``calculator``, ``status``, ``convention``, ``objective``, ``samples``
+
+**Public operations**
+
+* :calm-signature:`StrainPartitionScan.plot`
+
+.. _sec-results-registrysearchresult:
+
+RegistrySearchResult
+--------------------
+
+Import: ``calm.RegistrySearchResult``. Store standalone registry-search samples, objective evidence, effective seed, and selected interface.
+
+**Key attributes:** ``source_interface``, ``settings``, ``requested_seed``, ``effective_seed``, ``seed_base_policy``, ``declaration_id``, ``operation_id``, ``calculator``, ``samples``, ``best_point``, ``best_interface``, ``best_translation``, ``status``, ``n_accepted``, ``trace``, ``score_trace``, ``proposal_trace``, ``objective``, ``objective_units``, ``protocol``
+
+**Public operations**
+
+* :calm-signature:`RegistrySearchResult.to_rows`
+* :calm-signature:`RegistrySearchResult.write_table`
+* :calm-signature:`RegistrySearchResult.plot`
+
+.. _sec-results-relaxationresult:
+
+RelaxationResult
+----------------
+
+Import: ``calm.RelaxationResult``. Store terminal or converged interface geometry with optimizer evidence.
+
+**Key attributes:** ``input_interface``, ``interface``, ``terminal_interface``, ``converged``, ``settings``, ``calculator_evidence``, ``n_steps``, ``max_force_eV_per_A``, ``optimizer_residual_eV_per_A``, ``optimizer_reported_converged``, ``termination_reason``, ``constraints``, ``status``, ``optimizer_protocol``, ``retained``
+
+**Public operations**
+
+* :calm-signature:`RelaxationResult.plot`
+
+.. _sec-results-energyresult:
+
+EnergyResult
+------------
+
+Import: ``calm.EnergyResult``. Associate a raw total potential energy with one exact interface state.
+
+**Key attributes:** ``interface``, ``total_energy_eV``, ``settings``, ``calculator_evidence``, ``status``, ``retained``
+
+**Public operations**
+
+* :calm-signature:`EnergyResult.plot`
+
+.. _sec-results-strainedbulkreference:
+
+StrainedBulkReference
+---------------------
+
+Import: ``calm.StrainedBulkReference``. A calculated or manually declared strained-bulk reference with exact deformation and formula-unit evidence.
+
+**Key attributes:** ``side``, ``total_energy_eV``, ``energy_eV_per_formula_unit``, ``n_formula_units``, ``reference_formula_units``, ``reduced_composition``, ``deformation_gradient_conventional``, ``deformation_evidence``, ``structure_fingerprint``, ``calculator_evidence``, ``atoms``
+
+``total_energy_eV`` is the energy of the reference cell in ``atoms``. It equals ``reference_formula_units * energy_eV_per_formula_unit``. The contribution subtracted for the target slab is ``n_formula_units * energy_eV_per_formula_unit``. The two-contact normalization applies to the resulting excess. A saved manual record that substitutes the slab contribution for the reference-cell total fails validation. Recreate it from the original typed declaration under a fresh name. Loading never rewrites the stored evidence.
+
+.. _sec-results-surfacereference:
+
+SurfaceReference
+----------------
+
+Import: ``calm.SurfaceReference``. Store an isolated surface-reference slab, total energy, effective vacuum cell, and optional relaxation evidence.
+
+**Key attributes:** ``side``, ``total_energy_eV``, ``structure_fingerprint``, ``calculator_evidence``, ``vacuum_padding_A``, ``cell_height_A``, ``relaxation_settings``, ``convergence_evidence``, ``atoms``
+
+.. _sec-results-referenceenergyset:
+
+ReferenceEnergySet
+------------------
+
+Import: ``calm.ReferenceEnergySet``. Bind calculated bulk or isolated-surface references to one exact interface and convention.
+
+**Key attributes:** ``interface``, ``target_interface_id``, ``convention``, ``references``, ``calculator_evidence``, ``compatibility``, ``origin``, ``status``, ``reference_a``, ``reference_b``
+
+.. _sec-results-interfacialenergyresult:
+
+InterfacialEnergyResult
+-----------------------
+
+Import: ``calm.InterfacialEnergyResult``. Report convention-bound interface excess, normalization, and units.
+
+**Key attributes:** ``energy``, ``references``, ``convention``, ``quantity``, ``numerator_eV``, ``normalization_area_A2``, ``n_interfaces``, ``denominator_A2``, ``value_eV_per_A2``, ``value_J_per_m2``, ``components``
+
+**Public operations**
+
+* :calm-signature:`InterfacialEnergyResult.plot`

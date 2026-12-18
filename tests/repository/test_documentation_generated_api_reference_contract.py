@@ -88,6 +88,67 @@ def test_generated_pages_are_deterministic_and_cover_the_public_contract() -> No
         assert phrase not in combined.lower()
 
 
+def test_generated_signatures_cover_the_live_public_namespace() -> None:
+    import calm
+
+    pages = "\n".join(manifest.rendered_pages().values())
+    rows = _payload()["exports"]
+    assert {row["name"] for row in rows} == {*calm.__all__, "__version__"}
+    for row in rows:
+        path = row["import_path"]
+        obj = getattr(calm, row["name"])
+        assert f"`{path}`" in pages
+        if row["kind"] == "function":
+            # Parse the published declaration independently of the signature formatter.
+            signature, = re.findall(rf"^```text\n({re.escape(path)}\(.*?)\n```$", pages, re.M | re.S)
+            declaration = signature.replace(path, "operation", 1)
+            definition = ast.parse(f"def {declaration}: pass").body[0]
+            args = definition.args
+            names = [a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)]
+            if args.kwarg:
+                names.append(args.kwarg.arg)
+            assert names == list(inspect.signature(obj).parameters)
+            assert definition.returns is not None
+            if path == "calm.open_project":
+                assert "read_only: bool = False" in signature
+                assert "retention: str = 'final'" in signature
+    assert "SnapshotProject" not in pages and "ReferenceEnergyCapability" not in pages
+    assert ") -> Project" in pages
+    assert "reference_capability() -> ReferenceCapability" in pages
+
+
+def test_signature_keeps_quoted_literal_values_in_generated_pages() -> None:
+    returned = manifest.rendered_pages()[Path("reference/api/returned-objects.md")]
+    assert (
+        "`pareto(*, scope: Literal['search', 'collection']) -> CandidateCollection`"
+        in returned
+    )
+
+
+def test_annotation_simplifies_type_names_without_changing_literal_values() -> None:
+    from typing import Literal, Union
+
+    expected = "Literal['calm.foo.Bar', 'typing.X', '_CampaignCaseVariant', 'é', False, 1]"
+    assert manifest._format_annotation(
+        Literal["calm.foo.Bar", "typing.X", "_CampaignCaseVariant", "é", False, 1],
+    ) == expected
+    assert manifest._format_annotation(
+        Union[int, Literal["typing.X", "calm.foo.Bar"]],
+    ) == "Union[int, Literal['typing.X', 'calm.foo.Bar']]"
+    assert manifest._format_annotation(
+        list[Literal["typing.X"]] | None,
+    ) == "list[Literal['typing.X']] | None"
+    assert manifest._format_annotation(
+        "dict['Surface',\n typing.Literal['calm.foo.Bar', 'typing.X', '_CampaignCaseVariant', 'é', False, 1]]"
+        " | calm.interface.model.Interface",
+    ) == f"dict[Surface,\n {expected}] | Interface"
+    literal = r"Literal['value with a bracket ]', 'a\'b']"
+    quoted = '"' + literal + " | 'Interface'" + '"'
+    assert manifest._format_annotation(quoted) == f"{literal} | Interface"
+    assert manifest._format_annotation("'Surface' | 'Interface'") == "Surface | Interface"
+    assert manifest._format_annotation("'CandidateCollection'") == "CandidateCollection"
+
+
 def test_generated_reference_uses_only_user_facing_names_and_language() -> None:
     payload = _payload()
     combined = "\n".join(manifest.rendered_pages().values())
@@ -160,7 +221,7 @@ def test_settings_reference_uses_live_constructor_signatures() -> None:
     payload = _payload()
     page = manifest.rendered_pages()[Path("reference/api/inputs-settings.md")]
     for row in payload["exports"]:
-        if row["group"] != "settings":
+        if not row["name"].endswith("Settings") and row["name"] != "EnergyConvention":
             continue
         cls = manifest._load_symbol(row["implementation"])
         assert dataclasses.is_dataclass(cls), row["implementation"]
@@ -304,7 +365,7 @@ def _google_section_entries(docstring: str, section: str) -> dict[str, str]:
 def test_public_settings_document_every_field_and_default() -> None:
     failures: list[str] = []
     for row in _payload()["exports"]:
-        if row["group"] != "settings":
+        if not row["name"].endswith("Settings") and row["name"] != "EnergyConvention":
             continue
         module_name, object_name = row["implementation"].rsplit(".", 1)
         cls = getattr(importlib.import_module(module_name), object_name)

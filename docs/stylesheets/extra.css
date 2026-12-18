@@ -294,6 +294,10 @@
     line-height: 1.45;
   }
 
+  .md-content .md-typeset .calm-figure {
+    break-inside: avoid;
+  }
+
   .md-content .md-typeset .calm-figure > p {
     overflow: visible;
     box-shadow: none;

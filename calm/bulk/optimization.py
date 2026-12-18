@@ -15,7 +15,18 @@ from calm.operations.retention import Capture, Retained
 
 @dataclass(frozen=True, slots=True)
 class BulkOptimizationSettings:
-    """Effective ASE optimizer controls for one bulk relaxation."""
+    """Choose the convergence threshold and allowed bulk degrees of freedom.
+
+    Attributes:
+        fmax: Positive optimizer residual threshold in eV/Å. At fixed cell
+            this limits the maximum force norm. With cell relaxation it also
+            includes scaled cell gradients. Default is ``0.03``.
+        steps: Maximum number of optimizer steps. Default is ``500``.
+        relax_cell: Allow the bulk cell to change as well as the positions.
+            Requires stress from the calculator. Default is ``True``.
+        optimizer: ASE optimizer name. Choose ``"BFGS"``, ``"LBFGS"`` or
+            ``"FIRE"``. The default is ``"BFGS"``.
+    """
 
     fmax: float = 0.03
     steps: int = 500

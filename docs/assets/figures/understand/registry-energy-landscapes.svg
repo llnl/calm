@@ -680,5 +680,5 @@
 <text x="354" y="644" class="tick" text-anchor="middle">0</text>
 <text x="554" y="644" class="tick" text-anchor="middle">3.539</text>
 </g>
-<text x="300" y="677" class="note" text-anchor="middle">GRACE-1L-OMAT   ·   Energy above each grid minimum</text>
+<text x="300" y="677" class="note" text-anchor="middle">GRACE-1L-OMAT · (E − own grid minimum)/(2A) · meV/Å²</text>
 </svg>
