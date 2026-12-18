@@ -202,3 +202,46 @@ def test_checkpoint_location_and_mutation(tmp_path, monkeypatch):
         isolated._worker.build(spec.to_dict(), str(first))
     with pytest.raises(ValueError, match="existing"):
         register("medium-mpa-0")
+
+
+def test_grace_directory_identity_and_device(tmp_path):
+    model = tmp_path / "saved_model.pb"
+    model.write_bytes(b"test manifest")
+    variables = tmp_path / "variables"
+    variables.mkdir()
+    weights = variables / "variables.index"
+    weights.write_bytes(b"one")
+    before = isolated._worker.digest(tmp_path)
+    weights.write_bytes(b"two")
+    assert isolated._worker.digest(tmp_path) != before
+    with pytest.raises(ValueError, match="cpu"):
+        calm.Potential.isolated(
+            "grace", prefix=sys.prefix, device="mps", checkpoint=tmp_path
+        )
+    (tmp_path / "alias").symlink_to(weights)
+    with pytest.raises(ValueError, match="symlinks"):
+        isolated._worker.digest(tmp_path)
+
+
+def test_mock_grace_uses_local_savedmodel_cpu(monkeypatch):
+    from types import SimpleNamespace as NS
+    from unittest.mock import Mock
+
+    config = Mock()
+    config.get_visible_devices.return_value = []
+    monkeypatch.setitem(sys.modules, "tensorflow", NS(config=config))
+    tensor = NS(dtype=NS(is_floating=True, name="float64"))
+    sig = NS(structured_input_signature=((), {"vectors": tensor}))
+    calc = NS(models=[NS(signatures={"compute": sig})], dense_reshape=False)
+    loader = Mock(return_value=calc)
+    monkeypatch.setitem(
+        sys.modules, "tensorpotential.calculator", NS(TPCalculator=loader)
+    )
+    assert isolated._worker.grace_calculator("/local") is calc
+    config.set_visible_devices.assert_called_once_with([], "GPU")
+    loader.assert_called_once_with(
+        model="/local", enable_uq_if_available=False, mode="diverse"
+    )
+    tensor.dtype.name = "float32"
+    with pytest.raises(ValueError, match="float64"):
+        isolated._worker.grace_calculator("/local")

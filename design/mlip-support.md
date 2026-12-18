@@ -55,3 +55,10 @@ force comparison and six centered stress derivatives. Maximum stress errors
 before transfer. CPU Cu/Ni adhesion 0.19856559 eV/Å² and snapshot manifest
 match. 128 focused tests passed. Worker recipes live in
 `engineering/qualification/mlip_recipes` to respect exact host folder ownership.
+
+MACE MPS fixed-cell adhesion passed (0.19856565 eV/Å²). GRACE
+TensorPotential 0.6.2.2 / TensorFlow 2.20.0 / tf-keras 2.20.1 resolved in
+a Python 3.11 native pip dry run. CPU float64 segment_sum SavedModel adapter
+tested with mocks only, 21 isolated and manifest tests passed. Package and
+foundation weights use ASL. Local inference pending confirmation of eligible
+use. No weights fetched, no TensorFlow Metal support.

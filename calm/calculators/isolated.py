@@ -121,6 +121,20 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 "The ASE worker requires EMT on cpu with float64."
             )
         model, serialization, task = "EMT", "builtin", "EMT"
+    elif family == "grace":
+        if (device, dtype, head) != ("cpu", "float64", None):
+            raise CalculatorSpecError("GRACE requires cpu, float64 and no head.")
+        if (
+            checkpoint is None
+            or not (Path(checkpoint).expanduser() / "saved_model.pb").is_file()
+        ):
+            raise CalculatorSpecError("Supply a local TensorFlow SavedModel directory.")
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        model, serialization, task = (
+            _worker.digest(path),
+            "tf-saved-model",
+            "segment_sum",
+        )
     elif family == "mace":
         if device not in ("cpu", "mps") or dtype not in ("float32", "float64"):
             raise CalculatorSpecError(
@@ -148,8 +162,9 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         runtime = channel.request()
     finally:
         channel.close()
-    if family == "mace" and "mace-torch" not in runtime["packages"]:
-        raise CalculatorBuildError("Missing mace-torch in worker prefix")
+    package = {"mace": "mace-torch", "grace": "tensorpotential", "ase": "ase"}[family]
+    if package not in runtime["packages"]:
+        raise CalculatorBuildError(f"Missing {package} in worker prefix")
     worker = dict(
         runtime=runtime, dtype=dtype, format=serialization, task=task, head=head
     )

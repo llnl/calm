@@ -32,6 +32,15 @@ def direct(args):
         from ase.calculators.emt import EMT
 
         return EMT()
+    if args.family == "grace":
+        import tensorflow as tf
+
+        tf.config.set_visible_devices([], "GPU")
+        from tensorpotential.calculator import TPCalculator
+
+        return TPCalculator(
+            model=str(args.checkpoint), enable_uq_if_available=False, mode="diverse"
+        )
     if args.family == "mace":
         import torch
         from mace.calculators import MACECalculator

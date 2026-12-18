@@ -19,7 +19,20 @@ def runtime() -> dict:
         dist.name.lower(): dist.version
         for dist in importlib.metadata.distributions()
         if dist.name.lower()
-        in {"ase", "numpy", "scipy", "mace-torch", "e3nn", "torch", "matscipy"}
+        in {
+            "ase",
+            "numpy",
+            "scipy",
+            "mace-torch",
+            "e3nn",
+            "torch",
+            "matscipy",
+            "tensorflow",
+            "tf-keras",
+            "tf_keras",
+            "keras",
+            "tensorpotential",
+        }
     }
     if not {"numpy", "ase"} <= packages.keys():
         raise ImportError("The worker prefix requires ASE and NumPy.")
@@ -36,6 +49,16 @@ def runtime() -> dict:
 def digest(path: Path) -> str:
     """Hash exact local bytes, independent of their directory and display name."""
     checksum = hashlib.sha256()
+    if path.is_dir():
+        for item in sorted(path.rglob("*")):
+            if item.is_symlink():
+                raise ValueError("SavedModel must be self-contained without symlinks")
+            if not item.is_dir():
+                if not item.is_file():
+                    raise ValueError("Expected regular SavedModel files")
+                checksum.update(item.relative_to(path).as_posix().encode() + b"\0")
+                checksum.update(bytes.fromhex(digest(item)))
+        return checksum.hexdigest()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             checksum.update(chunk)
@@ -79,6 +102,29 @@ def torch_calculator(spec: dict, path: str):
     return calc
 
 
+def grace_calculator(path: str):
+    import tensorflow as tf
+
+    tf.config.set_visible_devices([], "GPU")
+    if tf.config.get_visible_devices("GPU"):
+        raise RuntimeError("GRACE worker requires CPU execution")
+    from tensorpotential.calculator import TPCalculator
+
+    calc = TPCalculator(model=path, enable_uq_if_available=False, mode="diverse")
+    signatures = calc.models[0].signatures
+    signature = signatures.get("compute") or signatures.get("serving_default")
+    if signature is None or calc.dense_reshape:
+        raise ValueError("Expected GRACE segment_sum SavedModel")
+    types = {
+        v.dtype.name
+        for v in signature.structured_input_signature[1].values()
+        if v.dtype.is_floating
+    }
+    if types != {"float64"}:
+        raise ValueError(f"Expected float64 GRACE inputs, got {types}")
+    return calc
+
+
 def build(spec: dict, path: str | None):
     if spec["family"] == "ase" and spec["model"] == "EMT":
         from ase.calculators.emt import EMT
@@ -86,7 +132,11 @@ def build(spec: dict, path: str | None):
         return EMT()
     if path is None or digest(Path(path)) != spec["model"]:
         raise ValueError("Local checkpoint changed since registration")
-    calculator = torch_calculator(spec, path)
+    calculator = (
+        grace_calculator(path)
+        if spec["family"] == "grace"
+        else torch_calculator(spec, path)
+    )
     if digest(Path(path)) != spec["model"]:
         raise ValueError("Local checkpoint changed during construction")
     return calculator

@@ -352,7 +352,12 @@ def verify_manifest(
                 # Worker resources are content addresses, never paths from a manifest.
                 binding = getattr(potential, "_binding", None)
                 target = getattr(binding, "checkpoint", None)
-                observed = _file_digest(target) if target is not None else None
+                from calm.calculators._worker import digest as worker_digest
+
+                try:
+                    observed = worker_digest(target) if target is not None else None
+                except (OSError, ValueError):
+                    observed = None
             else:
                 observed = _file_digest(_location(resource, remap))
             check("resource " + resource, digest, observed)
