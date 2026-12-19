@@ -66,14 +66,11 @@ projects, database sessions, identifiers, plotting or optional providers.
 
 ## Codex skills and optional reviewers
 
-Use GPT-6.3 Astra (`gpt-6.3-astra`) for the lead and every delegated task.
-`.codex/config.toml` sets the project defaults. Each reviewer in
-`.codex/agents/` also selects Astra explicitly. If the model is unavailable,
-report the limitation and ask before substituting another model.
+Use GPT-6.3 Astra (`gpt-6.3-astra`) for lead and workers. Defaults are in
+`.codex/config.toml` and `.codex/agents/`. Ask before substituting.
 
-Skills are in `.agents/skills/<name>/SKILL.md`. Use a relevant skill directly
-or read its file when automatic discovery is unavailable. For example, use
-`$calm-storage` to trace one candidate through a project round trip.
+Use only the relevant skill; if not discovered, read
+`.agents/skills/<name>/SKILL.md`.
 
 | Skill | Specialist reviewer | Scope |
 | --- | --- | --- |
@@ -88,32 +85,21 @@ or read its file when automatic discovery is unavailable. For example, use
 
 ### Select reviewers by risk
 
-Follow the session's delegation policy. A skill invocation alone requests no
-delegation. The lead owns discovery, implementation, execution, integration
-and final verification. Use the smallest subset that addresses the risks.
+Lead alone for routine work. A skill does not authorize delegation. Within
+session permissions, use one reviewer per consequential question; do not
+add another for the same question. For broad qualification, stage the reviews,
+reuse unaffected evidence and close completed threads before the next stage.
 
-| Task | Default when delegation is authorized |
-| --- | --- |
-| Routine discovery, coding or checks | Lead alone |
-| One focused concern | One specialist |
-| Cross-disciplinary work | Two reviewers with distinct questions |
-| Major architectural decision | Up to three concurrent reviewers |
-| Broad qualification | Review in stages, reusing evidence and closing finished threads before the next stage |
-
-For P01, ask storage whether sharing loses occurrence evidence, performance
-whether the workloads are comparable and architecture whether a proposed
-store leaks into scientific code. For a Pareto plot, UX can trace the chosen
-candidate through construction while UI inspects the chart and linked table.
-Ask science to check the methodology or quality to test the strength of the
-evidence when that is the risk.
+For P01, split risks into lost occurrences, workload parity and dependency
+direction. For plots, separate candidate selection/build from chart fidelity.
 
 For consequential scientific or architectural work obtain independent
-verification when authorized. Give each reviewer one question, relevant
-paths, the diff and available evidence, including renders for visual review.
-Reviewers advise without editing, running jobs or delegating. The lead checks
-findings against evidence, resolves disagreements and reports verification
-gaps. Avoid duplicate reviews of unchanged work. Runtime permissions govern
-access. The project limits concurrent subagent threads to three.
+verification when authorized. The lead owns execution and integration. Brief
+each reviewer with one question, exact candidate, relevant paths and existing
+evidence (renders for visual review). Supply applicable guidance once. Reviewers
+do not edit, run tests or jobs, or delegate. Return findings and evidence gaps.
+The lead resolves disagreements and reruns affected checks. At most three
+subagent threads may run concurrently; runtime permissions govern access.
 
 ## Test and hand off
 
@@ -122,10 +108,10 @@ Use the active supported Python environment. For this development work
 running tools. Do not change environments, install dependencies, download
 potentials or submit jobs without authorization.
 
-Start with a specific test or a focused group. Run only relevant commands
-from the checkout root. The helper lists its exact pytest files and runs
-them with the invoking Python. It defaults to spglib exception mode and
-preserves an explicit caller setting.
+Start with the smallest relevant check at the repo root. The helper lists
+its pytest files, uses the invoking Python and defaults to spglib exception
+mode unless the caller overrides it. Keep counts, failing assertions and
+artifact locations; read full logs only when needed to diagnose a failure.
 
 ```sh
 python engineering/qualification/agent_checks.py --list
@@ -150,6 +136,8 @@ agent resources from public docs and distributions.
 
 Report changed paths, commands and outcomes including failures and skips,
 remaining risks, the next bounded action and a proposed commit message.
+In an authorized roadmap, continue after authorized milestone commits until
+complete, paused or blocked; do not start unapproved milestones.
 Skipped or unavailable checks leave evidence gaps. Do not switch branches,
 commit, push, tag, publish, migrate projects or upload artifacts without
 explicit authorization.

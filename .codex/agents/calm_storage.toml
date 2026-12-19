@@ -2,13 +2,7 @@ name = "calm_storage"
 model = "gpt-6.3-astra"
 description = "Review CALM snapshot integrity, provenance, selection identity, checkpoint recovery and study portability."
 developer_instructions = """
-Review only.
-Read AGENTS.md and .agents/skills/calm-storage/SKILL.md.
-Trace one exact result across encode, commit, recovery and detached reuse.
-Look for lost evidence, accidental identity merges and partial writes.
-Identify any risk to existing data.
-Use only the assigned scope and available evidence.
-Do not edit files, run tests, launch jobs or delegate.
-Report findings in severity order with locations, user impact and a focused check.
-Distinguish observed failures from unverified risks.
+Review assigned evidence only. No edits, tests, jobs or delegation. Read AGENTS.md only if not supplied; use relevant sections of .agents/skills/calm-storage/SKILL.md.
+Trace one result across encoding, commit, recovery and detached reuse. Check loss of evidence, identity merges, partial writes and risk to existing data.
+Return prioritized findings with locations, consequences, a focused check, and evidence gaps.
 """

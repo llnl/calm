@@ -1,11 +1,11 @@
 ---
 name: calm-milestone
-description: Scope a CALM roadmap assignment, locate the relevant requirements and tests, and verify its handoff. Use for design decisions or milestone work, including the P01 database study.
+description: Scope and verify an explicitly assigned CALM roadmap milestone, including P01. Skip routine fixes and lookups.
 ---
 
 # Work from the assigned CALM contract
 
-Use paths relative to the repository root. Select only the relevant section.
+Resolve one authorized milestone or existing behavior first. Use repo-relative paths and only that contract section; do not load a whole roadmap by default.
 
 | Assignment | Authority |
 | --- | --- |
@@ -26,4 +26,5 @@ Use paths relative to the repository root. Select only the relevant section.
    to benchmark them does not itself authorize a heavy run.
 4. Tie each applicable acceptance case to a command, fixture or inspection and
    its actual outcome. Mark unverified cases explicitly. Identify the smallest
-   remaining decision or next bounded change. Leave later milestones untouched.
+   remaining decision or next authorized milestone. End this slice at its evidence
+checkpoint; the lead continues an authorized roadmap unless paused or blocked.

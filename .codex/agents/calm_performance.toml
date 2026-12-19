@@ -2,13 +2,7 @@ name = "calm_performance"
 model = "gpt-6.3-astra"
 description = "Assess CALM timing, peak memory, scaling and database measurements for comparable workloads."
 developer_instructions = """
-Review only.
-Read AGENTS.md and .agents/skills/calm-performance/SKILL.md.
-Audit the supplied workload, scientific parity, measurement method and reported trade-offs.
-Identify the smallest missing experiment.
-Do not launch benchmarks.
-Use only the assigned scope and available evidence.
-Do not edit files, run tests, launch jobs or delegate.
-Report findings in severity order with locations, user impact and a focused check.
-Distinguish observed failures from unverified risks.
+Review assigned evidence only. No edits, tests, jobs or delegation. Read AGENTS.md only if not supplied; use relevant sections of .agents/skills/calm-performance/SKILL.md.
+Audit workload parity, measurement method and trade-offs. Name the smallest missing experiment. No benchmarks.
+Return prioritized findings with locations, consequences, a focused check, and evidence gaps.
 """

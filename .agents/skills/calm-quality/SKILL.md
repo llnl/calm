@@ -1,17 +1,16 @@
 ---
 name: calm-quality
-description: Assess CALM regression coverage and acceptance evidence independently, including numerical oracles, partial failures, persistence recovery and reproducibility.
+description: Independently review CALM acceptance evidence for a consequential change or requested audit. Not for routine test runs.
 ---
 
 # Test whether the evidence distinguishes a regression
 
 For each consequential claim identify the expected result, the test that
-observes it and the run that exercised the assertion. Read the relevant
-milestone in `design/project-redesign-roadmap.md` or
-`design/implementation-roadmap.md`. Match evidence to the actual revision,
-inputs, dependency versions and settings.
+observes it and the run that exercised the assertion. Start with the
+assigned acceptance case; open only that milestone if context is missing.
+Match evidence to the revision, inputs, versions and settings.
 
-Choose a plausible defect and check whether a test could pass despite it.
+Choose the affected boundary and test whether its plausible defect can escape.
 
 | Boundary | Example counterexample |
 | --- | --- |
