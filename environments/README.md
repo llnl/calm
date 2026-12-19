@@ -149,7 +149,7 @@ assertions. Accelerate produced a different winning in-plane match in a
 near tie. The reference build keeps those assertions reproducible and
 qualification of the alternative backend remains separate.
 
-For a disposable macOS arm64 Python 3.10 or 3.11 qualification environment,
+For a disposable macOS arm64 Python 3.11 qualification environment,
 install the normal test, docs, and build requirements first. Set
 `CALM_NUMPY_OVERLAY` to an empty directory outside the checkout. The
 following selects the older macOS wheel tag to obtain the OpenBLAS wheel

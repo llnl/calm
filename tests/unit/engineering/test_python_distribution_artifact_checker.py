@@ -25,7 +25,7 @@ _METADATA = (
     "Name: calm\n"
     "Version: 0.1.0b1\n"
     "Summary: test artifact\n"
-    "Requires-Python: <3.13,>=3.10\n"
+    "Requires-Python: <3.13,>=3.11\n"
     "License-Expression: MIT\n"
     "License-File: LICENSE\n"
     "License-File: NOTICE\n"
@@ -65,7 +65,7 @@ def _repository(tmp_path: Path) -> tuple[Path, Path]:
         "[project]\n"
         'name = "calm"\n'
         'version = "0.1.0b1"\n'
-        'requires-python = ">=3.10,<3.13"\n'
+        'requires-python = ">=3.11,<3.13"\n'
         'license = "MIT"\n'
         'license-files = ["LICENSE", "NOTICE"]\n\n'
         '[project.scripts]\n'

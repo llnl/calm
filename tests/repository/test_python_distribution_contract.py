@@ -6,10 +6,7 @@ import json
 from pathlib import Path
 import re
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 from engineering.qualification.check_packaging_contract import validate
 

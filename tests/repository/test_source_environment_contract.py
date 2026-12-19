@@ -5,10 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 from calm.calculators.registry import default_registry
 from engineering.qualification.check_source_environments import validate

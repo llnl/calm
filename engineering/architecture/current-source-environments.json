@@ -112,7 +112,7 @@
     "default_profile": "base",
     "project_smoke": true,
     "python_maximum_exclusive": "3.13",
-    "python_minimum": "3.10",
+    "python_minimum": "3.11",
     "supported_profiles": [
       "base",
       "provider",

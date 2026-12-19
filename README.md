@@ -67,4 +67,4 @@ from retained scientific inputs.
 
 See [installation](sphinx-manual/source/install.rst), [the user guide](sphinx-manual/source/index.rst), and the
 [generated API reference](sphinx-manual/source/api.rst). The source checkout
-targets Python 3.10–3.12 and is released under the MIT license.
+targets Python 3.11–3.12 and is released under the MIT license.

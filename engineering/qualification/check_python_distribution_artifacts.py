@@ -20,10 +20,7 @@ import tarfile
 from typing import Any, Mapping
 import zipfile
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
