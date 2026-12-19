@@ -29,25 +29,32 @@ def test_repository_root_checker_accepts_the_current_tree() -> None:
     assert payload["effective_root_files"] == [
         ".gitignore",
         ".gitlab-ci.yml",
+        "AGENTS.md",
+        "DOCUMENTATION_STYLE.md",
         "LICENSE",
         "MANIFEST.in",
         "NOTICE",
         "README.md",
         "mkdocs.yml",
+        "opencode.json",
         "public_api.md",
         "pyproject.toml",
         "pytest.ini",
     ]
     assert payload["effective_root_directories"] == [
+        ".agents",
+        ".codex",
         ".github",
         "archive",
         "benchmarks",
         "calm",
         "conda-recipe",
+        "design",
         "docs",
         "engineering",
         "environments",
         "examples",
+        "sphinx-manual",
         "tests",
     ]
     assert summary.startswith("CALM repository-root ownership is consistent:")

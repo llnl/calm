@@ -68,6 +68,7 @@ def test_distribution_contract_owns_profiles_and_mit_license_status() -> None:
         "METADATA",
         "RECORD",
         "WHEEL",
+        "entry_points.txt",
         "licenses/LICENSE",
         "licenses/NOTICE",
         "top_level.txt",
@@ -80,6 +81,8 @@ def test_project_and_conda_metadata_publish_the_same_mit_license() -> None:
 
     assert project["license"] == "MIT"
     assert project["license-files"] == ["LICENSE", "NOTICE"]
+    assert project["dependencies"] == ["numpy>=1.26,<3"]
+    assert project["optional-dependencies"]["project"] == ["sqlalchemy>=2.0,<3"]
     assert not any(
         classifier.startswith("License ::")
         for classifier in project.get("classifiers", ())
@@ -99,7 +102,7 @@ def test_project_and_conda_metadata_publish_the_same_mit_license() -> None:
     assert "licensed under the mit license" in conda_readme.lower()
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "SPDX-License-Identifier: MIT" in readme
+    assert "is released under the mit license" in readme.lower()
     assert (ROOT / "LICENSE").is_file()
     assert (ROOT / "NOTICE").is_file()
 
@@ -134,7 +137,7 @@ def test_packaging_checker_projects_the_distribution_policy() -> None:
     assert result["conda_profile"] == "local_source_base_package"
     assert result["conda_source_kind"] == "local_path"
     assert result["source_environment_schema"] == "calm.source_environments.v1"
-    assert result["source_environment_recipe_count"] == 4
+    assert result["source_environment_recipe_count"] == 1
     assert result["source_environment_provider_count"] == 5
 
 

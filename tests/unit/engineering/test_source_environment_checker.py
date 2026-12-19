@@ -15,11 +15,14 @@ REQUIRED_FILES = (
     ".gitignore",
     "pyproject.toml",
     "environments/README.md",
-    "environments/calm-chgnet.yml",
-    "environments/calm-grace.yml",
-    "environments/calm-mace.yml",
-    "environments/calm-science.yml",
+    "environments/calm.yml",
     "environments/validate_environment.py",
+    "environments/workers/chgnet-osx-arm64.yml",
+    "environments/workers/grace-osx-arm64.yml",
+    "environments/workers/mace-osx-arm64.yml",
+    "environments/workers/nequip-osx-arm64.yml",
+    "environments/workers/sevennet-osx-arm64.yml",
+    "environments/workers/uma-osx-arm64.yml",
     "engineering/architecture/current-source-environments.json",
     "engineering/qualification/qualification-matrix.json",
 )
@@ -81,7 +84,7 @@ def test_source_environment_checker_rejects_an_unowned_recipe(
 
 def test_source_environment_checker_rejects_recipe_drift(tmp_path: Path) -> None:
     root = _repository(tmp_path)
-    recipe = root / "environments" / "calm-science.yml"
+    recipe = root / "environments" / "calm.yml"
     recipe.write_text(
         recipe.read_text(encoding="utf-8").replace(
             "scipy>=1.11.2,<2",
@@ -163,3 +166,9 @@ def test_source_environment_checker_rejects_legacy_validator_logic(
         "must not retain legacy marker 'calm-base'" in error
         for error in result["errors"]
     )
+
+
+def test_source_environment_checker_rejects_unowned_worker(tmp_path: Path) -> None:
+    root = _repository(tmp_path)
+    (root / "environments/workers/unknown.yml").write_text("name: unknown\n")
+    assert any("files must exactly match ownership" in error for error in _validate(root)["errors"])

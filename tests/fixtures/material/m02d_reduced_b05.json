@@ -1,0 +1,5572 @@
+{
+  "baseline_provenance": {
+    "resolved_faces": "LiF(100): top LiF shift 0; LiF(110): top LiF shift 0; LiF(111): top Li shift 0; Li2O(100): bottom O shift 1; Li2O(110): bottom Li₂O shift 0; Li2O(111): bottom O shift 2. Baseline display labels may differ; both face composition and shift are checked.",
+    "peeled_commit": "682e09641b7085423a8186930d61368992214501",
+    "search_command": "CALM_MODE=baseline; PYTHONPATH points to tagged v1.0.0 worktree; SPGLIB_OLD_ERROR_HANDLING=False; calm-v1-baseline Python environment.",
+    "surface_termination_labels": "Baseline returned display labels and surface records; persisted Project workflow provides atom payloads and transformations. These were resolved into the same selected face chemistry and shift as the development snapshots.",
+    "tag": "v1.0.0",
+    "workflow": "Project.generate_surfaces(..., enumerate_terminations=True) semantics reproduced by v1.0.0 SlabsService._get_terminations_for_miller plus _build_slab_atoms_if_available; pair search via v1.0.0 calm.interface.pipeline.find_prototypes on materialized Slab records."
+  },
+  "comparison_policy": {
+    "candidate_discrete": "Exact canonical key membership, ordered maps, atom count, rank, Pareto annotations and complete audit counts.",
+    "candidate_metrics": "Exact full-precision equality for this matched Conda environment; no cross-environment tolerance is claimed.",
+    "retention": "Cap 1000000; every admitted member retained for all reduced-index pairs.",
+    "surface_geometry": "Element order, ASE cell, crystallographic transformations and face chemistry compare exactly. Baseline Project materialization versus standalone surface generation can differ in Cartesian coordinates by floating-point construction roundoff; recorded coordinate differences are bounded by 32*float64_epsilon*max(1, cell scale, position scale) angstrom. Exact coordinate-byte hashes are not the comparison criterion."
+  },
+  "environment": {
+    "ase": "3.30.0",
+    "numpy": "2.5.5",
+    "platform": "macOS-26.7.3-arm64-arm-64bit",
+    "python": "3.12.16",
+    "scipy": "1.18.1",
+    "spglib": "2.8.0"
+  },
+  "families": [
+    {
+      "material": "LiF",
+      "miller": [
+        1,
+        0,
+        0
+      ],
+      "terminations": [
+        {
+          "baseline_geometry_sha256": "49965e3bc90fca6143b1e7f31e550669f06af497a419d8c5c9ae2afdcd5acbd7",
+          "baseline_label": "LiF",
+          "baseline_positions_A": [
+            [
+              1.2030912610856044,
+              1.2030912610856042,
+              14.08342714768159
+            ],
+            [
+              2.6468007743868855,
+              2.646800774386885,
+              10.0
+            ],
+            [
+              1.2030912610841609,
+              1.2030912610841609,
+              10.0
+            ],
+            [
+              1.203091261087048,
+              1.203091261087048,
+              12.041713573843856
+            ],
+            [
+              2.646800774389773,
+              2.6468007743897726,
+              12.041713573843856
+            ],
+            [
+              2.646800774388329,
+              2.646800774388329,
+              14.08342714768159
+            ]
+          ],
+          "bottom": "LiF",
+          "cell_ASE_rows_A": [
+            [
+              2.88741902660545,
+              -7.768346131663496e-17,
+              0.0
+            ],
+            [
+              -7.768346131663496e-17,
+              2.88741902660545,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              24.08342714768159
+            ]
+          ],
+          "development_geometry_sha256": "49965e3bc90fca6143b1e7f31e550669f06af497a419d8c5c9ae2afdcd5acbd7",
+          "development_label": "LiF",
+          "development_positions_A": [
+            [
+              1.2030912610856044,
+              1.2030912610856042,
+              14.08342714768159
+            ],
+            [
+              2.6468007743868855,
+              2.646800774386885,
+              10.0
+            ],
+            [
+              1.2030912610841609,
+              1.2030912610841609,
+              10.0
+            ],
+            [
+              1.203091261087048,
+              1.203091261087048,
+              12.041713573843856
+            ],
+            [
+              2.646800774389773,
+              2.6468007743897726,
+              12.041713573843856
+            ],
+            [
+              2.646800774388329,
+              2.646800774388329,
+              14.08342714768159
+            ]
+          ],
+          "max_position_abs_delta_A": 0.0,
+          "n_atoms": 6,
+          "numbers": [
+            3,
+            9,
+            3,
+            9,
+            3,
+            9
+          ],
+          "shift": 0,
+          "top": "LiF",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865476,
+                -0.7071067811865476,
+                0.0
+              ],
+              [
+                0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865476,
+                -0.7071067811865476,
+                0.0
+              ],
+              [
+                0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                0,
+                0,
+                3
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "U": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              -1,
+              2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              0,
+              0
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              0,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 24.08342714768159,
+              "Lz_old": 6.125140721519321,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                1.443709513302725,
+                1.443709513302725
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 2.041713573839774,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "boundary_reembedding",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 4.083427147681588,
+              "translation_applied_z": 8.979143213082155,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        }
+      ]
+    },
+    {
+      "material": "LiF",
+      "miller": [
+        1,
+        1,
+        0
+      ],
+      "terminations": [
+        {
+          "baseline_geometry_sha256": "402db2ef8597bcff84e4eb12593c7a93f26380caa512f499f1356f067d997d3b",
+          "baseline_label": "LiF",
+          "baseline_positions_A": [
+            [
+              1.6843277655198459,
+              2.381999169479736,
+              12.887419026606894
+            ],
+            [
+              0.2406182522156771,
+              2.381999169477693,
+              11.443709513305613
+            ],
+            [
+              1.68432776552129,
+              2.381999169481778,
+              10.0
+            ],
+            [
+              1.6843277655198459,
+              0.34028559563996175,
+              12.887419026606894
+            ],
+            [
+              0.2406182522156771,
+              0.34028559563792055,
+              11.443709513305613
+            ],
+            [
+              1.68432776552129,
+              0.3402855956420035,
+              10.0
+            ]
+          ],
+          "bottom": "LiF",
+          "cell_ASE_rows_A": [
+            [
+              2.88741902660545,
+              0.0,
+              -8.231459832826679e-17
+            ],
+            [
+              0.0,
+              4.083427147679547,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              22.887419026606892
+            ]
+          ],
+          "development_geometry_sha256": "5f30193254bb8ebe1f21a08a2be6826ff05e857b36405786a5c8ddb6d3a519b5",
+          "development_label": "LiF",
+          "development_positions_A": [
+            [
+              1.6843277655198459,
+              2.381999169479736,
+              12.887419026606894
+            ],
+            [
+              0.2406182522156771,
+              2.381999169477693,
+              11.443709513305613
+            ],
+            [
+              1.68432776552129,
+              2.381999169481778,
+              10.0
+            ],
+            [
+              1.6843277655198459,
+              0.34028559563996175,
+              12.887419026606894
+            ],
+            [
+              0.2406182522156771,
+              0.34028559563792055,
+              11.443709513305613
+            ],
+            [
+              1.68432776552129,
+              0.34028559564200356,
+              10.0
+            ]
+          ],
+          "max_position_abs_delta_A": 5.551115123125783e-17,
+          "n_atoms": 6,
+          "numbers": [
+            3,
+            9,
+            3,
+            9,
+            3,
+            9
+          ],
+          "shift": 0,
+          "top": "LiF",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                -2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865475,
+                0.7071067811865475,
+                0.0
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                -0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                1,
+                1,
+                -1
+              ],
+              [
+                0,
+                3,
+                0
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865475,
+                0.7071067811865475,
+                0.0
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                -0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                3
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "U": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865475,
+                0.7071067811865475,
+                0.0
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              1,
+              -2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              1,
+              0
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              1,
+              1,
+              2
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 22.887419026606892,
+              "Lz_old": 4.331128539908174,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                -1.443709513302725,
+                -2.0417135738397736
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 2.5005782284108555,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "boundary_reembedding",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 2.887419026606893,
+              "translation_applied_z": 9.278145243350082,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        }
+      ]
+    },
+    {
+      "material": "LiF",
+      "miller": [
+        1,
+        1,
+        1
+      ],
+      "terminations": [
+        {
+          "baseline_geometry_sha256": "59ea905f11a69927f9402a642c2c58452ce0c404ca8fbe0b846d2af29b0f91b1",
+          "baseline_label": "Li",
+          "baseline_positions_A": [
+            [
+              -2.1363041437027305e-16,
+              -7.537200653276925e-34,
+              15.893919407320173
+            ],
+            [
+              -9.710562316432341e-17,
+              -3.4260316748833065e-34,
+              12.357567762926658
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              11.178783881459795
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              14.71513552585331
+            ],
+            [
+              -1.4436946192531236e-12,
+              1.6670521522747372,
+              13.536351644393521
+            ],
+            [
+              -1.4436946192531236e-12,
+              1.6670521522747372,
+              10.0
+            ]
+          ],
+          "bottom": "F",
+          "cell_ASE_rows_A": [
+            [
+              2.88741902660545,
+              1.0187246342130944e-17,
+              1.1042058178839187e-16
+            ],
+            [
+              -1.443709513302725,
+              2.5005782284108555,
+              1.1042058178839187e-16
+            ],
+            [
+              0.0,
+              0.0,
+              25.893919407320173
+            ]
+          ],
+          "development_geometry_sha256": "4b45c24bb666a234f9317c28f35f8c1539caa15ab34e9e9b8be56ddb8497b73c",
+          "development_label": "Li",
+          "development_positions_A": [
+            [
+              -2.1363041437027305e-16,
+              -7.537200653276925e-34,
+              15.893919407320173
+            ],
+            [
+              -9.710562316432341e-17,
+              -3.4260316748833065e-34,
+              12.357567762926656
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              11.178783881459793
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              14.71513552585331
+            ],
+            [
+              -1.4436946192531236e-12,
+              1.6670521522747372,
+              13.536351644393521
+            ],
+            [
+              -1.4436946192531236e-12,
+              1.6670521522747372,
+              10.0
+            ]
+          ],
+          "max_position_abs_delta_A": 1.7763568394002505e-15,
+          "n_atoms": 6,
+          "numbers": [
+            3,
+            9,
+            3,
+            9,
+            3,
+            9
+          ],
+          "shift": 0,
+          "top": "Li",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                -2.2079009673407692e-17
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                -2.2079009673407692e-17,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                2.2191831391423697e-34,
+                0.0
+              ],
+              [
+                2.2191831391423697e-34,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                -2.2079009673407692e-17
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                -2.2079009673407692e-17,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                3
+              ]
+            ],
+            "U": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                -2.2079009673407692e-17
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              1,
+              2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              1,
+              1
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              1,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 25.893919407320173,
+              "Lz_old": 7.072703288787038,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                -2.330503839499049e-16,
+                0.0
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 2.330503839499049e-16,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "already_orthogonal",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 5.8939194073201735,
+              "translation_applied_z": 9.410608059265389,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        },
+        {
+          "baseline_geometry_sha256": "a668350892c1001f50933a34505eb7f486508647be6b6c0fba71e87a600e0096",
+          "baseline_label": "F",
+          "baseline_positions_A": [
+            [
+              -1.747871868089245e-16,
+              -6.16675346759043e-34,
+              14.71513552586038
+            ],
+            [
+              -5.826239560297483e-17,
+              -2.0555844891968096e-34,
+              11.178783881466863
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              10.0
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              13.536351644393516
+            ],
+            [
+              -1.4436946192531236e-12,
+              1.6670521522747372,
+              12.357567762933726
+            ],
+            [
+              -1.4436946192531236e-12,
+              1.6670521522747372,
+              15.893919407327246
+            ]
+          ],
+          "bottom": "Li",
+          "cell_ASE_rows_A": [
+            [
+              2.88741902660545,
+              1.0187246342130944e-17,
+              1.1042058178839187e-16
+            ],
+            [
+              -1.443709513302725,
+              2.5005782284108555,
+              1.1042058178839187e-16
+            ],
+            [
+              0.0,
+              0.0,
+              25.893919407327246
+            ]
+          ],
+          "development_geometry_sha256": "61c931e2cee096836a03ff6e2a485bac3d3857a63dc100ede2035e49da2882a7",
+          "development_label": "F",
+          "development_positions_A": [
+            [
+              -1.7478718680892448e-16,
+              -6.166753467590429e-34,
+              14.71513552586038
+            ],
+            [
+              -5.826239560297483e-17,
+              -2.0555844891968096e-34,
+              11.178783881466863
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              10.0
+            ],
+            [
+              1.4437095133041689,
+              0.8335260761361184,
+              13.536351644393516
+            ],
+            [
+              -1.4436946192531236e-12,
+              1.6670521522747372,
+              12.357567762933726
+            ],
+            [
+              -1.4438056415555862e-12,
+              1.6670521522747372,
+              15.893919407327246
+            ]
+          ],
+          "max_position_abs_delta_A": 1.1102230246251565e-16,
+          "n_atoms": 6,
+          "numbers": [
+            3,
+            9,
+            3,
+            9,
+            3,
+            9
+          ],
+          "shift": 1,
+          "top": "F",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                -2.2079009673407692e-17
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                -2.2079009673407692e-17,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                2.2191831391423697e-34,
+                0.0
+              ],
+              [
+                2.2191831391423697e-34,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                -2.2079009673407692e-17
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                -2.2079009673407692e-17,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                3
+              ]
+            ],
+            "U": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                -2.2079009673407692e-17
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              1,
+              2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              1,
+              1
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              1,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 25.893919407327246,
+              "Lz_old": 7.072703288787038,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                -2.330503839499049e-16,
+                0.0
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 2.330503839499049e-16,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "already_orthogonal",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 5.893919407327247,
+              "translation_applied_z": 9.410608059270103,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        }
+      ]
+    },
+    {
+      "material": "Li2O",
+      "miller": [
+        1,
+        0,
+        0
+      ],
+      "terminations": [
+        {
+          "baseline_geometry_sha256": "808b79b658eafed22c2678e8fc29c5eefa3aeddc1e9bd67e8696835148c11d64",
+          "baseline_label": "O",
+          "baseline_positions_A": [
+            [
+              1.508223302930552,
+              0.13711120935732313,
+              12.326854381915709
+            ],
+            [
+              1.5082233029321979,
+              0.1371112093556777,
+              10.0
+            ],
+            [
+              1.5082233029305518,
+              1.7824457216451985,
+              15.81713595479276
+            ],
+            [
+              3.1535578152167814,
+              1.7824457216468437,
+              14.653708763831416
+            ],
+            [
+              3.153557815218427,
+              1.7824457216451979,
+              12.326854381915709
+            ],
+            [
+              1.508223302928907,
+              1.7824457216468441,
+              11.163427190954364
+            ],
+            [
+              3.1535578152200734,
+              1.7824457216435527,
+              10.0
+            ],
+            [
+              1.5082233029289067,
+              0.13711120935896845,
+              14.653708763831416
+            ],
+            [
+              3.1535578152200734,
+              0.1371112093556778,
+              13.490281572877052
+            ]
+          ],
+          "bottom": "Li₂",
+          "cell_ASE_rows_A": [
+            [
+              3.29066902457575,
+              -5.940861904662384e-17,
+              0.0
+            ],
+            [
+              -5.940861904662384e-17,
+              3.29066902457575,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              25.81713595479276
+            ]
+          ],
+          "development_geometry_sha256": "45a490690215555b32890276400be928884c08baf84d21a42cc0406a8f2ce210",
+          "development_label": "Li₂",
+          "development_positions_A": [
+            [
+              1.508223302930552,
+              0.13711120935732313,
+              12.326854381915709
+            ],
+            [
+              1.5082233029321976,
+              0.13711120935567767,
+              10.0
+            ],
+            [
+              1.5082233029305518,
+              1.7824457216451985,
+              15.81713595479276
+            ],
+            [
+              3.1535578152167814,
+              1.7824457216468437,
+              14.653708763831416
+            ],
+            [
+              3.153557815218427,
+              1.7824457216451979,
+              12.326854381915709
+            ],
+            [
+              1.508223302928907,
+              1.7824457216468441,
+              11.163427190954364
+            ],
+            [
+              3.1535578152200734,
+              1.7824457216435527,
+              10.0
+            ],
+            [
+              1.5082233029289067,
+              0.13711120935896845,
+              14.653708763831416
+            ],
+            [
+              3.1535578152200734,
+              0.1371112093556778,
+              13.490281572877052
+            ]
+          ],
+          "max_position_abs_delta_A": 2.220446049250313e-16,
+          "n_atoms": 9,
+          "numbers": [
+            3,
+            3,
+            8,
+            3,
+            3,
+            8,
+            3,
+            3,
+            8
+          ],
+          "shift": 0,
+          "top": "O",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                1,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865476,
+                -0.7071067811865476,
+                0.0
+              ],
+              [
+                0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865476,
+                -0.7071067811865476,
+                0.0
+              ],
+              [
+                0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                0,
+                0,
+                3
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "U": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              -1,
+              1
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              0,
+              0
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              0,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 25.81713595479276,
+              "Lz_old": 6.980563145754104,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                1.6453345122878749,
+                -1.6453345122878749
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 2.3268543819180345,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "boundary_reembedding",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 5.81713595479276,
+              "translation_applied_z": 9.418286404518165,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        },
+        {
+          "baseline_geometry_sha256": "39cd84808dba42f3af651f765226a24f3b23e48c50c95ef0c932a71fdd3ff8a9",
+          "baseline_label": "Li₂",
+          "baseline_positions_A": [
+            [
+              1.2340008842159063,
+              0.4113336280719688,
+              11.163427190961343
+            ],
+            [
+              2.8793353965054265,
+              2.0566681403581986,
+              15.817135954799738
+            ],
+            [
+              1.2340008842159063,
+              2.0566681403598444,
+              14.653708763838395
+            ],
+            [
+              2.8793353965021358,
+              2.0566681403614893,
+              13.490281572877054
+            ],
+            [
+              2.8793353965037816,
+              2.0566681403598444,
+              11.163427190961343
+            ],
+            [
+              1.2340008842142611,
+              2.0566681403614897,
+              10.0
+            ],
+            [
+              1.234000884217553,
+              0.4113336280703243,
+              15.817135954799738
+            ],
+            [
+              1.234000884214261,
+              0.41133362807361423,
+              13.490281572877054
+            ],
+            [
+              2.879335396505428,
+              0.4113336280703241,
+              12.326854381922688
+            ]
+          ],
+          "bottom": "O",
+          "cell_ASE_rows_A": [
+            [
+              3.29066902457575,
+              -5.940861904662384e-17,
+              0.0
+            ],
+            [
+              -5.940861904662384e-17,
+              3.29066902457575,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              25.81713595479974
+            ]
+          ],
+          "development_geometry_sha256": "07cfd8cef39fb1ee41c42a6334525ae8118a19d202e983812acb0de849c0a3bb",
+          "development_label": "O",
+          "development_positions_A": [
+            [
+              1.2340008842159063,
+              0.4113336280719688,
+              11.163427190961343
+            ],
+            [
+              2.8793353965054265,
+              2.0566681403581986,
+              15.817135954799738
+            ],
+            [
+              1.2340008842159063,
+              2.0566681403598444,
+              14.653708763838395
+            ],
+            [
+              2.8793353965021358,
+              2.0566681403614893,
+              13.490281572877054
+            ],
+            [
+              2.8793353965037816,
+              2.0566681403598444,
+              11.163427190961343
+            ],
+            [
+              1.2340008842142611,
+              2.0566681403614897,
+              10.0
+            ],
+            [
+              1.2340008842175527,
+              0.4113336280703243,
+              15.817135954799738
+            ],
+            [
+              1.234000884214261,
+              0.41133362807361423,
+              13.490281572877054
+            ],
+            [
+              2.879335396505428,
+              0.41133362807032403,
+              12.326854381922688
+            ]
+          ],
+          "max_position_abs_delta_A": 2.220446049250313e-16,
+          "n_atoms": 9,
+          "numbers": [
+            3,
+            3,
+            8,
+            3,
+            3,
+            8,
+            3,
+            3,
+            8
+          ],
+          "shift": 1,
+          "top": "Li₂",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                1,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865476,
+                -0.7071067811865476,
+                0.0
+              ],
+              [
+                0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865476,
+                -0.7071067811865476,
+                0.0
+              ],
+              [
+                0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                0,
+                0,
+                3
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "U": [
+              [
+                0.0,
+                0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                0.0,
+                -0.7071067811865476,
+                0.7071067811865476
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              -1,
+              1
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              0,
+              0
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              0,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 25.81713595479974,
+              "Lz_old": 6.980563145754104,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                1.6453345122878749,
+                -1.6453345122878749
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 2.3268543819180345,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "boundary_reembedding",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 5.81713595479974,
+              "translation_applied_z": 9.418286404522817,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        }
+      ]
+    },
+    {
+      "material": "Li2O",
+      "miller": [
+        1,
+        1,
+        0
+      ],
+      "terminations": [
+        {
+          "baseline_geometry_sha256": "64599bcaae22fe65ec60e2a2e6c6a58d3d96e9c6a6c0290688c0e9498f08eaed",
+          "baseline_label": "Li₂O",
+          "baseline_positions_A": [
+            [
+              3.016446605861104,
+              3.8780906365300583,
+              13.290669024577394
+            ],
+            [
+              3.0164466058594592,
+              1.5512362546143497,
+              10.0
+            ],
+            [
+              1.37111209357323,
+              2.7146634455710403,
+              13.290669024577394
+            ],
+            [
+              3.0164466058594592,
+              3.878090636532385,
+              10.0
+            ],
+            [
+              1.371112093574875,
+              3.8780906365277312,
+              11.645334512291166
+            ],
+            [
+              1.3711120935715848,
+              2.7146634455733674,
+              10.0
+            ],
+            [
+              1.371112093574875,
+              1.5512362546096958,
+              11.645334512291166
+            ],
+            [
+              3.016446605861104,
+              1.5512362546120244,
+              13.290669024577394
+            ],
+            [
+              3.0164466058627517,
+              0.3878090636506791,
+              11.645334512291166
+            ]
+          ],
+          "bottom": "Li₂O",
+          "cell_ASE_rows_A": [
+            [
+              3.29066902457575,
+              0.0,
+              -9.569674509712648e-17
+            ],
+            [
+              0.0,
+              4.653708763836069,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              23.290669024577397
+            ]
+          ],
+          "development_geometry_sha256": "b4aa7c1a8d0861237d7171d48ad07ab8de9640b84b42852413087066bb79da9d",
+          "development_label": "Li₂O",
+          "development_positions_A": [
+            [
+              3.016446605861104,
+              3.8780906365300583,
+              13.290669024577394
+            ],
+            [
+              3.0164466058594592,
+              1.5512362546143497,
+              10.0
+            ],
+            [
+              1.3711120935732297,
+              2.7146634455710403,
+              13.290669024577394
+            ],
+            [
+              3.0164466058594592,
+              3.878090636532385,
+              10.0
+            ],
+            [
+              1.371112093574875,
+              3.8780906365277312,
+              11.645334512291166
+            ],
+            [
+              1.3711120935715848,
+              2.7146634455733674,
+              10.0
+            ],
+            [
+              1.371112093574875,
+              1.5512362546096958,
+              11.645334512291166
+            ],
+            [
+              3.016446605861104,
+              1.5512362546120244,
+              13.290669024577394
+            ],
+            [
+              3.0164466058627513,
+              0.3878090636506791,
+              11.645334512291166
+            ]
+          ],
+          "max_position_abs_delta_A": 4.440892098500626e-16,
+          "n_atoms": 9,
+          "numbers": [
+            3,
+            3,
+            8,
+            3,
+            3,
+            8,
+            3,
+            3,
+            8
+          ],
+          "shift": 0,
+          "top": "Li₂O",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                2,
+                -2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865475,
+                0.7071067811865475,
+                0.0
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                -0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                1,
+                1,
+                -1
+              ],
+              [
+                0,
+                3,
+                0
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865475,
+                0.7071067811865475,
+                0.0
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                -0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.7071067811865476,
+                0.0,
+                0.7071067811865475
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                3
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "U": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.7071067811865475,
+                0.7071067811865475,
+                0.0
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              2,
+              -2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              1,
+              0
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              1,
+              1,
+              2
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 23.290669024577397,
+              "Lz_old": 4.936003536863625,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                1.6453345122878753,
+                -2.326854381918034
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 2.8498029707291583,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "boundary_reembedding",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 3.2906690245773955,
+              "translation_applied_z": 9.177332743857708,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        }
+      ]
+    },
+    {
+      "material": "Li2O",
+      "miller": [
+        1,
+        1,
+        1
+      ],
+      "terminations": [
+        {
+          "baseline_geometry_sha256": "6c44b5413032d7a1fb4af2dd8697f9e9aed4c1eec56e6d2938a4d8815519db35",
+          "baseline_label": "O",
+          "baseline_positions_A": [
+            [
+              2.534691622713732e-16,
+              -6.29128764957519e-16,
+              15.373640015064439
+            ],
+            [
+              7.454926173185994e-17,
+              -1.8503815603185963e-16,
+              11.34341000376812
+            ],
+            [
+              3.4292771888858866e-16,
+              -8.511716555433393e-16,
+              17.388755020712594
+            ],
+            [
+              1.6453345122895213,
+              0.9499343235754364,
+              10.0
+            ],
+            [
+              1.6453345122895218,
+              0.949934323575436,
+              14.030230011296311
+            ],
+            [
+              1.6453345122895215,
+              0.9499343235754362,
+              12.015115005648154
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              12.686820007536246
+            ],
+            [
+              -1.6449939660833667e-12,
+              1.8998686471537216,
+              16.717050018832555
+            ],
+            [
+              -1.645176634909242e-12,
+              1.8998686471537218,
+              14.701935013184405
+            ]
+          ],
+          "bottom": "Li",
+          "cell_ASE_rows_A": [
+            [
+              3.29066902457575,
+              -3.491494926487687e-17,
+              -5.1181800269447075e-17
+            ],
+            [
+              -1.645334512287875,
+              2.849802970729159,
+              -5.1181800269447075e-17
+            ],
+            [
+              0.0,
+              0.0,
+              27.388755020712594
+            ]
+          ],
+          "development_geometry_sha256": "21de41012962b9172d9d48723f3d96e00a5bfa71af272dc3a265eedbd8df1166",
+          "development_label": "Li",
+          "development_positions_A": [
+            [
+              2.534691622713732e-16,
+              -6.29128764957519e-16,
+              15.373640015064439
+            ],
+            [
+              7.454926173185994e-17,
+              -1.8503815603185963e-16,
+              11.343410003768122
+            ],
+            [
+              3.4292771888858866e-16,
+              -8.511716555433393e-16,
+              17.388755020712594
+            ],
+            [
+              1.6453345122895213,
+              0.9499343235754364,
+              10.0
+            ],
+            [
+              1.6453345122895218,
+              0.949934323575436,
+              14.030230011296311
+            ],
+            [
+              1.6453345122895215,
+              0.9499343235754362,
+              12.015115005648155
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              12.686820007536246
+            ],
+            [
+              -1.6449939660833667e-12,
+              1.8998686471537216,
+              16.71705001883256
+            ],
+            [
+              -1.645176634909242e-12,
+              1.8998686471537218,
+              14.701935013184405
+            ]
+          ],
+          "max_position_abs_delta_A": 3.552713678800501e-15,
+          "n_atoms": 9,
+          "numbers": [
+            3,
+            3,
+            8,
+            3,
+            3,
+            8,
+            3,
+            3,
+            8
+          ],
+          "shift": 0,
+          "top": "O",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                8.979884012183403e-18,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                4.190089855788156e-34,
+                0.0
+              ],
+              [
+                4.190089855788156e-34,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                8.979884012183403e-18,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                3
+              ]
+            ],
+            "U": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              1,
+              2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              1,
+              1
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              1,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 27.388755020712594,
+              "Lz_old": 8.060460022592627,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                3.578372395219148e-16,
+                -8.881784197001252e-16
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 9.575533380494666e-16,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "already_orthogonal",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 7.388755020712594,
+              "translation_applied_z": 9.664147499061327,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        },
+        {
+          "baseline_geometry_sha256": "eddf80140a0bf2b3c9b3b0db1c4d930f0aed329efe41ef4248affa513b198efe",
+          "baseline_label": "Li",
+          "baseline_positions_A": [
+            [
+              2.087412776153066e-16,
+              -5.181049057875994e-16,
+              14.030230011296316
+            ],
+            [
+              2.982137707579337e-17,
+              -7.401429686194011e-17,
+              10.0
+            ],
+            [
+              2.9819983423252203e-16,
+              -7.401477963734198e-16,
+              16.04534501694447
+            ],
+            [
+              1.645334512289522,
+              0.9499343235754356,
+              16.717050018824505
+            ],
+            [
+              1.6453345122895215,
+              0.9499343235754361,
+              12.686820007528187
+            ],
+            [
+              1.6453345122895213,
+              0.9499343235754364,
+              10.671705001880033
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              11.343410003768126
+            ],
+            [
+              -1.644954590304317e-12,
+              1.8998686471537218,
+              15.373640015064442
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              13.358525009416285
+            ]
+          ],
+          "bottom": "Li",
+          "cell_ASE_rows_A": [
+            [
+              3.29066902457575,
+              -3.491494926487687e-17,
+              -5.1181800269447075e-17
+            ],
+            [
+              -1.645334512287875,
+              2.849802970729159,
+              -5.1181800269447075e-17
+            ],
+            [
+              0.0,
+              0.0,
+              26.7170500188245
+            ]
+          ],
+          "development_geometry_sha256": "5f44f9230c25b37cabcf5fc23d50ca5126d9929315bfc5a24e96246121809f95",
+          "development_label": "Li",
+          "development_positions_A": [
+            [
+              2.0874127761530662e-16,
+              -5.181049057875994e-16,
+              14.030230011296315
+            ],
+            [
+              2.982137707579337e-17,
+              -7.40142968619401e-17,
+              10.0
+            ],
+            [
+              2.981998342325221e-16,
+              -7.401477963734198e-16,
+              16.04534501694447
+            ],
+            [
+              1.645334512289522,
+              0.9499343235754356,
+              16.717050018824505
+            ],
+            [
+              1.6453345122895215,
+              0.9499343235754361,
+              12.686820007528187
+            ],
+            [
+              1.6453345122895213,
+              0.9499343235754364,
+              10.671705001880033
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              11.343410003768126
+            ],
+            [
+              -1.644954590304317e-12,
+              1.8998686471537218,
+              15.37364001506444
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              13.358525009416285
+            ]
+          ],
+          "max_position_abs_delta_A": 1.7763568394002505e-15,
+          "n_atoms": 9,
+          "numbers": [
+            3,
+            3,
+            8,
+            3,
+            3,
+            8,
+            3,
+            3,
+            8
+          ],
+          "shift": 1,
+          "top": "Li",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                8.979884012183403e-18,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                4.190089855788156e-34,
+                0.0
+              ],
+              [
+                4.190089855788156e-34,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                8.979884012183403e-18,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                3
+              ]
+            ],
+            "U": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              1,
+              2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              1,
+              1
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              1,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 26.7170500188245,
+              "Lz_old": 8.060460022592627,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                3.578372395219148e-16,
+                -8.881784197001252e-16
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 9.575533380494666e-16,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "already_orthogonal",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 6.717050018824502,
+              "translation_applied_z": 9.328294998117281,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        },
+        {
+          "baseline_geometry_sha256": "4e61295c8d32da08ea2eeb7598999486e0074336ccd939b72c5d8fd0759e4093",
+          "baseline_label": "Li",
+          "baseline_positions_A": [
+            [
+              1.640078183490754e-16,
+              -4.070810466176799e-16,
+              13.35852500941628
+            ],
+            [
+              3.4292771888858866e-16,
+              -8.511716555433393e-16,
+              17.388755020712594
+            ],
+            [
+              2.534691622713732e-16,
+              -6.29128764957519e-16,
+              15.373640015064439
+            ],
+            [
+              1.6453345122895218,
+              0.9499343235754357,
+              16.045345016944466
+            ],
+            [
+              1.6453345122895215,
+              0.9499343235754362,
+              12.015115005648152
+            ],
+            [
+              1.6453345122895213,
+              0.9499343235754364,
+              10.0
+            ],
+            [
+              -1.6453593037351173e-12,
+              1.8998686471537223,
+              10.671705001888093
+            ],
+            [
+              -1.645176634909242e-12,
+              1.8998686471537218,
+              14.701935013184398
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              12.686820007536246
+            ]
+          ],
+          "bottom": "O",
+          "cell_ASE_rows_A": [
+            [
+              3.29066902457575,
+              -3.491494926487687e-17,
+              -5.1181800269447075e-17
+            ],
+            [
+              -1.645334512287875,
+              2.849802970729159,
+              -5.1181800269447075e-17
+            ],
+            [
+              0.0,
+              0.0,
+              27.388755020712594
+            ]
+          ],
+          "development_geometry_sha256": "27d86ce5c2c83f2a159434ef8698addf43788259f678ae3f1c633982af8d76e1",
+          "development_label": "O",
+          "development_positions_A": [
+            [
+              1.640078183490754e-16,
+              -4.070810466176799e-16,
+              13.35852500941628
+            ],
+            [
+              3.4292771888858866e-16,
+              -8.511716555433393e-16,
+              17.388755020712594
+            ],
+            [
+              2.534691622713732e-16,
+              -6.29128764957519e-16,
+              15.373640015064439
+            ],
+            [
+              1.6453345122895218,
+              0.9499343235754357,
+              16.045345016944466
+            ],
+            [
+              1.6453345122895215,
+              0.9499343235754362,
+              12.015115005648154
+            ],
+            [
+              1.6453345122895213,
+              0.9499343235754364,
+              10.0
+            ],
+            [
+              -1.6453593037351173e-12,
+              1.8998686471537223,
+              10.671705001888093
+            ],
+            [
+              -1.645176634909242e-12,
+              1.8998686471537218,
+              14.701935013184402
+            ],
+            [
+              -1.6451372591301922e-12,
+              1.8998686471537223,
+              12.686820007536248
+            ]
+          ],
+          "max_position_abs_delta_A": 3.552713678800501e-15,
+          "n_atoms": 9,
+          "numbers": [
+            3,
+            3,
+            8,
+            3,
+            3,
+            8,
+            3,
+            3,
+            8
+          ],
+          "shift": 2,
+          "top": "Li",
+          "transform": {
+            "L_c_tilt_row": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                2,
+                1
+              ]
+            ],
+            "M_conv_to_slab_cart": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "M_slab_to_conv_cart": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                8.979884012183403e-18,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "P_supercell_row": [
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                -1
+              ],
+              [
+                0,
+                0,
+                3
+              ]
+            ],
+            "R_align": [
+              [
+                1.0,
+                4.190089855788156e-34,
+                0.0
+              ],
+              [
+                4.190089855788156e-34,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "R_conv_to_slab": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "R_slab_to_conv": [
+              [
+                -0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                0.7071067811865476,
+                -0.4082482904638631,
+                0.5773502691896258
+              ],
+              [
+                8.979884012183403e-18,
+                0.8164965809277261,
+                0.5773502691896258
+              ]
+            ],
+            "S_conv_to_surface_col": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                1,
+                -1,
+                0
+              ],
+              [
+                0,
+                1,
+                3
+              ]
+            ],
+            "U": [
+              [
+                -0.7071067811865476,
+                0.7071067811865476,
+                8.979884012183403e-18
+              ],
+              [
+                -0.4082482904638631,
+                -0.4082482904638631,
+                0.8164965809277261
+              ],
+              [
+                0.5773502691896258,
+                0.5773502691896258,
+                0.5773502691896258
+              ]
+            ],
+            "U_inplane_col": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "c_tilt_mn": [
+              1,
+              2
+            ],
+            "construction_controls": {
+              "c_tilt_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "c_tilt_enabled": true,
+              "c_tilt_search": 6,
+              "c_tilt_singular_tolerance": 1e-12,
+              "construction_path": "primitive_bulk",
+              "policy": "bounded_surface_gauges",
+              "policy_version": 1,
+              "primitive_max_denominator": 12,
+              "primitive_reduction_max_iter": 100,
+              "stacking_boundary_policy": "fail_if_best_candidate_is_on_boundary",
+              "stacking_search_radius": 2
+            },
+            "hkl": [
+              1,
+              1,
+              1
+            ],
+            "layers": 3,
+            "miller_primitive": [
+              1,
+              1,
+              1
+            ],
+            "supercell_reference": "primitive",
+            "vacuum_info": {
+              "Lz_new": 27.388755020712594,
+              "Lz_old": 8.060460022592627,
+              "c_inplane_after": [
+                0.0,
+                0.0
+              ],
+              "c_inplane_before": [
+                3.578372395219148e-16,
+                -8.881784197001252e-16
+              ],
+              "c_xy_norm": 0.0,
+              "c_xy_norm_after": 0.0,
+              "c_xy_norm_before": 9.575533380494666e-16,
+              "canonicalization_applies_physical_strain": false,
+              "canonicalization_mode": "already_orthogonal",
+              "cell_policy": "interface_ready_slab_cell",
+              "cell_policy_version": 1,
+              "center": true,
+              "interface_ready": true,
+              "orthogonal_vacuum_axis": true,
+              "slab_thickness_z": 7.388755020712593,
+              "translation_applied_z": 9.664147499061327,
+              "unwrap_boundary_shift_z": 0.0,
+              "unwrap_first": false,
+              "vacuum_per_side": 10.0
+            },
+            "version": 1
+          }
+        }
+      ]
+    }
+  ],
+  "geometry_comparison": "Element order, cell and crystallographic transforms compare exactly. Independent baseline Project-style and standalone builders can differ in Cartesian positions by a few 1e-15 Å from floating-point evaluation; compare positions with an IEEE roundoff envelope 32*machine_epsilon*max(1,max_abs(cell),max_abs(position)), not as exact-byte geometry. The transformation matrices and selection inputs remain explicit.",
+  "pairs": [
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.013610875001177192,
+      "candidates": [],
+      "development_seconds": 0.022851624991744757,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 8,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 1,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 4,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 4,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 12,
+          "atom_lower_bound_admissible_hnf_pairs": 12,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 5,
+          "comparison_symmetry_reduction": 3,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 5,
+          "comparison_symmetry_reduction": 3,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 1,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 3,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 4,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 4,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 4,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        0,
+        0
+      ],
+      "lif_miller": [
+        1,
+        0,
+        0
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.006926457979716361,
+      "candidates": [],
+      "development_seconds": 0.013319415971636772,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 8,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 1,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 2,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 2,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 3,
+          "atom_lower_bound_admissible_hnf_pairs": 3,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 5,
+          "comparison_symmetry_reduction": 3,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 7,
+          "comparison_symmetry_reduction": 1,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 1,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 2,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 2,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 2,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 5,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        1,
+        0
+      ],
+      "lif_miller": [
+        1,
+        0,
+        0
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.007051917025819421,
+      "candidates": [],
+      "development_seconds": 0.013127207988873124,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 6,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 3,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 7,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 7,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 26,
+          "atom_lower_bound_admissible_hnf_pairs": 26,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 5,
+          "comparison_symmetry_reduction": 3,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 4,
+          "comparison_symmetry_reduction": 4,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 0,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 1,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 1,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 2,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 2,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 2,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 4,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 4,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 4,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        1,
+        1
+      ],
+      "lif_miller": [
+        1,
+        0,
+        0
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.006593959056772292,
+      "candidates": [],
+      "development_seconds": 0.013150791986845434,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 6,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 3,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 13,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 13,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 26,
+          "atom_lower_bound_admissible_hnf_pairs": 26,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 7,
+          "comparison_symmetry_reduction": 1,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 5,
+          "comparison_symmetry_reduction": 3,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 0,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 1,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 1,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 2,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 6,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 6,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 4,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 6,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 6,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        0,
+        0
+      ],
+      "lif_miller": [
+        1,
+        1,
+        0
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 4,
+      "admitted": 1,
+      "baseline_seconds": 0.00862133305054158,
+      "candidates": [
+        {
+          "d_area": 0.20366002321391838,
+          "d_cell": 0.20366002321391835,
+          "d_gamma_deg": 0.0,
+          "d_shape": 1.7663540160192472e-16,
+          "d_size": 0.8754687373538999,
+          "is_pareto": true,
+          "n_atoms_estimate": 36,
+          "pair_identity": {
+            "correspondence_orientation": "proper",
+            "key_version": 1,
+            "material_exchange_identified": false,
+            "pair_symmetry_policy": "full",
+            "primitive_pair_key": [
+              -2,
+              -3,
+              1,
+              0,
+              -2,
+              -2,
+              0,
+              1
+            ]
+          },
+          "pareto_d_cell_key": 203660023214,
+          "pareto_rank": 0,
+          "primitive_pair_key": [
+            -2,
+            -3,
+            1,
+            0,
+            -2,
+            -2,
+            0,
+            1
+          ],
+          "principal_strains": [
+            -0.07200469173558594,
+            -0.07200469173558567
+          ],
+          "rank": 0,
+          "rel_da": 0.07197359777581024,
+          "rel_db": 0.07197359777581014,
+          "score": 0.4642532463795744,
+          "supercell_a_N_tot": [
+            [
+              1,
+              -2
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "supercell_b_N_tot": [
+            [
+              0,
+              2
+            ],
+            [
+              -1,
+              0
+            ]
+          ]
+        }
+      ],
+      "development_seconds": 0.019476457964628935,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 4,
+          "unique_admitted_common_right_classes": 4,
+          "unique_admitted_primitive_pairs": 4,
+          "unique_admitted_source_pairs": 4,
+          "unique_final_pair_classes": 1
+        },
+        "pairs": {
+          "area_bound_rejected": 8,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 4,
+          "correspondence_column_pairs_tested": 8,
+          "correspondence_domains": 2,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 1,
+          "member_pairs_expanded": 2,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 9,
+          "orbit_prefilter_admitted": 1,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 8,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 1,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 3,
+          "strain_admissible_correspondences": 4,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 4,
+          "unique_source_pairs_primitiveized": 4
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 12,
+          "atom_lower_bound_admissible_hnf_pairs": 12,
+          "orbit_prefilter_surviving_hnf_pairs": 2,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 7,
+          "comparison_symmetry_reduction": 1,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 7,
+          "comparison_symmetry_reduction": 1,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 1,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 3,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 4,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 4,
+            "correspondence_column_pairs_tested": 8,
+            "correspondence_domains": 2,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 3,
+            "member_pairs_expanded": 2,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 9,
+            "orbit_prefilter_admitted": 1,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 8,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 1,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 3,
+            "strain_admissible_correspondences": 4,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 4,
+            "unique_source_pairs_primitiveized": 4
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        1,
+        0
+      ],
+      "lif_miller": [
+        1,
+        1,
+        0
+      ],
+      "pareto_count": 1,
+      "retained": 1,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.006058708066120744,
+      "candidates": [],
+      "development_seconds": 0.012337792082689703,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 8,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 1,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 6,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 6,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 12,
+          "atom_lower_bound_admissible_hnf_pairs": 12,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 7,
+          "comparison_symmetry_reduction": 1,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 4,
+          "comparison_symmetry_reduction": 4,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 1,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 3,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 4,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 6,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 6,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        1,
+        1
+      ],
+      "lif_miller": [
+        1,
+        1,
+        0
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.0068541249493137,
+      "candidates": [],
+      "development_seconds": 0.013232125085778534,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 8,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 1,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 4,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 4,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 12,
+          "atom_lower_bound_admissible_hnf_pairs": 12,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 4,
+          "comparison_symmetry_reduction": 4,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 5,
+          "comparison_symmetry_reduction": 3,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 1,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 3,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 4,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 4,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 4,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        0,
+        0
+      ],
+      "lif_miller": [
+        1,
+        1,
+        1
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.005592416971921921,
+      "candidates": [],
+      "development_seconds": 0.011866125045344234,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 8,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 1,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 1,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 1,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 3,
+          "atom_lower_bound_admissible_hnf_pairs": 3,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 4,
+          "comparison_symmetry_reduction": 4,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 7,
+          "comparison_symmetry_reduction": 1,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 1,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 2,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 1,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 1,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 5,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 3,
+            "comparison_symmetry_reduction": 1,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        1,
+        0
+      ],
+      "lif_miller": [
+        1,
+        1,
+        1
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    },
+    {
+      "accepted_descriptions": 0,
+      "admitted": 0,
+      "baseline_seconds": 0.0060056670336052775,
+      "candidates": [],
+      "development_seconds": 0.01176625001244247,
+      "enumeration": {
+        "identity_reduction": {
+          "admitted_descriptions": 0,
+          "unique_admitted_common_right_classes": 0,
+          "unique_admitted_primitive_pairs": 0,
+          "unique_admitted_source_pairs": 0,
+          "unique_final_pair_classes": 0
+        },
+        "pairs": {
+          "area_bound_rejected": 8,
+          "atom_lower_bound_rejected": 0,
+          "candidates_admitted": 0,
+          "correspondence_column_pairs_tested": 0,
+          "correspondence_domains": 0,
+          "correspondence_limit_failures": 0,
+          "index_pairs_scheduled": 1,
+          "member_pairs_expanded": 0,
+          "nonprimitive_repetitions": 0,
+          "orbit_pairs_considered": 2,
+          "orbit_prefilter_admitted": 0,
+          "orbit_prefilter_inconclusive": 0,
+          "orbit_prefilter_rejected": 2,
+          "primitive_atom_rejected": 0,
+          "primitive_classes_created": 0,
+          "primitiveization_cache_hits": 0,
+          "sources_aggregated_by_pair_key": 0,
+          "strain_admissible_correspondences": 0,
+          "strict_strain_rejected": 0,
+          "unimodular_correspondences_tested": 0,
+          "unique_source_pairs_primitiveized": 0
+        },
+        "search_space": {
+          "area_admissible_hnf_pairs": 12,
+          "atom_lower_bound_admissible_hnf_pairs": 12,
+          "orbit_prefilter_surviving_hnf_pairs": 0,
+          "raw_hnf_pairs": 64,
+          "searchable_hnf_pairs": 64
+        },
+        "surface_A": {
+          "admitted_members": 8,
+          "comparison_orbits": 4,
+          "comparison_symmetry_reduction": 4,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        },
+        "surface_B": {
+          "admitted_members": 8,
+          "comparison_orbits": 4,
+          "comparison_symmetry_reduction": 4,
+          "condition_rejected": 0,
+          "hnf_generated": 8,
+          "reduction_failed": 0
+        }
+      },
+      "enumeration_by_k": {
+        "pairs": [
+          {
+            "area_bound_rejected": 1,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 1,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 3,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 0,
+            "k": 2,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 0,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 0,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          },
+          {
+            "area_bound_rejected": 4,
+            "atom_lower_bound_rejected": 0,
+            "candidates_admitted": 0,
+            "correspondence_column_pairs_tested": 0,
+            "correspondence_domains": 0,
+            "correspondence_limit_failures": 0,
+            "index_pairs_scheduled": 1,
+            "k": 3,
+            "member_pairs_expanded": 0,
+            "nonprimitive_repetitions": 0,
+            "orbit_pairs_considered": 2,
+            "orbit_prefilter_admitted": 0,
+            "orbit_prefilter_inconclusive": 0,
+            "orbit_prefilter_rejected": 2,
+            "primitive_atom_rejected": 0,
+            "primitive_classes_created": 0,
+            "primitiveization_cache_hits": 0,
+            "sources_aggregated_by_pair_key": 0,
+            "strain_admissible_correspondences": 0,
+            "strict_strain_rejected": 0,
+            "unimodular_correspondences_tested": 0,
+            "unique_source_pairs_primitiveized": 0
+          }
+        ],
+        "surface_A": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ],
+        "surface_B": [
+          {
+            "admitted_members": 1,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 0,
+            "condition_rejected": 0,
+            "hnf_generated": 1,
+            "k": 1,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 3,
+            "comparison_orbits": 1,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 3,
+            "k": 2,
+            "reduction_failed": 0
+          },
+          {
+            "admitted_members": 4,
+            "comparison_orbits": 2,
+            "comparison_symmetry_reduction": 2,
+            "condition_rejected": 0,
+            "hnf_generated": 4,
+            "k": 3,
+            "reduction_failed": 0
+          }
+        ]
+      },
+      "li2o_miller": [
+        1,
+        1,
+        1
+      ],
+      "lif_miller": [
+        1,
+        1,
+        1
+      ],
+      "pareto_count": 0,
+      "retained": 0,
+      "truncated": false
+    }
+  ],
+  "qualification": "Reduced-cost M02d only; does not replace the max-index-50 full B05 release qualification.",
+  "schema": "calm.m02d.reduced_b05.v1",
+  "selection_rule": "Regression selectors: exact requested A-top or B-bottom composition and explicit shift. The small shift values were chosen to obtain the face compositions recorded; these are reproducibility selectors, not physical-preference claims. Legacy baseline termination labels are recorded separately because they can name a different termination descriptor while defining the same ordered contact faces.",
+  "selectors": {
+    "Li2O:100": {
+      "face": "bottom",
+      "label": "O",
+      "shift": 1
+    },
+    "Li2O:110": {
+      "face": "bottom",
+      "label": "Li₂O",
+      "shift": 0
+    },
+    "Li2O:111": {
+      "face": "bottom",
+      "label": "O",
+      "shift": 2
+    },
+    "LiF:100": {
+      "face": "top",
+      "label": "LiF",
+      "shift": 0
+    },
+    "LiF:110": {
+      "face": "top",
+      "label": "LiF",
+      "shift": 0
+    },
+    "LiF:111": {
+      "face": "top",
+      "label": "Li",
+      "shift": 0
+    }
+  },
+  "settings": {
+    "layers": 3,
+    "max_atoms": 1000,
+    "max_candidates": 1000000,
+    "max_principal_strain": 0.1,
+    "max_supercell_index": 3,
+    "mismatch_weight": 0.5,
+    "vacuum_A_per_side": 10.0
+  },
+  "total_search_seconds": {
+    "baseline": 0.06731545913498849,
+    "development": 0.13112779112998396
+  }
+}

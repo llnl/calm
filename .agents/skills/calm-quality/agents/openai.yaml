@@ -1,0 +1,3 @@
+interface:
+  display_name: "CALM Quality"
+  short_description: "Check regression evidence and failure coverage"

@@ -46,9 +46,11 @@ def _apply_deformation_gradient(atoms: Any, deformation_gradient: np.ndarray) ->
 def _rotate_atoms_cartesian(atoms: Any, R: np.ndarray) -> None:
     """Rotate atoms (positions + cell) in Cartesian coordinates, in-place."""
 
-    Rm = np.asarray(R, dtype=float)
-    if Rm.shape != (3, 3):
-        raise ValueError(f"Expected 3x3 rotation matrix; got shape {Rm.shape}")
+    from calm.slab.oriented.cell_contract import _proper_rotation
+
+    # A signed lattice map can restore cell handedness while leaving the
+    # motif mirrored. Check the physical map itself before moving atoms.
+    Rm = _proper_rotation(R, name="Physical atom placement")
 
     atoms.positions = np.asarray(atoms.positions, dtype=float) @ Rm.T
     _set_atoms_cell_no_scale(atoms, _cell_array(atoms) @ Rm.T)

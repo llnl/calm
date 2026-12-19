@@ -8,12 +8,12 @@ import json
 from math import sqrt
 from typing import Any
 
-from calm.project.domain.contracts.slab_record import (
+from calm.slab.record_contract import (
     SLAB_RECORD_SCHEMA,
     SLAB_RECORD_VERSION,
     canonical_slab_record_payload,
 )
-from calm.project.domain.identity_v2 import (
+from calm.project.identity_v2 import (
     persisted_entity_uid_v2,
     slab_identity_payload,
 )

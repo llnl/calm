@@ -4,10 +4,6 @@ import math
 
 import numpy as np
 
-from calm.public.records.characterization import (
-    MaterialCharacterization,
-    SurfaceCharacterization,
-)
 from calm.structure.characterization import (
     MASS_DENSITY_CONVERSION_G_CM3_PER_AMU_A3,
     MATERIAL_CHARACTERIZATION_CONTRACT,
@@ -209,27 +205,3 @@ def test_surface_characterization_records_provided_geometry_when_atoms_are_absen
         "vacuum_A": "provided",
     }
     assert data["reservoir_status"] == "unknown"
-
-
-def test_public_records_recompute_contract_status_instead_of_trusting_payload() -> None:
-    material = MaterialCharacterization.from_mapping(
-        {
-            "schema": "calm.material_characterization.v1",
-            "contract_status": "complete_v1",
-            "composition": {"Li": 1},
-        }
-    )
-    assert material.contract_status == "legacy_unrecorded"
-
-    invalid_surface = SurfaceCharacterization.from_mapping(
-        {
-            "schema": "calm.surface_characterization.v1",
-            "contract": {"policy": "wrong", "version": 1},
-            "contract_status": "complete_v1",
-        }
-    )
-    assert invalid_surface.contract_status == "invalid"
-
-    complete = MaterialCharacterization.from_mapping(material_characterization_data(_lif_bulk()))
-    assert complete.contract_status == "complete_v1"
-    assert characterization_contract_status(complete.to_dict(), kind="material") == "complete_v1"

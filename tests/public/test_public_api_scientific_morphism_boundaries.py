@@ -19,11 +19,11 @@ def test_scientific_kernel_names_are_absent_from_the_public_registry() -> None:
         "compute_strain_state",
         "build_interface",
         "compute_interfacial_energy",
-        "search_interfaces",
         "search_interface_grid",
     }
     assert kernels.isdisjoint(api.PUBLIC_EXPORTS)
     assert kernels.isdisjoint(api._EXPORT_MAP)
+    assert "search_interfaces" in api.PUBLIC_EXPORTS
 
 
 def test_implementation_namespaces_are_not_documented_as_user_imports() -> None:
@@ -36,4 +36,4 @@ def test_implementation_namespaces_are_not_documented_as_user_imports() -> None:
     for namespace in contract["internal_namespaces"]:
         assert namespace not in supported
         assert f"| {namespace}." not in import_table
-    assert "one Project-centered public API" in text
+    assert "standalone science and optional snapshot management" in text

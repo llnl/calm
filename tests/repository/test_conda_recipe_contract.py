@@ -30,7 +30,6 @@ def test_conda_recipe_contract_is_exact_and_current() -> None:
     assert result["run_requirements"] == [
         "python >=3.10,<3.13",
         "numpy >=1.26,<3",
-        "sqlalchemy >=2.0,<3",
     ]
     assert payload["dependency_policy"]["science"] == "not_bundled"
     assert payload["publication"] == {
@@ -70,8 +69,9 @@ def test_conda_package_smoke_is_recipe_owned_and_dependency_light() -> None:
     assert "from __future__ import" not in source
     assert "EXPECTED_DEPENDENCIES" in source
     assert "EXPECTED_BUILD_NUMBER = 0" in source
-    assert "callable(calm.open_project)" in source
-    assert "project.path is not None" in source
+    assert "callable(calm.SearchSettings)" in source
+    assert "callable(calm.open_project)" not in source
+    assert "TemporaryDirectory" not in source
     assert "pytest" not in source
 
 

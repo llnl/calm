@@ -129,12 +129,15 @@ def test_supercell_recipe_requires_exact_index_and_explicit_reflection() -> None
 
 def test_common_build_gauge_reflects_only_an_orientation_reversed_side() -> None:
     primitive = np.vstack([np.eye(2, dtype=int), np.diag([-1, 1])])
-    build, right, rotation_a, rotation_b = coupled._common_right_build(
+    build, right, aligned_a, aligned_b = coupled._common_right_build(
         primitive,
         basis_a=np.eye(2),
         basis_b=np.eye(2),
     )
 
+    rotation_a, rotation_b = aligned_a.rotation, aligned_b.rotation
+    np.testing.assert_array_equal(aligned_a.physical, rotation_a @ build[:2, :])
+    np.testing.assert_array_equal(aligned_b.physical, rotation_b @ build[2:, :])
     assert round(np.linalg.det(right)) == 1
     assert np.array_equal(primitive @ right, build)
     assert round(np.linalg.det(rotation_a)) == 1
@@ -291,6 +294,8 @@ def test_build_interface_uses_primitive_maps_and_stamps_pair_policy(
             lower_indices=np.array([0], dtype=int),
             upper_indices=np.array([1], dtype=int),
             deformation_accounting=deformation_accounting,
+            periodic_gap=kwargs["periodic_gap"],
+            legacy_external_vacuum=False,
         )
 
     monkeypatch.setattr(pipeline, "build_interface_atoms", fake_build_interface_atoms)
@@ -316,6 +321,8 @@ def test_build_interface_uses_primitive_maps_and_stamps_pair_policy(
     assert interface.atoms.info["calm:pair_symmetry_policy"] == "full"
     assert interface.atoms.info["calm:correspondence_orientation"] == "proper"
     assert interface.atoms.info["calm:material_exchange_identified"] is False
+    assert interface.atoms.info["calm:normal_contact_convention"] == "periodic_bicrystal_two_contacts"
+    assert interface.atoms.info["calm:periodic_gap"] == captured["periodic_gap"]
     accounting = interface.atoms.info["calm:slab_deformation_accounting"]
     assert accounting["policy"] == "composed_slab_deformation"
     assert accounting["version"] == 1

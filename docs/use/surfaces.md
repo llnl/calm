@@ -1,207 +1,251 @@
 # Surfaces and terminations
 
-<p class="calm-lede">
-Generate finite surface slabs from saved bulk materials, inspect the alternatives, and select the exact contact-facing terminations used by an interface model.
-</p>
+<p class="calm-lede">Generate finite slabs from a bulk Material, inspect available face terminations, and explicitly choose the ordered contact surfaces for matching.</p>
 
-## Outcome
+## Generate and select
 
-The project contains explicit oriented surface models selected by material, Miller index, and termination. Downstream searches can therefore refer to the intended contact faces without relying on list order or an implicit “best” termination.
+Choose the signed Miller indices in the standardized conventional cell.
+Changing orientation changes which translations lie in the plane.
+Reversing all signs reverses the normal, so check the face order again.
+At fixed orientation, the cut (`termination_shift`) selects the stacking
+sequence at the boundary. Changing the thickness can change the opposite
+face and the number of atoms in every candidate. Compare **both** faces
+and composition before attributing a change in energy to thickness alone.
 
-## When to use it
-
-Use this workflow after the required bulk material states are saved and before an interface search. Return to it when changing:
-
-- surface orientation;
-- slab thickness or layer count;
-- vacuum thickness;
-- top or bottom termination; or
-- the material state from which the surface is generated.
-
-These changes define a different physical model and should not be hidden inside search tuning.
-
-## Prerequisites
-
-The parent material must have a valid periodic bulk structure.
+Start with [the LiF slab](../learn/first-interface.md#choose-which-planes-touch).
+The [surface generation reference](../reference/api/inputs-settings.md#generate-surfaces)
+gives the sizing options.
 
 ```python
-from calm import open_project
+import calm
 
-project = open_project("interface-study.calm")
-print(project.material("LiF").summary())
-```
-
-Choose either an exact layer count or a target physical thickness where the surface backend requires one size mode. Vacuum is measured in ångström.
-
-## Scientific decisions
-
-### Choose the orientation
-
-Miller indices define the bulk plane normal used to construct a surface model. CALM can enumerate and save models for several orientations, but it does not determine which orientation is experimentally exposed or stable.
-
-### Choose a finite slab
-
-The slab must be thick enough that the interior represents the intended bulk-like environment for the downstream calculation. More layers generally increase cost and may change available terminations.
-
-Vacuum separates periodic slab images normal to the surface. Its adequacy depends on the calculator and the quantity being evaluated.
-
-### Choose the contact face explicitly
-
-A finite slab has ordered top and bottom faces. In the normal interface assembly convention, side A contributes its top face and side B contributes its bottom face. The contacting chemistry therefore depends on both the selected surface and which side of the interface it occupies.
-
-CALM enumerates distinct terminations when requested. CALM does not infer the physically correct termination from stoichiometry, atom count, or sort order.
-
-## Minimal procedure
-
-### Generate surfaces
-
-```python
-from calm import open_project
-
-project = open_project("interface-study.calm")
-project.generate_surfaces(
-    ["LiF", "Li2O"],
-    millers=[(1, 0, 0), (1, 1, 0)],
+material = calm.Material.from_ase(calm.tutorial_structure("lif"))
+surfaces = calm.generate_surfaces(
+    material,
+    miller=(1, 0, 0),
     layers=4,
-    vacuum=15.0,
-    enumerate_terminations=True,
 )
+for slab in surfaces:
+    print(slab.termination_shift, slab.termination_bottom, slab.termination_top)
+
+surface_a = surfaces.one(termination_top="LiF", termination_shift=0)
+print(surface_a.miller, surface_a.termination_top)
+print(surface_a.generation["construction"])
 ```
 
-The call saves every generated surface in deterministic material, orientation, and termination order. Treat that order as presentation, not as a scientific ranking.
+`layers` selects the finite slab repeat count. `thickness` can be used instead
+when a target normal span is preferable. They are alternative sizing modes.
+By default CALM adds no vacuum. Read `thickness_A` for the actual atom span
+and `cut_fractional` for the cut within one stacking step.
+`parent_normal_repeat_order` counts the steps in the shortest exact normal
+translation of the parent lattice. `parent_phase_steps` is the remainder
+after dividing the slab's step count by that order. A zero remainder means
+the parent lattice closes. It does not establish equivalent interface
+chemistry or convergence with thickness.
 
-### Inspect the alternatives
+For an A/B interface, CALM uses the selected **top face of A** and the selected
+**bottom face of B** as one contact. Choose both faces explicitly:
 
 ```python
-surfaces = project.surfaces()
-surfaces.to_table(view="characterization").display()
+li2o = calm.Material.from_ase(calm.tutorial_structure("li2o"))
+surface_b = calm.generate_surfaces(
+    li2o, miller=(1, 0, 0), layers=4
+).one(termination_bottom="O", termination_shift=1)
 ```
 
-Filter before selecting:
+If `SurfaceCollection.one()` raises `LookupError`, compare the available
+faces with the request and correct or remove a conflicting criterion.
+For `calm.AmbiguousSelectionError`, narrow the choices by specifying
+the other face or `termination_shift`. Enumeration order is not a surface-stability ranking. CALM does not
+infer the physically preferred cleavage or termination.
+
+For a molecular crystal, [check which bonds the selected cut preserves](../understand/molecular-cuts.md).
+
+If termination classification exhausts the stacking search, CALM could
+not establish a periodic stacking translation within 96 repeats at
+a fractional tolerance of 10⁻⁸. The error identifies the Miller indices
+and the closest repeat, which still exceeds the tolerance. A finite
+slab may still be geometrically possible. Check `miller` against the
+standardized conventional basis in `material.conventional_atoms().cell`
+before considering another orientation. Increasing the slab
+thickness or vacuum does not change the classification bound.
+
+## Preview thickness before building
+
+Use `calm.preview_thickness` to compare slab sizes for every registered
+cut. For example, the outermost atoms of Li₂O(111) can be closer together
+on one termination than on another, even at the same step count.
 
 ```python
-li2o_100 = project.surfaces(material="Li2O", miller=(1, 0, 0))
-li2o_100.to_table().display()
+import calm
+
+oxide = calm.tutorial_structure("li2o")
+rows = calm.preview_thickness(oxide, miller=(1, 1, 1), thickness=7.0)
+for row in rows:
+    print(row["termination_shift"], row["minimum"]["layers"],
+          row["exact"]["layers"], row["generation"]["layers"])
 ```
 
-### Select exact contact faces
+| Shift | Top / bottom | Minimum steps | Exactly closing steps | Current generation steps |
+| ---: | --- | ---: | ---: | ---: |
+| 0 | O / Li | 3 | 3 | 4 |
+| 1 | Li / Li | 4 | 6 | 4 |
+| 2 | Li / O | 3 | 3 | 4 |
+
+- `minimum` gives the smallest count meeting the target for that cut,
+  allowing 0.0001 Å of numerical tolerance.
+- `exact` gives the first compatible count that also completes a whole
+  number of parent lattice repeats. For shift 1 this means 18 atoms
+  spanning 14.778 Å, well above the 7 Å request.
+- `generation` predicts the shared count used by
+  `generate_surfaces(..., thickness=7.0)`. CALM starts with an estimate
+  from conventional plane spacing and requires every cut to meet the target.
+
+<figure class="calm-figure" markdown>
+
+[![Three four-step Li₂O(111) cuts aligned on their bottom planes. The two Li faces of shift 1 are closer together than the outer planes of shifts 0 and 2.](../assets/figures/use/oxide-thickness.svg)](../assets/figures/use/oxide-thickness.svg)
+  <figcaption>The three slabs generated for the 7 Å target each contain twelve atoms per primitive surface cell. Each side view shows two in-plane repeats. The brackets measure the occupied span. The dashed line marks the requested minimum above the bottom plane.</figcaption>
+</figure>
+
+Inspect `thickness_A`, `overshoot_A` and `n_atoms` in each size before
+choosing. Counts are for one primitive surface cell. If
+`row["generation"]["within_layer_limit"]` is false, automatic generation
+would reject the request. A small stacking shift within tolerance can
+still give an enormous exact repeat in the stored lattice. Check the
+size before using an explicit count.
+
+To build the six-step Li/Li model deliberately, use
+`calm.generate_surfaces(oxide, miller=(1, 1, 1), layers=6).one(termination_shift=1)`.
+Previewing leaves the input unchanged and requires no project or calculator.
+
+## Use surfaces directly or save them
+
+Standalone surfaces are ready for matching:
 
 ```python
-surface_a = project.surface(
-    material="LiF",
-    miller=(1, 0, 0),
-    termination="LiF",
-    termination_shift=0,
-)
-
-surface_b = project.surface(
-    material="Li2O",
-    miller=(1, 0, 0),
-    termination_bottom="O",
-    termination_shift=1,
-)
+search = calm.search_interfaces(surface_a, surface_b)
 ```
 
-The second selection states that the bottom face of the Li₂O slab—the face used on side B—is O terminated.
-
-## Inspect the result
-
-A selected surface exposes user-relevant geometry and characterization:
+For a study that must be reopened, save the exact inputs:
 
 ```python
-print(surface_a.summary())
-print(surface_a.characterize().summary())
-
-atoms = surface_a.to_ase()
-print(atoms.cell)
-print(atoms.pbc)
+with calm.open_project("interface-study.calm") as project:
+    project.save(material, name="lif")
+    project.save(surface_a, name="lif-100-top-lif")
+    project.save(li2o, name="li2o")
+    project.save(surface_b, name="li2o-100-bottom-o")
 ```
 
-Export selected surfaces through the project:
+## Build a dense periodic bicrystal
+
+CALM keeps **c** perpendicular to
+the **a–b** plane even for (111) layers that stack with a lateral offset.
+The in-plane vectors **a** and **b** can meet at an oblique angle.
 
 ```python
-project.export_surfaces(
-    surface_a.id_short,
-    surface_b.id_short,
-    directory="exports/surfaces",
-    format="vasp",
-)
+import calm
+
+cu = calm.generate_surfaces(calm.tutorial_structure("cu"), miller=(1, 1, 1), layers=2).one()
+ni = calm.generate_surfaces(calm.tutorial_structure("ni"), miller=(1, 1, 1), layers=2).one()
+matches = calm.search_interfaces(cu, ni, max_principal_strain=0.07, max_supercell_index=3)
+bicrystal = matches.best.build(alpha=0.5, gap=2.4, translation=(0.2, 0.35))
+print(bicrystal.to_ase().cell)
 ```
 
-For a broad export by criteria:
+Here the Cu top and Ni bottom are 2.4 Å apart. The Ni top and Cu bottom
+are also 2.4 Å apart across the periodic boundary. Set `periodic_gap`
+only to change the second spacing. For example, `cu` has two of the three
+steps in an FCC (111) repeat. Its **c** axis is normal to the surface,
+yet the parent stacking has not returned to its starting position.
+
+## Grow Cu without changing either contact
+
+Keep Ni(111) at three steps. Add one full ABC repeat of Cu(111) at a
+time so that both Cu faces return to the same stacking phase. Here we
+use a single in-plane cell on each side and hold the strain partition,
+registry and gaps fixed.
 
 ```python
-project.export_surfaces(
-    materials=["LiF", "Li2O"],
-    millers=[(1, 0, 0)],
-    directory="exports/surfaces-100",
-)
+import calm
+
+cu_bulk = calm.tutorial_structure("cu")
+ni = calm.generate_surfaces(calm.tutorial_structure("ni"), miller=(1, 1, 1), layers=3).one()
+series = []
+for steps in (3, 6, 9):
+    cu = calm.generate_surfaces(cu_bulk, miller=(1, 1, 1), layers=steps).one()
+    match = calm.search_interfaces(
+        cu, ni, max_supercell_index=1, max_principal_strain=0.05,
+        surface_symmetry_mode="identity_only",
+    ).best
+    model = match.build(alpha=0.5, gap=2.4, translation=(0.0, 0.0))
+    series.append(model)
+    phase = cu.generation["construction"]["parent_phase_steps"]
+    print(steps, phase, round(cu.thickness, 3), len(model.to_ase()))
 ```
 
-## Interpretation
+| Cu steps | Cu phase | Cu atom span (Å) | Bicrystal atoms |
+| ---: | ---: | ---: | ---: |
+| 3 | 0 | 4.168 | 6 |
+| 6 | 0 | 10.421 | 9 |
+| 9 | 0 | 16.674 | 12 |
 
-A saved surface is a finite periodic slab derived from one saved bulk state under explicit orientation, size, vacuum, and termination choices. It is an input model, not a prediction of the equilibrium surface.
+For these inputs the best match keeps the same two supercell maps and
+rotations. In other searches the ranking can change with thickness.
+Before comparing energies, verify the maps and rotations and compare
+the species and positions at **both** contacts in a common frame.
+If you add just one Cu step and realign the first contact, the registry
+across the periodic boundary can change even when both gaps still
+measure 2.4 Å.
 
-Changing the contact termination changes the interface chemistry even when the Miller indices and coherent matching settings remain identical. Search results from different terminations should therefore be treated as different scientific cases.
+The four-plane comparison below adjusts the Ni translation to restore
+the interior registry of the three-plane model. Follow the top two
+rows across the periodic contact. The first Cu plane of the next
+repeat now sits directly above the last Ni plane.
 
-## Common variations
+<figure class="calm-figure" markdown>
 
-### Generate by physical thickness
+[![With three or six Cu planes the next Cu image occupies site A above Ni at C. With four Cu planes both occupy site C.](../assets/figures/use/cu-stacking.svg)](../assets/figures/use/cu-stacking.svg)
+  <figcaption>A, B and C label lateral positions in the close-packed stacking sequence. The dashed lines mark the two 2.4 Å contacts. Ni has three planes in every model. The extra Cu row above Ni belongs to the next repeat.</figcaption>
+</figure>
+
+## Understand a rejected thickness request
+
+The `thickness` target measures the distance between the outermost atomic
+planes. CALM allows up to ten steps for this sizing mode.
 
 ```python
-project.generate_surfaces(
-    "LiF",
-    millers=[(1, 1, 1)],
-    thickness=18.0,
-    vacuum=20.0,
-)
+import calm
+
+cu_bulk = calm.tutorial_structure("cu")
+try:
+    calm.generate_surfaces(cu_bulk, miller=(2, 1, 0), thickness=7.5)
+except ValueError as error:
+    print(error)
 ```
 
-Do not supply both `layers` and `thickness` when the construction mode treats them as mutually exclusive.
+Ten Cu(210) steps span only 7.265 Å. The error reports that shift 0
+needs 11 steps, exceeding `max_n_layers=10`. If you want exactly 11
+steps, use `layers=11` **instead of** `thickness`. This satisfies the
+span but changes the stacking phase. For whole repeats of this Cu(210)
+lattice the next choice is 20 steps, spanning 15.337 Å. Check the
+resulting atom count before committing to the larger model.
 
-### Generate only one canonical termination
+## Export an isolated slab
+
+Request padding explicitly for a separate surface calculation.
 
 ```python
-project.generate_surfaces(
-    "LiF",
-    millers=[(1, 0, 0)],
-    layers=6,
-    vacuum=15.0,
-    enumerate_terminations=False,
-)
+isolated = calm.generate_surfaces(
+    calm.tutorial_structure("cu"), miller=(1, 1, 1), layers=2, vacuum=8.0
+).one()
+calm.export(isolated, "Cu111.POSCAR", metadata="json")
 ```
 
-Use this only when the reduced termination policy is scientifically intentional. It is not a replacement for considering chemically distinct faces.
+The POSCAR retains 8 Å on each side, giving 16 Å between periodic images.
+The companion records the construction and exported atom order. With no
+added padding, `surface.vacuum` can still include a natural interlayer
+spacing across the cell boundary. Neither spacing sets the bicrystal gaps.
 
-### Select by stable identifier
-
-```python
-surface = project.surface("s_<short identifier>")
-```
-
-Identifiers are useful after inspecting the surface table and are safer than repeating a long filter in a later script.
-
-## Common problems
-
-### More terminations were generated than expected
-
-Inspect `termination_top`, `termination_bottom`, and `termination_shift`. Different cleavage shifts can produce distinct ordered faces even when the orientation is the same.
-
-### A surface query is ambiguous
-
-Add the exact material, Miller index, termination labels, and shift, or select the short identifier from the table. CALM will not select a face implicitly.
-
-### The slab is empty or has incompatible periodicity
-
-Review the parent bulk, Miller index, thickness or layer count, and surface-generation diagnostics. Do not proceed to matching with an invalid slab.
-
-### The chosen contact face is reversed
-
-Remember the assembly convention: side A uses its top face and side B uses its bottom face. Swap the surfaces or select the opposite ordered termination deliberately.
-
-## Exact API
-
-- [`Project.generate_surfaces`, `surfaces`, `surface`, and `export_surfaces`](../reference/api/project.md)
-- [Generated surfaces and surface collections](../reference/api/returned-objects.md)
-- [Surface-model interpretation](../understand/surface-models.md)
-- [Surface cells and supercells](../understand/surface-supercells.md)
+For work of separation or adhesion, CALM isolates the actual interface
+blocks. [Set `reference_vacuum` when evaluating the references](relax-evaluate.md#choose-and-calculate-references).
+It defaults to 10 Å per side, independent of surface generation.

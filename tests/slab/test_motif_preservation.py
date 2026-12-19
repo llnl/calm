@@ -1,3 +1,6 @@
+from collections import Counter
+from itertools import product
+
 import numpy as np
 from ase import Atoms
 from ase.build import bulk
@@ -119,3 +122,26 @@ def test_motif_position_preservation_custom_low_symmetry_species_aware():
     u, v, w, m = compute_primitive_surface_basis(2, 1, 3, A_conv, A_prim, max_denominator=256)
     T = np.column_stack([u, v, 2 * w]).astype(int)
     _assert_species_preserving_supercell(atoms, T)
+
+
+def test_distinct_integer_image_cosets_per_site():
+    atoms = custom_low_symmetry_motif_cell()
+    # Independent ASE row basis. Eliminate a lattice translation left
+    # to right using the upper triangle. Each diagonal residue is unique.
+    rows = np.array([[2, 1, -1], [0, 3, 1], [0, 0, 2]])
+    diagonal = np.diag(rows)
+    representatives = set(product(*(range(d) for d in diagonal)))
+    assert len(representatives) == 12
+    result = make_supercell_col(atoms, rows.T)
+    np.testing.assert_allclose(result.cell.array, rows @ atoms.cell.array, atol=1e-12, rtol=0)
+    assert Counter(result.symbols) == dict.fromkeys(atoms.symbols, 12)
+    origin = dict(zip(atoms.symbols, atoms.positions, strict=True))
+    observed = Counter()
+    for symbol, point in zip(result.symbols, result.positions, strict=True):
+        translation = np.linalg.solve(atoms.cell.array.T, point - origin[symbol])
+        image = np.rint(translation).astype(int)
+        np.testing.assert_allclose(translation, image, atol=1e-11, rtol=0)
+        for i, row in enumerate(rows):
+            image -= (image[i] // diagonal[i]) * row
+        observed[symbol, tuple(image)] += 1
+    assert observed == Counter(product(atoms.symbols, representatives))

@@ -11,7 +11,7 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "examples" / "deformation_accounting.py"
+SCRIPT = ROOT / "examples" / "standalone" / "deformation_accounting.py"
 
 
 def _load_example_module():

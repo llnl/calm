@@ -79,6 +79,7 @@ def test_registry_is_authoritative_for_creation_and_public_projection() -> None:
 
     spec = CalculatorSpec(family="dummy", model="alias")
     assert make_calculator(spec, registry=registry) == {"built_for": "normalized"}
+    assert make_calculator(spec, registry=registry, quiet=True) == {"built_for": "normalized"}
     assert list_models("dummy", registry=registry) == ("normalized",)
 
     info = list_providers(registry=registry)

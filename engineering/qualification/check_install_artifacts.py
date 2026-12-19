@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import venv
 from importlib import metadata
 from pathlib import Path
 
@@ -30,7 +29,7 @@ MINIMUM_CONSTRAINTS = (
     / "constraints"
     / "minimum-py310-py312.txt"
 )
-CURRENT_TARGETS = ("base", "science", "dataframe", "plot", "viz")
+CURRENT_TARGETS = ("base", "science", "project", "dataframe", "plot", "viz")
 MINIMUM_TARGETS = ("base", "science")
 
 
@@ -64,6 +63,17 @@ def _run(
 
 def _venv_python(root: Path) -> Path:
     return root / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+
+
+def _create_smoke_environment(environment: Path) -> Path:
+    # In a symlinked macOS Python 3.10 venv, _base_executable can still
+    # name the venv launcher. Resolve the symlink before creating a sibling.
+    base_executable = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
+    _run(
+        [str(base_executable), "-I", "-m", "venv", "--clear", str(environment)],
+        cwd=environment.parent,
+    )
+    return _venv_python(environment)
 
 
 def _sha256(path: Path) -> str:
@@ -153,7 +163,8 @@ def _artifact_requirement(artifact: Path, target: str) -> str:
     uri = artifact.resolve().as_uri()
     if target == "base":
         return f"calm @ {uri}"
-    return f"calm[{target}] @ {uri}"
+    extras = "science,project" if target == "project" else target
+    return f"calm[{extras}] @ {uri}"
 
 
 def _install_smoke(
@@ -166,8 +177,7 @@ def _install_smoke(
     constraints: Path | None,
     pip_arguments: tuple[str, ...],
 ) -> dict[str, object]:
-    venv.EnvBuilder(with_pip=True, clear=True).create(environment)
-    python = _venv_python(environment)
+    python = _create_smoke_environment(environment)
     install = [str(python), "-m", "pip", "install", "--disable-pip-version-check"]
     if constraints is not None:
         install.extend(("--constraint", str(constraints)))
@@ -365,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
             distribution_report.read_text(encoding="utf-8")
         )
         _run(
-            [sys.executable, "-m", "twine", "check", *map(str, artifacts)],
+            [sys.executable, "-m", "twine", "check", "--strict", *map(str, artifacts)],
             cwd=REPO_ROOT,
         )
 

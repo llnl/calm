@@ -198,11 +198,14 @@ def _check_calm_installation(
     try:
         with tempfile.TemporaryDirectory(prefix="calm-environment-") as tmp:
             project_path = Path(tmp) / "environment-check.calm"
-            created = calm.open_project(project_path)
-            created.summary()
-            reopened = calm.open_project(project_path)
-            reopened.summary()
-            passed = created.path == project_path and reopened.path == project_path
+            with calm.open_project(project_path) as created:
+                initial = created.summary()
+            with calm.open_project(project_path, read_only=True) as reopened:
+                passed = (
+                    reopened.path == project_path.resolve()
+                    and initial == reopened.summary()
+                    and initial["names"] == reopened.materials().count() == 0
+                )
     except Exception as exc:  # pragma: no cover - exercised in real environments.
         _check(
             checks,
@@ -215,7 +218,7 @@ def _check_calm_installation(
             checks,
             name="calm:project-smoke",
             passed=passed,
-            detail="disposable project created and reopened",
+            detail="disposable project summary and read-only inventory checked",
         )
 
 
@@ -311,9 +314,14 @@ def validate_environment(
         )
         _check_any_import(checks, provider_profile["import_any"])
 
+    project_smoke = (
+        bool(validation["project_smoke"])
+        and selected_profile in {"science", "provider"}
+        and _module_available("sqlalchemy")
+    )
     _check_calm_installation(
         checks,
-        project_smoke=bool(validation["project_smoke"]),
+        project_smoke=project_smoke,
     )
     if provider is not None:
         _check_provider_registry(checks, provider)

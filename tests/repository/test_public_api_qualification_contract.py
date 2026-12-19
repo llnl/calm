@@ -30,7 +30,6 @@ def test_core_qualification_matrix_uses_consistency_not_a_freeze() -> None:
     required_files = {
         "qualification-matrix.json",
         "check_public_api_consistency.py",
-        "check_public_table_views.py",
         "check_repository_root.py",
         "check_source_environments.py",
         "check_conda_recipe.py",
@@ -78,10 +77,7 @@ def test_core_qualification_matrix_uses_consistency_not_a_freeze() -> None:
         "{python}",
         "engineering/qualification/check_public_api_consistency.py",
     ]
-    assert contracts["public-table-view-architecture"] == [
-        "{python}",
-        "engineering/qualification/check_public_table_views.py",
-    ]
+    assert "public-table-view-architecture" not in contracts
     assert contracts["packaging-contract"] == [
         "{python}",
         "engineering/qualification/check_packaging_contract.py",
@@ -133,15 +129,20 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
     assert contract["dependency_tracks"] == ["current", "minimum-direct"]
 
     science = {
-        check["id"]: check["command"]
+        check["id"]: check
         for check in matrix["profiles"]["science"]["checks"]
     }
-    assert "--junitxml" in science["full-dependency-enabled-suite"]
-    assert "not real_backend" in science["full-dependency-enabled-suite"]
-    assert science["science-skip-allowlist"].count("--allow-skipped") == 1
+    full_suite = science["full-dependency-enabled-suite"]
+    assert "--junitxml" in full_suite["command"]
+    assert "not real_backend" in full_suite["command"]
+    assert full_suite["env"]["CALM_RUN_CALCULATOR_TUTORIAL"] == "1"
+    gate = science["science-skip-allowlist"]["command"]
+    assert "--allow-skipped" not in gate
+    assert int(gate[gate.index("--minimum-tests") + 1]) >= 2583
 
     examples = matrix["profiles"]["examples"]["checks"][0]
-    assert "tensorpotential" in examples["requires_modules"]
+    assert set(examples["requires_modules"]) == {"ase", "spglib", "sqlalchemy"}
+    assert "engineering/qualification/run_numbered_examples.py" in examples["command"]
     packaging = {
         check["id"]: check["command"]
         for check in matrix["profiles"]["packaging"]["checks"]
@@ -164,7 +165,7 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
     requirements = (
         ROOT / "engineering" / "ci" / "requirements-test-py311.txt"
     ).read_text(encoding="utf-8")
-    assert ".[science,dataframe,plot]" in requirements
+    assert ".[science,project,dataframe,plot]" in requirements
 
 
 def test_provider_qualification_remains_separate() -> None:
@@ -178,7 +179,7 @@ def test_provider_qualification_remains_separate() -> None:
         "require_git_commit": True,
         "require_clean_git": True,
     }
-    assert {"calm", "numpy", "sqlalchemy", "ase"} <= set(
+    assert {"calm", "numpy", "ase"} <= set(
         matrix["evidence_distributions"]
     )
     assert matrix["provider_contract"]["family"] == "ase"

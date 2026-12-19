@@ -29,19 +29,18 @@ def _symmetric_eigenvalues(a: float, b: float, d: float) -> np.ndarray:
     return np.array(sorted((small, large)), dtype=float) * scale
 
 
+def _eigvals2_symmetric(A: np.ndarray) -> np.ndarray:
+    """Read the three independent entries of an already symmetrized 2×2 matrix."""
+    return _symmetric_eigenvalues(float(A[0, 0]), float(A[0, 1]), float(A[1, 1]))
+
+
 def eigvals2_spd(A: np.ndarray) -> np.ndarray:
     """
     Eigenvalues of a 2×2 real symmetric matrix via closed form.
     Returns ascending eigenvalues (2,).
     """
     A = _as_2x2(A, dtype=float, name="eigvals2_spd")
-    A = sym2(A)
-
-    a = float(A[0, 0])
-    b = float(A[0, 1])
-    d = float(A[1, 1])
-
-    return _symmetric_eigenvalues(a, b, d)
+    return _eigvals2_symmetric(sym2(A))
 
 
 def eigh2_sym(

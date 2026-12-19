@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=84.1.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -14,13 +14,12 @@ authors = [
   { name = "Stephen Weitzner", email = "weitzner1@llnl.gov" },
 ]
 
-# Dependencies required for the import-light Project and typed-input API.
+# Core dependencies for scientific APIs. Project storage is an optional extra.
 # Atomistic construction, symmetry, tables, plotting, and calculators remain
-# explicit extras so a base installation can open and inspect projects without
-# silently installing scientific or provider runtimes.
+# explicit extras so a base installation can perform scientific geometry without
+# silently installing project persistence or provider runtimes.
 dependencies = [
     "numpy>=1.26,<3",
-    "sqlalchemy>=2.0,<3",
 ]
 
 keywords = [
@@ -46,6 +45,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+project = ["sqlalchemy>=2.0,<3"]
 # Atomistic and crystallographic workflows.
 science = [
   "scipy>=1.11.2,<2",
@@ -64,7 +64,7 @@ viz = [
 
 # Docs toolchain (optional): enables `mkdocs build`.
 docs = [
-  "mkdocs>=1.5",
+  "mkdocs>=1.6,<2",
   "mkdocs-material>=9.5",
   "mkdocs-gen-files>=0.5",
   "pymdown-extensions>=10.7",
@@ -83,7 +83,7 @@ dev = [
   "ipython>=8.0",
   "jupyter",
   "notebook",
-  "mkdocs>=1.5",
+  "mkdocs>=1.6,<2",
   "mkdocs-material>=9.5",
   "mkdocs-gen-files>=0.5",
   "pymdown-extensions>=10.7",
@@ -95,6 +95,9 @@ dev = [
 grace = ["tensorpotential"]
 mace = ["mace-torch"]
 chgnet = ["chgnet"]
+
+[project.scripts]
+calm = "calm.project.cli:main"
 
 [project.urls]
 Homepage = "https://czgitlab.llnl.gov/weitzner/calm"

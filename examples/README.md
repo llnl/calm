@@ -1,218 +1,121 @@
-# CALM examples
+# Start here
 
-This README is the execution guide for the three canonical tutorials, the
-ten numbered scripts, and the standalone analysis examples. The numbered scripts form one sequential workflow and share one
-persistent project. The [tutorial sequence](../docs/learn/first-interface.md)
-teaches the workflow progressively, while the
-[workflow API index](../docs/reference/public-api.md) defines the public
-operations.
+Choose a route:
 
+- **New to CALM:** run [01: build](01_first_interface.py), [02: compare](02_compare_candidates.py),
+  then [03: refine and evaluate](03_refine_relax_evaluate.py). Each lesson can run on its own.
+- **Working on a specific task:** use the [recipes](recipes/README.md) for slab
+  thickness, search bounds and tables, project verification, or inspecting a
+  nonconverged relaxation.
+- **Working without a project:** see [standalone calculations](standalone/README.md).
+- **Reproducing a study:** see the [advanced research scripts](research/README.md)
+  for the low-index LiF/Li₂O manuscript workflow and its prerequisites.
 
-## Canonical greenfield tutorials
+## Set up once
 
-The three tutorial programs are independent: each creates its own project, uses
-package-owned structures through `calm.tutorial_structure`, accepts an explicit
-output directory, and writes `outputs/run-summary.json` for verification.
-
-```bash
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface --reset
-
-python examples/tutorials/compare_candidates.py \
-  --work-dir examples/work/compare-candidates --reset
-
-python examples/tutorials/refine_relax_evaluate.py \
-  --work-dir examples/work/refine-relax-evaluate --reset
-```
-
-The first two programs use packaged LiF and Li2O structures and require no
-calculator. The third uses packaged Cu and Ni structures with the registered ASE
-provider and EMT. EMT demonstrates workflow mechanics and reference bookkeeping;
-it is not evidence that EMT is scientifically suitable for another interface.
-
-Expected-output contracts are stored under `examples/tutorials/expected/`. Set
-`CALM_RUN_CALCULATOR_TUTORIAL=1` only when opting the calculator-backed program
-into the automated test suite. The programs are the canonical executable sources for the published
-[Learn tutorials](../docs/learn/first-interface.md); handwritten parallel
-notebook implementations are not maintained.
-
-## Standalone deformation-accounting example
-
-Run the NumPy-only mathematical walkthrough from the repository root:
+From the checkout root, in your activated Python environment, install the
+scientific and project dependencies.
 
 ```bash
-python examples/deformation_accounting.py
+python -m pip install -e ".[science,project]"
 ```
 
-It distinguishes a rigid matching gauge from physical construction shear,
-incremental coherent matching, and later cell relaxation. It prints the
-composed deformation gradients, principal Hencky strains, and the equivalent
-ASE row-cell update. The derivation is in [Frames, gauges, and deformation
-accounting](../docs/understand/coherent-matching.md).
+Read `run()` in each script from top to bottom. It contains the scientific workflow.
+The shared helper handles command-line options, directories and file formatting.
 
-## Low-index redundancy audit
+CALM starts quiet. Look at the bottom of 01 and 03 for
+`calm.set_verbosity("summary")`. Lesson 02 uses `calm.verbosity("progress")`
+just for the larger search. Lesson 03 uses `calm.verbosity("quiet")` during
+the saves. On the command line, blank lines separate the lesson stages.
+Stage headings and CALM updates go to standard error. The scripts print
+results and file locations to standard output. See [Follow a calculation](../docs/use/searches.md#follow-a-calculation)
+to capture the two streams separately.
 
-After completing the low-index LiF/Li2O search workflow, audit its persisted
-enumeration records without rerunning matching:
+The default working directories are under `examples/work/`. To repeat a
+lesson, pass a fresh `--work-dir` path. Only use `--reset` if you intend to delete **everything**
+in the selected directory.
+
+## 01 · Build your first interface
 
 ```bash
-python examples/lif_li2o_low_index_redundancy_audit.py
+python examples/01_first_interface.py
 ```
 
-The script writes separate tables for the finite HNF-pair filters, enumeration
-work counters, and exact coupled-identity quotient. Keeping those populations
-separate prevents unlike units from being presented as one reduction funnel.
-Searches carrying the legacy v1 audit must be rerun with `resume=False` before
-the exact identity counts can be reported.
+Follow `calm.generate_surfaces` from bulk LiF and Li₂O to the chosen contact faces.
+`calm.search_interfaces` finds 60 matches. Follow `search.best.build()` to
+the 88-atom bicrystal, then inspect the unrelaxed structure written by `calm.export()` in
+`examples/work/first-interface/outputs/first-interface_0000.vasp`.
+Both interfaces have a 1.5 Å gap. Look for one inside the cell and the other
+where the cell repeats. Check the atom count and area against `interfaces.csv`.
+The companion `.vasp.json` maps the VASP atom order to the saved structure.
 
-## Sequential workflow
+The geometry exists before the project opens. Try loading it again without
+rerunning the search.
 
-Run the scripts in order from the repository root:
+```python
+import calm
+
+with calm.open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
+    interface = project.load("first-interface_0000")
+    print(interface.stage, interface.n_atoms, interface.area_A2)
+```
+
+[Walk through the build](../docs/learn/first-interface.md) or continue to
+[02_compare_candidates.py](02_compare_candidates.py).
+
+## 02 · Compare candidates without a calculator
 
 ```bash
-python examples/01_optimize_materials.py
-python examples/02_generate_surfaces.py
-python examples/03_search_interfaces.py
-python examples/04_compare_interface_searches.py
-python examples/05_build_interfaces.py
-python examples/06_refine_interfaces.py
-python examples/07_relax_interfaces.py
-python examples/08_evaluate_interface_energetics.py
-python examples/09_build_interface_dataset.py
-python examples/10_run_interface_campaign.py
+python examples/02_compare_candidates.py
 ```
 
-The first successful calculator-backed optimization locks the shared project to
-one MLIP family and one exact calculator identity.
-`open_project(..., summarize=True)` reports that project-level configuration
-once; reader-facing material, surface, and interface tables omit the redundant
-calculator column. Examples 01 and 02 consume collection-owned `characterization` views, while
-Examples 03 and 05 consume the shared candidate `summary` view. Their terminal
-and CSV schemas are centrally defined rather than repeated in the scripts.
-Example 05 displays only the top Pareto candidates that its construction
-workflow will consume. Candidate strain diagnostics, provenance, and complete
-normalized rows remain available through `view="strain"`,
-`view="provenance"`, and `view="all"`. Exact calculator provenance remains
-persisted and available in full rows and the reproducibility manifest.
-Examples 05-07 additionally export the centrally owned interface `strain`
-view, which separates source-slab construction strain, incremental matching
-strain, current total strain, and relaxation-cell strain. Examples 06-08 use
-centrally owned result `summary` views for refinement, relaxation,
-reference-energy, raw-energy, and thermodynamic CSVs. Their run, backend,
-formula, and artifact lineage remains available through `view="provenance"`,
-while `view="all"` retains the complete public result projection. Example 09
-writes the project-bound dataset's `learning` view by
-default, while dataset-item `summary` and `provenance` views remain available
-for membership inspection. Example 10 writes a concise campaign-case `summary`
-and a separate dynamic `comparison` table for grid dimensions and scalar stage
-metrics.
+Reopen the larger LiF/Li₂O search with `calm.open_project`. Follow
+`project.candidates(...).where(...)` from 429 matches to 52 with strain
+at most 0.08. Three also belong to the original Pareto front.
+`project.load(shortlist[0])` retrieves the exact match to build.
 
-The independent advanced tutorial under `examples/tutorials/` is the
-canonical source for the [refine, relax, and evaluate](../docs/learn/refine-relax-evaluate.md)
-chapter. Examples 06-08 remain the more detailed sequential demonstrations used
-to exercise additional workflow options.
+Open `examples/work/compare-candidates/outputs/candidates-shortlist.csv`.
+Compare the 88-atom and 224-atom choices. Try `strain_limit = 0.01` in a
+fresh run and inspect `selected.vasp`. If no match qualifies, the script
+stops and leaves the saved search available.
 
-## Sequential workflow inventory
+For a plot, install the `plot` extra and add `--plot` to the command above.
+Choose a new `--work-dir` if you already ran this example.
+`search.plot("pareto")` highlights the full front in `outputs/candidate-pareto.png`.
+[Explore the selection rules](../docs/learn/compare-candidates.md)
+or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
 
-- `01_optimize_materials.py` — create the shared project, optimize and characterize materials, and export optimized structures.
-- `02_generate_surfaces.py` — generate and characterize persisted surface terminations, select explicit terminations, and export slab structures.
-- `03_search_interfaces.py` — search one explicitly selected pair of persisted surface terminations and write candidate tables and a Pareto plot.
-- `04_compare_interface_searches.py` — run a second search, write discrete per-search Pareto plots, and compare search-local staircase envelopes with the aggregate staircase envelope.
-- `05_build_interfaces.py` — display the top-scoring Pareto construction selection, build those interfaces, and write structures plus construction and strain tables.
-- `06_refine_interfaces.py` — refine built interfaces using an explicit strain objective and operational registry settings, then write one `06_`-prefixed output bundle with construction and strain tables for both persisted refinement stages.
-- `07_relax_interfaces.py` — relax authoritative registry-refined interfaces through the typed persisted workflow and write result, interface-summary, and strain tables.
-- `08_evaluate_interface_energetics.py` — inspect the frozen reference capability, calculate supported per-interface references, persist raw total energies, and derive a convention-bearing thermodynamic quantity; work of adhesion can use calculated independently relaxed fixed-cell surfaces or explicit manual references.
-- `09_build_interface_dataset.py` — join relaxed structures, relaxation results, raw energies, and thermodynamic targets; declare features and targets; assign prototype-preserving train/validation/test splits; validate ML readiness; and atomically export the bundle.
-- `10_run_interface_campaign.py` — generate a typed case grid, reuse one compatible persisted search across downstream variants, execute exact case-specific stage lineage synchronously with deterministic resume, export datasets, write a ranked comparison table, and write and immediately verify the final project reproducibility manifest.
-
-## Working layout
-
-The canonical tutorial commands write beneath `examples/work/`. The scripts
-also default to that repository-owned location when `--work-dir` is omitted.
-They do not read repository-relative input structures, and the generated work
-directories are ignored by Git. The numbered Examples 01-10 continue to share the
-sibling `example_project.calm/` and `outputs/` paths for the advanced sequential
-demonstration.
-
-```text
-examples/
-├── tutorials/
-│   ├── first_interface.py
-│   ├── compare_candidates.py
-│   ├── refine_relax_evaluate.py
-│   └── expected/
-├── work/                       # generated canonical tutorial projects
-├── 01_optimize_materials.py
-├── ...
-├── 10_run_interface_campaign.py
-├── deformation_accounting.py
-├── lif_li2o_low_index_redundancy_audit.py
-├── Structures/
-├── example_project.calm/        # generated by Example 01
-└── outputs/                     # generated by Examples 01-10
-```
-
-Generated tutorial directories are disposable. Use `--reset` to replace only
-the selected tutorial directory. To restart the sequential workflow, remove
-`examples/example_project.calm/` and `examples/outputs/`, then rerun from
-Example 01.
-
-The first-interface tutorial and Examples 05-06 write interface tables with
-the centrally owned interface `construction` view. The export reports durable interface
-identity, source search and candidate, strain partition, fractional registry
-placement, gap and vacuum in angstroms, atom count, and area without dumping
-complete persistence provenance. Examples 05-07 also write the interface
-`strain` view so construction, matching, total, and relaxation-cell deformation
-remain distinguishable at each lifecycle stage. Example 06 prefixes every
-table, trace, and plot in its refinement bundle with `06_`, so its generated
-artifacts remain identifiable inside the shared output directory.
-
-## Low-index method comparison
-
-The manuscript-oriented comparison reruns the nine persisted LiF/Li2O
-low-index searches while privately recording every correspondence admitted
-before CALM aggregates equivalent descriptions:
+## 03 · Refine, relax and evaluate with ASE EMT
 
 ```bash
-python examples/lif_li2o_low_index_dedup_comparison.py
+python examples/03_refine_relax_evaluate.py
 ```
 
-Pass `--project-dir` when the completed low-index project is elsewhere. The
-script applies each comparator to the same recorded population and writes
-method-typed tables beneath its output directory. Before reporting a search,
-it requires the exact persisted candidate pair-key set to equal the fresh
-rerun's final pair-key set; both set digests are retained in `run-metadata.json`.
-CALM rows are exact equivalence quotients; InterOptimus- and Ogre-style rows
-are heuristic clusters; the Jelver-style row is a generation filter; and
-InterMat and InterMatch rows are selectors. These counts have different
-meanings and must not all be described as numbers of unique matches. The
-current-source InterMat selector is not applicable because the CALM ledger
-does not contain native JARVIS traversal ranks; a separate paper-text proxy is
-reported explicitly. InterMatch selection is not applicable unless an
-`entry_id,elastic_energy` CSV is supplied.
+Follow the two `best_interface` results in `run()`. The strain scan picks
+how Cu and Ni share the strain. The registry search uses that cell to
+find an in-plane shift. The bicrystal starts with **2.4 Å at both contacts**.
+`calm.relax_interface` moves the atoms at fixed cell, so the gaps can change.
 
-When that CSV is supplied, its semantics must be explicit:
+Check the maximum force before interpreting the energy. In this ASE EMT
+demonstration the relaxed bicrystal and its two isolated slabs give
+about **2.02 J/m²**. Validate a potential for your system before drawing
+scientific conclusions.
 
-```bash
-python examples/lif_li2o_low_index_dedup_comparison.py \
-  --intermatch-elastic-energies path/to/energies.csv \
-  --intermatch-energy-units "eV" \
-  --intermatch-energy-normalization "per source supercell" \
-  --intermatch-strained-side A \
-  --intermatch-thickness-convention "3.45 angstrom effective thickness"
-```
+Only the surface reference calculation requests `reference_vacuum=8.0`.
+It adds 8 Å on each side of each separated slab. You can vary this padding
+without repeating the registry search or interface relaxation.
 
-The script does not convert these values. It records the declarations, file
-SHA256, size, and row count in the run metadata and each InterMatch method-run
-record. `method-run-diagnostics.jsonl` contains one record per method and
-search, including all adapter parameters and outcomes; for the InterOptimus
-analogue this includes the complete class membership and representative maps.
+In `examples/work/refine-relax-evaluate/outputs/`, check convergence in
+`relaxation-results.csv` first. Compare `raw-energies.csv` and
+`reference-energies.csv` with `work-of-adhesion.csv`. The latter reports
+energy per area averaged over two periodic contacts. To check the value in
+eV/Å², subtract the raw interface energy from the sum of both reference
+energies and divide by twice the contact area printed by the script.
+[Review the reference calculation](../docs/learn/refine-relax-evaluate.md).
 
-The adapters operationalize selected paper- and source-described rules on
-CALM's fixed-surface two-dimensional ledger. They do not execute or claim
-bitwise parity with the external packages. The output metadata records this
-fidelity limitation and the exact CALM search settings, surface identities,
-and surface-symmetry groups used for every comparison. In particular, the
-InterOptimus analogue uses a documented deterministic CALM-ledger order for
-greedy representative selection and omits the external code's atomistic
-structure-matching fallback.
+## Reference
+
+The [public API reference](../docs/reference/public-api.md) lists the supported operations.
+
+Each lesson writes `outputs/run-summary.json` beside its exports. The
+[expected results](expected/) describe the files and checks for each lesson.

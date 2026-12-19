@@ -20,7 +20,8 @@ def test_version_one_sidecar_compatibility_has_a_separate_parser() -> None:
     sidecar = _source("calm/slab/oriented/sidecar.py")
     model = _source("calm/slab/oriented/model.py")
     slab = _source("calm/slab/slab.py")
-    record = _source("calm/project/domain/contracts/slab_record.py")
+    record = _source("calm/slab/record_contract.py")
+    codec = _source("calm/project/storage/codecs.py")
 
     assert "ORIENTED_SLAB_TRANSFORMS_VERSION = 1" in schema
     assert "def from_transforms_payload" in schema
@@ -29,6 +30,9 @@ def test_version_one_sidecar_compatibility_has_a_separate_parser() -> None:
     assert "from_transforms_sidecar_payload" not in model
     assert "from_transforms_sidecar_payload" not in slab
     assert "from_transforms_payload" in record
+    assert "from_transforms_payload(_tree_decode(snapshot.payload[\"transforms\"]))" in codec
+    assert "from_transforms_sidecar_payload" not in record
+    assert "from_transforms_sidecar_payload" not in codec
 
 
 def test_bounded_gauge_policy_has_one_production_literal_owner() -> None:

@@ -22,6 +22,7 @@ from calm.structure.standardization import (
     validate_crystal_arrays,
     wrap_fractional_positions,
 )
+from calm.symmetry._spglib_errors import call_or_none
 from calm.symmetry.surface_group import (
     surface_metric_from_cell_rows,
     validate_surface_symmetry_group_2d,
@@ -91,7 +92,8 @@ def get_spacegroup(atoms: Atoms, *, symprec: float = 1e-5) -> str:
     """Return spglib's setting-dependent human-readable space-group label."""
 
     tolerance = _validated_symprec(symprec)
-    result = spglib.get_spacegroup(
+    result = call_or_none(
+        spglib.get_spacegroup,
         _ase_to_spglib_cell(atoms),
         symprec=tolerance,
         angle_tolerance=_fixed_angle_tolerance(),
@@ -105,12 +107,27 @@ def _pointgroup_rotations(
     atoms: Atoms,
     *,
     symprec: float,
+    finite_slab: bool = False,
 ) -> list[np.ndarray]:
     """Return unique validated fractional point-group rotations."""
 
     tolerance = _validated_symprec(symprec)
-    symmetry = spglib.get_symmetry(
-        _ase_to_spglib_cell(atoms),
+    lattice, positions, numbers = _ase_to_spglib_cell(atoms)
+    if finite_slab:
+        # spglib assumes 3D periodicity. Put the selected interval in the
+        # middle third of a private cell, preserving Cartesian differences.
+        # The gap across c then exceeds the full slab span, so no +z
+        # operation can permute layers through that gap. This also separates
+        # the faces when the actual padding is smaller than symprec.
+        # A single plane can have a repeat smaller than symprec. Give
+        # the probe at least one in-plane lattice length in that case.
+        lattice = lattice.copy()
+        factor = max(3.0, np.linalg.norm(lattice[0]) / np.linalg.norm(lattice[2]))
+        lattice[2] *= factor
+        positions[:, 2] = 0.5 + (positions[:, 2] - 0.5) / factor
+    symmetry = call_or_none(
+        spglib.get_symmetry,
+        (lattice, positions, numbers),
         symprec=tolerance,
         angle_tolerance=_fixed_angle_tolerance(),
     )
@@ -136,6 +153,7 @@ def _pointgroup_rotations(
 def get_surface_pointgroup_ops(
     atoms: Atoms,
     *,
+    finite_slab: bool = False,
     symprec: float = 1e-5,
     angle_tol: float = 1e-8,
     metric_tol: float = 1e-5,
@@ -146,7 +164,7 @@ def get_surface_pointgroup_ops(
     metric_tolerance = positive_finite_float("metric_tol", metric_tol)
 
     selected: list[np.ndarray] = []
-    for rotation in _pointgroup_rotations(atoms, symprec=symprec):
+    for rotation in _pointgroup_rotations(atoms, symprec=symprec, finite_slab=finite_slab):
         if not _preserves_cartesian_positive_z(
             atoms,
             rotation,
@@ -205,7 +223,8 @@ def get_standardized_cell_data(
     cell = _ase_to_spglib_cell(atoms)
 
     angle_tolerance = _fixed_angle_tolerance()
-    dataset = spglib.get_symmetry_dataset(
+    dataset = call_or_none(
+        spglib.get_symmetry_dataset,
         cell,
         symprec=tolerance,
         angle_tolerance=angle_tolerance,
@@ -213,14 +232,16 @@ def get_standardized_cell_data(
     if dataset is None:
         raise ValueError("spglib could not determine a symmetry dataset.")
 
-    conventional_cell = spglib.standardize_cell(
+    conventional_cell = call_or_none(
+        spglib.standardize_cell,
         cell,
         to_primitive=False,
         no_idealize=preserve_metric,
         symprec=tolerance,
         angle_tolerance=angle_tolerance,
     )
-    primitive_cell = spglib.standardize_cell(
+    primitive_cell = call_or_none(
+        spglib.standardize_cell,
         cell,
         to_primitive=True,
         no_idealize=preserve_metric,

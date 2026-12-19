@@ -8,8 +8,7 @@ classes of operations:
 3. optional bounded integer gauge choices for in-plane and c-tilt reduction;
 4. an optional physical shear that orthogonalizes the stacking vector;
 5. an orientation-preserving sign gauge; and
-6. optional Cartesian-z vacuum padding with a representation-only orthogonal
-   vacuum vector.
+6. a normal boundary vector for the finite slab, with optional vacuum.
 
 The transform bundle records which operations change the lattice basis, which
 change the Cartesian frame, and which are physical deformations.  Vacuum and
@@ -55,6 +54,7 @@ from calm.slab.oriented._lattice import (
     _compute_R_from_ab_to_xy,
     _compute_R_from_normal_and_inplane,
     _embed_u2_into_u3,
+    _integer_rows,
     _nonnegative_finite_float,
     _normal_sign,
     _positive_finite_float,
@@ -124,39 +124,24 @@ def _orient_block_to_slab_frame(
     return oriented, rotation
 
 
-def _clamp_fractional_coords(
-    atoms: Atoms,
-    *,
-    tol: float = 1e-10,
-    decimals: int = 12,
-) -> None:
-    """Clamp wrapped fractional coordinates at periodic boundaries."""
-    fractional = np.asarray(
-        atoms.get_scaled_positions(wrap=False),
-        dtype=float,
-    )
-    fractional = np.around(fractional, decimals=decimals)
-    fractional[np.abs(fractional) < tol] = 0.0
-    fractional[np.abs(fractional - 1.0) < tol] = 1.0 - tol
-    fractional = np.clip(fractional, 0.0, 1.0 - tol)
-    atoms.positions[:] = fractional @ atoms.get_cell()
-
-
 def _finalize_wrap_and_clamp(
     block: Atoms,
     slab: Atoms,
     *,
     wrap: bool = True,
 ) -> tuple[Atoms, Atoms]:
-    """Wrap and stabilize fractional coordinates before returning results."""
-    if not wrap:
-        return block, slab
+    """Choose periodic images without moving a site onto the seam.
 
-    block.wrap(eps=1e-5)
-    _clamp_fractional_coords(block)
-    if slab is not block:
-        slab.wrap(eps=1e-5)
-        _clamp_fractional_coords(slab)
+    Retain the 12-decimal fractional precision used for surface identity
+    (at most half a unit in the last place per component). Modulo after
+    rounding also wraps a value rounded up to one. Never clip a small
+    negative image to the cell boundary.
+    """
+    if wrap:
+        for atoms in ((block,) if slab is block else (block, slab)):
+            fractional = np.around(atoms.get_scaled_positions(wrap=False), decimals=12)
+            fractional[:, atoms.pbc] %= 1.0
+            atoms.set_scaled_positions(fractional)
     return block, slab
 
 
@@ -424,12 +409,14 @@ def _reduce_inplane_by_metric(
 def _reduce_c_tilt_integer(
     atoms: Atoms,
     *,
+    source_rows: np.ndarray | None = None,
     search: int = DEFAULT_C_TILT_SEARCH_RADIUS,
     singular_tol: float = DEFAULT_C_TILT_SINGULAR_TOLERANCE,
 ) -> tuple[Atoms, tuple[int, int], ArrayF]:
     """Apply the bounded integer gauge ``c <- c + m a + n b``."""
     pair, row_transform = _c_tilt_reduction_matrix(
         np.asarray(atoms.cell.array, dtype=float),
+        source_rows=source_rows,
         search=search,
         singular_tol=singular_tol,
     )
@@ -450,8 +437,9 @@ def _orthogonalize_c_by_shear(
     *,
     z_axis: int = 2,
     z_tol: float = 1e-10,
+    wrap: bool = True,
 ) -> tuple[Atoms, dict[str, Any]]:
-    """Apply a volume-preserving physical shear that removes c tilt."""
+    """Remove c tilt physically. Keep selected cut images with wrap=False."""
     cell_old = np.asarray(atoms.cell.array, dtype=float)
     cell_new, lattice_shear, deformation, alpha, beta = _c_orthogonalization_from_cell(
         cell_old,
@@ -460,7 +448,8 @@ def _orthogonalize_c_by_shear(
     )
     out = atoms.copy()
     out.set_cell(cell_new, scale_atoms=True)
-    out.wrap(eps=1e-5)
+    if wrap:
+        out.wrap(eps=1e-5)
     inplane_axes = [axis for axis in range(3) if axis != z_axis]
     return out, {
         "alpha": alpha,
@@ -522,13 +511,20 @@ def _add_vacuum_along_cartesian_z(
     """Add Cartesian-z vacuum and use an orthogonal boundary vector.
 
     The incoming periodic bulk block may carry an irreducible in-plane
-    stacking translation in its third lattice vector.  Once a positive vacuum
-    region is introduced, that lateral image shift is no longer part of the
-    finite slab geometry.  CALM therefore sets the boundary vector parallel to
+    stacking translation in its third lattice vector.  Once the slab is cut,
+    that lateral image shift is no longer part of the finite slab geometry.
+    CALM therefore sets the boundary vector parallel to
     the selected Cartesian z axis without scaling or shearing the atomic
     geometry.  Subsequent wrapping may select equivalent in-plane periodic
     images.  This is a representation change, not the optional physical shear
     implemented by :func:`_orthogonalize_c_by_shear`.
+
+    Zero padding keeps the selected images, origin and original normal
+    period, even for a single atomic plane. With positive padding and
+    unwrapping, the largest gap defines the new boundary. If the
+    old interval cannot fit, translate it rigidly to preserve that cut.
+    With neither centering nor unwrapping the origin is fixed and the
+    selected interval must fit without moving any site across the boundary.
     """
     padding = _nonnegative_finite_float("vacuum", vacuum)
     alignment_tolerance = _nonnegative_finite_float("z_tol", z_tol)
@@ -548,6 +544,10 @@ def _add_vacuum_along_cartesian_z(
         name="Periodic slab block cell",
     )
 
+    if padding == 0.0:
+        center = False
+        unwrap_first = False
+
     boundary_shift = 0.0
     if unwrap_first:
         out, boundary_shift = _unwrap_to_largest_z_gap(
@@ -565,19 +565,15 @@ def _add_vacuum_along_cartesian_z(
     if c_norm <= 0.0 or old_period <= alignment_tolerance * c_norm:
         raise RuntimeError("Cannot add vacuum: c has insufficient z component")
 
-    z_mod = np.mod(
-        np.asarray(out.positions[:, z_axis], dtype=float),
-        old_period,
-    )
-    z_min = float(np.min(z_mod))
-    z_max = float(np.max(z_mod))
+    heights = np.asarray(out.positions[:, z_axis], dtype=float)
+    if center:
+        heights = np.mod(heights, old_period)
+    # A fixed interval may cross the *old* boundary. Its span and fit
+    # must use the same Cartesian images when the new period is chosen.
+    z_min = float(np.min(heights))
+    z_max = float(np.max(heights))
     thickness = z_max - z_min
-    new_period = thickness + 2.0 * padding
-    if new_period <= 0.0:
-        # A one-plane structure with zero requested padding would otherwise
-        # create a singular cell.  The public builders skip zero-padding calls,
-        # but retain a direct-helper guard for completeness.
-        raise ValueError("Vacuum insertion requires positive final z extent")
+    new_period = old_period if padding == 0.0 else thickness + 2.0 * padding
 
     inplane_axes = [axis for axis in range(3) if axis != z_axis]
     c_inplane_before = np.asarray(cell[2, inplane_axes], dtype=float).copy()
@@ -588,16 +584,25 @@ def _add_vacuum_along_cartesian_z(
     out.set_cell(cell_new, scale_atoms=False)
 
     translation = 0.0
-    if center:
-        translation = padding - z_min
-        shift = np.zeros(3, dtype=float)
-        shift[z_axis] = translation
-        out.translate(shift)
-    out.wrap(eps=1e-5)
+    if padding > 0.0:
+        fits = z_min >= 0.0 and z_max < new_period
+        if not center and not fits and not unwrap_first:
+            raise ValueError(
+                "The uncentered slab does not fit at its fixed origin. "
+                "Enable centering or increase the vacuum."
+            )
+        if center or not fits:
+            translation = padding - z_min
+            shift = np.zeros(3, dtype=float)
+            shift[z_axis] = translation
+            out.translate(shift)
+        if not center and (z_min + translation < 0.0 or z_max + translation >= new_period):
+            raise ValueError("Cannot place the uncentered slab inside the requested vacuum cell.")
+        out.wrap(eps=1e-5 if center else 0.0)
 
     interface_assessment = require_interface_ready_slab_cell(
         out.cell.array,
-        name="Vacuum slab cell",
+        name="Finite slab cell",
     )
 
     c_inplane_after = np.asarray(
@@ -914,8 +919,8 @@ class OrientedSlabResult:
     # Fully periodic block (no vacuum) in slab frame.
     block: Atoms
 
-    # If vacuum was requested, ``slab`` is the vacuum-padded variant; else it is
-    # identical to ``block``.
+    # A finite slab has a normal boundary vector even for vacuum=0.
+    # vacuum=None requests only the exact periodic block.
     slab: Atoms
 
     transforms: OrientedSlabTransforms
@@ -1004,7 +1009,7 @@ def build_oriented_slab(
     4. an optional bounded integer c-tilt gauge;
     5. an optional physical c-orthogonalization shear;
     6. an orientation-preserving canonical sign gauge; and
-    7. optional Cartesian-z vacuum padding with an orthogonal boundary vector.
+    7. for numeric vacuum, a normal boundary vector with optional padding.
 
     The primitive bulk-induced Bravais surface lattice is exact.  Decorated
     finite-slab motif minimality is a separate physical question and is not
@@ -1112,8 +1117,12 @@ def build_oriented_slab(
     c_tilt_transform = None
     c_tilt_pair = None
     if reduce_c_tilt:
+        source_rows = primitive_supercell_row @ _integer_rows(primitive.cell.array)
+        if inplane_transform is not None:
+            source_rows = inplane_transform.T @ source_rows
         oriented, c_tilt_pair, c_tilt_transform = _reduce_c_tilt_integer(
             oriented,
+            source_rows=source_rows,
             search=search_radius,
             singular_tol=c_tilt_singular,
         )
@@ -1146,6 +1155,14 @@ def build_oriented_slab(
         )
 
     block, slab = _finalize_wrap_and_clamp(block, slab, wrap=wrap)
+    if padding == 0.0:
+        # Resolve near-seam images with the full stacking translation
+        # before replacing c. The normal boundary must never recut them.
+        slab, vacuum_info = _add_vacuum_along_cartesian_z(
+            block, 0.0, z_tol=alignment_tolerance
+        )
+        if wrap:
+            slab.wrap(pbc=(True, True, False), eps=0.0)
     transforms = _construct_transforms(
         hkl_red=hkl_reduced,
         layers=layer_count,

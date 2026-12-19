@@ -5,163 +5,41 @@ from __future__ import annotations
 
 from collections import defaultdict
 import inspect
+from io import StringIO
+from itertools import accumulate
 import importlib
 import json
 from pathlib import Path
 import re
+import tokenize
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "engineering" / "architecture" / "current-public-contract.json"
-TABLE_VIEW_CONTRACT = (
-    ROOT / "engineering" / "architecture" / "current-public-table-views.json"
-)
 OUTPUT_ROOT = Path("reference/api")
 
 
 PROJECT_GROUPS = (
     "project",
     "queries_and_provenance",
-    "materials",
-    "surfaces",
-    "search_and_refinement",
-    "relaxation_and_energy",
-    "datasets",
-    "campaigns",
 )
 
 PROJECT_GROUP_TITLES = {
-    "project": "Project state and reproducibility",
-    "queries_and_provenance": "Queries, artifacts, and lineage",
-    "materials": "Materials",
-    "surfaces": "Surfaces",
-    "search_and_refinement": "Search, construction, and refinement",
-    "relaxation_and_energy": "Relaxation and energy",
-    "datasets": "Datasets",
-    "campaigns": "Campaigns",
+    "project": "Snapshot persistence and lineage",
+    "queries_and_provenance": "Project discovery",
 }
 
 PROJECT_GROUP_GUIDES = {
     "project": (("Projects", "../../use/projects.md"),),
     "queries_and_provenance": (("Projects", "../../use/projects.md"),),
-    "materials": (("Materials", "../../use/materials.md"),),
-    "surfaces": (("Surfaces and terminations", "../../use/surfaces.md"),),
-    "search_and_refinement": (
-        ("Searches and candidates", "../../use/searches.md"),
-        ("Build and refine interfaces", "../../use/build-refine.md"),
-    ),
-    "relaxation_and_energy": (
-        ("Relax and evaluate", "../../use/relax-evaluate.md"),
-        ("Energy and reference conventions", "../../understand/energetics.md"),
-    ),
-    "datasets": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
-    "campaigns": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
-}
-
-INPUT_GROUPS = (
-    ("Structure and calculator inputs", ("Material", "Potential")),
-    (
-        "Matching, construction, and refinement settings",
-        ("SearchSettings", "StrainPartitionSettings", "BuildSettings", "RegistrySettings"),
-    ),
-    (
-        "Relaxation and energy settings",
-        ("RelaxSettings", "EnergySettings", "EnergyConvention", "ReferenceEnergySettings"),
-    ),
-    (
-        "Dataset declarations",
-        ("DatasetFeature", "DatasetTarget", "DatasetSplitSettings", "DatasetSettings"),
-    ),
-    ("Campaign declarations", ("CampaignCase", "CampaignSettings")),
-)
-
-INPUT_GROUP_GUIDES = {
-    "Structure and calculator inputs": (
-        ("Materials", "../../use/materials.md"),
-        ("Calculator support", "../calculator-support.md"),
-    ),
-    "Matching, construction, and refinement settings": (
-        ("Searches and candidates", "../../use/searches.md"),
-        ("Build and refine interfaces", "../../use/build-refine.md"),
-    ),
-    "Relaxation and energy settings": (
-        ("Relax and evaluate", "../../use/relax-evaluate.md"),
-        ("Energy and reference conventions", "../../understand/energetics.md"),
-    ),
-    "Dataset declarations": (
-        ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
-    ),
-    "Campaign declarations": (
-        ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
-    ),
-}
-
-RETURNED_OBJECT_GROUPS = (
-    (
-        "Surfaces, searches, candidates, and interfaces",
-        (
-            "GeneratedSurface",
-            "SurfaceCollection",
-            "PersistedInterfaceSearch",
-            "CandidateCollection",
-            "InterfaceCollection",
-        ),
-    ),
-    (
-        "Composite workflow results",
-        ("RelaxationWorkflowResult", "EnergyWorkflowResult", "CampaignWorkflowResult"),
-    ),
-    (
-        "Datasets and campaigns",
-        (
-            "ProjectDataset",
-            "ProjectDatasetItem",
-            "DatasetValidationReport",
-            "DatasetExportResult",
-            "ProjectCampaign",
-            "ProjectCampaignRun",
-        ),
-    ),
-    (
-        "Provenance and reproducibility",
-        (
-            "ProjectRun",
-            "ProjectSearch",
-            "ProjectFollowupResult",
-            "ProjectArtifact",
-            "ProjectEdge",
-            "LineageGraph",
-            "ProjectReproducibilityManifest",
-            "ReproducibilityVerificationReport",
-        ),
-    ),
-    (
-        "Saved interfaces and energy results",
-        ("ProjectInterface", "ProjectEnergyResult", "ProjectThermodynamicResult"),
-    ),
-)
-
-RETURNED_OBJECT_GROUP_GUIDES = {
-    "Surfaces, searches, candidates, and interfaces": (
-        ("Surfaces and terminations", "../../use/surfaces.md"),
-        ("Searches and candidates", "../../use/searches.md"),
-        ("Build and refine interfaces", "../../use/build-refine.md"),
-    ),
-    "Composite workflow results": (
-        ("Relax and evaluate", "../../use/relax-evaluate.md"),
-        ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
-    ),
-    "Datasets and campaigns": (
-        ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
-    ),
-    "Provenance and reproducibility": (("Projects", "../../use/projects.md"),),
-    "Saved interfaces and energy results": (
-        ("Build and refine interfaces", "../../use/build-refine.md"),
-        ("Relax and evaluate", "../../use/relax-evaluate.md"),
-    ),
 }
 
 EXCEPTION_GUIDES = {
+    "IncompatibleReferenceError": (("Energy and reference conventions", "../../understand/energetics.md"),),
+    "UnsupportedOperationError": (("Build and refine interfaces", "../../use/build-refine.md"),),
+    "AmbiguousSelectionError": (("Geometry troubleshooting", "../troubleshooting-geometry.md"),),
+    "IncompleteSearchError": (("Search outcomes", "../../use/searches.md#diagnose-an-empty-or-incomplete-search"),),
+    "CalculationError": (("Calculation troubleshooting", "../troubleshooting-calculations.md"),),
     "CalmPublicAPIError": (("Public API overview", "../public-api.md"),),
     "CalmDependencyError": (
         ("Calculator support", "../calculator-support.md"),
@@ -171,21 +49,9 @@ EXCEPTION_GUIDES = {
         ("Searches and candidates", "../../use/searches.md"),
         ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
     ),
-    "AmbiguousProjectQueryError": (
-        ("Projects", "../../use/projects.md"),
-        ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
-    ),
-    "SearchIdentityConflictError": (("Searches and candidates", "../../use/searches.md"),),
-    "DatasetIdentityConflictError": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
-    "CampaignIdentityConflictError": (("Datasets and campaigns", "../../use/datasets-campaigns.md"),),
     "ProjectPersistenceError": (
         ("Projects", "../../use/projects.md"),
         ("Geometry troubleshooting", "../troubleshooting-geometry.md"),
-    ),
-    "ProjectReproducibilityError": (("Projects", "../../use/projects.md"),),
-    "DatasetValidationError": (
-        ("Datasets and campaigns", "../../use/datasets-campaigns.md"),
-        ("Calculation troubleshooting", "../troubleshooting-calculations.md"),
     ),
     "UnsupportedReferenceWorkflowError": (
         ("Relax and evaluate", "../../use/relax-evaluate.md"),
@@ -194,232 +60,26 @@ EXCEPTION_GUIDES = {
 }
 
 UTILITY_GUIDES = {
+    "set_verbosity": (("Follow a calculation", "../../use/searches.md#follow-a-calculation"),),
+    "verbosity": (("Follow a calculation", "../../use/searches.md#follow-a-calculation"),),
     "tutorial_structure": (("Build your first interface", "../../learn/first-interface.md"),),
     "load_structure": (("Materials", "../../use/materials.md"),),
     "write_structure": (("Materials", "../../use/materials.md"),),
     "write_json": (("Projects", "../../use/projects.md"),),
-}
-
-EXPORT_PURPOSES = {
-    "__version__": "Installed CALM version string.",
-    "Project": "Project object returned by `calm.open_project()`.",
-    "open_project": "Open an existing CALM project or create a new one.",
-    "Material": "Bulk-material input supplied by the user or returned by a project.",
-    "Potential": "Calculator or machine-learned interatomic-potential input.",
-    "SearchSettings": "Control coherent-interface search bounds and candidate admission.",
-    "StrainPartitionSettings": "Control strain-partition sampling and objective selection.",
-    "BuildSettings": "Control atomistic interface construction from a selected candidate.",
-    "RegistrySettings": "Control in-plane registry refinement.",
-    "RelaxSettings": "Control structural relaxation and convergence limits.",
-    "EnergySettings": "Control raw total-energy evaluation.",
-    "EnergyConvention": "Declare the formula and normalization for a derived interfacial quantity.",
-    "ReferenceEnergySettings": "Supply explicit thermodynamic reference energies with named units.",
-    "DatasetFeature": "Declare one named feature in a learning dataset.",
-    "DatasetTarget": "Declare one named supervised-learning target.",
-    "DatasetSplitSettings": "Configure group-preserving train, validation, and test assignment.",
-    "DatasetSettings": "Configure dataset schema, validation, splitting, and export behavior.",
-    "CampaignCase": "Declare one named system and workflow case in a campaign.",
-    "CampaignSettings": "Configure campaign stages and shared workflow controls.",
-    "tutorial_structure": "Load one package-owned structure used by the CALM tutorials.",
-    "write_json": "Write JSON data to a file.",
+    "export": (("Export files", "../../use/projects.md#export-files"),),
+    "verify_manifest": (("Check reproducibility", "../../use/projects.md#check-reproducibility"),),
 }
 
 PROJECT_PURPOSE_OVERRIDES = {
-    "configure": "Save project-wide workflow defaults.",
-    "materials": "Return saved materials, optionally filtered by name or identifier.",
-    "add_material": "Save one user-authored material and return it.",
-    "material": "Return exactly one saved material.",
-    "export_materials": "Export named materials and return the written paths.",
-    "surfaces": "Return saved surfaces, optionally filtered by public surface selectors.",
-    "search": "Return exactly one saved interface search.",
-    "search_interfaces": "Run or resume one interface search and return its saved search object.",
-    "build_interfaces": "Build selected candidates and save the resulting interfaces.",
-    "refine_interfaces": "Evaluate strain partitioning and registry refinement for interfaces from one search.",
-    "refine_registry": "Refine in-plane registry for strain-partitioned interfaces.",
-    "refined_interfaces": "Return strain- or registry-refined interfaces.",
-    "interface": "Return exactly one saved interface.",
-    "interface_atoms": "Return interface atoms or construct a temporary registry-shift variant.",
-    "relaxed_interfaces": "Return relaxed interfaces.",
-    "relax_interfaces": "Relax selected interfaces synchronously.",
-    "reference_energy_runs": "Return reference-energy workflow runs.",
-    "reference_energy_results": "Return per-interface reference-energy results.",
-    "reference_energy_result": "Return exactly one reference-energy result.",
-    "energy_runs": "Return raw-energy workflow runs.",
-    "energy_results": "Return raw total-energy results.",
-    "energy_result": "Return exactly one raw total-energy result.",
-    "thermodynamic_runs": "Return thermodynamic-derivation runs.",
-    "thermodynamic_results": "Return derived thermodynamic quantities.",
-    "thermodynamic_result": "Return exactly one derived thermodynamic quantity.",
-    "dataset": "Return exactly one project dataset.",
-    "dataset_items": "Return membership items for one dataset.",
-    "create_dataset": "Create a new dataset or reopen an identical saved dataset.",
-    "add_dataset_items": "Normalize and add items under the dataset's saved policy.",
-    "validate_dataset": "Validate dataset membership, schema, and provenance.",
-    "campaign": "Return exactly one saved campaign.",
-    "campaign_run": "Return exactly one campaign run.",
-    "create_campaign": "Create a new campaign or reopen an identical saved campaign.",
-}
-
-WORKFLOW_ROLE_OVERRIDES = {
-    "GeneratedSurface": "Oriented surface object returned by surface generation and queries.",
-    "SurfaceCollection": "Collection returned by `Project.surfaces()`.",
-    "PersistedInterfaceSearch": "Saved interface search with candidate and downstream-result navigation.",
-    "CandidateCollection": "Candidate collection with filtering, Pareto inspection, plotting, and selection.",
-    "InterfaceCollection": "Collection of constructed, refined, or relaxed interfaces.",
-    "ProjectRun": "Saved workflow-run summary.",
-    "ProjectSearch": "Saved interface-search summary.",
-    "ProjectFollowupResult": "Saved refinement or follow-up result.",
-    "ProjectInterface": "Saved interface summary.",
-    "ProjectEnergyResult": "Raw total-energy result.",
-    "ProjectThermodynamicResult": "Derived interfacial quantity under an explicit convention.",
-    "ProjectDataset": "Project dataset with validation, splitting, table, and export operations.",
-    "ProjectDatasetItem": "One item in a project dataset.",
-    "ProjectCampaign": "Project campaign and its saved runs.",
-    "ProjectCampaignRun": "One campaign execution.",
-    "ProjectArtifact": "File or other artifact attached to a workflow run.",
-    "ProjectEdge": "Directed provenance relationship between two saved objects.",
-    "LineageGraph": "Provenance graph returned by `Project.lineage()`.",
-    "RelaxationWorkflowResult": "Composite relaxation result with run status, per-target results, and relaxed interfaces.",
-    "EnergyWorkflowResult": "Composite energy result with raw and optional derived quantities.",
-    "CampaignWorkflowResult": "Composite campaign result with cases, datasets, failures, and comparison views.",
-    "DatasetValidationReport": "Structured dataset-validation report.",
-    "DatasetExportResult": "Structured dataset-export result and checksum inventory.",
-    "ProjectReproducibilityManifest": "Immutable snapshot of project reproducibility evidence.",
-    "ReproducibilityVerificationReport": "Comparison between a recorded manifest and the current project state.",
-}
-
-WORKFLOW_OBJECT_MEMBERS = {
-    "GeneratedSurface": (
-        "id_short", "uid_full", "label", "material", "miller", "formula", "natoms",
-        "area", "vacuum", "thickness", "layers", "termination_top",
-        "termination_bottom", "summary", "to_ase", "to_file", "characterize",
-        "to_surface",
-    ),
-    "SurfaceCollection": (
-        "available_views", "to_rows", "to_table", "to_dataframe", "write_table",
-        "where", "get", "one_or_none", "latest", "characterizations",
-        "usable_surfaces", "select", "one",
-    ),
-    "PersistedInterfaceSearch": (
-        "name", "id_short", "uid_full", "run_status", "empty", "candidates",
-        "validate_buildable", "status", "buildability_summary", "summary", "explain",
-        "interfaces", "prototype_ids", "reference_energy_results", "energy_results",
-        "thermodynamic_results",
-    ),
-    "CandidateCollection": (
-        "available_views", "to_rows", "to_table", "to_dataframe", "write_table",
-        "where", "get", "one_or_none", "latest", "plot_pareto", "materials", "atoms",
-        "pareto", "strain", "miller_pair", "tags", "terminations", "select_top",
-        "select", "validate_buildable",
-    ),
-    "InterfaceCollection": (
-        "available_views", "to_rows", "to_table", "to_dataframe", "write_table",
-        "where", "get", "one_or_none", "latest", "materials", "stage", "refined",
-        "relaxed", "candidate", "search", "write_structures", "plot_build_summary",
-    ),
-    "ProjectRun": ("uid_full", "id_short", "run_type", "status", "created_at", "updated_at"),
-    "ProjectSearch": (
-        "name", "uid_full", "id_short", "run_uid_full", "status", "n_candidates",
-        "created_at", "updated_at",
-    ),
-    "ProjectFollowupResult": (
-        "uid_full", "id_short", "kind", "status", "target_uid_full", "best_energy",
-        "param1", "param2", "n_points", "created_at", "updated_at",
-    ),
-    "ProjectInterface": ("uid_full", "id_short", "label", "prototype_uid_full", "stage"),
-    "ProjectEnergyResult": (
-        "uid_full", "id_short", "status", "target_uid_full", "target_kind", "quantity",
-        "energy_eV", "units", "backend", "succeeded",
-    ),
-    "ProjectThermodynamicResult": (
-        "uid_full", "id_short", "status", "target_uid_full", "target_kind", "quantity",
-        "value_eV_per_A2", "value_J_per_m2", "normalization_area_A2", "n_interfaces",
-        "units", "succeeded",
-    ),
-    "ProjectDataset": (
-        "uid_full", "id_short", "name", "description", "created_at", "schema_version",
-        "items", "add", "validate", "validate_ml", "split", "groups", "available_views",
-        "to_rows", "to_table", "to_dataframe", "write_table", "export",
-    ),
-    "ProjectDatasetItem": (
-        "uid_full", "id_short", "index", "created_at", "features", "targets", "group_id",
-        "split_name",
-    ),
-    "ProjectCampaign": ("uid_full", "id_short", "name", "created_at", "runs", "run"),
-    "ProjectCampaignRun": (
-        "uid_full", "id_short", "status", "started_at", "finished_at",
-    ),
-    "ProjectArtifact": ("uid_full", "id_short", "kind", "uri", "created_at"),
-    "ProjectEdge": ("src_uid_full", "dst_uid_full", "kind", "created_at"),
-    "LineageGraph": ("root_uid_full", "nodes", "edges", "node", "upstream", "downstream", "to_rows"),
-    "RelaxationWorkflowResult": (
-        "run", "results", "relaxed_interfaces", "ok", "failures", "available_views",
-        "to_rows", "to_table", "to_dataframe", "write_table", "summary",
-    ),
-    "EnergyWorkflowResult": (
-        "energy_run", "energy_results", "thermodynamic_run", "thermodynamic_results",
-        "ok", "failures", "available_views", "to_rows", "to_table", "to_dataframe",
-        "write_table", "summary",
-    ),
-    "CampaignWorkflowResult": (
-        "campaign", "run", "cases", "status", "reused", "datasets", "failures",
-        "available_views", "to_rows", "to_table", "to_dataframe", "write_table",
-        "comparison", "summary",
-    ),
-    "DatasetValidationReport": (
-        "dataset_uid_full", "n_items", "n_valid", "issues", "content_fingerprint", "ok",
-        "summary", "raise_for_errors",
-    ),
-    "DatasetExportResult": (
-        "dataset_uid_full", "destination", "manifest_path", "n_items", "files", "checksums",
-        "content_fingerprint", "summary",
-    ),
-    "ProjectReproducibilityManifest": (
-        "schema_version", "snapshot_id", "generated_at_utc", "files", "backends", "seeds",
-        "write", "summary", "read",
-    ),
-    "ReproducibilityVerificationReport": (
-        "manifest_path", "recorded_snapshot_id", "current_snapshot_id", "issues", "ok",
-        "warnings", "errors", "raise_for_errors", "summary",
-    ),
-}
-
-INPUT_MEMBER_OVERRIDES = {
-    "Material": ("from_file", "from_ase", "summary", "to_ase", "to_file", "characterize"),
-    "Potential": (
-        "grace", "mace", "from_ase", "available", "info", "calculator", "check",
-        "validate", "supports", "unsupported_elements", "fingerprint",
-    ),
-}
-
-_USER_HIDDEN_TABLE_FIELDS = {
-    "authority",
-    "payload",
-    "contract",
-    "contract_status",
-    "spec",
-    "progress",
-    "metadata",
-    "failure",
-    "backend_identity",
-    "identity_algorithm",
-    "pair_identity",
-    "source_provenance",
-    "zur_mcgill_diagnostic",
-    "search_identity",
-    "pareto_policy_version",
-    "pareto_policy",
-    "identity_version",
-    "pareto_population_scope",
-    "pareto_population_size",
-    "pareto_d_cell_key",
-    "registry_provenance_status",
-    "normalization_area_source_status",
-    "calculator_compatibility",
+    "save": "Bind an immutable name to a scientific snapshot or a query definition.",
+    "load": "Reopen a query or selection by name, or load a scientific snapshot by name or exact entry.",
+    "names": "List saved names in sorted order.",
+    "lineage": "Trace scientific dependencies and downstream consumers.",
+    "history": "Inspect recorded attempts, settings and outcomes.",
+    "close": "Close project storage.",
 }
 
 _FORBIDDEN_VISIBLE_TERMS = (
-    "calm.public.",
     "current-schema",
     "durable query view",
     "public Material facade",
@@ -442,13 +102,6 @@ def _contract() -> dict[str, Any]:
     return payload
 
 
-def _table_view_contract() -> dict[str, Any]:
-    payload = json.loads(TABLE_VIEW_CONTRACT.read_text(encoding="utf-8"))
-    if payload["schema_version"] != "calm.public_table_views.v8":
-        raise ValueError("Unsupported public table-view contract schema")
-    return payload
-
-
 def _load_symbol(qualified_name: str) -> Any:
     module_name, separator, symbol_name = qualified_name.rpartition(".")
     if not separator:
@@ -465,20 +118,6 @@ def _clean_public_text(text: str) -> str:
         ("Saved search records", "Saved searches"),
         ("relaxed-interface records", "relaxed interfaces"),
         ("whose records retain", "that retains"),
-        ("The project-bound authoritative dataset record", "The saved project dataset"),
-        ("The project-bound dataset record", "The saved project dataset"),
-        ("project-bound dataset record", "saved project dataset"),
-        ("The project-bound authoritative campaign record", "The saved project campaign"),
-        ("The project-bound campaign record", "The saved project campaign"),
-        ("project-bound campaign record", "saved project campaign"),
-        ("The matching campaign-run record", "The matching campaign run"),
-        ("matching campaign-run record", "matching campaign run"),
-        ("campaign-run record", "campaign run"),
-        ("The matching authoritative campaign record", "The matching saved campaign"),
-        ("The matching campaign record", "The matching saved campaign"),
-        ("matching campaign record", "matching saved campaign"),
-        ("Authoritative campaign/run records", "Campaign runs"),
-        ("Campaign/run records", "Campaign runs"),
         ("authoritative persisted ", "saved "),
         ("persisted authoritative ", "saved "),
         ("authoritative ", ""),
@@ -519,7 +158,6 @@ def _clean_public_text(text: str) -> str:
         ("target-specific seed from the run and interface identities", "target-specific seed from the selected run and interface"),
         ("joined-record path", "joined-result path"),
         ("stable public contract", "current public API"),
-        ("dataset contract", "dataset settings"),
         ("learning contract", "learning configuration"),
         ("scientific identity", "scientific inputs"),
         ("identity-construction", "implementation"),
@@ -527,7 +165,6 @@ def _clean_public_text(text: str) -> str:
         ("Campaign identity", "Campaign identifier"),
         ("Campaign-run identity", "Campaign run identifier"),
         ("Candidate identity and Pareto-policy provenance", "Candidate identifiers and Pareto status"),
-        ("Concise dataset identity", "Concise dataset identifiers"),
         ("Dataset identity", "Dataset identifiers"),
         ("Edge identity", "Edge identifier"),
         ("Concise identity and size summary", "Concise identifier and size summary"),
@@ -545,16 +182,8 @@ def _clean_public_text(text: str) -> str:
     return result
 
 
-def _purpose(row: dict[str, Any]) -> str:
-    return EXPORT_PURPOSES.get(row["name"], _clean_public_text(row["purpose"]))
-
-
 def _project_purpose(row: dict[str, Any]) -> str:
     return PROJECT_PURPOSE_OVERRIDES.get(row["name"], _clean_public_text(row["purpose"]))
-
-
-def _workflow_role(row: dict[str, Any]) -> str:
-    return WORKFLOW_ROLE_OVERRIDES.get(row["name"], _clean_public_text(row["role"]))
 
 
 def _format_annotation(annotation: Any) -> str:
@@ -564,13 +193,76 @@ def _format_annotation(annotation: Any) -> str:
         text = annotation
     else:
         text = inspect.formatannotation(annotation)
+        if "Literal" in text:
+            # inspect can strip qualifiers inside runtime typing reprs, even
+            # inside an enclosing Union. Protect values from the raw repr.
+            raw = repr(annotation)
+            if _literal_string_spans(raw):
+                text = raw
+    # A quoted forward reference is a type name; a quoted Literal value is
+    # data, and must not have its quotes or even its spelling normalized.
+    pieces = []
+    offset = 0
+    for start, stop in _literal_string_spans(text):
+        pieces.extend((_simplify_annotation_names(text[offset:start]), text[start:stop]))
+        offset = stop
+    pieces.append(_simplify_annotation_names(text[offset:]))
+    text = "".join(pieces)
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"'", '"'}:
+        text = text[1:-1]
+    return text
+
+
+def _simplify_annotation_names(text: str) -> str:
     text = text.replace("typing.", "")
     text = text.replace("_CampaignCaseVariant", "Any")
+    text = re.sub(r"\bSnapshotProject\b", "Project", text)
+    text = re.sub(r"\bReferenceEnergyCapability\b", "ReferenceCapability", text)
     text = re.sub(r"'([A-Za-z_][A-Za-z0-9_]*)'", r"\1", text)
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"\'", "\""}:
-        text = text[1:-1]
-    text = re.sub(r"calm(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.([A-Za-z_][A-Za-z0-9_]*)", r"\1", text)
-    return text
+    return re.sub(r"calm(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.([A-Za-z_][A-Za-z0-9_]*)", r"\1", text)
+
+
+def _literal_string_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Find strings inside Literal subscriptions without evaluating types."""
+    if "Literal" not in text:
+        return ()
+    try:
+        tokens = [
+            token for token in tokenize.generate_tokens(StringIO(text).readline)
+            if token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.ENDMARKER)
+        ]
+    except (IndentationError, tokenize.TokenError):
+        return ()
+    if (
+        len(tokens) == 1 and tokens[0].type == tokenize.STRING
+        and text[0] == text[-1] and text[0] in {"'", '"'}
+    ):
+        # A forward annotation may explicitly quote the entire type expression.
+        return tuple((a + 1, b + 1) for a, b in _literal_string_spans(text[1:-1]))
+
+    offsets = tuple(accumulate(map(len, StringIO(text)), initial=0))
+    inside_literal: list[bool] = []
+    spans = []
+    previous = None
+    for token in tokens:
+        if token.type == tokenize.OP:
+            if token.string in {"[", "(", "{"}:
+                starts_literal = (
+                    token.string == "[" and previous is not None
+                    and previous.type == tokenize.NAME and previous.string == "Literal"
+                )
+                enclosing_literal = bool(inside_literal) and inside_literal[-1]
+                inside_literal.append(starts_literal or enclosing_literal)
+            elif token.string in {"]", ")", "}"} and inside_literal:
+                inside_literal.pop()
+        elif token.type == tokenize.STRING and inside_literal and inside_literal[-1]:
+            (start_line, start_column), (stop_line, stop_column) = token.start, token.end
+            spans.append((
+                offsets[start_line - 1] + start_column,
+                offsets[stop_line - 1] + stop_column,
+            ))
+        previous = token
+    return tuple(spans)
 
 
 def _format_parameter(parameter: inspect.Parameter) -> str:
@@ -638,7 +330,7 @@ def _signature_text(display_name: str, obj: Any, *, drop_first: bool = False) ->
 
 
 def _signature_block(display_name: str, obj: Any, *, drop_first: bool = False) -> str:
-    return "```python\n" + _signature_text(display_name, obj, drop_first=drop_first) + "\n```"
+    return "```text\n" + _signature_text(display_name, obj, drop_first=drop_first) + "\n```"
 
 
 def _google_section(docstring: str, section: str) -> list[tuple[str, str]]:
@@ -703,69 +395,6 @@ def _member_signature(cls: type[Any], name: str) -> str:
     text = re.sub(r"\(\s+", "(", text)
     text = re.sub(r",\s*\)", ")", text)
     return text
-
-
-def _documented_members(row: dict[str, Any]) -> tuple[str, ...]:
-    if row["name"] in WORKFLOW_OBJECT_MEMBERS:
-        return WORKFLOW_OBJECT_MEMBERS[row["name"]]
-    if row["name"] in INPUT_MEMBER_OVERRIDES:
-        return INPUT_MEMBER_OVERRIDES[row["name"]]
-    return tuple(row.get("members", ()))
-
-
-def _documented_columns(spec: Any) -> tuple[str, ...]:
-    return tuple(field for field in spec.columns if field not in _USER_HIDDEN_TABLE_FIELDS)
-
-
-def table_view_inventory() -> list[dict[str, Any]]:
-    """Return public table owners and their live view registries."""
-
-    payload = _table_view_contract()
-    inventory: list[dict[str, Any]] = []
-    for name, contract_row in sorted(payload["current_view_owners"].items()):
-        owner = _load_symbol(contract_row["qualified_name"])
-        specs = tuple(owner._view_specs)
-        if not specs:
-            raise ValueError(f"{name} does not define any public table views")
-        canonical_names = [spec.name for spec in specs]
-        recognized_names = sorted(
-            {view_name for spec in specs for view_name in (spec.name, *spec.aliases)}
-        )
-        if sorted(contract_row["target_views"]) != sorted(canonical_names):
-            raise ValueError(f"{name} table views differ from the live registry")
-        if contract_row["recognized_views"] != recognized_names:
-            raise ValueError(f"{name} recognized table views differ from the live registry")
-        if contract_row["default_view"] not in canonical_names:
-            raise ValueError(f"{name} default table view is not canonical")
-        inventory.append(
-            {
-                "name": name,
-                "default_view": contract_row["default_view"],
-                "recognized_views": tuple(recognized_names),
-                "specs": specs,
-            }
-        )
-    return inventory
-
-
-def _view_signature(owner: dict[str, Any]) -> tuple[Any, ...]:
-    return tuple(
-        (
-            spec.name,
-            _documented_columns(spec),
-            spec.aliases,
-            spec.allow_extra_columns,
-            spec.description,
-        )
-        for spec in owner["specs"]
-    )
-
-
-def _table_view_families(owners: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
-    for owner in owners:
-        grouped[_view_signature(owner)].append(owner)
-    return sorted(grouped.values(), key=lambda rows: tuple(row["name"] for row in rows))
 
 
 def _escape_markdown_cell(value: Any) -> str:
@@ -839,45 +468,116 @@ def _render_operation_details(obj: Any) -> list[str]:
 
 def render_project(payload: dict[str, Any]) -> str:
     project_row = next(row for row in payload["exports"] if row["name"] == "Project")
-    open_row = next(row for row in payload["exports"] if row["name"] == "open_project")
     project_cls = _load_symbol(project_row["implementation"])
-    open_project = _load_symbol(open_row["implementation"])
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in payload["project_methods"]:
         grouped[row["group"]].append(row)
 
     lines = [
-        "# Project operations",
+        "# Snapshot project operations",
         "",
-        "Open or create a project with `calm.open_project(...)`. The returned",
-        "`calm.Project` object is the entry point for saved workflows, queries,",
-        "exports, and provenance inspection.",
-        "{: .calm-lede }",
+        "## `open_project` { #open-project }",
+        "",
+        "Import: `calm.open_project`. Create a local study or reopen its saved calculations.",
+        "",
+        _signature_block("calm.open_project", _load_symbol("calm.open_project")),
+        "",
+        "`calm.open_project(path)` returns a `calm.Project` for optional snapshot persistence.",
+        "A new project is permanently geometry-only unless created with",
+        "`calm.open_project(path, potential=potential)`. Reopening by path preserves",
+        "the original `project.potential`. Save changed content under a new name.",
+        "Use `calm.open_project(path, read_only=True)` to inspect an existing project",
+        "without creating files or allowing writes. Opening a project is passive.",
+        "Standalone scientific operations do not require a project. CALM rejects incompatible",
+        "project files without migrating or modifying them.",
+        "",
+        "A missing read-only project raises `FileNotFoundError`. A conflicting",
+        "potential or a write through a read-only project raises `calm.ProjectPersistenceError`.",
+        "For [an exact round trip](../../use/projects.md#recover-the-match-used-in-a-build),",
+        "compare the loaded build’s candidate with its saved search by `occurrence_id`.",
+        "",
+        "Searches share identical recipes and surface evidence. Each returned",
+        "candidate retains its original search, position, rank and buildability.",
+        "The name and all required data are saved together. This example uses",
+        "the [two selected slabs](../../learn/first-interface.md#choose-which-planes-touch) from the first lesson.",
         "",
         "```python",
         "import calm",
         "",
-        'project = calm.open_project("study.calm")',
+        "search = calm.search_interfaces(surface_a, surface_b)",
+        'with calm.open_project("study.calm") as project:',
+        '    project.save(search, name="surface-pair-search")',
+        'with calm.open_project("study.calm", read_only=True) as reader:',
+        '    reopened = reader.load("surface-pair-search")',
         "```",
         "",
-        "Do not construct `calm.Project` directly. Use `calm.open_project()` so CALM",
-        "can initialize and validate the saved project correctly.",
+        "Use [Projects](../../use/projects.md) to organize saved results and selections.",
         "",
-        "Use the [workflow manual](../../use/projects.md) to learn normal sequencing.",
-        "Use this page when you already know which operation you need and want its",
-        "exact signature, return type, or public exception boundary.",
+        "## Exploring a saved project",
         "",
-        "## Open a project",
+        "Start with `project.summary()`. The domain inventories return a live",
+        "`Inventory`. Use `count()` for its size or `page(offset=0, limit=20)` for",
+        "a detached page of 1 to 200 requested rows. A page supports indexing,",
+        "`has_more`, `to_rows()` and optional `to_dataframe()`. Each `InventoryEntry`",
+        "has a descriptive label, names, a variant count and scientific details.",
+        "Use `project.load(entry)` on an exact row. For several variants, first",
+        "use `inventory.expand(entry).page()` to choose one.",
         "",
-        "<a id=\"open-project\"></a>",
+        "Visibility is `all`, `named` or `unnamed`.",
+        "Use the open project to request pages. A stale inventory raises",
+        "`ProjectPersistenceError`. Request a fresh inventory after a write.",
         "",
-        _signature_block("calm.open_project", open_project),
+        "### Scientific queries",
         "",
-        "An incompatible project format raises `calm.ProjectPersistenceError`. CALM",
-        "does not rewrite older project formats in place.",
+        "Chain these methods on a live inventory. Each returns a new inventory.",
+        "See [Query a study](../../use/projects.md#query-a-study) for fields, units,",
+        "Boolean conditions and provenance examples.",
         "",
-        "## Operation index",
+        "| Method | Meaning |",
+        "| --- | --- |",
+        "| `where(field, operator, value=None, *, unit=None)` | Require a condition or pass one nested Boolean tuple. Ranges include both endpoints. |",
+        "| `aggregate(field, function)` | Use one candidate minimum or maximum across matching occurrences. Choose `min` or `max` before filtering or sorting contextual fields. |",
+        "| `order_by(field, *, descending=False, across_groups=False)` | Append a stable sort key. Energy values stay in compatible groups by default. |",
+        "| `group_by(*fields)` | Keep individual rows together with group keys and sizes. |",
+        "| `limit(count)` | Apply one positive cap across the ordered population. |",
+        "| `refresh()` | Start a fresh view with the same criteria. |",
+        "",
+        "Use `project.save(inventory, name=...)` in its originating project to",
+        "retain the versioned criteria and explicit scope. Saving does not copy",
+        "matches. `project.load(name)` returns a new inventory, evaluated on its",
+        "first count or page. See [Save and reopen a query](../../use/projects.md#save-and-reopen-a-query).",
+        "",
+        "### Saved membership",
+        "",
+        "Use `project.create_selection(name, source)` to save a fixed selection.",
+        "Pass an inventory or a nonempty ordered iterable of exact entries from",
+        "one inventory family in this project. An inventory includes every row",
+        "up to its query limit. Pass `dynamic=True` with an inventory to allow",
+        "explicit refresh. See [Save a fixed or dynamic selection](../../use/projects.md#save-a-fixed-or-dynamic-selection).",
+        "",
+        "For a dynamic selection, `selection.refresh(name=...)` evaluates the",
+        "query in the open, writable project and returns a saved selection.",
+        "Changed membership requires a new name. Unchanged membership reuses",
+        "the same snapshot. A fixed selection raises `ValueError` on refresh.",
+        "",
+        "Loading a named selection returns the saved positions, including repeats.",
+        "Use `selection.count()` and `selection.page(offset=0, limit=20)` to inspect",
+        "them. Load an exact row with `project.load(row)`. The zero-based",
+        "`selection_position` in its details is independent of the search ordinal.",
+        "Use `selection.history()` for the snapshots leading to this membership.",
+        "`selection.diff(earlier)` reports added positions in the new snapshot,",
+        "removed positions in the earlier one and moves as pairs of old and new",
+        "positions. Repeated entries are matched in their original order.",
+        "",
+        "### Project cleanup",
+        "",
+        "Use [a read-only preview](../../use/projects.md#review-and-reclaim-project-space)",
+        "to inspect `space`, `affected`, `protected` and `blocked` before confirming.",
+        "An empty name list requests compaction only. Retirement is permanent.",
+        "Check the result's `reclaimed_bytes` and `compaction_error` after confirmation.",
+        "",
+        "## Project operations",
         "",
     ]
 
@@ -898,7 +598,7 @@ def render_project(payload: dict[str, Any]) -> str:
         )
         for row in rows:
             lines.append(
-                f"| [`Project.{row['name']}()`](#project-{row['name'].replace('_', '-')}) "
+                f"| [`{row['name']}`](#project-{row['name'].replace('_', '-')}) "
                 f"| {_escape_markdown_cell(_project_purpose(row))} |"
             )
         lines.append("")
@@ -923,7 +623,7 @@ def render_project(payload: dict[str, Any]) -> str:
             anchor = row["name"].replace("_", "-")
             lines.extend(
                 (
-                    f"#### `Project.{row['name']}()` {{ #project-{anchor} }}",
+                    f"#### `{row['name']}` {{ #project-{anchor} }}",
                     "",
                     _project_purpose(row),
                     "",
@@ -948,248 +648,161 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
     return lines
 
 
-def render_inputs_settings(payload: dict[str, Any]) -> str:
-    rows_by_name = {row["name"]: row for row in payload["exports"]}
-    lines = [
-        "# Inputs and settings",
-        "",
-        "These top-level objects describe structures, calculators, search bounds,",
-        "construction choices, relaxation, energies, datasets, and campaigns.",
-        "Every import shown here comes from `calm`.",
-        "{: .calm-lede }",
-        "",
-        "```python",
-        "from calm import Material, SearchSettings",
-        "```",
-        "",
-        "The exact constructor signatures below come from the installed CALM source.",
-        "Use the linked workflow chapters to decide which values are scientifically",
-        "appropriate; the reference only defines accepted inputs and defaults.",
-        "",
-        "## Object index",
-        "",
-        "| Object | Purpose | Related workflow |",
-        "| --- | --- | --- |",
-    ]
-
-    for title, names in INPUT_GROUPS:
-        guides = INPUT_GROUP_GUIDES[title]
-        for name in names:
-            row = rows_by_name[name]
-            lines.append(
-                f"| [`calm.{name}`](#{name.lower()}) | "
-                f"{_escape_markdown_cell(_purpose(row))} | {_guide_links(guides)} |"
-            )
-    lines.append("")
-
-    for title, names in INPUT_GROUPS:
-        guides = INPUT_GROUP_GUIDES[title]
-        lines.extend((f"## {title}", ""))
-        lines.extend(_render_related_guides(guides))
-        for name in names:
-            row = rows_by_name[name]
-            obj = _load_symbol(row["implementation"])
-            lines.extend((f"### `calm.{name}` {{ #{name.lower()} }}", "", _purpose(row), ""))
-            if name in {"Material", "Potential"}:
-                lines.append("Use the supported constructors and factories below.")
-                lines.append("")
-                lines.extend(_render_member_list(obj, _documented_members(row)))
-            else:
-                lines.extend((_signature_block(f"calm.{name}", obj), ""))
-                lines.extend(_render_setting_fields(obj))
-                convenience = tuple(
-                    member
-                    for member in _documented_members(row)
-                    if member in {
-                        "from_dict", "from_value", "validate", "to_dict", "resolve_metric",
-                        "resolve_alphas", "resolved_settings", "resolved_dataset_settings",
-                        "variant", "grid", "schema", "is_learning_dataset",
-                    }
-                )
-                if convenience:
-                    lines.extend(_render_member_list(obj, convenience))
-    return "\n".join(lines).rstrip() + "\n"
-
-
-def _render_table_views(owners: list[dict[str, Any]]) -> list[str]:
-    lines = [
-        "## Table views",
-        "",
-        "Collections and workflow results provide named views for rows, terminal",
-        "tables, dataframes, and CSV output. Inspect the live choices before selecting",
-        "columns:",
-        "",
-        "```python",
-        "print(result.available_views())",
-        'rows = result.to_rows(view="summary")',
-        "```",
-        "",
-        "The lists below show the stable analytical fields published in each view.",
-        "Implementation metadata and diagnostic fields are omitted.",
-        "Objects may append declared feature, target, dimension, or metric columns when",
-        "a view explicitly allows additional columns.",
-        "",
-        "Candidate `area_A2` is a search-prototype quantity. Interface `area_A2` and",
-        "`n_atoms` describe the realized atomistic interface, while",
-        "`prototype_area_A2` preserves the source search estimate.",
-        "",
-        "### Object index",
-        "",
-        "| Object | Default | Canonical views | Aliases |",
-        "| --- | --- | --- | --- |",
-    ]
-    for owner in owners:
-        canonical = [spec.name for spec in owner["specs"]]
-        aliases = [alias for spec in owner["specs"] for alias in spec.aliases]
-        lines.append(
-            f"| `{owner['name']}` | `{owner['default_view']}` | "
-            f"{', '.join(f'`{name}`' for name in canonical)} | "
-            f"{', '.join(f'`{name}`' for name in aliases) if aliases else '—'} |"
-        )
-
-    for family in _table_view_families(owners):
-        owner_names = tuple(owner["name"] for owner in family)
-        title = " and ".join(f"`{name}`" for name in owner_names)
-        defaults = {owner["default_view"] for owner in family}
-        lines.extend(("", f"### {title}", ""))
-        for spec in family[0]["specs"]:
-            marker = " — default" if spec.name in defaults else ""
-            fields = ", ".join(f"`{field}`" for field in _documented_columns(spec)) or "—"
-            aliases = ", ".join(f"`{alias}`" for alias in spec.aliases) or "none"
-            dynamic = "yes" if spec.allow_extra_columns else "no"
-            lines.extend(
-                (
-                    f"#### `{spec.name}`{marker}",
-                    "",
-                    _clean_public_text(spec.description),
-                    "",
-                    f"- Fields: {fields}",
-                    f"- Aliases: {aliases}",
-                    f"- Additional declared columns: {dynamic}",
-                    "",
-                )
-            )
-    return lines
-
-
-def render_returned_objects(payload: dict[str, Any], owners: list[dict[str, Any]]) -> str:
-    rows_by_name = {row["name"]: row for row in payload["workflow_objects"]}
-    lines = [
-        "# Returned objects and collections",
-        "",
-        "Project operations return typed objects for inspection, filtering, selection,",
-        "export, validation, and workflow continuation. Users normally receive these",
-        "objects from a `calm.Project`; their constructors are not part of the normal",
-        "workflow.",
-        "{: .calm-lede }",
-        "",
-        "Collections share a consistent vocabulary: `where()` filters, `get()` requires",
-        "exactly one result, `one_or_none()` permits no result, and `latest()` selects the",
-        "most recently created matching result.",
-        "",
-        "## Object index",
-        "",
-        "| Object | Role | Related workflow |",
-        "| --- | --- | --- |",
-    ]
-
-    for title, names in RETURNED_OBJECT_GROUPS:
-        guides = RETURNED_OBJECT_GROUP_GUIDES[title]
-        for name in names:
-            row = rows_by_name[name]
-            lines.append(
-                f"| [`{name}`](#{name.lower()}) | "
-                f"{_escape_markdown_cell(_workflow_role(row))} | {_guide_links(guides)} |"
-            )
-    lines.append("")
-
-    for title, names in RETURNED_OBJECT_GROUPS:
-        guides = RETURNED_OBJECT_GROUP_GUIDES[title]
-        lines.extend((f"## {title}", ""))
-        lines.extend(_render_related_guides(guides))
-        for name in names:
-            row = rows_by_name[name]
-            cls = _load_symbol(row["implementation"])
-            lines.extend(
-                (
-                    f"### `{name}` {{ #{name.lower()} }}",
-                    "",
-                    _workflow_role(row),
-                    "",
-                )
-            )
-            lines.extend(_render_member_list(cls, _documented_members(row)))
-
-    lines.extend(_render_table_views(owners))
-    return "\n".join(lines).rstrip() + "\n"
-
-
-def render_exceptions_utilities(payload: dict[str, Any]) -> str:
-    errors = [row for row in payload["exports"] if row["group"] == "errors"]
-    utilities = [row for row in payload["exports"] if row["group"] == "utilities"]
-    version = next(row for row in payload["exports"] if row["group"] == "metadata")
-    lines = [
-        "# Exceptions and utilities",
-        "",
-        "Catch CALM's public exceptions when an application needs to recover from a",
-        "known user-visible condition. File helpers are available from the same",
-        "top-level namespace.",
-        "{: .calm-lede }",
-        "",
-        "## Package version",
-        "",
-        f"`calm.__version__` — {_purpose(version)}",
-        "",
-        "## Public exceptions",
-        "",
-        "| Exception | Meaning | Recovery guidance | Direct bases |",
-        "| --- | --- | --- | --- |",
-    ]
-    for row in errors:
-        cls = _load_symbol(row["implementation"])
-        bases = ", ".join(f"`{base.__name__}`" for base in cls.__bases__)
-        guidance = _guide_links(EXCEPTION_GUIDES[row["name"]])
-        lines.append(
-            f"| `calm.{row['name']}` | {_escape_markdown_cell(_purpose(row))} | "
-            f"{guidance} | {bases} |"
-        )
-
-    lines.extend(
-        (
-            "",
-            "Catch the narrowest exception that matches the recovery action. Catch",
-            "`calm.CalmPublicAPIError` only when one handler genuinely applies to all",
-            "CALM workflow errors.",
-            "",
-            "## Structure and file utilities",
-            "",
-        )
-    )
-    for row in utilities:
-        obj = _load_symbol(row["implementation"])
-        lines.extend(
-            (
-                f"### `calm.{row['name']}()` {{ #{row['name'].replace('_', '-')} }}",
-                "",
-                _purpose(row),
-                "",
-                _signature_block(f"calm.{row['name']}", obj),
-                "",
-            )
-        )
-        lines.extend(_render_related_guides(UTILITY_GUIDES[row["name"]]))
-        lines.extend(_render_operation_details(obj))
-    return "\n".join(lines).rstrip() + "\n"
+_SCIENTIFIC_NOTES = {
+    "SurfaceCollection": """`one` returns the unique matching slab. No match raises `LookupError`.
+Multiple matches raise `calm.AmbiguousSelectionError`. Check both faces and the shift.""",
+    "InterfaceSearchResult": """`n_admitted` counts distinct matches within the bounds. `n_retained`
+counts the ranked matches returned. A retention cap can set `truncated`
+while `complete` remains true. `best` is `None` if nothing was retained.
+`pareto` returns retained members of the full admitted front.""",
+    "CandidateCollection": """`pareto(scope="search")` keeps members of the original admitted
+front and requires evidence from one search. `scope="collection"`
+recomputes dominance on just the supplied matches. A filter on
+`max_principal_strain` here applies only to the current collection.
+An invalid scope or missing search evidence for a nonempty search-scope
+selection raises `ValueError`.""",
+    "EnergyConvention": """See [ReferenceCapability](returned-objects.md#types-referencecapability)\nfor the result of `reference_capability()`.""",
+    "InterfaceCandidate": """`build` returns an unrelaxed periodic `Interface` for this exact
+`occurrence_id`. Supply [BuildSettings](inputs-settings.md#buildsettings)
+or individual controls. Mixing them raises `TypeError`. An unbuildable
+candidate raises `calm.UnsupportedOperationError`.""",
+    "Interface": """`to_ase()` returns an ASE `Atoms` copy with cell vectors as rows.
+`area_A2` measures one contact. `gap` and `periodic_gap` are initial
+normal separations in Å. Inspect the coordinates for relaxed distances.""",
+    "IncompleteSearchError": """Read `settings` and `diagnostic` on the exception.
+No partial candidate set is returned.""",
+    "export": """Returns absolute paths in output order, followed by companions.
+Existing destinations raise `FileExistsError`. Use `metadata="json"` to
+[verify file checksums and atom order](../../use/projects.md#check-a-poscar-against-its-saved-build).""",
+    "relax_interface": """Check `converged` before using `interface`. A nonconverged result
+keeps `terminal_interface` and `termination_reason` for diagnosis.
+[Check the stopping criterion](../../use/relax-evaluate.md#relax-at-fixed-cell).""",
+    "evaluate_energy": """The raw total is in eV for the whole cell. A failed calculator
+evaluation can raise `calm.CalculationError`.""",
+    "derive_interfacial_energy": """Use compatible energies and references for the same target.
+Inspect `value_eV_per_A2` and `value_J_per_m2`. Inconsistent reference
+evidence can raise `calm.IncompatibleReferenceError`.""",
+    "set_verbosity": """Choose `"quiet"` (initial default), `"summary"` (one outcome per outer
+operation) or `"progress"` (also show starts and sparse updates). Feedback
+goes to standard error. Returns `None`. Invalid modes raise `ValueError`.
+Python logging, warnings and project settings are independent.""",
+    "verbosity": """Use `with calm.verbosity("progress"):` to override the current setting
+within one block. Accepts the same three modes as `set_verbosity`. Invalid
+modes raise `ValueError`. Nested scopes restore the previous mode on exit,
+including exceptional exit. The override stays in the calling thread and task.""",
+    "preview_thickness": """Return one detached dictionary per registered cut, in generation order.
+Use a positive minimum atom span in Å and signed Miller indices in the
+standardized conventional frame. Each row identifies the shift, faces and
+cut fraction. Compare `minimum` for that cut, `exact` for whole parent
+repeats and `generation` for the current shared count. Each reports
+`layers`, `thickness_A`, `overshoot_A`, `n_atoms`, `parent_phase_steps`,
+`parent_bulk_closes` and `within_layer_limit`. Counts exclude in-plane
+replication. A shared count exceeding `max_n_layers` predicts rejection.
+The exact `parent_normal_repeat_order` can greatly exceed the approximate
+`stacking_translation_order`. No surface is selected or saved. Invalid
+inputs and exhausted classification raise as in `generate_surfaces`.
+See [Preview thickness before building](../../use/surfaces.md#preview-thickness-before-building).""",
+    "generate_surfaces": """Supplying both or neither sizing option raises `ValueError`.
+Supply either `layers` for an exact stacking count or `thickness`
+for a minimum atom span in Å. Omit `vacuum` for an interface. A positive
+value pads each side of an isolated slab in Å. Use `build(gap=...)` for
+the two initial contacts and `reference_vacuum` for isolated energy
+references. Inspect the selected cut in `surface.generation["construction"]`.""",
+    "search_interfaces": """Pass `settings` or standalone keyword controls. Mixing them raises `TypeError`.
+The inclusive strain cutoff tests the maximum absolute principal log
+mismatch of each unstrained pair. See the [Mg/ZnO comparison](../../use/searches.md#compare-search-limits-on-mg-and-zno).
+Returns a completed search even if no candidates are admitted or retained.
+A computational bound that prevents completion raises `calm.IncompleteSearchError`.
+`max_candidates` limits retention, not the population used to determine the Pareto front.""",
+    "evaluate_reference_energies": """For separation and adhesion, `reference_vacuum` sets positive finite
+padding in Å on each side of each isolated slab at cleavage. Omitting it
+or passing `None` uses 10 Å per side independently of the original surface
+padding. Strained-bulk references reject a vacuum value.""",
+    "Material": """`single_point` evaluates only the requested properties on a detached copy.
+Request `properties=("energy",)` for an energy-only calculator. Values in
+`result["properties"]` are finite. Energy is a scalar in eV, forces are
+N×3 in eV/Å with fixed sites zeroed, and stress is a six-vector in eV/Å³
+in ASE order xx, yy, zz, yz, xz, xy. ASE accepts either this form or a 3×3
+stress tensor. Missing, malformed or nonfinite requested outputs raise
+`calm.CalculationError`. CALM checks forces before applying `FixAtoms`.""",
+    "Potential": """`quiet=True` requests quieter construction for GRACE, MACE and CHGNet when
+the installed loader or constructor accepts a `quiet` or `verbose` keyword
+with a Boolean default. Explicit options for that call take precedence.
+Imports, native libraries and providers without a local control can still
+emit output. CALM leaves application streams, logging settings and
+environment variables alone.""",
+    "StrainedBulkReference": """`total_energy_eV` is the energy of the reference cell in `atoms`. It equals
+`reference_formula_units * energy_eV_per_formula_unit`. The contribution
+subtracted for the target slab is `n_formula_units * energy_eV_per_formula_unit`.
+The two-contact normalization applies to the resulting excess. A saved manual
+record that substitutes the slab contribution for the reference-cell total
+fails validation. Recreate it from the original typed declaration under a
+fresh name. Loading never rewrites the stored evidence.""",
+}
 
 
 def rendered_pages() -> dict[Path, str]:
     payload = _contract()
-    table_owners = table_view_inventory()
+    exports = payload["exports"]
+
+    def inventory(title, rows, intro=()):
+        lines = [f"# {title}", ""]
+        lines.extend(intro)
+        for row in rows:
+            path = row["import_path"]
+            anchor = path.removeprefix("calm.").lower().replace(".", "-").replace("_", "-")
+            lines.extend((f"## `{row['name']}` {{ #{anchor} }}", "",
+                          f"Import: `{path}`. {_clean_public_text(row['purpose'])}", ""))
+            if row["kind"] in {"function", "class"}:
+                obj = _load_symbol(path)
+                if row["kind"] == "function" or (row["group"] == "inputs" and row["name"] != "Material"):
+                    lines.extend((_signature_block(path, obj), ""))
+                if row["kind"] == "class" and row["group"] == "inputs" and _attribute_descriptions(obj):
+                    lines.extend(_render_setting_fields(obj))
+                if row["kind"] == "function":
+                    lines.extend(_render_operation_details(obj))
+                guides = UTILITY_GUIDES.get(row["name"])
+                if guides:
+                    lines.extend(_render_related_guides(guides))
+                lines.extend(_render_member_list(obj, tuple(row.get("members", ()))))
+            if row["name"] in _SCIENTIFIC_NOTES:
+                lines.extend((_SCIENTIFIC_NOTES[row["name"]], ""))
+            if row.get("field_contract"):
+                lines.extend(("| Fields or access paths | Meaning and availability |", "| --- | --- |"))
+                for fields, meaning in row["field_contract"].items():
+                    lines.append(f"| `{fields}` | {_escape_markdown_cell(meaning)} |")
+                lines.append("")
+            if row.get("limitations"):
+                lines.extend((row["limitations"], ""))
+        return "\n".join(lines).rstrip() + "\n"
+
+    recovery = ["| Exception | Meaning | Recovery guidance | Direct bases |", "| --- | --- | --- | --- |"]
+    for row in exports:
+        if row["group"] == "errors":
+            cls = _load_symbol(row["import_path"])
+            guides = _guide_links(EXCEPTION_GUIDES[row["name"]])
+            bases = ", ".join(f"`{base.__name__}`" for base in cls.__bases__)
+            recovery.append(f"| `{row['import_path']}` | {_escape_markdown_cell(row['purpose'])} | {guides} | {bases} |")
+    recovery.append("")
     pages = {
         OUTPUT_ROOT / "project.md": render_project(payload),
-        OUTPUT_ROOT / "inputs-settings.md": render_inputs_settings(payload),
-        OUTPUT_ROOT / "returned-objects.md": render_returned_objects(payload, table_owners),
-        OUTPUT_ROOT / "exceptions-utilities.md": render_exceptions_utilities(payload),
+        OUTPUT_ROOT / "inputs-settings.md": inventory("Inputs, settings, and scientific operations", (
+            row for row in exports if row["group"] in {"inputs", "science"}), (
+                "See [surface generation](../../use/surfaces.md) and [construction and refinement](../../use/build-refine.md).",
+                "For reference settings and units see [energy conventions](../../understand/energetics.md).", "",
+                "Where a call accepts `settings` and `**controls`, pass either the named settings",
+                "object or its fields as keywords. Supplying both raises `TypeError`.",
+                "For example, `settings=calm.SearchSettings(max_atoms=200)` and `max_atoms=200`",
+                "are alternative ways to set the same bound. Explicit parameters such as",
+                "`potential` remain separate. A signature default of `<factory>` creates a fresh",
+                "value on each call.", "")),
+        OUTPUT_ROOT / "returned-objects.md": inventory("Returned objects and supporting types", (
+            *[row for row in exports if row["group"] == "results"], *payload["supporting_types"]), (
+                "Scientific results come from their owning operations; their constructors are not part of the normal workflow.",
+                "Use `to_rows()`",
+                "for detached values and `write_table()` where supported.", "")),
+        OUTPUT_ROOT / "exceptions-utilities.md": inventory("Exceptions and utilities", (
+            row for row in exports if row["group"] in {"errors", "utilities", "metadata"}), recovery),
     }
     combined = "\n".join(pages.values())
     leaks = [term for term in _FORBIDDEN_VISIBLE_TERMS if term.lower() in combined.lower()]

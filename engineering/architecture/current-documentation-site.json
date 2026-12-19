@@ -21,29 +21,29 @@
       "label": "Home",
       "path": "index.md",
       "kind": "authored",
-      "purpose": "Orient prospective and current users around CALM’s coherent-interface workflow, shortest successful path, principal outputs, and scientific limits.",
+      "purpose": "Explain coherent interface models, the bounds of CALM's search and the tradeoff between cell size and mismatch.",
       "phase": "G8",
       "implemented": true
     },
     {
-      "label": "Install",
-      "path": "install.md",
-      "kind": "authored",
-      "purpose": "Define the supported source-checkout installation paths, dependency profiles, environment validation steps, and the boundary between geometry-only and calculator-backed workflows.",
-      "phase": "G8",
-      "implemented": true
-    },
-    {
-      "label": "Learn",
+      "label": "Getting started",
       "children": [
+        {
+          "label": "Installation",
+          "path": "install.md",
+          "kind": "authored",
+          "purpose": "Define the supported source-checkout installation paths, dependency profiles, environment validation steps, and the boundary between geometry-only and calculator-backed workflows.",
+          "phase": "G8",
+          "implemented": true
+        },
         {
           "label": "Build your first interface",
           "path": "learn/first-interface.md",
           "kind": "authored",
-          "purpose": "This calculator-free tutorial will take a new user from packaged tutorial structures to one saved, constructed, and unrelaxed coherent interface.",
+          "purpose": "Build, export and inspect the two chemically distinct contacts in an unrelaxed periodic LiF/Li₂O bicrystal.",
           "phase": "G3",
           "implemented": true,
-          "canonical_source": "examples/tutorials/first_interface.py"
+          "canonical_source": "examples/01_first_interface.py"
         },
         {
           "label": "Compare candidates",
@@ -52,7 +52,7 @@
           "purpose": "This tutorial will teach users to inspect candidate tables, interpret the strain–size tradeoff, use Pareto filtering, and choose candidates for an explicit modeling objective.",
           "phase": "G3",
           "implemented": true,
-          "canonical_source": "examples/tutorials/compare_candidates.py"
+          "canonical_source": "examples/02_compare_candidates.py"
         },
         {
           "label": "Refine, relax, and evaluate",
@@ -61,21 +61,13 @@
           "purpose": "This calculator-backed tutorial will teach strain allocation, registry refinement, relaxation inspection, raw energies, and one explicit thermodynamic reference convention.",
           "phase": "G3",
           "implemented": true,
-          "canonical_source": "examples/tutorials/refine_relax_evaluate.py"
+          "canonical_source": "examples/03_refine_relax_evaluate.py"
         }
       ]
     },
     {
-      "label": "Use CALM",
+      "label": "User guide",
       "children": [
-        {
-          "label": "Projects",
-          "path": "use/projects.md",
-          "kind": "authored",
-          "purpose": "This chapter will explain how users create, reopen, inspect, trace, export, reproduce, and recover incompatible CALM studies without exposing storage schemas or persistence implementation.",
-          "phase": "G4",
-          "implemented": true
-        },
         {
           "label": "Materials",
           "path": "use/materials.md",
@@ -117,20 +109,27 @@
           "implemented": true
         },
         {
-          "label": "Datasets and campaigns",
-          "path": "use/datasets-campaigns.md",
+          "label": "Projects",
+          "path": "use/projects.md",
           "kind": "authored",
-          "purpose": "This optional advanced chapter will explain eligibility, features, targets, grouping, leakage prevention, splitting, export, campaign cases, and comparison.",
+          "purpose": "This chapter will explain how users create, reopen, inspect, trace, export, reproduce, and recover incompatible CALM studies without exposing storage schemas or persistence implementation.",
           "phase": "G4",
           "implemented": true
         }
       ]
     },
     {
-      "label": "Understand",
+      "label": "Theory",
       "children": [
         {
-          "label": "Surface models",
+          "label": "Overview",
+          "path": "understand/overview.md",
+          "kind": "authored",
+          "purpose": "Define the coherent model and relate surface choice, correspondence, strain partitioning, registry and energy references.",
+          "implemented": true
+        },
+        {
+          "label": "Surfaces and terminations",
           "path": "understand/surface-models.md",
           "kind": "authored",
           "purpose": "This chapter will connect crystallographic orientation to periodic surface cells, finite slabs, explicit terminations, and the limitations of unreconstructed finite models.",
@@ -138,7 +137,15 @@
           "implemented": true
         },
         {
-          "label": "Surface cells and supercells",
+          "label": "Molecular cuts",
+          "path": "understand/molecular-cuts.md",
+          "kind": "authored",
+          "purpose": "Distinguish lateral images from severed molecular bonds and check a selected cut with ASE.",
+          "phase": "G5",
+          "implemented": true
+        },
+        {
+          "label": "Surface supercells",
           "path": "understand/surface-supercells.md",
           "kind": "authored",
           "purpose": "This chapter will explain lattice bases, equivalent representations, bounded supercells, and the growth of area and atom count without reconstructing implementation canonicalization.",
@@ -146,7 +153,7 @@
           "implemented": true
         },
         {
-          "label": "Coherent matching, strain, and Pareto selection",
+          "label": "Lattice matching",
           "path": "understand/coherent-matching.md",
           "kind": "authored",
           "purpose": "This chapter will explain common periodic cells, deformation maps, principal strain, area and shape mismatch, and the strain–size tradeoff used to interpret candidates.",
@@ -154,7 +161,7 @@
           "implemented": true
         },
         {
-          "label": "Strain partitioning and registry",
+          "label": "Strain and registry",
           "path": "understand/strain-registry.md",
           "kind": "authored",
           "purpose": "This chapter will explain how coherent mismatch is shared, how periodic in-plane translations define registry, and when refinement requires a calculator.",
@@ -162,11 +169,26 @@
           "implemented": true
         },
         {
-          "label": "Relaxation, energy, and reference conventions",
+          "label": "Shear in an oblique cell",
+          "path": "understand/oblique-matching.md",
+          "kind": "authored",
+          "purpose": "Follow the 136-atom LiF/Li₂O correspondence from its nearly equal edge lengths to principal directions and a shared oblique cell.",
+          "phase": "G5",
+          "implemented": true
+        },
+        {
+          "label": "Interfacial energies",
           "path": "understand/energetics.md",
           "kind": "authored",
           "purpose": "This chapter will explain local relaxation, convergence versus stability, raw total energies, normalization, explicit reference cycles, and derived interfacial quantities.",
           "phase": "G5",
+          "implemented": true
+        },
+        {
+          "label": "Worked derivation — LiF(100)/Li₂O(100)",
+          "path": "understand/index.md",
+          "kind": "authored",
+          "purpose": "Derive the five-to-four square correspondence and the resulting 88-atom bicrystal, with optional numerical checks.",
           "implemented": true
         }
       ]
@@ -183,14 +205,6 @@
           "implemented": true
         },
         {
-          "label": "Project operations",
-          "path": "reference/api/project.md",
-          "kind": "generated",
-          "purpose": "Exact signatures for supported Project operations, grouped by workflow role.",
-          "phase": "G6",
-          "implemented": true
-        },
-        {
           "label": "Inputs and settings",
           "path": "reference/api/inputs-settings.md",
           "kind": "generated",
@@ -203,6 +217,14 @@
           "path": "reference/api/returned-objects.md",
           "kind": "generated",
           "purpose": "Curated user-relevant returned-object members and supported table views.",
+          "phase": "G6",
+          "implemented": true
+        },
+        {
+          "label": "Project operations",
+          "path": "reference/api/project.md",
+          "kind": "generated",
+          "purpose": "Exact signatures for supported Project operations, grouped by workflow role.",
           "phase": "G6",
           "implemented": true
         },
@@ -226,7 +248,7 @@
           "label": "Terminology",
           "path": "reference/terminology.md",
           "kind": "authored",
-          "purpose": "This page will define the compact user vocabulary used throughout the manual and distinguish names, identifiers, searches, candidates, interfaces, results, datasets, and campaigns.",
+          "purpose": "This page will define the compact user vocabulary used throughout the manual and distinguish names, identifiers, searches, candidates, interfaces, results and selections.",
           "phase": "G7",
           "implemented": true
         },
@@ -247,6 +269,14 @@
           "implemented": true
         },
         {
+          "label": "ML potentials on Apple Silicon",
+          "path": "reference/mlip-workers.md",
+          "kind": "authored",
+          "purpose": "Install separate worker environments and verify a local model, precision and device through Potential.",
+          "phase": "G7",
+          "implemented": true
+        },
+        {
           "label": "Geometry and project troubleshooting",
           "path": "reference/troubleshooting-geometry.md",
           "kind": "authored",
@@ -258,7 +288,7 @@
           "label": "Calculation and data troubleshooting",
           "path": "reference/troubleshooting-calculations.md",
           "kind": "authored",
-          "purpose": "This symptom index will route users to contextual remedies for calculator availability, relaxation, energies, references, datasets, exports, and campaigns.",
+          "purpose": "This symptom index will route users to contextual remedies for calculator availability, relaxation, energies, references, selections and exports.",
           "phase": "G7",
           "implemented": true
         }
@@ -266,67 +296,47 @@
     }
   ],
   "counts": {
-    "authored_pages": 24,
+    "authored_pages": 28,
     "generated_api_pages": 4,
-    "top_level_destinations": 6
+    "top_level_destinations": 5
   },
   "page_anatomy": {
     "learn": [
-      "Outcome",
-      "Prerequisites",
-      "Workflow",
-      "Inspect the result",
-      "Expected output",
-      "Interpretation",
-      "Limitations",
-      "Next step"
+      "Run the example",
+      "Inspect the result"
     ],
     "use": [
-      "Outcome",
-      "When to use it",
-      "Prerequisites",
-      "Scientific decisions",
-      "Minimal procedure",
-      "Inspect the result",
-      "Interpretation",
-      "Common variations",
-      "Common problems",
-      "Exact API"
+      "Standalone operation",
+      "Optional persistence",
+      "Scientific interpretation"
+    ],
+    "overview": [
+      "Surface lattices and terminations",
+      "Correspondence and coherent strain",
+      "Registry and energy comparisons"
+    ],
+    "derivation": [
+      "Cut the two crystals",
+      "How the search works",
+      "Why five cells match four",
+      "Share the strain and stack the slabs",
+      "From a match to an energy"
     ],
     "understand": [
-      "Scientific question",
-      "Physical interpretation",
-      "Definition",
-      "How CALM uses it",
-      "What the user controls",
-      "Assumptions and limitations",
-      "Related workflow",
       "References"
     ],
     "reference": [
       "Purpose",
-      "Canonical import or convention",
-      "Exact behavior",
-      "Related workflow"
+      "Canonical API links"
     ],
     "home": [
-      "What CALM does",
-      "Workflow at a glance",
-      "Start with one interface",
-      "Choose your path",
-      "Scientific limits",
-      "Public API",
-      "Next step"
+      "Using CALM"
     ],
     "install": [
-      "Choose an environment",
-      "Install from a source checkout",
-      "Validate the environment",
-      "Run the first workflow",
-      "Add a calculator provider",
-      "Installation boundaries",
-      "Troubleshooting",
-      "Related documentation"
+      "With Conda",
+      "With pip",
+      "Check the installation",
+      "Add a calculator"
     ]
   },
   "tutorial_product": {
@@ -354,17 +364,17 @@
       "decision": "Use the registered ASE provider with EMT and an EMT-compatible Cu/Ni demonstration system.",
       "interpretation_boundary": "The example demonstrates CALM workflow mechanics and reference bookkeeping; it is not evidence that EMT is accurate for a user’s target interface.",
       "validation_phase": "G2",
-      "canonical_source": "examples/tutorials/refine_relax_evaluate.py",
+      "canonical_source": "examples/03_refine_relax_evaluate.py",
       "execution_gate": "CALM_RUN_CALCULATOR_TUTORIAL=1",
       "validated_by": "tests/examples/test_greenfield_tutorials.py"
     },
     "notebooks": "Optional notebooks are generated from tested canonical tutorial sources; handwritten parallel notebooks are prohibited.",
     "canonical_sources": {
-      "first-interface": "examples/tutorials/first_interface.py",
-      "compare-candidates": "examples/tutorials/compare_candidates.py",
-      "refine-relax-evaluate": "examples/tutorials/refine_relax_evaluate.py"
+      "first-interface": "examples/01_first_interface.py",
+      "compare-candidates": "examples/02_compare_candidates.py",
+      "refine-relax-evaluate": "examples/03_refine_relax_evaluate.py"
     },
-    "expected_output_fixtures": "examples/tutorials/expected/*.json",
+    "expected_output_fixtures": "examples/expected/*.json",
     "learn_pages": {
       "first-interface": "docs/learn/first-interface.md",
       "compare-candidates": "docs/learn/compare-candidates.md",
@@ -536,19 +546,34 @@
     "generator": "engineering/documentation/figures/generate_tutorial_figures.py",
     "figures": [
       {
-        "path": "docs/assets/figures/tutorials/first-interface-workflow.svg",
+        "path": "docs/assets/figures/tutorials/first-interface-cell.svg",
         "owner": "docs/learn/first-interface.md",
-        "purpose": "Show the calculator-free path from packaged structures to one saved built interface and exports."
+        "purpose": "Show all 88 sites in one unrelaxed periodic LiF/Li₂O cell with ASE."
+      },
+      {
+        "path": "docs/assets/figures/tutorials/first-interface-contacts.svg",
+        "owner": "docs/learn/first-interface.md",
+        "purpose": "Compare both contact planes of the built periodic LiF/Li₂O cell."
+      },
+      {
+        "path": "docs/assets/figures/tutorials/candidate-repeats.svg",
+        "owner": "docs/learn/compare-candidates.md",
+        "purpose": "Compare the unstrained surface nets, edge lengths and mismatch of three Pareto sizes."
       },
       {
         "path": "docs/assets/figures/tutorials/candidate-selection.svg",
         "owner": "docs/learn/compare-candidates.md",
-        "purpose": "Show Pareto filtering, strain-threshold filtering, and the remaining modeling decision."
+        "purpose": "Plot the retained LiF/Li₂O matches, including coincident members of the Pareto front."
+      },
+      {
+        "path": "docs/assets/figures/tutorials/adhesion-structures.svg",
+        "owner": "docs/learn/refine-relax-evaluate.md",
+        "purpose": "Show the relaxed Cu/Ni cell and both isolated slabs used in the work of adhesion."
       },
       {
         "path": "docs/assets/figures/tutorials/refine-relax-evaluate.svg",
         "owner": "docs/learn/refine-relax-evaluate.md",
-        "purpose": "Show calculator-backed refinement, relaxation, raw energy, reference energy, and derived work of adhesion as separate stages."
+        "purpose": "Compare the joined Cu/Ni energy with the sum of the two independently relaxed slab energies."
       }
     ],
     "requirements": [
@@ -562,9 +587,9 @@
   "g3_scope": {
     "included": [
       "write the three Learn tutorials from canonical executable sources",
-      "add snippet markers to canonical tutorial programs",
+      "extract tutorial excerpts from canonical programs using Python AST",
       "document expected outputs without fixing brittle candidate counts",
-      "create three tutorial-owned accessible SVG figures",
+      "create six tutorial-owned accessible SVG figures",
       "add tutorial prose and figure regression contracts"
     ],
     "excluded": [
@@ -579,6 +604,7 @@
   "g4_scope": {
     "included": [
       "write the seven task-oriented Use CALM chapters",
+      "publish six static User guide comparisons",
       "integrate focused procedures into their canonical workflow chapters",
       "integrate contextual troubleshooting into each workflow chapter",
       "define repository-owned tutorial work directories under examples/work",
@@ -586,10 +612,45 @@
     ],
     "excluded": [
       "full scientific derivations under Understand",
-      "new public figures",
       "API-reference redesign",
       "calculator registry and supported-scope reference prose",
       "changes to CALM scientific algorithms"
+    ]
+  },
+  "use_visual_system": {
+    "public_figure_root": "docs/assets/figures/use",
+    "generator": "engineering/documentation/figures/generate_guide_figures.py",
+    "figures": [
+      {
+        "path": "docs/assets/figures/use/cu-cell-choices.svg",
+        "owner": "docs/use/materials.md",
+        "purpose": "Compare the conventional and primitive cells on the same face-centred Cu lattice."
+      },
+      {
+        "path": "docs/assets/figures/use/oxide-thickness.svg",
+        "owner": "docs/use/surfaces.md",
+        "purpose": "Compare the occupied spans of three four-step Li₂O(111) terminations."
+      },
+      {
+        "path": "docs/assets/figures/use/cu-stacking.svg",
+        "owner": "docs/use/surfaces.md",
+        "purpose": "Track the two contacts when changing the thickness of Cu(111) on Ni(111)."
+      },
+      {
+        "path": "docs/assets/figures/use/mg-zno-pairings.svg",
+        "owner": "docs/use/searches.md",
+        "purpose": "Distinguish the two primitive Mg/ZnO correspondences at fixed translation."
+      },
+      {
+        "path": "docs/assets/figures/use/contact-spacings.svg",
+        "owner": "docs/use/build-refine.md",
+        "purpose": "Vary the interior gap independently of the periodic gap and slab vacuum."
+      },
+      {
+        "path": "docs/assets/figures/use/fixed-cell-relaxation.svg",
+        "owner": "docs/use/relax-evaluate.md",
+        "purpose": "Resolve atomic displacements at fixed cell in the Cu/Ni tutorial."
+      }
     ]
   },
   "understand_visual_system": {
@@ -598,44 +659,114 @@
     "generator": "engineering/documentation/figures/generate_understand_figures.py",
     "figures": [
       {
+        "path": "docs/assets/figures/understand/lif-100-plane.svg",
+        "owner": "docs/understand/surface-models.md",
+        "purpose": "Locate both primitive surface translations and the positive normal on LiF(100)."
+      },
+      {
+        "path": "docs/assets/figures/understand/oxide-neighbours.svg",
+        "owner": "docs/understand/molecular-cuts.md",
+        "purpose": "Follow the two oxygen-to-lithium probe vectors across the two cuts."
+      },
+      {
+        "path": "docs/assets/figures/understand/equal-count-mismatch.svg",
+        "owner": "docs/understand/coherent-matching.md",
+        "purpose": "Resolve the area and shape contributions to mismatch for the two 88-atom cells."
+      },
+      {
+        "path": "docs/assets/figures/understand/cu-ni-reference-states.svg",
+        "owner": "docs/understand/energetics.md",
+        "purpose": "Relate the three Cu/Ni energy differences to strained bulks, the relaxed joined cell and the two pairs of isolated slabs."
+      },
+      {
+        "path": "docs/assets/figures/understand/lif-li2o-build.svg",
+        "owner": "docs/understand/index.md",
+        "purpose": "Trace the selected pair from the two bulk crystals through cutting, enumeration, matching and periodic stacking."
+      },
+      {
+        "path": "docs/assets/figures/understand/lif-li2o-supercells.svg",
+        "owner": "docs/understand/index.md",
+        "purpose": "Draw both unstrained supercells for the five-to-four match at the same scale."
+      },
+      {
         "path": "docs/assets/figures/understand/surface-construction-workflow.svg",
         "owner": "docs/understand/surface-models.md",
-        "purpose": "Separate bulk plane geometry from finite slab and termination choices."
+        "purpose": "Compare the eight atomic planes and both exposed faces of the two Li₂O cuts."
+      },
+      {
+        "path": "docs/assets/figures/understand/carbonate-cleavage.svg",
+        "owner": "docs/understand/molecular-cuts.md",
+        "purpose": "Show the declared carbonate bonds lost on each face for shifts 0, 2 and 4."
       },
       {
         "path": "docs/assets/figures/understand/cell-map-types.svg",
         "owner": "docs/understand/surface-supercells.md",
-        "purpose": "Distinguish basis changes and rigid rotations from physical deformation."
+        "purpose": "Enumerate all six index-five LiF sublattices and reduce the selected basis to a square."
       },
       {
         "path": "docs/assets/figures/understand/coupled-common-cell.svg",
         "owner": "docs/understand/coherent-matching.md",
-        "purpose": "Show two surface supercells mapped into one coherent periodic cell."
+        "purpose": "Count length-bounded columns, determinant-one pairs and strain-admissible maps."
       },
       {
         "path": "docs/assets/figures/understand/coherent-misfit-principal-strain.svg",
         "owner": "docs/understand/coherent-matching.md",
-        "purpose": "Connect the relative metric to principal logarithmic strain."
+        "purpose": "Compare three equal-area pairings by their two principal logarithmic strains."
       },
       {
         "path": "docs/assets/figures/understand/pareto-strain-size.svg",
         "owner": "docs/understand/coherent-matching.md",
-        "purpose": "Explain nondominated size-mismatch tradeoffs and later ranking."
+        "purpose": "Compare the two 88-atom matches in the full 60-match LiF/Li₂O search."
       },
       {
         "path": "docs/assets/figures/understand/strain-partition-path.svg",
         "owner": "docs/understand/strain-registry.md",
-        "purpose": "Show the alpha path between the two candidate metrics."
+        "purpose": "Inspect the two signed strains and edge length along the five-to-four metric path."
+      },
+      {
+        "path": "docs/assets/figures/understand/lif-li2o-pairings.svg",
+        "owner": "docs/understand/strain-registry.md",
+        "purpose": "Compare the two 88-atom contact planes at equal area as the strain partition changes."
       },
       {
         "path": "docs/assets/figures/understand/registry-translation-torus.svg",
         "owner": "docs/understand/strain-registry.md",
-        "purpose": "Show periodic registry coordinates as a torus."
+        "purpose": "Replay the Cu/Ni Metropolis walk with wrapped proposals, decisions and best state."
+      },
+      {
+        "path": "docs/assets/figures/understand/oblique-edges.svg",
+        "owner": "docs/understand/oblique-matching.md",
+        "purpose": "Compare the two edges and both diagonals in one oblique LiF/Li₂O correspondence."
+      },
+      {
+        "path": "docs/assets/figures/understand/oblique-directions.svg",
+        "owner": "docs/understand/oblique-matching.md",
+        "purpose": "Link the stretch ellipse to the logarithmic length change along each direction in LiF."
+      },
+      {
+        "path": "docs/assets/figures/understand/oblique-partition.svg",
+        "owner": "docs/understand/oblique-matching.md",
+        "purpose": "Show both principal strains on each side of the 136-atom match alongside its contact planes."
+      },
+      {
+        "path": "docs/assets/figures/understand/square-oblique-strains.svg",
+        "owner": "docs/understand/oblique-matching.md",
+        "purpose": "Compare square and oblique LiF/Li₂O contacts and their paired principal strains at each shared alpha."
+      },
+      {
+        "path": "docs/assets/figures/understand/square-oblique-registry.svg",
+        "owner": "docs/understand/oblique-matching.md",
+        "purpose": "Translate the two oxide planes by the same fractional coordinates and compare displacements in Å."
+      },
+      {
+        "path": "docs/assets/figures/understand/registry-energy-landscapes.svg",
+        "owner": "docs/understand/energetics.md",
+        "purpose": "Link both LiF/Li₂O contact projections to their GRACE-1L-OMAT grid energies for the selected registry."
       },
       {
         "path": "docs/assets/figures/understand/interface-energy-reference-cycles.svg",
         "owner": "docs/understand/energetics.md",
-        "purpose": "Distinguish interface excess, separation, and adhesion reference processes."
+        "purpose": "Compare bulk excess, separation and adhesion for one relaxed Cu/Ni cell."
       }
     ],
     "requirements": [
@@ -648,9 +779,9 @@
   },
   "g5_scope": {
     "included": [
-      "write the five interpretation-oriented Understand chapters",
+      "write the seven interpretation-oriented Understand chapters",
       "connect equations directly to CALM settings and outputs",
-      "publish eight concept-owned accessible SVG figures",
+      "publish twenty-two concept-owned accessible SVG figures",
       "include scientific references and contextual limitations",
       "add focused scientific-content and figure regression contracts"
     ],
@@ -675,17 +806,17 @@
     "signature_source": "runtime introspection of the live public API",
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
-      "top_level_exports": 34,
-      "project_operations": 68,
-      "returned_object_types": 25,
-      "table_view_owners": 25
+      "top_level_exports": 54,
+      "project_operations": 18,
+      "returned_object_types": 15,
+      "supporting_types": 15,
+      "table_view_owners": 0
     },
     "presentation_rules": [
       "Use only canonical calm imports.",
       "Group Project operations by scientific workflow role.",
       "Render exact settings signatures and every public field meaning.",
       "Document only curated user-relevant members on returned objects.",
-      "Publish stable analytical table fields while omitting implementation metadata.",
       "Link every API family to its owning workflow or scientific chapter.",
       "Link every public exception to recovery guidance."
     ]
@@ -693,11 +824,10 @@
   "g6_scope": {
     "included": [
       "write the authored public API overview",
-      "generate exact signatures for all supported top-level exports and Project operations",
       "render every public settings field meaning and default",
-      "curate returned-object members and stable analytical table fields",
       "link API families and exceptions to workflow and recovery guidance",
-      "add API-reference coverage and terminology regression contracts"
+      "add API-reference coverage and terminology regression contracts",
+      "generate exact signatures for supported top-level exports and snapshot project operations"
     ],
     "excluded": [
       "changes to the supported public API",
@@ -731,9 +861,9 @@
     "generator": "engineering/documentation/figures/generate_site_figures.py",
     "figures": [
       {
-        "path": "docs/assets/figures/site/calm-workflow-map.svg",
-        "owner": "docs/index.md",
-        "purpose": "Show the project-centered path from materials through geometry, optional calculator-backed results, derived interpretation, and optional study-management layers."
+        "path": "docs/assets/figures/site/lif-li2o-registry.svg",
+        "owner": "docs/understand/strain-registry.md",
+        "purpose": "Show the contacting planes and translate the Li₂O motif through one period of the selected match."
       }
     ],
     "requirements": [

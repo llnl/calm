@@ -87,6 +87,7 @@ pytest:py311:
       aud: https://lc.llnl.gov/gitlab
   variables:
     COVERAGE_FILE: ".coverage.${CI_NODE_INDEX}"
+    CALM_RUN_CALCULATOR_TUTORIAL: "1"
   before_script:
     - source engineering/ci/bootstrap_python.sh
   script:
@@ -186,6 +187,9 @@ qualification:linux-py311-contract:
 
 docs:mkdocs:
   stage: docs
+  variables:
+    NO_MKDOCS_2_WARNING: "1"
+    DISABLE_MKDOCS_2_WARNING: "true"
   tags:
     - dane
     - shell
@@ -244,6 +248,9 @@ build:dist:
 
 pages:
   stage: deploy
+  variables:
+    NO_MKDOCS_2_WARNING: "1"
+    DISABLE_MKDOCS_2_WARNING: "true"
   tags:
     - dane
     - shell

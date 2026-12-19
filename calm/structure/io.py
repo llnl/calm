@@ -58,6 +58,18 @@ def _prepare_atoms_for_write(
     return ase_sort(atoms.copy())
 
 
+def _ordered_poscar(atoms: Atoms) -> tuple[Atoms, list[int]]:
+    """Sort a detached ASE copy and retain its output-to-source permutation."""
+    import numpy as np
+
+    key = "calm:export_order"
+    while atoms.has(key):
+        key += "_"
+    atoms.new_array(key, np.arange(len(atoms)))
+    ordered = _prepare_atoms_for_write(atoms, format="vasp")
+    return ordered, ordered.arrays.pop(key).tolist()
+
+
 def load_structure(
     path: str | Path,
     *,

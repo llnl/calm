@@ -1,0 +1,2034 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 692" data-calm-figure-version="2">
+<title id="title">Principal log strain in the square and oblique LiF/Li₂O cells at the same alpha</title>
+<desc id="desc">Each column shows a contact and the signed strains of its two slabs. The square has equal principal strains on each slab. The oblique cell extends in one direction and contracts in the other. LiF starts unstrained at alpha zero and Li₂O ends unstrained at alpha one.</desc>
+<style>
+  .canvas { fill: #fcfdff; }
+  .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-white { fill: #ffffff; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-a { fill: #e0f2f0; stroke: #007c78; stroke-width: 2; }
+  .panel-b { fill: #e8eefb; stroke: #3563c4; stroke-width: 2; }
+  .panel-violet { fill: #efeafb; stroke: #6c4ccf; stroke-width: 2; }
+  .panel-amber { fill: #faead8; stroke: #c97619; stroke-width: 2; }
+  .panel-red { fill: #f8e6e4; stroke: #b34e45; stroke-width: 2; }
+  .ink { stroke: #172033; stroke-width: 2.2; fill: none; }
+  .line { stroke: #536078; stroke-width: 1.8; fill: none; }
+  .line-heavy { stroke: #172033; stroke-width: 3; fill: none; }
+  .line-a { stroke: #007c78; stroke-width: 3; fill: none; }
+  .line-b { stroke: #3563c4; stroke-width: 3; fill: none; }
+  .line-violet { stroke: #6c4ccf; stroke-width: 3; fill: none; }
+  .line-amber { stroke: #c97619; stroke-width: 3; fill: none; }
+  .line-red { stroke: #b34e45; stroke-width: 3; fill: none; }
+  .line-muted { stroke: #aab4c4; stroke-width: 1.3; fill: none; }
+  .dash { stroke-dasharray: 9 7; }
+  .dot { stroke-dasharray: 3 6; }
+  .grid { stroke: #dce2ec; stroke-width: 1; }
+  .grid-strong { stroke: #bdc7d7; stroke-width: 1.4; }
+  .atom-a { fill: #ffffff; stroke: #007c78; stroke-width: 2.2; }
+  .atom-b { fill: #ffffff; stroke: #3563c4; stroke-width: 2.2; }
+  .atom-neutral { fill: #ffffff; stroke: #637087; stroke-width: 1.8; }
+  .point-front { fill: #ffffff; stroke: #007c78; stroke-width: 3; }
+  .point-dominated { fill: #ffffff; stroke: #b34e45; stroke-width: 3; }
+  .point-selected { fill: #6c4ccf; stroke: #ffffff; stroke-width: 2; }
+  .fill-a { fill: #62b9b4; fill-opacity: 0.34; stroke: #007c78; stroke-width: 2.4; }
+  .fill-b { fill: #7f9ddd; fill-opacity: 0.28; stroke: #3563c4; stroke-width: 2.4; }
+  .fill-violet { fill: #9e86df; fill-opacity: 0.25; stroke: #6c4ccf; stroke-width: 2.4; }
+  .fill-amber { fill: #e5a153; fill-opacity: 0.28; stroke: #c97619; stroke-width: 2.4; }
+  .fill-red { fill: #d88881; fill-opacity: 0.22; stroke: #b34e45; stroke-width: 2.4; }
+  .surface-plane { fill: #e5a153; fill-opacity: 0.34; stroke: #c97619; stroke-width: 2.2; }
+  .vacuum { fill: url(#vacuum-hatch); stroke: #aab4c4; stroke-width: 1.4; }
+  .badge { fill: #ffffff; stroke: #bdc7d7; stroke-width: 1.4; }
+  .title { font: 700 28px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; letter-spacing: -0.25px; }
+  .panel-title { font: 700 19px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .label { font: 650 16px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .body { font: 15.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #38445a; }
+  .small { font: 13.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #5c677b; }
+  .tiny { font: 12px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #68748a; }
+  .math { font: italic 17px Cambria, Georgia, 'Times New Roman', serif; fill: #172033; }
+  .math-small { font: italic 14px Cambria, Georgia, 'Times New Roman', serif; fill: #38445a; }
+  .step { font: 700 14px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; }
+  .white { fill: #ffffff; }
+  .a-text { fill: #006e6a; }
+  .b-text { fill: #2d55aa; }
+  .violet-text { fill: #5f40b8; }
+  .amber-text { fill: #a95d10; }
+  .red-text { fill: #963d36; }
+</style>
+<defs>
+
+  <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#172033"/></marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#536078"/></marker>
+  <marker id="arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#007c78"/></marker>
+  <marker id="arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#3563c4"/></marker>
+  <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#6c4ccf"/></marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#c97619"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#b34e45"/></marker>
+  <pattern id="vacuum-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f8fafc"/><line x1="0" y1="0" x2="0" y2="12" stroke="#dce2ec" stroke-width="3"/></pattern>
+  <pattern id="dominated-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f8e6e4" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="10" stroke="#d88881" stroke-width="2"/></pattern>
+
+
+</defs>
+<rect class="canvas" width="600" height="692" rx="24"/>
+<rect width="600" height="692" fill="white"/>
+<style>
+      text {font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+      .heading {font-weight:680;font-size:21px;fill:#15384e}
+      .note {font-size:18px;fill:#365368}
+      .tick {font-size:16px;fill:#365368}
+      .green {fill:#006f70}
+      .rust {fill:#b5421f}
+      .on-grid {paint-order:stroke;stroke:white;stroke-width:5px;stroke-linejoin:round}
+      .rule {stroke:#b8cbd4;stroke-width:1.4;fill:none}
+      .guide {stroke:#496477;stroke-width:1.8;stroke-dasharray:5 5;fill:none}
+    </style>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Contact planes and common scales" >
+<circle cx="81" cy="72" r="4.16" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.832"/>
+<text x="102" y="78" class="panel-title">Li</text>
+<circle cx="158" cy="72" r="7.28" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.936"/>
+<text x="179" y="78" class="panel-title">F</text>
+<circle cx="235" cy="72" r="9.88" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.86"/>
+<text x="256" y="78" class="panel-title">O</text>
+<line x1="30" y1="274" x2="570" y2="274" class="rule"/>
+<text x="18" y="304" class="heading">Principal log strain</text>
+<text x="312" y="680" class="note" text-anchor="middle">Strain partition   α</text>
+<text x="15" y="335" class="heading green">LiF</text>
+<text x="56" y="363" class="tick" text-anchor="end">+0.10</text>
+<text x="56" y="413" class="tick" text-anchor="end">0</text>
+<text x="56" y="463" class="tick" text-anchor="end">−0.10</text>
+<text x="15" y="503" class="heading rust">Li₂O</text>
+<text x="56" y="531" class="tick" text-anchor="end">+0.10</text>
+<text x="56" y="581" class="tick" text-anchor="end">0</text>
+<text x="56" y="631" class="tick" text-anchor="end">−0.10</text>
+<text x="175" y="31" class="heading" text-anchor="middle">Square   ·   88 atoms</text>
+<line x1="65" y1="358" x2="285" y2="358" class="rule"/>
+<line x1="65" y1="408" x2="285" y2="408" class="line"/>
+<line x1="65" y1="458" x2="285" y2="458" class="rule"/>
+<line x1="65" y1="350" x2="65" y2="466" class="grid"/>
+<line x1="175" y1="350" x2="175" y2="466" class="grid"/>
+<line x1="285" y1="350" x2="285" y2="466" class="grid"/>
+<line x1="65" y1="526" x2="285" y2="526" class="rule"/>
+<line x1="65" y1="576" x2="285" y2="576" class="line"/>
+<line x1="65" y1="626" x2="285" y2="626" class="rule"/>
+<line x1="65" y1="518" x2="65" y2="634" class="grid"/>
+<line x1="175" y1="518" x2="175" y2="634" class="grid"/>
+<line x1="285" y1="518" x2="285" y2="634" class="grid"/>
+<text x="65" y="655" class="note" text-anchor="middle">0</text>
+<text x="175" y="655" class="note" text-anchor="middle">0.5</text>
+<text x="285" y="655" class="note" text-anchor="middle">1</text>
+<text x="450" y="31" class="heading" text-anchor="middle">Oblique   ·   136 atoms</text>
+<line x1="340" y1="358" x2="560" y2="358" class="rule"/>
+<line x1="340" y1="408" x2="560" y2="408" class="line"/>
+<line x1="340" y1="458" x2="560" y2="458" class="rule"/>
+<line x1="340" y1="350" x2="340" y2="466" class="grid"/>
+<line x1="450" y1="350" x2="450" y2="466" class="grid"/>
+<line x1="560" y1="350" x2="560" y2="466" class="grid"/>
+<line x1="340" y1="526" x2="560" y2="526" class="rule"/>
+<line x1="340" y1="576" x2="560" y2="576" class="line"/>
+<line x1="340" y1="626" x2="560" y2="626" class="rule"/>
+<line x1="340" y1="518" x2="340" y2="634" class="grid"/>
+<line x1="450" y1="518" x2="450" y2="634" class="grid"/>
+<line x1="560" y1="518" x2="560" y2="634" class="grid"/>
+<text x="340" y="655" class="note" text-anchor="middle">0</text>
+<text x="450" y="655" class="note" text-anchor="middle">0.5</text>
+<text x="560" y="655" class="note" text-anchor="middle">1</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Square strain paths" >
+<path d="M65 408L76 407.521L87 407.042L98 406.563L109 406.084L120 405.605L131 405.127L142 404.648L153 404.169L164 403.69L175 403.211L186 402.732L197 402.253L208 401.774L219 401.295L230 400.816L241 400.338L252 399.859L263 399.38L274 398.901L285 398.422" class="line-a" />
+<path d="M65 585.578L76 585.099L87 584.62L98 584.141L109 583.662L120 583.184L131 582.705L142 582.226L153 581.747L164 581.268L175 580.789L186 580.31L197 579.831L208 579.352L219 578.873L230 578.395L241 577.916L252 577.437L263 576.958L274 576.479L285 576" class="line-red" />
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Oblique strain paths" >
+<path d="M340 408L351 405.781L362 403.561L373 401.342L384 399.123L395 396.903L406 394.684L417 392.465L428 390.245L439 388.026L450 385.807L461 383.588L472 381.368L483 379.149L494 376.93L505 374.71L516 372.491L527 370.272L538 368.052L549 365.833L560 363.614" class="line-a" />
+<path d="M340 408L351 410.875L362 413.75L373 416.625L384 419.5L395 422.375L406 425.25L417 428.125L428 431L439 433.875L450 436.75L461 439.625L472 442.5L483 445.375L494 448.25L505 451.125L516 454L527 456.875L538 459.749L549 462.624L560 465.499" class="line-a dash" />
+<path d="M340 620.386L351 618.167L362 615.948L373 613.728L384 611.509L395 609.29L406 607.07L417 604.851L428 602.632L439 600.412L450 598.193L461 595.974L472 593.755L483 591.535L494 589.316L505 587.097L516 584.877L527 582.658L538 580.439L549 578.219L560 576" class="line-red" />
+<path d="M340 518.501L351 521.376L362 524.251L373 527.125L384 530L395 532.875L406 535.75L417 538.625L428 541.5L439 544.375L450 547.25L461 550.125L472 553L483 555.875L494 558.75L505 561.625L516 564.5L527 567.375L538 570.25L549 573.125L560 576" class="line-red dash" />
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.00" data-frame="α = 0.00" data-summary="Oblique angle 82.87 degrees. LiF in the square 0.00000 along both axes, in the oblique cell 0.00000 and 0.00000. Li₂O in the square −0.01916 along both axes, in the oblique cell −0.08877 and +0.11500." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.00</text>
+<g data-cell="square">
+<polygon points="119,226 228.76,226 228.76,116.24 119,116.24" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="116.24" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="228.76" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="228.76" cy="116.24" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="151.928" cy="215.024" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="140.952" cy="182.096" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="173.88" cy="171.12" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="162.904" cy="138.192" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="195.832" cy="127.216" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="184.856" cy="204.048" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="217.784" cy="193.072" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="206.808" cy="160.144" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="129.976" cy="149.168" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.44" cy="198.56" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.44" cy="143.68" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.32" cy="198.56" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.32" cy="143.68" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   41.69 Å²</text>
+<g data-material="LiF">
+<line x1="65" y1="349" x2="65" y2="467" class="guide"/>
+<circle cx="65" cy="408" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">0.00000   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="65" y1="517" x2="65" y2="635" class="guide"/>
+<circle cx="65" cy="585.578" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01916   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 479.76,226 501.712,50.3841 391.952,50.3841" class="panel" />
+<circle cx="413.904" cy="94.2881" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="446.832" cy="105.264" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="457.808" cy="72.3361" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="490.736" cy="83.3121" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="391.952" cy="160.144" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="424.88" cy="171.12" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="435.856" cy="138.192" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="468.784" cy="149.168" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="479.76" cy="116.24" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="402.928" cy="127.216" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="391.952" cy="50.3841" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="479.76" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="501.712" cy="50.3841" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="424.88" cy="61.3601" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="413.904" cy="204.048" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="446.832" cy="215.024" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="457.808" cy="182.096" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="380.976" cy="193.072" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="435.856" cy="138.192" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="446.832" cy="196.731" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="380.976" cy="138.192" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="490.736" cy="138.192" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="391.952" cy="196.731" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="424.88" cy="79.6535" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="479.76" cy="79.6535" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">82.87°   ·   66.70 Å²</text>
+<g data-material="LiF">
+<line x1="340" y1="349" x2="340" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="340" cy="408" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">0.00000</text>
+</g>
+<g data-mode="0">
+<circle cx="340" cy="408" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">0.00000</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="340" y1="517" x2="340" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="340" cy="518.501" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.11500</text>
+</g>
+<g data-mode="0">
+<circle cx="340" cy="620.386" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.08877</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.05" data-frame="α = 0.05" data-summary="Oblique angle 82.30 degrees. LiF in the square +0.00096 along both axes, in the oblique cell +0.00444 and −0.00575. Li₂O in the square −0.01820 along both axes, in the oblique cell −0.08433 and +0.10925." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.05</text>
+<g data-cell="square">
+<polygon points="119,226 228.865,226 228.865,116.135 119,116.135" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="116.135" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="228.865" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="228.865" cy="116.135" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="151.96" cy="215.013" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="140.973" cy="182.054" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="173.933" cy="171.067" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="162.946" cy="138.108" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="195.906" cy="127.121" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="184.919" cy="204.027" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="217.879" cy="193.04" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="206.892" cy="160.081" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="129.987" cy="149.094" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.466" cy="198.534" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.466" cy="143.601" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.399" cy="198.534" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.399" cy="143.601" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   41.77 Å²</text>
+<g data-material="LiF">
+<line x1="76" y1="349" x2="76" y2="467" class="guide"/>
+<circle cx="76" cy="407.521" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00096   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="76" y1="517" x2="76" y2="635" class="guide"/>
+<circle cx="76" cy="585.099" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01820   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 479.816,226 503.52,50.7032 393.704,50.7032" class="panel" />
+<circle cx="415.232" cy="94.5274" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="448.068" cy="105.483" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="459.376" cy="72.6153" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="492.212" cy="83.5713" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="392.616" cy="160.264" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="425.452" cy="171.22" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="436.76" cy="138.352" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="469.596" cy="149.308" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="480.904" cy="116.439" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="403.924" cy="127.396" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="393.704" cy="50.7032" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="479.816" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="503.52" cy="50.7032" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="426.54" cy="61.6592" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="414.144" cy="204.088" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="446.98" cy="215.044" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="458.288" cy="182.176" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="381.308" cy="193.132" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="436.76" cy="138.352" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="447.161" cy="196.784" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="381.852" cy="138.352" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="491.668" cy="138.352" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="392.253" cy="196.784" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="426.359" cy="79.9193" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="481.266" cy="79.9193" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">82.30°   ·   66.61 Å²</text>
+<g data-material="LiF">
+<line x1="351" y1="349" x2="351" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="351" cy="410.875" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.00575</text>
+</g>
+<g data-mode="0">
+<circle cx="351" cy="405.781" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.00444</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="351" y1="517" x2="351" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="351" cy="521.376" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.10925</text>
+</g>
+<g data-mode="0">
+<circle cx="351" cy="618.167" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.08433</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.10" data-frame="α = 0.10" data-summary="Oblique angle 81.72 degrees. LiF in the square +0.00192 along both axes, in the oblique cell +0.00888 and −0.01150. Li₂O in the square −0.01724 along both axes, in the oblique cell −0.07990 and +0.10350." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.10</text>
+<g data-cell="square">
+<polygon points="119,226 228.97,226 228.97,116.03 119,116.03" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="116.03" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="228.97" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="228.97" cy="116.03" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="151.991" cy="215.003" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="140.994" cy="182.012" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="173.985" cy="171.015" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="162.988" cy="138.024" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="195.979" cy="127.027" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="184.982" cy="204.006" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="217.973" cy="193.009" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="206.976" cy="160.018" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="129.997" cy="149.021" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.493" cy="198.507" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.493" cy="143.522" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.478" cy="198.507" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.478" cy="143.522" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   41.85 Å²</text>
+<g data-material="LiF">
+<line x1="87" y1="349" x2="87" y2="467" class="guide"/>
+<circle cx="87" cy="407.042" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00192   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="87" y1="517" x2="87" y2="635" class="guide"/>
+<circle cx="87" cy="584.62" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01724   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 479.877,226 505.327,51.0302 395.451,51.0302" class="panel" />
+<circle cx="416.557" cy="94.7726" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.303" cy="105.708" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="460.942" cy="72.9014" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="493.688" cy="83.837" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="393.279" cy="160.386" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="426.024" cy="171.322" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="437.664" cy="138.515" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="470.41" cy="149.451" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="482.049" cy="116.644" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="404.918" cy="127.579" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="395.451" cy="51.0302" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="479.877" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="505.327" cy="51.0302" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="428.197" cy="61.9658" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="414.385" cy="204.129" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="447.131" cy="215.064" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="458.77" cy="182.258" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="381.639" cy="193.193" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="437.664" cy="138.515" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="447.493" cy="196.838" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="382.725" cy="138.515" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="492.602" cy="138.515" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="392.555" cy="196.838" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="427.835" cy="80.1918" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="482.773" cy="80.1918" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">81.72°   ·   66.52 Å²</text>
+<g data-material="LiF">
+<line x1="362" y1="349" x2="362" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="362" cy="413.75" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.01150</text>
+</g>
+<g data-mode="0">
+<circle cx="362" cy="403.561" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.00888</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="362" y1="517" x2="362" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="362" cy="524.251" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.10350</text>
+</g>
+<g data-mode="0">
+<circle cx="362" cy="615.948" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.07990</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.15" data-frame="α = 0.15" data-summary="Oblique angle 81.15 degrees. LiF in the square +0.00287 along both axes, in the oblique cell +0.01332 and −0.01725. Li₂O in the square −0.01628 along both axes, in the oblique cell −0.07546 and +0.09775." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.15</text>
+<g data-cell="square">
+<polygon points="119,226 229.076,226 229.076,115.924 119,115.924" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.924" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.076" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.076" cy="115.924" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.023" cy="214.992" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.015" cy="181.97" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.038" cy="170.962" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.03" cy="137.939" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.053" cy="126.932" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.045" cy="203.985" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.068" cy="192.977" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.061" cy="159.955" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.008" cy="148.947" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.519" cy="198.481" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.519" cy="143.443" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.557" cy="198.481" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.557" cy="143.443" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   41.93 Å²</text>
+<g data-material="LiF">
+<line x1="98" y1="349" x2="98" y2="467" class="guide"/>
+<circle cx="98" cy="406.563" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00287   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="98" y1="517" x2="98" y2="635" class="guide"/>
+<circle cx="98" cy="584.141" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01628   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 479.943,226 507.136,51.3651 397.192,51.3651" class="panel" />
+<circle cx="417.88" cy="95.0239" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="450.538" cy="105.939" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="462.508" cy="73.1945" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="495.165" cy="84.1092" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="393.94" cy="160.512" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="426.598" cy="171.427" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="438.568" cy="138.683" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="471.225" cy="149.597" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="483.195" cy="116.853" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="405.91" cy="127.768" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="397.192" cy="51.3651" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="479.943" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="507.136" cy="51.3651" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="429.85" cy="62.2798" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="414.628" cy="204.171" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="447.285" cy="215.085" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="459.255" cy="182.341" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="381.97" cy="193.256" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="438.568" cy="138.683" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="447.827" cy="196.894" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="383.596" cy="138.683" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="493.539" cy="138.683" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="392.856" cy="196.894" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="429.308" cy="80.4709" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="484.28" cy="80.4709" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">81.15°   ·   66.44 Å²</text>
+<g data-material="LiF">
+<line x1="373" y1="349" x2="373" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="373" cy="416.625" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.01725</text>
+</g>
+<g data-mode="0">
+<circle cx="373" cy="401.342" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.01332</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="373" y1="517" x2="373" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="373" cy="527.125" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.09775</text>
+</g>
+<g data-mode="0">
+<circle cx="373" cy="613.728" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.07546</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.20" data-frame="α = 0.20" data-summary="Oblique angle 80.58 degrees. LiF in the square +0.00383 along both axes, in the oblique cell +0.01775 and −0.02300. Li₂O in the square −0.01532 along both axes, in the oblique cell −0.07102 and +0.09200." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.20</text>
+<g data-cell="square">
+<polygon points="119,226 229.181,226 229.181,115.819 119,115.819" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.819" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.181" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.181" cy="115.819" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.054" cy="214.982" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.036" cy="181.928" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.091" cy="170.909" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.072" cy="137.855" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.127" cy="126.837" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.109" cy="203.964" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.163" cy="192.946" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.145" cy="159.891" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.018" cy="148.873" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.545" cy="198.455" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.545" cy="143.364" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.636" cy="198.455" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.636" cy="143.364" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.01 Å²</text>
+<g data-material="LiF">
+<line x1="109" y1="349" x2="109" y2="467" class="guide"/>
+<circle cx="109" cy="406.084" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00383   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="109" y1="517" x2="109" y2="635" class="guide"/>
+<circle cx="109" cy="583.662" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01532   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.015,226 508.944,51.7079 398.929,51.7079" class="panel" />
+<circle cx="419.2" cy="95.2809" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="451.772" cy="106.174" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="464.072" cy="73.4944" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="496.644" cy="84.3877" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="394.6" cy="160.64" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="427.172" cy="171.534" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="439.472" cy="138.854" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="472.043" cy="149.747" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="484.343" cy="117.067" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="406.9" cy="127.961" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="398.929" cy="51.7079" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.015" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="508.944" cy="51.7079" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="431.5" cy="62.6012" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="414.872" cy="204.213" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="447.443" cy="215.107" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="459.743" cy="182.427" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="382.3" cy="193.32" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="439.472" cy="138.854" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="448.165" cy="196.951" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="384.464" cy="138.854" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="494.479" cy="138.854" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="393.157" cy="196.951" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="430.779" cy="80.7566" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="485.786" cy="80.7566" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">80.58°   ·   66.35 Å²</text>
+<g data-material="LiF">
+<line x1="384" y1="349" x2="384" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="384" cy="419.5" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.02300</text>
+</g>
+<g data-mode="0">
+<circle cx="384" cy="399.123" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.01775</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="384" y1="517" x2="384" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="384" cy="530" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.09200</text>
+</g>
+<g data-mode="0">
+<circle cx="384" cy="611.509" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.07102</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.25" data-frame="α = 0.25" data-summary="Oblique angle 80.00 degrees. LiF in the square +0.00479 along both axes, in the oblique cell +0.02219 and −0.02875. Li₂O in the square −0.01437 along both axes, in the oblique cell −0.06658 and +0.08625." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.25</text>
+<g data-cell="square">
+<polygon points="119,226 229.287,226 229.287,115.713 119,115.713" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.713" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.287" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.287" cy="115.713" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.086" cy="214.971" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.057" cy="181.885" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.143" cy="170.857" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.115" cy="137.771" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.201" cy="126.742" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.172" cy="203.943" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.258" cy="192.914" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.229" cy="159.828" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.029" cy="148.799" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.572" cy="198.428" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.572" cy="143.285" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.715" cy="198.428" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.715" cy="143.285" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.09 Å²</text>
+<g data-material="LiF">
+<line x1="120" y1="349" x2="120" y2="467" class="guide"/>
+<circle cx="120" cy="405.605" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00479   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="120" y1="517" x2="120" y2="635" class="guide"/>
+<circle cx="120" cy="583.184" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01437   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.092,226 510.752,52.0584 400.659,52.0584" class="panel" />
+<circle cx="420.518" cy="95.5438" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="453.005" cy="106.415" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="465.635" cy="73.8011" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="498.122" cy="84.6725" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="395.259" cy="160.772" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="427.746" cy="171.643" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="440.376" cy="139.029" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="472.863" cy="149.901" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="485.493" cy="117.287" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="407.888" cy="128.158" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="400.659" cy="52.0584" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.092" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="510.752" cy="52.0584" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="433.147" cy="62.9298" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="415.117" cy="204.257" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="447.605" cy="215.129" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="460.234" cy="182.515" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="382.629" cy="193.386" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="440.376" cy="139.029" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="448.505" cy="197.01" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="385.33" cy="139.029" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="495.422" cy="139.029" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="393.459" cy="197.01" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="432.247" cy="81.0487" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="487.293" cy="81.0487" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">80.00°   ·   66.26 Å²</text>
+<g data-material="LiF">
+<line x1="395" y1="349" x2="395" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="395" cy="422.375" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.02875</text>
+</g>
+<g data-mode="0">
+<circle cx="395" cy="396.903" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.02219</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="395" y1="517" x2="395" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="395" cy="532.875" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.08625</text>
+</g>
+<g data-mode="0">
+<circle cx="395" cy="609.29" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.06658</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.30" data-frame="α = 0.30" data-summary="Oblique angle 79.43 degrees. LiF in the square +0.00575 along both axes, in the oblique cell +0.02663 and −0.03450. Li₂O in the square −0.01341 along both axes, in the oblique cell −0.06214 and +0.08050." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.30</text>
+<g data-cell="square">
+<polygon points="119,226 229.392,226 229.392,115.608 119,115.608" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.608" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.392" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.392" cy="115.608" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.118" cy="214.961" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.078" cy="181.843" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.196" cy="170.804" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.157" cy="137.686" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.275" cy="126.647" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.235" cy="203.922" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.353" cy="192.882" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.314" cy="159.765" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.039" cy="148.725" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.598" cy="198.402" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.598" cy="143.206" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.794" cy="198.402" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.794" cy="143.206" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.17 Å²</text>
+<g data-material="LiF">
+<line x1="131" y1="349" x2="131" y2="467" class="guide"/>
+<circle cx="131" cy="405.127" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00575   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="131" y1="517" x2="131" y2="635" class="guide"/>
+<circle cx="131" cy="582.705" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01341   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.175,226 512.559,52.4166 402.385,52.4166" class="panel" />
+<circle cx="421.832" cy="95.8124" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="454.238" cy="106.661" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="467.196" cy="74.1145" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="499.601" cy="84.9635" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="395.916" cy="160.906" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="428.322" cy="171.755" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="441.28" cy="139.208" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="473.685" cy="150.057" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="486.643" cy="117.51" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="408.874" cy="128.359" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="402.385" cy="52.4166" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.175" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="512.559" cy="52.4166" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="434.79" cy="63.2656" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="415.364" cy="204.302" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="447.769" cy="215.151" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="460.727" cy="182.604" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="382.958" cy="193.453" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="441.28" cy="139.208" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="448.847" cy="197.069" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="386.192" cy="139.208" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="496.367" cy="139.208" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="393.76" cy="197.069" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="433.712" cy="81.3472" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="488.8" cy="81.3472" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">79.43°   ·   66.17 Å²</text>
+<g data-material="LiF">
+<line x1="406" y1="349" x2="406" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="406" cy="425.25" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.03450</text>
+</g>
+<g data-mode="0">
+<circle cx="406" cy="394.684" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.02663</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="406" y1="517" x2="406" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="406" cy="535.75" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.08050</text>
+</g>
+<g data-mode="0">
+<circle cx="406" cy="607.07" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.06214</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.35" data-frame="α = 0.35" data-summary="Oblique angle 78.86 degrees. LiF in the square +0.00670 along both axes, in the oblique cell +0.03107 and −0.04025. Li₂O in the square −0.01245 along both axes, in the oblique cell −0.05770 and +0.07475." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.35</text>
+<g data-cell="square">
+<polygon points="119,226 229.498,226 229.498,115.502 119,115.502" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.502" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.498" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.498" cy="115.502" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.149" cy="214.95" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.1" cy="181.801" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.249" cy="170.751" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.199" cy="137.601" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.349" cy="126.552" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.299" cy="203.9" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.448" cy="192.851" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.399" cy="159.701" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.05" cy="148.651" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.625" cy="198.375" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.625" cy="143.126" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.874" cy="198.375" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.874" cy="143.126" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.25 Å²</text>
+<g data-material="LiF">
+<line x1="142" y1="349" x2="142" y2="467" class="guide"/>
+<circle cx="142" cy="404.648" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00670   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="142" y1="517" x2="142" y2="635" class="guide"/>
+<circle cx="142" cy="582.226" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01245   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.263,226 514.367,52.7823 404.104,52.7823" class="panel" />
+<circle cx="423.144" cy="96.0867" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="455.47" cy="106.913" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="468.756" cy="74.4345" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="501.081" cy="85.2606" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="396.572" cy="161.043" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="428.898" cy="171.869" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="442.184" cy="139.391" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="474.509" cy="150.217" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="487.795" cy="117.739" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="409.858" cy="128.565" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="404.104" cy="52.7823" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.263" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="514.367" cy="52.7823" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="436.43" cy="63.6084" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="415.612" cy="204.348" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="447.937" cy="215.174" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="461.223" cy="182.696" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="383.286" cy="193.522" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="442.184" cy="139.391" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="449.193" cy="197.13" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="387.052" cy="139.391" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="497.315" cy="139.391" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="394.061" cy="197.13" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="435.175" cy="81.6519" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="490.306" cy="81.6519" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">78.86°   ·   66.09 Å²</text>
+<g data-material="LiF">
+<line x1="417" y1="349" x2="417" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="417" cy="428.125" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.04025</text>
+</g>
+<g data-mode="0">
+<circle cx="417" cy="392.465" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.03107</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="417" y1="517" x2="417" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="417" cy="538.625" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.07475</text>
+</g>
+<g data-mode="0">
+<circle cx="417" cy="604.851" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.05770</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.40" data-frame="α = 0.40" data-summary="Oblique angle 78.29 degrees. LiF in the square +0.00766 along both axes, in the oblique cell +0.03551 and −0.04600. Li₂O in the square −0.01149 along both axes, in the oblique cell −0.05326 and +0.06900." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.40</text>
+<g data-cell="square">
+<polygon points="119,226 229.604,226 229.604,115.396 119,115.396" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.396" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.604" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.604" cy="115.396" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.181" cy="214.94" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.121" cy="181.758" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.302" cy="170.698" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.242" cy="137.517" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.423" cy="126.456" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.363" cy="203.879" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.544" cy="192.819" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.483" cy="159.637" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.06" cy="148.577" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.651" cy="198.349" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.651" cy="143.047" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.953" cy="198.349" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="201.953" cy="143.047" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.33 Å²</text>
+<g data-material="LiF">
+<line x1="153" y1="349" x2="153" y2="467" class="guide"/>
+<circle cx="153" cy="404.169" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00766   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="153" y1="517" x2="153" y2="635" class="guide"/>
+<circle cx="153" cy="581.747" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01149   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.356,226 516.175,53.1554 405.819,53.1554" class="panel" />
+<circle cx="424.453" cy="96.3666" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="456.701" cy="107.169" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="470.314" cy="74.761" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="502.561" cy="85.5638" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="397.227" cy="161.183" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="429.474" cy="171.986" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="443.087" cy="139.578" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="475.335" cy="150.381" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="488.948" cy="117.972" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="410.84" cy="128.775" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="405.819" cy="53.1554" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.356" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="516.175" cy="53.1554" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="438.066" cy="63.9582" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="415.861" cy="204.394" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="448.108" cy="215.197" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="461.722" cy="182.789" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="383.613" cy="193.592" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="443.087" cy="139.578" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="449.54" cy="197.193" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="387.909" cy="139.578" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="498.265" cy="139.578" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="394.362" cy="197.193" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="436.634" cy="81.9629" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="491.812" cy="81.9629" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">78.29°   ·   66.00 Å²</text>
+<g data-material="LiF">
+<line x1="428" y1="349" x2="428" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="428" cy="431" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.04600</text>
+</g>
+<g data-mode="0">
+<circle cx="428" cy="390.245" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.03551</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="428" y1="517" x2="428" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="428" cy="541.5" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.06900</text>
+</g>
+<g data-mode="0">
+<circle cx="428" cy="602.632" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.05326</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.45" data-frame="α = 0.45" data-summary="Oblique angle 77.72 degrees. LiF in the square +0.00862 along both axes, in the oblique cell +0.03995 and −0.05175. Li₂O in the square −0.01054 along both axes, in the oblique cell −0.04882 and +0.06325." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.45</text>
+<g data-cell="square">
+<polygon points="119,226 229.71,226 229.71,115.29 119,115.29" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.29" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.71" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.71" cy="115.29" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.213" cy="214.929" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.142" cy="181.716" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.355" cy="170.645" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.284" cy="137.432" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.497" cy="126.361" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.426" cy="203.858" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.639" cy="192.787" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.568" cy="159.574" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.071" cy="148.503" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.678" cy="198.322" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.678" cy="142.967" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.033" cy="198.322" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.033" cy="142.967" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.41 Å²</text>
+<g data-material="LiF">
+<line x1="164" y1="349" x2="164" y2="467" class="guide"/>
+<circle cx="164" cy="403.69" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00862   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="164" y1="517" x2="164" y2="635" class="guide"/>
+<circle cx="164" cy="581.268" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.01054   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.454,226 517.982,53.5359 407.527,53.5359" class="panel" />
+<circle cx="425.759" cy="96.6519" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="457.931" cy="107.431" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="471.871" cy="75.0939" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="504.042" cy="85.8729" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="397.88" cy="161.326" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="430.051" cy="172.105" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="443.991" cy="139.768" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="476.162" cy="150.547" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="490.102" cy="118.21" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="411.819" cy="128.989" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="407.527" cy="53.5359" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.454" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="517.982" cy="53.5359" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="439.699" cy="64.3149" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="416.111" cy="204.442" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="448.283" cy="215.221" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="462.223" cy="182.884" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="383.94" cy="193.663" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="443.991" cy="139.768" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="449.891" cy="197.256" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="388.764" cy="139.768" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="499.218" cy="139.768" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="394.664" cy="197.256" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="438.091" cy="82.2799" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="493.318" cy="82.2799" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">77.72°   ·   65.91 Å²</text>
+<g data-material="LiF">
+<line x1="439" y1="349" x2="439" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="439" cy="433.875" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.05175</text>
+</g>
+<g data-mode="0">
+<circle cx="439" cy="388.026" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.03995</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="439" y1="517" x2="439" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="439" cy="544.375" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.06325</text>
+</g>
+<g data-mode="0">
+<circle cx="439" cy="600.412" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.04882</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.50" data-frame="α = 0.50" data-summary="Oblique angle 77.16 degrees. LiF in the square +0.00958 along both axes, in the oblique cell +0.04439 and −0.05750. Li₂O in the square −0.00958 along both axes, in the oblique cell −0.04439 and +0.05750." display="inline">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.50</text>
+<g data-cell="square">
+<polygon points="119,226 229.816,226 229.816,115.184 119,115.184" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.184" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.816" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.816" cy="115.184" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.245" cy="214.918" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.163" cy="181.674" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.408" cy="170.592" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.326" cy="137.347" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.571" cy="126.265" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.49" cy="203.837" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.735" cy="192.755" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.653" cy="159.51" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.082" cy="148.429" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.704" cy="198.296" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.704" cy="142.888" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.112" cy="198.296" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.112" cy="142.888" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.49 Å²</text>
+<g data-material="LiF">
+<line x1="175" y1="349" x2="175" y2="467" class="guide"/>
+<circle cx="175" cy="403.211" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.00958   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="175" y1="517" x2="175" y2="635" class="guide"/>
+<circle cx="175" cy="580.789" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00958   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.558,226 519.789,53.9237 409.23,53.9237" class="panel" />
+<circle cx="427.062" cy="96.9428" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="459.16" cy="107.698" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="473.426" cy="75.4332" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="505.523" cy="86.188" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="398.531" cy="161.471" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="430.629" cy="172.226" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="444.894" cy="139.962" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="476.992" cy="150.717" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="491.257" cy="118.452" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="412.797" cy="129.207" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="409.23" cy="53.9237" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.558" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="519.789" cy="53.9237" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="441.328" cy="64.6784" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="416.363" cy="204.49" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="448.461" cy="215.245" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="462.726" cy="182.981" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="384.266" cy="193.736" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="444.894" cy="139.962" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="450.244" cy="197.321" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="389.615" cy="139.962" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="500.173" cy="139.962" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="394.965" cy="197.321" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="439.545" cy="82.6031" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="494.824" cy="82.6031" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">77.16°   ·   65.83 Å²</text>
+<g data-material="LiF">
+<line x1="450" y1="349" x2="450" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="450" cy="436.75" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.05750</text>
+</g>
+<g data-mode="0">
+<circle cx="450" cy="385.807" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.04439</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="450" y1="517" x2="450" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="450" cy="547.25" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.05750</text>
+</g>
+<g data-mode="0">
+<circle cx="450" cy="598.193" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.04439</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.55" data-frame="α = 0.55" data-summary="Oblique angle 76.59 degrees. LiF in the square +0.01054 along both axes, in the oblique cell +0.04882 and −0.06325. Li₂O in the square −0.00862 along both axes, in the oblique cell −0.03995 and +0.05175." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.55</text>
+<g data-cell="square">
+<polygon points="119,226 229.922,226 229.922,115.078 119,115.078" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="115.078" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.922" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="229.922" cy="115.078" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.277" cy="214.908" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.184" cy="181.631" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.461" cy="170.539" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.369" cy="137.262" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.646" cy="126.17" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.553" cy="203.816" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.83" cy="192.723" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.738" cy="159.447" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.092" cy="148.354" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.731" cy="198.269" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.731" cy="142.808" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.192" cy="198.269" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.192" cy="142.808" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.57 Å²</text>
+<g data-material="LiF">
+<line x1="186" y1="349" x2="186" y2="467" class="guide"/>
+<circle cx="186" cy="402.732" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01054   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="186" y1="517" x2="186" y2="635" class="guide"/>
+<circle cx="186" cy="580.31" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00862   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.667,226 521.595,54.3185 410.928,54.3185" class="panel" />
+<circle cx="428.363" cy="97.2389" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="460.388" cy="107.969" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="474.979" cy="75.7787" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="507.004" cy="86.5088" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="399.181" cy="161.619" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="431.207" cy="172.35" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="445.798" cy="140.159" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="477.823" cy="150.889" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="492.414" cy="118.699" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="413.772" cy="129.429" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="410.928" cy="54.3185" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.667" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="521.595" cy="54.3185" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="442.953" cy="65.0486" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="416.616" cy="204.54" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="448.642" cy="215.27" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="463.232" cy="183.08" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="384.591" cy="193.81" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="445.798" cy="140.159" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="450.6" cy="197.386" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="390.464" cy="140.159" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="501.131" cy="140.159" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="395.266" cy="197.386" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="440.996" cy="82.9321" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="496.329" cy="82.9321" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">76.59°   ·   65.74 Å²</text>
+<g data-material="LiF">
+<line x1="461" y1="349" x2="461" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="461" cy="439.625" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.06325</text>
+</g>
+<g data-mode="0">
+<circle cx="461" cy="383.588" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.04882</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="461" y1="517" x2="461" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="461" cy="550.125" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.05175</text>
+</g>
+<g data-mode="0">
+<circle cx="461" cy="595.974" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.03995</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.60" data-frame="α = 0.60" data-summary="Oblique angle 76.03 degrees. LiF in the square +0.01149 along both axes, in the oblique cell +0.05326 and −0.06900. Li₂O in the square −0.00766 along both axes, in the oblique cell −0.03551 and +0.04600." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.60</text>
+<g data-cell="square">
+<polygon points="119,226 230.029,226 230.029,114.971 119,114.971" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.971" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.029" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.029" cy="114.971" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.309" cy="214.897" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.206" cy="181.589" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.514" cy="170.486" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.411" cy="137.177" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.72" cy="126.074" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.617" cy="203.794" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="218.926" cy="192.691" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.823" cy="159.383" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.103" cy="148.28" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.757" cy="198.243" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.757" cy="142.728" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.272" cy="198.243" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.272" cy="142.728" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.66 Å²</text>
+<g data-material="LiF">
+<line x1="197" y1="349" x2="197" y2="467" class="guide"/>
+<circle cx="197" cy="402.253" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01149   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="197" y1="517" x2="197" y2="635" class="guide"/>
+<circle cx="197" cy="579.831" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00766   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.782,226 523.401,54.7205 412.619,54.7205" class="panel" />
+<circle cx="429.66" cy="97.5403" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="461.615" cy="108.245" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="476.53" cy="76.1304" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="508.486" cy="86.8354" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="399.83" cy="161.77" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="431.785" cy="172.475" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="446.7" cy="140.36" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="478.656" cy="151.065" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="493.571" cy="118.95" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="414.745" cy="129.655" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="412.619" cy="54.7205" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.782" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="523.401" cy="54.7205" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="444.575" cy="65.4254" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="416.871" cy="204.59" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="448.826" cy="215.295" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="463.741" cy="183.18" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="384.915" cy="193.885" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="446.7" cy="140.36" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="450.958" cy="197.453" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="391.31" cy="140.36" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="502.091" cy="140.36" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="395.567" cy="197.453" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="442.443" cy="83.267" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="497.834" cy="83.267" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">76.03°   ·   65.66 Å²</text>
+<g data-material="LiF">
+<line x1="472" y1="349" x2="472" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="472" cy="442.5" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.06900</text>
+</g>
+<g data-mode="0">
+<circle cx="472" cy="381.368" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.05326</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="472" y1="517" x2="472" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="472" cy="553" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.04600</text>
+</g>
+<g data-mode="0">
+<circle cx="472" cy="593.755" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.03551</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.65" data-frame="α = 0.65" data-summary="Oblique angle 75.46 degrees. LiF in the square +0.01245 along both axes, in the oblique cell +0.05770 and −0.07475. Li₂O in the square −0.00670 along both axes, in the oblique cell −0.03107 and +0.04025." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.65</text>
+<g data-cell="square">
+<polygon points="119,226 230.135,226 230.135,114.865 119,114.865" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.865" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.135" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.135" cy="114.865" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.341" cy="214.886" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.227" cy="181.546" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.568" cy="170.432" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.454" cy="137.092" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.795" cy="125.978" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.681" cy="203.773" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.022" cy="192.659" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.908" cy="159.319" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.114" cy="148.205" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.784" cy="198.216" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.784" cy="142.649" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.351" cy="198.216" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.351" cy="142.649" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.74 Å²</text>
+<g data-material="LiF">
+<line x1="208" y1="349" x2="208" y2="467" class="guide"/>
+<circle cx="208" cy="401.774" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01245   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="208" y1="517" x2="208" y2="635" class="guide"/>
+<circle cx="208" cy="579.352" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00670   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 480.901,226 525.206,55.1293 414.305,55.1293" class="panel" />
+<circle cx="430.954" cy="97.847" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="462.842" cy="108.526" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="478.08" cy="76.4881" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="509.968" cy="87.1676" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="400.477" cy="161.923" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="432.365" cy="172.603" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="447.603" cy="140.565" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="479.491" cy="151.244" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="494.729" cy="119.206" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="415.716" cy="129.885" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="414.305" cy="55.1293" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.901" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="525.206" cy="55.1293" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="446.193" cy="65.8087" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="417.126" cy="204.641" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.014" cy="215.321" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="464.252" cy="183.282" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="385.239" cy="193.962" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="447.603" cy="140.565" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="451.318" cy="197.522" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="392.153" cy="140.565" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="503.054" cy="140.565" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="395.868" cy="197.522" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="443.888" cy="83.6077" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="499.339" cy="83.6077" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">75.46°   ·   65.57 Å²</text>
+<g data-material="LiF">
+<line x1="483" y1="349" x2="483" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="483" cy="445.375" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.07475</text>
+</g>
+<g data-mode="0">
+<circle cx="483" cy="379.149" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.05770</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="483" y1="517" x2="483" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="483" cy="555.875" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.04025</text>
+</g>
+<g data-mode="0">
+<circle cx="483" cy="591.535" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.03107</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.70" data-frame="α = 0.70" data-summary="Oblique angle 74.90 degrees. LiF in the square +0.01341 along both axes, in the oblique cell +0.06214 and −0.08050. Li₂O in the square −0.00575 along both axes, in the oblique cell −0.02663 and +0.03450." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.70</text>
+<g data-cell="square">
+<polygon points="119,226 230.242,226 230.242,114.758 119,114.758" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.758" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.242" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.242" cy="114.758" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.372" cy="214.876" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.248" cy="181.503" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.621" cy="170.379" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.497" cy="137.007" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.869" cy="125.883" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.745" cy="203.752" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.117" cy="192.628" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="207.993" cy="159.255" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.124" cy="148.131" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.81" cy="198.19" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.81" cy="142.569" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.431" cy="198.19" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.431" cy="142.569" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.82 Å²</text>
+<g data-material="LiF">
+<line x1="219" y1="349" x2="219" y2="467" class="guide"/>
+<circle cx="219" cy="401.295" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01341   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="219" y1="517" x2="219" y2="635" class="guide"/>
+<circle cx="219" cy="578.873" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00575   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 481.026,226 527.011,55.545 415.985,55.545" class="panel" />
+<circle cx="432.245" cy="98.1587" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="464.067" cy="108.812" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="479.628" cy="76.8518" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="511.45" cy="87.5053" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="401.123" cy="162.079" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="432.944" cy="172.733" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="448.505" cy="140.772" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="480.327" cy="151.426" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="495.888" cy="119.466" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="416.684" cy="130.119" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="415.985" cy="55.545" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.026" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="527.011" cy="55.545" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="447.807" cy="66.1984" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="417.383" cy="204.693" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.204" cy="215.347" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="464.766" cy="183.386" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="385.561" cy="194.04" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="448.505" cy="140.772" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="451.681" cy="197.591" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="392.992" cy="140.772" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="504.018" cy="140.772" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="396.168" cy="197.591" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="445.329" cy="83.9541" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="500.842" cy="83.9541" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">74.90°   ·   65.48 Å²</text>
+<g data-material="LiF">
+<line x1="494" y1="349" x2="494" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="494" cy="448.25" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.08050</text>
+</g>
+<g data-mode="0">
+<circle cx="494" cy="376.93" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.06214</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="494" y1="517" x2="494" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="494" cy="558.75" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.03450</text>
+</g>
+<g data-mode="0">
+<circle cx="494" cy="589.316" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.02663</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.75" data-frame="α = 0.75" data-summary="Oblique angle 74.34 degrees. LiF in the square +0.01437 along both axes, in the oblique cell +0.06658 and −0.08625. Li₂O in the square −0.00479 along both axes, in the oblique cell −0.02219 and +0.02875." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.75</text>
+<g data-cell="square">
+<polygon points="119,226 230.348,226 230.348,114.652 119,114.652" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.652" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.348" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.348" cy="114.652" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.404" cy="214.865" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.27" cy="181.461" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.674" cy="170.326" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.539" cy="136.921" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="196.944" cy="125.787" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.809" cy="203.73" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.213" cy="192.596" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="208.079" cy="159.191" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.135" cy="148.056" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.837" cy="198.163" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.837" cy="142.489" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.511" cy="198.163" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.511" cy="142.489" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.90 Å²</text>
+<g data-material="LiF">
+<line x1="230" y1="349" x2="230" y2="467" class="guide"/>
+<circle cx="230" cy="400.816" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01437   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="230" y1="517" x2="230" y2="635" class="guide"/>
+<circle cx="230" cy="578.395" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00479   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 481.156,226 528.815,55.9673 417.659,55.9673" class="panel" />
+<circle cx="433.533" cy="98.4755" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="465.291" cy="109.103" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="481.174" cy="77.2214" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="512.932" cy="87.8485" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="401.767" cy="162.238" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="433.524" cy="172.865" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="449.408" cy="140.984" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.165" cy="151.611" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="497.048" cy="119.73" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="417.65" cy="130.357" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="417.659" cy="55.9673" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.156" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="528.815" cy="55.9673" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.417" cy="66.5944" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="417.641" cy="204.746" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.398" cy="215.373" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="465.282" cy="183.492" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="385.883" cy="194.119" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="449.408" cy="140.984" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="452.047" cy="197.661" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="393.83" cy="140.984" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="504.985" cy="140.984" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="396.469" cy="197.661" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="446.768" cy="84.3061" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="502.346" cy="84.3061" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">74.34°   ·   65.40 Å²</text>
+<g data-material="LiF">
+<line x1="505" y1="349" x2="505" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="505" cy="451.125" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.08625</text>
+</g>
+<g data-mode="0">
+<circle cx="505" cy="374.71" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.06658</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="505" y1="517" x2="505" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="505" cy="561.625" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.02875</text>
+</g>
+<g data-mode="0">
+<circle cx="505" cy="587.097" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.02219</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.80" data-frame="α = 0.80" data-summary="Oblique angle 73.78 degrees. LiF in the square +0.01532 along both axes, in the oblique cell +0.07102 and −0.09200. Li₂O in the square −0.00383 along both axes, in the oblique cell −0.01775 and +0.02300." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.80</text>
+<g data-cell="square">
+<polygon points="119,226 230.455,226 230.455,114.545 119,114.545" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.545" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.455" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.455" cy="114.545" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.436" cy="214.855" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.291" cy="181.418" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.727" cy="170.273" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.582" cy="136.836" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="197.018" cy="125.691" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.873" cy="203.709" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.309" cy="192.564" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="208.164" cy="159.127" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.145" cy="147.982" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.864" cy="198.136" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.864" cy="142.409" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.591" cy="198.136" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.591" cy="142.409" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   42.98 Å²</text>
+<g data-material="LiF">
+<line x1="241" y1="349" x2="241" y2="467" class="guide"/>
+<circle cx="241" cy="400.338" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01532   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="241" y1="517" x2="241" y2="635" class="guide"/>
+<circle cx="241" cy="577.916" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00383   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 481.291,226 530.618,56.3963 419.327,56.3963" class="panel" />
+<circle cx="434.818" cy="98.7972" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="466.514" cy="109.397" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="482.718" cy="77.5968" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="514.414" cy="88.197" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="402.409" cy="162.399" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="434.105" cy="172.999" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="450.309" cy="141.198" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="482.005" cy="151.798" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="498.209" cy="119.998" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="418.614" cy="130.598" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="419.327" cy="56.3963" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.291" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="530.618" cy="56.3963" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="451.023" cy="66.9965" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="417.9" cy="204.8" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.596" cy="215.4" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="465.8" cy="183.599" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="386.205" cy="194.199" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="450.309" cy="141.198" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="452.415" cy="197.733" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="394.664" cy="141.198" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="505.955" cy="141.198" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="396.77" cy="197.733" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="448.203" cy="84.6636" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="503.849" cy="84.6636" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">73.78°   ·   65.31 Å²</text>
+<g data-material="LiF">
+<line x1="516" y1="349" x2="516" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="516" cy="454" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.09200</text>
+</g>
+<g data-mode="0">
+<circle cx="516" cy="372.491" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.07102</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="516" y1="517" x2="516" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="516" cy="564.5" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.02300</text>
+</g>
+<g data-mode="0">
+<circle cx="516" cy="584.877" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.01775</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.85" data-frame="α = 0.85" data-summary="Oblique angle 73.23 degrees. LiF in the square +0.01628 along both axes, in the oblique cell +0.07546 and −0.09775. Li₂O in the square −0.00287 along both axes, in the oblique cell −0.01332 and +0.01725." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.85</text>
+<g data-cell="square">
+<polygon points="119,226 230.562,226 230.562,114.438 119,114.438" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.438" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.562" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.562" cy="114.438" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.469" cy="214.844" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.312" cy="181.375" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.781" cy="170.219" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.625" cy="136.751" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="197.093" cy="125.594" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="185.937" cy="203.688" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.406" cy="192.531" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="208.249" cy="159.063" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.156" cy="147.907" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.89" cy="198.11" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.89" cy="142.329" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.671" cy="198.11" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.671" cy="142.329" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   43.07 Å²</text>
+<g data-material="LiF">
+<line x1="252" y1="349" x2="252" y2="467" class="guide"/>
+<circle cx="252" cy="399.859" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01628   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="252" y1="517" x2="252" y2="635" class="guide"/>
+<circle cx="252" cy="577.437" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00287   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 481.431,226 532.421,56.8317 420.99,56.8317" class="panel" />
+<circle cx="436.1" cy="99.1238" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="467.736" cy="109.697" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="484.261" cy="77.9778" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="515.896" cy="88.5508" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="403.05" cy="162.562" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="434.686" cy="173.135" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="451.211" cy="141.416" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="482.846" cy="151.989" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="499.371" cy="120.27" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="419.575" cy="130.843" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="420.99" cy="56.8317" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.431" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="532.421" cy="56.8317" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="452.625" cy="67.4048" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="418.16" cy="204.854" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.796" cy="215.427" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="466.321" cy="183.708" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="386.525" cy="194.281" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="451.211" cy="141.416" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="452.786" cy="197.805" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="395.495" cy="141.416" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="506.926" cy="141.416" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="397.07" cy="197.805" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="449.635" cy="85.0265" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="505.351" cy="85.0265" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">73.23°   ·   65.23 Å²</text>
+<g data-material="LiF">
+<line x1="527" y1="349" x2="527" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="527" cy="456.875" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.09775</text>
+</g>
+<g data-mode="0">
+<circle cx="527" cy="370.272" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.07546</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="527" y1="517" x2="527" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="527" cy="567.375" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.01725</text>
+</g>
+<g data-mode="0">
+<circle cx="527" cy="582.658" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.01332</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.90" data-frame="α = 0.90" data-summary="Oblique angle 72.67 degrees. LiF in the square +0.01724 along both axes, in the oblique cell +0.07990 and −0.10350. Li₂O in the square −0.00192 along both axes, in the oblique cell −0.00888 and +0.01150." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.90</text>
+<g data-cell="square">
+<polygon points="119,226 230.669,226 230.669,114.331 119,114.331" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.331" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.669" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.669" cy="114.331" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.501" cy="214.833" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.334" cy="181.333" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.834" cy="170.166" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.667" cy="136.665" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="197.168" cy="125.498" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="186.001" cy="203.666" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.502" cy="192.499" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="208.335" cy="158.999" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.167" cy="147.832" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.917" cy="198.083" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.917" cy="142.249" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.751" cy="198.083" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.751" cy="142.249" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   43.15 Å²</text>
+<g data-material="LiF">
+<line x1="263" y1="349" x2="263" y2="467" class="guide"/>
+<circle cx="263" cy="399.38" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01724   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="263" y1="517" x2="263" y2="635" class="guide"/>
+<circle cx="263" cy="576.958" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00192   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 481.577,226 534.223,57.2736 422.646,57.2736" class="panel" />
+<circle cx="437.379" cy="99.4552" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="468.956" cy="110.001" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="485.801" cy="78.3644" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="517.378" cy="88.9098" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="403.689" cy="162.728" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="435.267" cy="173.273" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="452.111" cy="141.637" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="483.689" cy="152.182" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="500.534" cy="120.546" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="420.534" cy="131.091" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="422.646" cy="57.2736" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.577" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="534.223" cy="57.2736" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="454.224" cy="67.819" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="418.422" cy="204.909" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="449.999" cy="215.455" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="466.844" cy="183.818" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="386.845" cy="194.364" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="452.111" cy="141.637" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="453.159" cy="197.879" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="396.323" cy="141.637" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="507.9" cy="141.637" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="397.37" cy="197.879" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="451.064" cy="85.3946" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="506.852" cy="85.3946" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">72.67°   ·   65.14 Å²</text>
+<g data-material="LiF">
+<line x1="538" y1="349" x2="538" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="538" cy="459.749" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.10350</text>
+</g>
+<g data-mode="0">
+<circle cx="538" cy="368.052" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.07990</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="538" y1="517" x2="538" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="538" cy="570.25" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.01150</text>
+</g>
+<g data-mode="0">
+<circle cx="538" cy="580.439" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.00888</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 0.95" data-frame="α = 0.95" data-summary="Oblique angle 72.12 degrees. LiF in the square +0.01820 along both axes, in the oblique cell +0.08433 and −0.10925. Li₂O in the square −0.00096 along both axes, in the oblique cell −0.00444 and +0.00575." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 0.95</text>
+<g data-cell="square">
+<polygon points="119,226 230.776,226 230.776,114.224 119,114.224" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.224" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.776" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.776" cy="114.224" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.533" cy="214.822" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.355" cy="181.29" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.888" cy="170.112" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.71" cy="136.579" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="197.243" cy="125.402" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="186.065" cy="203.645" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.598" cy="192.467" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="208.421" cy="158.935" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.178" cy="147.757" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.944" cy="198.056" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.944" cy="142.168" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.832" cy="198.056" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.832" cy="142.168" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   43.23 Å²</text>
+<g data-material="LiF">
+<line x1="274" y1="349" x2="274" y2="467" class="guide"/>
+<circle cx="274" cy="398.901" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01820   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="274" y1="517" x2="274" y2="635" class="guide"/>
+<circle cx="274" cy="576.479" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">−0.00096   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 481.727,226 536.024,57.7217 424.297,57.7217" class="panel" />
+<circle cx="438.654" cy="99.7912" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="470.176" cy="110.309" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="487.339" cy="78.7564" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="518.86" cy="89.2738" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="404.327" cy="162.896" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="435.848" cy="173.413" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="453.012" cy="141.861" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="484.533" cy="152.378" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="501.697" cy="120.826" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="421.491" cy="131.343" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="424.297" cy="57.7217" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.727" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="536.024" cy="57.7217" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="455.818" cy="68.239" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="418.685" cy="204.965" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="450.206" cy="215.483" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="467.37" cy="183.93" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="387.164" cy="194.448" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="453.012" cy="141.861" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="453.534" cy="197.954" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="397.148" cy="141.861" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="508.876" cy="141.861" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="397.671" cy="197.954" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="452.49" cy="85.768" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="508.353" cy="85.768" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">72.12°   ·   65.06 Å²</text>
+<g data-material="LiF">
+<line x1="549" y1="349" x2="549" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="549" cy="462.624" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.10925</text>
+</g>
+<g data-mode="0">
+<circle cx="549" cy="365.833" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.08433</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="549" y1="517" x2="549" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="549" cy="573.125" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">+0.00575</text>
+</g>
+<g data-mode="0">
+<circle cx="549" cy="578.219" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">−0.00444</text>
+</g>
+</g>
+</g>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="α = 1.00" data-frame="α = 1.00" data-summary="Oblique angle 71.57 degrees. LiF in the square +0.01916 along both axes, in the oblique cell +0.08877 and −0.11500. Li₂O in the square 0.00000 along both axes, in the oblique cell 0.00000 and 0.00000." display="none">
+<text x="570" y="304" class="heading" text-anchor="end">α = 1.00</text>
+<g data-cell="square">
+<polygon points="119,226 230.883,226 230.883,114.117 119,114.117" class="panel" />
+<circle cx="119" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="119" cy="114.117" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.883" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="230.883" cy="114.117" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="152.565" cy="214.812" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="141.377" cy="181.247" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="174.941" cy="170.059" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="163.753" cy="136.494" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="197.318" cy="125.306" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="186.13" cy="203.623" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="219.694" cy="192.435" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="208.506" cy="158.87" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="130.188" cy="147.682" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="146.971" cy="198.029" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="146.971" cy="142.088" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.912" cy="198.029" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="202.912" cy="142.088" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="175" y="260" class="note" text-anchor="middle">90.00°   ·   43.31 Å²</text>
+<g data-material="LiF">
+<line x1="285" y1="349" x2="285" y2="467" class="guide"/>
+<circle cx="285" cy="398.422" r="6" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="175" y="335" class="note green" text-anchor="middle">+0.01916   (both)</text>
+</g>
+<g data-material="Li₂O">
+<line x1="285" y1="517" x2="285" y2="635" class="guide"/>
+<circle cx="285" cy="576" r="6" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="175" y="503" class="note rust" text-anchor="middle">0.00000   (both)</text>
+</g>
+</g>
+<g data-cell="oblique">
+<polygon points="370,226 481.883,226 537.824,58.1759 425.941,58.1759" class="panel" />
+<circle cx="439.927" cy="100.132" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="471.394" cy="110.621" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="488.875" cy="79.1539" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="520.342" cy="89.6429" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="404.963" cy="163.066" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="436.43" cy="173.555" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="453.912" cy="142.088" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="485.379" cy="152.577" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="502.861" cy="121.11" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="422.445" cy="131.599" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="370" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="425.941" cy="58.1759" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="481.883" cy="226" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="537.824" cy="58.1759" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="457.408" cy="68.6649" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="418.949" cy="205.022" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="450.416" cy="215.511" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="467.897" cy="184.044" r="3.68" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="0.736"/>
+<circle cx="387.482" cy="194.533" r="6.44" class="" data-element="F" fill="#163853" stroke="#fff" stroke-width="0.828"/>
+<circle cx="453.912" cy="142.088" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="453.912" cy="198.029" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="397.971" cy="142.088" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="509.853" cy="142.088" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="397.971" cy="198.029" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="453.912" cy="86.1466" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<circle cx="509.853" cy="86.1466" r="8.74" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="2.53"/>
+<text x="450" y="260" class="note" text-anchor="middle">71.57°   ·   64.97 Å²</text>
+<g data-material="LiF">
+<line x1="560" y1="349" x2="560" y2="467" class="guide"/>
+<g data-mode="1">
+<circle cx="560" cy="465.499" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<circle cx="469" cy="328" r="7" class="" fill="white" stroke="#006f70" stroke-width="1.8"/>
+<text x="482" y="335" class="note green">−0.11500</text>
+</g>
+<g data-mode="0">
+<circle cx="560" cy="363.614" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="328" r="4.7" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="350" y="335" class="note green">+0.08877</text>
+</g>
+</g>
+<g data-material="Li₂O">
+<line x1="560" y1="517" x2="560" y2="635" class="guide"/>
+<g data-mode="1">
+<circle cx="560" cy="576" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<circle cx="469" cy="496" r="7" class="" fill="white" stroke="#b5421f" stroke-width="1.8"/>
+<text x="482" y="503" class="note rust">0.00000</text>
+</g>
+<g data-mode="0">
+<circle cx="560" cy="576" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<circle cx="337" cy="496" r="4.7" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="350" y="503" class="note rust">0.00000</text>
+</g>
+</g>
+</g>
+</g>
+</svg>

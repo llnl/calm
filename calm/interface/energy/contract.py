@@ -6,6 +6,8 @@ from math import isfinite
 from numbers import Integral, Real
 from typing import Any, Mapping
 
+from calm.exceptions import UnsupportedOperationError
+
 EV_PER_A2_TO_J_PER_M2: float = 16.02176634
 
 INTERFACE_EXCESS_STRAINED_BULK_FORMULA = "interface_excess_strained_bulk"
@@ -19,7 +21,7 @@ FORMULA_TO_QUANTITY = {
 }
 
 
-class UnsupportedReferenceWorkflowError(ValueError):
+class UnsupportedReferenceWorkflowError(UnsupportedOperationError):
     """Raised when a valid convention has no supported calculated-reference path."""
 
 
@@ -57,11 +59,13 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
         ),
         "requirements": (
             "authoritative interface with exact deformation accounting",
-            "explicit strain partition",
-            "integer bulk formula-unit count on each interface side",
+            "corrected fully periodic two-contact bicrystal",
+            "explicit positive interface multiplicity and area policy",
+            "integer formula-unit count for each constituent independently",
         ),
         "limitations": (
             "non-stoichiometric reservoir conventions are not supported",
+            "equivalence of the two periodic junctions is not inferred",
         ),
     },
     "work_of_separation_unrelaxed_surfaces": {
@@ -72,14 +76,15 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
             "surface_b_total_energy_eV",
         ),
         "requirements": (
-            "authoritative fixed-cell relaxed interface",
-            "explicit strain partition",
-            "source slabs with authoritative atomistic structures",
+            "corrected two-contact periodic bicrystal",
+            "exact fixed-cell target atom blocks",
+            "unrelaxed isolated side references with positive reference vacuum per side",
+            "same identified calculator as the target energy",
         ),
         "limitations": (
             "references are unrelaxed isolated surfaces",
-            "variable-cell relaxed interfaces require references rebuilt "
-            "from the final cell",
+            "reference vacuum must be converged independently of the interface contact gaps",
+            "equivalence of the two periodic junctions is not inferred",
         ),
     },
     "work_of_adhesion_relaxed_surfaces": {
@@ -90,15 +95,18 @@ _REFERENCE_CAPABILITY_CONTRACTS = {
             "surface_b_total_energy_eV",
         ),
         "requirements": (
-            "authoritative fixed-cell calculator-relaxed interface",
-            "persisted atomistic interface structure",
+            "converged fixed-cell calculator-relaxed interface",
+            "exact terminal interface atom blocks",
             "independent fixed-cell relaxation of both cleaved slab blocks",
+            "positive reference vacuum per side at cleavage",
             "one calculator identity shared by interface and references",
+            "explicit two-contact normalization",
         ),
         "limitations": (
             "surface relaxations are local optimizations, not global minima",
             "variable-cell interface relaxation is not supported",
             "surface reconstruction that changes composition or cell is not supported",
+            "equivalence of the two periodic junctions is not inferred",
         ),
     },
 }

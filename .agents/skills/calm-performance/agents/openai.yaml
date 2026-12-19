@@ -1,0 +1,3 @@
+interface:
+  display_name: "CALM Performance"
+  short_description: "Compare time, peak memory and database size"

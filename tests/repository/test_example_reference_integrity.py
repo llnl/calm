@@ -6,9 +6,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
-PUBLIC_PROSE = (ROOT / "README.md", EXAMPLES / "README.md")
+PUBLIC_PROSE = (
+    ROOT / "README.md",
+    EXAMPLES / "README.md",
+    EXAMPLES / "standalone" / "README.md",
+    EXAMPLES / "research" / "README.md",
+)
 EXAMPLE_PATH_RE = re.compile(r"(?P<path>(?:\.\.?/)*examples/[A-Za-z0-9_.\-/]+\.py)")
-INVENTORY_ENTRY_RE = re.compile(r"`(?P<name>[0-9]{2}_[A-Za-z0-9_.-]+\.py)`")
+TUTORIAL_COMMAND_RE = re.compile(r"^python examples/([A-Za-z0-9_.-]+\.py)\b", re.MULTILINE)
 
 
 def _required_public_prose() -> tuple[Path, ...]:
@@ -27,6 +32,10 @@ def test_public_prose_example_script_references_exist() -> None:
 
     for path in _required_public_prose():
         text = path.read_text(encoding="utf-8")
+        if path.is_relative_to(EXAMPLES):
+            for link in re.findall(r"\]\(([^)]+)\)", text):
+                if "://" not in link and not (path.parent / link.split("#")[0]).exists():
+                    offenders.append(f"{path.relative_to(ROOT)} links to missing {link!r}")
         for match in EXAMPLE_PATH_RE.finditer(text):
             raw = match.group("path")
             candidate = _normalize_example_reference(raw)
@@ -38,16 +47,12 @@ def test_public_prose_example_script_references_exist() -> None:
     assert offenders == [], "\n".join(offenders)
 
 
-def test_examples_readme_inventory_matches_numbered_scripts() -> None:
+def test_examples_readme_inventory_matches_canonical_tutorials() -> None:
     readme = EXAMPLES / "README.md"
     text = readme.read_text(encoding="utf-8")
 
-    shipped = {path.name for path in EXAMPLES.glob("[0-9][0-9]_*.py")}
-    documented = set(INVENTORY_ENTRY_RE.findall(text))
+    shipped = sorted(path.name for path in EXAMPLES.glob("*.py") if not path.name.startswith("_"))
+    documented = TUTORIAL_COMMAND_RE.findall(text)
 
-    assert shipped, "Expected numbered example scripts under examples/"
-    assert documented == shipped, (
-        "examples/README.md inventory drifted from shipped numbered scripts.\n"
-        f"Missing from README: {sorted(shipped - documented)}\n"
-        f"Stale README entries: {sorted(documented - shipped)}"
-    )
+    assert shipped == ["01_first_interface.py", "02_compare_candidates.py", "03_refine_relax_evaluate.py"]
+    assert documented == shipped

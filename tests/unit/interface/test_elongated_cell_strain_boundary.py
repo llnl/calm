@@ -1,10 +1,12 @@
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
 from calm.interface.matching._orchestrator import enumerate_coupled_match_classes_core
 from calm.interface.types import AffineInvariantStrain2D
-from calm.math2d.spd2x2 import invsqrt_spd
+from calm.math2d import sym2x2
+from calm.math2d.spd2x2 import invsqrt_spd, log_spd
 from calm.math2d.sym2x2 import eigh2_sym, eigvals2_spd
 
 
@@ -34,6 +36,18 @@ def test_equal_rotated_metrics_have_exactly_zero_strain():
         strain = AffineInvariantStrain2D.from_grams(gram, gram)
         np.testing.assert_array_equal(strain.principal_strains, [0.0, 0.0])
         np.testing.assert_array_equal(strain.E, np.zeros((2, 2)))
+
+
+def test_affine_strain_reuses_relative_spectrum_for_tensor_logarithm():
+    # Nearly coincident eigenvalues exercise the log1p divided difference.
+    relative = np.array([[1.0, 1e-12], [1e-12, 1.0]])
+    with patch.object(
+        sym2x2, "_symmetric_eigenvalues", wraps=sym2x2._symmetric_eigenvalues,
+    ) as solve:
+        strain = AffineInvariantStrain2D.from_grams(np.eye(2), relative)
+    assert solve.call_count == 2  # whitening and relative metric
+    np.testing.assert_array_equal(strain.E, 0.5 * log_spd(relative))
+    np.testing.assert_array_equal(strain.principal_strains, 0.5 * np.log(strain.mu))
 
 
 def test_large_compression_preserves_small_positive_relative_eigenvalues():

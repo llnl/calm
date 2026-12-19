@@ -10,7 +10,7 @@ from calm.interface.matching.conditioning import (
     evaluate_condition_admissibility_2d,
     scale_normalized_condition_number_2d,
 )
-from calm.public.inputs.settings import SearchSettings
+from calm.interface.settings import SearchSettings
 
 
 def test_condition_number_is_spectral_and_scale_invariant() -> None:

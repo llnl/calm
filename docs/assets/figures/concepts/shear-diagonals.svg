@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 770 285" role="img" aria-labelledby="title desc">
+  <title id="title">Shear changes diagonal lengths without changing area</title>
+  <desc id="desc">A 2 by 3 angstrom rectangle shears by shifting its top edge 2 angstroms to the right. Both diagonals start at 3.61 angstroms. The solid diagonal grows to 5.00 angstroms and the dashed diagonal shortens to 3.00. The dashed rectangle shows the original cell.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#203840"/></marker>
+  </defs>
+  <rect width="770" height="285" rx="8" fill="#fcfaf5"/>
+  <g id="rectangle" stroke-linecap="round">
+    <path d="M117 170L221 170" fill="none" stroke="#cacec2" />
+    <path d="M117 118L221 118" fill="none" stroke="#cacec2" />
+    <path d="M169 222L169 66" fill="none" stroke="#cacec2" />
+    <polygon points="117,222 221,222 221,66 117,66" fill="none" stroke="#203840" stroke-width="3"/>
+    <path d="M117 222L221 66" fill="none" stroke="#08786f" stroke-width="3.1"/>
+    <path d="M221 222L117 66" fill="none" stroke="#b65336" stroke-width="3.1" stroke-dasharray="6 5"/>
+    <circle cx="117" cy="222" r="3.2" fill="#203840" />
+    <circle cx="221" cy="222" r="3.2" fill="#203840" />
+    <circle cx="221" cy="66" r="3.2" fill="#203840" />
+    <circle cx="117" cy="66" r="3.2" fill="#203840" />
+  </g>
+  <g id="parallelogram" stroke-linecap="round">
+    <path d="M519.6666666666666 170L623.6666666666666 170" fill="none" stroke="#cacec2" />
+    <path d="M554.3333333333334 118L658.3333333333334 118" fill="none" stroke="#cacec2" />
+    <path d="M537 222L641 66" fill="none" stroke="#cacec2" />
+    <rect x="485" y="66" width="104" height="156" fill="none" stroke="#687a7d" stroke-dasharray="4 5"/>
+    <polygon points="485,222 589,222 693,66 589,66" fill="none" stroke="#203840" stroke-width="3"/>
+    <path d="M485 222L693 66" fill="none" stroke="#08786f" stroke-width="3.1"/>
+    <path d="M589 222L589 66" fill="none" stroke="#b65336" stroke-width="3.1" stroke-dasharray="6 5"/>
+    <circle cx="485" cy="222" r="3.2" fill="#203840" />
+    <circle cx="589" cy="222" r="3.2" fill="#203840" />
+    <circle cx="693" cy="66" r="3.2" fill="#203840" />
+    <circle cx="589" cy="66" r="3.2" fill="#203840" />
+  </g>
+    <path d="M277 144L436 144" fill="none" stroke="#203840" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <g fill="#203840" text-anchor="middle" font-family="Georgia, serif" font-size="21">
+    <text x="169" y="37" >Rectangle</text>
+    <text x="589" y="37" >Same area, sheared</text>
+  </g>
+  <g fill="#203840" font-family="system-ui, sans-serif" font-size="18">
+    <path d="M80 255L103 255" fill="none" stroke="#08786f" stroke-width="3"/>
+    <text x="110" y="261" >3.61 Å</text>
+    <path d="M184 255L207 255" fill="none" stroke="#b65336" stroke-width="3" stroke-dasharray="5 4"/>
+    <text x="214" y="261" >3.61 Å</text>
+    <path d="M500 255L523 255" fill="none" stroke="#08786f" stroke-width="3"/>
+    <text x="530" y="261" >5.00 Å</text>
+    <path d="M604 255L627 255" fill="none" stroke="#b65336" stroke-width="3" stroke-dasharray="5 4"/>
+    <text x="634" y="261" >3.00 Å</text>
+  </g>
+</svg>

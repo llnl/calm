@@ -62,6 +62,8 @@ class PreparedInterfaceStructure:
     c2: np.ndarray
     Lz: float
     deformation_accounting: InterfaceDeformationAccounting | None = None
+    periodic_gap: float = 0.0
+    legacy_external_vacuum: bool = False
 
 
 def _deformation_accounting_payload(
@@ -111,6 +113,8 @@ class BuiltInterfaceStructure:
     c2: np.ndarray
     Lz: float
     deformation_accounting: InterfaceDeformationAccounting | None = None
+    periodic_gap: float = 0.0
+    legacy_external_vacuum: bool = False
 
 
 def _nonnegative_integer(name: str, value: Any) -> int:
@@ -187,12 +191,13 @@ def _validate_supercell_matrix(name: str, value: Any) -> np.ndarray:
     return matrix
 
 
-def _validate_inplane_orthogonal_gauge(name: str, value: Any) -> np.ndarray:
+def _validate_inplane_orthogonal_gauge(
+    name: str, value: Any, *, for_placement: bool = False
+) -> np.ndarray:
     """Validate one orthogonal Cartesian gauge that preserves the z axis.
 
-    Matching canonicalization may return either determinant sign.  A reflected
-    orthogonal gauge is valid when its sign is paired with the signed integer
-    supercell map so the resulting physical in-plane basis is right-handed.
+    Shape comparisons permit either determinant sign. Physical placement
+    separately requires a proper rotation even for a signed supercell.
     """
 
     matrix = _finite_matrix(name, value, (3, 3))
@@ -202,6 +207,8 @@ def _validate_inplane_orthogonal_gauge(name: str, value: Any) -> np.ndarray:
     determinant = float(np.linalg.det(matrix))
     if not np.isclose(abs(determinant), 1.0, atol=tolerance, rtol=tolerance):
         raise ValueError(f"{name} must have determinant +1 or -1.")
+    if for_placement and determinant < 0:
+        raise ValueError(f"Physical atom placement must be a proper rotation. {name} is a reflection.")
     expected_z = np.array([0.0, 0.0, 1.0])
     if not np.allclose(matrix[:, 2], expected_z, atol=tolerance, rtol=0.0):
         raise ValueError(f"{name} must preserve the global Cartesian z axis.")
@@ -324,7 +331,7 @@ def _validate_positions(name: str, atoms: Any) -> None:
         raise ValueError(f"{name} positions must contain only finite values.")
 
 
-def _wrap_interface_positions(atoms: Any) -> None:
+def _wrap_interface_positions(atoms: Any, *, clamp_z: bool = True) -> None:
     """Wrap in-plane coordinates while preventing z-boundary slab splitting."""
 
     if not (
@@ -334,9 +341,14 @@ def _wrap_interface_positions(atoms: Any) -> None:
         atoms.wrap()
         return
 
-    from calm.structure.ase_adapter import wrap_xy_clamp_z
+    if clamp_z:
+        from calm.structure.ase_adapter import wrap_xy_clamp_z
 
-    wrap_xy_clamp_z(atoms)
+        wrap_xy_clamp_z(atoms)
+    else:
+        scaled = np.asarray(atoms.get_scaled_positions(wrap=False), dtype=float)
+        scaled[:, :2] = np.mod(scaled[:, :2], 1.0)
+        atoms.set_scaled_positions(scaled)
 
 
 def _validated_build_inputs(
@@ -349,6 +361,7 @@ def _validated_build_inputs(
     F_B: Any,
     translation_frac: Sequence[float],
     z_padding: Any,
+    periodic_gap: Any,
     vacuum_padding: Any,
 ) -> tuple[Any, ...]:
     """Validate and normalize the discrete and Cartesian build inputs."""
@@ -368,18 +381,40 @@ def _validated_build_inputs(
 
     N_A3m = _validate_supercell_matrix("N_A3", N_A3)
     N_B3m = _validate_supercell_matrix("N_B3", N_B3)
-    R_A3m = _validate_inplane_orthogonal_gauge("R_A3", R_A3)
-    R_B3m = _validate_inplane_orthogonal_gauge("R_B3", R_B3)
+    R_A3m = _validate_inplane_orthogonal_gauge("R_A3", R_A3, for_placement=True)
+    R_B3m = _validate_inplane_orthogonal_gauge("R_B3", R_B3, for_placement=True)
     F_Am = _validate_inplane_deformation("F_A", F_A)
     F_Bm = _validate_inplane_deformation("F_B", F_B)
     t1, t2 = _canonical_translation(translation_frac)
     z_pad = _finite_nonnegative_float("z_padding", z_padding)
-    z_vac = (
-        z_pad
-        if vacuum_padding is None
-        else _finite_nonnegative_float("vacuum_padding", vacuum_padding)
-    )
-    return N_A3m, N_B3m, R_A3m, R_B3m, F_Am, F_Bm, t1, t2, z_pad, z_vac
+    if periodic_gap is not None:
+        z_periodic = _finite_nonnegative_float("periodic_gap", periodic_gap)
+        mode = "periodic_bicrystal"
+    elif vacuum_padding is not None:
+        # Explicitly retained only for the managed legacy slab-with-vacuum path.
+        z_periodic = _finite_nonnegative_float("vacuum_padding", vacuum_padding)
+        mode = "legacy_external_vacuum"
+    else:
+        z_periodic = z_pad
+        mode = "periodic_bicrystal"
+    return N_A3m, N_B3m, R_A3m, R_B3m, F_Am, F_Bm, t1, t2, z_pad, z_periodic, mode
+
+
+def _inplane_slab_supercell(atoms: Any, matrix: np.ndarray) -> Any:
+    """Repeat in plane while retaining the selected finite slab interval."""
+    from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
+    from calm.structure.ase_adapter import make_supercell_col
+
+    slab = make_supercell_col(atoms.copy(), matrix)
+    transforms = (getattr(atoms, "info", None) or {}).get(ORIENTED_SLAB_TRANSFORMS_INFO_KEY)
+    boundary = (transforms or {}).get("vacuum_info")
+    if boundary and boundary.get("center") and boundary["vacuum_per_side"] > 0:
+        # ASE may wrap a top plane just below Lz to a small negative z
+        # during either slab or supercell construction. A centered cut
+        # with positive padding occupies (0, Lz). Raw inputs need not.
+        z = slab.positions[:, 2]
+        z[z < 0.0] += slab.cell.array[2, 2]
+    return slab
 
 
 def _transform_interface_slabs(
@@ -389,7 +424,7 @@ def _transform_interface_slabs(
 ) -> tuple[Any, Any, float, float, float, float, InterfaceDeformationAccounting]:
     """Copy, supercell, rotate, and deform both input slabs."""
 
-    N_A3m, N_B3m, R_A3m, R_B3m, F_Am, F_Bm, t1, t2, _, _ = inputs
+    N_A3m, N_B3m, R_A3m, R_B3m, F_Am, F_Bm, t1, t2, _, _, _ = inputs
     require_interface_stackable_slab(
         slab_A_atoms,
         name="Lower input slab",
@@ -411,10 +446,8 @@ def _transform_interface_slabs(
         name="Upper input slab",
     )
 
-    from calm.structure.ase_adapter import make_supercell_col
-
-    slab_a = make_supercell_col(slab_A_atoms.copy(), N_A3m)
-    slab_b = make_supercell_col(slab_B_atoms.copy(), N_B3m)
+    slab_a = _inplane_slab_supercell(slab_A_atoms, N_A3m)
+    slab_b = _inplane_slab_supercell(slab_B_atoms, N_B3m)
     _bg._rotate_atoms_cartesian(slab_a, R_A3m)
     _bg._rotate_atoms_cartesian(slab_b, R_B3m)
     _bg._apply_deformation_gradient(slab_a, deformation_a.F_interface)
@@ -438,6 +471,7 @@ def _transform_interface_slabs(
         float(t2),
         float(inputs[8]),
         float(inputs[9]),
+        str(inputs[10]),
         accounting,
     )
 
@@ -463,7 +497,7 @@ def _place_slabs_along_z(
     slab_b: Any,
     *,
     z_padding: float,
-    vacuum_padding: float,
+    periodic_gap: float,
 ) -> float:
     """Place both slabs and return the positive composite cell height."""
 
@@ -478,7 +512,7 @@ def _place_slabs_along_z(
     slab_a.translate([0.0, 0.0, -z_a_min])
     _, shifted_a_max = _bg._zmin_zmax(slab_a)
     slab_b.translate([0.0, 0.0, shifted_a_max + z_padding - z_b_min])
-    length_z = height_a + height_b + z_padding + vacuum_padding
+    length_z = height_a + height_b + z_padding + periodic_gap
     if not np.isfinite(length_z) or length_z <= 0.0:
         raise ValueError(
             "The constructed out-of-plane cell length must be finite and positive."
@@ -497,6 +531,7 @@ def prepare_interface_atoms(
     F_A: np.ndarray,
     F_B: np.ndarray,
     z_padding: float,
+    periodic_gap: float | None = None,
     vacuum_padding: float | None = None,
 ) -> PreparedInterfaceStructure:
     """Prepare translation-independent geometry for repeated interface builds."""
@@ -510,9 +545,10 @@ def prepare_interface_atoms(
         F_B=F_B,
         translation_frac=(0.0, 0.0),
         z_padding=z_padding,
+        periodic_gap=periodic_gap,
         vacuum_padding=vacuum_padding,
     )
-    slab_a, slab_b, _, _, z_pad, z_vac, deformation_accounting = (
+    slab_a, slab_b, _, _, z_pad, z_periodic, _mode, deformation_accounting = (
         _transform_interface_slabs(
             slab_A_atoms,
             slab_B_atoms,
@@ -524,7 +560,7 @@ def prepare_interface_atoms(
         slab_a,
         slab_b,
         z_padding=z_pad,
-        vacuum_padding=z_vac,
+        periodic_gap=z_periodic,
     )
 
     composite_cell = np.vstack([c1, c2, [0.0, 0.0, length_z]])
@@ -552,6 +588,8 @@ def prepare_interface_atoms(
         c2=c2_out,
         Lz=float(length_z),
         deformation_accounting=deformation_accounting,
+        periodic_gap=float(z_periodic),
+        legacy_external_vacuum=_mode == "legacy_external_vacuum",
     )
 
 
@@ -575,7 +613,7 @@ def _materialize_prepared_interface_atoms(
     atoms.positions[prepared.upper_indices] = (
         np.asarray(atoms.positions[prepared.upper_indices], dtype=float) + translation
     )
-    _wrap_interface_positions(atoms)
+    _wrap_interface_positions(atoms, clamp_z=prepared.legacy_external_vacuum)
     accounting = prepared.deformation_accounting
     if accounting is not None:
         info = getattr(atoms, "info", None)
@@ -601,6 +639,8 @@ def _materialize_prepared_interface_atoms(
         c2=np.asarray(prepared.c2, dtype=float).copy(),
         Lz=float(prepared.Lz),
         deformation_accounting=prepared.deformation_accounting,
+        periodic_gap=prepared.periodic_gap,
+        legacy_external_vacuum=prepared.legacy_external_vacuum,
     )
 
 
@@ -630,6 +670,7 @@ def build_interface_atoms(
     F_B: np.ndarray,
     translation_frac: tuple[float, float],
     z_padding: float,
+    periodic_gap: float | None = None,
     vacuum_padding: float | None = None,
 ) -> BuiltInterfaceStructure:
     """Build one deterministic periodic interface from two oriented slabs."""
@@ -644,6 +685,7 @@ def build_interface_atoms(
         F_A=F_A,
         F_B=F_B,
         z_padding=z_padding,
+        periodic_gap=periodic_gap,
         vacuum_padding=vacuum_padding,
     )
     return _materialize_prepared_interface_atoms(

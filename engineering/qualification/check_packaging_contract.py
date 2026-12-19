@@ -48,8 +48,8 @@ MINIMUM_CONSTRAINTS = (
     / "minimum-py310-py312.txt"
 )
 EXPECTED_PYTHON = ">=3.10,<3.13"
-EXPECTED_BASE = {"numpy", "sqlalchemy"}
-EXPECTED_BASE_REQUIREMENTS = {"numpy>=1.26,<3", "sqlalchemy>=2.0,<3"}
+EXPECTED_BASE = {"numpy"}
+EXPECTED_BASE_REQUIREMENTS = {"numpy>=1.26,<3"}
 EXPECTED_SCIENCE_REQUIREMENTS = {
     "scipy>=1.11.2,<2",
     "ase>=3.25,<4",
@@ -57,12 +57,12 @@ EXPECTED_SCIENCE_REQUIREMENTS = {
 }
 EXPECTED_MINIMUM_REQUIREMENTS = {
     "numpy==1.26.0",
-    "sqlalchemy==2.0.0",
     "scipy==1.11.2",
     "ase==3.25.0",
     "spglib==2.6.0",
 }
 EXPECTED_EXTRAS = {
+    "project",
     "science",
     "dataframe",
     "plot",
@@ -74,6 +74,7 @@ EXPECTED_EXTRAS = {
     "chgnet",
 }
 EXTRA_DEPENDENCIES = {
+    "project": {"sqlalchemy"},
     "science": {"scipy", "ase", "spglib"},
     "dataframe": {"pandas"},
     "plot": {"matplotlib"},
@@ -426,9 +427,9 @@ def validate() -> dict[str, object]:
         )
 
     build_requirements = set(data.get("build-system", {}).get("requires", ()))
-    if build_requirements != {"setuptools>=77", "wheel"}:
+    if build_requirements != {"setuptools>=84.1.0", "wheel"}:
         errors.append(
-            "build-system requirements must be exactly setuptools>=77 and wheel"
+            "build-system requirements must be exactly setuptools>=84.1.0 and wheel"
         )
     setuptools_config = data.get("tool", {}).get("setuptools", {})
     if setuptools_config.get("include-package-data") is not False:

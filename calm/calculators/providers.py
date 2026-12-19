@@ -19,6 +19,7 @@ from .exceptions import (
 )
 from .registry import CalculatorProvider
 from .spec import CalculatorSpec
+from .quiet import request_quiet
 
 
 class MACEProvider(CalculatorProvider):
@@ -55,7 +56,7 @@ class MACEProvider(CalculatorProvider):
     def list_models(self) -> tuple[str, ...]:
         return tuple(sorted(self.VALID_MODELS))
 
-    def create(self, spec: CalculatorSpec) -> Any:
+    def create(self, spec: CalculatorSpec, *, quiet: bool = False) -> Any:
         if not self.is_available():
             raise OptionalDependencyError(
                 "MACE is not installed. Install it (e.g. `pip install mace-torch`) to use MACE calculators."
@@ -84,6 +85,8 @@ class MACEProvider(CalculatorProvider):
 
         # CALM requests stress by default for MACE-MP calculations.
         options.setdefault("stress", True)
+        if quiet:
+            request_quiet(mace_mp, options)
 
         try:
             return mace_mp(model=spec.model, device=device, **options)
@@ -138,7 +141,7 @@ class CHGNetProvider(CalculatorProvider):
             )
         return spec
 
-    def create(self, spec: CalculatorSpec) -> Any:
+    def create(self, spec: CalculatorSpec, *, quiet: bool = False) -> Any:
         spec = self.normalize_spec(spec)
         if not self.is_available():
             raise OptionalDependencyError(
@@ -165,6 +168,8 @@ class CHGNetProvider(CalculatorProvider):
         load_kwargs: dict[str, Any] = {}
         if spec.model:
             load_kwargs["model_name"] = spec.model
+        if quiet:
+            request_quiet(CHGNet.load, load_kwargs)
 
         try:
             model = CHGNet.load(**load_kwargs)
@@ -177,6 +182,8 @@ class CHGNetProvider(CalculatorProvider):
         calc_kwargs = dict(options)
         if spec.device:
             calc_kwargs["use_device"] = spec.device
+        if quiet:
+            request_quiet(CHGNetCalculator, calc_kwargs)
 
         try:
             return CHGNetCalculator(model=model, **calc_kwargs)
@@ -220,7 +227,7 @@ class GRACEProvider(CalculatorProvider):
     def list_models(self) -> tuple[str, ...]:
         return tuple(sorted(self.VALID_MODELS))
 
-    def create(self, spec: CalculatorSpec) -> Any:
+    def create(self, spec: CalculatorSpec, *, quiet: bool = False) -> Any:
         if not self.is_available():
             raise OptionalDependencyError(
                 "GRACE is not installed. Install the tensorpotential package to use GRACE calculators."
@@ -242,6 +249,8 @@ class GRACEProvider(CalculatorProvider):
             )
 
         # GRACE model construction does not consume CalculatorSpec.device.
+        if quiet:
+            request_quiet(grace_fm, options)
         try:
             return grace_fm(spec.model, **options)
         except TypeError as e:

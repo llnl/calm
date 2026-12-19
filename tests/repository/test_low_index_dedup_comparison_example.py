@@ -5,15 +5,17 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from benchmarks.benchmarks.claims.dedup_comparison import LedgerEntry
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = REPOSITORY_ROOT / "examples" / "lif_li2o_low_index_dedup_comparison.py"
-README = REPOSITORY_ROOT / "examples" / "README.md"
+SCRIPT = REPOSITORY_ROOT / "examples" / "research" / "lif_li2o_low_index_dedup_comparison.py"
+README = SCRIPT.with_name("README.md")
 
 
 def _load_script():
@@ -185,33 +187,51 @@ def test_low_index_comparison_validates_exact_persisted_pair_identities() -> Non
     }
     pair_key = [1, 0, 0, 1, 1, 0, 0, 1]
 
-    class Candidates:
-        def to_rows(self, *, view: str):
-            assert view == "all"
-            return [
-                {
-                    "pair_identity": {
-                        "key_version": 1,
-                        "primitive_pair_key": pair_key,
-                        "pair_symmetry_policy": "full",
-                        "correspondence_orientation": "proper",
-                        "material_exchange_identified": False,
-                    }
-                }
-            ]
-
-    class Search:
-        name = "search"
-
-        @staticmethod
-        def candidates():
-            return Candidates()
-
-    keys = module._persisted_pair_keys(Search(), expected_policy=policy)
+    search = SimpleNamespace(candidates=(SimpleNamespace(pair_identity={
+        "key_version": 1,
+        "primitive_pair_key": pair_key,
+        "pair_symmetry_policy": "full",
+        "correspondence_orientation": "proper",
+        "material_exchange_identified": False,
+    }),))
+    keys = module._persisted_pair_keys(search, "search", expected_policy=policy)
 
     assert keys == (tuple(pair_key),)
     canonical = b"[[1,0,0,1,1,0,0,1]]"
     assert module._value_sha256(sorted(keys)) == hashlib.sha256(canonical).hexdigest()
+
+
+def test_manuscript_readers_use_the_same_exact_saved_search(tmp_path):
+    from calm import generate_surfaces, open_project, search_interfaces, tutorial_structure
+    from tests.repository.test_low_index_redundancy_audit_example import _load_module
+
+    a = generate_surfaces(tutorial_structure("lif"), miller=(1, 0, 0), layers=3, vacuum=10.).one(
+        termination_top="LiF", termination_shift=0,
+    )
+    b = generate_surfaces(tutorial_structure("li2o"), miller=(1, 0, 0), layers=3, vacuum=10.).one(
+        termination_bottom="O", termination_shift=1,
+    )
+    search = search_interfaces(a, b, max_principal_strain=.20, max_supercell_index=2,
+                               max_atoms=1000, max_candidates=1000, mismatch_weight=.5)
+    assert search.candidates
+    path = tmp_path / "manuscript.calm"
+    with open_project(path) as project:
+        project.save(search, name="one-pair")
+        saved_id = project.lineage("one-pair").root_content_id
+
+    collect_search = _load_module().collect_search
+    capture_search_ledger = _load_script().capture_search_ledger
+    with open_project(path) as project:
+        row, classes = collect_search(project, "one-pair")
+        ledger = capture_search_ledger(project, "one-pair")
+        for reader in (collect_search, capture_search_ledger):
+            with pytest.raises(RuntimeError, match="Named search snapshot .* is missing"):
+                reader(project, saved_id)
+
+    assert row["search_uid"] == ledger.search_uid == saved_id
+    assert (ledger.surface_a_uid, ledger.surface_b_uid) == (a.scientific_id, b.scientific_id)
+    assert row["candidate_source_count_total"] == len(ledger.records) > 0
+    assert len(classes) == len(search.candidates)
 
 
 def test_low_index_comparison_hashes_and_describes_elastic_input(

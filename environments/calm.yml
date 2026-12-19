@@ -1,0 +1,19 @@
+name: calm
+channels:
+  - conda-forge
+  - nodefaults
+variables:
+  NO_MKDOCS_2_WARNING: "1"
+  DISABLE_MKDOCS_2_WARNING: "true"
+dependencies:
+  - python>=3.10,<3.13
+  - numpy>=1.26,<3
+  - scipy>=1.11.2,<2
+  - ase>=3.25,<4
+  - spglib>=2.6,<3
+  - pip
+  - pip:
+      - mkdocs>=1.6,<2
+      - mkdocs-material>=9.5
+      - mkdocs-gen-files>=0.5
+      - pymdown-extensions>=10.7

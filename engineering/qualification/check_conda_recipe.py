@@ -549,10 +549,9 @@ def validate(
     except ValueError as exc:
         errors.append(str(exc))
     run_names = {_requirement_name(item) for item in dependencies}
-    if run_names != {"numpy", "sqlalchemy"}:
+    if run_names != {"numpy"}:
         errors.append(
-            "conda run dependencies must be derived from the import-light "
-            "base package only"
+            "conda run dependencies must be derived from the NumPy-only base package"
         )
 
     recipe_path = root / recipe_relative if recipe_relative else root / "missing"

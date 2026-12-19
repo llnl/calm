@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1440 780" data-calm-figure-version="2">
-<title id="title">Refine, relax, and evaluate workflow</title>
-<desc id="desc">A built Cu/Ni interface passes through strain-partition and registry refinement, then fixed-cell relaxation. Raw interface energy and independently relaxed fixed-cell surface reference energies feed an explicit work-of-adhesion equation divided by interface area and interface multiplicity. Every calculator-backed stage is marked as a local model-dependent calculation.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 800 324" data-calm-figure-version="2">
+<title id="title">Work of adhesion for Cu/Ni with ASE EMT</title>
+<desc id="desc">The relaxed joined cell has energy 0.6922 eV. The separate Cu and Ni slabs have energies 0.8840 and 1.3709 eV. Separation costs 1.5627 eV per cell.</desc>
 <style>
   .canvas { fill: #fcfdff; }
   .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
@@ -67,81 +67,28 @@
 
 
 </defs>
-<rect class="canvas" width="1440" height="780" rx="24"/>
-<text x="56" y="54" class="title">Calculator-backed stages add energetic evidence in explicit layers</text>
-<text x="56" y="82" class="body">ASE EMT demonstrates workflow mechanics; each result remains conditional on the model, starting structure, settings, and reference process.</text>
-<rect x="48" y="132" width="224" height="170" rx="16" class="panel-b" />
-<circle cx="76" cy="160" r="18" class="panel-b" />
-<text x="76" y="166" class="label" text-anchor="middle">1</text>
-<text x="160" y="197" class="panel-title" text-anchor="middle">built interface</text>
-<text x="160" y="235" class="small" text-anchor="middle">coherent cell</text>
-<text x="160" y="260" class="small" text-anchor="middle">initial gap + registry</text>
-<line x1="276" y1="217" x2="312" y2="217" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="320" y="132" width="224" height="170" rx="16" class="panel-violet" />
-<circle cx="348" cy="160" r="18" class="panel-violet" />
-<text x="348" y="166" class="label" text-anchor="middle">2</text>
-<text x="432" y="197" class="panel-title" text-anchor="middle">strain partition</text>
-<text x="432" y="235" class="small" text-anchor="middle">α = 0, 0.5, 1</text>
-<text x="432" y="260" class="small" text-anchor="middle">energy-density target</text>
-<line x1="548" y1="217" x2="584" y2="217" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="592" y="132" width="224" height="170" rx="16" class="panel-violet" />
-<circle cx="620" cy="160" r="18" class="panel-violet" />
-<text x="620" y="166" class="label" text-anchor="middle">3</text>
-<text x="704" y="197" class="panel-title" text-anchor="middle">registry refinement</text>
-<text x="704" y="235" class="small" text-anchor="middle">periodic translations</text>
-<text x="704" y="260" class="small" text-anchor="middle">16-step search</text>
-<line x1="820" y1="217" x2="856" y2="217" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="864" y="132" width="224" height="170" rx="16" class="panel-amber" />
-<circle cx="892" cy="160" r="18" class="panel-amber" />
-<text x="892" y="166" class="label" text-anchor="middle">4</text>
-<text x="976" y="197" class="panel-title" text-anchor="middle">fixed-cell relaxation</text>
-<text x="976" y="235" class="small" text-anchor="middle">forces converge</text>
-<text x="976" y="260" class="small" text-anchor="middle">cell remains coherent</text>
-<line x1="1092" y1="217" x2="1128" y2="217" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="1136" y="132" width="224" height="170" rx="16" class="panel-b" />
-<circle cx="1164" cy="160" r="18" class="panel-b" />
-<text x="1164" y="166" class="label" text-anchor="middle">5</text>
-<text x="1248" y="197" class="panel-title" text-anchor="middle">relaxed interface</text>
-<text x="1248" y="235" class="small" text-anchor="middle">raw total energy</text>
-<text x="1248" y="260" class="small" text-anchor="middle">E_int</text>
-<rect x="62" y="360" width="1316" height="330" rx="18" class="panel-white" />
-<text x="100" y="404" class="panel-title">Explicit reference cycle</text>
-<rect x="110" y="446" width="310" height="172" rx="14" class="panel-b" />
-<text x="265" y="480" class="label b-text" text-anchor="middle">relaxed interface calculation</text>
-<circle cx="170" cy="528" r="6" class="atom-a" />
-<circle cx="208" cy="528" r="6" class="atom-a" />
-<circle cx="246" cy="528" r="6" class="atom-a" />
-<circle cx="284" cy="528" r="6" class="atom-a" />
-<circle cx="322" cy="528" r="6" class="atom-a" />
-<circle cx="360" cy="528" r="6" class="atom-a" />
-<circle cx="170" cy="570" r="6" class="atom-b" />
-<circle cx="208" cy="570" r="6" class="atom-b" />
-<circle cx="246" cy="570" r="6" class="atom-b" />
-<circle cx="284" cy="570" r="6" class="atom-b" />
-<circle cx="322" cy="570" r="6" class="atom-b" />
-<circle cx="360" cy="570" r="6" class="atom-b" />
-<line x1="145" y1="549" x2="385" y2="549" class="line-violet"/>
-<text x="265" y="602" class="math" text-anchor="middle">E_int</text>
-<rect x="565" y="446" width="310" height="172" rx="14" class="panel-a" />
-<text x="720" y="480" class="label a-text" text-anchor="middle">independent fixed-cell surfaces</text>
-<line x1="620" y1="525" x2="700" y2="525" class="line-a"/>
-<line x1="740" y1="567" x2="820" y2="567" class="line-b"/>
-<circle cx="630" cy="512" r="6" class="atom-a" />
-<circle cx="750" cy="580" r="6" class="atom-b" />
-<circle cx="652" cy="512" r="6" class="atom-a" />
-<circle cx="772" cy="580" r="6" class="atom-b" />
-<circle cx="674" cy="512" r="6" class="atom-a" />
-<circle cx="794" cy="580" r="6" class="atom-b" />
-<circle cx="696" cy="512" r="6" class="atom-a" />
-<circle cx="816" cy="580" r="6" class="atom-b" />
-<text x="720" y="602" class="math" text-anchor="middle">E_A^rel  +  E_B^rel</text>
-<line x1="426" y1="532" x2="548" y2="532" class="line" marker-end="url(#arrow-muted)"/>
-<rect x="1010" y="430" width="320" height="204" rx="14" class="panel-violet" />
-<text x="1170" y="470" class="panel-title violet-text" text-anchor="middle">work of adhesion</text>
-<text x="1170" y="520" class="math-small" text-anchor="middle">W_ad = (E_A^rel + E_B^rel − E_int)</text>
-<line x1="1082" y1="535" x2="1258" y2="535" class="line-heavy"/>
-<text x="1170" y="566" class="math-small" text-anchor="middle">n_int A</text>
-<text x="1170" y="602" class="small" text-anchor="middle">n_int = 2 in this tutorial</text>
-<line x1="882" y1="532" x2="994" y2="532" class="line-violet" marker-end="url(#arrow-violet)"/>
-<text x="720" y="664" class="body" text-anchor="middle">Refinement, relaxation, raw energies, and the derived quantity remain separate inspectable results.</text>
+<rect class="canvas" width="800" height="324" rx="24"/>
+<rect width="800" height="324" fill="white"/>
+<style>.panel-title,.label {font-size:24px}</style>
+<text x="154" y="36" class="panel-title">Total potential energy (eV)</text>
+<line x1="154" y1="56" x2="154" y2="276" class="grid-strong"/>
+<text x="154" y="307" class="label" text-anchor="middle">0.0</text>
+<line x1="283" y1="56" x2="283" y2="276" class="grid-strong"/>
+<text x="283" y="307" class="label" text-anchor="middle">0.5</text>
+<line x1="412" y1="56" x2="412" y2="276" class="grid-strong"/>
+<text x="412" y="307" class="label" text-anchor="middle">1.0</text>
+<line x1="541" y1="56" x2="541" y2="276" class="grid-strong"/>
+<text x="541" y="307" class="label" text-anchor="middle">1.5</text>
+<line x1="670" y1="56" x2="670" y2="276" class="grid-strong"/>
+<text x="670" y="307" class="label" text-anchor="middle">2.0</text>
+<text x="142" y="111" class="panel-title" text-anchor="end">Joined</text>
+<text x="142" y="242" class="panel-title" text-anchor="end">Separated</text>
+<rect x="154" y="78" width="178.591" height="50" rx="0" class="" fill="#153a54"/>
+<text x="243.295" y="111" class="panel-title white" text-anchor="middle">Cu/Ni   0.6922</text>
+<rect x="154" y="209" width="228.075" height="50" rx="0" class="" fill="#93421a"/>
+<text x="268.038" y="242" class="panel-title white" text-anchor="middle">Cu   0.8840</text>
+<rect x="382.075" y="209" width="353.694" height="50" rx="0" class="" fill="#275361"/>
+<text x="558.922" y="242" class="panel-title white" text-anchor="middle">Ni   1.3709</text>
+<path d="M332.591 128V188M735.769 209V156M332.591 177H735.769" class="line-heavy" />
+<text x="534.18" y="161" class="panel-title" text-anchor="middle">Difference   1.5627 eV</text>
 </svg>

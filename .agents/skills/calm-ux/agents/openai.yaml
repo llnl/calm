@@ -1,0 +1,3 @@
+interface:
+  display_name: "CALM User Experience"
+  short_description: "Trace scientific workflows, API decisions and recovery"

@@ -15,6 +15,103 @@ Keeping these layers separate prevents a geometric comparison signature, a
 low-level kernel result, and a persisted public candidate from being treated as
 interchangeable evidence.
 
+## Project storage pilot
+
+Run from the checkout root in the science environment. These standalone
+P01 experiments create temporary SQLite databases and print JSON to standard
+output. The first command checks real scientific results. The second measures
+storage growth using synthetic populations derived from the index-12 tutorial.
+The production control now uses the v2 schema. The harness expands its
+validated logical records into a separate temporary JSON reference for the
+three P01 replays. The historical v1 timings remain tied to their recorded
+revision.
+
+```sh
+python -m benchmarks.project_storage --trials 3 --samples 21
+python -m benchmarks.project_storage --populations 1000 10000 --trials 3
+```
+
+Use `--reduced --samples 1` for a small B05 smoke run. The default batch
+holds up to 128 snapshot rows. Use `--width` and `--overlap` to vary synthetic
+search size and the number of recipes shared between successive searches
+of the same ordered surface pair. Use `--mixed-orientations` to cycle through
+five LiF/Li₂O pairs. Add `--study-checks` for page, random member, grouping,
+reverse membership and applicable orientation checks. This mode reuses
+the first full audit only for byte-identical repetitions.
+
+For the [primary candidate qualification](../design/project-storage-candidates.md),
+combine `--layout blocks` with `--study-checks` to include retained-ID
+verification, inclusive strain filtering, cross-search counts, a complete
+CSV of candidate projections and a compact database rewrite. Pass
+`--trial-log PATH` to create a new JSON Lines file. Each verified replay
+is flushed separately so earlier results survive an interrupted run.
+Use a fresh path for each invocation. The runner refuses an existing log.
+
+All three replays split population evidence into separately checked chunks
+of up to 128 elements. This limit is independent of the write batch size.
+See the [scientific pilot](../design/project-storage-pilot.md),
+[batched writes](../design/project-storage-scaling.md),
+[population chunk comparison](../design/project-storage-chunks.md) and
+[million-occurrence studies](../design/project-storage-million.md) for
+the measurement boundaries and larger runs.
+
+### Exact retrieval and parent verification
+
+The [direct build comparison](../design/project-storage-decision.md#checking-the-parent-manifest)
+uses one audited LiF/Li₂O fixture and three fresh readers per path. It
+compares the public whole-search load with direct reads using the stored
+manifest alone or an independently supplied page digest. The audit and
+digest preparation are timed separately.
+
+```sh
+SPGLIB_OLD_ERROR_HANDLING=False python -m benchmarks.project_storage.direct_study
+```
+
+The [P02 search study](../design/project-storage-v2.md) compares the full
+public search load and an internal exact read on the same three real
+searches. The binding study times hashing ordered membership pages, publishing
+name bindings and checking a single retained reference across ten searches.
+It uses synthetic membership data and omits candidate and geometry payloads.
+This isolates the integrity checks from scientific decoding and construction.
+
+```sh
+SPGLIB_OLD_ERROR_HANDLING=False python -m benchmarks.project_storage.search_study
+python -m benchmarks.project_storage.binding_study
+```
+
+### Structure and calculator-result storage
+
+The [structure study](../design/project-storage-structures.md) checks Cu/Ni
+ASE EMT single points and fixed-cell relaxations before exercising seeded
+500-atom storage inputs. Run a small case first in the science environment.
+
+```sh
+out=$(mktemp -d)
+python -m benchmarks.project_storage.structure_study --count 100 --trial-log "$out/pilot.jsonl"
+```
+
+Each JSON Lines file starts with the controls, fixture and environment.
+The runner appends a record after each verified trial. Use a new path
+for every invocation. The full 10,000-structure commands and the meanings
+of the `--cases` options are in the study report. All databases are temporary.
+
+### Batch recovery and local transfer
+
+The [recovery study](../design/project-storage-recovery.md) compares end-only,
+per-result and periodic checkpoints in isolated local directories. The
+pilot uses one synthetic job. The larger comparison runs ten jobs serially
+per trial. It requires no scheduler or user project.
+
+```sh
+out=$(mktemp -d)
+python -m benchmarks.project_storage.batch_study --count 100 --trial-log "$out/pilot.jsonl"
+python -m benchmarks.project_storage.batch_study --count 1000 --trials 3 --trial-log "$out/batch.jsonl"
+```
+
+Each verified trial appends one JSON line to a newly created log. See the
+[P01 storage review](../design/project-storage-decision.md) for the combined
+findings, remaining limitations and proposed local qualification budgets.
+
 ## Preserved legacy baseline
 
 The current benchmark suite is frozen as `legacy_v1` under
@@ -400,9 +497,9 @@ Roadmap PR 9 implements `C6` as an atomistic parity test across four independent
 observed layers:
 
 1. direct `calm.interface.pipeline.find_prototypes` execution;
-2. the first persisted `Project.search_interfaces` result;
-3. the completed-search resume/reuse path; and
-4. a newly reopened project reading the persisted run and prototypes.
+2. standalone `calm.search_interfaces`;
+3. immediate snapshot retrieval; and
+4. a named search snapshot read after closing and reopening the project.
 
 Run the standard fixture matrix with:
 
@@ -431,11 +528,11 @@ Every comparison requires exact equality of:
   population size.
 
 Floating ranking and mismatch diagnostics are compared separately using the
-declared absolute and relative tolerances. The persisted run specification must
-also preserve the exact `SearchSettings`, scientific search identity, selected
-surface UIDs, and `primitive_coupled_pair_v2` implementation identifier. The
-completed-search resume path must reuse the same run UID, and the reopened
-project must reproduce the same candidate inventory.
+declared absolute and relative tolerances. Search evidence must preserve the
+exact requested `SearchSettings`, ordered surface IDs, full admitted-population
+witness and `primitive_coupled_pair_v2` implementation identifier. Named,
+committed and reopened
+results must retain the same snapshot content ID.
 
 The standard matrix covers a high-symmetry LiF(100) homointerface, LiF/Li2O
 heterointerfaces, two distinct Li2O(100) terminations, two polar LiF(111)

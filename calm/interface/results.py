@@ -7,12 +7,18 @@ These are immutable and designed to be persisted into a workspace database.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field
+from numbers import Integral
 from typing import TYPE_CHECKING, Any, overload
+
+
 
 import numpy as np
 
+
+from calm.operations.plotting import Plottable
 from calm.symmetry.surface_group import SurfaceSymmetryProvenance
 from calm.analysis.pareto import (
     STRAIN_SIZE_PARETO_POLICY,
@@ -29,6 +35,13 @@ from calm.serialization.regression import fingerprint_json
 
 from calm.interface.config import PrototypeSearchConfig
 from calm.interface.model import InterfacePrototype
+from calm.interface.model import CandidateCollection
+from calm.keys._canonical_v2 import (
+    CanonicalIdentityDomain,
+    canonical_identity_digest_v2,
+)
+from calm.interface.settings import SearchSettings
+
 
 if TYPE_CHECKING:
     from calm.viz.pareto import ParetoFront2DResult
@@ -122,8 +135,24 @@ class PrototypeSearchResult:
     pareto_population_scope: str | None = None
     pareto_population_size: int = 0
     pareto_front_uids: tuple[str, ...] = ()
+    admitted_population_digest: str | None = None
+    admitted_population_witness: tuple[dict[str, Any], ...] = ()
+    retained_ranks: tuple[int, ...] = ()
+    n_admitted: int = 0
 
     def __post_init__(self) -> None:
+        admitted = int(self.n_admitted or self.pareto_population_size or len(self.prototypes))
+        if admitted < len(self.prototypes):
+            raise ValueError("n_admitted cannot be smaller than retained prototypes.")
+        object.__setattr__(self, "n_admitted", admitted)
+        ranks = tuple(int(rank) for rank in self.retained_ranks)
+        if ranks and len(ranks) != len(self.prototypes):
+            raise ValueError("retained_ranks must align with retained prototypes.")
+        object.__setattr__(self, "retained_ranks", ranks or tuple(range(len(self.prototypes))))
+        witness = tuple(deepcopy(dict(row)) for row in self.admitted_population_witness)
+        if witness and len(witness) != admitted:
+            raise ValueError("admitted_population_witness must cover every admitted class.")
+        object.__setattr__(self, "admitted_population_witness", witness)
         if self.enumeration_audit is not None:
             self.enumeration_audit.validate()
             if int(self.enumeration_audit.k_max) != int(self.config.k_max):
@@ -560,6 +589,485 @@ class PrototypeSearchResult:
         return out
 
 
+class InterfaceSearchResult(Plottable):
+    """Immutable result of one completed standalone interface search."""
+
+    __slots__ = (
+        "n_accepted_correspondences", "n_admitted", "n_retained", "complete",
+        "truncated", "scientific_id", "admitted_population_digest",
+        "pareto_policy", "pareto_policy_version",
+        "search_request_id",
+        "_sealed",
+        "_settings", "_requested_settings", "_audit_payload", "_population_witness", "_surface_a", "_surface_b",
+        "_candidates", "_identity_payload", "_search_digest",
+        "_audit_identity_digest", "population_digest",
+    )
+
+    def __init__(
+        self,
+        *,
+        surface_a: Any,
+        surface_b: Any,
+        settings: SearchSettings,
+        candidates: CandidateCollection,
+        n_accepted_correspondences: int,
+        n_admitted: int,
+        audit: Mapping[str, Any],
+        admitted_population_digest: str,
+        admitted_population_witness: Sequence[Mapping[str, Any]],
+        pareto_policy: str,
+        pareto_policy_version: int,
+        identity_payload: Mapping[str, Any],
+        search_request_id: str,
+        requested_settings: SearchSettings,
+    ) -> None:
+        object.__setattr__(self, "_sealed", False)
+        self._surface_a = surface_a.snapshot_copy()
+        self._surface_b = surface_b.snapshot_copy()
+        self._settings = SearchSettings.from_dict(settings.to_dict())
+        self._requested_settings = SearchSettings.from_dict(requested_settings.to_dict())
+        from calm.interface.search import (
+            _derive_search_request_identity,
+            _resolve_effective_settings,
+        )
+
+        resolved_settings = _resolve_effective_settings(self._requested_settings)
+        if not _settings_identity_equal(resolved_settings, self._settings):
+            raise ValueError("Requested settings do not resolve to effective settings.")
+        derived_request_id, _ = _derive_search_request_identity(
+            self._surface_a, self._surface_b, self._requested_settings
+        )
+        if str(search_request_id) != derived_request_id:
+            raise ValueError("Search request ID does not match validated request inputs.")
+        self._candidates = CandidateCollection(
+            candidates,
+            _search_evidence=getattr(candidates, "_search_evidence", None),
+        )
+        if isinstance(n_accepted_correspondences, bool) or not isinstance(
+            n_accepted_correspondences, Integral
+        ) or int(n_accepted_correspondences) < 0:
+            raise ValueError("Accepted correspondence count must be a nonnegative integer.")
+        if isinstance(n_admitted, bool) or not isinstance(n_admitted, Integral) or int(n_admitted) < 0:
+            raise ValueError("Admitted population count must be a nonnegative integer.")
+        self.n_accepted_correspondences = int(n_accepted_correspondences)
+        self.n_admitted = int(n_admitted)
+        self.n_retained = len(self._candidates)
+        if self.n_admitted < self.n_retained:
+            raise ValueError("n_admitted cannot be smaller than n_retained.")
+        self.complete = True
+        self.truncated = self.n_retained < self.n_admitted
+        self._audit_payload = deepcopy(dict(audit))
+        from calm.interface.matching.audit import normalize_enumeration_audit
+
+        audit_payload = normalize_enumeration_audit(self._audit_payload)
+        identity_reduction = audit_payload.get("identity_reduction")
+        if identity_reduction is None:
+            raise ValueError("Completed search audit requires identity-reduction counts.")
+        if (
+            identity_reduction["admitted_descriptions"] != self.n_accepted_correspondences
+            or identity_reduction["unique_final_pair_classes"] != self.n_admitted
+            or audit_payload["totals"]["pairs"]["candidates_admitted"]
+            != self.n_accepted_correspondences
+            or int(audit_payload["k_max"]) != self._settings.max_supercell_index
+        ):
+            raise ValueError("Enumeration audit counts disagree with search populations.")
+        self._audit_payload = audit_payload
+        self._audit_identity_digest = canonical_identity_digest_v2(
+            _identity_tree(self._audit_payload),
+            domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+        )
+        self.admitted_population_digest = str(admitted_population_digest)
+        self.population_digest = self.admitted_population_digest
+        self._population_witness = tuple(
+            deepcopy(dict(row)) for row in admitted_population_witness
+        )
+        if len(self._population_witness) != self.n_admitted:
+            raise ValueError("Population witness must contain all admitted classes.")
+        computed_population_digest = canonical_identity_digest_v2(
+            {
+                "schema": "calm.matching_population_witness",
+                "version": 1,
+                "entries": list(self._population_witness),
+            },
+            domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+        )
+        if computed_population_digest != admitted_population_digest:
+            raise ValueError("Population witness does not match its declared digest.")
+        normalized_identity_payload = _identity_tree(identity_payload)
+        digest = canonical_identity_digest_v2(
+            {
+                "schema": "calm.scientific_snapshot",
+                "version": 1,
+                "kind": "search",
+                "payload": normalized_identity_payload,
+            },
+            domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+        )
+        self.scientific_id = f"science:search:v1:{digest}"
+        if not self._candidate_context_consistent():
+            raise ValueError("Candidate occurrence context differs from completed search evidence.")
+        self.pareto_policy = str(pareto_policy)
+        if isinstance(pareto_policy_version, bool) or not isinstance(
+            pareto_policy_version, Integral
+        ):
+            raise ValueError("Standalone search Pareto policy version must be an integer.")
+        self.pareto_policy_version = int(pareto_policy_version)
+        if (
+            self.pareto_policy != STRAIN_SIZE_PARETO_POLICY
+            or self.pareto_policy_version != STRAIN_SIZE_PARETO_VERSION
+        ):
+            raise ValueError("Unsupported standalone search Pareto policy or version.")
+        self.search_request_id = str(search_request_id)
+        self._identity_payload = normalized_identity_payload
+        payload_digest = self._identity_payload.get("admitted_population_digest")
+        payload_witness = self._identity_payload.get("admitted_population_witness")
+        payload_admitted = self._identity_payload.get("admitted")
+        payload_retained = self._identity_payload.get("retained")
+        if (
+            payload_digest != admitted_population_digest
+            or payload_witness != _identity_tree(list(self._population_witness))
+            or payload_admitted != self.n_admitted
+            or payload_retained != self.n_retained
+        ):
+            raise ValueError("Completed search identity payload disagrees with result evidence.")
+        identity_surface_ids = self._identity_payload.get("ordered_surface_ids")
+        if identity_surface_ids != (
+            self._surface_a.scientific_id,
+            self._surface_b.scientific_id,
+        ):
+            raise ValueError("Completed search identity payload has different ordered surfaces.")
+        self._validate_surfaces()
+        object.__setattr__(self, "_search_digest", digest)
+        if not self._identity_evidence_consistent():
+            raise ValueError("Completed search identity disagrees with result evidence.")
+        object.__setattr__(self, "_sealed", True)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if getattr(self, "_sealed", False):
+            raise AttributeError("InterfaceSearchResult is immutable.")
+        object.__setattr__(self, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("InterfaceSearchResult is immutable.")
+
+    @property
+    def surface_a(self): return self._surface_a.snapshot_copy()
+    @property
+    def surface_b(self): return self._surface_b.snapshot_copy()
+    @property
+    def candidates(self) -> CandidateCollection:
+        """Return the retained candidates with a detached copy of their evidence."""
+        return CandidateCollection(
+            self._candidates,
+            _selection_evidence=self._candidates._selection_evidence,
+            _search_evidence=self._candidates._search_evidence,
+        )
+
+    @property
+    def candidate_collection(self):
+        """Alias emphasizing the ordered collection projection."""
+        return self.candidates
+    @property
+    def settings(self): return SearchSettings.from_dict(self._settings.to_dict())
+    @property
+    def requested_settings(self): return SearchSettings.from_dict(self._requested_settings.to_dict())
+    @property
+    def audit(self) -> dict[str, Any]: return deepcopy(self._audit_payload)
+
+    def verify_identity(self) -> bool:
+        try:
+            self._validate_surfaces()
+        except (KeyError, TypeError, ValueError):
+            return False
+        audit_digest = canonical_identity_digest_v2(
+            _identity_tree(self._audit_payload),
+            domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+        )
+        search_envelope = {
+            "schema": "calm.scientific_snapshot",
+            "version": 1,
+            "kind": "search",
+            "payload": _identity_tree(self._identity_payload),
+        }
+        return (
+            audit_digest == self._audit_identity_digest
+            and canonical_identity_digest_v2(
+                search_envelope,
+                domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+            ) == self._search_digest
+            and len(self._candidates) == self.n_retained
+            and self._candidate_context_consistent()
+            and self._identity_evidence_consistent()
+        )
+    @property
+    def admitted_population_witness(self): return deepcopy(self._population_witness)
+
+    def _validate_surfaces(self) -> None:
+        from calm.interface.model import _validate_surface_identity_snapshot
+
+        _validate_surface_identity_snapshot(self._surface_a)
+        _validate_surface_identity_snapshot(self._surface_b)
+
+    def _candidate_context_consistent(self) -> bool:
+        # Validate each distinct snapshot again on every verification, even
+        # when multiple snapshots claim the same scientific identity.
+        validated_surfaces = set()
+        for candidate in self._candidates:
+            origin = candidate._origin
+            if (
+                origin.get("search_id") != self.scientific_id
+                or origin.get("accepted_correspondences") != self.n_accepted_correspondences
+                or origin.get("retained_count") != self.n_retained
+                or origin.get("population_digest") != self.admitted_population_digest
+                or not candidate._occurrence_identity_valid(validated_surfaces)
+            ):
+                return False
+        return True
+
+    def _identity_evidence_consistent(self) -> bool:
+        try:
+            from calm.interface.search import (
+                _derive_search_request_identity,
+                _resolve_effective_settings,
+            )
+            from calm.interface.matching.audit import normalize_enumeration_audit
+
+            resolved_settings = _resolve_effective_settings(self._requested_settings)
+            derived_request_id, _ = _derive_search_request_identity(
+                self._surface_a, self._surface_b, self._requested_settings
+            )
+            audit_payload = normalize_enumeration_audit(self._audit_payload)
+        except (TypeError, ValueError, KeyError):
+            return False
+        if (
+            not _settings_identity_equal(resolved_settings, self._settings)
+            or derived_request_id != self.search_request_id
+        ):
+            return False
+        identity_reduction = audit_payload.get("identity_reduction")
+        if identity_reduction is None:
+            return False
+        if (
+            identity_reduction.get("admitted_descriptions")
+            != self.n_accepted_correspondences
+            or identity_reduction.get("unique_final_pair_classes") != self.n_admitted
+            or audit_payload["totals"]["pairs"]["candidates_admitted"]
+            != self.n_accepted_correspondences
+            or int(audit_payload["k_max"]) != self._settings.max_supercell_index
+            or not _nonnegative_integer(self.n_accepted_correspondences)
+            or not _nonnegative_integer(self.n_admitted)
+            or self.n_accepted_correspondences < 0
+            or self.n_admitted < 0
+            or self.pareto_policy != STRAIN_SIZE_PARETO_POLICY
+            or self.pareto_policy_version != STRAIN_SIZE_PARETO_VERSION
+            or self.n_retained
+            != min(self.n_admitted, int(self._settings.max_candidates))
+        ):
+            return False
+        if (
+            len(self._population_witness) != self.n_admitted
+            or self.complete is not True
+            or self.truncated != (self.n_retained < self.n_admitted)
+            or self._identity_payload.get("search_request_id") != self.search_request_id
+            or self._identity_payload.get("effective_settings")
+            != _identity_tree(self._settings.to_dict())
+            or not _settings_payload_matches(
+                self._identity_payload.get("effective_settings"), self._settings
+            )
+            or self._identity_payload.get("accepted_descriptions")
+            != self.n_accepted_correspondences
+            or not _nonnegative_integer(self.n_accepted_correspondences)
+            or not _nonnegative_integer(self.n_admitted)
+            or not _nonnegative_integer(self.n_retained)
+            or not _nonnegative_integer(self.pareto_policy_version)
+            or not _nonnegative_integer(self._identity_payload.get("accepted_descriptions"))
+            or not _nonnegative_integer(self._identity_payload.get("admitted"))
+            or not _nonnegative_integer(self._identity_payload.get("retained"))
+            or not _nonnegative_integer(self._identity_payload.get("pareto_policy_version"))
+            or type(self._identity_payload.get("accepted_descriptions")) is not int
+            or type(self._identity_payload.get("admitted")) is not int
+            or type(self._identity_payload.get("retained")) is not int
+            or type(self._identity_payload.get("pareto_policy_version")) is not int
+            or self._identity_payload.get("pareto_policy") != self.pareto_policy
+            or self._identity_payload.get("pareto_policy_version")
+            != self.pareto_policy_version
+            or type(self._identity_payload.get("pareto_policy_version")) is not int
+            or self._identity_payload.get("algorithm") != "primitive_coupled_pair_v2"
+            or type(self._identity_payload.get("retained")) is not int
+            or self.n_retained
+            != min(self.n_admitted, int(self._settings.max_candidates))
+            or self._identity_payload.get("enumeration_audit_digest")
+            != canonical_identity_digest_v2(
+                _identity_tree(self._audit_payload),
+                domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+            )
+            or self._identity_payload.get("ordered_surface_ids")
+            != (self._surface_a.scientific_id, self._surface_b.scientific_id)
+        ):
+            return False
+        try:
+            digest = canonical_identity_digest_v2(
+                {
+                    "schema": "calm.matching_population_witness",
+                    "version": 1,
+                    "entries": list(self._population_witness),
+                },
+                domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+            )
+        except (TypeError, ValueError):
+            return False
+        if digest != self.admitted_population_digest:
+            return False
+        if (
+            self._identity_payload.get("admitted_population_digest") != digest
+            or self._identity_payload.get("admitted") != self.n_admitted
+            or self._identity_payload.get("retained") != self.n_retained
+            or self._identity_payload.get("retained") != len(self._candidates)
+            or self._identity_payload.get("ordered_surface_ids")
+            != (self._surface_a.scientific_id, self._surface_b.scientific_id)
+            or tuple(candidate.scientific_id for candidate in self._candidates)
+            != tuple(self._identity_payload.get("retained_candidate_ids", ()))
+        ):
+            return False
+        witness_by_key = {
+            tuple(int(value) for value in row["primitive_pair_key"]): row
+            for row in self._population_witness
+        }
+        settings = self._settings.to_dict()
+        for ordinal, candidate in enumerate(self._candidates):
+            key = tuple(
+                int(value)
+                for value in candidate.pair_identity["primitive_pair_key"]
+            )
+            row = witness_by_key.get(key)
+            if row is None:
+                return False
+            if (
+                candidate.rank != int(row["rank"])
+                or candidate.score != float(row["score"])
+                or candidate.is_pareto != bool(row["is_pareto"])
+                or candidate.pareto_rank != row["pareto_rank"]
+                or candidate.pareto_d_cell_key != row["pareto_d_cell_key"]
+                or candidate.pareto_population_size != self.n_admitted
+                or candidate.pareto_policy != self.pareto_policy
+                or candidate.pareto_policy_version != self.pareto_policy_version
+                or candidate._origin.get("rank") != candidate.rank
+                or candidate._origin.get("ordinal") != ordinal
+                or candidate._origin.get("settings") != settings
+                or candidate.source_search_request_id != self.search_request_id
+                or candidate._surface_a_identity != self._surface_a.scientific_id
+                or candidate._surface_b_identity != self._surface_b.scientific_id
+            ):
+                return False
+        return True
+
+    @property
+    def best(self):
+        return self._candidates[0] if self._candidates else None
+
+    @property
+    def pareto(self) -> CandidateCollection:
+        return self._candidates.pareto(scope="search")
+
+    def pareto_members(self) -> CandidateCollection:
+        """Return retained candidates marked on the original search front."""
+
+        return self.pareto
+
+    def __repr__(self) -> str:
+        return self.summary()
+
+    __str__ = __repr__
+
+    def __len__(self) -> int: return self.n_retained
+    def __iter__(self): return iter(self._candidates)
+    def __getitem__(self, index): return self._candidates[index]
+
+    def top(self, n: int = 1, *, by: str = "score") -> CandidateCollection:
+        return self._candidates.top(n, by=by)
+
+    def where(self, **filters: Any) -> CandidateCollection:
+        return self._candidates.where(**filters)
+
+    def to_rows(self) -> list[dict[str, Any]]:
+        return self._candidates.to_rows()
+
+    def write_table(self, path: str, *, overwrite: bool = False) -> None:
+        self._candidates.write_table(path, overwrite=overwrite)
+
+    def summary(self) -> str:
+        return (
+            f"InterfaceSearchResult(A={self._surface_a.miller}/{self._surface_a.termination_top!r}, "
+            f"B={self._surface_b.miller}/{self._surface_b.termination_bottom!r}; "
+            f"accepted={self.n_accepted_correspondences}, admitted={self.n_admitted}, "
+            f"retained={self.n_retained}, complete={self.complete}, truncated={self.truncated})"
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "scientific_id": self.scientific_id,
+            "search_request_id": self.search_request_id,
+            "surface_a_scientific_id": self.surface_a.scientific_id,
+            "surface_b_scientific_id": self.surface_b.scientific_id,
+            "settings": self.settings.to_dict(),
+            "requested_settings": self.requested_settings.to_dict(),
+            "n_accepted_correspondences": self.n_accepted_correspondences,
+            "n_admitted": self.n_admitted,
+            "n_retained": self.n_retained,
+            "complete": self.complete,
+            "truncated": self.truncated,
+            "audit": deepcopy(self.audit),
+            "admitted_population_digest": self.admitted_population_digest,
+            "admitted_population_witness": deepcopy(self.admitted_population_witness),
+            "pareto_policy": self.pareto_policy,
+            "pareto_policy_version": self.pareto_policy_version,
+            "candidates": [candidate.to_dict() for candidate in self._candidates],
+        }
+
+    def __repr__(self) -> str: return self.summary()
+
+
+def _identity_tree(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {str(key): _identity_tree(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return tuple(_identity_tree(item) for item in value)
+    if isinstance(value, np.ndarray):
+        return value
+    if isinstance(value, np.generic):
+        return value.item()
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise TypeError(f"Unsupported search identity value: {type(value).__name__}.")
+
+
+def _settings_identity_equal(left: SearchSettings, right: SearchSettings) -> bool:
+    left_values = left.to_dict()
+    right_values = right.to_dict()
+    return left_values.keys() == right_values.keys() and all(
+        type(left_values[name]) is type(right_values[name])
+        and left_values[name] == right_values[name]
+        for name in left_values
+    )
+
+
+def _settings_payload_matches(payload: Any, expected: SearchSettings) -> bool:
+    if not isinstance(payload, Mapping):
+        return False
+    expected_values = expected.to_dict()
+    return payload.keys() == expected_values.keys() and all(
+        type(payload[name]) is type(expected_values[name])
+        and payload[name] == expected_values[name]
+        for name in expected_values
+    )
+
+
+def _nonnegative_integer(value: Any) -> bool:
+    return isinstance(value, Integral) and not isinstance(value, bool) and int(value) >= 0
+
+
+
+
 @dataclass(frozen=True)
 class StrainState:
     """Incremental interface-matching strain for one prototype and model.
@@ -581,6 +1089,7 @@ class StrainState:
 
     # Optional extended diagnostics (kept opaque in Stage B)
     raw: Any = None
+
 
     def signature(self) -> dict[str, Any]:
         """Return a deterministic, JSON-serializable signature."""

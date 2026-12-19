@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from calm.project.domain.identity_v2 import (
+from calm.project.identity_v2 import (
     persisted_entity_uid_v2,
     prototype_identity_payload,
 )

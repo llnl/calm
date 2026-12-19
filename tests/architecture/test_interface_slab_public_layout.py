@@ -1,4 +1,4 @@
-"""Guard the post-0336d interface, slab, and public package topology."""
+"""Guard the canonical interface, slab, and public package topology."""
 
 from __future__ import annotations
 
@@ -20,8 +20,10 @@ def _imported_modules(path: Path) -> set[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             imported.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            imported.add(node.module)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                imported.add(node.module)
+            imported.update(f"{node.module or ''}.{alias.name}" for alias in node.names)
     return imported
 
 
@@ -29,10 +31,15 @@ def test_interface_root_contains_only_shared_composition_modules() -> None:
     interface = PACKAGE / "interface"
     assert _python_names(interface) == {
         "__init__.py",
+        "_candidate_view.py",
+        "_result_validation.py",
         "config.py",
+        "derived_interface_contract.py",
         "model.py",
         "pipeline.py",
         "results.py",
+        "search.py",
+        "settings.py",
         "types.py",
     }
     assert {
@@ -63,6 +70,7 @@ def test_interface_implementation_owners_are_partitioned() -> None:
     }
     assert _python_names(interface / "building") == {
         "__init__.py",
+        "_contacts.py",
         "_geometry.py",
         "_kernel.py",
     }
@@ -71,6 +79,9 @@ def test_interface_implementation_owners_are_partitioned() -> None:
         "_kernel.py",
         "contract.py",
         "reference.py",
+        "relaxed_reference.py",
+        "result_contract.py",
+        "standalone.py",
     }
     assert _python_names(interface / "refinement") == {
         "__init__.py",
@@ -79,72 +90,54 @@ def test_interface_implementation_owners_are_partitioned() -> None:
         "contract.py",
         "partition.py",
         "registry.py",
+        "registry_search.py",
+        "relaxation.py",
+        "result_contract.py",
+        "scan.py",
         "strain.py",
+        "strain_contract.py",
     }
 
 
 def test_oriented_slab_has_one_source_package() -> None:
     slab = PACKAGE / "slab"
-    assert _python_names(slab) == {"__init__.py", "slab.py"}
-    assert _python_names(slab / "oriented") == {
-        "__init__.py",
-        "_coordination.py",
-        "_lattice.py",
-        "_primitive.py",
-        "_thickness.py",
-        "builder.py",
-        "cell_contract.py",
-        "model.py",
-        "sidecar.py",
-        "termination_identity.py",
-        "terminations.py",
-        "tilt.py",
-        "transforms.py",
+    assert _python_names(slab) == {
+        "__init__.py", "_molecular.py", "_molecular_report.py", "_shear.py",
+        "record_contract.py", "slab.py", "surface.py",
     }
+    # Cut diagnostics consume the shared graph and remain opt-in.
+    assert "calm.structure._molecular" in _imported_modules(slab / "_molecular.py")
+    assert "calm.slab._molecular" in _imported_modules(slab / "_molecular_report.py")
+    tree = ast.parse((slab / "surface.py").read_text(encoding="utf-8"))
+    imports = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+               and node.module == "calm.slab._molecular_report"]
+    method, = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+               and node.name == "diagnose_molecular_cut"]
+    assert len(imports) == 1 and imports[0] in method.body
+    for module in (slab / "__init__.py", slab / "surface.py", slab / "slab.py",
+                   PACKAGE / "api.py", PACKAGE / "__init__.py"):
+        assert not any(name.split(".")[-1] == "_molecular" for name in _imported_modules(module))
+    # Require the owners of the construction/serialization pipeline, not an
+    # prohibition on adding helpers. A separate provenance test guards against
+    # direct raw-builder imports even when a new helper is added.
+    assert {
+        "__init__.py", "_coordination.py", "_finite_cut.py", "_lattice.py",
+        "_primitive.py", "_thickness.py", "builder.py", "cell_contract.py",
+        "model.py", "sidecar.py", "termination_identity.py", "terminations.py",
+        "tilt.py", "transforms.py",
+    } <= _python_names(slab / "oriented")
+    assert _python_names(slab / "oriented").isdisjoint({
+        "legacy.py", "oriented_slab.py", "oriented_slab_transforms.py",
+    })
     assert not any((slab / "ops").rglob("*.py"))
     assert not (slab / "_json.py").exists()
 
 
 def test_public_root_is_only_the_composition_boundary() -> None:
-    public = PACKAGE / "public"
-    assert _python_names(public) == {"__init__.py", "errors.py", "project.py"}
-    assert {
-        "inputs",
-        "records",
-        "collections",
-        "projections",
-        "workflows",
-        "queries",
-        "persistence",
-        "presentation",
-    } <= {item.name for item in public.iterdir() if item.is_dir()}
-
-
-def test_public_subpackages_do_not_reexport_private_umbrellas() -> None:
-    public = PACKAGE / "public"
-    for name in (
-        "inputs",
-        "records",
-        "collections",
-        "projections",
-        "workflows",
-        "queries",
-        "persistence",
-        "presentation",
-    ):
-        source = (public / name / "__init__.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        imports = [
-            node
-            for node in tree.body
-            if isinstance(node, (ast.Import, ast.ImportFrom))
-            and not (
-                isinstance(node, ast.ImportFrom)
-                and node.module == "__future__"
-            )
-        ]
-        assert imports == []
-        assert "__all__" not in source
+    assert _python_names(PACKAGE) == {
+        "__init__.py", "_version.py", "api.py", "exceptions.py", "types.py",
+    }
+    assert not any((PACKAGE / "public").rglob("*.py"))
 
 
 def test_retired_flat_layout_is_not_imported_by_production() -> None:
@@ -176,14 +169,3 @@ def test_retired_flat_layout_is_not_imported_by_production() -> None:
             ):
                 offenders.append(f"{path.relative_to(ROOT)}: {imported}")
     assert offenders == [], "Retired flat-layout imports found:\n" + "\n".join(offenders)
-
-
-def test_public_input_and_projection_layers_do_not_start_workflows() -> None:
-    public = PACKAGE / "public"
-    offenders: list[str] = []
-    for owner in (public / "inputs", public / "projections"):
-        for path in owner.glob("*.py"):
-            for imported in _imported_modules(path):
-                if imported.startswith("calm.public.workflows"):
-                    offenders.append(f"{path.relative_to(ROOT)}: {imported}")
-    assert offenders == []

@@ -9,14 +9,13 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
-from tempfile import TemporaryDirectory
 from typing import Any, Mapping
 
 
 EXPECTED_NAME = "calm"
 EXPECTED_BUILD_NUMBER = 0
 EXPECTED_SUBDIR = "noarch"
-EXPECTED_DEPENDENCIES = {"numpy", "python", "sqlalchemy"}
+EXPECTED_DEPENDENCIES = {"numpy", "python"}
 _DEPENDENCY_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)")
 _DIST_INFO_RE = re.compile(r"^calm-[^/]+\.dist-info/")
 
@@ -122,14 +121,8 @@ def main() -> None:
         raise AssertionError(
             f"CALM imported outside the conda test prefix: {module_path}"
         ) from exc
-    assert callable(calm.open_project)
-
-    with TemporaryDirectory(prefix="calm-conda-smoke-") as temporary:
-        project = calm.open_project(
-            Path(temporary) / "package_test.calm",
-            summarize=False,
-        )
-        assert project.path is not None
+    assert callable(calm.SearchSettings)
+    assert calm.SearchSettings().max_principal_strain == 0.10
 
 
 if __name__ == "__main__":

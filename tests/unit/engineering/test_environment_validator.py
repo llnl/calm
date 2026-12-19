@@ -23,6 +23,7 @@ def _module() -> ModuleType:
 
 def _stub_checks(module: ModuleType, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     calls: list[str] = []
+    monkeypatch.setattr(module, "_module_available", lambda _name: False)
     monkeypatch.setattr(
         module,
         "_check_python",
@@ -73,7 +74,7 @@ def test_validator_defaults_to_the_import_light_base(
     assert report["profile"] == "base"
     assert report["provider"] is None
     assert report["passed"] is True
-    assert calls == ["python", "distributions:numpy,sqlalchemy", "calm:True"]
+    assert calls == ["python", "distributions:numpy", "calm:False"]
 
 
 def test_validator_science_profile_adds_only_the_science_layer(
@@ -87,10 +88,34 @@ def test_validator_science_profile_adds_only_the_science_layer(
     assert report["profile"] == "science"
     assert calls == [
         "python",
-        "distributions:numpy,sqlalchemy",
+        "distributions:numpy",
         "distributions:ase,scipy,spglib",
-        "calm:True",
+        "calm:False",
     ]
+
+
+def test_validator_runs_optional_project_smoke_when_extra_is_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _module()
+    calls = _stub_checks(module, monkeypatch)
+    monkeypatch.setattr(module, "_module_available", lambda name: name == "sqlalchemy")
+
+    module.validate_environment(profile="science")
+
+    assert calls[-1] == "calm:True"
+
+
+def test_validator_skips_optional_project_smoke_for_numpy_only_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _module()
+    calls = _stub_checks(module, monkeypatch)
+    monkeypatch.setattr(module, "_module_available", lambda _name: True)
+
+    module.validate_environment(profile="base")
+
+    assert calls[-1] == "calm:False"
 
 
 def test_validator_provider_profile_adds_one_registered_provider(
@@ -105,12 +130,12 @@ def test_validator_provider_profile_adds_one_registered_provider(
     assert report["provider"] == "grace"
     assert calls == [
         "python",
-        "distributions:numpy,sqlalchemy",
+        "distributions:numpy",
         "distributions:ase,scipy,spglib",
         "distributions:tensorpotential",
         "required:",
         "any:",
-        "calm:True",
+        "calm:False",
         "provider:grace",
     ]
 

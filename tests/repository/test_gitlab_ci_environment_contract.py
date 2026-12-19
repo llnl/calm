@@ -212,7 +212,7 @@ def test_test_requirements_exclude_unrelated_interactive_and_docs_tools() -> Non
         if line.strip() and not line.lstrip().startswith("#")
     ]
 
-    assert "-e .[science,dataframe,plot]" in requirements
+    assert "-e .[science,project,dataframe,plot]" in requirements
     assert any(line.startswith("pytest>=") for line in requirements)
     assert "ruff==0.15.22" in requirements
     for excluded in ("jupyter", "notebook", "mkdocs", "twine", "build>="):
@@ -229,6 +229,7 @@ def test_pytest_is_sharded_and_coverage_is_combined() -> None:
     assert "CI_NODE_TOTAL" in pytest_job
     assert "run_pytest_shard.py" in pytest_job
     assert '-m "not real_backend"' in pytest_job
+    assert 'CALM_RUN_CALCULATOR_TUTORIAL: "1"' in pytest_job
     assert "--cov-report=" in pytest_job
     assert ".coverage.*" in pytest_job
 

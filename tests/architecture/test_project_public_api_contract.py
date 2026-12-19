@@ -6,7 +6,7 @@ import inspect
 import json
 from pathlib import Path
 
-from calm.public.project import Project
+from calm import Project
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,10 +18,12 @@ def _contract() -> dict:
 
 
 def test_project_public_methods_match_the_reviewed_contract_exactly() -> None:
+    from calm import Project as SnapshotProject
+
     expected = [row["name"] for row in _contract()["project_methods"]]
     actual = [
         name
-        for name, value in Project.__dict__.items()
+        for name, value in SnapshotProject.__dict__.items()
         if inspect.isfunction(value) and not name.startswith("_")
     ]
     assert actual == expected
@@ -85,21 +87,9 @@ def test_duplicate_low_level_project_operations_are_internal() -> None:
 
     assert not hasattr(Project, "_get")
 
-    assert hasattr(Project, "add_material")
+    assert not hasattr(Project, "add_material")
     assert not hasattr(Project, "_materials_import")
 
 
 def _contract_method_names() -> set[str]:
     return {row["name"] for row in _contract()["project_methods"]}
-
-
-def test_high_level_project_signatures_retain_expert_controls() -> None:
-    surfaces = inspect.signature(Project.generate_surfaces).parameters
-    assert {"millers", "layers", "vacuum"} <= set(surfaces)
-    assert "strict" not in surfaces
-
-    search = inspect.signature(Project.search_interfaces).parameters
-    assert {"surface_a", "surface_b", "settings"} <= set(search)
-
-    relax = inspect.signature(Project.relax_interfaces).parameters
-    assert {"interfaces", "settings"} <= set(relax)

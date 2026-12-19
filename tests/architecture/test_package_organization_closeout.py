@@ -38,6 +38,7 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         "_version.py",
         "api.py",
         "exceptions.py",
+        "types.py",
     ]
     assert set(payload["top_level_packages"]) == {
         "analysis",
@@ -46,17 +47,14 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         "interface",
         "keys",
         "math2d",
+        "operations",
         "project",
-        "public",
         "serialization",
         "slab",
         "structure",
         "symmetry",
         "viz",
     }
-    assert "public" not in payload["top_level_packages"]["project"][
-        "allowed_calm_import_roots"
-    ]
     for package in (
         "analysis",
         "bulk",
@@ -64,6 +62,7 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         "interface",
         "keys",
         "math2d",
+        "operations",
         "serialization",
         "slab",
         "structure",
@@ -73,8 +72,9 @@ def test_package_ownership_contract_has_one_reviewed_topology() -> None:
         allowed = payload["top_level_packages"][package][
             "allowed_calm_import_roots"
         ]
-        assert "project" not in allowed
-        assert "public" not in allowed
+        if package not in {"bulk", "interface", "calculators", "operations"}:
+            assert "project" not in allowed
+        assert "types" not in allowed
 
     retirement = payload["retirement"]
     assert set(retirement) == {
@@ -105,6 +105,7 @@ def test_package_organization_projection_is_machine_readable() -> None:
         "_version.py",
         "api.py",
         "exceptions.py",
+        "types.py",
     ]
     assert len(projection["top_level_packages"]) == 13
 
@@ -129,4 +130,30 @@ def test_package_organization_projection_is_machine_readable() -> None:
         ),
         "retired_source_tree_count": len(retirement["retired_source_trees"]),
         "runtime_import_probe_count": len(retirement["runtime_import_probes"]),
+    }
+
+
+def test_operation_project_imports_remain_local_to_explicit_export_tracking():
+    """Observation, retention and lazy plotting stay independent of storage."""
+    import ast
+
+    project_imports = []
+    for path in (ROOT / "calm" / "operations").rglob("*.py"):
+        module = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(module):
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+                if node.module == "calm":
+                    names.extend("calm." + item.name for item in node.names)
+            elif isinstance(node, ast.Import):
+                names = [item.name for item in node.names]
+            else:
+                continue
+            for name in names:
+                if name == "calm.project" or name.startswith("calm.project."):
+                    assert node not in module.body
+                    project_imports.append((path.name, name))
+    assert set(project_imports) == {
+        ("export.py", "calm.project.export_history"),
+        ("export.py", "calm.project.snapshot_project"),
     }

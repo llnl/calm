@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from calm.exceptions import CanonicalGaussReductionInvariantError
 from calm.symmetry.reduction import (
     canonical_gauss_reduce_2d,
     oriented_gauss_reduce_2d,
@@ -41,6 +42,21 @@ def test_oriented_reduction_returns_proper_witnesses(basis: np.ndarray) -> None:
     c = float(reduced[:, 1] @ reduced[:, 1])
     assert a <= c + 1e-12 * max(1.0, a, c)
     assert 2.0 * abs(dot) <= a + 1e-12 * max(1.0, a, c)
+
+
+@pytest.mark.parametrize("height", [1.0, -1.0])
+def test_aligned_half_boundary_preserves_handedness_and_checks_domain(height) -> None:
+    basis = np.array([[1.0, 0.5], [0.0, height]])
+    reduced, transform, rotation = oriented_gauss_reduce_2d(basis)
+    np.testing.assert_array_equal(transform, np.eye(2, dtype=int))
+    np.testing.assert_array_equal(rotation, np.eye(2))
+    np.testing.assert_array_equal(reduced, basis)
+
+    # No shear is selected within the iteration tolerance. The final
+    # inequality on twice the dot product is stricter and must still run.
+    basis[0, 1] += 1e-12
+    with pytest.raises(CanonicalGaussReductionInvariantError, match="verification failed"):
+        oriented_gauss_reduce_2d(basis)
 
 
 def test_oriented_reduction_does_not_reuse_reflected_shape_gauge() -> None:

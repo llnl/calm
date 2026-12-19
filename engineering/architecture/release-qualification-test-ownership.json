@@ -10,94 +10,68 @@
   "lifecycle_coverage": {
     "create": [
       {
-        "path": "tests/public/test_project_material_persistence_ownership.py",
-        "test": "test_project_add_material_uses_the_single_material_owner"
-      },
-      {
-        "path": "tests/public/test_project_interface_query_reporting_contract.py",
-        "test": "test_persisted_interface_is_projected_from_authoritative_records"
+        "path": "tests/unit/project/test_snapshot_storage_m06a.py",
+        "test": "test_schema_initialization_reopen_dedup_and_ordered_edges"
       }
     ],
     "reopen": [
       {
-        "path": "tests/integration/project/test_stage_reopen_resume_provenance_roundtrip.py",
-        "test": "test_stage_reopen_resume_provenance_roundtrip"
-      },
-      {
-        "path": "tests/public/test_project_interface_query_reporting_contract.py",
-        "test": "test_interface_query_ignores_retired_sidecar_file"
-      }
-    ],
-    "resume": [
-      {
-        "path": "tests/integration/project/test_stage_reopen_resume_provenance_roundtrip.py",
-        "test": "test_stage_reopen_resume_provenance_roundtrip"
-      },
-      {
-        "path": "tests/integration/project/test_energy_partial_resume.py",
-        "test": "test_partial_resume_recomputes_only_missing_energy_followup"
+        "path": "tests/unit/project/test_snapshot_project_m06c2.py",
+        "test": "test_auto_closure_gamma_scan_registry_and_fresh_process"
       }
     ],
     "retry": [
       {
-        "path": "tests/integration/project/test_energy_backend_identity_and_failure.py",
-        "test": "test_energy_run_identity_resume_reopen_and_failure_retry"
+        "path": "tests/unit/test_export_recovery.py",
+        "test": "test_interrupted_publication_and_safe_retry"
       }
     ],
     "failure": [
       {
-        "path": "tests/integration/project/test_energy_backend_identity_and_failure.py",
-        "test": "test_energy_run_identity_resume_reopen_and_failure_retry"
-      },
-      {
-        "path": "tests/unit/project/test_slab_materialization_failure_policy.py",
-        "test": "test_atomistic_construction_failure_propagates"
+        "path": "tests/unit/project/test_recording_p03.py",
+        "test": "test_failed_publication_rolls_back_and_preserves_scientific_error"
       }
     ],
     "materialization": [
       {
-        "path": "tests/unit/project/test_slab_materialization_failure_policy.py",
-        "test": "test_missing_parent_atoms_is_the_only_spec_only_path"
-      },
-      {
-        "path": "tests/integration/project/test_resume_provenance_roundtrip.py",
-        "test": "test_existing_interface_can_acquire_its_exact_atoms_artifact"
+        "path": "tests/unit/project/test_discovery_p04.py",
+        "test": "test_fresh_process_detaches_exact_nonfirst_member"
       }
     ],
     "export": [
       {
-        "path": "tests/public/test_project_interface_query_reporting_contract.py",
-        "test": "test_interface_collection_writes_tables_and_plots"
-      },
-      {
-        "path": "tests/architecture/test_api_export_ownership.py",
-        "test": "test_calm_api_is_the_only_positive_export_registry"
+        "path": "tests/unit/project/test_manifest_p07.py",
+        "test": "test_selected_and_full_manifest_use_one_snapshot"
       }
     ],
     "lineage": [
       {
-        "path": "tests/integration/project/test_public_lineage_query.py",
-        "test": "test_public_lineage_roundtrips_real_sqlite_edges"
+        "path": "tests/unit/project/test_snapshot_codecs_m06b3b.py",
+        "test": "test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip"
       }
     ],
     "validation": [
       {
-        "path": "tests/test_workspace_validation.py",
-        "test": "test_workspace"
-      },
-      {
-        "path": "tests/test_schema_versioning.py",
-        "test": "test_structurally_incomplete_current_database_is_rejected"
+        "path": "tests/unit/project/test_snapshot_storage_m06a.py",
+        "test": "test_malformed_schema_marker_and_duplicate_payload_json_are_rejected"
       }
     ],
     "regeneration_policy": [
       {
-        "path": "tests/test_schema_versioning.py",
-        "test": "test_noncurrent_schema_is_rejected_without_migration"
-      },
+        "path": "tests/unit/project/test_snapshot_storage_m06a.py",
+        "test": "test_legacy_project_public_open_rejection_preserves_files"
+      }
+    ],
+    "reuse": [
       {
-        "path": "tests/test_schema_versioning.py",
-        "test": "test_stable_schema_and_historical_project_policy_are_exact"
+        "path": "tests/unit/project/test_reuse_p08.py",
+        "test": "test_individual_requires_opt_in_and_verified_identity"
+      }
+    ],
+    "experimental_project_refusal": [
+      {
+        "path": "tests/unit/project/test_release_scope.py",
+        "test": "test_foreign_writer_and_reopen_reject_before_mutation"
       }
     ]
   },

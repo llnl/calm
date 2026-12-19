@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+import math
 from typing import Any
 
 import numpy as np
@@ -14,9 +15,10 @@ from calm.exceptions import (
     SurfaceCellHandednessError,
 )
 from calm.keys.hnf import (
-    canonical_hnf_under_pg_with_witness,
+    _canonical_hnf_orbit_tuple,
     normalize_pg_ops_frozen,
 )
+from calm.math2d._exact_rank2 import Matrix2Tuple, exact_matrix2_tuple
 from calm.math2d.normal_forms import enumerate_hnf_2d_by_index
 from calm.symmetry.reduction import (
     canonical_gauss_reduce_2d,
@@ -92,6 +94,91 @@ def _symmetrized_gram(basis: np.ndarray) -> np.ndarray:
     return 0.5 * (gram + gram.T)
 
 
+@dataclass(frozen=True, slots=True)
+class _ShortVectors:
+    """Log lengths of the first four primitive lines per orbit at one index."""
+
+    lengths: np.ndarray
+    areas: np.ndarray
+    valid: np.ndarray
+
+
+def _prepare_short_vectors(orbits: Sequence[SurfaceCellOrbit2D]) -> _ShortVectors:
+    """Use only well-scaled, strictly verified Gauss-reduced shape metrics.
+
+    Write a <= d for the squared basis lengths and b for the dot product.
+    With 2|b| <= a, the first four unoriented primitive lengths come from
+    u, v, u+v and u-v, including ties. A vector xu+yv with |y| >= 2 has
+    squared length at least 4d-a by completing the square. For |y| = 1
+    and |x| >= 2 the bound is d+2a. Both bounds cover d+a+2|b|.
+    """
+    lengths = np.ones((4, len(orbits)))
+    areas = np.ones(len(orbits))
+    valid = np.zeros(len(orbits), dtype=bool)
+    for i, orbit in enumerate(orbits):
+        a, b, c, d = orbit.representative.shape_gram.ravel().tolist()
+        if a > d:
+            a, d = d, a
+        # Leave questionable reductions, extreme scales and ill-conditioned
+        # cells to the normalized correspondence solver. The determinant
+        # here is at least 3ad/4 and both products are safely in range.
+        if not (
+            1e-150 <= a <= d <= 1e150
+            and d <= 1024 * a
+            and b == c
+            and 2 * abs(b) <= a
+        ):
+            continue
+        cross = 2 * abs(b)
+        lengths[:, i] = a, d, a + d - cross, a + d + cross
+        areas[i] = a * d - b * b
+        valid[i] = True
+    return _ShortVectors(0.5 * np.log(lengths), 0.5 * np.log(areas), valid)
+
+
+def _short_vector_rejections(
+    left: _ShortVectors,
+    right: _ShortVectors,
+    *,
+    effective_strain: float,
+    entry_limit: int,
+) -> np.ndarray | None:
+    """Prove incompatibility only. Every survivor still needs a full probe.
+
+    A unimodular map bijects primitive lines, so a bound on every length
+    ratio also bounds each sorted rank. The two principal log stretches
+    sum to the log area ratio S, narrowing their interval to the intersection
+    of [-eps, eps] and [S-eps, S+eps].
+    """
+    # Amortize NumPy setup and bound temporary storage per index pair.
+    size = left.areas.size * right.areas.size
+    if size < 32 or size > 65536 or effective_strain > 1.0:
+        return None
+
+    # Widen only this necessary condition, leaving a margin well above
+    # float64 roundoff even after amplification by the squared aspect ratio.
+    # The original strain calculation and its exact tolerances decide ties.
+    eps = effective_strain + 1e-7
+    area = right.areas[None, :] - left.areas[:, None]
+    lower = np.maximum(-eps, area - eps)
+    upper = np.minimum(eps, area + eps)
+    reject = np.zeros_like(area, dtype=bool)
+    for a, b in zip(left.lengths, right.lengths, strict=True):
+        delta = b[None, :] - a[:, None]
+        reject |= (delta < lower) | (delta > upper)
+
+    # Preserve inconclusive probes (and possible member-level limit errors).
+    # The largest component bound before flooring is exp(eps) times
+    # sqrt(max diag(G_A) * max diag(inv(G_B))). For a reduced metric the
+    # second length is the longer basis vector and det(G_B) is area_B**2.
+    bound = left.lengths[1, :, None] + (right.lengths[1] - right.areas)[None, :]
+    reject &= bound + eps < math.log(entry_limit + 1)
+    # Defer unexpected scales outside the scheduled area window as well.
+    reject &= np.abs(area) <= 2 * eps
+    reject &= left.valid[:, None] & right.valid[None, :]
+    return reject
+
+
 def _member_rank(member: SurfaceCellMember2D) -> tuple[object, ...]:
     return (
         float(member.condition_number),
@@ -120,7 +207,7 @@ class _SurfaceOrbitBuildContext2D:
     """Validated search-scoped state for one surface-orbit catalog."""
 
     primitive: np.ndarray
-    point_group: tuple[np.ndarray, ...]
+    point_group: tuple[Matrix2Tuple, ...]
     condition_limit: float
     reduction_options: dict[str, Any]
     strict_handedness: bool
@@ -138,17 +225,17 @@ def _prepare_surface_orbit_build_context_2d(
     """Validate catalog inputs once and provide an exact reuse key."""
 
     primitive = _primitive_basis(prim_basis)
-    point_group = normalize_pg_ops_frozen(PG_ops)
+    point_group = tuple(
+        exact_matrix2_tuple(op, name="point operation")
+        for op in normalize_pg_ops_frozen(PG_ops)
+    )
     condition_limit = _finite_positive_float("cond_max", cond_max)
     options, strict_handedness, warn_on_handedness_repair = _reduction_options(
         reduction_kwargs
     )
     key = (
         tuple(_float_key(value) for value in primitive.ravel()),
-        tuple(
-            tuple(int(value) for value in operation.ravel())
-            for operation in point_group
-        ),
+        point_group,
         _float_key(condition_limit),
         _reduction_options_key(options),
         strict_handedness,
@@ -170,7 +257,7 @@ def _build_member(
     primitive: np.ndarray,
     k: int,
     H: np.ndarray,
-    point_group: Sequence[np.ndarray],
+    point_group: Sequence[Matrix2Tuple],
     condition_limit: float,
     reduction_options: dict[str, Any],
     strict_handedness: bool,
@@ -210,9 +297,8 @@ def _build_member(
     H_integer = np.asarray(H, dtype=int)
     oriented_U_integer = np.asarray(oriented_U, dtype=int)
     oriented_N = H_integer @ oriented_U_integer
-    canonicalization = canonical_hnf_under_pg_with_witness(
-        oriented_N,
-        point_group,
+    orbit_key, _, _ = _canonical_hnf_orbit_tuple(
+        exact_matrix2_tuple(oriented_N, name="oriented_N"), point_group,
     )
     member = SurfaceCellMember2D(
         k=k,
@@ -226,7 +312,7 @@ def _build_member(
         oriented_N=oriented_N,
         oriented_U=oriented_U_integer,
         oriented_embedding=np.asarray(oriented_embedding, dtype=float),
-        surface_orbit_key=canonicalization.key,
+        surface_orbit_key=orbit_key,
         condition_number=condition_number,
     )
     return member, None

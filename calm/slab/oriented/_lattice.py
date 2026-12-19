@@ -9,9 +9,10 @@ minimal environments.
 
 from __future__ import annotations
 
+from fractions import Fraction
 import math
 from numbers import Integral, Real
-from typing import Any, Sequence
+from typing import Any, Iterable, Sequence
 
 import numpy as np
 
@@ -26,10 +27,12 @@ def _gcd3(a: int, b: int, c: int) -> int:
 
 
 def _integer_triplet(name: str, value: Sequence[int]) -> tuple[int, int, int]:
+    if isinstance(value, np.ndarray) and value.shape != (3,):
+        raise ValueError(f"{name} must have shape (3,), got {value.shape}")
     raw = tuple(value)
     if len(raw) != 3:
         raise ValueError(f"{name} must contain exactly three integers")
-    if not all(isinstance(item, (Integral, np.integer)) for item in raw):
+    if not all(isinstance(item, Integral) and not isinstance(item, bool) for item in raw):
         raise ValueError(f"{name} must contain integers")
     return tuple(int(item) for item in raw)  # type: ignore[return-value]
 
@@ -83,23 +86,31 @@ def _normal_sign(value: int) -> int:
     return int(value)
 
 
-def _reduce_hkl(hkl: tuple[int, int, int]) -> tuple[int, int, int]:
-    h, k, ell = _integer_triplet("hkl", hkl)
+def _check_signed_range(name: str, values: Iterable[int]) -> None:
+    # Both orientations must be representable, including after negation.
+    limit = np.iinfo(int).max
+    if any(abs(value) > limit for value in values):
+        raise ValueError(f"{name} exceeds the signed integer range [-{limit}, {limit}].")
+
+
+def _reduce_hkl(hkl: Sequence[int], *, name: str = "hkl") -> tuple[int, int, int]:
+    h, k, ell = _integer_triplet(name, hkl)
     divisor = _gcd3(h, k, ell)
     if divisor == 0:
-        raise ValueError("Invalid Miller index (0,0,0).")
-    return (h // divisor, k // divisor, ell // divisor)
+        raise ValueError("Invalid Miller index (0,0,0). Miller indices cannot all be zero.")
+    reduced = (h // divisor, k // divisor, ell // divisor)
+    _check_signed_range(f"Reduced {name}", reduced)
+    return reduced
 
 
 def _right_reduce_row_to_hnf(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    raw = np.asarray(h)
-    if raw.shape != (3,):
-        raise ValueError("h must be shape (3,)")
-    if not np.issubdtype(raw.dtype, np.integer):
-        raise ValueError("h must contain integers")
-    h_work = raw.astype(int, copy=True)
+    values = _integer_triplet("h", h)
+    _check_signed_range("h", values)
+    # A product of two representable Bezout steps can exceed the
+    # storage range. Work with Python integers until both steps finish.
+    h_work = np.array(values, dtype=object)
 
-    transform = np.eye(3, dtype=int)
+    transform = np.eye(3, dtype=object)
 
     if h_work[0] == 0:
         if h_work[1] != 0:
@@ -127,7 +138,7 @@ def _right_reduce_row_to_hnf(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         divisor = old_r
         coefficient_leading = old_s if leading >= 0 else -old_s
         coefficient_trailing = old_t if trailing >= 0 else -old_t
-        step = np.eye(3, dtype=int)
+        step = np.eye(3, dtype=object)
         step[0, 0] = coefficient_leading
         step[0, column] = -trailing // divisor
         step[column, 0] = coefficient_trailing
@@ -136,12 +147,13 @@ def _right_reduce_row_to_hnf(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         transform = transform @ step
 
     if h_work[0] < 0:
-        step = np.eye(3, dtype=int)
+        step = np.eye(3, dtype=object)
         step[0, 0] = -1
         h_work = h_work @ step
         transform = transform @ step
 
-    return h_work, transform
+    _check_signed_range("Miller basis transform", transform.flat)
+    return h_work.astype(int), transform.astype(int)
 
 
 def surface_basis_S_from_hkl(hkl: tuple[int, int, int]) -> np.ndarray:
@@ -163,7 +175,7 @@ def surface_basis_S_from_hkl(hkl: tuple[int, int, int]) -> np.ndarray:
             f"det(S)={determinant} for hkl={hkl_reduced.tolist()}"
         )
     if not np.array_equal(
-        hkl_reduced @ surface_basis,
+        hkl_reduced.astype(object) @ surface_basis,
         np.array([0, 0, 1], dtype=int),
     ):
         raise RuntimeError("Construction error: hkl @ S != (0,0,1).")
@@ -364,17 +376,35 @@ def _relative_inplane_determinant(a_xy: np.ndarray, b_xy: np.ndarray) -> float:
     return abs(determinant) / norm_product
 
 
+def _integer_rows(cell: np.ndarray) -> np.ndarray:
+    """Scale finite binary64 rows by one common power of two, exactly."""
+    ratios = [float(value).as_integer_ratio() for value in cell.flat]
+    denominator = max(d for _, d in ratios)
+    return np.array([n * (denominator // d) for n, d in ratios], dtype=object).reshape(cell.shape)
+
+
+def _projected_tie_score(cell: np.ndarray, m: int, n: int) -> float:
+    """Preserve the historical slab origin among exact crystallographic ties."""
+    a, b, c = cell[:, :2]
+    scale = max(float(np.max(np.abs(cell[:, :2]))), np.finfo(float).tiny)
+    residual = c / scale + m * a / scale + n * b / scale
+    return float(np.dot(residual, residual))
+
+
 def _c_tilt_reduction_matrix(
     cell_row: np.ndarray,
     *,
+    source_rows: np.ndarray | None = None,
     search: int = DEFAULT_C_TILT_SEARCH_RADIUS,
     singular_tol: float = DEFAULT_C_TILT_SINGULAR_TOLERANCE,
 ) -> tuple[tuple[int, int], np.ndarray]:
     """Return a certified bounded integer c-tilt gauge.
 
     The search enumerates ``c <- c + m*a + n*b`` in the square neighborhood
-    centered on the rounded continuous least-squares solution.  Ties use
-    ``(objective, |m|+|n|, |m|, |n|, m, n)``.  A minimizer on the declared
+    centered on the rounded continuous least-squares solution. Optional
+    integer source rows give the unrotated lattice at a common scale.
+    For exact source ties only, retain the historical projected score
+    before comparing ``(|m|+|n|, |m|, |n|, m, n)``. A minimizer on the declared
     boundary is not certified and raises rather than implying global
     closest-vector optimality.
     """
@@ -386,44 +416,36 @@ def _c_tilt_reduction_matrix(
     )
     a_xy = cell[0, :2]
     b_xy = cell[1, :2]
-    c_xy = cell[2, :2]
     if _relative_inplane_determinant(a_xy, b_xy) <= tolerance:
         raise ValueError("In-plane lattice is nearly singular; cannot reduce c tilt")
 
-    scale = max(
-        float(np.max(np.abs(a_xy))),
-        float(np.max(np.abs(b_xy))),
-        float(np.max(np.abs(c_xy))),
-        np.finfo(float).tiny,
-    )
-    basis = np.column_stack([a_xy / scale, b_xy / scale])
-    try:
-        coefficients = np.linalg.solve(basis, c_xy / scale)
-    except np.linalg.LinAlgError as exc:
-        raise BoundedGaugeSearchError(
-            "Unable to solve the continuous c-tilt gauge center."
-        ) from exc
-    if not np.all(np.isfinite(coefficients)):
-        raise BoundedGaugeSearchError("The c-tilt gauge center is nonfinite.")
-    rounded = np.rint(-coefficients)
-    max_int = float(np.iinfo(np.int64).max)
-    if float(np.max(np.abs(rounded))) > max_int:
+    # The component normal to a,b is constant. Comparing full lengths
+    # before rotation avoids turning a crystal symmetry into a false split.
+    rows = _integer_rows(cell[:, :2]) if source_rows is None else source_rows
+    gram = rows @ rows.T
+    aa, ab, ac = gram[0]
+    bb, bc = gram[1, 1:]
+    determinant = aa * bb - ab * ab
+    if not determinant:
+        raise ValueError("In-plane lattice is singular; cannot reduce c tilt")
+    # Solve m*a + n*b = -c in the plane and round half to even.
+    center_m = round(Fraction(ab * bc - bb * ac, determinant))
+    center_n = round(Fraction(ab * ac - aa * bc, determinant))
+    limit = np.iinfo(np.int64)
+    if any(not limit.min <= k <= limit.max for k in (center_m, center_n)):
         raise BoundedGaugeSearchError(
             "The c-tilt gauge center exceeds the supported integer range."
         )
-    center_m, center_n = rounded.astype(np.int64)
 
-    best_key: tuple[float, int, int, int, int, int] | None = None
+    best_key: tuple[int, int, int, int, int, int] | None = None
     best_pair: tuple[int, int] | None = None
     best_delta: tuple[int, int] | None = None
     for delta_m in range(-radius, radius + 1):
         for delta_n in range(-radius, radius + 1):
-            m = int(center_m) + delta_m
-            n = int(center_n) + delta_n
-            residual = c_xy / scale + m * a_xy / scale + n * b_xy / scale
-            objective = float(np.dot(residual, residual))
-            if not np.isfinite(objective):
-                raise BoundedGaugeSearchError("The c-tilt objective became nonfinite.")
+            m = center_m + delta_m
+            n = center_n + delta_n
+            # Squared length less the common c.c term.
+            objective = m * (aa * m + 2 * (ab * n + ac)) + n * (bb * n + 2 * bc)
             key = (
                 objective,
                 abs(m) + abs(n),
@@ -432,7 +454,13 @@ def _c_tilt_reduction_matrix(
                 m,
                 n,
             )
-            if best_key is None or key < best_key:
+            better = best_key is None or key < best_key
+            if source_rows is not None and best_key is not None and objective == best_key[0]:
+                score = _projected_tie_score(cell, m, n)
+                previous = _projected_tie_score(cell, best_key[-2], best_key[-1])
+                if score != previous:
+                    better = score < previous
+            if better:
                 best_key = key
                 best_pair = (m, n)
                 best_delta = (delta_m, delta_n)
@@ -446,6 +474,8 @@ def _c_tilt_reduction_matrix(
         )
 
     m, n = best_pair
+    if any(not limit.min <= k <= limit.max for k in best_pair):
+        raise BoundedGaugeSearchError("The c-tilt gauge exceeds the supported integer range.")
     row_transform = np.array(
         [[1, 0, 0], [0, 1, 0], [m, n, 1]],
         dtype=int,

@@ -1,0 +1,94 @@
+.calm-figure.calm-registry { max-width: 29rem; }
+.calm-figure > p > a { position: relative; }
+.calm-figure object {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+.calm-figure.is-interactive object { visibility: visible; }
+.calm-figure.is-interactive img { opacity: 0; }
+.calm-narration { display: none; }
+@media screen {
+  .calm-figure.is-interactive .calm-narration {
+    display: block;
+    min-height: 4.65em;
+    color: var(--pst-color-text-base);
+    font-size: 1.06em;
+  }
+  .calm-figure.is-interactive .calm-still { display: none; }
+}
+.registry-controls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  font-size: .94em;
+  margin-top: .55rem;
+  padding: .55em .7em;
+  background: var(--pst-color-surface);
+  border-radius: .2rem;
+}
+.registry-controls button {
+  padding: .25em .7em;
+  border: 1px solid #006c71;
+  color: #006065;
+  background: white;
+  border-radius: .2rem;
+  cursor: pointer;
+  min-width: 4.6em;
+}
+.registry-controls :focus-visible { outline: 2px solid #af401d; outline-offset: 3px; }
+.registry-controls input { flex: 1; min-width: 2rem; accent-color: #00736f; }
+.registry-controls output { font-variant-numeric: tabular-nums; }
+.registry-controls button:hover { background: #e1f3ef; }
+.registry-controls button:disabled { opacity: .45; cursor: default; }
+.calm-registry-pair .registry-controls { margin-top: .35rem; }
+.calm-registry-pair .registry-controls label { font-weight: 650; }
+.calm-registry-pair .registry-controls input { min-height: 1.75rem; }
+.calm-registry-pair .registry-controls output { min-width: 3em; text-align: center; }
+.calm-registry-pair .registry-controls button { min-height: 2rem; min-width: 6em; }
+.calm-steps .registry-controls { flex-wrap: wrap; row-gap: .45rem; }
+.calm-steps .registry-controls button { min-height: 2.1rem; }
+.calm-steps .registry-controls output { min-width: 11.5em; font-weight: 600; color: #15384e; text-align: center; }
+@media screen and (max-width: 36em) {
+  .calm-steps .registry-controls input { order: 1; flex-basis: 100%; }
+  .calm-steps .registry-controls output { flex-basis: 100%; }
+  .calm-steps .registry-controls button { flex: 1; }
+}
+@media print {
+  .registry-controls:not([hidden]), .calm-figure object { display: none; }
+  .calm-figure.is-interactive img { opacity: 1; }
+}
+.manual-home {display:block; font-size:1.08rem; font-weight:650; margin-bottom:1rem; color:var(--pst-color-text-base)}
+.manual-group {margin:.65rem 0;}
+.manual-group summary {cursor:pointer; font-size:.95rem; font-weight:600; color:var(--pst-color-text-base); padding:.15rem 0;}
+.manual-group .bd-sidenav {margin:.3rem 0 .7rem .3rem;}
+.manual-group .bd-sidenav li a {font-size:.91rem;line-height:1.35;padding:.29rem .7rem}
+.bd-article .calm-figure {display:block; margin:1.5rem auto; width:100%;max-width:605px;}
+.bd-article .calm-figure > p {margin:0}
+.bd-article .calm-figure > p > a {display:block;line-height:0;}
+.bd-article .calm-figure img {width:100%;}
+.bd-article .calm-figure figcaption {font-size:.92rem;text-align:left;margin-top:.6rem;}
+.bd-article .calm-table {font-size:.92rem;}
+.bd-article .calm-table td {min-width:7.5em; overflow-wrap:anywhere;}
+.bd-article .calm-table td p {margin:.2rem 0;}
+.bd-article .calm-table td:first-child {min-width:6em;}
+.bd-article .math {overflow-x:auto;}
+.bd-article div.math {display:block;}
+.bd-article div.math img {max-width:none;}
+.bd-article p, .bd-article li {overflow-wrap:anywhere;}
+.bd-article :is(h2,h3,h4) {scroll-margin-top:4rem;}
+html[data-theme=dark] .calm-steps .registry-controls output {color:var(--pst-color-text-base)}
+
+/* Center display equations and keep wide equations scrollable. */
+.bd-article div.math > p {
+  display: block;
+  text-align: center;
+}
+.bd-article div.math > p > img {
+  display: block;
+  float: none;
+  margin-inline: auto;
+}

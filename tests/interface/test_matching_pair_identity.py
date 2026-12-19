@@ -5,6 +5,7 @@ from itertools import product
 import numpy as np
 import pytest
 
+from calm.interface.matching import _pair_identity
 from calm.interface.matching._pair_identity import (
     canonicalize_primitive_pair_2d,
     restrict_surface_group_for_pair_identity,
@@ -17,6 +18,7 @@ from reference.coupled_match_reference import (
     SIGMA5_CELL_C4,
     SIGMA5_CELL_C5,
     SIGMA5_PAIR_KEY_FULL,
+    canonicalize_common_right_rank2 as reference_common_right,
     canonicalize_primitive_pair_2d as reference_pair_key,
     matrix4x2,
 )
@@ -180,6 +182,125 @@ def test_material_exchange_is_merged_only_when_enabled() -> None:
         transformed @ exchanged_b.common_right_transform,
         exchanged_b.canonical_matrix,
     )
+
+
+def test_equal_keys_choose_the_exact_ordered_witness_with_exchange() -> None:
+    group_a = tuple(reversed(FULL_SQUARE_GROUP))
+    group_b = tuple(reversed(PROPER_SQUARE_GROUP))
+    primitive = _stack(SHEAR, IDENTITY)
+    result = _canonicalize(
+        primitive, exchange=True, group_a=_group(group_a), group_b=_group(group_b),
+    )
+    ranks = []
+    for exchange, op_a, op_b in product((False, True), group_a, group_b):
+        a, b = _array(op_a) @ SHEAR, _array(op_b) @ IDENTITY
+        matrix = _stack(b, a) if exchange else _stack(a, b)
+        witness = reference_common_right(matrix4x2(matrix.tolist()))
+        ranks.append((
+            witness.key, exchange, op_a, op_b, witness.right_transform, witness.pivot_rows,
+        ))
+    assert sum(rank[0] == result.key for rank in ranks) > 1
+    assert (
+        result.key, result.material_exchange_applied,
+        tuple(result.point_operation_A.ravel()), tuple(result.point_operation_B.ravel()),
+        tuple(result.common_right_transform.ravel()), result.pivot_rows,
+    ) == min(ranks)
+
+
+def test_common_sign_reuse_requires_both_operation_sets_and_safe_witnesses(monkeypatch) -> None:
+    canonicalize = _pair_identity._canonicalize_common_right_rank2_tuple
+    calls = []
+
+    def counted(matrix):
+        calls.append(matrix)
+        return canonicalize(matrix)
+
+    monkeypatch.setattr(_pair_identity, "_canonicalize_common_right_rank2_tuple", counted)
+    signs = (IDENTITY, -IDENTITY)
+    primitive = _stack(SHEAR, IDENTITY)
+    paired = _canonicalize(primitive, group_a=signs, group_b=signs)
+    assert len(calls) == 2
+    np.testing.assert_array_equal(paired.point_operation_A, -IDENTITY)
+
+    calls.clear()
+    unpaired = _canonicalize(primitive, group_a=signs, group_b=(IDENTITY,))
+    assert len(calls) == 2
+    assert unpaired.key == paired.key
+
+    calls.clear()
+    large = np.diag([int(np.iinfo(np.int_).max) // 2 + 1, 1])
+    _canonicalize(_stack(large, IDENTITY), group_a=signs, group_b=signs)
+    assert len(calls) == 4
+
+
+@pytest.mark.parametrize("group_b", [FULL_SQUARE_GROUP, PROPER_SQUARE_GROUP])
+def test_orbit_reuse_keeps_first_witness_in_each_sources_basis(monkeypatch, group_b):
+    context = _pair_identity._prepare_pair_identity_context_2d(
+        point_group_A=_group(tuple(reversed(FULL_SQUARE_GROUP))),
+        point_group_B=_group(group_b),
+        policy=_policy(),
+    )
+    cache = {}
+    a, b = _array(SIGMA5_CELL_C4), _array(SIGMA5_CELL_C5)
+    canonicalize = _pair_identity._canonicalize_primitive_pair_tuple_2d
+    seed = canonicalize(matrix4x2(_stack(a, b).tolist()), context=context, orbit_cache=cache)
+    seed.point_operation_A[:] = 0
+    seed.common_right_transform[:] = 0
+    original = _pair_identity._canonicalize_common_right_rank2_tuple
+    calls = []
+
+    def counted(matrix):
+        calls.append(matrix)
+        return original(matrix)
+
+    monkeypatch.setattr(_pair_identity, "_canonicalize_common_right_rank2_tuple", counted)
+    for right in (SHEAR, REFLECTION @ SHEAR):
+        source = _stack(REFLECTION @ a, _array(group_b[1]) @ b) @ right
+        result = canonicalize(
+            matrix4x2(source.tolist()), context=context, orbit_cache=cache,
+        )
+        assert len(calls) == 1
+        calls.clear()
+        ranks = []
+        for op_a, op_b in product(FULL_SQUARE_GROUP, group_b):
+            image = _stack(_array(op_a) @ source[:2], _array(op_b) @ source[2:])
+            witness = reference_common_right(matrix4x2(image.tolist()))
+            ranks.append((
+                witness.key, op_a, op_b, witness.right_transform, witness.pivot_rows,
+            ))
+        assert (
+            result.key, tuple(result.point_operation_A.ravel()),
+            tuple(result.point_operation_B.ravel()),
+            tuple(result.common_right_transform.ravel()), result.pivot_rows,
+        ) == min(ranks)
+        assert result.key == seed.key
+
+
+@pytest.mark.parametrize(
+    ("a", "operations", "exchange"),
+    [
+        (IDENTITY, (IDENTITY, SHEAR), False),  # not closed
+        (IDENTITY, (IDENTITY, -IDENTITY), True),
+        (np.zeros((2, 2), dtype=int), (IDENTITY, -IDENTITY), False),
+        (np.diag([2**31, 1]), (IDENTITY, -IDENTITY), False),
+    ],
+)
+def test_orbit_index_falls_back_to_exhaustive_search(a, operations, exchange):
+    context = _pair_identity._prepare_pair_identity_context_2d(
+        point_group_A=operations, point_group_B=(IDENTITY,), policy=_policy(exchange=exchange),
+    )
+    cache = {}
+    primitive = _stack(a, IDENTITY)
+    result = _pair_identity._canonicalize_primitive_pair_tuple_2d(
+        matrix4x2(primitive.tolist()), context=context, orbit_cache=cache,
+    )
+    expected = _canonicalize(
+        primitive, group_a=operations, group_b=(IDENTITY,), exchange=exchange,
+    )
+    assert cache == {}
+    assert result.key == expected.key
+    assert result.pivot_rows == expected.pivot_rows
+    np.testing.assert_array_equal(result.common_right_transform, expected.common_right_transform)
 
 
 def test_sigma5_pair_is_distinct_from_identity_under_full_d4() -> None:

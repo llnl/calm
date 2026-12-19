@@ -1,0 +1,190 @@
+"""Scientific relationships and immutable operation attempts in a scoped project."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from calm.project.storage.store import (
+    SnapshotSchemaError,
+    StoredSnapshot,
+    _normalize,
+    _strict_object,
+)
+
+ATTEMPT = "operation_attempt"
+
+
+def _metadata(conn: Any, row: Any) -> tuple[dict, tuple]:
+    """Authenticate the record and its links without decoding scientific populations."""
+    edges = tuple(
+        tuple(edge)
+        for edge in conn.exec_driver_sql(
+            "SELECT role,ordinal,dependency_id FROM snapshot_edges "
+            "WHERE owner_id=? ORDER BY role,ordinal",
+            (row.content_id,),
+        )
+    )
+    try:
+        payload = json.loads(row.payload, object_pairs_hook=_strict_object)
+        record = StoredSnapshot(
+            row.kind, payload, row.scientific_id, row.codec_version, edges
+        )
+        if _normalize(record)[2] != row.content_id:
+            raise ValueError("Content fingerprint mismatch")
+    except (ValueError, TypeError) as exc:
+        raise SnapshotSchemaError(f"Invalid {row.kind} evidence: {exc}") from exc
+    return payload, edges
+
+
+def attempts(conn: Any, content_id: str | None, direction: str) -> tuple[dict, ...]:
+    """Return immediate producers or consumers in commit order, including failures."""
+    if direction not in ("upstream", "downstream", "both"):
+        raise ValueError("Expected direction 'upstream', 'downstream' or 'both'.")
+    sql = "SELECT s.* FROM snapshots s WHERE s.kind='operation_attempt'"
+    params = ()
+    if content_id is not None:
+        sql += """ AND (s.content_id IN (
+            SELECT owner_id FROM snapshot_edges WHERE dependency_id=? AND
+            (?='both' OR (?='upstream' AND role LIKE 'output:%') OR
+             (?='downstream' AND (role LIKE 'input:%' OR role LIKE 'source:%')))
+        ) OR json_extract(s.payload,'$.edge_count') != (
+            SELECT COUNT(*) FROM snapshot_edges WHERE owner_id=s.content_id
+        ))"""
+        params = (content_id, direction, direction, direction)
+    result = []
+    for row in conn.exec_driver_sql(sql + " ORDER BY s.rowid", params):
+        payload, edges = _metadata(conn, row)
+        if payload.pop("edge_count") != len(edges):
+            raise SnapshotSchemaError("Operation attempt link count changed.")
+        for prefix in ("input", "output"):
+            payload[prefix + "s"] = tuple(
+                dict(role=role.split(":", 1)[1], ordinal=ordinal, content_id=cid)
+                for role, ordinal, cid in edges
+                if role.startswith(prefix + ":")
+            )
+        result.append(payload)
+    return tuple(result)
+
+
+def scientific_graph(conn: Any, root: str, direction: str) -> dict:
+    """Walk each direction independently so a shared input never pulls in siblings."""
+    if direction not in ("upstream", "downstream", "both"):
+        raise ValueError("Expected direction 'upstream', 'downstream' or 'both'.")
+    nodes = {}
+    edges = set()
+    sources = set()
+    for way in ("upstream", "downstream"):
+        if direction not in (way, "both"):
+            continue
+        forward = way == "upstream"
+        column = "owner_id" if forward else "dependency_id"
+        pending, visited = {root}, set()
+        while pending:
+            batch = tuple(pending.pop() for _ in range(min(256, len(pending))))
+            visited.update(batch)
+            marks = ",".join("?" for _ in batch)
+            rows = conn.exec_driver_sql(
+                f"SELECT e.owner_id,e.role,e.ordinal,e.dependency_id FROM snapshot_edges e "
+                f"JOIN snapshots s ON s.content_id=e.owner_id WHERE e.{column} IN ({marks}) "
+                "AND s.kind!='operation_attempt'",
+                batch,
+            )
+            links = [tuple(row) for row in rows]
+            if forward:
+                # Explicitly saved builds need no observed call to identify
+                # their exact membership in a retained search.
+                for member, ordinal, search in conn.exec_driver_sql(
+                    "SELECT m.dependency_id,m.ordinal,s.owner_id FROM snapshot_edges m "
+                    "JOIN snapshot_edges s ON s.dependency_id=m.owner_id "
+                    "WHERE m.role='candidate' AND s.role='candidate_collection' "
+                    f"AND m.dependency_id IN ({marks})",
+                    batch,
+                ):
+                    if search not in visited:
+                        links.append((member, "source:search", ordinal, search))
+            # Input and terminal structures are siblings in the result codec.
+            # Connect them directly without visiting unrelated result inputs.
+            endpoint = "o" if forward else "i"
+            links.extend(
+                (terminal, "relaxed_from", 0, source)
+                for terminal, source in conn.exec_driver_sql(
+                    "SELECT o.dependency_id,i.dependency_id FROM snapshot_edges i "
+                    "JOIN snapshot_edges o ON o.owner_id=i.owner_id "
+                    "WHERE i.role='input_interface' AND o.role='terminal_interface' "
+                    f"AND {endpoint}.dependency_id IN ({marks}) AND o.dependency_id!=i.dependency_id",
+                    batch,
+                )
+            )
+            # An observed operation may connect two scientific objects that
+            # are not codec dependencies (for instance the originating search).
+            role = "output:%" if forward else "input:%"
+            extra = "" if forward else " OR e.role LIKE 'source:%'"
+            for event in conn.exec_driver_sql(
+                f"SELECT * FROM snapshots WHERE kind='operation_attempt' AND content_id IN "
+                f"(SELECT e.owner_id FROM snapshot_edges e WHERE e.dependency_id IN ({marks}) "
+                f"AND (e.role LIKE ?{extra}))",
+                (*batch, role),
+            ):
+                _, dependencies = _metadata(conn, event)
+                for output_role, _, output in dependencies:
+                    if output_role.startswith("output:"):
+                        for input_role, ordinal, source in dependencies:
+                            if (
+                                input_role.startswith(("input:", "source:"))
+                                and input_role != "source:reuse"
+                                and source != output
+                            ):
+                                if (output if forward else source) in batch:
+                                    links.append((output, input_role, ordinal, source))
+            for link in links:
+                edges.add(link)
+                other = link[3] if forward else link[0]
+                if forward and link[1].startswith("source:"):
+                    sources.add(other)
+                elif (
+                    not forward
+                    and link[1] == "candidate_collection"
+                    and root != link[3]
+                ):
+                    # Encountering a population via one member must never
+                    # follow builds originating from its other members.
+                    sources.add(other)
+                elif other not in visited:
+                    pending.add(other)
+            _add_nodes(conn, nodes, batch)
+    # A search is context for a selected member. Expanding its entire
+    # population here would make every sibling an input to that build.
+    missing = tuple(sources - nodes.keys())
+    for start in range(0, len(missing), 256):
+        _add_nodes(conn, nodes, missing[start : start + 256])
+    for owner, role, ordinal, dependency in sorted(edges):
+        nodes[owner]["dependencies"].append((role, ordinal, dependency))
+    return nodes
+
+
+def _add_nodes(conn: Any, nodes: dict, batch: tuple) -> None:
+    marks = ",".join("?" for _ in batch)
+    for row in conn.exec_driver_sql(
+        "SELECT s.content_id,s.kind,s.scientific_id,CASE WHEN typeof(s.payload)='text' "
+        "THEN json_extract(s.payload,'$.status') END AS status,c.occurrence_id,c.rank "
+        "FROM snapshots s LEFT JOIN candidate_occurrences c ON c.content_id=s.content_id "
+        f"WHERE s.content_id IN ({marks})",
+        batch,
+    ):
+        nodes[row.content_id] = dict(
+            kind=row.kind,
+            scientific_id=row.scientific_id,
+            status=row.status,
+            occurrence_id=row.occurrence_id,
+            rank=row.rank,
+            dependencies=[],
+            names=[],
+        )
+    if not all(cid in nodes for cid in batch):
+        raise SnapshotSchemaError("Scientific lineage contains a missing snapshot.")
+    for name, cid in conn.exec_driver_sql(
+        f"SELECT name,content_id FROM names WHERE content_id IN ({marks}) ORDER BY name",
+        batch,
+    ):
+        nodes[cid]["names"].append(name)

@@ -19,8 +19,12 @@ def __getattr__(name: str) -> Any:
         value = _api.resolve(name)
         globals()[name] = value
         return value
+    if name in _api._TYPE_EXPORTS:
+        value = _api.resolve_type(name)
+        globals()[name] = value
+        return value
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def __dir__() -> list[str]:
-    return sorted(set(globals()) | set(_api.PUBLIC_EXPORTS))
+    return sorted(set(globals()) | set(_api.PUBLIC_EXPORTS) | set(_api._TYPE_EXPORTS))

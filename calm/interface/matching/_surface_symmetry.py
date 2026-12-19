@@ -24,6 +24,7 @@ def resolve_surface_pointgroup_2d(
 
     return _resolve_surface_pointgroup_2d(
         slab,
+        finite_slab=True,
         mode=mode,
         symprec=symprec,
         angle_tolerance=angle_tolerance,

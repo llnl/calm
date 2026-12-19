@@ -17,6 +17,14 @@ class CALMError(Exception):
     """Base class for all calm exceptions."""
 
 
+class UnsupportedOperationError(CALMError, ValueError):
+    """The operation does not support the requested scientific state or capability."""
+
+
+class IncompatibleReferenceError(CALMError, ValueError):
+    """Thermodynamic reference evidence does not match the target or convention."""
+
+
 class SymmetryError(CALMError):
     """Raised when symmetry detection or symmetry-reduction fails."""
 
@@ -53,6 +61,31 @@ class EnergyError(CALMError):
 
 class ProjectError(CALMError):
     """Raised when project/provenance operations fail."""
+
+
+class CalmPublicAPIError(Exception):
+    """Base class for documented API-level failures."""
+
+
+class CalmDependencyError(ImportError, CalmPublicAPIError):
+    """Raised when an optional dependency is required for a requested operation."""
+
+
+class CalmNoCandidatesError(CalmPublicAPIError):
+    """Raised when a workflow explicitly requires at least one candidate."""
+
+
+class AmbiguousProjectQueryError(CalmPublicAPIError):
+    """Retained for documented query ambiguity typing."""
+
+
+class SearchIdentityConflictError(CalmPublicAPIError, ValueError):
+    """A saved search name conflicts with a different search declaration."""
+
+
+class SearchEnumerationAuditUnavailableError(CalmPublicAPIError, LookupError):
+    """A requested search audit is unavailable in the stored snapshot."""
+
 
 
 class OptionalDependencyError(CALMError, ImportError):
@@ -167,3 +200,11 @@ def optional_dependency_error(
             "and retry."
         )
     return OptionalDependencyError(message)
+
+
+class CalmPublicAPIError(Exception):
+    """Base class for documented API-level failures."""
+
+
+class ProjectPersistenceError(CalmPublicAPIError):
+    """Raised when a directory-backed project cannot be opened safely."""

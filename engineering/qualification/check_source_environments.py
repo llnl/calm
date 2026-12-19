@@ -60,7 +60,7 @@ _RECIPE_POLICY_KEYS = frozenset(
         "shared_dependency_profiles",
     }
 )
-_RECIPE_KEYS = frozenset({"environment_name", "provider_extra"})
+_RECIPE_KEYS = frozenset({"environment_name", "pip_extra"})
 _VALIDATION_KEYS = frozenset(
     {
         "default_profile",
@@ -73,17 +73,17 @@ _VALIDATION_KEYS = frozenset(
 _REQUIREMENT_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)")
 _EXPECTED_OWNED_FILES = [
     "README.md",
-    "calm-chgnet.yml",
-    "calm-grace.yml",
-    "calm-mace.yml",
-    "calm-science.yml",
+    "calm.yml",
     "validate_environment.py",
+    "workers/chgnet-osx-arm64.yml",
+    "workers/grace-osx-arm64.yml",
+    "workers/mace-osx-arm64.yml",
+    "workers/nequip-osx-arm64.yml",
+    "workers/sevennet-osx-arm64.yml",
+    "workers/uma-osx-arm64.yml",
 ]
 _EXPECTED_RECIPES = {
-    "calm-chgnet.yml",
-    "calm-grace.yml",
-    "calm-mace.yml",
-    "calm-science.yml",
+    "calm.yml",
 }
 _REQUIRED_VALIDATOR_FRAGMENTS = (
     "calm.source_environment_validation.v1",
@@ -94,6 +94,7 @@ _REQUIRED_VALIDATOR_FRAGMENTS = (
     "default_profile",
     "default_registry",
     "project-smoke",
+    "project_smoke = (",
 )
 _FORBIDDEN_VALIDATOR_FRAGMENTS = (
     "calm-base",
@@ -105,18 +106,23 @@ _FORBIDDEN_VALIDATOR_FRAGMENTS = (
 )
 _REQUIRED_README_FRAGMENTS = (
     "one primary provider",
-    "calm-science.yml",
-    "calm-chgnet.yml",
-    "calm-grace.yml",
-    "calm-mace.yml",
+    "calm.yml",
+    "python -m mkdocs build --strict",
     "python -m pip install -e . --no-deps",
     "python environments/validate_environment.py --profile science",
+    "python environments/validate_environment.py --profile base",
     "python environments/validate_environment.py --provider",
     "external lammps runtime",
     "not lock files",
+    "numpy only",
+    "calm[project]",
+    "sqlalchemy",
 )
 _FORBIDDEN_README_FRAGMENTS = (
     "calm-base.yml",
+    "calm-chgnet.yml",
+    "calm-grace.yml",
+    "calm-mace.yml",
     "calm-full.yml",
     "calm-grace-gpu.yml",
     "calm-m3gnet.yml",
@@ -265,7 +271,9 @@ def _effective_environment_entries(
         relative = PurePosixPath(relative_text)
         if not relative.parts or relative.parts[0] != "environments":
             continue
-        if len(relative.parts) == 2:
+        if len(relative.parts) == 3 and relative.parts[1] == "workers":
+            files.add(relative.relative_to("environments").as_posix())
+        elif len(relative.parts) == 2:
             files.add(relative.parts[1])
         elif len(relative.parts) > 2:
             directories.add(relative.parts[1])
@@ -278,22 +286,25 @@ def _expected_recipe(
     channels: list[str],
     python_spec: str,
     shared_requirements: list[str],
-    provider_requirements: list[str],
+    pip_requirements: list[str],
     include_pip: bool,
 ) -> str:
     lines = [
         f"name: {environment_name}",
         "channels:",
         *[f"  - {channel}" for channel in channels],
+        "variables:",
+        '  NO_MKDOCS_2_WARNING: "1"',
+        '  DISABLE_MKDOCS_2_WARNING: "true"',
         "dependencies:",
         f"  - python{python_spec}",
         *[f"  - {requirement}" for requirement in shared_requirements],
     ]
     if include_pip:
         lines.append("  - pip")
-    if provider_requirements:
+    if pip_requirements:
         lines.append("  - pip:")
-        lines.extend(f"      - {requirement}" for requirement in provider_requirements)
+        lines.extend(f"      - {requirement}" for requirement in pip_requirements)
     return "\n".join(lines) + "\n"
 
 
@@ -342,7 +353,7 @@ def validate(
     if set(dependency_profiles) != {"base", "science"}:
         errors.append("dependency_profiles must contain exactly base and science")
     if set(recipes) != _EXPECTED_RECIPES:
-        errors.append("recipes must contain only science and registered ML providers")
+        errors.append("the sole source environment must be calm.yml")
 
     pyproject_path = root / "pyproject.toml"
     try:
@@ -535,7 +546,7 @@ def validate(
         )
     if actual_directories:
         errors.append(
-            "environments/ must not contain subdirectories: "
+            "Unexpected environments/ subdirectories: "
             + ", ".join(actual_directories)
         )
 
@@ -556,35 +567,20 @@ def validate(
         if list(raw_recipe) != sorted(raw_recipe):
             errors.append(f"recipe {recipe_name!r} keys must be sorted")
         environment_name = raw_recipe.get("environment_name")
-        provider_extra = raw_recipe.get("provider_extra")
+        if raw_recipe.get("pip_extra") != "docs":
+            errors.append(f"{recipe_name} must include the docs extra")
         if not isinstance(environment_name, str) or not environment_name:
             errors.append(f"recipe {recipe_name!r} environment_name is invalid")
             continue
-        if provider_extra is None:
-            provider_requirements: list[str] = []
-        elif isinstance(provider_extra, str) and provider_extra:
-            raw_requirements = optional.get(provider_extra)
-            if not isinstance(raw_requirements, list) or any(
-                not isinstance(item, str) for item in raw_requirements
-            ):
-                errors.append(
-                    f"recipe {recipe_name!r} references missing provider extra "
-                    f"{provider_extra!r}"
-                )
-                provider_requirements = []
-            else:
-                provider_requirements = list(raw_requirements)
-        else:
-            errors.append(
-                f"recipe {recipe_name!r} provider_extra must be null or a string"
-            )
-            provider_requirements = []
+        pip_requirements = _requirements_for_source(
+            project, "project.optional-dependencies.docs", errors
+        )
         expected_text = _expected_recipe(
             environment_name=environment_name,
             channels=channels,
             python_spec=python_spec,
             shared_requirements=shared_requirements,
-            provider_requirements=provider_requirements,
+            pip_requirements=pip_requirements,
             include_pip=recipe_policy.get("include_pip") is True,
         )
         recipe_path = environment_dir / recipe_name
@@ -601,7 +597,7 @@ def validate(
     if validation.get("default_profile") != "base":
         errors.append("validation.default_profile must be 'base'")
     if validation.get("project_smoke") is not True:
-        errors.append("validation.project_smoke must be true")
+        errors.append("validation.project_smoke must be true when project extra is installed")
     if validation.get("python_minimum") != "3.10":
         errors.append("validation.python_minimum must be '3.10'")
     if validation.get("python_maximum_exclusive") != "3.13":
@@ -687,7 +683,8 @@ def main() -> int:
         return 1
     print(
         "CALM source environments are exact: "
-        f"{len(result['recipes'])} recipes, "
+        f"{len(result['recipes'])} host recipe, "
+        f"{sum(name.startswith('workers/') for name in result['owned_files'])} worker recipes, "
         f"{len(result['provider_families'])} registered providers."
     )
     return 0

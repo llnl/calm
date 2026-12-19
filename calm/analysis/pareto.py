@@ -10,7 +10,7 @@ analysis and visualization tasks.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
+from decimal import Context, Decimal, InvalidOperation, ROUND_HALF_EVEN
 from math import isfinite
 from numbers import Integral, Real
 from typing import Any, Callable, Mapping, Sequence
@@ -23,6 +23,11 @@ STRAIN_SIZE_PARETO_OBJECTIVES = ("n_atoms_interface", "d_cell")
 STRAIN_SIZE_PARETO_POPULATION_SCOPE = "full_admitted_canonical_pre_rank_pre_truncation"
 STRAIN_SIZE_D_CELL_DECIMALS = 12
 STRAIN_SIZE_D_CELL_QUANTUM = 10.0 ** (-STRAIN_SIZE_D_CELL_DECIMALS)
+_KEY_QUANTUM = Decimal((0, (1,), -STRAIN_SIZE_D_CELL_DECIMALS))
+_KEY_CONTEXT = Context(
+    prec=28, rounding=ROUND_HALF_EVEN, Emin=-999999, Emax=999999,
+    clamp=0, traps=[InvalidOperation],
+)
 AGGREGATE_STRAIN_SIZE_PARETO_POLICY = "aggregate_selected_runs_strain_size_pareto"
 AGGREGATE_STRAIN_SIZE_PARETO_SCOPE = "selected_runs_filtered_population"
 WORKSPACE_FILTERED_STRAIN_SIZE_PARETO_POLICY = "workspace_filtered_strain_size_pareto"
@@ -79,16 +84,18 @@ def canonical_d_cell_key(
     if not isfinite(number) or number < 0.0:
         raise ValueError("d_cell must be a finite non-negative number.")
 
-    quantum = Decimal(1).scaleb(-decimals_i)
+    # Isolate precision, traps and sticky flags from the caller. Retain
+    # the original 28-digit comparison policy for ordinary decimal inputs.
+    context = _KEY_CONTEXT.copy()
     try:
-        rounded = Decimal(str(number)).quantize(
-            quantum,
-            rounding=ROUND_HALF_EVEN,
-        )
+        quantum = _KEY_QUANTUM
+        if decimals_i != STRAIN_SIZE_D_CELL_DECIMALS:
+            quantum = context.scaleb(Decimal(1), -decimals_i)
+        rounded = context.quantize(Decimal(str(number)), quantum)
+        return int(context.scaleb(rounded, decimals_i))
     except InvalidOperation as exc:
         message = "d_cell could not be converted to its comparison key."
         raise ValueError(message) from exc
-    return int(rounded.scaleb(decimals_i))
 
 
 def _exact_nonnegative_atom_count(value: Any) -> int:

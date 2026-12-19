@@ -6,7 +6,7 @@ import copy
 
 import pytest
 
-from calm.project.domain.contracts.refinement_result import (
+from calm.interface.refinement.result_contract import (
     canonical_refinement_result_payload,
 )
 from test_helpers import (

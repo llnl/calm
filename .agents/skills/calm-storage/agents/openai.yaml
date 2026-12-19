@@ -1,0 +1,3 @@
+interface:
+  display_name: "CALM Project Storage"
+  short_description: "Trace snapshot identity, provenance and recovery"
