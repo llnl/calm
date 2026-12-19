@@ -172,7 +172,7 @@ CALM in a Python 3.10–3.12 environment.
    $ python -m pip install -e ".[science]"
 
 See :doc:`install` for Conda and optional dependencies. The following example constructs a four-repeat LiF(100) slab and prints
-the number of atoms.
+the number of atoms. :download:`Download the script <../examples/quick.py>`.
 
 .. literalinclude:: ../examples/quick.py
 

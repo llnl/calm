@@ -1,4 +1,6 @@
 import json
+import os
+import re
 from pathlib import Path
 
 project = "CALM"
@@ -25,7 +27,14 @@ html_theme_options = {
     "footer_end": [],
 }
 html_sidebars = {"**": ["manual-nav.html"]}
+html_baseurl = os.environ.get("CALM_SITE_URL", "")
 html_context = {"default_mode": "light"}
+repository = os.environ.get("CALM_REPO_URL", "")
+revision = os.environ.get("CALM_SOURCE_REVISION", "")
+if repository and re.fullmatch(r"[0-9a-f]{40}", revision):
+    html_context["manual_source"] = (
+        f"{repository.rstrip('/')}/blob/{revision}/sphinx-manual/source"
+    )
 html_show_sourcelink = False
 html_show_sphinx = False
 html_show_copyright = False

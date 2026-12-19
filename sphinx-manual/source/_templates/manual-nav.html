@@ -13,3 +13,7 @@
   </details>
   {% endfor %}
 </nav>
+
+{% if manual_source and pagename in manual_sections.values()|sum(start=[])|map(attribute=0)|list %}
+<a href="{{ manual_source }}/{{ pagename }}.rst">Page source</a>
+{% endif %}
