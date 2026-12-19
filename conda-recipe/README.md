@@ -9,11 +9,12 @@ recipe.
 The conda artifact mirrors the NumPy-only base Python package:
 
 ```text
-python >=3.10,<3.13
+python >=3.11,<3.13
 numpy >=1.26,<3
 ```
 
-Science dependencies are not bundled. Install ASE, SciPy, and spglib separately
+Science dependencies are not bundled. Install `ase>=3.30.0,<4`, `scipy>=1.11.2,<2`,
+and `spglib>=2.8.0,<3` separately
 for atomistic and crystallographic workflows, using a qualified CALM environment
 or an equivalent reviewed environment. SQLAlchemy is also optional; install the
 `project` extra only when named snapshots or saved queries are needed.

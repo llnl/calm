@@ -116,16 +116,17 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
         (cell["platform"], cell["architecture"], cell["python"]): cell
         for cell in matrix["cells"]
     }
+    assert len(matrix["cells"]) == len(cells) == 4
     for platform_name, architecture, tier in (
         ("macos", "arm64", "primary"),
         ("linux", "x86_64", "secondary"),
     ):
-        for python_minor in ("3.10", "3.11", "3.12"):
+        for python_minor in ("3.11", "3.12"):
             assert cells[(platform_name, architecture, python_minor)]["tier"] == tier
 
     contract = matrix["qualification_contract"]
     assert contract["package_version"] == "1.0.0"
-    assert contract["requires_python"] == ">=3.10,<3.13"
+    assert contract["requires_python"] == ">=3.11,<3.13"
     assert contract["dependency_tracks"] == ["current", "minimum-direct"]
 
     science = {

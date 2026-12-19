@@ -11,10 +11,7 @@ import shlex
 import subprocess
 from typing import Any, Mapping
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 try:
     from engineering.qualification.check_conda_recipe import (
@@ -45,21 +42,21 @@ MINIMUM_CONSTRAINTS = (
     / "engineering"
     / "qualification"
     / "constraints"
-    / "minimum-py310-py312.txt"
+    / "minimum-py311-py312.txt"
 )
-EXPECTED_PYTHON = ">=3.10,<3.13"
+EXPECTED_PYTHON = ">=3.11,<3.13"
 EXPECTED_BASE = {"numpy"}
 EXPECTED_BASE_REQUIREMENTS = {"numpy>=1.26,<3"}
 EXPECTED_SCIENCE_REQUIREMENTS = {
     "scipy>=1.11.2,<2",
-    "ase>=3.25,<4",
-    "spglib>=2.6,<3",
+    "ase>=3.30.0,<4",
+    "spglib>=2.8.0,<3",
 }
 EXPECTED_MINIMUM_REQUIREMENTS = {
     "numpy==1.26.0",
     "scipy==1.11.2",
-    "ase==3.25.0",
-    "spglib==2.6.0",
+    "ase==3.30.0",
+    "spglib==2.8.0",
 }
 EXPECTED_EXTRAS = {
     "project",
@@ -91,7 +88,6 @@ REQUIRED_DEV_DISTRIBUTIONS = {
     "ruff",
     "build",
     "twine",
-    "tomli",
 }
 DISTRIBUTION_SCHEMA = "calm.python_distribution.v2"
 EXPECTED_LICENSE_POLICY = {

@@ -7,10 +7,7 @@ from math import log, sqrt
 import re
 from pathlib import Path
 import sys
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 import numpy as np
 
@@ -147,9 +144,9 @@ def test_registry_setup_reproduces_both_worked_matches_and_partition(capsys) -> 
 def test_install_page_matches_supported_python_and_dependency_layers() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     text = INSTALL.read_text(encoding="utf-8")
-    assert pyproject["project"]["requires-python"] == ">=3.10,<3.13"
+    assert pyproject["project"]["requires-python"] == ">=3.11,<3.13"
     for token in (
-        "Python 3.10–3.12",
+        "Python 3.11–3.12",
         "**Base**",
         "**Science extra**",
         "**Project extra**",

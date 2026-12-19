@@ -27,7 +27,7 @@ MINIMUM_CONSTRAINTS = (
     / "engineering"
     / "qualification"
     / "constraints"
-    / "minimum-py310-py312.txt"
+    / "minimum-py311-py312.txt"
 )
 CURRENT_TARGETS = ("base", "science", "project", "dataframe", "plot", "viz")
 MINIMUM_TARGETS = ("base", "science")
@@ -66,7 +66,7 @@ def _venv_python(root: Path) -> Path:
 
 
 def _create_smoke_environment(environment: Path) -> Path:
-    # In a symlinked macOS Python 3.10 venv, _base_executable can still
+    # In a symlinked macOS Python venv, _base_executable can still
     # name the venv launcher. Resolve the symlink before creating a sibling.
     base_executable = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
     _run(
@@ -305,12 +305,12 @@ def main(argv: list[str] | None = None) -> int:
         "distribution_artifacts": None,
         "installations": [],
     }
-    if not (sys.version_info >= (3, 10) and sys.version_info < (3, 13)):
+    if not (sys.version_info >= (3, 11) and sys.version_info < (3, 13)):
         report.update(
             status="failed",
             error_type="PythonVersionError",
             error=(
-                "artifact qualification requires Python 3.10, 3.11, or 3.12"
+                "artifact qualification requires Python 3.11 or 3.12"
             ),
         )
         _write_report(work_root, report)

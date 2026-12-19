@@ -105,7 +105,7 @@ def test_source_environment_checker_rejects_dependency_projection_drift(
     pyproject = root / "pyproject.toml"
     pyproject.write_text(
         pyproject.read_text(encoding="utf-8").replace(
-            '  "spglib>=2.6,<3"',
+            '  "spglib>=2.8.0,<3"',
             '  "spglib>=2.7,<3"',
             1,
         ),

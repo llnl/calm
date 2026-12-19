@@ -1,7 +1,7 @@
 Installation
 ============
 
-Use Python 3.10–3.12 and run the commands below from the root of a CALM source checkout, where you can see ``pyproject.toml``.
+Use Python 3.11–3.12 and run the commands below from the root of a CALM source checkout, where you can see ``pyproject.toml``.
 
 .. _sec-install-with-conda:
 
@@ -14,6 +14,8 @@ With Conda
    conda activate calm
    python -m pip install -e ".[project]"
    python environments/validate_environment.py --profile science
+
+The science dependencies require ASE 3.30.0 or later and spglib 2.8.0 or later.
 
 The environment includes NumPy, SciPy, ASE and spglib. The editable installation picks up changes in your checkout. The ``project`` extra adds SQLAlchemy so the tutorials can save and reopen their results.
 

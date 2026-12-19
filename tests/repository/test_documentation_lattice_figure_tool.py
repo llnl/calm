@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 import xml.etree.ElementTree as ET
 
 import numpy as np
