@@ -91,6 +91,39 @@ def _distribution_snapshot(names: list[str]) -> dict[str, str | None]:
     return snapshot
 
 
+def _numpy_build_evidence() -> dict[str, Any] | None:
+    """Record the imported NumPy build alongside its distribution version."""
+    if importlib.util.find_spec("numpy") is None:
+        return None
+    try:
+        import numpy
+    except (ImportError, OSError) as error:
+        return {"import_error": str(error)}
+
+    configuration = numpy.__config__
+    dependencies = getattr(configuration, "CONFIG", {}).get("Build Dependencies", {})
+    result: dict[str, Any] = {"version": numpy.__version__}
+    for library in ("blas", "lapack"):
+        details = dependencies.get(library)
+        if isinstance(details, dict):
+            result[library] = {
+                key: details[key] for key in ("name", "version", "detection method")
+                if key in details
+            }
+    package_root = Path(numpy.__file__).resolve().parents[1]
+    wheel = next(
+        (
+            dist.read_text("WHEEL") or ""
+            for dist in metadata.distributions(name="numpy", path=[str(package_root)])
+        ),
+        "",
+    )
+    result["wheel_tags"] = [
+        line.removeprefix("Tag: ") for line in wheel.splitlines() if line.startswith("Tag: ")
+    ]
+    return result
+
+
 def environment_snapshot(
     *, distributions: list[str] | None = None
 ) -> dict[str, Any]:
@@ -106,6 +139,7 @@ def environment_snapshot(
         "git_branch": _git_value("rev-parse", "--abbrev-ref", "HEAD"),
         "git_dirty": None if git_status is None else bool(git_status),
         "installed_distributions": _distribution_snapshot(distributions or []),
+        "numpy_build": _numpy_build_evidence(),
     }
 
 
