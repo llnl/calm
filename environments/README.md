@@ -139,6 +139,40 @@ maintain source environment recipes for them. An independently managed
 framework environment does not create a CALM provider or broaden CALM's
 qualification claims.
 
+## Reference numerical environment for macOS qualification
+
+Record the NumPy wheel tag and BLAS configuration with the qualification
+report. Wheels with the same NumPy version can use different numerical
+libraries. The macOS arm64 comparison at commit d794c03 used OpenBLAS
+wheels as the reference for the existing search, contact geometry, and SVG
+assertions. Accelerate produced a different winning in-plane match in a
+near tie. The reference build keeps those assertions reproducible and
+qualification of the alternative backend remains separate.
+
+For a disposable macOS arm64 Python 3.10 or 3.11 qualification environment,
+install the normal test, docs, and build requirements first. Set
+`CALM_NUMPY_OVERLAY` to an empty directory outside the checkout. The
+following selects the older macOS wheel tag to obtain the OpenBLAS wheel
+without changing the resolved NumPy version. Check the actual backend
+printed by the last command before relying on the result.
+
+```bash
+calm_numpy_version="$(python -c 'import numpy; print(numpy.__version__)')"
+python -m pip install --only-binary=:all: --no-deps \
+  --platform macosx_13_0_arm64 --target "$CALM_NUMPY_OVERLAY" \
+  "numpy==$calm_numpy_version"
+export PYTHONPATH="$CALM_NUMPY_OVERLAY"
+python -c 'import numpy; numpy.show_config()'
+python engineering/qualification/qualify.py --current-cell
+```
+
+The qualification report captures the imported NumPy version, wheel tags
+when available, and build metadata for BLAS and LAPACK. For packages that
+report generic library names, retain the environment manager's BLAS package
+selection alongside the report. Keep failures from other supported
+environments in the evidence. Existing projects, fixtures, and stored
+energy values do not need to change for this procedure.
+
 ## Validation boundary
 
 Run one explicit validation profile after installation:

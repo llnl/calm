@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import venv
 from importlib import metadata
 from pathlib import Path
 
@@ -64,6 +63,17 @@ def _run(
 
 def _venv_python(root: Path) -> Path:
     return root / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+
+
+def _create_smoke_environment(environment: Path) -> Path:
+    # In a symlinked macOS Python 3.10 venv, _base_executable can still
+    # name the venv launcher. Resolve the symlink before creating a sibling.
+    base_executable = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
+    _run(
+        [str(base_executable), "-I", "-m", "venv", "--clear", str(environment)],
+        cwd=environment.parent,
+    )
+    return _venv_python(environment)
 
 
 def _sha256(path: Path) -> str:
@@ -167,8 +177,7 @@ def _install_smoke(
     constraints: Path | None,
     pip_arguments: tuple[str, ...],
 ) -> dict[str, object]:
-    venv.EnvBuilder(with_pip=True, clear=True).create(environment)
-    python = _venv_python(environment)
+    python = _create_smoke_environment(environment)
     install = [str(python), "-m", "pip", "install", "--disable-pip-version-check"]
     if constraints is not None:
         install.extend(("--constraint", str(constraints)))
