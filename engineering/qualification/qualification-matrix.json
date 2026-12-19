@@ -169,6 +169,7 @@
             "tests/unit/project/test_reuse_p08.py",
             "tests/unit/project/test_snapshot_project_m06c2.py",
             "tests/unit/project/test_snapshot_codecs_m06b3b.py",
+            "tests/unit/project/test_snapshot_content_vectors.py",
             "tests/unit/project/test_named_queries_p04.py",
             "tests/unit/project/test_selections_p04.py",
             "tests/unit/project/test_cleanup_p04.py",
