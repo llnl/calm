@@ -202,9 +202,5 @@ def optional_dependency_error(
     return OptionalDependencyError(message)
 
 
-class CalmPublicAPIError(Exception):
-    """Base class for documented API-level failures."""
-
-
 class ProjectPersistenceError(CalmPublicAPIError):
     """Raised when a directory-backed project cannot be opened safely."""
