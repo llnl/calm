@@ -26,7 +26,10 @@ from calm.exceptions import UnsupportedOperationError
 _LEGACY_SEED_POLICY = "calm.registry.scientific_operation.v1"
 _SEED_POLICY = "calm.registry.scientific_operation.v2"
 _SHEAR_SEED_POLICY = "calm.registry.scientific_operation.v3"
-_POLICY_VERSIONS = {_LEGACY_SEED_POLICY: 1, _SEED_POLICY: 2, _SHEAR_SEED_POLICY: 3}
+_PHYSICAL_SEED_POLICY = "calm.registry.scientific_operation.v4"
+_POLICY_VERSIONS = {
+    _LEGACY_SEED_POLICY: 1, _SEED_POLICY: 2, _SHEAR_SEED_POLICY: 3, _PHYSICAL_SEED_POLICY: 4,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,8 +235,17 @@ def _registry_side(
         "supercell": supercell,
         "rotation": rotation,
     }
+    if policy == _PHYSICAL_SEED_POLICY:
+        # The source and operation still bind the full material provenance.
+        atoms = surface.material.to_ase()
+        side["material"] = {
+            "atomic_numbers": atoms.numbers,
+            "cell_ASE_rows_A": atoms.cell.array,
+            "cartesian_positions_A": atoms.positions,
+            "pbc": atoms.pbc,
+        }
     shear = surface._transforms.get("shear_info")
-    if policy == _SHEAR_SEED_POLICY and shear is not None:
+    if policy in (_SHEAR_SEED_POLICY, _PHYSICAL_SEED_POLICY) and shear is not None:
         side["F_construction_slab"] = np.asarray(shear["F_shear_cart"], dtype=np.float64)
     return side
 
@@ -322,7 +334,7 @@ def _validate_registry_binding(result: RegistrySearchResult) -> None:
         raise ValueError("Registry search requires its original candidate-built interface.")
     policy = result.seed_base_policy
     # Pre-ST07 derivative traces also used v2. Retain those exact draws.
-    if policy not in (_LEGACY_SEED_POLICY, _SEED_POLICY, _seed_policy(candidate)):
+    if policy not in (_LEGACY_SEED_POLICY, _SEED_POLICY, _seed_policy(candidate), _PHYSICAL_SEED_POLICY):
         raise ValueError("Registry seed policy is incompatible with the source.")
     uid = result.calculator.get("calculator_uid")
     if result.calculator.get("status") != "identified" or not uid:
@@ -428,6 +440,7 @@ def search_registry(
     calculator: Any = None,
     potential: Any = None,
     settings: RegistrySettings | None = None,
+    seed_policy: str | None = None,
     **controls: Any,
 ) -> RegistrySearchResult:
     """Search periodic fractional registries of one candidate-built Interface.
@@ -439,6 +452,10 @@ def search_registry(
     The effective seed combines the requested seed with the ordered crystal
     cuts, construction shear, build maps, strain partition, contact gaps, starting translation,
     search controls and calculator. Isolated slab vacuum is excluded.
+    With seed_policy=None the historical v2 (ordinary) or v3 (sheared)
+    stream is used. Pass seed_policy="v4" to sample using ordered bulk
+    species, positions, cell and periodicity in place of material IDs.
+    Saved results retain the full source identity under every policy.
     """
     from calm.calculators._output import scalar_energy_eV
     from calm.calculators.runtime import attach_calculator, clear_calculator_cache, resolve_calculator
@@ -470,6 +487,12 @@ def search_registry(
         raise ValueError("Provide exactly one of calculator= or potential=.")
 
     candidate = interface.candidate
+    if seed_policy is None:
+        policy = _seed_policy(candidate)
+    elif isinstance(seed_policy, str) and seed_policy == "v4":
+        policy = _PHYSICAL_SEED_POLICY
+    else:
+        raise ValueError("seed_policy must be None or 'v4'.")
     source_calculator_ids: set[str] = set()
     for side, surface in (("A", interface.surface_a), ("B", interface.surface_b)):
         material = surface.material
@@ -489,7 +512,7 @@ def search_registry(
                 "Registry calculator must match the identified calculator used to "
                 "optimize both source bulks."
             )
-        seed_base = _registry_seed_base(interface, settings, str(calc_uid))
+        seed_base = _registry_seed_base(interface, settings, str(calc_uid), policy)
         effective_seed = stable_registry_seed(seed_base, settings.seed)
         operation_id = _operation_id(seed_base, settings.seed, interface.scientific_id)
         area = float(interface.area_A2)
@@ -596,7 +619,7 @@ def search_registry(
                 ),
                 requested_seed=settings.seed,
                 effective_seed=effective_seed,
-                seed_base_policy=_seed_policy(candidate),
+                seed_base_policy=policy,
                 declaration_id=seed_base.removesuffix(":registry"),
                 operation_id=operation_id,
                 calculator=dict(resolved.evidence),
@@ -678,7 +701,7 @@ def search_registry(
         ),
         requested_seed=settings.seed,
         effective_seed=effective_seed,
-        seed_base_policy=_seed_policy(candidate),
+        seed_base_policy=policy,
         declaration_id=seed_base.removesuffix(":registry"),
         operation_id=operation_id,
         calculator=runtime_evidence,

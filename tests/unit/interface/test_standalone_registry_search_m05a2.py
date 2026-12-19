@@ -567,3 +567,55 @@ def test_registry_rejects_matching_identity_snapshot_without_reset(candidate):
     with pytest.raises(CalculatorExecutionError, match="SinglePointCalculator"):
         calm.search_registry(target, calculator=calculator, steps=2, seed=0)
     assert calculator.get_potential_energy(atoms) == 917.
+
+
+@pytest.mark.parametrize("seed", [None, 41])
+def test_registry_v4_uses_geometry_and_preserves_exact_source(candidate, seed):
+    import calm
+
+    def refine(source):
+        return calm.search_registry(
+            source, calculator=_RegistryTestCalculator(), steps=3, seed=seed, seed_policy="v4"
+        )
+
+    source = _input(candidate)
+    baseline = refine(source)
+    surfaces = [
+        generate_surfaces(s.material, miller=s.miller, layers=s.layers, vacuum=13.0).one()
+        for s in (source.surface_a, source.surface_b)
+    ]
+    alternate = search_interfaces(
+        *surfaces, max_principal_strain=0.05, max_atoms=100, max_supercell_index=2,
+        max_candidates=1, surface_symmetry_mode="identity_only",
+    ).best
+    padded = refine(_input(alternate))
+    assert padded.operation_id != baseline.operation_id
+    assert padded.declaration_id == baseline.declaration_id
+    assert padded.effective_seed == baseline.effective_seed
+    assert [p.raw_proposed_translation for p in padded.trace] == [
+        p.raw_proposed_translation for p in baseline.trace
+    ]
+    changed = refine(candidate.build(alpha=0.4, gap=2.6, periodic_gap=10.0, translation=(0.2, 0.3)))
+    assert changed.declaration_id != baseline.declaration_id
+    with pytest.raises(ValueError, match="seed_policy"):
+        calm.search_registry(source, calculator=_RegistryTestCalculator(), seed_policy="v5")
+
+
+def test_registry_v4_is_independent_of_spglib_version(monkeypatch):
+    import calm
+    import spglib
+
+    def refine():
+        source = _input(candidate.__wrapped__())
+        return calm.search_registry(
+            source, calculator=_RegistryTestCalculator(), steps=3, seed=41, seed_policy="v4"
+        )
+
+    first = refine()
+    monkeypatch.setattr(spglib, "__version__", "test-alternate-version")
+    second = refine()
+    assert first.source_interface.scientific_id != second.source_interface.scientific_id
+    assert first.operation_id != second.operation_id
+    assert first.declaration_id == second.declaration_id
+    assert first.effective_seed == second.effective_seed
+    assert first.best_translation == second.best_translation

@@ -330,3 +330,42 @@ class _AlwaysFailAlpha(Calculator):
     def calculate(self, atoms=None, properties=("energy",), system_changes=None):
         super().calculate(atoms, properties, system_changes or all_changes)
         raise RuntimeError("deliberate codec fixture failure")
+
+
+def test_registry_v4_reopens_with_exact_source_and_rejects_tampering(tmp_path, cu_ni_interface):
+    from calm.interface.refinement.registry_search import _validate_registry_binding
+
+    result = search_registry(cu_ni_interface, calculator=EMT(), steps=3, seed=17, seed_policy="v4")
+    assert result.seed_base_policy == "calm.registry.scientific_operation.v4"
+    with pytest.raises(ValueError, match="declaration"):
+        _validate_registry_binding(replace(result, seed_base_policy="calm.registry.scientific_operation.v2"))
+    with pytest.raises(ValueError, match="seed"):
+        _validate_registry_binding(replace(result, effective_seed=result.effective_seed + 1))
+
+    path = tmp_path / "registry-v4.calm"
+    with open_snapshot_project(path, potential=Potential("ase", "EMT")) as project:
+        project.save(result, name="registry")
+    with open_snapshot_project(path, potential=Potential("ase", "EMT")) as project:
+        restored = project.load("registry")
+        assert restored.source_interface.scientific_id == cu_ni_interface.scientific_id
+        assert restored.seed_base_policy == result.seed_base_policy
+        assert restored.operation_id == result.operation_id
+        replay = search_registry(
+            restored.source_interface, calculator=EMT(), settings=restored.settings, seed_policy="v4"
+        )
+        assert replay.effective_seed == restored.effective_seed == result.effective_seed
+        assert replay.to_rows() == restored.to_rows() == result.to_rows()
+    reader = """
+import sys
+import calm
+with calm.open_project(sys.argv[1], potential=calm.Potential('ase', 'EMT')) as project:
+    restored = project.load('registry')
+    assert restored.operation_id == sys.argv[2]
+    assert restored.seed_base_policy == sys.argv[3]
+    assert restored.effective_seed == int(sys.argv[4])
+"""
+    subprocess.run(
+        [sys.executable, "-c", reader, str(path), result.operation_id,
+         result.seed_base_policy, str(result.effective_seed)],
+        check=True,
+    )
