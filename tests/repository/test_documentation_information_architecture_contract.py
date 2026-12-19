@@ -323,9 +323,9 @@ def test_repository_readme_routes_to_the_new_reader_modes() -> None:
     for label in ("Getting started", "User guide", "Theory"):
         assert label in text
     for target in (
-        "docs/install.md",
-        "docs/learn/first-interface.md",
-        "docs/use/projects.md",
-        "docs/reference/public-api.md",
+        "sphinx-manual/source/install.rst",
+        "sphinx-manual/source/first-interface.rst",
+        "sphinx-manual/source/projects.rst",
+        "sphinx-manual/source/api.rst",
     ):
         assert target in text

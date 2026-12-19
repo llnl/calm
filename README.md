@@ -18,13 +18,13 @@ python examples/01_first_interface.py \
 The first tutorial uses package-owned LiF/Li₂O structures and no calculator.
 It saves a named snapshot and exports the constructed interface.
 Follow the [numbered examples](examples/README.md) to compare candidates and calculate adhesion,
-then [optional snapshot workflows](docs/use/projects.md).
+then [optional snapshot workflows](sphinx-manual/source/projects.rst).
 
 ## Documentation
 
-The published manual uses MkDocs. The repository also contains a
-[Sphinx comparison manual](sphinx-manual/README.md) with local build and
-verification instructions.
+The [Sphinx manual](sphinx-manual/README.md) is the primary documentation
+source. Use its instructions to build, preview, and check documentation
+changes. The MkDocs manual remains available during the transition.
 
 ## Install optional components
 
@@ -40,9 +40,9 @@ external runtime and parameter files.
 
 ## Find documentation
 
-- Getting started with [first interface](docs/learn/first-interface.md), [compare candidates](docs/learn/compare-candidates.md), [refine, relax, evaluate](docs/learn/refine-relax-evaluate.md).
-- User guide for [materials](docs/use/materials.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [build/refine](docs/use/build-refine.md), [relax/evaluate](docs/use/relax-evaluate.md), [projects](docs/use/projects.md).
-- [Theory and algorithms](docs/understand/overview.md) including [coherent matching](docs/understand/coherent-matching.md), [strain and registry](docs/understand/strain-registry.md), [energetics](docs/understand/energetics.md) and a [worked LiF/Li₂O derivation](docs/understand/index.md).
+- Getting started with [first interface](sphinx-manual/source/first-interface.rst), [compare candidates](sphinx-manual/source/compare.rst), [refine, relax, evaluate](sphinx-manual/source/relaxation.rst).
+- User guide for [materials](sphinx-manual/source/materials.rst), [surfaces](sphinx-manual/source/surfaces.rst), [searches](sphinx-manual/source/matching.rst), [build/refine](sphinx-manual/source/building.rst), [relax/evaluate](sphinx-manual/source/energies.rst), [projects](sphinx-manual/source/projects.rst).
+- [Theory and algorithms](sphinx-manual/source/overview.rst) including [coherent matching](sphinx-manual/source/matching.rst), [strain and registry](sphinx-manual/source/strain.rst), [energetics](sphinx-manual/source/energies.rst) and a [worked LiF/Li₂O derivation](sphinx-manual/source/derivation.rst).
 
 Use ASE structures directly:
 
@@ -65,6 +65,6 @@ Legacy project databases are unsupported. CALM rejects incompatible databases
 without migrating or modifying them. Create a new snapshot project and rerun
 from retained scientific inputs.
 
-See [installation](docs/install.md), [the user guide](docs/index.md), and the
-[generated API reference](docs/reference/public-api.md). The source checkout
+See [installation](sphinx-manual/source/install.rst), [the user guide](sphinx-manual/source/index.rst), and the
+[generated API reference](sphinx-manual/source/api.rst). The source checkout
 targets Python 3.10–3.12 and is released under the MIT license.

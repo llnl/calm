@@ -1,4 +1,4 @@
-"""Repository contracts for portable MkDocs hosting."""
+"""Repository contracts for documentation hosting and build-only Pages review."""
 
 from __future__ import annotations
 
@@ -50,10 +50,8 @@ def test_docs_builds_opt_out_of_migration_notices_and_keep_strict_checks() -> No
     requirements = ROOT / "engineering/ci/requirements-docs-py311.txt"
     assert "-e .[docs,science]" in requirements.read_text(encoding="utf-8").splitlines()
 
-    github = GITHUB_PAGES.read_text(encoding="utf-8")
     gitlab = GITLAB_CI.read_text(encoding="utf-8")
     jobs = [
-        github.split("- name: Build strict documentation", 1)[1].split("- name:", 1)[0],
         gitlab.split("\ndocs:mkdocs:\n", 1)[1].split("\n\n", 1)[0],
         gitlab.split("\npages:\n", 1)[1].split("\n\n", 1)[0],
     ]
@@ -63,30 +61,26 @@ def test_docs_builds_opt_out_of_migration_notices_and_keep_strict_checks() -> No
             assert f'{key}: "{value}"' in job
 
 
-def test_github_pages_workflow_builds_and_deploys_strict_site() -> None:
-    text = GITHUB_PAGES.read_text(encoding="utf-8")
-    required = (
-        "github.ref_name == github.event.repository.default_branch",
-        "actions/configure-pages@v5",
-        "steps.pages.outputs.base_url",
-        "python -m pip install -e \".[docs,science]\"",
-        "python -m mkdocs build --strict",
-        "actions/upload-pages-artifact@v4",
-        "actions/deploy-pages@v4",
-        "pages: write",
-        "id-token: write",
-        "path: site",
-    )
-    missing = [entry for entry in required if entry not in text]
-    assert missing == [], f"Incomplete GitHub Pages workflow: {missing}"
-
-    for variable in (
-        "CALM_SITE_URL",
-        "CALM_REPO_URL",
-        "CALM_REPO_NAME",
-        "CALM_EDIT_URI",
+def test_github_pages_workflow_reuses_strict_sphinx_review_build() -> None:
+    pages = GITHUB_PAGES.read_text(encoding="utf-8")
+    sphinx = GITHUB_PAGES.with_name("sphinx-check.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in pages
+    assert "uses: ./.github/workflows/sphinx-check.yml" in pages
+    assert "workflow_call:" in sphinx
+    for workflow in (pages, sphinx):
+        assert "contents: read" in workflow
+        assert "actions/deploy-pages" not in workflow
+        assert "pages: write" not in workflow
+        assert "id-token: write" not in workflow
+    for step in (
+        "sphinx -j 1 -n -W --keep-going",
+        "add_sphinx_redirects.py",
+        "check_sphinx_links.py",
+        "check_sphinx_examples.py",
+        "actions/upload-artifact",
     ):
-        assert f"{variable}:" in text
+        assert step in sphinx
+    assert "path: ${{ runner.temp }}/calm-review/calm/" in sphinx
 
 
 def test_gitlab_pages_job_supplies_host_metadata_and_public_directory() -> None:

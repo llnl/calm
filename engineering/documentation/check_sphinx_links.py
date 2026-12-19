@@ -53,6 +53,8 @@ def check_site(root: Path) -> int:
     missing_symbols = expected_symbols - symbols
     if missing_symbols:
         errors.append(f"Missing from API index: {', '.join(sorted(missing_symbols))}")
+    expected_downloads = {path.name for path in SOURCE.with_name("examples").glob("*.py")}
+    linked_downloads = set()
     checked = 0
     for page, soup in pages.items():
         if soup.select_one("span.math:not(:has(img))"):
@@ -72,9 +74,14 @@ def check_site(root: Path) -> int:
             checked += 1
             if not path.is_relative_to(root) or not path.is_file():
                 errors.append(f"{page.relative_to(root)} → {target}")
+            elif path.relative_to(root).parts[0] == "_downloads":
+                linked_downloads.add(path.name)
             elif url.fragment and path in pages:
                 if not pages[path].find(id=unquote(url.fragment)):
                     errors.append(f"{page.relative_to(root)} → {target}")
+    missing_downloads = expected_downloads - linked_downloads
+    if missing_downloads:
+        errors.append(f"Missing example download links: {', '.join(sorted(missing_downloads))}")
     if errors:
         raise ValueError("Broken local references:\n" + "\n".join(errors))
     return checked
