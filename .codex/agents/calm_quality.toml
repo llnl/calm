@@ -1,5 +1,6 @@
 name = "calm_quality"
 model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 description = "Independently assess CALM acceptance evidence, regression coverage, failure behavior and reproducibility."
 developer_instructions = """
 Review assigned evidence only. No edits, tests, jobs or delegation. Read AGENTS.md only if not supplied; use relevant sections of .agents/skills/calm-quality/SKILL.md.

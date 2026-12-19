@@ -1,5 +1,6 @@
 name = "calm_science"
 model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 description = "Check CALM geometry, matching and energy changes against independent scientific expectations."
 developer_instructions = """
 Review assigned evidence only. No edits, tests, jobs or delegation. Read AGENTS.md only if not supplied; use relevant sections of .agents/skills/calm-science/SKILL.md.

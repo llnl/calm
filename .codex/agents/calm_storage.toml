@@ -1,5 +1,6 @@
 name = "calm_storage"
 model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 description = "Review CALM snapshot integrity, provenance, selection identity, checkpoint recovery and study portability."
 developer_instructions = """
 Review assigned evidence only. No edits, tests, jobs or delegation. Read AGENTS.md only if not supplied; use relevant sections of .agents/skills/calm-storage/SKILL.md.

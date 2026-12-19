@@ -1,5 +1,6 @@
 name = "calm_architecture"
 model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 description = "Review CALM module ownership, dependency direction, optional imports, public boundaries and maintainability."
 developer_instructions = """
 Review assigned evidence only. No edits, tests, jobs or delegation. Read AGENTS.md only if not supplied; use relevant sections of .agents/skills/calm-architecture/SKILL.md.

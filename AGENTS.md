@@ -66,8 +66,12 @@ projects, database sessions, identifiers, plotting or optional providers.
 
 ## Codex skills and optional reviewers
 
-Use GPT-6.3 Astra (`gpt-6.3-astra`) for lead and workers. Defaults are in
-`.codex/config.toml` and `.codex/agents/`. Ask before substituting.
+The lead uses Astra 6.3 Medium. When delegation is useful, use the Sol 6.2
+Medium default for bounded implementation, docs or checks. Use the named
+Astra reviewers for specialist review; science and persistence use High.
+Escalate one unresolved question through the matching reviewer, not by
+switching the lead model or adding a parallel swarm. State the blocker and
+what was already checked. Do not repeat a completed check without cause.
 
 Use only the relevant skill; if not discovered, read
 `.agents/skills/<name>/SKILL.md`.

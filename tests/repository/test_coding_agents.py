@@ -12,6 +12,8 @@ except ModuleNotFoundError:  # Python 3.10
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = "gpt-6.3-astra"
+WORKER_MODEL = "gpt-6.2-sol"
+HIGH_REVIEWERS = {"calm_science", "calm_storage"}
 REVIEWERS = {
     "calm_architecture",
     "calm_performance",
@@ -26,7 +28,8 @@ REVIEWERS = {
 def test_project_model_for_lead_and_delegated_work():
     codex = tomllib.loads((ROOT / ".codex/config.toml").read_text(encoding="utf-8"))
     assert codex["model"] == MODEL
-    assert codex["agents"]["default_subagent_model"] == MODEL
+    assert codex["model_reasoning_effort"] == "medium"
+    assert codex["agents"]["default_subagent_model"] == WORKER_MODEL
     assert codex["agents"]["max_concurrent_threads_per_session"] == 3
     assert "model_provider" not in codex
 
@@ -42,6 +45,7 @@ def test_codex_reviewers_use_project_model_and_reference_existing_skills():
         assert role["name"] == name
         assert role["description"].strip()
         assert role["model"] == MODEL, name
+        assert role["model_reasoning_effort"] == ("high" if name in HIGH_REVIEWERS else "medium"), name
         instructions = role["developer_instructions"]
         skill = name.replace("_", "-")
         assert f"`{skill}` | `{name}`" in guide

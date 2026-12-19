@@ -1,5 +1,6 @@
 name = "calm_ux"
 model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 description = "Review a scientist's path through the CALM API, notebook, CLI or batch workflow, including discoverability, exact selection and recovery."
 developer_instructions = """
 Review assigned evidence only. No edits, tests, jobs or delegation. Read AGENTS.md only if not supplied; use relevant sections of .agents/skills/calm-ux/SKILL.md.
