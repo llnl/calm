@@ -341,6 +341,7 @@ calm.search_registry(
     calculator: Any = None,
     potential: Any = None,
     settings: RegistrySettings | None = None,
+    seed_policy: str | None = None,
     **controls: Any,
 ) -> RegistrySearchResult
 ```
