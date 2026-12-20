@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 import subprocess
 import sys
@@ -32,7 +33,64 @@ from calm.project.storage.codecs import (
 )
 from calm.project.storage.store import StoredSnapshot, open_snapshot_store
 
-from tests.unit.project.test_snapshot_codecs_m06b3b import _interface_closure
+from tests.unit.project.test_snapshot_codecs_m06b3b import (
+    VECTORS,
+    _RAW_VECTOR,
+    _REFERENCE_VECTOR,
+    _REFERENCE_TOLERANCES,
+    _DENSITY_ABS_EV_PER_A2,
+    _ENERGY_ABS_EV,
+    _assert_live_vector,
+    _assert_payload,
+    _assert_saved_graph,
+    _interface_closure,
+    _write_twice,
+)
+
+
+_GAMMA_VECTOR = "snapshot:v1:da13c52bf9993f036dcec2c661f089ece5e18d63a2f9179636cee93151f72ef8"
+_SAMPLE_TOLERANCES = {
+    ("samples", "*", "total_energy_eV"): _ENERGY_ABS_EV,
+    ("samples", "*", "objective_value"): _DENSITY_ABS_EV_PER_A2,
+}
+_REGISTRY_VECTOR = {
+    True: "snapshot:v1:9f0e76f1b56f2574cd20cc8563a177d25f81b6c65bc61a8e743c9641a5d1505e",
+    False: "snapshot:v1:eda4aaa9463e4b4676f1b5811c80639661dc2ccb6eea24e810e71a0b97c64bc3",
+}
+_TUPLE = "__calm_identity_tuple_v1__"
+_REGISTRY_TOLERANCES = {
+    **_SAMPLE_TOLERANCES,
+    **{
+        ("proposal_trace", "*", field): _DENSITY_ABS_EV_PER_A2
+        for field in ("best_score", "current_score", "evaluated_score", "proposed_score")
+    },
+    # Metropolis uses a difference of two density scores at 0.03 eV/Å².
+    ("proposal_trace", "*", "log_acceptance_ratio"): 2 * _DENSITY_ABS_EV_PER_A2 / 0.03,
+    **{
+        ("score_trace", _TUPLE, i, _TUPLE, field): _DENSITY_ABS_EV_PER_A2
+        for i in range(3) for field in (1, 2)
+    },
+}
+
+
+@pytest.mark.parametrize("field", ["accepted", "proposed_translation", "objective_value"])
+def test_registry_known_answer_rejects_changed_decision_path_and_objective(field):
+    historical_id = _REGISTRY_VECTOR[False]
+    archived = VECTORS[historical_id]
+    payload = deepcopy(archived["payload"])
+    if field == "accepted":
+        payload["proposal_trace"][0][field] = not payload["proposal_trace"][0][field]
+    elif field == "proposed_translation":
+        payload["proposal_trace"][0][field][0] += 1e-6
+    else:
+        payload["samples"][0][field] += 1e-8  # eV/Å²
+    mutant = StoredSnapshot(
+        kind=archived["kind"], codec_version=archived["codec_version"],
+        scientific_id=archived["scientific_id"], payload=payload,
+        dependencies=tuple(map(tuple, archived["dependencies"])),
+    )
+    with pytest.raises(AssertionError, match=field):
+        _assert_live_vector(mutant, historical_id, tolerances=_REGISTRY_TOLERANCES)
 
 
 @pytest.fixture(scope="module")
@@ -67,7 +125,7 @@ def _records(graph):
     ) for row in graph.values()]
 
 
-def test_raw_strain_scan_roundtrip_and_content_vector(tmp_path, request):
+def test_raw_strain_scan_roundtrip_and_known_answer(tmp_path, request):
     source = request.getfixturevalue("cu_ni_interface")
     scan = scan_strain_partition(
         source, calculator=EMT(), target_metric="potential_energy_density_eV_per_A2",
@@ -79,14 +137,20 @@ def test_raw_strain_scan_roundtrip_and_content_vector(tmp_path, request):
     ids = tuple(item[0] for item in point_records)
     scan_record = encode_strain_partition_scan(scan, dependency_content_ids=(source_id, *ids))
     root_id = _normalize(scan_record)[2]
-    assert root_id == "snapshot:v1:6a4a7b190a2fe5c0e65cf86cbdcbdbaded846ba08a3f76985c507dafb06b63ff"
+    _assert_live_vector(
+        scan_record, "snapshot:v1:6a4a7b190a2fe5c0e65cf86cbdcbdbaded846ba08a3f76985c507dafb06b63ff",
+        tolerances=_SAMPLE_TOLERANCES,
+    )
     closure = {record.content_id if hasattr(record, "content_id") else _normalize(record)[2]: record
                for record in _records(graph)}
     for _cid, _record, point_graph in point_records:
         closure.update({_normalize(record)[2]: record for record in _records(point_graph)})
     closure[root_id] = scan_record
-    store.write_snapshot_graph(tuple(closure.values()), root_content_id=root_id, name="scan")
-    restored = decode_stored_record(store.read_snapshot("scan"))
+    _write_twice(store, closure.values(), "scan", root_id)
+    store.close()
+    store = open_snapshot_store(tmp_path / "strain.sqlite", read_only=True)
+    _assert_saved_graph(store, "scan-copy", root_id, closure.values())
+    restored = decode_stored_record(_assert_saved_graph(store, "scan", root_id, closure.values()))
     assert restored.settings.to_dict() == scan.settings.to_dict()
     assert restored.status == scan.status
     assert tuple(point.alpha for point in restored.points) == tuple(point.alpha for point in scan.points)
@@ -139,7 +203,8 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request)
     energetic_records = []
     gamma_ids = []
     wrappers = []
-    for point in scan.points:
+    historical_samples = VECTORS[_GAMMA_VECTOR]["payload"]["samples"]
+    for point, historical_sample in zip(scan.points, historical_samples, strict=True):
         iid, _irecord, graph = _interface_closure(store, point.interface)
         sample_ids.append(iid)
         sample_graphs.append(graph)
@@ -150,16 +215,35 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request)
             dependencies=(("interface", 0, iid),),
         )
         wrapped_raw_id = _normalize(raw_wrapper)[2]
+        expected_raw = dict(
+            VECTORS[_RAW_VECTOR]["payload"], total_energy_eV=historical_sample["total_energy_eV"],
+        )
+        payload, edges, _ = _normalize(raw_wrapper)
+        assert edges == (("interface", 0, iid),)
+        _assert_payload(payload, expected_raw, {("total_energy_eV",): _ENERGY_ABS_EV})
         reference_nodes = encode_reference_snapshots(point.references)
         reference_ids = tuple(_normalize(node)[2] for node in reference_nodes)
         reference_record = encode_reference_energy_set(
             point.references, dependency_content_ids=(iid, *reference_ids)
         )
         reference_id = _normalize(reference_record)[2]
+        assert _normalize(reference_record)[1] == (
+            ("interface", 0, iid),
+            ("reference_a", 0, reference_ids[0]),
+            ("reference_b", 0, reference_ids[1]),
+        )
+        if point.alpha == 0.5:
+            _assert_live_vector(
+                reference_record, _REFERENCE_VECTOR, tolerances=_REFERENCE_TOLERANCES,
+                live_targets={("interface", 0): iid},
+            )
         derived_record = encode_interfacial_energy_result(
             point.interfacial_energy, energy_content_id=wrapped_raw_id, reference_content_id=reference_id
         )
-        derived_id = _normalize(derived_record)[2]
+        _, derived_edges, derived_id = _normalize(derived_record)
+        assert derived_edges == (
+            ("energy", 0, wrapped_raw_id), ("references", 0, reference_id),
+        )
         energetic_records.extend((*reference_nodes, reference_record, raw_record, derived_record))
         gamma_ids.append((reference_id, wrapped_raw_id, derived_id))
         wrappers.append(raw_wrapper)
@@ -167,22 +251,48 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request)
         scan, dependency_content_ids=(source_id, *sample_ids, *(cid for triple in gamma_ids for cid in triple))
     )
     root_id = _normalize(scan_record)[2]
-    assert root_id == "snapshot:v1:da13c52bf9993f036dcec2c661f089ece5e18d63a2f9179636cee93151f72ef8"
+    _assert_live_vector(
+        scan_record, _GAMMA_VECTOR,
+        tolerances=_SAMPLE_TOLERANCES,
+        live_targets={
+            (role, i): cid
+            for i, triple in enumerate(gamma_ids)
+            for role, cid in zip(
+                ("sample_reference_set", "sample_raw_energy", "sample_interfacial_energy"),
+                triple, strict=True,
+            )
+        },
+    )
     closure = {_normalize(row)[2]: row for row in _records(source_graph)}
     for graph in sample_graphs:
         closure.update({_normalize(row)[2]: row for row in _records(graph)})
     for row in (*energetic_records, *wrappers):
         closure[_normalize(row)[2]] = row
     closure[root_id] = scan_record
-    store.write_snapshot_graph(tuple(closure.values()), root_content_id=root_id, name="gamma-scan")
-    restored = decode_stored_record(store.read_snapshot("gamma-scan"))
+    _write_twice(store, closure.values(), "gamma-scan", root_id)
+    store.close()
+    store = open_snapshot_store(tmp_path / "gamma-scan.sqlite", read_only=True)
+    _assert_saved_graph(store, "gamma-scan-copy", root_id, closure.values())
+    restored = decode_stored_record(_assert_saved_graph(store, "gamma-scan", root_id, closure.values()))
     assert restored.convention.to_dict() == convention.to_dict()
     assert tuple(point.alpha for point in restored.points) == tuple(point.alpha for point in scan.points)
     assert all(point.references is not None and point.interfacial_energy is not None for point in restored.points)
-    assert all(point.interfacial_energy.value_eV_per_A2 == pytest.approx(original.interfacial_energy.value_eV_per_A2)
+    assert all(point.interfacial_energy.value_eV_per_A2 == original.interfacial_energy.value_eV_per_A2
                for point, original in zip(restored.points, scan.points, strict=True))
     assert all(point.references.target_interface_id == point.interface.scientific_id
                for point in restored.points)
+    for point in restored.points:
+        reference_terms = []
+        for ref in point.references.references:
+            atoms = ref.atoms
+            atoms.calc = EMT()
+            energy_eV = atoms.get_potential_energy()
+            assert ref.total_energy_eV == pytest.approx(energy_eV, rel=0, abs=_ENERGY_ABS_EV)
+            assert ref.reference_formula_units == len(atoms)
+            assert ref.energy_eV_per_formula_unit == ref.total_energy_eV / len(atoms)
+            reference_terms.append(energy_eV * ref.n_formula_units / len(atoms))
+        expected_gamma = (point.total_energy_eV - sum(reference_terms)) / (2 * point.area_A2)
+        assert point.objective_value == pytest.approx(expected_gamma, rel=0, abs=_DENSITY_ABS_EV_PER_A2)
     with pytest.raises(ValueError, match="Gamma strain scan requires"):
         bad_payload = dict(scan_record.payload)
         bad_payload["convention"] = None
@@ -248,10 +358,7 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request
         registry, dependency_content_ids=(source_id, *registry_ids)
     )
     registry_id = _normalize(registry_record)[2]
-    if historical:
-        assert registry_id == "snapshot:v1:9f0e76f1b56f2574cd20cc8563a177d25f81b6c65bc61a8e743c9641a5d1505e"
-    else:
-        assert registry_id == "snapshot:v1:eda4aaa9463e4b4676f1b5811c80639661dc2ccb6eea24e810e71a0b97c64bc3"
+    _assert_live_vector(registry_record, _REGISTRY_VECTOR[historical], tolerances=_REGISTRY_TOLERANCES)
     failed_states = [_interface_closure(store, sample.interface) if sample.interface is not None else None
                      for sample in scan.points]
     failed_ids = tuple(None if state is None else state[0] for state in failed_states)
@@ -263,9 +370,13 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request
             closure.update({_normalize(record)[2]: record for record in _records(state_graph)})
     closure[registry_id] = registry_record
     closure[scan_id] = scan_record
-    store.write_snapshot_graph(tuple(closure.values()), root_content_id=registry_id, name="registry")
-    store.write_snapshot_graph(tuple(closure.values()), root_content_id=scan_id, name="failed-scan")
-    restored = decode_stored_record(store.read_snapshot("registry"))
+    _write_twice(store, closure.values(), "registry", registry_id)
+    _write_twice(store, closure.values(), "failed-scan", scan_id)
+    store.close()
+    store = open_snapshot_store(tmp_path / "registry.sqlite", read_only=True)
+    _assert_saved_graph(store, "failed-scan-copy", scan_id, closure.values())
+    _assert_saved_graph(store, "registry-copy", registry_id, closure.values())
+    restored = decode_stored_record(_assert_saved_graph(store, "registry", registry_id, closure.values()))
     assert restored.settings.to_dict() == registry.settings.to_dict()
     assert restored.requested_seed == registry.requested_seed
     assert restored.effective_seed == registry.effective_seed
@@ -280,7 +391,7 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request
         record.to_dict() for record in registry.proposal_trace
     )
     assert restored.best_translation == registry.best_translation
-    failed = decode_stored_record(store.read_snapshot("failed-scan"))
+    failed = decode_stored_record(_assert_saved_graph(store, "failed-scan", scan_id, closure.values()))
     assert failed.status == "partial" and failed.best_point is None
     assert all(point.status == "failed" and point.failure for point in failed.points)
     store.close()
