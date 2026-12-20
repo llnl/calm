@@ -45,16 +45,26 @@ def test_oriented_reduction_returns_proper_witnesses(basis: np.ndarray) -> None:
 
 
 @pytest.mark.parametrize("height", [1.0, -1.0])
-def test_aligned_half_boundary_preserves_handedness_and_checks_domain(height) -> None:
+def test_aligned_half_boundary_preserves_handedness_and_checks_domain(
+    height, monkeypatch
+) -> None:
     basis = np.array([[1.0, 0.5], [0.0, height]])
     reduced, transform, rotation = oriented_gauss_reduce_2d(basis)
     np.testing.assert_array_equal(transform, np.eye(2, dtype=int))
     np.testing.assert_array_equal(rotation, np.eye(2))
     np.testing.assert_array_equal(reduced, basis)
 
-    # No shear is selected within the iteration tolerance. The final
-    # inequality on twice the dot product is stricter and must still run.
+    # A reduction step is required just outside the verified half boundary.
     basis[0, 1] += 1e-12
+    reduced, transform, _ = oriented_gauss_reduce_2d(basis)
+    np.testing.assert_array_equal(transform, [[1, -1], [0, 1]])
+    np.testing.assert_array_equal(reduced, basis @ transform)
+
+    # A faulty iteration returning the unreduced input must still fail closed.
+    monkeypatch.setattr(
+        "calm.symmetry.reduction._reduce_oriented_integer_transform",
+        lambda *args, **kwargs: ((1, 0), (0, 1)),
+    )
     with pytest.raises(CanonicalGaussReductionInvariantError, match="verification failed"):
         oriented_gauss_reduce_2d(basis)
 
@@ -113,3 +123,38 @@ def test_oriented_reduction_is_scale_covariant() -> None:
 def test_oriented_reduction_rejects_invalid_bases(basis: np.ndarray) -> None:
     with pytest.raises(ValueError):
         oriented_gauss_reduce_2d(basis)
+
+
+@pytest.mark.parametrize("reduce", [canonical_gauss_reduce_2d, oriented_gauss_reduce_2d])
+@pytest.mark.parametrize("sign", [-1, 1])
+@pytest.mark.parametrize("offset", [-2e-12, 0.0, 7.5e-13, 2e-12])
+def test_half_shear_reduces_to_the_same_verified_basis(reduce, sign, offset):
+    # For u=(1,0), v=(x,1), subtracting sign(x)*u shortens v by
+    # 2|x|-1 in squared length. The metric allowance here is about 1.25e-12.
+    x = sign * (0.5 + offset)
+    expected = x if offset <= 0 else x - sign
+    if offset == 0 or reduce is canonical_gauss_reduce_2d:
+        expected = abs(expected)
+    for shift in (0, -sign):
+        basis = np.array([[1.0, x + shift], [0.0, 1.0]])
+        reduced, transform, rotation = reduce(basis, max_iter=4)
+        np.testing.assert_allclose(reduced, [[1, expected], [0, 1]], atol=1e-15, rtol=0)
+        np.testing.assert_allclose(rotation @ basis @ transform, reduced, atol=1e-15, rtol=0)
+        np.testing.assert_allclose(reduce(reduced)[0], reduced, atol=1e-15, rtol=0)
+        assert abs(_det_exact(transform)) == 1
+        if reduce is oriented_gauss_reduce_2d:
+            assert _det_exact(transform) == 1
+            assert np.linalg.det(rotation) == pytest.approx(1, abs=1e-15, rel=0)
+
+
+def test_nonzero_half_tie_inside_metric_allowance():
+    # The excess in squared length is 5e-13, below the 1.25e-12 allowance.
+    x = 0.5 + 2.5e-13
+    positive = np.array([[1.0, x], [0.0, 1.0]])
+    negative = positive @ np.array([[1, -1], [0, 1]])
+    for basis in (positive, negative):
+        shape, _, _ = canonical_gauss_reduce_2d(basis, max_iter=2)
+        assert shape[0, 1] == abs(basis[0, 1])
+        oriented, transform, _ = oriented_gauss_reduce_2d(basis, max_iter=2)
+        np.testing.assert_array_equal(oriented, positive)
+        assert _det_exact(transform) == 1

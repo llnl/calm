@@ -127,6 +127,15 @@ def _decision_tolerance(tol: float, a: float, c: float) -> float:
     return tol * max(1.0, abs(a), abs(c))
 
 
+def _needs_size_reduction(a: float, dot: float, metric_tol: float) -> bool:
+    """Does subtracting the nearer signed first vector shorten the second?
+
+    The squared length decrease is 2|u·v| - ||u||². Apply the normalized
+    metric allowance once to that decrease, in both iteration and verification.
+    """
+    return 2.0 * abs(dot) > a + metric_tol
+
+
 def _transform_verification_issues(transform: np.ndarray) -> list[str]:
     """Return executable-contract failures for the integer right action."""
 
@@ -170,7 +179,7 @@ def _domain_verification_issues(
         issues.append(f"||a1||^2={a:.16g} exceeds ||a2||^2={c:.16g}")
     if dot < -metric_tol:
         issues.append(f"a1 dot a2={dot:.16g} is negative")
-    if 2.0 * dot > a + metric_tol:
+    if _needs_size_reduction(a, dot, metric_tol):
         issues.append(f"2(a1 dot a2)={2.0 * dot:.16g} exceeds ||a1||^2={a:.16g}")
     if reduced[0, 0] <= 0.0:
         issues.append("the first reduced vector is not on the positive x axis")
@@ -347,7 +356,7 @@ def _reduce_integer_transform(
             )
         metric_tol = _decision_tolerance(tol, a, c)
 
-        if abs(dot) > 0.5 * a + metric_tol:
+        if _needs_size_reduction(a, dot, metric_tol):
             shear = _nearest_integer_ties_to_zero(dot / a)
             if shear == 0:
                 raise CanonicalGaussReductionInvariantError(
@@ -553,7 +562,7 @@ def _oriented_domain_verification_issues(
     metric_tol = _decision_tolerance(tol, a, c)
     if a > c + metric_tol:
         issues.append(f"||a1||^2={a:.16g} exceeds ||a2||^2={c:.16g}")
-    if 2.0 * abs(dot) > a + metric_tol:
+    if _needs_size_reduction(a, dot, metric_tol):
         issues.append(f"2|a1 dot a2|={2.0 * abs(dot):.16g} exceeds ||a1||^2={a:.16g}")
     if reduced[0, 0] <= 0.0:
         issues.append("the first reduced vector is not on the positive x axis")
@@ -630,7 +639,7 @@ def _reduce_oriented_integer_transform(
             )
         metric_tol = _decision_tolerance(tol, a, c)
 
-        if abs(dot) > 0.5 * a + metric_tol:
+        if _needs_size_reduction(a, dot, metric_tol):
             shear = _nearest_integer_ties_to_zero(dot / a)
             if shear == 0:
                 raise CanonicalGaussReductionInvariantError(

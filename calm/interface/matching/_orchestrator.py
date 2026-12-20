@@ -103,6 +103,18 @@ from calm.interface.types import AffineInvariantStrain2D, ZMStrain2D
 _PREFILTER_CORRESPONDENCE_ENTRY_LIMIT = 128
 
 
+class SurfaceReductionError(RuntimeError):
+    """A failed surface reduction left a scheduled index pair unresolved."""
+
+    def __init__(self, index_pair: tuple[int, int], failed: tuple[int, int]):
+        self.index_pair = index_pair
+        self.failed = failed
+        super().__init__(
+            f"Surface reduction failed at index pair {index_pair}: "
+            f"{failed[0]} unresolved on A, {failed[1]} on B."
+        )
+
+
 def _strict_bool(name: str, value: object) -> bool:
     if not isinstance(value, (bool, np.bool_)):
         raise TypeError(f"{name} must be a boolean")
@@ -956,19 +968,16 @@ def _prepare_coupled_match_search(
     orbit_index_a = _build_surface_cell_orbit_index_prepared(
         context=surface_context_a,
         k_max=k_limit,
-        stats=surface_stats_a if audit is not None else None,
+        stats=surface_stats_a,
     )
     if surface_context_a.key == surface_context_b.key:
         orbit_index_b = orbit_index_a
-        if audit is not None:
-            surface_stats_b = {
-                index: dict(values) for index, values in surface_stats_a.items()
-            }
+        surface_stats_b = surface_stats_a
     else:
         orbit_index_b = _build_surface_cell_orbit_index_prepared(
             context=surface_context_b,
             k_max=k_limit,
-            stats=surface_stats_b if audit is not None else None,
+            stats=surface_stats_b,
         )
     if audit is not None:
         _copy_surface_audit(audit, surface_stats_a, surface_stats_b)
@@ -986,6 +995,23 @@ def _prepare_coupled_match_search(
         strain_limit,
     )
     index_pairs = tuple((int(k_a), int(k_b)) for k_a, k_b in index_pairs_array)
+    # A missing member matters only if it could have a partner. Exclusions
+    # by area, the safe atom bound or the partner's condition limit stand.
+    if any(
+        row["reduction_failed"]
+        for stats in (surface_stats_a, surface_stats_b)
+        for row in stats.values()
+    ):
+        for k_a, k_b in index_pairs:
+            failed_a = surface_stats_a[k_a]["reduction_failed"]
+            failed_b = surface_stats_b[k_b]["reduction_failed"]
+            if not (failed_a or failed_b):
+                continue
+            if _safe_atom_lower_bound(k_a, k_b, n_a, n_b) > atom_limit:
+                continue
+            if (failed_a or orbit_index_a[k_a]) and (failed_b or orbit_index_b[k_b]):
+                raise SurfaceReductionError((k_a, k_b), (failed_a, failed_b))
+
     if audit is not None:
         valid_index_pairs = set(index_pairs)
         for k_a in range(1, k_limit + 1):

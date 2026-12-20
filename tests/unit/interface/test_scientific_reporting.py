@@ -323,3 +323,60 @@ def test_optional_optimizer_hook_cannot_abort_relaxation(potential_candidate, mo
     assert calls == [True]
     assert result.terminal_interface.scientific_id == expected.terminal_interface.scientific_id
     assert result.n_steps == expected.n_steps and result.retained == expected.retained
+
+
+def test_failed_surface_reduction_cannot_report_a_completed_search(surfaces, monkeypatch, capsys):
+    from calm.exceptions import CanonicalGaussReductionInvariantError
+    from calm.interface.matching import _surface_orbits
+
+    def fail(*args, **kwargs):
+        raise CanonicalGaussReductionInvariantError("failed verification")
+
+    monkeypatch.setattr(_surface_orbits, "canonical_gauss_reduce_2d", fail)
+    a, b = surfaces
+    settings = calm.SearchSettings(max_supercell_index=1, max_candidates=0)
+    with calm.verbosity("summary"), pytest.raises(calm.IncompleteSearchError) as caught:
+        calm.search_interfaces(a, a, settings=settings)
+    assert caught.value.settings == settings
+    assert caught.value.diagnostic["index_pair"] == (1, 1)
+    assert caught.value.diagnostic["reduction_failed"] == (1, 1)
+    err = capsys.readouterr().err
+    assert "Incomplete search" in err and "reduction" in err
+    assert "Complete" not in err and "No matches" not in err
+
+    # The omitted members cannot affect an area- or atom-excluded pair.
+    for right, limits in [(b, {"max_principal_strain": 0.01}), (a, {"max_atoms": 1})]:
+        result = calm.search_interfaces(a, right, max_supercell_index=1, **limits)
+        assert result.complete and result.n_admitted == 0
+
+
+def test_condition_screen_is_a_completed_exclusion(surfaces):
+    a, _ = surfaces
+    result = calm.search_interfaces(a, a, max_supercell_index=1, cond_max=0.5)
+    assert result.complete and result.n_admitted == 0
+    assert result.audit["surface_A"][0]["condition_rejected"] == 1
+
+
+def test_partial_reduction_failure_requires_a_possible_partner(surfaces, monkeypatch):
+    from calm.exceptions import CanonicalGaussReductionInvariantError
+    from calm.interface.matching import _surface_orbits
+
+    a, b = surfaces
+    reduce = _surface_orbits.oriented_gauss_reduce_2d
+
+    def fail_on_a(basis, **kwargs):
+        # The two index-one square cells have different edge lengths.
+        if basis[0, 0] < 3.0:
+            raise CanonicalGaussReductionInvariantError("failed verification")
+        return reduce(basis, **kwargs)
+
+    monkeypatch.setattr(_surface_orbits, "oriented_gauss_reduce_2d", fail_on_a)
+    bounds = dict(max_supercell_index=1, max_principal_strain=0.15)
+    with pytest.raises(calm.IncompleteSearchError) as caught:
+        calm.search_interfaces(a, b, **bounds)
+    assert caught.value.diagnostic["reduction_failed"] == (1, 0)
+    assert caught.value.__cause__ is not None
+
+    excluded = calm.search_interfaces(a, b, cond_max=0.5, **bounds)
+    assert excluded.complete and excluded.n_admitted == 0
+    assert excluded.audit["surface_B"][0]["condition_rejected"] == 1

@@ -85,6 +85,11 @@ def incomplete_search(settings, diagnostic) -> str:
     """Describe the known enumeration stop without quoting exception text."""
     details = ""
     if isinstance(diagnostic, dict):
+        if "reduction_failed" in diagnostic:
+            return (
+                f"Incomplete search · surface reduction failed at index pair "
+                f"{diagnostic['index_pair']} · {_search_bounds(settings)}"
+            )
         required = diagnostic.get("required_entry_bound")
         limit = diagnostic.get("entry_limit")
         if required is not None and limit is not None:

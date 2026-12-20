@@ -399,3 +399,41 @@ def test_calculator_workflow_records_actual_outputs_and_roles(
         assert manual_event["sources"]["energy"]["attempt_id"] == energy["attempt_id"]
         assert excess["sources"]["references"]["attempt_id"] == references["attempt_id"]
         assert project.load("excess").value_J_per_m2 == derived.value_J_per_m2
+
+
+@pytest.mark.parametrize("cap", [0, 1])
+def test_partial_index_failure_records_no_search_result(tmp_path, material, monkeypatch, cap):
+    from calm.exceptions import CanonicalGaussReductionInvariantError
+    from calm.interface.matching import _surface_orbits
+
+    a = surfaces(material).one()
+    b = surfaces(calm.tutorial_structure("ni")).one()
+    controls = dict(max_principal_strain=0.06, surface_symmetry_mode="identity_only")
+    lower = calm.search_interfaces(a, b, max_supercell_index=1, **controls)
+    assert lower.complete and len(lower) > 0
+
+    # Only one of the three index-two HNFs of A fails. Index one remains
+    # searchable and can fill the entire requested shortlist by itself.
+    original = _surface_orbits.oriented_gauss_reduce_2d
+    attempts = []
+
+    def reduce_member(basis, **kwargs):
+        if np.isclose(abs(np.linalg.det(basis)), 2 * a.area, rtol=1e-10, atol=0):
+            attempts.append(basis.copy())
+            if len(attempts) == 1:
+                raise CanonicalGaussReductionInvariantError("failed verification")
+        return original(basis, **kwargs)
+
+    monkeypatch.setattr(_surface_orbits, "oriented_gauss_reduce_2d", reduce_member)
+    with calm.open_project(tmp_path) as project, project._record():
+        with pytest.raises(calm.IncompleteSearchError) as caught:
+            calm.search_interfaces(a, b, max_supercell_index=2, max_candidates=cap, **controls)
+    assert len(attempts) == 3
+    assert caught.value.diagnostic["index_pair"] == (2, 2)
+    assert caught.value.diagnostic["reduction_failed"] == (1, 0)
+    with calm.open_project(tmp_path, read_only=True) as reader:
+        [attempt] = reader.history()
+        assert attempt["status"] == "failed" and attempt["outputs"] == ()
+        assert attempt["failure"]["type"] == "IncompleteSearchError"
+        assert reader.searches().count() == 0
+        assert reader.candidates().count() == 0

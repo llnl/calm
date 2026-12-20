@@ -95,6 +95,18 @@ def search_interfaces(
             CorrespondenceEnumerationLimitError,
         )
 
+        from calm.interface.matching._orchestrator import SurfaceReductionError
+
+        if isinstance(exc, SurfaceReductionError):
+            raise IncompleteSearchError(
+                str(exc),
+                settings=requested_settings,
+                diagnostic={
+                    "error": str(exc),
+                    "index_pair": exc.index_pair,
+                    "reduction_failed": exc.failed,
+                },
+            ) from exc
         too_wide = isinstance(exc, ValueError) and "too large for finite enumeration" in str(exc)
         if not isinstance(exc, CorrespondenceEnumerationLimitError) and not too_wide:
             raise

@@ -12,7 +12,7 @@ Import: ``calm.search_interfaces``. Match the top face of A to the bottom face o
 
 .. calm-signature:: calm.search_interfaces
 
-Pass ``settings`` or standalone keyword controls. Mixing them raises ``TypeError``. The inclusive strain cutoff tests the maximum absolute principal log mismatch of each unstrained pair. See the :ref:`Mg/ZnO comparison <sec-selection-compare-search-limits-on-mg-and-zno>`. Returns a completed search even if no candidates are admitted or retained. A computational bound that prevents completion raises ``calm.IncompleteSearchError``. ``max_candidates`` limits retention, not the population used to determine the Pareto front.
+Pass ``settings`` or standalone keyword controls. Mixing them raises ``TypeError``. The inclusive strain cutoff tests the maximum absolute principal log mismatch of each unstrained pair. See the :ref:`Mg/ZnO comparison <sec-selection-compare-search-limits-on-mg-and-zno>`. Returns a completed search even if no candidates are admitted or retained. CALM raises ``calm.IncompleteSearchError`` if a computational bound or failed surface reduction prevents coverage of the requested domain. For a reduction failure, the exception’s ``diagnostic`` gives the affected ``index_pair`` and the counts of unresolved cells on A and B in ``reduction_failed``. Exclusion by ``cond_max`` is a completed screening decision. Reopening a saved search preserves its original audit. Rerun an earlier search with nonzero ``reduction_failed`` counts to check coverage under the current implementation. ``max_candidates`` limits retention, not the population used to determine the Pareto front.
 
 .. _sec-search-api-searchsettings:
 

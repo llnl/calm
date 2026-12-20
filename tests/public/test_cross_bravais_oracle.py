@@ -173,3 +173,26 @@ def test_bounded_public_search_matches_independent_bravais_oracle(
     assert interface.n_atoms == ia * a.n_atoms + ib * b.n_atoms
     assert len(interface.side_a_indices) == ia * a.n_atoms
     assert len(interface.side_b_indices) == ib * b.n_atoms
+
+
+@pytest.mark.parametrize("offset", [0.0, -7.5e-13, -2e-12, 7.5e-13])
+def test_index_one_self_match_survives_half_shear(offset):
+    """The identity correspondence has zero mismatch for every input shear."""
+    for shear in (0, -1):
+        # A common integer basis change leaves all Cartesian sites fixed.
+        atoms = Atoms(
+            "LiON",
+            positions=[[0.11, 0.31, 0.21], [0.41, 0.1, 2.21], [0.55, 0.5, 4.7]],
+            cell=[[1, 0, 0], [0.5 + offset + shear, 1, 0], [0, 0, 8]],
+            pbc=True,
+        )
+        slab = calm.generate_surfaces(atoms, miller=(0, 0, 1), layers=2)[0]
+        result = calm.search_interfaces(
+            slab, slab, max_supercell_index=1, max_principal_strain=0.01
+        )
+        assert result.complete and result.n_admitted == result.n_retained > 0
+        for side in ("surface_A", "surface_B"):
+            assert result.audit[side][0]["reduction_failed"] == 0
+        identity, = [c for c in result if np.array_equal(c.supercell_a, c.supercell_b)]
+        assert identity.max_principal_strain < NUMERICAL_TOL
+        assert identity.build().n_atoms == 2 * slab.n_atoms
