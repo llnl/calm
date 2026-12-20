@@ -45,7 +45,8 @@ or establish [thermodynamic stability](reference/supported-scope.md).
 
 ## Using CALM
 
-- [Install CALM](install.md) and [build your first interface](learn/first-interface.md).
+- [Install the science extra](install.md) and [build and export one geometry](use/build-refine.md#construct-one-candidate).
+- [Build and save your first study](learn/first-interface.md) with the science and project extras. Reopen the chosen build without repeating the search.
 - [Adjust strain sharing, registry or gap](use/build-refine.md#construct-one-candidate) for a selected match.
 - [Diagnose an empty or incomplete search](use/searches.md#diagnose-an-empty-or-incomplete-search) or [check a geometry problem](reference/troubleshooting-geometry.md).
 - [Read the theory](understand/overview.md) for the crystallographic assumptions and strain conventions.

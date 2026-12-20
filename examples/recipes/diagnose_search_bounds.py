@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from ase.build import bulk
+from ase.geometry import find_mic
 
 import calm
 from examples._support import parse_args, prepare_directory
@@ -66,6 +67,40 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
     destination = output / "retained-matches.csv"
     search.write_table(destination)
     print(f"\nWrote {destination}")
+    compare_contacts(search, output)
+
+
+def compare_contacts(search: calm.InterfaceSearchResult, output: Path) -> None:
+    """Compare the two index-one geometries at one common build setting."""
+    pairings = []
+    for candidate in search:
+        interface = candidate.build(alpha=0.5, gap=2.0, periodic_gap=2.0, translation=(0, 0))
+        atoms = interface.to_ase()
+        magnesium = atoms[interface.side_a_indices]
+        zinc_oxide = atoms[interface.side_b_indices]
+        # Each outer plane has one atom in this index-one example.
+        mg_top = max(magnesium, key=lambda site: site.z)
+        mg_bottom = min(magnesium, key=lambda site: site.z)
+        oxygen = min(zinc_oxide, key=lambda site: site.z)
+        zinc = max(zinc_oxide, key=lambda site: site.z)
+        inside_offset = oxygen.position - mg_top.position
+        boundary_offset = mg_bottom.position + atoms.cell[2] - zinc.position
+        _, inside_xy = find_mic([*inside_offset[:2], 0.0], atoms.cell, pbc=(True, True, False))
+        _, boundary_xy = find_mic([*boundary_offset[:2], 0.0], atoms.cell, pbc=(True, True, False))
+        print(f"\n{candidate.occurrence_id}")
+        print(f"  Mg top to O bottom: gap {inside_offset[2]:.3f} Å, lateral offset {inside_xy:.3f} Å")
+        print(f"  Zn top to next Mg bottom: gap {boundary_offset[2]:.3f} Å, "
+              f"lateral offset {boundary_xy:.3f} Å")
+        pairings.append((inside_xy < 1e-6, interface))
+
+    # Choose the stated geometric target, oxygen atop Mg at the inner contact.
+    # Keep the hollow pairing for comparison at these same build settings.
+    if sorted(atop for atop, _ in pairings) != [False, True]:
+        raise RuntimeError("Expected one atop and one alternative pairing.")
+    for atop, interface in pairings:
+        label = "selected-atop" if atop else "alternative-hollow"
+        structure, companion = calm.export(interface, output / f"{label}.vasp", metadata="json")
+        print(f"Wrote {structure} and {companion}")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ Candidate selection and search limits
 
 For a fixed pair of terminations, the index, strain and atom limits determine which matches enter the comparison. The retention limit controls how many of them you can inspect.
 
-The :download:`standalone script <../examples/selection.py>` runs the search, writes a shortlist CSV and saves the search in ``study.calm``.
+The :download:`saved-study script <../examples/selection.py>` runs the search, writes a shortlist CSV and saves the search in ``study.calm``.
 
 .. _sec-selection-search-an-ordered-surface-pair:
 
@@ -149,7 +149,20 @@ Build both primitive pairs at the same fractional translation to see what the sc
 
 Raising the index bound to eight admits two more pairs, each of index seven on both sides. They cost 84 atoms without reducing the mismatch. An 80-atom budget excludes them before ranking. For this comparison, keeping both small matches is more informative than raising the index.
 
-Inspect ``outputs/retained-matches.csv`` in the work directory. It contains the two index-one choices from the fourth row. Use ``occurrence_id`` to distinguish them. The geometry cannot establish whether this polar cut is stable or which orientation binds more strongly.
+The recipe builds both index-one occurrences with two 2 Å gaps, midpoint
+strain partition and zero fractional translation. Its lateral offsets use
+the nearest in-plane periodic image. Check Mg top to O bottom inside the
+cell, then Zn top to Mg bottom across the boundary. At these settings
+the offsets are near zero for both contacts in the atop pairing and about
+1.865 Å for both in the hollow pairing.
+
+If your geometric target is O over Mg inside the cell, inspect
+``outputs/selected-atop.vasp``. Keep ``outputs/alternative-hollow.vasp``
+for comparison. Match each JSON companion's ``occurrence_id`` to its row
+in ``outputs/retained-matches.csv`` and use ``output_to_source`` to map atom
+order. The table records both choices. To recover a build directly from
+its saved occurrence, use :doc:`projects`. These coordinates describe a
+geometric preference at one registry and cannot establish relative stability.
 
 .. _sec-selection-follow-a-calculation:
 

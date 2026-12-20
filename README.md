@@ -6,19 +6,33 @@ surface generation, candidate search, periodic bicrystal construction, strain
 partitioning, registry refinement, relaxation, and reference-based energetics.
 Snapshot projects are optional.
 
+Both routes use bundled LiF/Li₂O structures and run without a calculator.
+Run the commands from the checkout root.
+
+**Build and export one geometry**
+
 ```bash
-conda env create -f environments/calm.yml
-conda activate calm
-python -m pip install -e ".[project]"
-python environments/validate_environment.py --profile science
+python -m pip install -e ".[science]"
+python examples/standalone/build_without_project.py
+```
+
+Choose the contact faces, search within explicit bounds, build a candidate and
+export `first-interface.vasp` with its JSON companion to the current directory.
+Use an empty working directory and the script's full path to repeat the run.
+
+**Save and reopen a study**
+
+```bash
+python -m pip install -e ".[science,project]"
 python examples/01_first_interface.py \
   --work-dir examples/work/first-interface
 ```
 
-The first tutorial uses package-owned LiF/Li₂O structures and no calculator.
-It saves a named snapshot and exports the constructed interface.
-Follow the [numbered examples](examples/README.md) to compare candidates and calculate adhesion,
-then [optional snapshot workflows](sphinx-manual/source/projects.rst).
+Save the search and build by name in `first-interface.calm/` under the work
+directory. Find the VASP export and its companion under `outputs/`.
+Follow the [numbered examples](examples/README.md) to reopen, compare and
+select an exact occurrence, then refine a model and calculate adhesion.
+See [installation](sphinx-manual/source/install.rst) for Conda setup.
 
 ## Documentation
 

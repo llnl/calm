@@ -32,6 +32,7 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
         picked = project.create_selection("build-order", query)
         row, = picked.page()
         candidate = project.load(row)
+        chosen_occurrence = candidate.occurrence_id
         geometry = candidate.build(
             settings=calm.BuildSettings(alpha=0.5, gap=2.4, periodic_gap=3.0),
         )
@@ -42,7 +43,8 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
         saved = reader.load("as-built")
         fixed = reader.load("build-order")
         original, = fixed.page()
-        if saved.candidate.occurrence_id != reader.load(original).occurrence_id:
+        if (saved.candidate.occurrence_id != chosen_occurrence
+                or reader.load(original).occurrence_id != chosen_occurrence):
             raise RuntimeError("Reopened geometry did not use the saved occurrence.")
         lineage = reader.lineage("as-built", direction="upstream")
         # A full manifest includes the tracked external export.

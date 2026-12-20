@@ -1,15 +1,12 @@
 """Build and export a LiF/Li2O interface without a Project or calculator.
 
-Run from the repository root (after installing CALM's scientific dependencies):
-
-    python examples/standalone/build_without_project.py
+Run in a fresh directory after installing CALM with its science extra.
+Use the path to this script from your checkout.
 """
 
 from __future__ import annotations
 
-from ase.io import write
-
-from calm import generate_surfaces, search_interfaces, tutorial_structure
+from calm import export, generate_surfaces, search_interfaces, tutorial_structure
 
 
 def main() -> None:
@@ -37,18 +34,21 @@ def main() -> None:
         mismatch_weight=0.5,
     )
     print(search)
-    print("First candidate:", search.candidates[0])
+    candidate = search.best
+    if candidate is None:
+        raise RuntimeError(search.summary())
+    print("First candidate:", candidate)
 
     # Set both contact gaps explicitly in the periodic cell.
-    interface = search.candidates[0].build(
+    interface = candidate.build(
         alpha=0.5,
         gap=1.5,
         periodic_gap=1.5,
         translation=(0.0, 0.0),
     )
     print(interface)
-    write("first-interface.vasp", interface.to_ase(), format="vasp")
-    print("Wrote first-interface.vasp")
+    structure, companion = export(interface, "first-interface.vasp", metadata="json")
+    print(f"Wrote {structure} and {companion}")
 
 
 if __name__ == "__main__":

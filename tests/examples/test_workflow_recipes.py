@@ -2,6 +2,7 @@
 
 import ast
 import csv
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -66,6 +67,29 @@ def test_diagnose_search_bounds(run_recipe):
     assert "Index 8, at most 1000 atoms, 4 admitted" in large
     assert large.count("7 × 7 indices, 84 atoms, mismatch 0.01270, Pareto False") == 2
     assert small.count("1 × 1 indices, 12 atoms, mismatch 0.01270, Pareto True") == 2
+
+
+    from ase.geometry import find_mic
+    from ase.io import read
+
+    hollow_offset = np.sqrt(3.209 * 3.250 / 3)
+    exported_ids = set()
+    for name, lateral in (("selected-atop", 0.0), ("alternative-hollow", hollow_offset)):
+        base = root / "outputs" / f"{name}.vasp"
+        member, = json.loads(base.with_suffix(".vasp.json").read_text())["members"]
+        exported_ids.add(member["occurrence_id"])
+        assert sorted(member["output_to_source"]) == list(range(12))
+        atoms = read(base)
+        positions = {s: [a.position for a in atoms if a.symbol == s] for s in ("Mg", "O", "Zn")}
+        mg_top = max(positions["Mg"], key=lambda xyz: xyz[2])
+        mg_bottom = min(positions["Mg"], key=lambda xyz: xyz[2])
+        oxygen = min(positions["O"], key=lambda xyz: xyz[2])
+        zinc = max(positions["Zn"], key=lambda xyz: xyz[2])
+        for delta in (oxygen - mg_top, mg_bottom + atoms.cell[2] - zinc):
+            assert delta[2] == pytest.approx(2.0, abs=1e-9)
+            _, xy = find_mic([*delta[:2], 0.0], atoms.cell, pbc=(True, True, False))
+            assert xy == pytest.approx(lateral, abs=1e-8)
+    assert exported_ids == {row["occurrence_id"] for row in rows}
 
 
 def test_audit_geometry_project(run_recipe):

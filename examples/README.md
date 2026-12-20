@@ -2,8 +2,14 @@
 
 Choose a route:
 
-- **New to CALM:** run [01: build](01_first_interface.py), [02: compare](02_compare_candidates.py),
-  then [03: refine and evaluate](03_refine_relax_evaluate.py). Each lesson can run on its own.
+- **Build and export one geometry:** install the science extra and run the
+  [standalone build](standalone/README.md). Choose faces, search, build and
+  export a POSCAR with its occurrence metadata.
+- **Save a study for later:** install the science and project extras. Run
+  [01: build](01_first_interface.py), [02: compare](02_compare_candidates.py),
+  then [03: refine and evaluate](03_refine_relax_evaluate.py). Each lesson
+  runs independently. Save the search or selection if you need to recover
+  an exact occurrence.
 - **Working on a specific task:** use the [recipes](recipes/README.md) for slab
   thickness, search bounds and tables, project verification, or inspecting a
   nonconverged relaxation.
@@ -13,8 +19,9 @@ Choose a route:
 
 ## Set up once
 
-From the checkout root, in your activated Python environment, install the
-scientific and project dependencies.
+From the checkout root, install `python -m pip install -e ".[science]"` for
+the standalone geometry examples and the first two recipes. For the numbered
+lessons or a recipe that opens a Project, install both extras.
 
 ```bash
 python -m pip install -e ".[science,project]"

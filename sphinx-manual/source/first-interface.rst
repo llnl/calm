@@ -3,7 +3,7 @@ Save and recover an exact lattice match
 
 Build a periodic LiF(100)/Li₂O(100) bicrystal, export it as a VASP POSCAR and inspect its two chemically distinct contacts.
 
-The :download:`standalone script <../examples/first-interface.py>` requires the ``science`` and ``project`` extras. Run it in an empty directory. It writes to ``my-first-interface/``.
+The :download:`standalone script <../examples/first-interface.py>` requires the ``science`` and ``project`` extras. Run it in an empty directory. Run ``python first-interface.py``. It writes to ``my-first-interface/``, with the project under ``first-interface.calm/`` and the POSCAR and its JSON companion under ``outputs/``. The tables shown below come from the checkout lesson. For the geometry-only route with the science extra, see :doc:`getting-started`.
 
 Each slab has two faces. Inside the cell, the top of LiF meets the bottom of Li₂O. Across the periodic boundary, the top of Li₂O meets the bottom of the next LiF slab. Choosing a cut fixes which atoms each face exposes, so the choice affects both contacts.
 

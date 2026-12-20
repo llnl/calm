@@ -144,7 +144,8 @@ Using CALM
 ----------
 
 :doc:`getting-started`
-   Build a periodic interface from two bulk crystals and export it to ASE or VASP.
+   With the science extra, choose surfaces, search, build and export one geometry.
+   See :doc:`first-interface` for the route that also saves and reopens a study. That route uses the science and project extras.
 
 :doc:`Surfaces <surfaces>` and :doc:`lattice matching <matching>`
    Select terminations, bound the strain and compare candidate supercells.
