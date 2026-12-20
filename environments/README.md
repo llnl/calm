@@ -1,7 +1,7 @@
 # CALM source environment
 
 Use one Conda specification for all source checkouts. It installs the
-scientific dependencies from conda-forge and the MkDocs tools from the
+scientific dependencies from conda-forge and the Sphinx tools from the
 Python `docs` extra via pip. The version ranges in `pyproject.toml` and
 `calm.yml` are not lock files. The separate [package build
 recipe](../conda-recipe/README.md) builds the base package, which requires NumPy only.
@@ -39,63 +39,13 @@ To save projects or run the numbered lessons, install the optional
 
 ## Build the manual
 
-From the checkout root, use the same interpreter as the science examples.
+Use Python 3.12 and the [manual instructions](../sphinx-manual/README.md)
+for pinned dependencies, system fonts, TeX, redirects and download checks.
+The strict HTML build starts with the following command.
 
 ```bash
-python -m mkdocs build --strict
-python -m mkdocs serve
+python -m sphinx -j 1 -n -W --keep-going -b html sphinx-manual/source build/sphinx
 ```
-
-For an existing environment without the documentation tools, install
-`python -m pip install -e ".[docs,science]"` to enable build-time scientific
-examples. For test and notebook tools use
-`python -m pip install -e ".[dev]"`.
-
-CALM uses `mkdocs>=1.6,<2`. New environments created from `calm.yml` and
-the CI documentation jobs disable the Material and ProperDocs migration
-notices. Strict builds still fail on documentation warnings.
-
-In an existing environment, use the same settings for a single build.
-
-```bash
-NO_MKDOCS_2_WARNING=1 DISABLE_MKDOCS_2_WARNING=true python -m mkdocs build --strict
-```
-
-### Verify generated content
-
-MkDocs still handles builds and live preview. To inspect the Markdown before
-rendering, run the same tutorial extractor and API generator independently.
-Choose a new destination outside `docs/` for each run.
-
-```bash
-work=$(mktemp -d)
-python -m engineering.documentation.prepare "$work/manual"
-```
-
-Open `$work/manual/learn/first-interface.md` to see the Python excerpts.
-Preparation reads the numbered scripts without executing them, regenerates
-`reference/api/` from CALM and its public contract, and copies the site assets.
-It leaves the source pages and checked-in API snapshots untouched.
-
-Run the offline documentation tests and build the manual from the checkout root.
-
-```bash
-python -m pytest -q tests/repository/test_documentation_*.py
-python -m mkdocs build --strict
-```
-
-For a separate browser regression check, run the following against that build.
-It requires Chrome or Chromium and access to the manual's MathJax CDN. The
-check uses a temporary profile and serves a copy of the site on loopback.
-It compares code, API descriptions and anchors with the prepared Markdown,
-checks typeset equations and exercises the interactive SVG controls.
-
-```bash
-python -m engineering.documentation.check_browser site
-```
-
-The default executable is `google-chrome`. On macOS, append
-`--chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`.
 
 ## Calculator providers
 
@@ -199,6 +149,6 @@ solving the environments:
 python engineering/qualification/check_source_environments.py --show-current
 ```
 
-See [calculator provider support](../docs/reference/calculator-support.md)
+See [calculator provider support](../sphinx-manual/source/calculators.rst)
 for the distinction between registration, environment availability,
 qualification evidence, and scientific responsibility.

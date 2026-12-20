@@ -35,7 +35,6 @@ def test_repository_root_checker_accepts_the_current_tree() -> None:
         "MANIFEST.in",
         "NOTICE",
         "README.md",
-        "mkdocs.yml",
         "opencode.json",
         "public_api.md",
         "pyproject.toml",

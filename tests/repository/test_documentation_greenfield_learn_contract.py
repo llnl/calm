@@ -15,7 +15,7 @@ from engineering.documentation.tutorial_snippets import excerpts, render_page
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs" / "learn"
 EXPECTED = ROOT / "examples" / "with_project" / "expected"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 STUB_MARKER = "Greenfield reconstruction:"
 SNIPPET_RE = re.compile(r'--8<-- "(?P<path>[^"]+):(?P<section>[^"]+)"')
 
@@ -78,7 +78,7 @@ def test_learn_pages_follow_one_predictable_anatomy() -> None:
 
 
 def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
-    config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    config = (ROOT / "archive/documentation-notes/mkdocs.yml.txt").read_text(encoding="utf-8")
     assert "engineering/documentation/tutorial_snippets.py" in config
     covered = set()
     for lesson, page in PAGES.items():

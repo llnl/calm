@@ -64,8 +64,8 @@ def test_environment_recipes_are_pyproject_derived_runtime_layers() -> None:
     project = pyproject["project"]
     shared = [*project["dependencies"], *project["optional-dependencies"]["science"]]
     documentation = project["optional-dependencies"]["docs"]
-    assert "mkdocs>=1.6,<2" in documentation
-    assert "mkdocs>=1.6,<2" in project["optional-dependencies"]["dev"]
+    assert "Sphinx>=8.1.3,<9" in documentation
+    assert "Sphinx>=8.1.3,<9" in project["optional-dependencies"]["dev"]
     assert project["dependencies"] == ["numpy>=1.26,<3"]
     assert project["optional-dependencies"]["project"] == ["sqlalchemy>=2.0,<3"]
     assert sorted(ENVIRONMENTS.glob("*.yml")) == [ENVIRONMENTS / "calm.yml"]
@@ -74,7 +74,7 @@ def test_environment_recipes_are_pyproject_derived_runtime_layers() -> None:
     assert "  - conda-forge\n  - nodefaults\n" in text
     for requirement in shared:
         assert f"  - {requirement}\n" in text
-    assert "mkdocs" in text
+    assert "Sphinx" in text
     assert text.split("  - pip:\n")[1].splitlines() == [
         f"      - {requirement}" for requirement in documentation
     ]

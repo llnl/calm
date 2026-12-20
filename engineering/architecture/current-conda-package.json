@@ -6,7 +6,7 @@
       "install optional SQLAlchemy project support for snapshots and saved queries."
     ],
     "dev_url": "https://czgitlab.llnl.gov/weitzner/calm",
-    "doc_url": "https://czgitlab.llnl.gov/weitzner/calm/-/tree/main/docs",
+    "doc_url": "https://llnl.github.io/calm/",
     "home": "https://czgitlab.llnl.gov/weitzner/calm",
     "summary": "Canonicalized Affine-invariant Lattice Matching for Interface Models"
   },

@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 
 
 def _contract() -> dict[str, object]:
@@ -16,7 +16,7 @@ def _contract() -> dict[str, object]:
 
 
 def test_understand_navigation_is_ordered_by_user_interpretation() -> None:
-    text = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    text = (ROOT / "archive/documentation-notes/mkdocs.yml.txt").read_text(encoding="utf-8")
     ordered = (
         "understand/overview.md",
         "understand/surface-models.md",
@@ -62,7 +62,7 @@ def test_matching_and_partitioning_open_with_the_general_model() -> None:
 
 
 def test_math_rendering_support_remains_available() -> None:
-    mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    mkdocs = (ROOT / "archive/documentation-notes/mkdocs.yml.txt").read_text(encoding="utf-8")
     assert "pymdownx.arithmatex" in mkdocs
     assert "javascripts/mathjax.js" in mkdocs
     assert (DOCS / "javascripts" / "mathjax.js").is_file()

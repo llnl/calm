@@ -8,7 +8,8 @@ The build requires LaTeX with the `preview` and `stix2` packages and
 ```sh
 python -m pip install -e ".[science,project,plot,dataframe]"
 python -m pip install -r engineering/ci/requirements-sphinx-py312.txt
-python -m sphinx -j 1 -n -W --keep-going -b html sphinx-manual/source build/sphinx
+python -m sphinx -j 1 -n -W --keep-going -b html -d build/doctrees sphinx-manual/source build/sphinx
+python engineering/documentation/add_sphinx_redirects.py build/sphinx
 python engineering/documentation/check_sphinx_links.py build/sphinx
 MPLBACKEND=Agg python engineering/documentation/check_sphinx_examples.py
 python -m http.server 8001 --bind 127.0.0.1 --directory build/sphinx
@@ -18,49 +19,47 @@ Use one Sphinx worker. Sphinx 8.2.3's parallel equation renderer can share
 temporary files between workers. Rebuild into an empty output directory
 when changing fonts or the LaTeX template.
 
-The Sphinx signature directives read the public CALM objects using
-the same signature formatter used in MkDocs. Update a function or method
-signature in Python. Keep scientific explanations and example output in
-the manual. Reused MkDocs diagrams are copied under `source/_static/figures`
-for the Sphinx build. Synchronize a reused asset if its source
-figure changes.
+Use fresh output directories. Redirect generation refuses to overwrite files.
+The Sphinx signature directives read the public contract and runtime objects.
+Update both the toctree in `source/index.rst` and `source/navigation.json`
+when moving pages. Update `engineering/documentation/sphinx_redirects.json`
+and `sphinx_fragments.json` when a legacy topic changes destination.
 
-When moving or adding a page, update both the toctree in `source/index.rst`
-and the sidebar entries in `source/navigation.json`.
+## Historical sources
 
-The GitHub Actions Sphinx check builds the manual, checks internal
-links and assets, and runs every downloadable example in a fresh
-directory. The job has no deployment step.
+The Markdown manual under `docs/` was retired at the transition from
+`5d90e9c`. Its configuration is a text fixture under
+`archive/documentation-notes/`. The historical Markdown contract and
+offline tests preserve scientific examples and prior navigation evidence.
+Only Sphinx produces the public manual. Figure generators still write to
+`docs/assets/figures/`. Copy changed figures to `source/_static/figures/`
+and check byte parity with the repository tests.
 
+## GitHub Pages
 
-## Review the Pages artifact
+Push and pull request checks build, validate and upload **review HTML only**.
+For a local preview, extract `calm-pages-review` into a directory named
+`calm` and serve its parent on loopback. Check `/calm/` and search,
+equations, figures and downloads. Canonical links use
+`https://llnl.github.io/calm/`. Source links use the workflow commit.
 
-Use the strict build above with an output directory named `calm` inside
-a disposable staging directory. Set `CALM_SITE_URL` to the review URL
-ending in `/calm/`, `CALM_REPO_URL` to the repository URL and
-`CALM_SOURCE_REVISION` to the full commit SHA. Run the redirect generator
-before checking links.
+Before publishing, a repository administrator must confirm the Pages URL,
+choose **Settings → Pages → Build and deployment → Source → GitHub Actions**
+and restrict the **github-pages** environment to the trusted default branch.
+Require deployment review and prevent self-approval where supported.
+Confirm repository and organization policies permit Pages and OIDC.
+Review any existing site and obtain publication approval before dispatch.
 
-```sh
-python engineering/documentation/add_sphinx_redirects.py /tmp/calm-review/calm
-python engineering/documentation/check_sphinx_links.py /tmp/calm-review/calm
-python -m http.server 8002 --bind 127.0.0.1 --directory /tmp/calm-review
-```
+Only a maintainer with write access should run **Actions → Publish CALM manual
+→ Run workflow**, selecting the reviewed default branch in `llnl/calm`.
+The manual workflow rebuilds the selected revision. Its read-only job checks
+the site and examples before packaging. Only the dependent environment job
+can write Pages and request an identity token. Approve that job after checking
+the SHA and build log. No personal token is required.
 
-Visit [the local Pages preview](http://127.0.0.1:8002/calm/). Check search,
-figures, equations, downloads, source links, and legacy redirects at desktop
-and mobile widths. The Sphinx workflow also produces a downloadable
-`calm-pages-review` artifact. Extract it into the `calm/` directory. The review artifact uses the local
-preview URL for canonical links. Rebuild with the approved canonical URL
-before any publication.
-
-Legacy redirects forward query strings and fragments. A fragment only lands
-on a heading when its ID still exists on the destination page. The retired
-datasets and campaigns guide points to the current scope page.
-
-The retained MkDocs manual can be checked with
-the following command after installing `.[docs,science]`.
-
-```sh
-NO_MKDOCS_2_WARNING=1 DISABLE_MKDOCS_2_WARNING=true python -m mkdocs build --strict
-```
+Confirm the deployment SHA and environment URL on the run. At that URL,
+check the canonical link, a source link, search, a rendered strain equation,
+a figure and a downloadable example. Open
+`use/searches/?check=1#compare-search-limits-on-mg-and-zno` and verify that
+the Mg/ZnO section opens with the query intact. JavaScript resolves moved
+sections. Without it the fallback opens the topic page.

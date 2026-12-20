@@ -35,7 +35,7 @@ CALM starts quiet. Look at the bottom of 01 and 03 for
 just for the larger search. Lesson 03 uses `calm.verbosity("quiet")` during
 the saves. On the command line, blank lines separate the lesson stages.
 Stage headings and CALM updates go to standard error. The scripts print
-results and file locations to standard output. See [Follow a calculation](../../docs/use/searches.md#follow-a-calculation)
+results and file locations to standard output. See [Follow a calculation](../../sphinx-manual/source/selection.rst#follow-a-calculation)
 to capture the two streams separately.
 
 The default working directories are under `examples/work/`. To repeat a
@@ -63,7 +63,7 @@ with calm.open_project("examples/work/first-interface/first-interface.calm", rea
     print(interface.stage, interface.n_atoms, interface.area_A2)
 ```
 
-[Walk through the build](../../docs/learn/first-interface.md) or continue to
+[Walk through the build](../../sphinx-manual/source/first-interface.rst) or continue to
 [02_compare_candidates.py](02_compare_candidates.py).
 
 ## 02 · Compare candidates without a calculator
@@ -85,7 +85,7 @@ stops and leaves the saved search available.
 For a plot, install the `plot` extra and add `--plot` to the command above.
 Choose a new `--work-dir` if you already ran this example.
 `search.plot("pareto")` highlights the full front in `outputs/candidate-pareto.png`.
-[Explore the selection rules](../../docs/learn/compare-candidates.md)
+[Explore the selection rules](../../sphinx-manual/source/compare.rst)
 or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
 
 ## 03 · Refine, relax and evaluate with ASE EMT
@@ -114,11 +114,11 @@ In `examples/work/refine-relax-evaluate/outputs/`, check convergence in
 energy per area averaged over two periodic contacts. To check the value in
 eV/Å², subtract the raw interface energy from the sum of both reference
 energies and divide by twice the contact area printed by the script.
-[Review the reference calculation](../../docs/learn/refine-relax-evaluate.md).
+[Review the reference calculation](../../sphinx-manual/source/adhesion.rst).
 
 ## Reference
 
-The [public API reference](../../docs/reference/public-api.md) lists the supported operations.
+The [public API reference](../../sphinx-manual/source/api.rst) lists the supported operations.
 
 Each lesson writes `outputs/run-summary.json` beside its exports. The
 [expected results](expected/) describe the files and checks for each lesson.

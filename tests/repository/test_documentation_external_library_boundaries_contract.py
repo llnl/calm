@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 ARCHIVE = ROOT / "archive" / "documentation-notes"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 
 
 def test_detailed_adapter_notes_remain_outside_mkdocs_and_engineering() -> None:

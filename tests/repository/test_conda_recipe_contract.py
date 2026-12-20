@@ -91,7 +91,7 @@ def test_conda_readme_marks_local_and_publication_boundaries() -> None:
 
 def test_greenfield_contract_keeps_conda_maintenance_out_of_user_installation() -> None:
     documentation = json.loads(
-        (ROOT / "engineering" / "architecture" / "current-documentation-site.json").read_text(
+        (ROOT / "engineering" / "architecture" / "historical-markdown-site.json").read_text(
             encoding="utf-8"
         )
     )

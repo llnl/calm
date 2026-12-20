@@ -7,7 +7,7 @@ description: Inspect or design CALM visual presentation for scientific plots, in
 
 Use the relevant renderer, its source data and actual output where available.
 Start with `calm/viz/` or `examples/with_project/02_compare_candidates.py`.
-Consult `docs/reference/units-conventions.md` for scientific meaning and S09
+Consult `sphinx-manual/source/conventions.rst` for scientific meaning and S09
 in `design/project-redesign.md` for proposed features.
 
 - **Figures.** Compare plotted values and population with the underlying

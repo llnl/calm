@@ -107,7 +107,7 @@ _FORBIDDEN_VALIDATOR_FRAGMENTS = (
 _REQUIRED_README_FRAGMENTS = (
     "one primary provider",
     "calm.yml",
-    "python -m mkdocs build --strict",
+    "python -m sphinx -j 1 -n -W",
     "python -m pip install -e . --no-deps",
     "python environments/validate_environment.py --profile science",
     "python environments/validate_environment.py --profile base",
@@ -293,9 +293,6 @@ def _expected_recipe(
         f"name: {environment_name}",
         "channels:",
         *[f"  - {channel}" for channel in channels],
-        "variables:",
-        '  NO_MKDOCS_2_WARNING: "1"',
-        '  DISABLE_MKDOCS_2_WARNING: "true"',
         "dependencies:",
         f"  - python{python_spec}",
         *[f"  - {requirement}" for requirement in shared_requirements],
@@ -647,7 +644,7 @@ def validate(
         errors.append(f"could not read environments/README.md: {exc}")
         readme = ""
     for fragment in _REQUIRED_README_FRAGMENTS:
-        if fragment not in readme:
+        if fragment.lower() not in readme:
             errors.append(
                 f"environments/README.md must contain {fragment!r}"
             )

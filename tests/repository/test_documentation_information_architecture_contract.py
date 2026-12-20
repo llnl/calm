@@ -9,8 +9,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-MKDOCS = ROOT / "mkdocs.yml"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+MKDOCS = ROOT / "archive/documentation-notes/mkdocs.yml.txt"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 STUB_MARKER = "Greenfield reconstruction:"
 
 

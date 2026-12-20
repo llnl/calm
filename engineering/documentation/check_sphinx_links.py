@@ -24,8 +24,25 @@ def check_site(root: Path) -> int:
     if not pages or root / "index.html" not in pages:
         raise ValueError(f"No built Sphinx site at {root}")
     errors = []
+    routes = json.loads(Path(__file__).with_name("sphinx_redirects.json").read_text())
+    fragments = json.loads(Path(__file__).with_name("sphinx_fragments.json").read_text())
+    for route in routes:
+        redirect = pages.get(root / route / "index.html")
+        if redirect is None or redirect.find(id="fragments") is None:
+            errors.append(f"Missing redirect for {route}")
+            continue
+        if json.loads(redirect.find(id="fragments").string) != fragments.get(route, {}):
+            errors.append(f"Stale fragment map for {route}")
+        for key, destination in fragments.get(route, {}).items():
+            stem, _, anchor = destination.partition("#")
+            target_page = pages.get(root / f"{stem}.html")
+            if target_page is None or (anchor and not target_page.find(id=anchor)):
+                errors.append(f"{route}#{key} → {destination}")
     expected_pages = {f"{page.stem}.html" for page in SOURCE.glob("*.rst")}
     home = pages[root / "index.html"]
+    for anchor in ("coherent-solidsolid-interfaces", "using-calm"):
+        if not home.find(id=anchor):
+            errors.append(f"Missing legacy home anchor: {anchor}")
     nav_pages = {
         urlsplit(link["href"]).path or "index.html"
         for link in home.select("nav[aria-label=Documentation] details a[href]")

@@ -37,9 +37,9 @@ See [installation](sphinx-manual/source/install.rst) for Conda setup and
 
 ## Documentation
 
-The [Sphinx manual](sphinx-manual/README.md) is the primary documentation
+The [Sphinx manual](sphinx-manual/README.md) is the sole documentation
 source. Use its instructions to build, preview, and check documentation
-changes. The MkDocs manual remains available during the transition.
+changes.
 
 ## Install optional components
 

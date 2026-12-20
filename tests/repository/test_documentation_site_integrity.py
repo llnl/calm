@@ -12,7 +12,7 @@ import unicodedata
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 
 sys.path.insert(0, str(ROOT / "engineering" / "documentation"))
 import api_reference_manifest as api_reference  # noqa: E402
@@ -230,7 +230,7 @@ def test_mkdocs_contains_only_greenfield_user_pages_and_generated_reference() ->
 
     collect(contract["navigation"])
     expected = {row["path"] for row in entries}
-    nav = _text(ROOT / "mkdocs.yml")
+    nav = _text(ROOT / "archive/documentation-notes/mkdocs.yml.txt")
     actual = set(re.findall(r"(?<![A-Za-z0-9_./-])([A-Za-z0-9_./-]+\.md)", nav))
     assert actual == expected
 

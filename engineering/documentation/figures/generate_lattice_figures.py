@@ -165,7 +165,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--output-dir",
         type=Path,
         default=DEFAULT_OUTPUT,
-        help="SVG output directory (defaults to the MkDocs figure tree)",
+        help="SVG output directory (defaults to the shared figure tree)",
     )
     parser.add_argument(
         "--check",
@@ -185,7 +185,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if engineering_only and output_dir == PUBLIC_OUTPUT.resolve():
         print(
             "engineering-only lattice recipes require --output-dir outside "
-            "the public MkDocs asset tree: " + ", ".join(engineering_only),
+            "the public shared asset tree: " + ", ".join(engineering_only),
             file=sys.stderr,
         )
         return 2

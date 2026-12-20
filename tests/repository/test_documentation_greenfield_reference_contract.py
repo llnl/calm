@@ -15,7 +15,7 @@ from calm.interface.energy.contract import (
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 REFERENCE = DOCS / "reference"
 
 

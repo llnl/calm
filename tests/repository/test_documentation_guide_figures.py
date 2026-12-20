@@ -31,7 +31,7 @@ def test_guide_assets_match_their_owners_and_regenerate(monkeypatch, tmp_path):
     import generate_guide_figures as tool
 
     contract = json.loads(
-        (ROOT / "engineering/architecture/current-documentation-site.json").read_text()
+        (ROOT / "engineering/architecture/historical-markdown-site.json").read_text()
     )
     owners = {
         Path(f["path"]).name: f["owner"]

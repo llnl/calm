@@ -5,7 +5,6 @@ stages:
   - preflight
   - test
   - coverage
-  - docs
   - build
   - deploy
 
@@ -16,9 +15,6 @@ variables:
   CALM_CI_RUNTIME_BASE: "/var/tmp"
   PYTHONNOUSERSITE: "1"
   MPLBACKEND: "Agg"
-  CALM_REPO_URL: "$CI_PROJECT_URL"
-  CALM_REPO_NAME: "$CI_PROJECT_PATH"
-  CALM_EDIT_URI: "-/edit/$CI_DEFAULT_BRANCH/docs/"
 
 # -----------------
 # Interpreter and package-index preflight
@@ -182,36 +178,6 @@ qualification:linux-py311-contract:
     expire_in: 4 weeks
 
 # -----------------
-# Docs build
-# -----------------
-
-docs:mkdocs:
-  stage: docs
-  variables:
-    NO_MKDOCS_2_WARNING: "1"
-    DISABLE_MKDOCS_2_WARNING: "true"
-  tags:
-    - dane
-    - shell
-  timeout: 10m
-  id_tokens:
-    SITE_ID_TOKEN:
-      aud: https://lc.llnl.gov/gitlab
-  before_script:
-    - source engineering/ci/bootstrap_python.sh
-  script:
-    - engineering/ci/install_requirements.sh engineering/ci/requirements-docs-py311.txt
-    - $CALM_CI_PYTHON -m mkdocs build --strict
-  after_script:
-    - engineering/ci/capture_environment.sh
-  artifacts:
-    when: always
-    paths:
-      - site/
-      - build/ci/
-    expire_in: 1 week
-
-# -----------------
 # Package build
 # -----------------
 
@@ -241,41 +207,6 @@ build:dist:
       - dist/
       - build/ci/
     expire_in: 1 week
-
-# -----------------
-# GitLab Pages
-# -----------------
-
-pages:
-  stage: deploy
-  variables:
-    NO_MKDOCS_2_WARNING: "1"
-    DISABLE_MKDOCS_2_WARNING: "true"
-  tags:
-    - dane
-    - shell
-  timeout: 10m
-  id_tokens:
-    SITE_ID_TOKEN:
-      aud: https://lc.llnl.gov/gitlab
-  before_script:
-    - source engineering/ci/bootstrap_python.sh
-  script:
-    - engineering/ci/install_requirements.sh engineering/ci/requirements-docs-py311.txt
-    - test -n "${CI_PAGES_URL:-}"
-    - CALM_SITE_URL="${CI_PAGES_URL%/}/" $CALM_CI_PYTHON -m mkdocs build --strict --site-dir public
-  after_script:
-    - engineering/ci/capture_environment.sh
-  pages: true
-  artifacts:
-    when: always
-    paths:
-      - public
-      - build/ci/
-    expire_in: 1 week
-  rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      when: on_success
 
 # -----------------
 # Release builds

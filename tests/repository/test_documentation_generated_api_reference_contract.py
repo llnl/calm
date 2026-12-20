@@ -242,7 +242,7 @@ def test_settings_reference_uses_live_constructor_signatures() -> None:
 
 
 def test_mkdocs_emits_every_virtual_page_without_mkdocstrings(monkeypatch) -> None:
-    mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    mkdocs = (ROOT / "archive/documentation-notes/mkdocs.yml.txt").read_text(encoding="utf-8")
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "engineering/documentation/generate_api_reference.py" in mkdocs
     assert all(relative.as_posix() in mkdocs for relative in EXPECTED_PAGES)
@@ -269,7 +269,7 @@ def test_mkdocs_emits_every_virtual_page_without_mkdocstrings(monkeypatch) -> No
         SimpleNamespace(open=lambda path, mode: Capture(path)),
     )
     runpy.run_path(
-        str(DOCUMENTATION_BUILD / "generate_api_reference.py"),
+        str(ROOT / "archive/documentation-notes/generate_api_reference.py.txt"),
         run_name="__main__",
     )
     assert emitted == manifest.rendered_pages()

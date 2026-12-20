@@ -1,4 +1,4 @@
-"""Render Sphinx signatures from the same runtime declarations as MkDocs."""
+"""Render Sphinx signatures from the public runtime declarations."""
 
 from __future__ import annotations
 

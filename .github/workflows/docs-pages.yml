@@ -1,4 +1,4 @@
-name: Build documentation for Pages review
+name: Publish CALM manual
 
 on:
   workflow_dispatch:
@@ -6,6 +6,28 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.repository == 'llnl/calm' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     uses: ./.github/workflows/sphinx-check.yml
+    with:
+      package_pages: true
+
+  deploy:
+    needs: build
+    if: github.repository == 'llnl/calm' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy validated HTML
+        id: deployment
+        uses: actions/deploy-pages@v4

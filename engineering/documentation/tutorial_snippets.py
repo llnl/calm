@@ -12,14 +12,10 @@ import json
 from pathlib import Path
 import re
 from textwrap import dedent
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from mkdocs.structure.pages import Page
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "engineering/architecture/current-documentation-site.json"
+CONTRACT = ROOT / "engineering/architecture/historical-markdown-site.json"
 TUTORIALS = json.loads(CONTRACT.read_text(encoding="utf-8"))["tutorial_product"]
 LESSONS = {
     Path(path).relative_to("docs").as_posix(): name
@@ -123,7 +119,3 @@ def render_page(uri: str, markdown: str) -> str:
     source.relative_to(ROOT / "examples")
     snippets = excerpts(lesson, source.read_text(encoding="utf-8"))
     return DIRECTIVE.sub(lambda m: f"```python\n{snippets[m[2]]}\n```", markdown)
-
-
-def on_page_markdown(markdown: str, *, page: Page, **kwargs: object) -> str:
-    return render_page(page.file.src_uri, markdown)

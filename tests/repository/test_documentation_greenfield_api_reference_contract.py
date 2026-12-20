@@ -12,7 +12,7 @@ from engineering.documentation import api_reference_manifest as manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 OVERVIEW = ROOT / "docs" / "reference" / "public-api.md"
-SITE_CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+SITE_CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 PUBLIC_CONTRACT = ROOT / "engineering" / "architecture" / "current-public-contract.json"
 STUB_MARKER = "Greenfield reconstruction:"
 

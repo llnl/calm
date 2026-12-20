@@ -254,27 +254,66 @@
       "description": "Strict documentation build.",
       "checks": [
         {
-          "id": "mkdocs-strict",
-          "env": {
-            "NO_MKDOCS_2_WARNING": "1",
-            "DISABLE_MKDOCS_2_WARNING": "true"
-          },
+          "id": "sphinx-strict",
           "command": [
             "{python}",
             "-m",
-            "mkdocs",
-            "build",
-            "--strict",
-            "--site-dir",
+            "sphinx",
+            "-j",
+            "1",
+            "-n",
+            "-W",
+            "--keep-going",
+            "-b",
+            "html",
+            "-d",
+            "{report_dir}/doctrees",
+            "sphinx-manual/source",
             "{report_dir}/site"
           ],
           "requires_modules": [
-            "mkdocs",
+            "sphinx",
+            "pydata_sphinx_theme",
+            "bs4",
             "ase",
             "spglib",
             "scipy"
           ],
+          "timeout_seconds": 1800
+        },
+        {
+          "id": "add-sphinx-redirects",
+          "command": [
+            "{python}",
+            "engineering/documentation/add_sphinx_redirects.py",
+            "{report_dir}/site"
+          ],
           "timeout_seconds": 900
+        },
+        {
+          "id": "check-sphinx-links",
+          "command": [
+            "{python}",
+            "engineering/documentation/check_sphinx_links.py",
+            "{report_dir}/site"
+          ],
+          "timeout_seconds": 900
+        },
+        {
+          "id": "check-sphinx-examples",
+          "command": [
+            "{python}",
+            "engineering/documentation/check_sphinx_examples.py"
+          ],
+          "timeout_seconds": 900,
+          "env": {
+            "MPLBACKEND": "Agg"
+          },
+          "requires_modules": [
+            "sqlalchemy",
+            "pandas",
+            "matplotlib"
+          ]
         }
       ]
     },
@@ -534,7 +573,7 @@
     "pytest",
     "pytest-timeout",
     "ruff",
-    "mkdocs",
+    "sphinx",
     "build",
     "twine",
     "tomli",

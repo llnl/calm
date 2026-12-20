@@ -54,7 +54,7 @@ Write the same figures to an explicit preview directory:
 The lower-level scientific and lattice generators remain reusable source
 recipes. They write to the ignored `build/documentation-figures/` tree by
 default; the dedicated tutorial, guide, theory, and site generators are the only
-owners of committed MkDocs figure assets.
+owners of shared figure assets.
 
 Preview the complete scientific recipe set:
 
@@ -106,10 +106,10 @@ line weights or label positions on the copy. Apply refinements in Python
 and regenerate the committed SVG so --check can reproduce it.
 
 The registry figure uses the linked SVG as its static and print view. When served
-over HTTP, docs/javascripts/figures.js translates the oxide layer by the
+over HTTP, sphinx-manual/source/_static/figures.js translates the oxide layer by the
 slider fraction times its data-period in SVG units. Keep the oxide ID,
 period and neighboring images together. Check shifts 0, 0.25 and 1 with
-python -m mkdocs serve. The first and last views should coincide. Motion
+the HTTP preview in sphinx-manual/README.md. The first and last views should coincide. Motion
 starts on request only. In reduced-motion mode the slider remains available.
 
 The Cu/Ni structure views and energy diagram use the same recorded
@@ -146,7 +146,7 @@ The SVG filenames retain existing links from earlier versions of the manual.
 * Compare the Li₂O projection with both shifts of the four-step slab. Check
   the positions of the two outer cuts against half the interplane distance.
   The carbonate view uses the declared bonds of the synthetic example on
-  docs/understand/molecular-cuts.md. Keep those inputs together.
+  sphinx-manual/source/molecular.rst. Keep those inputs together.
 * The six index-five LiF patterns use the column HNF enumeration. The last
   two frames compare the selected form with its Gauss-reduced basis on the
   same lattice before rotation. The separate rectangle example reads
@@ -233,9 +233,9 @@ sequence can depend on the calculator version. The manual records one run.
 
 Each stepwise SVG has a named layer per frame. Exactly one is visible in
 the static image. The others have display="none". On a served page,
-docs/javascripts/figures.js selects layers using data-frame and supplies
+sphinx-manual/source/_static/figures.js selects layers using data-frame and supplies
 the slider value description from data-summary. Use the calm-steps class
-on the Markdown figure for manual stepping. Verify the first and last states,
+on the Sphinx figure for manual stepping. Verify the first and last states,
 keyboard stepping and print. Do not add timers or animated transitions.
 Keep a meaningful default frame, caption and alt text for static viewing.
 

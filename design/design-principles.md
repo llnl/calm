@@ -169,7 +169,7 @@ contracts reviewed for this proposal:
 - `docs/use/projects.md`: current persistence, lineage, and recovery behavior.
 - `pyproject.toml`: existing base and optional dependencies.
 - `engineering/architecture/current-public-contract.json` and `current-package-ownership.json` in the same directory: current API and package boundaries.
-- `engineering/architecture/current-documentation-site.json`: public documentation audience policy.
+- `sphinx-manual/source/navigation.json` and `DOCUMENTATION_STYLE.md` define public navigation and editorial guidance. The earlier audience policy is in `engineering/architecture/historical-markdown-site.json`.
 
 The design documents are maintainer specifications, not current user-facing
 manual pages. Keep them in the repository-only `design/` directory.

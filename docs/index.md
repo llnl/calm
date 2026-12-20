@@ -5,6 +5,8 @@ hide:
 description: Construct periodic coherent interfaces from two crystal surfaces and compare the lattice mismatch and atom count of possible cells.
 ---
 
+> Historical Markdown fixtures only. The maintained manual is in `sphinx-manual/source/`.
+
 <div class="calm-intro" markdown>
 
 # Coherent solid–solid interfaces

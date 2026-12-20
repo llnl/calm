@@ -175,7 +175,7 @@ def test_animated_layers_have_a_static_view_and_distinct_descriptions() -> None:
         )
         assert sum(layer.attrib["display"] == "inline" for layer in layers) == 1
         assert all(layer.attrib["data-summary"] for layer in layers)
-    assert "javascripts/figures.js" in (ROOT / "mkdocs.yml").read_text()
+    assert "javascripts/figures.js" in (ROOT / "archive/documentation-notes/mkdocs.yml.txt").read_text()
 
 
 def test_cut_lines_bisect_interplane_gaps_even_for_unequal_plane_populations() -> None:

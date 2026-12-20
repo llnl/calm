@@ -23,7 +23,7 @@ def _page_paths(rows: list[dict]) -> set[Path]:
 
 
 def prepared_pages() -> dict[Path, str]:
-    """Use the same two generators as MkDocs, ignoring stored API snapshots."""
+    """Reconstruct the historical Markdown fixtures, ignoring stored API snapshots."""
     contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
     expected = _page_paths(contract["navigation"])
     pages = rendered_pages()

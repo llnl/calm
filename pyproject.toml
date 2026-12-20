@@ -62,12 +62,11 @@ viz = [
   "plotly",
 ]
 
-# Docs toolchain (optional): enables `mkdocs build`.
+# Docs toolchain (optional): use the pinned Python 3.12 profile for publication.
 docs = [
-  "mkdocs>=1.6,<2",
-  "mkdocs-material>=9.5",
-  "mkdocs-gen-files>=0.5",
-  "pymdown-extensions>=10.7",
+  "Sphinx>=8.1.3,<9",
+  "pydata-sphinx-theme==0.16.1",
+  "beautifulsoup4>=4.12,<5",
 ]
 
 
@@ -83,10 +82,9 @@ dev = [
   "ipython>=8.0",
   "jupyter",
   "notebook",
-  "mkdocs>=1.6,<2",
-  "mkdocs-material>=9.5",
-  "mkdocs-gen-files>=0.5",
-  "pymdown-extensions>=10.7",
+  "Sphinx>=8.1.3,<9",
+  "pydata-sphinx-theme==0.16.1",
+  "beautifulsoup4>=4.12,<5",
 ]
 
 # ML potential calculators. Provider environments are qualified separately;
@@ -103,7 +101,7 @@ calm = "calm.project.cli:main"
 Homepage = "https://czgitlab.llnl.gov/weitzner/calm"
 Repository = "https://czgitlab.llnl.gov/weitzner/calm"
 Issues = "https://czgitlab.llnl.gov/weitzner/calm/-/issues"
-Documentation = "https://czgitlab.llnl.gov/weitzner/calm/-/tree/main/docs"
+Documentation = "https://llnl.github.io/calm/"
 
 [tool.setuptools]
 include-package-data = false

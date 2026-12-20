@@ -36,5 +36,5 @@ The exported JSON records the occurrence and VASP atom permutation.
 `Structures/` contains the LiF and Li₂O POSCAR fixtures used by benchmark
 and slab checks. The build script uses CALM's packaged tutorial structures.
 
-[Frames, gauges and deformation accounting](../../docs/understand/coherent-matching.md)
+[Frames, gauges and deformation accounting](../../sphinx-manual/source/enumeration.rst)
 explains how the rotations and strains relate to the cell vectors.

@@ -668,6 +668,6 @@ def recipe_map() -> dict[str, FigureRecipe]:
 
 
 def published_recipe_map() -> dict[str, FigureRecipe]:
-    """Return the recipes committed to the public MkDocs asset tree."""
+    """Return the recipes committed to the public shared asset tree."""
 
     return {recipe.name: recipe for recipe in RECIPES if recipe.published}

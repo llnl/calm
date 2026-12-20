@@ -31,7 +31,7 @@ projects, database sessions, identifiers, plotting or optional providers.
 | Need | Start here |
 | --- | --- |
 | Current public behavior | `public_api.md`, `calm/__init__.py`, `calm/api.py`, `engineering/architecture/current-public-contract.json`, related tests |
-| Scientific behavior | `docs/reference/units-conventions.md`, relevant `docs/understand/` page, `calm/bulk/`, `calm/slab/`, `calm/symmetry/`, `calm/math2d/`, `calm/interface/` |
+| Scientific behavior | `sphinx-manual/source/conventions.rst`, relevant Sphinx theory page, `calm/bulk/`, `calm/slab/`, `calm/symmetry/`, `calm/math2d/`, `calm/interface/` |
 | Data and analysis | `calm/structure/`, `calm/analysis/`, `calm/calculators/`, `calm/viz/` |
 | Current persistence | `calm/project/snapshot_project.py`, `calm/project/storage/`, `calm/serialization/` |
 | Redesign P01–P11 | `design/project-redesign-roadmap.md` and S01–S12 in `design/project-redesign.md`. P01 is a disposable comparison before production schema changes. |

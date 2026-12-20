@@ -5,7 +5,7 @@ description: Review or qualify CALM scientific changes involving surfaces, latti
 
 # Verify scientific meaning
 
-From the checkout root, use `docs/reference/units-conventions.md` and the
+From the checkout root, use `sphinx-manual/source/conventions.rst` and the
 relevant kernel. Choose the affected rows. The suite names below work with
 `python engineering/qualification/agent_checks.py --dry-run SUITE`.
 For advisory reviews inspect evidence and suggest the smallest missing check.

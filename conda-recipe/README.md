@@ -88,5 +88,5 @@ separate immutable-source and digest policy described above.
 ## Related documentation
 
 - [Repository README](../README.md)
-- [Installation guide](../docs/install.md)
+- [Installation guide](../sphinx-manual/source/install.rst)
 - [Environment overview](../environments/README.md)
