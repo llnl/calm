@@ -5,7 +5,11 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from copy import deepcopy
+from dataclasses import replace
+from math import sqrt
 
+import numpy as np
 import pytest
 from ase.calculators.emt import EMT
 
@@ -54,8 +58,6 @@ _REFERENCE_TOLERANCES = {
     ("references", "*", "total_energy_eV"): _ENERGY_ABS_EV,
     ("references", "*", "energy_eV_per_formula_unit"): _ENERGY_ABS_EV / 4,
 }
-# Historical Cu/Ni fixture's source_interface edge in the raw strain vector.
-_SOURCE_INTERFACE_ID = "snapshot:v1:a9498b4a8f6386c5e11817077eb72aa48a828daada9283b0eaf48ad2e2cd101a"
 _COMPONENTS = {
     ("components", key): _ENERGY_ABS_EV
     for key in (
@@ -85,20 +87,44 @@ def _assert_payload(actual, expected, tolerances, path=()):
             assert actual == pytest.approx(expected, rel=0, abs=tolerance), path
 
 
-def _assert_live_vector(record, historical_id, *, tolerances, live_targets=None):
+def _assert_live_vector(
+    record, historical_id, *, tolerances, live_targets=None, reference_interface=None
+):
     archived = VECTORS[historical_id]
     payload, edges, _ = _normalize(record)
     assert (record.kind, record.codec_version, record.scientific_id) == (
         archived["kind"], archived["codec_version"], archived["scientific_id"],
     )
-    # Only explicitly supplied energy-node links are recomputed. Every
-    # geometry link and all edge roles and ordinals use the archived values.
+    # Recomputed dependencies use the exact live content IDs. Everything
+    # else, including edge roles/order and fixed reference nodes, is pinned.
     live_targets = {} if live_targets is None else live_targets
     expected = {(role, index): cid for role, index, cid in archived["dependencies"]}
     assert live_targets.keys() <= expected.keys()
     expected.update(live_targets)
     assert edges == tuple((role, index, cid) for (role, index), cid in expected.items())
-    _assert_payload(payload, archived["payload"], tolerances)
+    expected_payload = archived["payload"]
+    if reference_interface is not None:
+        assert historical_id == _REFERENCE_VECTOR
+        # Fresh bulk IDs include exact optimization and standardization
+        # evidence (including spglib version). Resolve only these provenance
+        # fields from the source interface, never from the encoded result.
+        expected_payload = deepcopy(expected_payload)
+        expected_payload["target_interface_id"] = reference_interface.scientific_id
+        compat = expected_payload["compatibility"]
+        compat["target_interface_id"] = reference_interface.scientific_id
+        for i, (side, surface) in enumerate((
+            ("a", reference_interface.candidate.surface_a),
+            ("b", reference_interface.candidate.surface_b),
+        )):
+            material_id = surface.material.scientific_id
+            compat["source_materials"][side]["scientific_id"] = material_id
+            for evidence in (
+                compat["deformation"][side]["evidence"],
+                expected_payload["references"][i]["deformation_evidence"],
+            ):
+                evidence["source_material_scientific_id"] = material_id
+                evidence["source_surface_scientific_id"] = surface.scientific_id
+    _assert_payload(payload, expected_payload, tolerances)
 
 
 def _write_twice(store, closure, name, root_id):
@@ -269,7 +295,6 @@ def test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip(
 ):
     store = open_snapshot_store(tmp_path / "calculated.sqlite", potential=Potential("ase", "EMT"))
     interface_id, raw, energy_id = _write_energy_and_interface(store, cu_ni_interface)
-    assert interface_id == _SOURCE_INTERFACE_ID
     raw_record = encode_energy_result(raw, interface_content_id=interface_id)
     _assert_live_vector(
         raw_record, _RAW_VECTOR,
@@ -290,6 +315,7 @@ def test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip(
         reference_record,
         _REFERENCE_VECTOR,
         tolerances=_REFERENCE_TOLERANCES,
+        reference_interface=cu_ni_interface,
         live_targets={("interface", 0): interface_id},
     )
     derived = derive_interfacial_energy(raw, reference_set, convention=convention)
@@ -344,26 +370,42 @@ def test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip(
     script = (
         "import json,sys; from calm.project.storage.store import open_snapshot_store; "
         "from calm.project.storage.codecs import decode_stored_record; "
-        "s=open_snapshot_store(sys.argv[1]);r=decode_stored_record(s.read_snapshot('gamma')); "
-        "print(json.dumps({'id':r.energy.interface.scientific_id,'gamma':r.value_eV_per_A2,'origin':r.references.origin}));s.close()"
+        "s=open_snapshot_store(sys.argv[1], read_only=True);stored=s.read_snapshot('gamma'); "
+        "r=decode_stored_record(stored);print(json.dumps({'content_id':stored['content_id'], "
+        "'id':r.energy.interface.scientific_id,'gamma':r.value_eV_per_A2,"
+        "'origin':r.references.origin}));s.close()"
     )
     output = subprocess.run(
         [sys.executable, "-c", script, str(tmp_path / "calculated.sqlite")],
         check=True, capture_output=True, text=True,
     )
     assert json.loads(output.stdout) == {
+        "content_id": derived_id,
         "id": cu_ni_interface.scientific_id,
         "gamma": derived.value_eV_per_A2,
         "origin": "calculated_strained_bulk",
     }
-    assert decoded.energy.interface.to_ase().get_chemical_formula(mode="metal") == "Cu2Ni2"
+    # Independent fcc(100) geometry: geometric-mean in-plane repeat at
+    # alpha=1/2, half-bulk plane spacings, and two distinct periodic seams.
+    cu, ni, gap = 3.61, 3.52, 2.4
+    edge = sqrt(cu * ni / 2)
+    height = cu / 2 + ni / 2 + 2 * gap
+    atoms = decoded.energy.interface.to_ase()
+    assert atoms.numbers.tolist() == [29, 29, 28, 28]
+    assert atoms.pbc.all()
+    assert decoded.energy.interface.area_A2 == pytest.approx(edge**2, rel=0, abs=1e-12)
+    assert atoms.cell.array == pytest.approx(np.diag([edge, edge, height]), rel=0, abs=1e-12)
+    assert atoms.positions == pytest.approx(np.array([
+        [0, 0, cu / 2],
+        [edge / 2, edge / 2, 0],
+        [edge / 2, edge / 2, height - gap],
+        [0, 0, cu / 2 + gap],
+    ]), rel=0, abs=1e-12)
 
 
 def test_raw_energy_content_identity_depends_on_calculator_even_at_equal_energy(
     tmp_path, cu_ni_interface
 ):
-    from dataclasses import replace
-
     from calm.exceptions import ProjectPersistenceError
     from calm.project.storage.codecs import decode_energy_result
 
@@ -406,8 +448,19 @@ def test_calculated_strained_bulk_geometry_vectors_and_reference_payload(cu_ni_i
         record,
         _REFERENCE_VECTOR,
         tolerances=_REFERENCE_TOLERANCES,
+        reference_interface=cu_ni_interface,
     )
-
+    bad_payload = deepcopy(record.payload)
+    bad_payload["compatibility"]["source_materials"]["a"]["scientific_id"] = (
+        cu_ni_interface.candidate.surface_b.material.scientific_id
+    )
+    with pytest.raises(AssertionError, match="source_materials"):
+        _assert_live_vector(
+            replace(record, payload=bad_payload),
+            _REFERENCE_VECTOR,
+            tolerances=_REFERENCE_TOLERANCES,
+            reference_interface=cu_ni_interface,
+        )
 
 
 def test_manual_reference_origin_roundtrip_retains_unverified_flag(tmp_path, cu_ni_interface):
