@@ -46,6 +46,59 @@ def test_guide_assets_match_their_owners_and_regenerate(monkeypatch, tmp_path):
         assert path.read_bytes() == (PUBLIC / path.name).read_bytes()
 
 
+@pytest.mark.parametrize(
+    ("delta", "expected"),
+    [
+        (0.0, ["Cu", "Ni"]),
+        (2**-50, ["Cu", "Ni"]),
+        (-2**-50, ["Cu", "Ni"]),
+        (2**-24, ["Ni", "Cu"]),
+    ],
+    ids=["exact-tie", "positive-roundoff", "negative-roundoff", "separate-depths"],
+)
+def test_overlapping_unlike_sites_preserve_painter_order(monkeypatch, delta, expected):
+    monkeypatch.syspath_prepend(ROOT / "engineering/documentation/figures")
+    from ase import Atoms
+    from atom_views import _atoms, _canvas
+
+    scene = Atoms("CuNi", positions=[[0, 0, 1 + delta], [0.25, 0, 1]])
+    svg = _canvas("Two sites", "Overlapping copper and nickel sites.", 200, ("Cu", "Ni"))
+    _atoms(svg, scene, 100, 100, 25, "", origin=True)
+    marks = ET.fromstring(svg.render()).findall(".//*[@data-element]")
+    assert [mark.get("data-element") for mark in marks] == expected
+    assert abs(float(marks[0].get("cx")) - float(marks[1].get("cx"))) < min(
+        float(mark.get("r")) for mark in marks
+    )
+
+
+def test_depth_planes_do_not_chain_roundoff_ties(monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "engineering/documentation/figures")
+    from atom_views import _painter_order
+    import numpy as np
+
+    assert _painter_order(np.array([1.5, 0.75, 0.0]), budget=1.0) == [1, 2, 0]
+
+
+def test_projection_accepts_ordered_occupancy_metadata(monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "engineering/documentation/figures")
+    from ase import Atoms
+    from atom_views import _atoms, _canvas
+
+    scene = Atoms("Cu", positions=[[0, 0, 0]], tags=[0])
+
+    def render():
+        svg = _canvas("One site", "An ordered copper site.", 200, ("Cu",))
+        _atoms(svg, scene, 100, 100, 25, "", origin=True)
+        return svg.render()
+
+    unannotated = render()
+    scene.info["occupancy"] = {"0": {"Cu": 1.0}}
+    assert render() == unannotated
+    scene.info["occupancy"] = {"0": {"Cu": 0.75, "Ni": 0.25}}
+    with pytest.raises(ValueError, match="fully occupied, ordered sites"):
+        render()
+
+
 def test_cu_outlines_share_sites_and_have_eight_vertices_each():
     cube, primitive = panels("cu-cell-choices")
     assert len(points(cube)) == 14

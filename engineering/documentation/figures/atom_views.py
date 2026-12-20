@@ -5,10 +5,8 @@ from __future__ import annotations
 from itertools import product
 
 from ase import Atoms
+from ase.io.utils import PlottingVariables
 from ase.utils import rotate
-from ase.visualize.plot import plot_atoms
-from matplotlib.colors import to_hex
-from matplotlib.figure import Figure
 import numpy as np
 
 from generate_scientific_figures import SVG
@@ -59,6 +57,21 @@ def _sphere(svg: SVG, symbol: str, x: float, y: float, radius: float) -> None:
     )
 
 
+def _painter_order(depths: np.ndarray, budget: float) -> list[int]:
+    """Draw distant sites first and keep input order within a depth plane."""
+    order = np.argsort(depths, kind="stable").tolist()
+    start = 0
+    while start < len(order):
+        stop = start + 1
+        anchor = depths[order[start]]
+        while stop < len(order) and depths[order[stop]] - anchor <= budget:
+            stop += 1
+        if stop - start > 1:
+            order[start:stop] = sorted(order[start:stop])
+        start = stop
+    return order
+
+
 def _atoms(
     svg: SVG,
     atoms: Atoms,
@@ -70,36 +83,33 @@ def _atoms(
     origin: bool = False,
     radii: dict[str, float] | None = None,
 ) -> None:
-    """Keep ASE's projection, radii and back-to-front ordering as vector circles."""
-    colors = {STYLES[s][1]: s for s in set(atoms.get_chemical_symbols())}
-    axes = Figure().subplots()
+    """Use ASE's projection and radii with stable draw order on each depth plane."""
     # A symmetric image window puts the projected origin at the given page
     # coordinates. This keeps a common frame for overlays and aligned panels.
     limit = np.linalg.norm(atoms.positions, axis=1).max() + 2
     window = [-limit, -limit, limit, limit] if origin else None
+    symbols = atoms.get_chemical_symbols()
     sizes = radii or {}
-    plot_atoms(
-        atoms,
-        bbox=window,
-        ax=axes,
-        show_unit_cell=0,
-        rotation=angle,
-        scale=1,
-        radii=[sizes.get(a.symbol, STYLES[a.symbol][0]) for a in atoms],
-        colors=[STYLES[a.symbol][1] for a in atoms],
+    view = PlottingVariables(
+        atoms, bbox=window, show_unit_cell=0, rotation=angle, scale=1,
+        radii=[sizes.get(symbol, STYLES[symbol][0]) for symbol in symbols],
     )
-    if len(axes.patches) != len(atoms):
+    if view.frac_occ and any(
+        view.occs[str(tag)] != {symbol: 1.0}
+        for tag, symbol in zip(view.tags, symbols, strict=True)
+    ):
+        raise ValueError("Tutorial spheres require fully occupied, ordered sites.")
+    centers = view.positions[:, :2]
+    r = view.d / 2
+    extent = np.array([view.w, view.h])
+    if not np.all((centers + r[:, None] > 0) & (centers - r[:, None] < extent)):
         raise ValueError("ASE must draw one sphere for each tutorial site.")
-    center = np.array([np.mean(axes.get_xlim()), np.mean(axes.get_ylim())])
-    for patch in axes.patches:
-        dx, dy = patch.center - center
-        _sphere(
-            svg,
-            colors[to_hex(patch.get_facecolor())],
-            x + dx * scale,
-            y - dy * scale,
-            patch.radius * scale,
-        )
+    # The three-component projection and image-plane offset use binary64.
+    # Bound the tie window at coordinate scale, in image-plane units.
+    budget = 8 * np.finfo(float).eps * limit * view.scale
+    for i in _painter_order(view.positions[:, 2], budget):
+        dx, dy = centers[i] - extent / 2
+        _sphere(svg, symbols[i], x + dx * scale, y - dy * scale, r[i] * scale)
 
 
 def center(svg: SVG, x: float, y: float, text: str, style: str = "head") -> None:

@@ -91,8 +91,8 @@ interface_views.py builds the first example through the public CALM API. It
 projects the two contacting planes along the normal for the registry view
 and shows both contact windows along the second in-plane vector for the
 first lesson. tutorial_structures.py renders the complete periodic cell
-with ASE plot_atoms and preserves the projected circles in depth order in
-the SVG. Radii distinguish species. The comparison plot and six square
+using ASE's image-plane projection. SVG circles are drawn from back to
+front, with site order preserved within a depth plane. Radii distinguish species. The comparison plot and six square
 nets use the second lesson's search. The two 224-atom matches coincide
 on the plot. The grids show the first of those matches in rank order.
 

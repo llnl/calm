@@ -87,29 +87,29 @@
 <line x1="184" y1="123.035" x2="184" y2="385" class="line"/>
 <line x1="178" y1="123.035" x2="190" y2="123.035" class="line"/>
 <line x1="178" y1="385" x2="190" y2="385" class="line"/>
-<circle cx="133.047" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="133.047" cy="262.75" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="157.746" cy="192.892" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="108.349" cy="332.607" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="133.047" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="58.9526" cy="262.75" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
 <circle cx="58.9526" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="108.349" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="157.746" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="157.746" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="157.746" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="108.349" cy="123.035" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
 <circle cx="108.349" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="108.349" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="108.349" cy="332.607" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
 <circle cx="108.349" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="157.746" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="157.746" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="157.746" cy="192.892" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="83.6509" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="83.6509" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="34.2543" cy="123.035" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="34.2543" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="34.2543" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="34.2543" cy="332.607" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="133.047" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="83.6509" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="34.2543" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="34.2543" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="34.2543" cy="123.035" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="83.6509" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="83.6509" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="83.6509" cy="192.892" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="133.047" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="58.9526" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <text x="100" y="418" class="note" text-anchor="middle">Bottom Li</text>
 <text x="100" y="450" class="head" text-anchor="middle">10.076 Å</text>
@@ -121,30 +121,30 @@
 <line x1="384" y1="140.499" x2="384" y2="385" class="line"/>
 <line x1="378" y1="140.499" x2="390" y2="140.499" class="line"/>
 <line x1="378" y1="385" x2="390" y2="385" class="line"/>
-<circle cx="283.651" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="283.651" cy="297.678" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="308.349" cy="227.821" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="258.953" cy="367.536" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="258.953" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="258.953" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="283.651" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="357.746" cy="297.678" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
 <circle cx="357.746" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="258.953" cy="157.964" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="308.349" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="308.349" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="308.349" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="283.651" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="283.651" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="234.254" cy="227.821" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="333.047" cy="367.536" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="333.047" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="333.047" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="333.047" cy="157.964" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="234.254" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="234.254" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="258.953" cy="157.964" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="258.953" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="258.953" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="258.953" cy="367.536" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="308.349" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="308.349" cy="227.821" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
 <circle cx="234.254" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="357.746" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="234.254" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="333.047" cy="157.964" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="333.047" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="333.047" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="333.047" cy="367.536" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="234.254" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="234.254" cy="227.821" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="283.651" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="283.651" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="357.746" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="357.746" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <text x="300" y="418" class="note" text-anchor="middle">Bottom Li</text>
 <text x="300" y="450" class="head" text-anchor="middle">9.404 Å</text>
 </g>
@@ -155,30 +155,30 @@
 <line x1="584" y1="123.035" x2="584" y2="385" class="line"/>
 <line x1="578" y1="123.035" x2="590" y2="123.035" class="line"/>
 <line x1="578" y1="385" x2="590" y2="385" class="line"/>
-<circle cx="533.047" cy="367.536" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="533.047" cy="315.143" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="508.349" cy="385" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="508.349" cy="332.607" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="508.349" cy="227.821" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="557.746" cy="245.285" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="533.047" cy="367.536" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="458.953" cy="315.143" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
 <circle cx="458.953" cy="367.536" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="508.349" cy="175.428" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="557.746" cy="192.892" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="557.746" cy="297.678" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="533.047" cy="262.75" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="533.047" cy="157.964" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="508.349" cy="175.428" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="508.349" cy="227.821" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="508.349" cy="332.607" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="508.349" cy="385" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="557.746" cy="192.892" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="557.746" cy="245.285" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
 <circle cx="483.651" cy="297.678" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="483.651" cy="192.892" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="434.254" cy="385" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="434.254" cy="332.607" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
-<circle cx="434.254" cy="227.821" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="434.254" cy="175.428" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="434.254" cy="123.035" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="434.254" cy="227.821" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="434.254" cy="332.607" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="434.254" cy="385" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="483.651" cy="192.892" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="483.651" cy="245.285" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
-<circle cx="458.953" cy="262.75" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="434.254" cy="123.035" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="533.047" cy="157.964" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="533.047" cy="262.75" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="508.349" cy="123.035" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <circle cx="458.953" cy="157.964" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="458.953" cy="262.75" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
 <text x="500" y="418" class="note" text-anchor="middle">Bottom O</text>
 <text x="500" y="450" class="head" text-anchor="middle">10.076 Å</text>
 </g>
