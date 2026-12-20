@@ -42,7 +42,7 @@ For positive strain limit :math:`\eta` and atom cap :math:`N_{\max}>N_0`, where 
    s=w\frac{d_{\mathrm{cell}}}{2\sqrt{2}\,\eta}
     +(1-w)\frac{\ln(N/N_0)}{\ln(N_{\max}/N_0)}.
 
-Here :math:`w` is ``mismatch_weight``. Smaller scores rank first. At :math:`w=0` only size enters the score. At :math:`w=1` only mismatch enters it. For equal scores CALM compares :math:`d_{\mathrm{cell}}`, then atom count, then uses deterministic ordering of the correspondence and its source. The score is a geometric ordering, not an elastic energy. Low mismatch does not imply favorable bonding or stability.
+Here :math:`w` is ``mismatch_weight``. Smaller scores rank first. At :math:`w=0` only size enters the score. At :math:`w=1` only mismatch enters it. Across classes CALM compares unrounded scores. For equal scores it compares :math:`d_{\mathrm{cell}}`, then atom count, logarithmic size and the ordered primitive pair key. The score is a geometric ordering, not an elastic energy. Low mismatch does not imply favorable bonding or stability.
 
 For the worked search :math:`N_0=20`, :math:`N_{\max}=1000` and :math:`2\sqrt2\,\eta=0.42426`. The two front members therefore have scores
 
@@ -62,6 +62,21 @@ Increasing the atom cap reduces the size penalty for a given model. With ``max_a
 For the square match, :ref:`strain partitioning <sec-partition-the-metric-path>` determines how much of the full mismatch of 0.01916 each slab accommodates.
 
 See :doc:`searches and candidates <selection>` to select a match and :doc:`build and refine <building>` to construct it.
+
+.. _sec-ranking-choosing-a-representative:
+
+Choosing a representative
+-------------------------
+
+A primitive pair class can contain several admitted source descriptions. One description supplies the build maps, rotations, provenance and reported metrics. Surface symmetry can relate descriptions whose decorated interfaces require a reflection to superpose.
+
+Let :math:`s` be the geometric score and :math:`d` the cell distance. Both are dimensionless. With :math:`\tau=64\,2^{-52}\approx1.42\times10^{-14}`, CALM applies the following steps within each class.
+
+#. Find the minimum score :math:`s_0` among all admitted descriptions. Keep those with :math:`s-s_0\leq\tau`.
+#. Find the minimum distance :math:`d_0` among the survivors. Keep those with :math:`d-d_0\leq\tau\max(1,d_0)`.
+#. Prefer the smallest atom count. Break any remaining tie by comparing the ordered source indices :math:`(k_A,k_B)`, repeat index, Hermite forms :math:`H_A,H_B`, oriented integer maps :math:`N_A,N_B`, then the B correspondence :math:`U`. Compare signed integers lexicographically, reading each matrix by rows.
+
+Each comparison uses a single minimum. A chain of small differences cannot extend either window. CALM requires finite, nonnegative ranking metrics. Only the within-class comparison uses these windows. The selected description's unrounded score determines its rank among classes, so a change of representative can alter rank or shortlist membership. Results near a window or admission boundary can depend on floating-point arithmetic.
 
 .. _sec-ranking-references:
 

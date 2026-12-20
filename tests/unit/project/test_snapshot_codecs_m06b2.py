@@ -6,6 +6,9 @@ import json
 import subprocess
 import sys
 from collections import Counter
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,6 +19,8 @@ from calm.calculators.spec import CalculatorSpec
 
 from calm.interface.search import search_interfaces
 from calm.project.storage.codecs import (
+    decode_candidate,
+    decode_candidate_collection,
     decode_stored_record,
     encode_candidate,
     encode_candidate_collection,
@@ -419,8 +424,6 @@ def test_interface_built_and_relaxed_state_roundtrips_without_reconstruction(tmp
 
 
 def test_candidate_occurrence_and_interface_dependency_fail_closed(search_result):
-    from calm.project.storage.codecs import decode_candidate
-
     candidate = search_result[0]
     surface_a_id = "snapshot:v1:" + "1" * 64
     surface_b_id = "snapshot:v1:" + "2" * 64
@@ -451,22 +454,141 @@ def test_candidate_occurrence_and_interface_dependency_fail_closed(search_result
         )
 
 
-def test_candidate_content_identity_and_search_content_golden_vectors(search_result, source_surfaces):
-    # Stable fixture member contains the scientific ID and search occurrence
-    # simultaneously, while its dependency edges remain content IDs.
-    from calm.project.storage.codecs import encode_candidate_collection
+# test_snapshot_content_vectors covers normalization of all historical
+# envelopes. Here we exercise their decoders and the original member order.
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures/project"
+VECTORS = json.loads((FIXTURES / "snapshot-content-v1.json").read_text(encoding="utf-8"))["vectors"]
+CANDIDATE = (
+    "snapshot:v1:f03a6619b5187321d231482094cc7d2002a7cc97e2c7a02f6bf0ec74f5c3d90b"
+)
+COLLECTION = (
+    "snapshot:v1:5223cbc128df6247ca4da01d65d7adcfcda886bcf4b8e21d7047d09514054460"
+)
 
-    ids = ("snapshot:v1:" + "a" * 64, "snapshot:v1:" + "b" * 64)
-    candidate = search_result.candidates[0]
-    record = encode_candidate(
-        candidate, surface_a_content_id=ids[0], surface_b_content_id=ids[1]
-    )
-    assert record.scientific_id == candidate.scientific_id
-    assert record.payload["occurrence_id"] == candidate.occurrence_id
-    assert _normalize(record)[2] == "snapshot:v1:f03a6619b5187321d231482094cc7d2002a7cc97e2c7a02f6bf0ec74f5c3d90b"
 
-    collection = encode_candidate_collection(
-        search_result.candidates[:2],
-        member_content_ids=("snapshot:v1:" + "c" * 64, "snapshot:v1:" + "d" * 64),
+def _fixed(content_id):
+    envelope = VECTORS[content_id]
+    return StoredSnapshot(
+        **{
+            **envelope,
+            "payload": deepcopy(envelope["payload"]),
+            "dependencies": tuple(map(tuple, envelope["dependencies"])),
+        }
     )
-    assert _normalize(collection)[2] == "snapshot:v1:5223cbc128df6247ca4da01d65d7adcfcda886bcf4b8e21d7047d09514054460"
+
+
+def _encode(candidate):
+    a, b = _fixed(CANDIDATE).dependencies
+    return encode_candidate(
+        candidate, surface_a_content_id=a[2], surface_b_content_id=b[2]
+    )
+
+
+def test_historical_candidate_reencodes_without_new_search(source_surfaces):
+    original = _fixed(CANDIDATE)
+    candidate = decode_candidate(original, source_surfaces)
+    assert candidate.occurrence_identity_valid
+    assert _encode(candidate) == _fixed(CANDIDATE)
+    assert _normalize(_encode(candidate))[2] == CANDIDATE
+
+
+def test_historical_collection_reencodes_without_new_search(source_surfaces):
+    first = _fixed(CANDIDATE)
+    payload = json.loads(
+        (FIXTURES / "m06b2-second-member.json").read_text(encoding="utf-8")
+    )["second_member_payload"]
+    second = replace(first, payload=payload, scientific_id=payload["scientific_id"])
+    members = tuple(decode_candidate(record, source_surfaces) for record in (first, second))
+    original = _fixed(COLLECTION)
+    evidence = original.payload["search_evidence"]
+    for rank, member in enumerate(members):
+        assert member.rank == rank
+        assert member.occurrence_identity_valid
+        assert member.origin["search_id"] == evidence["search_id"]
+        assert member.origin["population_digest"] == evidence["population_digest"]
+    restored = decode_candidate_collection(original, members)
+    assert [c.occurrence_id for c in restored] == [c.occurrence_id for c in members]
+    encoded = encode_candidate_collection(
+        restored, member_content_ids=tuple(edge[2] for edge in original.dependencies)
+    )
+    assert encoded == _fixed(COLLECTION)
+    assert _normalize(encoded)[2] == COLLECTION
+
+
+def test_historical_wrong_witness_is_refused(source_surfaces):
+    bad = _fixed(CANDIDATE)
+    bad.payload["occurrence"]["source_witness"]["representative_correspondence_U_B"] = [
+        [1, 0],
+        [0, 1],
+    ]
+    with pytest.raises(ValueError, match="occurrence witness differs"):
+        decode_candidate(bad, source_surfaces)
+
+
+def test_live_m06b2_candidate_and_collection(search_result, source_surfaces):
+    subset = search_result.candidates[:2]
+    decoded = []
+    for candidate in subset:
+        record = _encode(candidate)
+        assert record.scientific_id == candidate.scientific_id
+        assert record.payload["occurrence_id"] == candidate.occurrence_id
+        assert record.payload["origin"]["search_id"] == search_result.scientific_id
+        assert (
+            record.payload["origin"]["population_digest"]
+            == search_result.admitted_population_digest
+        )
+        restored = decode_candidate(record, source_surfaces)
+        assert restored.occurrence_identity_valid
+        assert restored.occurrence_id == candidate.occurrence_id
+        assert _encode(restored) == record
+        decoded.append(restored)
+    member_ids = tuple(edge[2] for edge in _fixed(COLLECTION).dependencies)
+    encoded = encode_candidate_collection(subset, member_content_ids=member_ids)
+    assert encoded.dependencies == _fixed(COLLECTION).dependencies
+    evidence = encoded.payload["search_evidence"]
+    assert evidence["search_id"] == search_result.scientific_id
+    assert evidence["population_digest"] == search_result.admitted_population_digest
+    assert encoded.payload["member_count"] == len(subset)
+    restored = decode_candidate_collection(encoded, tuple(decoded))
+    assert [c.occurrence_id for c in restored] == [c.occurrence_id for c in subset]
+    assert (
+        encode_candidate_collection(restored, member_content_ids=member_ids) == encoded
+    )
+    assert encoded.payload["search_evidence"]["witness"] == list(
+        search_result.admitted_population_witness
+    )
+
+
+def test_saved_search_and_exact_build_reopen_without_recomputation(tmp_path, search_result, monkeypatch):
+    import calm
+    from calm.interface.model import InterfaceCandidate
+    from calm.interface import search
+
+    chosen = search_result[3]
+    built = chosen.build()
+    directory = tmp_path / "selected"
+    with calm.open_project(directory) as project:
+        project.save(search_result, name="matches")
+        project.save(built, name="built")
+        roots = [project.lineage(n).root_content_id for n in ("matches", "built")]
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Loading a persisted occurrence must not repeat search or construction")
+
+    monkeypatch.setattr(search, "find_prototypes", unexpected)
+    monkeypatch.setattr(InterfaceCandidate, "build", unexpected)
+    with calm.open_project(directory, read_only=True) as project:
+        reopened = project.load("matches")
+        exact = project.load("built")
+        assert [project.lineage(n).root_content_id for n in ("matches", "built")] == roots
+        assert reopened.verify_identity()
+        assert reopened.scientific_id == search_result.scientific_id
+        assert reopened.admitted_population_witness == search_result.admitted_population_witness
+        assert [c.occurrence_id for c in reopened] == [c.occurrence_id for c in search_result]
+        assert exact.scientific_id == built.scientific_id
+        assert exact.candidate.occurrence_id == reopened[3].occurrence_id == chosen.occurrence_id
+        assert np.array_equal(exact.lower_indices, built.lower_indices)
+        assert np.array_equal(exact.upper_indices, built.upper_indices)
+        actual, expected = exact.to_ase(), built.to_ase()
+        for field in ("cell", "positions", "numbers", "pbc"):
+            assert np.array_equal(getattr(actual, field), getattr(expected, field))

@@ -60,6 +60,8 @@ from calm.interface.matching._types import (
     SourceMatchProvenance2D,
     SurfaceCellMember2D,
     SurfaceCellOrbit2D,
+    _finite_nonnegative_value,
+    _positive_integer_value,
 )
 from calm.interface.matching._utils import (
     _compute_d_size,
@@ -488,11 +490,13 @@ def _candidate_rank_from_parts(
     source: _SourceDescription,
     source_index_pair: tuple[int, int],
 ) -> tuple[object, ...]:
+    # Validate even sources that will lose the comparison. A nonfinite
+    # score cannot safely participate in the minimum-anchored subtraction.
     return (
-        float(geometry.match_score),
-        float(geometry.ai_strain.d_cell),
-        int(geometry.atom_count),
-        float(geometry.d_size),
+        _finite_nonnegative_value("match_score", geometry.match_score),
+        _finite_nonnegative_value("d_cell", geometry.ai_strain.d_cell),
+        _positive_integer_value("atom_count", geometry.atom_count),
+        _finite_nonnegative_value("d_size", geometry.d_size),
         pair_canonicalization.key,
         source_index_pair,
         source.factorization.repeat_index,
@@ -540,30 +544,73 @@ def _build_candidate(
     )
 
 
-@dataclass(slots=True)
-class _PendingMatchClass:
-    """Accumulate all sources while keeping only the current winner's inputs."""
+# Dimensionless comparison budget, using the correspondence kernel's 64-eps
+# scale. This is a representative policy, not an admission or Pareto tolerance.
+_SOURCE_ROUNDOFF = 64.0 * float(np.finfo(float).eps)
 
+
+@dataclass(slots=True)
+class _RankedSource:
+    rank: tuple[object, ...]
     geometry: _CandidateGeometry2D
     source: _SourceDescription
     provenance: SourceMatchProvenance2D | None
     pair_canonicalization: _PairIdentityWitness
+
+    @property
+    def witness(self) -> tuple[object, ...]:
+        # Lattice indices, repeat, HNFs, oriented A and B maps and B
+        # correspondence. These determine the exact stacked source matrix.
+        return self.rank[5:]
+
+    @property
+    def tie_key(self) -> tuple[int, tuple[object, ...]]:
+        # Exchanging unequal slab populations can change the atom count
+        # inside a class, including at unit mismatch weight.
+        return self.geometry.atom_count, self.witness
+
+
+@dataclass(slots=True)
+class _PendingMatchClass:
+    """Keep one integer witness per distinct competitive score/distance pair."""
+
     pair_identity_policy: PairIdentityPolicy2D
     weight: float
     source_count: int = 0
     source_index_pairs: set[tuple[int, int]] = field(default_factory=set)
     repeat_indices: set[int] = field(default_factory=set)
 
-    def materialize(self) -> PrimitiveMatchClass2D:
-        provenance = self.provenance
+    contenders: dict[tuple[float, float], _RankedSource] = field(default_factory=dict)
+
+    def select(self) -> _RankedSource:
+        """Apply both minimum-anchored windows within this class, in order.
+
+        The minimum distance may rise when a lower score excludes an earlier
+        source. Never discard a source by distance during traversal.
+        """
+        best_score = min(self.contenders)[0]
+        eligible = [
+            (distance, entry)
+            for (score, distance), entry in self.contenders.items()
+            if score - best_score <= _SOURCE_ROUNDOFF
+        ]
+        best_distance = min(distance for distance, _ in eligible)
+        budget = _SOURCE_ROUNDOFF * max(1.0, best_distance)
+        return min(
+            (entry for distance, entry in eligible if distance - best_distance <= budget),
+            key=lambda entry: entry.tie_key,
+        )
+
+    def materialize(self, winner: _RankedSource) -> PrimitiveMatchClass2D:
+        provenance = winner.provenance
         if provenance is None:
-            provenance = _build_source_provenance(self.source)
+            provenance = _build_source_provenance(winner.source)
         return PrimitiveMatchClass2D(
-            pair_key=self.pair_canonicalization.key,
+            pair_key=winner.pair_canonicalization.key,
             representative=_build_candidate(
-                geometry=self.geometry,
+                geometry=winner.geometry,
                 provenance=provenance,
-                pair_canonicalization=self.pair_canonicalization.materialize(),
+                pair_canonicalization=winner.pair_canonicalization.materialize(),
                 pair_identity_policy=self.pair_identity_policy,
                 weight=self.weight,
             ),
@@ -597,22 +644,20 @@ def _consider_candidate(
     match_class = classes_by_key.get(pair_key)
     created = match_class is None
     if match_class is None:
-        match_class = _PendingMatchClass(
-            geometry=geometry,
-            source=source,
-            provenance=provenance,
-            pair_canonicalization=pair_canonicalization,
-            pair_identity_policy=pair_identity_policy,
-            weight=weight,
-        )
+        match_class = _PendingMatchClass(pair_identity_policy=pair_identity_policy, weight=weight)
         classes_by_key[pair_key] = match_class
         representative_ranks[pair_key] = rank
     elif rank < representative_ranks[pair_key]:
-        match_class.geometry = geometry
-        match_class.source = source
-        match_class.provenance = provenance
-        match_class.pair_canonicalization = pair_canonicalization
         representative_ranks[pair_key] = rank
+
+    # The running minimum can only fall. Recheck earlier entries at finalization.
+    score, distance = float(rank[0]), float(rank[1])
+    if score - float(representative_ranks[pair_key][0]) <= _SOURCE_ROUNDOFF:
+        metrics = (score, distance)
+        current = match_class.contenders.get(metrics)
+        entry = _RankedSource(rank, geometry, source, provenance, pair_canonicalization)
+        if current is None or entry.tie_key < current.tie_key:
+            match_class.contenders[metrics] = entry
     match_class.source_count += 1
     match_class.source_index_pairs.add(source_index_pair)
     match_class.repeat_indices.add(repeat_index)
@@ -1335,12 +1380,20 @@ def _finalize_coupled_match_search(
 ) -> list[PrimitiveMatchClass2D]:
     """Consume traversal caches and return deterministically ordered classes."""
 
-    # Pending classes retain the winning geometry, identity and factorization.
+    # Pending sources own the geometry, identity and factorization needed below.
     state.build_cache = _BuildGaugeCache()
 
-    # Complete the ranking before constructing any diagnostic-only values.
+    # Use the selected source's unrounded metrics for the original cross-class
+    # sort. Its geometry, provenance, reported score and Pareto inputs stay together.
+    winners = {}
+    for key, pending in state.classes_by_key.items():
+        winner = pending.select()
+        winners[key] = winner
+        state.representative_ranks[key] = winner.rank
+        pending.contenders.clear()
+
     keys = sorted(state.classes_by_key, key=state.representative_ranks.__getitem__)
-    classes = [state.classes_by_key[key].materialize() for key in keys]
+    classes = [state.classes_by_key[key].materialize(winners[key]) for key in keys]
     if state.audit is not None:
         search_space = state.audit.search_space
         if search_space is None:

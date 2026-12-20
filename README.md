@@ -68,3 +68,11 @@ from retained scientific inputs.
 See [installation](sphinx-manual/source/install.rst), [the user guide](sphinx-manual/source/index.rst), and the
 [generated API reference](sphinx-manual/source/api.rst). The source checkout
 targets Python 3.10–3.12 and is released under the MIT license.
+
+## Unreleased
+
+New searches use a [minimum-based tie-break](sphinx-manual/source/ranking.rst#choosing-a-representative)
+within each primitive pair class. A nearly tied match can now use different
+supercell maps, including a mirror-related atomic arrangement. Rank and
+shortlist membership can change. To reproduce an earlier calculation, reopen
+the saved search or interface and select the recorded occurrence.

@@ -86,11 +86,30 @@ def test_empty_matching_population_returns_empty_complete_result(surfaces):
 
 
 def test_retention_boundary_tied_scores_use_kernel_secondary_order(surfaces):
+    # Size alone gives an exact score tie without assuming identical strain
+    # roundoff for distinct geometries.
+    full = search_interfaces(*surfaces, settings=_settings(mismatch_weight=0))
+    tied = [c for c in full if c.n_atoms_estimate == 176]
+    assert len(tied) == 7 and len({c.score for c in tied}) == 1
+    assert tied[0].d_cell < tied[-1].d_cell
+    assert tied == sorted(
+        tied, key=lambda c: (c.d_cell, tuple(c.pair_identity["primitive_pair_key"]))
+    )
+    start = tied[0].rank
+    stop = start + 3
+    capped = search_interfaces(
+        *surfaces, settings=_settings(mismatch_weight=0, max_candidates=stop)
+    )
+    expected = [c.pair_identity for c in tied[:3]]
+    assert [c.pair_identity for c in capped[start:]] == expected
+    assert [c.pair_identity for c in full.candidates[start:].top(3, by="score")] == expected
+
+
+def test_retention_boundaries_preserve_raw_score_order(surfaces):
     full = search_interfaces(*surfaces, settings=_settings())
     tie_group = full[52:58]
-    assert [candidate.score for candidate in tie_group[:3]] == [
-        0.69842340008697,
-    ] * 3
+    scores = [candidate.score for candidate in tie_group]
+    assert scores == sorted(scores)
     assert [candidate.rank for candidate in tie_group] == [52, 53, 54, 55, 56, 57]
     capped = search_interfaces(*surfaces, settings=_settings(max_candidates=4))
     expected = [candidate for candidate in full if candidate.is_pareto][:2]

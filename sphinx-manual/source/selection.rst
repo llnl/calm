@@ -236,6 +236,8 @@ CALM determines the Pareto front across all admitted matches, but ``search.paret
 
 Candidate CSV files preserve ``occurrence_id``, which identifies the candidate in this particular search. Use that field when recording an exact shortlist or joining selection output back to the saved search. ``scientific_id`` identifies the intrinsic candidate recipe and does not replace occurrence identity.
 
+For exact replay, :doc:`save the search and built interface <projects>` and reopen those records. A saved search preserves its ordered occurrences and IDs. A saved interface preserves the cell, coordinates and side membership. A fresh search can select a different :ref:`representative <sec-ranking-choosing-a-representative>` or reorder close matches. Even when the integer maps agree, numerical differences can change the search evidence, occurrence IDs and built interface IDs. Use rank only within the recorded search.
+
 .. code-block:: python
 
    shortlist = front.where(max_principal_strain=(None, 0.08)).top(5, by="score")

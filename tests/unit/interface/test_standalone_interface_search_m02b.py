@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+from collections import defaultdict
 from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
@@ -10,6 +12,8 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
+import calm
+from calm.interface.matching import _orchestrator as matching
 from calm.interface.model import CandidateCollection, InterfaceCandidate
 from calm.interface.search import IncompleteSearchError, search_interfaces
 from calm.interface.settings import SearchSettings
@@ -61,7 +65,7 @@ def fresh_zero_retention_result(surfaces):
 
 def test_b01_all_retained_candidates_and_audit_match_fixture(result):
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    rows = fixture["search"]["retained_candidates"]
+    assert result.audit == fixture["enumeration_audit"]
     assert len(result.candidates) == 60
     assert result.n_accepted_correspondences == 1392
     assert result.n_admitted == 60
@@ -80,22 +84,219 @@ def test_b01_all_retained_candidates_and_audit_match_fixture(result):
     assert result[0].origin["retained_count"] == 60
     assert result[0].origin["population_digest"] == result.admitted_population_digest
 
-    for candidate, expected in zip(result.candidates, rows, strict=True):
-        assert candidate.rank == expected["rank"]
-        assert candidate.pair_identity == expected["pair_identity"]
-        assert candidate.supercell_a.tolist() == expected["supercell_a_N_tot"]
-        assert candidate.supercell_b.tolist() == expected["supercell_b_N_tot"]
-        assert candidate.source_provenance == expected["source_provenance"]
+
+@pytest.fixture(scope="module")
+def population(surfaces, result):
+    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    a, b = surfaces
+    groups = defaultdict(list)
+    original = matching._consider_candidate
+
+    def observe(*args, **kw):
+        # Capture inputs upstream of both coalescence and ranking.
+        groups[kw["pair_canonicalization"].key].append((kw["geometry"], kw["source"]))
+        return original(*args, **kw)
+
+    with patch.object(matching, "_consider_candidate", observe):
+        observed = calm.search_interfaces(a, b, **fixture["search"]["effective_settings"])
+    assert observed.admitted_population_witness == result.admitted_population_witness
+    return fixture, groups, observed
+
+
+def _source_fields(g, s):
+    # Map the built basis back to the enumerated source using exact 2x2 arithmetic.
+    (a, b), (c, d) = g.build_right.tolist()
+    assert a * d - b * c == 1
+    right = np.array([[d, -b], [-c, a]]) @ np.array(
+        s.factorization.source_right_factor
+    ).reshape(2, 2)
+    pair = np.array(s.source_pair).reshape(4, 2)
+    assert np.array_equal(g.build_matrix @ right, pair)
+    return {
+        "representative_source_H_A": s.member_a.H.tolist(),
+        "representative_source_H_B": s.member_b.H.tolist(),
+        "representative_source_N_A": s.member_a.oriented_N.tolist(),
+        "representative_source_N_B": s.member_b.oriented_N.tolist(),
+        "representative_correspondence_U_B": np.array(s.correspondence)
+        .reshape(2, 2)
+        .tolist(),
+        "representative_source_pair_matrix": pair.tolist(),
+        "representative_source_right_factor": right.tolist(),
+    }
+
+
+def test_b01_historical_classes_and_recipes_remain_admitted(population, surfaces):
+    fixture, groups, result = population
+    assert result.audit == fixture["enumeration_audit"]
+    assert result.n_accepted_correspondences == sum(map(len, groups.values())) == 1392
+    assert result.n_admitted == result.n_retained == len(groups) == 60
+    assert result.complete and not result.truncated and result.verify_identity()
+    actual = {tuple(c.pair_identity["primitive_pair_key"]): c for c in result}
+    historical = fixture["search"]["retained_candidates"]
+    assert len(actual) == len(historical) == 60
+    assert (
+        actual.keys()
+        == groups.keys()
+        == {tuple(r["pair_identity"]["primitive_pair_key"]) for r in historical}
+    )
+    for row in historical:
+        key = tuple(row["pair_identity"]["primitive_pair_key"])
+        candidate = actual[key]
+        assert candidate.pair_identity == row["pair_identity"]
         assert candidate.occurrence_identity_valid
-        assert candidate.n_atoms_estimate == expected["n_atoms_estimate"]
-        assert candidate.is_pareto is expected["is_pareto"]
-        assert candidate.pareto_rank == expected["pareto_rank"]
-        assert candidate.pareto_d_cell_key == expected["pareto_d_cell_key"]
-        assert candidate.score == expected["match_score"]
-        assert candidate.d_cell == expected["d_cell"]
-        assert candidate.d_area == expected["d_area"]
-        assert candidate.d_shape == expected["d_shape"]
-        assert candidate.d_size == expected["d_size"]
+        assert candidate.n_atoms_estimate == row["n_atoms_estimate"]
+        for field in ("is_pareto", "pareto_rank", "pareto_d_cell_key", "d_size"):
+            assert getattr(candidate, field) == row[field]
+        source = row["source_provenance"]
+        for field in (
+            "source_count",
+            "source_index_pairs",
+            "minimum_source_indices",
+            "repeat_indices",
+        ):
+            assert candidate.source_provenance[field] == source[field]
+        old_maps = row["supercell_a_N_tot"] + row["supercell_b_N_tot"]
+        old_fields = {
+            k: v for k, v in source.items() if k.startswith("representative_")
+        }
+        historical_matches = [
+            g for g, s in groups[key]
+            if g.build_matrix.tolist() == old_maps and _source_fields(g, s) == old_fields
+        ]
+        assert len(historical_matches) == 1
+        old = historical_matches[0]
+        _check_physical_metrics(
+            surfaces, old.build_matrix, old.ai_strain.principal_strains,
+            (old.ai_strain.d_cell, old.ai_strain.d_area, old.ai_strain.d_shape),
+        )
+
+
+def _batch(entries):
+    # Independent reduction of the full list, with no running rank or float buckets.
+    budget = 64 * np.finfo(float).eps
+    minimum = min(g.match_score for g, _ in entries)
+    near = [(g, s) for g, s in entries if g.match_score - minimum <= budget]
+    distance = min(g.ai_strain.d_cell for g, _ in near)
+
+    def integer_order(item):
+        g, s = item
+        return (
+            g.atom_count,
+            s.member_a.k,
+            s.member_b.k,
+            s.factorization.repeat_index,
+            tuple(s.member_a.H.flat),
+            tuple(s.member_b.H.flat),
+            tuple(s.member_a.oriented_N.flat),
+            tuple(s.member_b.oriented_N.flat),
+            s.correspondence,
+        )
+
+    return min(
+        (
+            p
+            for p in near
+            if p[0].ai_strain.d_cell - distance <= budget * max(1.0, distance)
+        ),
+        key=integer_order,
+    )
+
+
+def test_b01_exact_representatives_against_full_batch(population, surfaces):
+    _, groups, result = population
+    expected = {key: _batch(entries) for key, entries in groups.items()}
+
+    def order(k):
+        g, _ = expected[k]
+        return g.match_score, g.ai_strain.d_cell, g.atom_count, g.d_size, k
+
+    for rank, (key, c) in enumerate(
+        zip(sorted(expected, key=order), result, strict=True)
+    ):
+        g, s = expected[key]
+        assert c.rank == rank and tuple(c.pair_identity["primitive_pair_key"]) == key
+        assert np.array_equal(np.vstack((c.supercell_a, c.supercell_b)), g.build_matrix)
+        assert np.array_equal(c.rotation_a, g.build_r_a) and np.array_equal(
+            c.rotation_b, g.build_r_b
+        )
+        _check_physical_metrics(
+            surfaces, g.build_matrix, c.principal_strains, (c.d_cell, c.d_area, c.d_shape),
+        )
+        assert c.principal_strains.shape == (2,)
+        assert c.max_principal_strain <= result.settings.max_principal_strain
+        # B01 has 20 source atoms, Nmax=1000, eta=.15 and equal weights.
+        size = math.log(c.n_atoms_estimate / 20)
+        assert c.d_size == size
+        assert c.score == 0.5 * (c.d_cell / (2 * math.sqrt(2) * 0.15)) + 0.5 * (
+            size / math.log(50)
+        )
+        assert c.score == g.match_score and c.d_size == g.d_size
+        assert (c.d_cell, c.d_area, c.d_shape) == (
+            g.ai_strain.d_cell,
+            g.ai_strain.d_area,
+            g.ai_strain.d_shape,
+        )
+        for field, value in _source_fields(g, s).items():
+            assert c.source_provenance[field] == value
+        built = c.build(gap=1.5, periodic_gap=2.5)
+        atoms = built.to_ase()
+        info = atoms.info["calm:interface_construction"]
+        assert info["occurrence_id"] == c.occurrence_id
+        assert np.array_equal(info["supercell_a_N_tot"], g.build_matrix[:2])
+        assert np.array_equal(info["supercell_b_N_tot"], g.build_matrix[2:])
+
+        # M03a checks absolute lengths in angstroms. Unequal contacts
+        # distinguish the A-top/B-bottom gap from the periodic one.
+        for side, surface, rotation, transform in (
+            ("A", surfaces[0], g.build_r_a, g.build_matrix[:2]),
+            ("B", surfaces[1], g.build_r_b, g.build_matrix[2:]),
+        ):
+            basis = rotation @ surface.to_ase().cell.array[:2, :2].T @ transform
+            deformed = built.strain_state["F_" + side][:2, :2] @ basis
+            np.testing.assert_allclose(deformed, atoms.cell.array[:2, :2].T, atol=1e-12, rtol=0)
+        za = atoms.positions[built.side_a_indices, 2]
+        zb = atoms.positions[built.side_b_indices, 2]
+        gaps = (zb.min() - za.max(), atoms.cell[2, 2] + za.min() - zb.max())
+        np.testing.assert_allclose(gaps, (1.5, 2.5), atol=1e-10, rtol=0)
+
+
+def _check_physical_metrics(surfaces, maps, principal_strains, distances):
+    # Independent of the matching kernel's inverse square root and eigenvalue
+    # path. Singular values of B @ inv(A) are invariant under the two gauges.
+    a, b = (
+        surface.to_ase().cell.array[:2, :2].T @ transform
+        for surface, transform in zip(surfaces, (maps[:2], maps[2:]), strict=True)
+    )
+    deformation = np.linalg.solve(a.T, b.T).T
+    strains = np.sort(np.log(np.linalg.svd(deformation, compute_uv=False)))
+    # Forming Gram matrices squares the basis condition number. Use the
+    # kernel's 64-epsilon roundoff scale for the small dense operations,
+    # restricted here to well-conditioned B01 bases. Both signed strains
+    # enter each distance with Lipschitz factor at most 2 sqrt(2) in max norm.
+    condition = max(np.linalg.cond(a), np.linalg.cond(b))
+    assert condition <= 16
+    error = 64 * np.finfo(float).eps * condition**2
+    np.testing.assert_allclose(principal_strains, strains, rtol=0, atol=error)
+    expected = (2 * np.linalg.norm(strains), math.sqrt(2) * abs(sum(strains)),
+                math.sqrt(2) * abs(strains[1] - strains[0]))
+    np.testing.assert_allclose(
+        distances, expected,
+        rtol=0, atol=2 * math.sqrt(2) * error,
+    )
+
+
+def test_b01_source_order_changes_the_historical_rank_three_recipe(population):
+    fixture, _, result = population
+    historical = fixture["search"]["retained_candidates"][3]
+    key = tuple(historical["pair_identity"]["primitive_pair_key"])
+    chosen = next(c for c in result if tuple(c.pair_identity["primitive_pair_key"]) == key)
+    # The lower A Hermite form wins inside both windows. The original
+    # witness is still admitted. Rank is not an identifier across searches.
+    assert historical["source_provenance"]["representative_source_H_A"] > [[11, 2], [0, 1]]
+    assert chosen.source_provenance["representative_source_H_A"] == [[11, 2], [0, 1]]
+    assert chosen.supercell_a.tolist() == [[2, -3], [1, 4]]
+    assert chosen.supercell_a.tolist() != historical["supercell_a_N_tot"]
+    assert chosen.supercell_b.tolist() == historical["supercell_b_N_tot"]
 
 
 def test_candidate_recipe_correspondence_and_identity_are_ordered(result, surfaces):
