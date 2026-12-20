@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
+import spglib
 
 import calm
 from calm.interface.matching import _orchestrator as matching
@@ -63,9 +64,17 @@ def fresh_zero_retention_result(surfaces):
     return search_interfaces(*surfaces, settings=SearchSettings(max_candidates=0))
 
 
+def _assert_b01_audit(actual, frozen):
+    expected = deepcopy(frozen)
+    for side in ("surface_symmetry_A", "surface_symmetry_B"):
+        assert frozen[side]["backend_version"] == "2.8.0"
+        expected[side]["backend_version"] = spglib.__version__
+    assert actual == expected
+
+
 def test_b01_all_retained_candidates_and_audit_match_fixture(result):
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    assert result.audit == fixture["enumeration_audit"]
+    _assert_b01_audit(result.audit, fixture["enumeration_audit"])
     assert len(result.candidates) == 60
     assert result.n_accepted_correspondences == 1392
     assert result.n_admitted == 60
@@ -127,7 +136,7 @@ def _source_fields(g, s):
 
 def test_b01_historical_classes_and_recipes_remain_admitted(population, surfaces):
     fixture, groups, result = population
-    assert result.audit == fixture["enumeration_audit"]
+    _assert_b01_audit(result.audit, fixture["enumeration_audit"])
     assert result.n_accepted_correspondences == sum(map(len, groups.values())) == 1392
     assert result.n_admitted == result.n_retained == len(groups) == 60
     assert result.complete and not result.truncated and result.verify_identity()

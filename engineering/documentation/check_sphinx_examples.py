@@ -10,6 +10,9 @@ import tempfile
 from pathlib import Path
 from textwrap import dedent
 from ase.io import read
+import spglib
+
+import calm
 
 
 def check_comparison_restart(manual: Path, work: Path) -> None:
@@ -54,9 +57,21 @@ for script in sorted((root / "examples").glob("*.py")):
             structure = read(Path(work) / "POSCAR")
             assert len(structure) == 88 and structure.cell.volume > 0
         if script.stem == "adhesion":
-            # Same rounded EMT result checked by the canonical Cu/Ni tutorial.
             result = float(output.strip().splitlines()[-1])
-            assert math.isclose(result, 2.0207, abs_tol=5e-5), result
+            path = Path(work) / "my-cu-ni-calculation" / "refine-relax-evaluate.calm"
+            with calm.open_project(path) as project:
+                adhesion = project.load("adhesion")
+            refs = adhesion.references.references
+            assert sorted(ref.side for ref in refs) == ["a", "b"]
+            assert adhesion.n_interfaces == 2
+            separated = sum(ref.total_energy_eV for ref in refs)
+            area = 3.52**2 / 2  # Unstretched Ni(100) primitive cell.
+            work_eV = separated - adhesion.energy.total_energy_eV
+            assert result == adhesion.value_J_per_m2
+            assert math.isclose(result, work_eV * 16.02176634 / (2 * area),
+                                rel_tol=0, abs_tol=1e-13), result
+            if spglib.__version__ == "2.8.0":
+                assert math.isclose(result, 2.0207, abs_tol=5e-5), result
         if script.stem == "compare":
             check_comparison_restart(root, Path(work))
         print(script.name, "passed")

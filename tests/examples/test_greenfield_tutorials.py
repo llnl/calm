@@ -289,7 +289,54 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
     assert "Project" not in result.stderr
     assert "best sampled" not in result.stdout
     assert f"Maximum force = {float(relaxation['max_force_eV_per_A']):.4f} eV/Å" in result.stdout
-    assert "EMT demonstration work of adhesion = 2.0207 J/m²" in result.stdout
+    import spglib
+
+    import calm
+
+    def rows(filename):
+        with (work_dir / "outputs" / filename).open(newline="", encoding="utf-8") as stream:
+            return list(csv.DictReader(stream))
+
+    raw, = rows("raw-energies.csv")
+    derived, = rows("work-of-adhesion.csv")
+    refs = rows("reference-energies.csv")
+    assert sorted(row["side"] for row in refs) == ["a", "b"]
+    with calm.open_project(work_dir / "refine-relax-evaluate.calm") as project:
+        strain = project.load("strain")
+        registry = project.load("registry")
+        relaxed = project.load("relaxation")
+        adhesion = project.load("adhesion")
+    assert strain.best_interface.alpha == 1.0
+    assert strain.best_interface.scientific_id == registry.source_interface.scientific_id
+    assert registry.requested_seed == 20260801
+    trace = rows("refinement-registry.csv")
+    assert len(trace) == 17
+    assert registry.n_accepted == sum(row["accepted"] == "True" for row in trace) > 0
+    eligible = [trace[0], *(row for row in trace[1:] if row["accepted"] == "True")]
+    best = min(eligible, key=lambda row: float(row["objective_value"]))
+    assert float(best["objective_value"]) == min(float(row["objective_value"]) for row in trace)
+    assert tuple(json.loads(best["translation"])) == registry.best_translation
+    assert registry.best_interface.scientific_id == relaxed.input_interface.scientific_id
+    assert raw["interface_id"] == relaxed.interface.scientific_id == adhesion.energy.interface.scientific_id
+    assert float(raw["total_energy_eV"]) == adhesion.energy.total_energy_eV
+    assert {r["side"]: float(r["total_energy_eV"]) for r in refs} == {
+        ref.side: ref.total_energy_eV for ref in adhesion.references.references
+    }
+    # Ni(100) primitive area at alpha=1, two periodic contacts, exact SI conversion.
+    area = 3.52**2 / 2
+    assert relaxed.interface.area_A2 == pytest.approx(area, abs=1e-12)
+    assert f"Contact area A = {area:.4f} Å²" in result.stdout
+    separated = sum(float(row["total_energy_eV"]) for row in refs)
+    work = (separated - float(raw["total_energy_eV"])) / (2 * area)
+    assert adhesion.n_interfaces == 2
+    assert derived["quantity"] == "work_of_adhesion"
+    assert float(derived["value_eV_per_A2"]) == pytest.approx(work, abs=1e-14)
+    value = float(derived["value_J_per_m2"])
+    assert value == adhesion.value_J_per_m2
+    assert value == pytest.approx(work * 16.02176634, abs=1e-13)
+    assert f"EMT demonstration work of adhesion = {value:.4f} J/m²" in result.stdout
+    if spglib.__version__ == "2.8.0":
+        assert f"{value:.4f}" == "2.0207"
     for field, filename in (
         ("relaxation_results", "relaxation-results.csv"),
         ("raw_energy_results", "raw-energies.csv"),

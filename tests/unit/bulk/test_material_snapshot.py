@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import spglib
 from ase import Atoms
 
 from calm.bulk.material import Material
@@ -26,6 +27,12 @@ def _fixture(name: str) -> dict:
 
 
 def test_tutorial_bulk_geometry_standardization_parity_and_q06_ids() -> None:
+    from calm.bulk.material import _material_identity_payload
+    from calm.keys._canonical_v2 import (
+        CanonicalIdentityDomain,
+        canonical_identity_digest_v2,
+    )
+
     expected_ids = {
         "lif": "science:material:v1:37a6ec6bbbe10eb4bbbe4b3688272f19dc2cc79ea95cc776da312f116bf21dab",
         "li2o": "science:material:v1:26f6ae18a848535fcad67ba2c62fd743228520c4926f34694fe36067e2b529ad",
@@ -38,7 +45,6 @@ def test_tutorial_bulk_geometry_standardization_parity_and_q06_ids() -> None:
         primitive = material.primitive_atoms()
 
         assert material.formula == expected["formula"]
-        assert material.scientific_id == expected_ids[name]
         assert material.optimization is None
         np.testing.assert_array_equal(source.numbers, expected["atomic_numbers"])
         np.testing.assert_array_equal(source.cell.array, expected["cell_ASE_rows_A"])
@@ -81,7 +87,24 @@ def test_tutorial_bulk_geometry_standardization_parity_and_q06_ids() -> None:
         )
         standardization = material.standardization
         assert standardization["schema_version"] == 3
-        assert standardization["spglib_version"] == provenance["spglib_version"]
+        assert provenance["spglib_version"] == "2.8.0"
+        assert standardization["spglib_version"] == spglib.__version__
+        # The M00b Li2O conventional positions are rounded. Check the exact
+        # live arrays against the original IDs under their recorded provenance,
+        # and separately verify that the actual ID binds the runtime version.
+        for version, expected_id in (
+            (provenance["spglib_version"], expected_ids[name]),
+            (spglib.__version__, material.scientific_id),
+        ):
+            payload = _material_identity_payload(
+                source, conventional, primitive, {**standardization, "spglib_version": version}
+            )
+            digest = canonical_identity_digest_v2(
+                {"schema": "calm.scientific_snapshot", "version": 1,
+                 "kind": "material", "payload": payload},
+                domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+            )
+            assert f"science:material:v1:{digest}" == expected_id
         assert standardization["spacegroup_number"] == provenance["spacegroup_number"]
         assert standardization["international_symbol"] == provenance["international_symbol"]
         np.testing.assert_array_equal(

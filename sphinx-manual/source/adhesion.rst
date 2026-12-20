@@ -148,7 +148,9 @@ The initial build uses ``alpha=0.4``. The scan compares three other ways of shar
 Read the two ``best_interface`` results in order.
 
 #. ``strain.best_interface`` has the :ref:`lowest sampled potential energy per area <sec-sampling-strain-scans>`. For these inputs the scan chooses ``alpha=1``, leaving Ni unstretched.
-#. ``registry.best_interface`` holds that partition fixed and uses the :ref:`lowest-energy shift found in the walk <sec-sampling-following-one-walk>`. The 16 proposals use a fractional step of 0.08 and seed ``20260801``. The chosen shift is near ``(0, 1)``, close to ``(0, 0)`` under in-plane periodicity.
+#. ``registry.best_interface`` holds that partition fixed and uses the :ref:`lowest-energy shift found in the walk <sec-sampling-following-one-walk>`. The 16 proposals use a fractional step of 0.08 and seed ``20260801``. In the spglib 2.8.0 reference run, the chosen shift is near ``(0, 1)``, close to ``(0, 0)`` under in-plane periodicity.
+
+The effective registry seed depends on the requested seed and input identities, which include the spglib version. A fresh run with another version can sample different shifts and give different forces and adhesion.
 
 Check ``refinement-registry.csv``. Compare the row with the lowest ``objective_value`` to the last row. The walk can end away from its best point.
 
@@ -250,7 +252,7 @@ Check the result counts and the energy convention in the summary.
    python -m json.tool \
      examples/work/refine-relax-evaluate/outputs/run-summary.json
 
-For the bundled structures, look for ``3/3 valid`` in the strain scan and ``Converged`` in the interface relaxation summary. The script checks the returned results before evaluating adhesion. Its standard output is
+For the bundled structures, look for ``3/3 valid`` in the strain scan and ``Converged`` in the interface relaxation summary. The script checks the returned results before evaluating adhesion. The reference run with spglib 2.8.0 printed
 
 .. code-block:: text
 
@@ -258,6 +260,8 @@ For the bundled structures, look for ``3/3 valid`` in the strain scan and ``Conv
    Contact area A = 6.1952 Å²
    EMT demonstration work of adhesion = 2.0207 J/m²
    Inspect …/outputs/work-of-adhesion.csv
+
+Check your own result using the raw and reference energies in the output directory and the two contact areas.
 
 .. _sec-adhesion-reproduce-the-work-of-adhesion:
 
