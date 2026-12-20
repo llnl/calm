@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 418" data-calm-figure-version="2">
 <title id="title">Two Mg/ZnO matches at the same fractional translation</title>
-<desc id="desc">Plan views of the outermost Mg and O planes. At zero shift oxygen projects onto Mg for rank zero and into a triangular hollow for rank one.</desc>
+<desc id="desc">Plan views of the outermost Mg and O planes. At zero shift one pairing places oxygen above Mg and the other places oxygen above a triangular hollow.</desc>
 <style>
   .canvas { fill: #fcfdff; }
   .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
@@ -77,8 +77,8 @@
       .nickel {fill:#245160}
     </style>
 <text x="300" y="32" class="head" text-anchor="middle">Mg / ZnO  ·  12 atoms in each cell</text>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Rank 0" >
-<text x="150" y="70" class="head" text-anchor="middle">Rank 0</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Atop pairing" >
+<text x="150" y="70" class="head" text-anchor="middle">Atop pairing</text>
 <line x1="43.4286" y1="139.471" x2="114.476" y2="139.471" class="line-muted"/>
 <line x1="43.4286" y1="262.529" x2="114.476" y2="262.529" class="line-muted"/>
 <line x1="43.4286" y1="262.529" x2="78.9524" y2="201" class="line-muted"/>
@@ -124,8 +124,8 @@
 <circle cx="256.571" cy="262.529" r="15" class="" data-element="O" fill="none" stroke="#bf481c" stroke-width="4"/>
 <text x="150" y="342" class="head" text-anchor="middle">O above Mg</text>
 </g>
-<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Rank 1" >
-<text x="450" y="70" class="head" text-anchor="middle">Rank 1</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Hollow pairing" >
+<text x="450" y="70" class="head" text-anchor="middle">Hollow pairing</text>
 <line x1="343.429" y1="139.471" x2="414.476" y2="139.471" class="line-muted"/>
 <line x1="343.429" y1="262.529" x2="414.476" y2="262.529" class="line-muted"/>
 <line x1="343.429" y1="262.529" x2="378.952" y2="201" class="line-muted"/>

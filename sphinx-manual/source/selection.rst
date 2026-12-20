@@ -136,12 +136,12 @@ The signed basal cut is ``(0, 0, 1)`` in three-index notation. Two stacking step
      - 2
      - 2
 
-At index one, the tighter mismatch limit excludes the primitive pair. With the looser limit both 12-atom matches lie on the search Pareto front. The script prints the two ZnO columns in order. Negating both columns rotates the pairing by 180° while preserving the lengths and angle. The decorated surfaces distinguish these correspondences. A cap of one discards a tied choice.
+At index one, the tighter mismatch limit excludes the primitive pair. With the looser limit both 12-atom matches lie on the search Pareto front. The script prints both ZnO supercell bases as integer columns. The decorated surfaces distinguish the two correspondences even though the mismatch and atom count agree. A cap of one retains only one of these choices.
 
-Build both primitive pairs at the same fractional translation to see what the score leaves unresolved. In the first orientation, O projects onto a surface Mg site. In the second, O projects into a hollow between three Mg atoms.
+Build both primitive pairs at the same fractional translation to see what the score leaves unresolved. In one orientation, O projects onto a surface Mg site. In the other, O projects into a hollow between three Mg atoms. The figure puts the atop site first, independent of search rank.
 
 .. figure:: _static/figures/use/mg-zno-pairings.svg
-   :alt: Plan views at zero translation. Oxygen rings surround the Mg sites for rank 0 and sit between Mg sites for rank 1.
+   :alt: Plan views at zero translation. Oxygen rings surround Mg sites in the left panel and sit between them in the right panel.
    :target: _static/figures/use/mg-zno-pairings.svg
    :width: 580px
 

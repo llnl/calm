@@ -1,5 +1,6 @@
 """Exercise the task-oriented recipes through their documented commands."""
 
+import ast
 import csv
 from pathlib import Path
 import subprocess
@@ -54,8 +55,13 @@ def test_diagnose_search_bounds(run_recipe):
         assert float(row["max_principal_strain"]) == pytest.approx(np.log(3.250 / 3.209))
     assert "Mg  3.209 × 3.209 Å  60.0°  4 atoms" in text
     assert "ZnO  3.250 × 3.250 Å  60.0°  8 atoms" in text
-    assert "ZnO columns [[0, -1], [1, -1]]" in text
-    assert "ZnO columns [[0, 1], [-1, 1]]" in text
+    # The search prints exact integer representatives, but the tutorial
+    # does not depend on one choice of basis or the order of a tied pair.
+    witnesses = [ast.literal_eval(line.split("ZnO columns ", 1)[1])
+                 for line in text.splitlines() if "ZnO columns " in line]
+    assert len(witnesses) == 2 and witnesses[0] != witnesses[1]
+    for (a, b), (c, d) in witnesses:
+        assert a * d - b * c == 1
     large, small = text.split("Index 8, at most 80 atoms, 2 admitted")
     assert "Index 8, at most 1000 atoms, 4 admitted" in large
     assert large.count("7 × 7 indices, 84 atoms, mismatch 0.01270, Pareto False") == 2

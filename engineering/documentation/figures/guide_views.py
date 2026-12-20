@@ -229,20 +229,27 @@ def mg_zno() -> SVG:
     )
     svg = _canvas(
         "Two Mg/ZnO matches at the same fractional translation",
-        "Plan views of the outermost Mg and O planes. At zero shift oxygen projects onto Mg for rank zero and into a triangular hollow for rank one.",
+        "Plan views of the outermost Mg and O planes. At zero shift one pairing places oxygen above Mg and the other places oxygen above a triangular hollow.",
         418,
         ("Mg",),
     )
     center(svg, 300, 32, "Mg / ZnO  ·  12 atoms in each cell")
-    for cx, pair in zip((150, 450), search, strict=True):
+    views = []
+    for pair in search:
         atoms = pair.build(alpha=0.5, gap=2, translation=(0, 0)).to_ase()
-        a, b = atoms.cell.array[:2, :2] * [22, -22]
         mg_top = max((i for i in atoms if i.symbol == "Mg"), key=lambda i: i.z)
         o_bottom = min((i for i in atoms if i.symbol == "O"), key=lambda i: i.z)
-        delta = (o_bottom.position[:2] - mg_top.position[:2]) * [22, -22]
+        xy = o_bottom.position[:2] - mg_top.position[:2]
+        _, separation = find_mic([*xy, 0], atoms.cell, pbc=(True, True, False))
+        views.append((float(separation), atoms.cell.array[:2, :2], xy))
+    # Show the atop site first, regardless of the rank of a tied pair.
+    for cx, (separation, basis, xy) in zip((150, 450), sorted(views, key=lambda v: v[0]), strict=True):
+        a, b = basis * [22, -22]
+        delta = xy * [22, -22]
         origin = np.array([cx, 201]) - a
-        _layer(svg, f"Rank {pair.rank}")
-        center(svg, cx, 70, f"Rank {pair.rank}")
+        label = "Atop pairing" if separation < 1e-6 else "Hollow pairing"
+        _layer(svg, label)
+        center(svg, cx, 70, label)
         # Put the same top Mg site at the common origin in both views.
         for u, v in product(range(-3, 5), repeat=2):
             point = origin + u * a + v * b
@@ -271,7 +278,7 @@ def mg_zno() -> SVG:
             svg,
             cx,
             342,
-            "O above Mg" if np.linalg.norm(delta) < 1e-6 else "O above a hollow",
+            "O above Mg" if separation < 1e-6 else "O above a hollow",
         )
         svg.add("</g>")
     _sphere(svg, "Mg", 41, 387, 12)
