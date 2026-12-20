@@ -21,7 +21,7 @@ The examples below are **mock output**. The counts and scientific values identif
 
 ### Terminal script · a successful LiF/Li₂O search
 
-Choose the level once near the top of the script. This uses the inputs and bounds from [Lesson 1](../examples/01_first_interface.py).
+Choose the level once near the top of the script. This uses the inputs and bounds from [Lesson 1](../examples/with_project/01_first_interface.py).
 
 ```python
 import calm
@@ -65,7 +65,7 @@ No separate `normal`, `verbose` and `debug` switches. A user wanting more detail
 
 ### Jupyter · compare before choosing
 
-A cell can opt in without changing later cells. The last expression is the user’s request for a result. With the same `a` and `b`, use the larger [Lesson 2](../examples/02_compare_candidates.py) limits.
+A cell can opt in without changing later cells. The last expression is the user’s request for a result. With the same `a` and `b`, use the larger [Lesson 2](../examples/with_project/02_compare_candidates.py) limits.
 
 ```python
 with calm.verbosity("summary"):
@@ -237,15 +237,15 @@ Release `v1.0.0` at `682e09641b7085423a8186930d61368992214501` and `develop/v1.1
 
 | Finding | v1.0.0 symptom and cause | Current status | Proposed behavior |
 |---|---|---|---|
-| Routine output **Run** | The first tutorial wrote 72 stdout lines, 68 before its four tutorial lines. Full UIDs and nested persistence stages came from the default stdout `ConsoleReporter` in `calm/public/presentation/reporting.py:55–189` and the workflow wrappers. | The current [Lesson 1](../examples/01_first_interface.py#L43) wrote two script-owned lines. Both versions had zero stderr lines for these runs. The old noise is gone. Current searches give no live indication of progress. | Preserve silence, add opt-in progress. Keep notebook and script result output under caller control. |
+| Routine output **Run** | The first tutorial wrote 72 stdout lines, 68 before its four tutorial lines. Full UIDs and nested persistence stages came from the default stdout `ConsoleReporter` in `calm/public/presentation/reporting.py:55–189` and the workflow wrappers. | The current [Lesson 1](../examples/with_project/01_first_interface.py#L43) wrote two script-owned lines. Both versions had zero stderr lines for these runs. The old noise is gone. Current searches give no live indication of progress. | Preserve silence, add opt-in progress. Keep notebook and script result output under caller control. |
 | Nested failures **Run** | A single injected matching error produced both `[error] section Search interfaces` and `[fail ] Search interfaces`, then reached the caller. The `_Section` and `_Stage` exits both printed it. | No old reporter. The [public search](../calm/interface/search.py#L85) keeps an enumeration error’s cause and diagnostic. | One stop notice and caller-owned traceback. |
 | Reuse **Run + source** | An identical repeated named search returned 60 candidates and no output. `calm/public/workflows/interface_search.py:224–232` returned before entering the reporting stage. | Named search loading and [verified calculation reuse](../calm/project/reuse.py#L163) are different operations now. A caller must use history to see a calculation’s reuse reason. | Keep loads passive. Label a verified reuse, actual execution or reuse miss for `project.calculate`. |
 | Table fidelity **Run** | The first three candidate rows at 80 columns showed `ma…` and `0.…` for strain. The renderer shortened wide columns. A renderer probe with ranks [5, 7, 1], ascending sort and limit 2 displayed 5 and 7. It sliced before sorting in `calm/project/presentation/notebook.py:105–154,303–307`. | The old renderer is absent. [Selections](../calm/interface/model.py#L1431) expose rows, ranking and CSV. Compact representations summarize collections instead of comparing rows. | Preserve source order and domain ranking. Explicitly sort before limiting when requested. Count omitted rows. Never merge ties. |
 | Output routing **Run + source** | A titled table with `file=StringIO()` leaked two blank lines to stdout from bare `print()` calls. The rich path also returns before honoring `file` at `notebook.py:309–339` (source only). | The old display API is absent. CLI probes produced exactly one JSON document on the appropriate stream. | Explicit destinations always win. Never infer notebook rendering for an explicit text stream. |
 | Provider suppression **Run, both** | `Potential(…, quiet=True)` changes process-level environment and logger levels and sends file descriptors 1 and 2 to the null device during construction. The helper docstring claims otherwise. | **Still present.** [quiet.py](../calm/calculators/quiet.py#L42) and [runtime.py](../calm/calculators/runtime.py#L246). Another thread lost all three test messages during normal and failing quiet construction. The root level rose from INFO to ERROR. The tested state was restored afterward. | Fix independently. Prefer provider-supported controls. Leave unsupported third-party output alone and document limitations. |
 | False failure attribution **Run, current** | This probe concerns the current research loop. No equivalence to the release workflow was assumed. | [Follow-up loop](../examples/research/lif_li2o_low_index_refine_relax.py#L712) catches relaxation and terminal energy in one block. After a controlled energy failure, the saved relaxation reported `converged=True` and the failure row said `relaxation_converged=False`. The next candidate succeeded. | Preserve the verified relaxation and record the separate energy failure. Report a partial comparison, never a false relaxation failure. |
-| Premature file guidance **Source** | No claim about the release. | [Lesson 2](../examples/02_compare_candidates.py#L57) and [Lesson 3](../examples/03_refine_relax_evaluate.py#L76) print an inspection path before their helper writes that file. A failed write could leave a misleading message. | Announce paths after the requested output exists. |
-| Existing good behavior **Run + source** | Project opening was quiet by default. Explicit summaries, named table projections and custom reporters separated presentation from scientific kernels. See `calm/public/project.py:1551` and `calm/public/collections/base.py:130`. | [Search summary](../calm/interface/results.py#L998), [detached inventory pages](../calm/project/discovery.py#L138), exceptions and structured results support inspection. [Example 3](../examples/03_refine_relax_evaluate.py) checks convergence. | Keep passive inspection, explicit selection and timing. Retain these data contracts. No need to revive the whole reporter protocol. |
+| Premature file guidance **Source** | No claim about the release. | [Lesson 2](../examples/with_project/02_compare_candidates.py#L57) and [Lesson 3](../examples/with_project/03_refine_relax_evaluate.py#L76) print an inspection path before their helper writes that file. A failed write could leave a misleading message. | Announce paths after the requested output exists. |
+| Existing good behavior **Run + source** | Project opening was quiet by default. Explicit summaries, named table projections and custom reporters separated presentation from scientific kernels. See `calm/public/project.py:1551` and `calm/public/collections/base.py:130`. | [Search summary](../calm/interface/results.py#L998), [detached inventory pages](../calm/project/discovery.py#L138), exceptions and structured results support inspection. [Example 3](../examples/with_project/03_refine_relax_evaluate.py) checks convergence. | Keep passive inspection, explicit selection and timing. Retain these data contracts. No need to revive the whole reporter protocol. |
 
 **Design risks, not observed failures.** Repeated notebook configuration could duplicate handlers. A new progress callback inside a broad scientific exception handler could turn a broken pipe into a failed sample. An unguarded context could leak into a fork or child task. Frequent writes could dominate cheap calculations on shared filesystems. The tests below are proposed safeguards. No new reporting system was run.
 
@@ -303,7 +303,7 @@ git archive v1.0.0 calm examples/tutorials examples/Structures tests pytest.ini 
 export SPGLIB_OLD_ERROR_HANDLING=False PYTHONDONTWRITEBYTECODE=1
 (cd "$d/old" && PYTHONPATH="$PWD" python examples/tutorials/first_interface.py \
   --work-dir "$d/v1-run") >"$d/v1.out" 2>"$d/v1.err"
-PYTHONPATH="$PWD" python examples/01_first_interface.py \
+PYTHONPATH="$PWD" python examples/with_project/01_first_interface.py \
   --work-dir "$d/dev-run" >"$d/dev.out" 2>"$d/dev.err"
 wc -l "$d"/*.out "$d"/*.err
 ```

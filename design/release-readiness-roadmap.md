@@ -10,7 +10,7 @@ The approved **2.0.0** version reflects breaking public workflow and project-for
 
 ### P0: freeze the supported scope
 
-- [ ] **RC-01a · Compatibility ledger** (lead; API/docs reviewer). Compare v1.0.0 with the candidate. List breaks in calls, defaults, CLI and saved projects. Contrast the tagged tutorial with [the new example](../examples/01_first_interface.py): porting guide, not a parity test (vacuum-bearing versus periodic two-contact geometry). Verify an authentic disposable legacy project is rejected unchanged. Preserve originals; export using the old environment if needed and rebuild in a fresh project.
+- [ ] **RC-01a · Compatibility ledger** (lead; API/docs reviewer). Compare v1.0.0 with the candidate. List breaks in calls, defaults, CLI and saved projects. Contrast the tagged tutorial with [the new example](../examples/with_project/01_first_interface.py): porting guide, not a parity test (vacuum-bearing versus periodic two-contact geometry). Verify an authentic disposable legacy project is rejected unchanged. Preserve originals; export using the old environment if needed and rebuild in a fresh project.
 - [ ] **RC-01b · Environment decision** (maintainer). Confirm the supported platforms, dependency floors, backends and exclusions from the candidate's [package metadata](../pyproject.toml) and the qualification results. Python 3.10–3.12 remain in the candidate metadata. [PR #11](https://github.com/llnl/calm/pull/11) closed unmerged. Its proposed floors and evidence are historical.
 - [x] **RC-01c · Restore the public exception contract**. Commit `8eae839` consolidates the shared exception base in [calm/exceptions.py](../calm/exceptions.py). The [public catch regression](../tests/unit/test_exceptions.py) covers representative subclasses.
 

@@ -21,6 +21,7 @@ LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\((?P<target>[^)]+)\)")
 ADDITIONAL_PUBLIC_MARKDOWN = (
     README,
     EXAMPLES_README,
+    EXAMPLES_README.parent / "with_project" / "README.md",
     PUBLIC_API,
     ROOT / "environments" / "README.md",
     ROOT / "conda-recipe" / "README.md",
@@ -31,6 +32,7 @@ ENTRY_PAGES = (
     DOCS / "learn" / "first-interface.md",
     DOCS / "use" / "projects.md",
     EXAMPLES_README,
+    EXAMPLES_README.parent / "with_project" / "README.md",
 )
 FORBIDDEN_PARALLEL_SURFACES = (
     "from calm.project",

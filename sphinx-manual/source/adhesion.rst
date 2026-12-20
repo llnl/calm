@@ -42,7 +42,7 @@ Choose an unused work directory for the script.
 
 .. code-block:: bash
 
-   python examples/03_refine_relax_evaluate.py \
+   python examples/with_project/03_refine_relax_evaluate.py \
      --work-dir examples/work/refine-relax-evaluate
 
 The script calls ``calm.set_verbosity("summary")`` before ``run()``. Follow the ``Strain scan``, ``Registry`` and ``Relaxation`` lines on standard error. If you run the excerpts in a notebook, you can turn on the same setting after importing CALM.
@@ -56,7 +56,7 @@ The script calls ``calm.set_verbosity("summary")`` before ``run()``. Follow the 
 Configure the calculator and prepare bulk structures
 ----------------------------------------------------
 
-Follow ``run()`` in ``examples/03_refine_relax_evaluate.py``. To run the excerpts in a notebook, set up a fresh output directory first.
+Follow ``run()`` in ``examples/with_project/03_refine_relax_evaluate.py``. To run the excerpts in a notebook, set up a fresh output directory first.
 
 .. code-block:: python
 

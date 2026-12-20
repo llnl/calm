@@ -58,7 +58,7 @@ def test_prepared_manual_preserves_assets_and_expands_only_the_lessons(tmp_path)
 def sources(tmp_path, monkeypatch):
     shutil.copytree(DOCS, tmp_path / "docs")
     for path in tutorial_snippets.TUTORIALS["canonical_sources"].values():
-        (tmp_path / path).parent.mkdir(exist_ok=True)
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, tmp_path / path)
     monkeypatch.setattr(prepare, "ROOT", tmp_path)
     monkeypatch.setattr(tutorial_snippets, "ROOT", tmp_path)
@@ -96,7 +96,7 @@ def test_missing_snapshots_and_edits_use_live_sources(sources, monkeypatch):
 
 
 def test_broken_lesson_cannot_leave_partial_output(sources):
-    script = sources / "examples/01_first_interface.py"
+    script = sources / "examples/with_project/01_first_interface.py"
     text = script.read_text(encoding="utf-8").replace("    lif =", "    other =")
     script.write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match="first-interface-inputs: expected one 'lif'"):

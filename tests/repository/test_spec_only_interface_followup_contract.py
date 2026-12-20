@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "calm" / "project" / "snapshot_project.py"
 REUSE = PROJECT.with_name("reuse.py")
-TUTORIAL = ROOT / "examples" / "03_refine_relax_evaluate.py"
+TUTORIAL = ROOT / "examples" / "with_project" / "03_refine_relax_evaluate.py"
 
 
 def _arguments(node: ast.AST, action: str) -> list[list[str]]:

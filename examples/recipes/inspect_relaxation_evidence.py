@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import calm
-from examples._support import parse_args, prepare_directory
+from examples.with_project._support import parse_args, prepare_directory
 
 
 def run(work_dir: Path, *, reset: bool = False) -> None:

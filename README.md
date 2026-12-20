@@ -13,18 +13,18 @@ Run the commands from the checkout root.
 
 ```bash
 python -m pip install -e ".[science]"
-python examples/standalone/build_without_project.py
+python examples/in_memory/build_without_project.py --work-dir examples/work/geometry
 ```
 
 Choose the contact faces, search within explicit bounds, build a candidate and
-export `first-interface.vasp` with its JSON companion to the current directory.
-Use an empty working directory and the script's full path to repeat the run.
+export `first-interface.vasp` with its JSON companion under `examples/work/geometry/`.
+Choose a fresh `--work-dir` to repeat the run.
 
 **Save and reopen a study**
 
 ```bash
 python -m pip install -e ".[science,project]"
-python examples/01_first_interface.py \
+python examples/with_project/01_first_interface.py \
   --work-dir examples/work/first-interface
 ```
 
@@ -32,7 +32,8 @@ Save the search and build by name in `first-interface.calm/` under the work
 directory. Find the VASP export and its companion under `outputs/`.
 Follow the [numbered examples](examples/README.md) to reopen, compare and
 select an exact occurrence, then refine a model and calculate adhesion.
-See [installation](sphinx-manual/source/install.rst) for Conda setup.
+See [installation](sphinx-manual/source/install.rst) for Conda setup and
+[optional snapshot workflows](sphinx-manual/source/projects.rst) for saved studies.
 
 ## Documentation
 
@@ -54,7 +55,7 @@ external runtime and parameter files.
 
 ## Find documentation
 
-- Getting started with [first interface](sphinx-manual/source/first-interface.rst), [compare candidates](sphinx-manual/source/compare.rst), [refine, relax, evaluate](sphinx-manual/source/relaxation.rst).
+- Getting started with [first interface](sphinx-manual/source/first-interface.rst), [compare candidates](sphinx-manual/source/compare.rst), [refine, relax, evaluate](sphinx-manual/source/adhesion.rst).
 - User guide for [materials](sphinx-manual/source/materials.rst), [surfaces](sphinx-manual/source/surfaces.rst), [searches](sphinx-manual/source/matching.rst), [build/refine](sphinx-manual/source/building.rst), [relax/evaluate](sphinx-manual/source/energies.rst), [projects](sphinx-manual/source/projects.rst).
 - [Theory and algorithms](sphinx-manual/source/overview.rst) including [coherent matching](sphinx-manual/source/matching.rst), [strain and registry](sphinx-manual/source/strain.rst), [energetics](sphinx-manual/source/energies.rst) and a [worked LiF/Li₂O derivation](sphinx-manual/source/derivation.rst).
 

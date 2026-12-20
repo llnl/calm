@@ -33,7 +33,7 @@ Choose a fresh work directory for each run. The optional ``--reset`` flag remove
 
 .. code-block:: bash
 
-   python examples/01_first_interface.py \
+   python examples/with_project/01_first_interface.py \
      --work-dir examples/work/first-interface
 
 CALM starts quiet. At the bottom of the script, ``calm.set_verbosity("summary")`` turns on feedback for the run. Follow the steps from surface generation to the two project saves on standard error. Check both gaps on the ``Build`` line. Elapsed times vary.
@@ -47,7 +47,7 @@ CALM starts quiet. At the bottom of the script, ``calm.set_verbosity("summary")`
 Load the tutorial structures
 ----------------------------
 
-Read ``run()`` in ``examples/01_first_interface.py`` from top to bottom. The script uses ``import calm``. To try the excerpts in a notebook, start with an empty directory for your own files.
+Read ``run()`` in ``examples/with_project/01_first_interface.py`` from top to bottom. The script uses ``import calm``. To try the excerpts in a notebook, start with an empty directory for your own files.
 
 .. code-block:: python
 

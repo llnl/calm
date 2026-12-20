@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    python examples/standalone/deformation_accounting.py
+    python examples/in_memory/deformation_accounting.py
 
 The example uses only NumPy. It distinguishes a rigid gauge rotation, a
 physical construction shear, an incremental interface-matching deformation,

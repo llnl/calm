@@ -1,21 +1,42 @@
 # Research workflow for low-index LiF/Li₂O interfaces
 
-For a first CALM calculation, [start with the numbered lessons](../README.md).
+For a first CALM calculation, [start with the numbered lessons](../with_project/README.md).
 These manuscript scripts use shared results and some internal CALM modules.
 Run them from the checkout root with compatible scientific, project, plotting
 and GRACE dependencies and access to the study's GRACE-1L-OMAT model.
 Keep the checkout's `benchmarks/` directory available. The method comparison
 imports its analysis code from there.
 
-The working directory remains `examples/work/lif-li2o-low-index-pareto/`.
-Keep the original project and outputs together. For a new run, use a fresh
-working directory and archive earlier results separately. CALM does not
-convert older databases.
+The producer and refiner resolve `examples/work/lif-li2o-low-index-pareto/`
+from the script location. Changing the shell directory reuses that study.
+Keep `lif-li2o-low-index-grace.calm/` and `outputs-grace-eps020/` together.
+For an independent run, use a fresh checkout. CALM does not convert older databases.
 
-## Run the study
+## Start
+
+From the checkout root, inspect refinement options before allocating compute time.
+
+```bash
+python examples/research/lif_li2o_low_index_refine_relax.py --help
+```
+
+## Choose a script
+
+| Script | Question | Output |
+| --- | --- | --- |
+| `lif_li2o_low_index_pareto.py` | Which searches supply the comparison? | Named searches and Pareto plots |
+| `lif_li2o_low_index_refine_relax.py` | Which occurrences proceed to refinement? | Selection preview or saved calculations |
+| `lif_li2o_low_index_strain_components.py` | How is mismatch distributed? | Strain figures |
+| `lif_li2o_plot_partial_refine_relax.py` | Which results are available? | Progress summary or figures |
+| `lif_li2o_low_index_redundancy_audit.py` | Which enumerated records repeat? | Redundancy audit |
+| `lif_li2o_low_index_dedup_comparison.py` | How do grouping methods differ? | Comparison tables and ledger |
+
+## Method order and interpretation
 
 1. Produce nine searches with the Pareto script. Bulk optimization uses GRACE on CPU.
-2. Preview the selected candidates with `--selection-only` before starting the expensive refinement run.
+2. Run the refiner with `--selection-only`. Inspect `outputs-grace-eps020/refine-relax/selection-plan.csv`
+   before starting calculations. The default `all_admitted` scope includes dominated
+   matches within the 500-atom and 0.20 maximum absolute principal log strain limits.
 3. Refine and relax the selected matches. Plot strain components from the searches and inspect completed relaxations with `--summary-only`.
 
 ```bash

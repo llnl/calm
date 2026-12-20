@@ -43,7 +43,7 @@
           "purpose": "Build, export and inspect the two chemically distinct contacts in an unrelaxed periodic LiF/Li₂O bicrystal.",
           "phase": "G3",
           "implemented": true,
-          "canonical_source": "examples/01_first_interface.py"
+          "canonical_source": "examples/with_project/01_first_interface.py"
         },
         {
           "label": "Compare candidates",
@@ -52,7 +52,7 @@
           "purpose": "This tutorial will teach users to inspect candidate tables, interpret the strain–size tradeoff, use Pareto filtering, and choose candidates for an explicit modeling objective.",
           "phase": "G3",
           "implemented": true,
-          "canonical_source": "examples/02_compare_candidates.py"
+          "canonical_source": "examples/with_project/02_compare_candidates.py"
         },
         {
           "label": "Refine, relax, and evaluate",
@@ -61,7 +61,7 @@
           "purpose": "This calculator-backed tutorial will teach strain allocation, registry refinement, relaxation inspection, raw energies, and one explicit thermodynamic reference convention.",
           "phase": "G3",
           "implemented": true,
-          "canonical_source": "examples/03_refine_relax_evaluate.py"
+          "canonical_source": "examples/with_project/03_refine_relax_evaluate.py"
         }
       ]
     },
@@ -364,17 +364,17 @@
       "decision": "Use the registered ASE provider with EMT and an EMT-compatible Cu/Ni demonstration system.",
       "interpretation_boundary": "The example demonstrates CALM workflow mechanics and reference bookkeeping; it is not evidence that EMT is accurate for a user’s target interface.",
       "validation_phase": "G2",
-      "canonical_source": "examples/03_refine_relax_evaluate.py",
+      "canonical_source": "examples/with_project/03_refine_relax_evaluate.py",
       "execution_gate": "CALM_RUN_CALCULATOR_TUTORIAL=1",
       "validated_by": "tests/examples/test_greenfield_tutorials.py"
     },
     "notebooks": "Optional notebooks are generated from tested canonical tutorial sources; handwritten parallel notebooks are prohibited.",
     "canonical_sources": {
-      "first-interface": "examples/01_first_interface.py",
-      "compare-candidates": "examples/02_compare_candidates.py",
-      "refine-relax-evaluate": "examples/03_refine_relax_evaluate.py"
+      "first-interface": "examples/with_project/01_first_interface.py",
+      "compare-candidates": "examples/with_project/02_compare_candidates.py",
+      "refine-relax-evaluate": "examples/with_project/03_refine_relax_evaluate.py"
     },
-    "expected_output_fixtures": "examples/expected/*.json",
+    "expected_output_fixtures": "examples/with_project/expected/*.json",
     "learn_pages": {
       "first-interface": "docs/learn/first-interface.md",
       "compare-candidates": "docs/learn/compare-candidates.md",

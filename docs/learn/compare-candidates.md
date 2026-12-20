@@ -64,21 +64,21 @@ python -c "import calm, ase, spglib, sqlalchemy"
 Run the example in a fresh directory.
 
 ```bash
-python examples/02_compare_candidates.py \
+python examples/with_project/02_compare_candidates.py \
   --work-dir examples/work/compare-candidates
 ```
 
 For a PNG plot, install the plotting extra and use a fresh work directory.
 
 ```bash
-python examples/02_compare_candidates.py \
+python examples/with_project/02_compare_candidates.py \
   --work-dir examples/work/compare-candidates-plot \
   --plot
 ```
 
 ## Search a larger candidate space
 
-Read `run()` in `examples/02_compare_candidates.py`. To follow the excerpts
+Read `run()` in `examples/with_project/02_compare_candidates.py`. To follow the excerpts
 in a notebook, start in a fresh directory. Set `plot = True` if you have
 the `plot` extra and want a PNG.
 
@@ -97,7 +97,7 @@ Raising the supercell index limit from 12 to 20 and the atom limit from
 1,000 to 1,500 allows larger cells to compete.
 
 ```python
---8<-- "examples/02_compare_candidates.py:compare-candidates-search"
+--8<-- "examples/with_project/02_compare_candidates.py:compare-candidates-search"
 ```
 
 The `with calm.verbosity("progress")` block reports the chosen faces and
@@ -116,7 +116,7 @@ Save once. Use the reopening example below in a
 later [project session](../use/projects.md#query-a-study).
 
 ```python
---8<-- "examples/02_compare_candidates.py:compare-candidates-select"
+--8<-- "examples/with_project/02_compare_candidates.py:compare-candidates-select"
 ```
 
 1. `.where("strain", "<=", strain_limit)` limits the largest absolute principal Hencky strain to 0.08. Of 429 matches, 52 pass.
@@ -157,7 +157,7 @@ assert interface.candidate.occurrence_id == selected.occurrence_id
 ## Export the model and plot the tradeoff
 
 ```python
---8<-- "examples/02_compare_candidates.py:compare-candidates-export"
+--8<-- "examples/with_project/02_compare_candidates.py:compare-candidates-export"
 ```
 
 `calm.export` writes the built structure and a JSON record of its identity

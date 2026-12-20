@@ -6,10 +6,18 @@ Use the path to this script from your checkout.
 
 from __future__ import annotations
 
+import argparse
+from pathlib import Path
+
 from calm import export, generate_surfaces, search_interfaces, tutorial_structure
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--work-dir", type=Path, default=Path.cwd())
+    output = parser.parse_args().work_dir
+    output.mkdir(parents=True, exist_ok=True)
+
     # Generate slabs from ASE bulk structures and explicitly choose the ordered
     # contact faces of LiF(100) and Li2O(100).
     surface_a = generate_surfaces(
@@ -47,7 +55,7 @@ def main() -> None:
         translation=(0.0, 0.0),
     )
     print(interface)
-    structure, companion = export(interface, "first-interface.vasp", metadata="json")
+    structure, companion = export(interface, output / "first-interface.vasp", metadata="json")
     print(f"Wrote {structure} and {companion}")
 
 

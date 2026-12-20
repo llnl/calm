@@ -2,7 +2,7 @@
 
 Run from the repository root after installing CALM's scientific dependencies:
 
-    python examples/standalone/optimize_copper.py
+    python examples/in_memory/optimize_copper.py
 
 EMT is used to demonstrate the standalone workflow; it is not a claim of
 validated calculator suitability for quantitative Cu calculations.

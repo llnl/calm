@@ -49,11 +49,19 @@ Use the checkout for these commands. ``pip install calm`` is not yet a supported
 Check the installation
 ----------------------
 
-Run the :doc:`first tutorial <first-interface>` in a fresh work directory.
+With the science extra, build a geometry and check for ``first-interface.vasp``
+and its JSON companion under ``examples/work/geometry/``.
 
 .. code-block:: bash
 
-   python examples/01_first_interface.py --work-dir examples/work/first-interface
+   python examples/in_memory/build_without_project.py --work-dir examples/work/geometry
+
+With the science and project extras, run the :doc:`first tutorial <first-interface>`
+in a fresh work directory.
+
+.. code-block:: bash
+
+   python examples/with_project/01_first_interface.py --work-dir examples/work/first-interface
 
 Look for ``outputs/first-interface_0000.vasp`` in that directory. The script builds the structure without a calculator and saves it alongside a CSV table and a project. To repeat a run, choose a different ``--work-dir``.
 
@@ -76,7 +84,7 @@ The :doc:`Cu/Ni tutorial <adhesion>` uses EMT, included with ASE.
 .. code-block:: bash
 
    python environments/validate_environment.py --provider ase
-   python examples/03_refine_relax_evaluate.py --work-dir examples/work/refine-relax-evaluate
+   python examples/with_project/03_refine_relax_evaluate.py --work-dir examples/work/refine-relax-evaluate
 
 To keep CALM in this environment and run a model in a separate local worker, see :doc:`ML potentials on Apple Silicon <workers>` for tested checkpoints, installation and CPU or MPS checks.
 

@@ -9,11 +9,13 @@ EXAMPLES = ROOT / "examples"
 PUBLIC_PROSE = (
     ROOT / "README.md",
     EXAMPLES / "README.md",
-    EXAMPLES / "standalone" / "README.md",
+    EXAMPLES / "in_memory" / "README.md",
+    EXAMPLES / "with_project" / "README.md",
+    EXAMPLES / "recipes" / "README.md",
     EXAMPLES / "research" / "README.md",
 )
 EXAMPLE_PATH_RE = re.compile(r"(?P<path>(?:\.\.?/)*examples/[A-Za-z0-9_.\-/]+\.py)")
-TUTORIAL_COMMAND_RE = re.compile(r"^python examples/([A-Za-z0-9_.-]+\.py)\b", re.MULTILINE)
+TUTORIAL_COMMAND_RE = re.compile(r"^python examples/with_project/([A-Za-z0-9_.-]+\.py)\b", re.MULTILINE)
 
 
 def _required_public_prose() -> tuple[Path, ...]:
@@ -48,11 +50,25 @@ def test_public_prose_example_script_references_exist() -> None:
 
 
 def test_examples_readme_inventory_matches_canonical_tutorials() -> None:
-    readme = EXAMPLES / "README.md"
+    readme = EXAMPLES / "with_project" / "README.md"
     text = readme.read_text(encoding="utf-8")
 
-    shipped = sorted(path.name for path in EXAMPLES.glob("*.py") if not path.name.startswith("_"))
+    shipped = sorted(path.name for path in (EXAMPLES / "with_project").glob("*.py") if not path.name.startswith("_"))
     documented = TUTORIAL_COMMAND_RE.findall(text)
 
     assert shipped == ["01_first_interface.py", "02_compare_candidates.py", "03_refine_relax_evaluate.py"]
     assert documented == shipped
+
+
+def test_example_index_routes_to_each_workflow():
+    text = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+    groups = re.findall(r"\]\((\w+)/README.md\)", text)
+    assert groups == ["in_memory", "with_project", "recipes", "research"]
+    assert not list(EXAMPLES.glob("*.py"))
+    for group in groups:
+        directory = EXAMPLES / group
+        guide = (directory / "README.md").read_text(encoding="utf-8")
+        scripts = [path for path in directory.glob("*.py") if not path.name.startswith("_")]
+        assert scripts
+        for script in scripts:
+            assert script.name in guide or f"examples.{group}.{script.stem}" in guide

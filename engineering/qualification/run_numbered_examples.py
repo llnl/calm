@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SOURCE_EXAMPLES = REPO_ROOT / "examples"
+SOURCE_EXAMPLES = REPO_ROOT / "examples" / "with_project"
 TUTORIALS = ("first_interface", "compare_candidates", "refine_relax_evaluate")
 
 

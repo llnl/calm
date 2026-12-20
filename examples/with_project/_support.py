@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import sys
 
-EXAMPLES_ROOT = Path(__file__).resolve().parent
+EXAMPLES_ROOT = Path(__file__).resolve().parents[1]
 WORK_ROOT = EXAMPLES_ROOT / "work"
 
 

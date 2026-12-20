@@ -10,9 +10,9 @@ docs_dir: docs
 hooks:
   - engineering/documentation/tutorial_snippets.py
 watch:
-  - examples/01_first_interface.py
-  - examples/02_compare_candidates.py
-  - examples/03_refine_relax_evaluate.py
+  - examples/with_project/01_first_interface.py
+  - examples/with_project/02_compare_candidates.py
+  - examples/with_project/03_refine_relax_evaluate.py
 
 extra_css:
   - stylesheets/extra.css

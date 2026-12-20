@@ -14,7 +14,7 @@ from engineering.documentation.tutorial_snippets import excerpts, render_page
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs" / "learn"
-EXPECTED = ROOT / "examples" / "expected"
+EXPECTED = ROOT / "examples" / "with_project" / "expected"
 CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
 STUB_MARKER = "Greenfield reconstruction:"
 SNIPPET_RE = re.compile(r'--8<-- "(?P<path>[^"]+):(?P<section>[^"]+)"')
@@ -25,9 +25,9 @@ PAGES = {
     "refine-relax-evaluate": DOCS / "refine-relax-evaluate.md",
 }
 SOURCES = {
-    "first-interface": ROOT / "examples" / "01_first_interface.py",
-    "compare-candidates": ROOT / "examples" / "02_compare_candidates.py",
-    "refine-relax-evaluate": ROOT / "examples" / "03_refine_relax_evaluate.py",
+    "first-interface": ROOT / "examples" / "with_project" / "01_first_interface.py",
+    "compare-candidates": ROOT / "examples" / "with_project" / "02_compare_candidates.py",
+    "refine-relax-evaluate": ROOT / "examples" / "with_project" / "03_refine_relax_evaluate.py",
 }
 
 
@@ -99,7 +99,7 @@ def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
             assert code in source or indent(code, "    ") in source
             assert f"```python\n{code}\n```" in rendered
     assert covered == REQUIRED_OPERATIONS.keys()
-    standalone = ROOT / "examples/standalone/deformation_accounting.py"
+    standalone = ROOT / "examples/in_memory/deformation_accounting.py"
     assert "--8<--" not in standalone.read_text(encoding="utf-8")
 
 
@@ -160,15 +160,15 @@ def test_reversed_boundaries_stop_the_build() -> None:
     "replacement",
     [
         "",
-        '--8<-- "examples/02_compare_candidates.py:first-interface-inputs"',
-        '--8<-- "examples/01_first_interface.py:unknown"',
-        '--8<-- "examples/01_first_interface.py:first-interface-search"',
+        '--8<-- "examples/with_project/02_compare_candidates.py:first-interface-inputs"',
+        '--8<-- "examples/with_project/01_first_interface.py:unknown"',
+        '--8<-- "examples/with_project/01_first_interface.py:first-interface-search"',
     ],
 )
 def test_missing_wrong_or_repeated_references_stop_the_build(replacement: str) -> None:
     text = PAGES["first-interface"].read_text(encoding="utf-8")
     changed = text.replace(
-        '--8<-- "examples/01_first_interface.py:first-interface-inputs"', replacement
+        '--8<-- "examples/with_project/01_first_interface.py:first-interface-inputs"', replacement
     )
     with pytest.raises(
         ValueError, match="first-interface.md: expected tutorial excerpts"
@@ -180,7 +180,7 @@ def test_documented_outcomes_and_artifacts_match_expected_output_fixtures() -> N
     for name, page in PAGES.items():
         expected = json.loads((EXPECTED / f"{name}.json").read_text(encoding="utf-8"))
         text = page.read_text(encoding="utf-8")
-        assert f"examples/{SOURCES[name].name}" in text
+        assert f"examples/with_project/{SOURCES[name].name}" in text
         for artifact in expected["required_artifacts"]:
             assert artifact in text
         if expected["calculator_required"]:

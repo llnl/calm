@@ -8,6 +8,7 @@ import csv
 import importlib.util
 import json
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -16,7 +17,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-TUTORIAL_ROOT = ROOT / "examples"
+TUTORIAL_ROOT = ROOT / "examples" / "with_project"
 EXPECTED_ROOT = TUTORIAL_ROOT / "expected"
 SCRIPTS = {
     "first-interface": TUTORIAL_ROOT / "01_first_interface.py",
@@ -130,6 +131,7 @@ def test_tutorial_sources_use_only_the_top_level_calm_api() -> None:
         ), name
         assert "tutorial_structure" in text
         assert "examples/Structures" not in text
+        assert "examples/in_memory/Structures" not in text
         assert "EXAMPLES_DIR" not in text
         assert "Material.from_file" not in text
 
@@ -300,6 +302,8 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
 def test_canonical_tutorial_work_directories_live_under_examples() -> None:
     for name, script in SCRIPTS.items():
         assert f'parse_args("{name}",' in script.read_text(encoding="utf-8")
+    helper = runpy.run_path(str(TUTORIAL_ROOT / "_support.py"))
+    assert helper["WORK_ROOT"] == ROOT / "examples" / "work"
     support = (TUTORIAL_ROOT / "_support.py").read_text(encoding="utf-8")
     assert 'WORK_ROOT = EXAMPLES_ROOT / "work"' in support
     assert "default=WORK_ROOT / lesson" in support

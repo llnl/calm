@@ -56,14 +56,14 @@ Choose an unused work directory for the script.
 
 .. code-block:: bash
 
-   python examples/02_compare_candidates.py \
+   python examples/with_project/02_compare_candidates.py \
      --work-dir examples/work/compare-candidates
 
 For a PNG plot, install the plotting extra and use a fresh work directory.
 
 .. code-block:: bash
 
-   python examples/02_compare_candidates.py \
+   python examples/with_project/02_compare_candidates.py \
      --work-dir examples/work/compare-candidates-plot \
      --plot
 
@@ -72,7 +72,7 @@ For a PNG plot, install the plotting extra and use a fresh work directory.
 Search a larger candidate space
 -------------------------------
 
-Read ``run()`` in ``examples/02_compare_candidates.py``. To follow the excerpts in a notebook, start in a fresh directory. Set ``plot = True`` if you have the ``plot`` extra and want a PNG.
+Read ``run()`` in ``examples/with_project/02_compare_candidates.py``. To follow the excerpts in a notebook, start in a fresh directory. Set ``plot = True`` if you have the ``plot`` extra and want a PNG.
 
 .. code-block:: python
 

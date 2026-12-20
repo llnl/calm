@@ -1,10 +1,25 @@
 # Recipes by task
 
-These modules are independent of lessons 01–03 and of one another.
-Run the commands from the repository root in the [example environment](../README.md#set-up-once).
+Choose a recipe to answer one diagnostic question. These modules are independent of lessons 01–03 and of one another.
+
+## Start
+
+From the checkout root, run
+
+```bash
+python -m pip install -e ".[science]"
+python -m examples.recipes.diagnose_search_bounds
+```
+
+For the saved geometry and relaxation recipes install `python -m pip install -e ".[science,project]"`.
+Each command writes under `examples/work/<recipe-name>/outputs/`, with hyphens
+in the recipe name. For example, look in `examples/work/diagnose-search-bounds/outputs/`.
+
 Use a fresh `--work-dir` on a repeat run. The default paths are under
 `examples/work/`, and the scripts refuse to overwrite nonempty directories
 unless you explicitly pass `--reset`.
+
+## Choose a script
 
 | Task | Command | Public API and expected result |
 | --- | --- | --- |
@@ -12,6 +27,12 @@ unless you explicitly pass `--reset`.
 | Diagnose bounds and inspect a small table | `python -m examples.recipes.diagnose_search_bounds` | `SearchSettings`, `search_interfaces`, `top().to_rows()`, `write_table`. [Compare Mg/ZnO basal cells](../../docs/use/searches.md#compare-search-limits-on-mg-and-zno) under different bounds. Inspect both contacts, then compare `selected-atop.vasp` and `alternative-hollow.vasp` under `outputs/`. The JSON companions identify their exact rows in `retained-matches.csv`. |
 | Reopen and verify a saved geometry | `python -m examples.recipes.audit_geometry_project` | `create_selection`, `load`, `BuildSettings`, `lineage`, `export(track_in=...)`, `export_manifest`, `verify_manifest`. Reopen an Ag/Au geometry and check its exact candidate occurrence and tracked files without repeating the search. |
 | Inspect an unfinished relaxation | `python -m examples.recipes.inspect_relaxation_evidence` | `Potential`, `RelaxSettings`, `relax_interface`, retained trajectory verification. One fixed-cell EMT step returns terminal geometry but no converged interface. |
+
+## Method order and interpretation
+
+Choose the slab thickness before matching. Compare both retained geometries at
+the same registry, inspect both contacts, then export the intended occurrence.
+For a saved study, check lineage and verify the files after reopening.
 
 The first two recipes do not need project storage. The third needs the
 `project` extra but no calculator. The fourth needs the `project` extra

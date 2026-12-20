@@ -24,7 +24,7 @@ from calm.slab.oriented.transforms import (  # noqa: E402
 )
 
 
-EXAMPLE_STRUCTURES = Path(__file__).resolve().parents[2] / "examples" / "Structures"
+EXAMPLE_STRUCTURES = Path(__file__).resolve().parents[2] / "examples" / "in_memory" / "Structures"
 
 
 @pytest.mark.parametrize("hkl", [(1, 0, 0), (1, 1, 0), (1, 1, 1)])

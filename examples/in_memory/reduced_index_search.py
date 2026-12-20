@@ -1,6 +1,6 @@
 """Run one reduced-index standalone LiF/Li2O matching example.
 
-Run python examples/standalone/reduced_index_search.py from the checkout root.
+Run python examples/in_memory/reduced_index_search.py from the checkout root.
 Limit the (110) search to index three and inspect the best Pareto matches.
 """
 
