@@ -31,6 +31,10 @@ from calm.slab.slab import Slab
 from calm.slab.surface import Surface
 
 
+_CLASS_RANKING = "anchored_weighted_cell_size_score_v2"
+_LEGACY_RANKING = "baseline_weighted_cell_size_score_v1"
+
+
 class IncompleteSearchError(RuntimeError):
     """A finite matching domain could not be fully enumerated under the limits."""
 
@@ -166,6 +170,7 @@ def search_interfaces(
         )
     search_payload = {
         "search_request_id": request_id,
+        "ranking_policy": _CLASS_RANKING,
         "effective_settings": _identity_settings_payload(effective_settings),
         "ordered_surface_ids": (
             owned_surface_a.scientific_id,
@@ -324,9 +329,13 @@ def _derive_search_request_identity(
     surface_a: Surface,
     surface_b: Surface,
     requested_settings: SearchSettings,
+    *,
+    ranking_policy: str = _CLASS_RANKING,
 ) -> tuple[str, dict[str, Any]]:
     """Rebuild the deterministic request identity from validated inputs."""
 
+    if ranking_policy not in (_CLASS_RANKING, _LEGACY_RANKING):
+        raise ValueError("Unsupported search ranking policy.")
     config = requested_settings.to_internal_config()
     effective_settings = _resolve_effective_settings(requested_settings)
     request_payload = {
@@ -337,7 +346,7 @@ def _derive_search_request_identity(
         "pair_symmetry_policy": config.pair_symmetry_policy,
         "correspondence_orientation": config.correspondence_orientation,
         "material_exchange_identified": config.identify_material_exchange,
-        "ranking_policy": "baseline_weighted_cell_size_score_v1",
+        "ranking_policy": ranking_policy,
         "pareto_policy": STRAIN_SIZE_PARETO_POLICY,
         "pareto_policy_version": STRAIN_SIZE_PARETO_VERSION,
     }

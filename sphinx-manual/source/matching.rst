@@ -27,7 +27,8 @@ for the two definitions and units.
 
 After grouping equivalent pairings, CALM retained all 60 distinct matches.
 Each subsequent row gives the atom count, :ref:`cell distance <mismatch>`
-and rank of a Pareto candidate. Rank 0 has the lowest geometric score.
+and rank of a Pareto candidate. Rank 0 comes first after numerical ties
+are resolved across all admitted matches.
 
 Mismatch and size
 -----------------

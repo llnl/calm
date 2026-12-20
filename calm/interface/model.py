@@ -1494,6 +1494,11 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
         )
 
     def top(self, n: int = 1, *, by: str = "score") -> "CandidateCollection":
+        """Select by the recorded search order for score, or by another metric.
+
+        Score bands belong to the full population. Filtering or reordering a
+        collection must not recompute them or break ties using raw roundoff.
+        """
         if isinstance(n, bool) or not isinstance(n, Integral) or int(n) < 0:
             raise ValueError("n must be an exact nonnegative integer.")
         allowed = {"score", "n_atoms_estimate", "max_principal_strain", "strain_norm", "d_cell", "d_area", "d_shape", "rank"}
@@ -1508,7 +1513,7 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
             value = getattr(candidate, by)
             if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(float(value)):
                 raise ValueError(f"Candidate has invalid ranking metric {by!r}.")
-            values.append(float(value))
+            values.append(candidate.rank if by == "score" else value)
         indexes = sorted(range(len(self._candidates)), key=lambda index: (values[index], index))
         return CandidateCollection(
             (self._candidates[index] for index in indexes[: int(n)]),

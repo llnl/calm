@@ -42,7 +42,19 @@ For positive strain limit :math:`\eta` and atom cap :math:`N_{\max}>N_0`, where 
    s=w\frac{d_{\mathrm{cell}}}{2\sqrt{2}\,\eta}
     +(1-w)\frac{\ln(N/N_0)}{\ln(N_{\max}/N_0)}.
 
-Here :math:`w` is ``mismatch_weight``. Smaller scores rank first. At :math:`w=0` only size enters the score. At :math:`w=1` only mismatch enters it. Across classes CALM compares unrounded scores. For equal scores it compares :math:`d_{\mathrm{cell}}`, then atom count, logarithmic size and the ordered primitive pair key. The score is a geometric ordering, not an elastic energy. Low mismatch does not imply favorable bonding or stability.
+Here :math:`w` is ``mismatch_weight``. At :math:`w=0` only size enters the score. At :math:`w=1` only mismatch enters it. Low mismatch alone says little about bonding or stability.
+
+CALM ranks one :ref:`representative <sec-ranking-choosing-a-representative>` per class. Tiny numerical differences can otherwise decide between physically distinct orientations. With :math:`\tau=64\,2^{-52}\approx1.42\times10^{-14}`, the ranking proceeds as follows.
+
+#. Start with the lowest remaining score :math:`s_0`. Take all classes with :math:`s-s_0\leq\tau`.
+#. Within that band, take the lowest remaining cell distance :math:`d_0` and group distances satisfying :math:`d-d_0\leq\tau\max(1,d_0)`.
+#. Order that group by increasing atom count, then lexicographically by the signed integers of the canonical ordered primitive pair key. Repeat step 2 until the band is empty, then start the next score band.
+
+Every class keeps its original score, geometry and source. The bands affect neither admission nor Pareto membership. Each band has a fixed minimum, so a chain of small differences cannot extend it. Changing the admitted population can move that minimum. Different numerical libraries may still change the order near a boundary.
+
+``search.best`` is the first retained match. ``top(n, by="score")`` uses recorded search ranks even after filtering or reversing a collection. ``where(score=...)`` compares the raw values, which can decrease slightly within a band. The ranking policy is part of the search request identity. Earlier saved searches keep their recorded ranks and occurrences. A fresh search can produce new request and occurrence IDs and a different shortlist at a tie.
+
+When :ref:`querying a saved search <sec-queries-choose-the-scope-of-a-rank>`, use ``order_by("rank")`` to recover this order. An explicit ``order_by("score")`` sorts the stored numbers and can put a different orientation first.
 
 For the worked search :math:`N_0=20`, :math:`N_{\max}=1000` and :math:`2\sqrt2\,\eta=0.42426`. The two front members therefore have scores
 
@@ -76,7 +88,7 @@ Let :math:`s` be the geometric score and :math:`d` the cell distance. Both are d
 #. Find the minimum distance :math:`d_0` among the survivors. Keep those with :math:`d-d_0\leq\tau\max(1,d_0)`.
 #. Prefer the smallest atom count. Break any remaining tie by comparing the ordered source indices :math:`(k_A,k_B)`, repeat index, Hermite forms :math:`H_A,H_B`, oriented integer maps :math:`N_A,N_B`, then the B correspondence :math:`U`. Compare signed integers lexicographically, reading each matrix by rows.
 
-Each comparison uses a single minimum. A chain of small differences cannot extend either window. CALM requires finite, nonnegative ranking metrics. Only the within-class comparison uses these windows. The selected description's unrounded score determines its rank among classes, so a change of representative can alter rank or shortlist membership. Results near a window or admission boundary can depend on floating-point arithmetic.
+Each comparison uses a single minimum. CALM requires finite, nonnegative ranking metrics. The selected description supplies the unrounded values used in the separate ranking of classes above.
 
 .. _sec-ranking-references:
 

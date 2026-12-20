@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import math
+from itertools import permutations
+
 import pytest
 
+from calm.interface.matching._orchestrator import _rank_class_keys
 from calm.interface.search import search_interfaces
 from calm.interface.settings import SearchSettings
 from calm.structure.tutorials import tutorial_structure
@@ -85,16 +89,77 @@ def test_empty_matching_population_returns_empty_complete_result(surfaces):
     assert result.verify_identity()
 
 
+def test_class_order_is_anchored_inclusive_and_independent_of_traversal():
+    eps = math.ulp(1.0)
+    edge = 0.5 + 64 * eps
+    # Each adjacent score gap fits, but the third exceeds the first anchor.
+    # The second band must start afresh even when the third key is smallest.
+    ranks = {
+        (4,): (0.5, 0.25, 8),
+        (3,): (edge, 0.25 + 64 * eps, 8),
+        (2,): (math.nextafter(edge, math.inf), 0.25, 8),
+        (1,): (0.5 + 96 * eps, 0.25, 8),
+    }
+    assert _rank_class_keys({}) == []
+    for order in permutations(ranks):
+        assert _rank_class_keys({k: ranks[k] for k in order}) == [(3,), (4,), (1,), (2,)]
+
+
+def test_class_order_distance_size_and_separated_scores():
+    eps = math.ulp(1.0)
+    edge = 2 + 128 * eps
+    ranks = {
+        (1,): (0.5, math.nextafter(edge, math.inf), 4),
+        (2,): (0.5, 2.0, 8),
+        (3,): (0.5, edge, 6),
+    }
+    assert _rank_class_keys(ranks) == [(3,), (2,), (1,)]
+    for delta in (-eps, eps, -0.01, 0.01):
+        ranks = {(1,): (0.5 + delta, 0.25, 8), (2,): (0.5, 0.25, 8)}
+        expected = [(2,), (1,)] if delta == 0.01 else [(1,), (2,)]
+        assert _rank_class_keys(ranks) == expected
+
+
+def test_cu_ni_six_orientations_keep_one_order_through_selection():
+    slabs = [
+        generate_surfaces(
+            tutorial_structure(key), miller=(1, 1, 1), layers=3, vacuum=0
+        ).one(termination_shift=0)
+        for key in ("cu", "ni")
+    ]
+    controls = dict(
+        max_supercell_index=1, max_atoms=200, max_principal_strain=0.05,
+        surface_symmetry_mode="identity_only",
+    )
+    result = search_interfaces(*slabs, **controls)
+    assert result.n_accepted_correspondences == result.n_admitted == len(result) == 6
+    keys = [tuple(c.pair_identity["primitive_pair_key"]) for c in result]
+    assert len(set(keys)) == 6 and keys == sorted(keys)
+    assert result.best.supercell_b.tolist() == [[-1, -1], [0, -1]]
+    assert result[2].supercell_b.tolist() == [[-1, 0], [-1, -1]]
+    assert result.best is result.top()[0] is result.pareto.top()[0]
+    assert list(result[::-1].top(6)) == list(result)
+    assert list(result.where(rank=(2, 5)).top(2)) == list(result[2:4])
+    for i, (c, row) in enumerate(zip(result, result.admitted_population_witness, strict=True)):
+        assert row["rank"] == c.rank == i and row["score"] == c.score
+        assert tuple(row["primitive_pair_key"]) == keys[i]
+        assert c in result.where(score=c.score)
+    for cap in (1, 3):
+        limited = search_interfaces(*slabs, max_candidates=cap, **controls)
+        assert limited.admitted_population_witness == result.admitted_population_witness
+        assert [c.scientific_id for c in limited] == [c.scientific_id for c in result[:cap]]
+
+
 def test_retention_boundary_tied_scores_use_kernel_secondary_order(surfaces):
     # Size alone gives an exact score tie without assuming identical strain
     # roundoff for distinct geometries.
     full = search_interfaces(*surfaces, settings=_settings(mismatch_weight=0))
     tied = [c for c in full if c.n_atoms_estimate == 176]
     assert len(tied) == 7 and len({c.score for c in tied}) == 1
-    assert tied[0].d_cell < tied[-1].d_cell
-    assert tied == sorted(
-        tied, key=lambda c: (c.d_cell, tuple(c.pair_identity["primitive_pair_key"]))
-    )
+    distances = [c.d_cell for c in tied[1:]]
+    assert tied[0].d_cell + 64 * math.ulp(1.0) < min(distances)
+    assert max(distances) - min(distances) <= 64 * math.ulp(1.0)
+    assert tied[1:] == sorted(tied[1:], key=lambda c: tuple(c.pair_identity["primitive_pair_key"]))
     start = tied[0].rank
     stop = start + 3
     capped = search_interfaces(
@@ -105,11 +170,13 @@ def test_retention_boundary_tied_scores_use_kernel_secondary_order(surfaces):
     assert [c.pair_identity for c in full.candidates[start:].top(3, by="score")] == expected
 
 
-def test_retention_boundaries_preserve_raw_score_order(surfaces):
+def test_retention_boundaries_preserve_full_population_tie_order(surfaces):
     full = search_interfaces(*surfaces, settings=_settings())
     tie_group = full[52:58]
     scores = [candidate.score for candidate in tie_group]
-    assert scores == sorted(scores)
+    assert max(scores) - min(scores) <= 64 * math.ulp(1.0)
+    keys = [tuple(c.pair_identity["primitive_pair_key"]) for c in tie_group]
+    assert keys == sorted(keys)
     assert [candidate.rank for candidate in tie_group] == [52, 53, 54, 55, 56, 57]
     capped = search_interfaces(*surfaces, settings=_settings(max_candidates=4))
     expected = [candidate for candidate in full if candidate.is_pareto][:2]

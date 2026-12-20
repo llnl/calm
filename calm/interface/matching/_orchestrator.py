@@ -557,7 +557,8 @@ def _build_candidate(
 
 
 # Dimensionless comparison budget, using the correspondence kernel's 64-eps
-# scale. This is a representative policy, not an admission or Pareto tolerance.
+# scale for source selection and class ranking only. Admission and Pareto
+# classification have their own policies.
 _SOURCE_ROUNDOFF = 64.0 * float(np.finfo(float).eps)
 
 
@@ -1401,6 +1402,37 @@ def _traverse_scheduled_index_pair(
             state.finish_primitive_indices(indices)
 
 
+def _rank_class_keys(
+    ranks: dict[tuple[int, ...], tuple[object, ...]],
+) -> list[tuple[int, ...]]:
+    """Order selected representatives by score, distance, size and exact key.
+
+    Anchor each band at its minimum so nearby values cannot chain. Each
+    class participates in at most three sorts, O(n log n) in total. Only
+    the order changes. The winning source owns all reported metrics.
+    """
+    keys = sorted(ranks, key=ranks.__getitem__)
+    start = 0
+    while start < len(keys):
+        score = float(ranks[keys[start]][0])
+        stop = start + 1
+        while stop < len(keys) and float(ranks[keys[stop]][0]) - score <= _SOURCE_ROUNDOFF:
+            stop += 1
+        if stop > start + 1:
+            keys[start:stop] = sorted(keys[start:stop], key=lambda k: ranks[k][1])
+            first = start
+            while first < stop:
+                distance = float(ranks[keys[first]][1])
+                budget = _SOURCE_ROUNDOFF * max(1.0, distance)
+                end = first + 1
+                while end < stop and float(ranks[keys[end]][1]) - distance <= budget:
+                    end += 1
+                keys[first:end] = sorted(keys[first:end], key=lambda k: (ranks[k][2], k))
+                first = end
+        start = stop
+    return keys
+
+
 def _finalize_coupled_match_search(
     state: _CoupledMatchSearchState,
 ) -> list[PrimitiveMatchClass2D]:
@@ -1409,8 +1441,7 @@ def _finalize_coupled_match_search(
     # Pending sources own the geometry, identity and factorization needed below.
     state.build_cache = _BuildGaugeCache()
 
-    # Use the selected source's unrounded metrics for the original cross-class
-    # sort. Its geometry, provenance, reported score and Pareto inputs stay together.
+    # Rank only after selecting one complete source per class.
     winners = {}
     for key, pending in state.classes_by_key.items():
         winner = pending.select()
@@ -1418,7 +1449,7 @@ def _finalize_coupled_match_search(
         state.representative_ranks[key] = winner.rank
         pending.contenders.clear()
 
-    keys = sorted(state.classes_by_key, key=state.representative_ranks.__getitem__)
+    keys = _rank_class_keys(state.representative_ranks)
     classes = [state.classes_by_key[key].materialize(winners[key]) for key in keys]
     if state.audit is not None:
         search_space = state.audit.search_space

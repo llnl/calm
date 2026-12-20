@@ -442,10 +442,26 @@ s=w\frac{d_{\mathrm{cell}}}{2\sqrt{2}\,\eta}
  +(1-w)\frac{\ln(N/N_0)}{\ln(N_{\max}/N_0)}.
 \]
 
-Here \(w\) is `mismatch_weight`. Smaller scores rank first. At \(w=0\)
+Here \(w\) is `mismatch_weight`. At \(w=0\)
 only size enters the score. At \(w=1\) only mismatch enters it.
-For equal scores CALM compares \(d_{\mathrm{cell}}\), then atom count,
-then uses deterministic ordering of the correspondence and its source.
+CALM starts a band at the lowest remaining score \(s_0\) and takes all
+classes with \(s-s_0\leq\tau\), where \(\tau=64\,2^{-52}\). Within each
+band it groups cell distances from the lowest remaining \(d_0\) through
+\(d_0+\tau\max(1,d_0)\), inclusive. It orders each group by atom count,
+then by the exact canonical ordered primitive pair key. Each new group
+starts at a fresh minimum. A chain of near ties cannot extend a group.
+
+These comparisons preserve the raw scores, separate orientations and
+Pareto membership. The order can still depend on floating-point arithmetic
+near a boundary or change with the admitted population. `search.best` and
+`top(n, by="score")` use recorded rank among retained candidates, even
+after filtering. `where(score=...)` compares the raw values. Saved searches
+keep their original occurrences. Fresh searches under the new ranking
+policy have new request and occurrence IDs and can retain different
+matches at a shortlist boundary. In a project query, use `order_by("rank")`
+to recover the search order. An explicit `order_by("score")` sorts the
+stored numbers and can put another orientation first.
+
 The score is a geometric ordering, not an elastic energy. Low mismatch
 does not imply favorable bonding or stability.
 

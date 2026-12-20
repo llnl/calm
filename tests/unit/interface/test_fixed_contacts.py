@@ -33,8 +33,17 @@ def metals():
     return {key: {n: _surface(key, n) for n in (3, 4, 5, 6, 7)} for key in ("cu", "ni")}
 
 
-def _anchor(a, b):
-    return _search(a, b).best.build(
+def _orientation(a, b, matrix_b):
+    candidate, = (
+        c for c in _search(a, b)
+        if np.array_equal(c.supercell_a, [[1, 1], [0, 1]])
+        and np.array_equal(c.supercell_b, matrix_b)
+    )
+    return candidate
+
+
+def _anchor(a, b, matrix_b=((-1, 0), (-1, -1))):
+    return _orientation(a, b, matrix_b).build(
         gap=2.4,
         periodic_gap=3.1,
         translation=(0.23, 0.67),
@@ -55,12 +64,19 @@ def _periodic_close(actual, expected):
 
 
 @pytest.mark.parametrize("keys", [("cu", "ni"), ("ni", "cu")])
+@pytest.mark.parametrize(
+    "matrix_b,sign", [(((-1, -1), (0, -1)), -1), (((-1, 0), (-1, -1)), 1)]
+)
 def test_independent_growth_preserves_both_contacts_only_at_the_same_phase(
-    metals, keys
+    metals, keys, matrix_b, sign
 ):
     a, b = (metals[k] for k in keys)
-    anchor = _anchor(a[3], b[3])
+    anchor = _anchor(a[3], b[3], matrix_b)
     old = anchor.to_ase()
+    xy = old.get_scaled_positions()[:, :2]
+    for side, step in ((anchor.side_a_indices, 1), (anchor.side_b_indices, sign)):
+        order = side[np.argsort(old.positions[side, 2])]
+        _periodic_close(np.diff(xy[order], axis=0), step / 3)
     basis = anchor.cell[:2, :2]
     offsets = _offsets(old, anchor.side_a_indices, anchor.side_b_indices, basis)
     for na, nb in [(6, 3), (3, 6), (6, 6), (4, 3), (3, 4), (4, 5)]:
@@ -84,16 +100,16 @@ def test_independent_growth_preserves_both_contacts_only_at_the_same_phase(
             atol=1e-10,
             rtol=0,
         )
-        # Each step advances both fractional components by 1/3 in
-        # these two oriented FCC matches. Keep B minus A on both faces.
+        # Keep B minus A on both faces. Turning B by 60 degrees
+        # reverses its fractional layer advance modulo the common lattice.
         observed = _offsets(atoms, lower, upper, basis)
         _periodic_close(observed[0], offsets[0])
-        _periodic_close(observed[1], offsets[1] + (na + nb - 6) / 3)
+        _periodic_close(observed[1], offsets[1] + ((na - 3) + sign * (nb - 3)) / 3)
         assert result.first.matches
         assert result.boundary.gap_matches
         assert result.boundary.a_matches == (na % 3 == 0)
         assert result.boundary.b_matches == (nb % 3 == 0)
-        # At 4/5 the two advances cancel in the relative boundary offset.
+        # At 4/5 equal signed steps cancel in the relative boundary offset.
         # Both motifs still moved with respect to the first contact.
         assert result.preserved == (na % 3 == nb % 3 == 0)
 
@@ -110,7 +126,7 @@ def test_transport_from_an_off_phase_anchor_changes_the_registry_numbers(metals)
     assert not np.allclose(result.translation, anchor.translation)
     # A separate public build with the same selected maps cross-checks
     # that the returned translation reproduces both physical contacts.
-    candidate = _search(a[7], b[3]).best
+    candidate = _orientation(a[7], b[3], anchor.candidate.supercell_b)
     np.testing.assert_array_equal(candidate.supercell_a, result.supercell_a)
     np.testing.assert_array_equal(candidate.supercell_b, result.supercell_b)
     for q in (anchor.translation, result.translation):

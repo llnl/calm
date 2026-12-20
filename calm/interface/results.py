@@ -627,6 +627,7 @@ class InterfaceSearchResult(Plottable):
         self._settings = SearchSettings.from_dict(settings.to_dict())
         self._requested_settings = SearchSettings.from_dict(requested_settings.to_dict())
         from calm.interface.search import (
+            _LEGACY_RANKING,
             _derive_search_request_identity,
             _resolve_effective_settings,
         )
@@ -635,7 +636,8 @@ class InterfaceSearchResult(Plottable):
         if not _settings_identity_equal(resolved_settings, self._settings):
             raise ValueError("Requested settings do not resolve to effective settings.")
         derived_request_id, _ = _derive_search_request_identity(
-            self._surface_a, self._surface_b, self._requested_settings
+            self._surface_a, self._surface_b, self._requested_settings,
+            ranking_policy=identity_payload.get("ranking_policy", _LEGACY_RANKING),
         )
         if str(search_request_id) != derived_request_id:
             raise ValueError("Search request ID does not match validated request inputs.")
@@ -827,6 +829,7 @@ class InterfaceSearchResult(Plottable):
     def _identity_evidence_consistent(self) -> bool:
         try:
             from calm.interface.search import (
+                _LEGACY_RANKING,
                 _derive_search_request_identity,
                 _resolve_effective_settings,
             )
@@ -834,7 +837,8 @@ class InterfaceSearchResult(Plottable):
 
             resolved_settings = _resolve_effective_settings(self._requested_settings)
             derived_request_id, _ = _derive_search_request_identity(
-                self._surface_a, self._surface_b, self._requested_settings
+                self._surface_a, self._surface_b, self._requested_settings,
+                ranking_policy=self._identity_payload.get("ranking_policy", _LEGACY_RANKING),
             )
             audit_payload = normalize_enumeration_audit(self._audit_payload)
         except (TypeError, ValueError, KeyError):

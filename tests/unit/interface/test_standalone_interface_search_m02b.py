@@ -215,13 +215,24 @@ def test_b01_exact_representatives_against_full_batch(population, surfaces):
     _, groups, result = population
     expected = {key: _batch(entries) for key, entries in groups.items()}
 
-    def order(k):
-        g, _ = expected[k]
-        return g.match_score, g.ai_strain.d_cell, g.atom_count, g.d_size, k
+    # Independent set reduction over all selected sources, without a sorted scan.
+    remaining = set(expected)
+    ordered = []
+    budget = 64 * math.ulp(1.0)
+    while remaining:
+        score = min(expected[k][0].match_score for k in remaining)
+        band = {k for k in remaining if expected[k][0].match_score - score <= budget}
+        remaining -= band
+        while band:
+            distance = min(expected[k][0].ai_strain.d_cell for k in band)
+            tied = {
+                k for k in band
+                if expected[k][0].ai_strain.d_cell - distance <= budget * max(1, distance)
+            }
+            ordered.extend(sorted(tied, key=lambda k: (expected[k][0].atom_count, k)))
+            band -= tied
 
-    for rank, (key, c) in enumerate(
-        zip(sorted(expected, key=order), result, strict=True)
-    ):
+    for rank, (key, c) in enumerate(zip(ordered, result, strict=True)):
         g, s = expected[key]
         assert c.rank == rank and tuple(c.pair_identity["primitive_pair_key"]) == key
         assert np.array_equal(np.vstack((c.supercell_a, c.supercell_b)), g.build_matrix)
@@ -644,6 +655,26 @@ def test_zero_retention_rejects_requested_settings_that_resolve_differently(
     requested = SearchSettings(max_candidates=1)
     with pytest.raises(ValueError, match="resolve to effective settings"):
         _rebuild_search_result(result, requested_settings=requested)
+
+
+def test_ranking_policy_is_bound_to_the_search_request(zero_retention_result):
+    from calm.interface.search import _derive_search_request_identity
+
+    result = zero_retention_result
+    payload = deepcopy(result._identity_payload)
+    assert payload.pop("ranking_policy") == "anchored_weighted_cell_size_score_v2"
+    with pytest.raises(ValueError, match="request ID does not match"):
+        _rebuild_search_result(result, identity_payload=payload)
+    old_id, _ = _derive_search_request_identity(
+        result.surface_a, result.surface_b, result.requested_settings,
+        ranking_policy="baseline_weighted_cell_size_score_v1",
+    )
+    payload["search_request_id"] = old_id
+    old = _rebuild_search_result(result, identity_payload=payload, search_request_id=old_id)
+    assert old.verify_identity() and old.search_request_id != result.search_request_id
+    payload["ranking_policy"] = "unknown"
+    with pytest.raises(ValueError, match="Unsupported search ranking policy"):
+        _rebuild_search_result(result, identity_payload=payload, search_request_id=old_id)
 
 
 def test_zero_retention_derives_request_id_from_request_inputs(zero_retention_result):

@@ -1,4 +1,4 @@
-"""Representative roundoff is local to a primitive pair, never a ranking bin."""
+"""Check source selection and the separate ordering of primitive pair classes."""
 
 import json
 from dataclasses import replace
@@ -101,7 +101,24 @@ def test_signed_integer_witness_order_and_identical_metric_coalescing():
         assert pending.source_count == 3
 
 
-def test_cross_class_order_uses_unrounded_selected_metrics(monkeypatch):
+def _expected_keys(metrics):
+    """Reduce sets of (score, distance, atoms, size, key) independently."""
+    remaining = set(metrics)
+    ordered = []
+    eps = 64 * np.finfo(float).eps
+    while remaining:
+        score = min(row[0] for row in remaining)
+        band = {row for row in remaining if row[0] - score <= eps}
+        remaining -= band
+        while band:
+            d = min(row[1] for row in band)
+            tied = {row for row in band if row[1] - d <= eps * max(1, d)}
+            ordered.extend(row[-1] for row in sorted(tied, key=lambda r: (r[2], r[-1])))
+            band -= tied
+    return ordered
+
+
+def test_cross_class_order_preserves_unrounded_selected_metrics(monkeypatch):
     state = coupled._CoupledMatchSearchState(audit=None)
     args = state.classes_by_key, state.representative_ranks
     _collect(*args, (1,), 1, nextafter(_BASE, -inf), _BASE)
@@ -111,8 +128,9 @@ def test_cross_class_order_uses_unrounded_selected_metrics(monkeypatch):
         coupled._PendingMatchClass, "materialize", lambda self, winner: winner
     )
     selected = coupled._finalize_coupled_match_search(state)
-    assert [entry.pair_canonicalization.key for entry in selected] == [(2,), (1,)]
-    assert selected[1].geometry.match_score == nextafter(_BASE, inf)
+    assert [entry.pair_canonicalization.key for entry in selected] == [(1,), (2,)]
+    assert selected[0].geometry.match_score == nextafter(_BASE, inf)
+    assert selected[1].geometry.match_score == _BASE
 
 
 @pytest.mark.parametrize("inject", [False, True], ids=["native", "perturbed"])
@@ -126,7 +144,7 @@ def test_search_preserves_source_choices_under_observed_score_perturbations(
     b = calm.generate_surfaces(
         calm.tutorial_structure("li2o"), miller=(1, 0, 0), layers=4, vacuum=15.0
     ).one(termination_bottom="O", termination_shift=1)
-    # Use the class keys, since nearby raw scores can exchange ranks.
+    # Target exact classes independently of their historical ranks.
     alternatives = {
         (-9, -7, -3, -1, 8, 6, 0, 1): (
             [[-2, -3], [2, -3], [1, 3], [-2, 2]],
@@ -186,7 +204,10 @@ def test_search_preserves_source_choices_under_observed_score_perturbations(
         assert row["pareto_rank"] == reference["pareto_rank"]
     assert len(by_key) == len(rows) == 60
     assert result.n_accepted_correspondences == 1392
-    assert [row["score"] for row in rows] == sorted(row["score"] for row in rows)
+    assert list(by_key) == _expected_keys(
+        (r["score"], r["d_cell"], r["n_atoms_interface"], r["d_size"], key)
+        for key, r in by_key.items()
+    )
     assert sum(row["is_pareto"] for row in rows) == 2
     first, second = (by_key[key] for key in alternatives)
     assert first["build_N_B"] == [[-1, 3], [-2, -2]]
@@ -302,7 +323,7 @@ def test_exchange_atom_count_precedes_witness_for_exact_and_near_ties(delta):
         assert selected.rank[:2] == (0.5 + delta, 0.5 + delta)
 
 
-def test_native_exchange_preserves_selected_source_and_raw_order(monkeypatch):
+def test_native_exchange_preserves_selected_source_and_anchored_order(monkeypatch):
     groups = {}
     consider = coupled._consider_candidate
 
@@ -371,9 +392,7 @@ def test_native_exchange_preserves_selected_source_and_raw_order(monkeypatch):
             tuple(rep.source_provenance.correspondence_U_B.flat)
             == source.correspondence
         )
-    assert [item.pair_key for item in classes] == [
-        row[-1] for row in sorted(expected_order)
-    ]
+    assert [item.pair_key for item in classes] == _expected_keys(expected_order)
 
 
 @pytest.mark.parametrize("metric", ["match_score", "d_cell", "d_size"])

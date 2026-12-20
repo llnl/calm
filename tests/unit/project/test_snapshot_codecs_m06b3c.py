@@ -117,6 +117,77 @@ def cu_ni_interface():
     ))
 
 
+@pytest.fixture(scope="module", params=["ranking-v1", "ranking-v2"])
+def vector_source(request, cu_ni_interface, tmp_path_factory):
+    """Reconstruct the v1 origin only for this unchanged four-way exact tie.
+
+    The archived scans pin every interface edge but omit the candidate record.
+    Derive its old identity from the full population and validate it through
+    the decoder. The v2 run separately checks the live graph and same physics.
+    """
+    from calm.interface.search import _derive_search_request_identity, search_interfaces
+    from calm.keys._canonical_v2 import CanonicalIdentityDomain, canonical_identity_digest_v2
+    from calm.project.storage.codecs import decode_candidate
+
+    if request.param == "ranking-v2":
+        return cu_ni_interface, True
+
+    def identity(kind, payload):
+        digest = canonical_identity_digest_v2(
+            {"schema": "calm.scientific_snapshot", "version": 1, "kind": kind, "payload": payload},
+            domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
+        )
+        return f"science:{kind}:v1:{digest}"
+
+    candidate = cu_ni_interface.candidate
+    result = search_interfaces(candidate.surface_a, candidate.surface_b, **candidate.origin["settings"])
+    assert result.best.occurrence_id == candidate.occurrence_id
+    rows = result.admitted_population_witness
+    assert len(rows) == 4 and len(result) == 1 and result.verify_identity()
+    assert len({(r["score"], r["d_cell"], r["n_atoms_interface"], r["d_size"]) for r in rows}) == 1
+    assert list(rows) == sorted(rows, key=lambda r: r["primitive_pair_key"])
+    request_id, _ = _derive_search_request_identity(
+        result.surface_a, result.surface_b, result.requested_settings,
+        ranking_policy="baseline_weighted_cell_size_score_v1",
+    )
+    assert request_id != result.search_request_id
+    search = dict(result._identity_payload, search_request_id=request_id)
+    assert search.pop("ranking_policy") == "anchored_weighted_cell_size_score_v2"
+    search_id = identity("search", search)
+    store = open_snapshot_store(
+        tmp_path_factory.mktemp("origin") / "source.sqlite", potential=Potential("ase", "EMT")
+    )
+    try:
+        _, _, graph = _interface_closure(store, cu_ni_interface)
+    finally:
+        store.close()
+    record, = (r for r in _records(graph) if r.kind == "interface_candidate")
+    payload = deepcopy(record.payload)
+    payload["search_request_id"] = request_id
+    payload["origin"]["search_id"] = search_id
+    payload["occurrence"].update(search_request_id=request_id, search_id=search_id)
+    occurrence = dict(result.best._occurrence_payload, search_request_id=request_id, search_id=search_id)
+    payload["occurrence_id"] = identity("occurrence", occurrence)
+    old = decode_candidate(replace(record, payload=payload), (result.surface_a, result.surface_b))
+    assert old.occurrence_id != result.best.occurrence_id
+    assert old.scientific_id == result.best.scientific_id
+    assert old.origin["population_digest"] == result.admitted_population_digest
+    assert old.rank == result.best.rank == 0
+    assert old.supercell_a.tolist() == result.best.supercell_a.tolist()
+    assert old.supercell_b.tolist() == result.best.supercell_b.tolist()
+    source = old.build(gap=2.4, periodic_gap=2.4, translation=(.5, .5))
+    assert source.scientific_id == cu_ni_interface.scientific_id
+    return source, False
+
+
+def _interface_targets(live, source_id, sample_ids):
+    if not live:
+        return {}  # Keep every historical edge pinned to the original content ID.
+    targets = {("sample_interface", i): cid for i, cid in enumerate(sample_ids)}
+    targets["source_interface", 0] = source_id
+    return targets
+
+
 def _records(graph):
     return [StoredSnapshot(
         kind=row["kind"], codec_version=row["codec_version"],
@@ -125,8 +196,8 @@ def _records(graph):
     ) for row in graph.values()]
 
 
-def test_raw_strain_scan_roundtrip_and_known_answer(tmp_path, request):
-    source = request.getfixturevalue("cu_ni_interface")
+def test_raw_strain_scan_roundtrip_and_known_answer(tmp_path, vector_source):
+    source, live = vector_source
     scan = scan_strain_partition(
         source, calculator=EMT(), target_metric="potential_energy_density_eV_per_A2",
         alphas=(0.0, 0.5, 1.0),
@@ -140,6 +211,7 @@ def test_raw_strain_scan_roundtrip_and_known_answer(tmp_path, request):
     _assert_live_vector(
         scan_record, "snapshot:v1:6a4a7b190a2fe5c0e65cf86cbdcbdbaded846ba08a3f76985c507dafb06b63ff",
         tolerances=_SAMPLE_TOLERANCES,
+        live_targets=_interface_targets(live, source_id, ids),
     )
     closure = {record.content_id if hasattr(record, "content_id") else _normalize(record)[2]: record
                for record in _records(graph)}
@@ -188,8 +260,8 @@ def test_public_snapshot_project_roundtrip_scan_interface_material(tmp_path, req
         project.names()
 
 
-def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request):
-    source = request.getfixturevalue("cu_ni_interface")
+def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, vector_source):
+    source, live = vector_source
     from calm.interface.settings import EnergyConvention
     convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
     scan = scan_strain_partition(
@@ -254,7 +326,7 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, request)
     _assert_live_vector(
         scan_record, _GAMMA_VECTOR,
         tolerances=_SAMPLE_TOLERANCES,
-        live_targets={
+        live_targets=_interface_targets(live, source_id, sample_ids) | {
             (role, i): cid
             for i, triple in enumerate(gamma_ids)
             for role, cid in zip(
@@ -342,8 +414,8 @@ def _historical_registry(source, monkeypatch):
 
 
 @pytest.mark.parametrize("historical", [True, False], ids=["seed-v1", "seed-v2"])
-def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request, historical, monkeypatch):
-    source = request.getfixturevalue("cu_ni_interface")
+def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, vector_source, historical, monkeypatch):
+    source, live = vector_source
     registry = (_historical_registry(source, monkeypatch) if historical else
                 search_registry(source, calculator=EMT(), steps=3, seed=17))
     from tests.unit.interface.test_standalone_strain_partition_m05a1 import candidate as alpha_candidate
@@ -358,7 +430,10 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, request
         registry, dependency_content_ids=(source_id, *registry_ids)
     )
     registry_id = _normalize(registry_record)[2]
-    _assert_live_vector(registry_record, _REGISTRY_VECTOR[historical], tolerances=_REGISTRY_TOLERANCES)
+    _assert_live_vector(
+        registry_record, _REGISTRY_VECTOR[historical], tolerances=_REGISTRY_TOLERANCES,
+        live_targets=_interface_targets(live, source_id, registry_ids),
+    )
     failed_states = [_interface_closure(store, sample.interface) if sample.interface is not None else None
                      for sample in scan.points]
     failed_ids = tuple(None if state is None else state[0] for state in failed_states)

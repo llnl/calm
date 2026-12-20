@@ -114,8 +114,8 @@ def test_top_stable_order_and_mixed_origin_score_rejection(result, surfaces):
     candidates = result.candidates
     assert len(candidates.top(0)) == 0
     ranked = candidates.top(5, by="score")
-    expected = sorted(enumerate(candidates), key=lambda pair: (pair[1].score, pair[0]))[:5]
-    assert list(ranked) == [candidate for _, candidate in expected]
+    assert list(ranked) == list(candidates[:5])
+    assert list(candidates[::-1].top(len(candidates))) == list(candidates)
     reversed_result = search_interfaces(
         surfaces[1],
         surfaces[0],
