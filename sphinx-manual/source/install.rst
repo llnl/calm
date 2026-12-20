@@ -1,7 +1,32 @@
 Installation
 ============
 
-Use Python 3.10–3.12 and run the commands below from the root of a CALM source checkout, where you can see ``pyproject.toml``.
+Use Python 3.10–3.12. The Conda and editable pip commands below assume a
+source checkout with ``pyproject.toml`` in the working directory. If you
+have a wheel, use the following procedure instead.
+
+From a local wheel
+------------------
+
+In a fresh virtual environment, replace the path with the wheel you received.
+Choose one command according to whether you need to reopen the calculation.
+
+.. code-block:: bash
+
+   # Geometry and export
+   python -m pip install "/path/to/calm-VERSION-py3-none-any.whl[science]"
+
+   # Geometry, export and saved projects
+   python -m pip install "/path/to/calm-VERSION-py3-none-any.whl[science,project]"
+
+Run ``python -c "import calm; print(calm.__file__)"`` outside the source
+tree. Check that the path points into the new environment.
+
+The wheel supplies the tutorial crystals. Download the scripts separately.
+Run :doc:`interface.py <getting-started>` for a geometry or follow
+:doc:`first-interface`, :doc:`compare` and :doc:`adhesion` for saved studies.
+Each download runs independently in a fresh directory. The numbered scripts,
+their helper and additional CSV reports belong to the source checkout.
 
 .. _sec-install-with-conda:
 
@@ -42,7 +67,7 @@ In an existing Python environment, install the extras you need.
      - ``python -m pip install -e ".[plot,dataframe]"``
 
 
-Use the checkout for these commands. ``pip install calm`` is not yet a supported installation instruction.
+Use the checkout for these editable installs. ``pip install calm`` is not yet a supported installation instruction.
 
 .. _sec-install-check-the-installation:
 

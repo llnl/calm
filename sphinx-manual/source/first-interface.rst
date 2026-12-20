@@ -3,7 +3,7 @@ Save and recover an exact lattice match
 
 Build a periodic LiF(100)/Li₂O(100) bicrystal, export it as a VASP POSCAR and inspect its two chemically distinct contacts.
 
-The :download:`standalone script <../examples/first-interface.py>` requires the ``science`` and ``project`` extras. Run it in an empty directory. Run ``python first-interface.py``. It writes to ``my-first-interface/``, with the project under ``first-interface.calm/`` and the POSCAR and its JSON companion under ``outputs/``. The tables shown below come from the checkout lesson. For the geometry-only route with the science extra, see :doc:`getting-started`.
+The :download:`standalone script <../examples/first-interface.py>` requires the ``science`` and ``project`` extras. Run ``python first-interface.py`` in an empty directory. It writes to ``my-first-interface/``, with the project under ``first-interface.calm/`` and the POSCAR and its JSON companion under ``outputs/``. The tables shown below come from the checkout lesson. For the geometry-only route with the science extra, see :doc:`getting-started`.
 
 Each slab has two faces. Inside the cell, the top of LiF meets the bottom of Li₂O. Across the periodic boundary, the top of Li₂O meets the bottom of the next LiF slab. Choosing a cut fixes which atoms each face exposes, so the choice affects both contacts.
 
@@ -27,7 +27,7 @@ The script builds and exports the structure without a calculator, then saves the
 
    python -c "import calm, ase, spglib, sqlalchemy"
 
-CALM includes the input structures. The script lives in the source checkout, so run the command from its root.
+CALM includes the input structures. The following command runs the longer checkout lesson from the repository root. If you ran the download, skip this command.
 
 Choose a fresh work directory for each run. The optional ``--reset`` flag removes the entire selected directory.
 
@@ -242,17 +242,29 @@ Open ``first-interface_0000.vasp`` in an atom viewer. Repeat the structure twice
        ├── interfaces.csv
        └── run-summary.json
 
-The final line on standard output gives the stage of the reloaded structure and the path to its VASP file. Reopen the script's project in a new Python session to recover the same structure without repeating the search.
+Reopen the saved build in a new Python session. For lesson 01, start at the
+checkout root. For the download, start where you ran ``first-interface.py``
+and use ``root = Path("my-first-interface")`` below. Use the same directory
+for the project and the export. The two assertions check the saved
+structure and the particular match used to construct it.
 
 .. code-block:: python
 
+   import json
+   from pathlib import Path
    import calm
 
-   with calm.open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
+   root = Path("examples/work/first-interface")
+   companion = root / "outputs/first-interface_0000.vasp.json"
+   record = json.loads(companion.read_text())["members"][0]
+   with calm.open_project(root / "first-interface.calm", read_only=True) as project:
        saved = project.load("first-interface_0000")
-       print(saved.stage, saved.n_atoms, round(saved.area_A2, 2))
+   assert saved.scientific_id == record["scientific_id"]
+   assert saved.candidate.occurrence_id == record["occurrence_id"]
+   print(saved.stage, saved.n_atoms, round(saved.area_A2, 2))
 
-For notebook runs, open ``root / "first-interface.calm"`` instead. The stage is ``built``. Check the atom count and area against ``interfaces.csv``.
+For notebook runs, keep the original ``root``. In the checkout lesson,
+compare the atom count and area with ``interfaces.csv``.
 
 .. code-block:: text
 

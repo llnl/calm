@@ -3,7 +3,7 @@ Comparing interface candidates
 
 An index limit of 20 gives 429 LiF/Li₂O matches. Four belong to the Pareto front. This example applies a second strain limit to those four matches and builds one of the three that remain.
 
-The :download:`standalone script <../examples/compare.py>` requires the ``science`` and ``project`` extras. Run it in an empty directory. It writes to ``my-candidate-comparison/``. Add the plot extra and set ``plot=True`` to generate the figure.
+The :download:`standalone script <../examples/compare.py>` requires the ``science`` and ``project`` extras. Run ``python compare.py`` in an empty directory. It writes to ``my-candidate-comparison/``. Add the plot extra and set ``plot=True`` to generate the figure.
 
 Each point on the plot represents one or more ways to pair the LiF and Li₂O surface lattices. Moving right adds atoms to the periodic cell. Moving down reduces the mismatch between the two **unstrained** in-plane supercells. The example runs without a calculator.
 
@@ -143,7 +143,22 @@ Save once. Use the reopening example below in a later :ref:`project session <sec
 Reopen a saved comparison
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The script reports 0.01916 for the unstrained 88-atom match. At equal partition the applied logarithmic strains are +0.00958 and −0.00958. The query filters the unstrained mismatch. From the repository root, reopen the script’s saved project as follows. For the notebook use ``my-candidate-comparison/compare-candidates.calm`` from its original directory. After reopening, set ``output`` to a writable ``Path`` directory and run only the ``calm.export`` line below. The table and plot commands require the original search session.
+The script reports 0.01916 for the unstrained 88-atom match. At equal partition the applied logarithmic strains are +0.00958 and −0.00958. The query filters the unstrained mismatch.
+
+The project stores the search. Loading a row recovers the match without
+repeating the search. The final build constructs a new interface from that
+match.
+
+* For lesson 02, run the block below from the checkout root.
+* For the download or notebook, set ``project_dir`` to
+  ``"my-candidate-comparison/compare-candidates.calm"`` in the original
+  working directory.
+
+At the original strain limit, compare ``interface.candidate.occurrence_id``
+with the first member's ``occurrence_id`` in ``outputs/selected.vasp.json``
+beside that project. To export a revised selection, set ``output`` to a
+fresh writable ``Path`` and run only the ``calm.export`` line in the next
+section. The table and plot commands require the original search session.
 
 .. code-block:: python
 

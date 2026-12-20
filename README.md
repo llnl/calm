@@ -86,8 +86,12 @@ targets Python 3.10–3.12 and is released under the MIT license.
 
 ## Unreleased
 
-New searches use a [minimum-based tie-break](sphinx-manual/source/ranking.rst#choosing-a-representative)
-within each primitive pair class. A nearly tied match can now use different
-supercell maps, including a mirror-related atomic arrangement. Rank and
-shortlist membership can change. To reproduce an earlier calculation, reopen
-the saved search or interface and select the recorded occurrence.
+[Moving from 1.0 to 2.0](sphinx-manual/source/migration.rst) describes the
+standalone scientific API, optional snapshot projects and the change from
+boundary vacuum to a second periodic contact. Preserve 1.0 projects with
+their original environment. New projects require the `project` extra.
+
+The [minimum-based tie-break](sphinx-manual/source/ranking.rst#choosing-a-representative)
+can change the selected supercell maps, contact geometry and shortlist.
+Recover the recorded occurrence from a compatible snapshot when the
+exact choice matters.

@@ -22,6 +22,7 @@ both bulk crystals with the same calculator before generating the slabs.
 
    install
    getting-started
+   migration
 
 .. toctree::
    :hidden:
