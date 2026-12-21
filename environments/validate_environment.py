@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import argparse
-from importlib import metadata, util
+from importlib import import_module, metadata, util
 import json
 import os
 from pathlib import Path
@@ -73,6 +73,18 @@ def _check_distribution_imports(
                 name=f"distribution:{distribution}",
                 passed=False,
                 detail="distribution metadata is not installed",
+            )
+            continue
+        if distribution == "spglib":
+            try:
+                runtime = getattr(import_module(import_name), "__version__", None)
+            except (ImportError, OSError) as exc:
+                runtime = str(exc)
+            _check(
+                checks,
+                name="distribution:spglib",
+                passed=version == runtime == "2.8.0",
+                detail=f"installed {version}, imported {runtime}; required spglib==2.8.0",
             )
             continue
         available = _module_available(import_name)

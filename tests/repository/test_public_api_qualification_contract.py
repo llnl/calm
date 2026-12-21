@@ -120,12 +120,14 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
         ("macos", "arm64", "primary"),
         ("linux", "x86_64", "secondary"),
     ):
-        for python_minor in ("3.10", "3.11", "3.12"):
+        for python_minor in ("3.11", "3.12"):
             assert cells[(platform_name, architecture, python_minor)]["tier"] == tier
 
     contract = matrix["qualification_contract"]
+    assert len(cells) == len(matrix["cells"]) == 4
+    assert contract["python_minors"] == ["3.11", "3.12"]
     assert contract["package_version"] == "1.0.0"
-    assert contract["requires_python"] == ">=3.10,<3.13"
+    assert contract["requires_python"] == ">=3.11,<3.13"
     assert contract["dependency_tracks"] == ["current", "minimum-direct"]
 
     science = {
@@ -175,6 +177,10 @@ def test_provider_qualification_remains_separate() -> None:
         "engineering/qualification/provider-matrix.json"
     )
     matrix = _load(PROVIDER_MATRIX)
+    keys = ("platform", "architecture", "python", "required", "tier")
+    assert sorted(tuple(c[k] for k in keys) for c in matrix["cells"]) == sorted(
+        tuple(c[k] for k in keys) for c in core["cells"]
+    )
     assert matrix["source_policy"] == {
         "require_git_commit": True,
         "require_clean_git": True,

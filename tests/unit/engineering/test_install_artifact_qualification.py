@@ -30,7 +30,7 @@ def test_packaging_contract_is_exact_and_current() -> None:
     result = validate()
     assert result["errors"] == []
     assert result["version"] == "1.0.0"
-    assert result["requires_python"] == ">=3.10,<3.13"
+    assert result["requires_python"] == ">=3.11,<3.13"
     assert result["base_dependencies"] == ["numpy"]
     assert result["schema"] == "calm.packaging_contract.v5"
     assert result["license_status"] == "approved"
@@ -53,10 +53,11 @@ def test_packaging_contract_is_exact_and_current() -> None:
         / "engineering"
         / "qualification"
         / "constraints"
-        / "minimum-py310-py312.txt"
+        / "minimum-py311-py312.txt"
     ).read_text(encoding="utf-8")
     assert "numpy==1.26.0" in constraints
     assert "scipy==1.11.2" in constraints
+    assert "spglib==2.8.0" in constraints
 
 
 def test_artifact_source_identity_fails_closed_when_status_is_unavailable(

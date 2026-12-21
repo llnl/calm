@@ -595,8 +595,8 @@ def validate(
         errors.append("validation.default_profile must be 'base'")
     if validation.get("project_smoke") is not True:
         errors.append("validation.project_smoke must be true when project extra is installed")
-    if validation.get("python_minimum") != "3.10":
-        errors.append("validation.python_minimum must be '3.10'")
+    if validation.get("python_minimum") != "3.11":
+        errors.append("validation.python_minimum must be '3.11'")
     if validation.get("python_maximum_exclusive") != "3.13":
         errors.append(
             "validation.python_maximum_exclusive must be '3.13'"

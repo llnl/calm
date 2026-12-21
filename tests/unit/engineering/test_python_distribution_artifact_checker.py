@@ -25,7 +25,11 @@ _METADATA = (
     "Name: calm\n"
     "Version: 0.1.0b1\n"
     "Summary: test artifact\n"
-    "Requires-Python: <3.13,>=3.10\n"
+    "Requires-Python: <3.13,>=3.11\n"
+    "Classifier: Programming Language :: Python :: 3.11\n"
+    "Classifier: Programming Language :: Python :: 3.12\n"
+    "Provides-Extra: science\n"
+    'Requires-Dist: spglib==2.8.0; extra == "science"\n'
     "License-Expression: MIT\n"
     "License-File: LICENSE\n"
     "License-File: NOTICE\n"
@@ -65,12 +69,15 @@ def _repository(tmp_path: Path) -> tuple[Path, Path]:
         "[project]\n"
         'name = "calm"\n'
         'version = "0.1.0b1"\n'
-        'requires-python = ">=3.10,<3.13"\n'
+        'requires-python = ">=3.11,<3.13"\n'
+        'classifiers = ["Programming Language :: Python :: 3.11", '
+        '"Programming Language :: Python :: 3.12"]\n'
         'license = "MIT"\n'
         'license-files = ["LICENSE", "NOTICE"]\n\n'
         '[project.scripts]\n'
         'calm = "calm.project.cli:main"\n\n'
         '[project.optional-dependencies]\n'
+        'science = ["spglib==2.8.0"]\n'
         'project = ["sqlalchemy>=2.0,<3"]\n\n'
         "[tool.setuptools]\n"
         "include-package-data = false\n",
@@ -255,6 +262,23 @@ def test_sdist_rejects_repository_snapshot_content(tmp_path: Path) -> None:
         error == "sdist contains unexpected root entries: docs"
         for error in result["errors"]
     )
+
+
+def test_artifacts_reject_dependency_and_classifier_drift(tmp_path: Path) -> None:
+    root, contract = _repository(tmp_path)
+    for before, after, error in (
+        (b">=3.11", b">=3.10", "Requires-Python"),
+        (b"Python :: 3.11", b"Python :: 3.10", "must classify"),
+        (b"spglib==2.8.0", b"spglib>=2.8.0", "must require spglib"),
+        (b'; extra == "science"', b"", "must require spglib"),
+        (b'== "science"', b'== "project"', "must require spglib"),
+    ):
+        metadata = _METADATA.replace(before, after)
+        result = _validate(
+            root, contract, _wheel(root, metadata=metadata), _sdist(root, metadata=metadata)
+        )
+        for label in ("wheel METADATA", "sdist PKG-INFO"):
+            assert any(f"{label} {error}" in message for message in result["errors"])
 
 
 def test_artifacts_reject_license_expression_drift(tmp_path: Path) -> None:

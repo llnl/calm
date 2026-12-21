@@ -62,6 +62,23 @@ def _stub_checks(module: ModuleType, monkeypatch: pytest.MonkeyPatch) -> list[st
     return calls
 
 
+@pytest.mark.parametrize(
+    ("installed", "imported"), [("2.7.0", "2.8.0"), ("2.8.0", "2.7.0")]
+)
+def test_science_validator_rejects_mismatched_spglib(
+    monkeypatch: pytest.MonkeyPatch, installed: str, imported: str
+) -> None:
+    module = _module()
+    monkeypatch.setattr(module.metadata, "version", lambda _: installed)
+    spglib = ModuleType("spglib")
+    spglib.__version__ = imported
+    monkeypatch.setattr(module, "import_module", lambda _: spglib)
+    checks = []
+    module._check_distribution_imports(checks, {"spglib": "spglib"})
+    assert checks[0]["passed"] is False
+    assert "spglib==2.8.0" in checks[0]["detail"]
+
+
 def test_validator_defaults_to_the_import_light_base(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

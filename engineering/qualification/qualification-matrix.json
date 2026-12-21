@@ -357,22 +357,6 @@
   },
   "cells": [
     {
-      "id": "macos-arm64-py310-core",
-      "platform": "macos",
-      "architecture": "arm64",
-      "python": "3.10",
-      "profiles": [
-        "contracts",
-        "persistence",
-        "science",
-        "examples",
-        "docs",
-        "packaging"
-      ],
-      "required": true,
-      "tier": "primary"
-    },
-    {
       "id": "macos-arm64-py311-core",
       "platform": "macos",
       "architecture": "arm64",
@@ -403,22 +387,6 @@
       ],
       "required": true,
       "tier": "primary"
-    },
-    {
-      "id": "linux-x86_64-py310-core",
-      "platform": "linux",
-      "architecture": "x86_64",
-      "python": "3.10",
-      "profiles": [
-        "contracts",
-        "persistence",
-        "science",
-        "examples",
-        "docs",
-        "packaging"
-      ],
-      "required": true,
-      "tier": "secondary"
     },
     {
       "id": "linux-x86_64-py311-core",
@@ -514,7 +482,6 @@
   ],
   "qualification_contract": {
     "python_minors": [
-      "3.10",
       "3.11",
       "3.12"
     ],
@@ -534,7 +501,7 @@
       "packaging"
     ],
     "package_version": "1.0.0",
-    "requires_python": ">=3.10,<3.13",
+    "requires_python": ">=3.11,<3.13",
     "base_install": "NumPy only; import the standalone top-level API without atomistic or project extras",
     "install_qualified_extras": [
       "science",

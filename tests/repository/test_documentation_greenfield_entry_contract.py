@@ -144,10 +144,17 @@ def test_registry_setup_reproduces_both_worked_matches_and_partition(capsys) -> 
     assert capsys.readouterr().out.strip() == output
 
 
-def test_install_page_matches_supported_python_and_dependency_layers() -> None:
+def test_live_install_page_matches_supported_python_and_spglib() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    text = (ROOT / "sphinx-manual/source/install.rst").read_text(encoding="utf-8")
+    assert pyproject["project"]["requires-python"] == ">=3.11,<3.13"
+    assert "Python 3.11–3.12" in text
+    assert "spglib==2.8.0" in pyproject["project"]["optional-dependencies"]["science"]
+    assert "spglib==2.8.0" in text
+
+
+def test_historical_install_page_preserves_dependency_layers() -> None:
     text = INSTALL.read_text(encoding="utf-8")
-    assert pyproject["project"]["requires-python"] == ">=3.10,<3.13"
     for token in (
         "Python 3.10–3.12",
         "**Base**",

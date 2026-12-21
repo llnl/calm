@@ -1,6 +1,7 @@
 # CALM source environment
 
-Use one Conda specification for all source checkouts. It installs the
+Use Python 3.11–3.12 on macOS arm64 or Linux x86-64. The source environment
+and the `science` extra both require `spglib==2.8.0`. The Conda specification installs the
 scientific dependencies from conda-forge and the Sphinx tools from the
 Python `docs` extra via pip. The version ranges in `pyproject.toml` and
 `calm.yml` are not lock files. The separate [package build
@@ -99,7 +100,7 @@ assertions. Accelerate produced a different winning in-plane match in a
 near tie. The reference build keeps those assertions reproducible and
 qualification of the alternative backend remains separate.
 
-For a disposable macOS arm64 Python 3.10 or 3.11 qualification environment,
+For a disposable macOS arm64 Python 3.11 or 3.12 qualification environment,
 install the normal test, docs, and build requirements first. Set
 `CALM_NUMPY_OVERLAY` to an empty directory outside the checkout. The
 following selects the older macOS wheel tag to obtain the OpenBLAS wheel

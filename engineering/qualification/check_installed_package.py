@@ -169,6 +169,8 @@ def _science_smoke(
 
     import calm
 
+    if spglib.__version__ != "2.8.0" or metadata.version("spglib") != "2.8.0":
+        raise RuntimeError("installed science workflows require spglib==2.8.0")
     if calm.__version__ != expected_version:
         raise RuntimeError(
             f"installed CALM version {calm.__version__!r} does not match "

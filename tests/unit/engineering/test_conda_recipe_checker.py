@@ -69,7 +69,7 @@ def _record() -> dict[str, object]:
         "subdir": "noarch",
         "depends": [
             "numpy >=1.26,<3",
-            "python >=3.10,<3.13",
+            "python >=3.11,<3.13",
         ],
         "files": [
             "site-packages/calm/__init__.py",

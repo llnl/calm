@@ -1,7 +1,11 @@
 Installation
 ============
 
-Use Python 3.10–3.12. The Conda and editable pip commands below assume a
+Use Python 3.11–3.12 on macOS arm64 or Linux x86-64. Both the science
+extra and the Conda source environment require ``spglib==2.8.0``. Keep the
+original environment for :doc:`projects saved with other versions <migration>`.
+
+The Conda and editable pip commands below assume a
 source checkout with ``pyproject.toml`` in the working directory. If you
 have a wheel, use the following procedure instead.
 

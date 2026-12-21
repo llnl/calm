@@ -2,13 +2,20 @@ Moving from 1.0 to 2.0
 ======================
 
 These notes compare the 1.0.0 release with the 2.0 candidate. The candidate
-is unreleased. Python 3.10–3.12 remains the target range. Linux qualification
+is unreleased. It requires Python 3.11–3.12. Linux qualification
 of the candidate is pending. Development wheels can still carry the 1.0.0
 version label. Record the source revision with the wheel and keep the
 tagged installation separate.
 
 Preserve the original study
 ---------------------------
+
+The science extra now requires ``spglib==2.8.0``. The spglib version is
+part of a material's standardization record and scientific identity.
+Projects saved with a different version may fail to reopen, even when the
+atomic coordinates match. CALM does not migrate these projects. Reopen
+them in the environment that created them. The pin alone does not guarantee
+identical numerical results across platforms or dependency stacks.
 
 Keep the complete 1.0 project and the environment that created it. Use that
 environment to recover input structures, surface choices, search bounds,

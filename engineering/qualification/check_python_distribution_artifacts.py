@@ -347,12 +347,29 @@ def _metadata(
         for item in str(message.get("Requires-Python", "")).split(",")
         if item.strip()
     }
-    if observed_python != expected_python:
+    if len(message.get_all("Requires-Python", [])) != 1 or observed_python != expected_python:
         errors.append(
             f"{label} Requires-Python must be equivalent to "
             f"{project.get('requires-python')!r}, observed "
             f"{message.get('Requires-Python')!r}"
         )
+    minors = [
+        value.rsplit(" ", 1)[-1]
+        for value in message.get_all("Classifier", [])
+        if value.startswith("Programming Language :: Python :: 3.")
+    ]
+    if sorted(minors) != ["3.11", "3.12"]:
+        errors.append(f"{label} must classify only Python 3.11 and 3.12")
+    science = message.get_all("Provides-Extra", []).count("science")
+    spglib = [
+        value for value in message.get_all("Requires-Dist", [])
+        if re.match(r"spglib\b", value, re.IGNORECASE)
+    ]
+    if science != 1 or len(spglib) != 1 or not re.fullmatch(
+        r"""spglib\s*==\s*2\.8\.0\s*;\s*extra\s*==\s*(['"])science\1""",
+        spglib[0], re.IGNORECASE,
+    ):
+        errors.append(f"{label} must require spglib==2.8.0 only for the science extra")
     if message.get_all("License"):
         errors.append(f"{label} must omit the deprecated License header")
     expected_expression = license_policy.get("expression")

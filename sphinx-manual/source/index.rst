@@ -170,7 +170,7 @@ Installation
 ------------
 
 From the CALM source directory, install the scientific dependencies and
-CALM in a Python 3.10–3.12 environment.
+CALM in a Python 3.11–3.12 environment.
 
 .. code-block:: console
 
