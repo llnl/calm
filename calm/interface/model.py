@@ -1198,7 +1198,14 @@ class InterfaceCandidate(Plottable, ObservableInput):
     @property
     def d_gamma_deg(self) -> float: return self._d_gamma_deg
     @property
-    def n_atoms_estimate(self) -> int: return self._n_atoms_estimate
+    def n_atoms(self) -> int:
+        """Exact atom count for the recorded prepared slabs and supercell repeats."""
+        return self._n_atoms_estimate
+
+    @property
+    def n_atoms_estimate(self) -> int:
+        """Compatibility alias for n_atoms."""
+        return self.n_atoms
     @property
     def scientific_id(self) -> str: return self._scientific_id
     @property
@@ -1317,7 +1324,7 @@ class InterfaceCandidate(Plottable, ObservableInput):
             "score": self.score,
             "is_pareto": self.is_pareto,
             "pareto_rank": self.pareto_rank,
-            "n_atoms_estimate": self.n_atoms_estimate,
+            "n_atoms_estimate": self.n_atoms,
             "max_principal_strain": self.max_principal_strain,
             "strain_norm": self.strain_norm,
             **self.metrics,
@@ -1347,7 +1354,7 @@ class InterfaceCandidate(Plottable, ObservableInput):
         return (
             f"InterfaceCandidate(A={self.miller_a}, {self.surface_a.termination_top!r}; "
             f"B={self.miller_b}, {self.surface_b.termination_bottom!r}; "
-            f"strain_max={self.max_principal_strain:.4g}, atoms={self.n_atoms_estimate}, "
+            f"strain_max={self.max_principal_strain:.4g}, atoms={self.n_atoms}, "
             f"d_cell={self.d_cell:.4g}, score={self.score:.4g}, rank={self.rank}, "
             f"pareto={self.is_pareto}, id={self.scientific_id.rsplit(':', 1)[-1][:10]!r})"
         )
@@ -1501,7 +1508,7 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
         """
         if isinstance(n, bool) or not isinstance(n, Integral) or int(n) < 0:
             raise ValueError("n must be an exact nonnegative integer.")
-        allowed = {"score", "n_atoms_estimate", "max_principal_strain", "strain_norm", "d_cell", "d_area", "d_shape", "rank"}
+        allowed = {"score", "n_atoms", "n_atoms_estimate", "max_principal_strain", "strain_norm", "d_cell", "d_area", "d_shape", "rank"}
         if by not in allowed:
             raise ValueError(f"Unsupported ranking metric {by!r}.")
         if by in {"score", "rank"}:
@@ -1621,7 +1628,7 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
         if not self._candidates:
             return "CandidateCollection(n=0)"
         scores = [candidate.score for candidate in self._candidates]
-        atoms = [candidate.n_atoms_estimate for candidate in self._candidates]
+        atoms = [candidate.n_atoms for candidate in self._candidates]
         return (
             f"CandidateCollection(n={len(self)}, score=[{min(scores):.4g}, {max(scores):.4g}], "
             f"atoms=[{min(atoms)}, {max(atoms)}], pareto={sum(c.is_pareto for c in self._candidates)})"
@@ -2470,10 +2477,10 @@ class Interface(Plottable, ObservableInput):
         if not isinstance(atoms, ASEAtoms):
             raise TypeError("Built interface geometry must be ASE Atoms.")
         validate_atoms(atoms, expected_pbc=(True, True, True))
-        if len(atoms) != candidate.n_atoms_estimate:
+        if len(atoms) != candidate.n_atoms:
             raise ValueError(
-                f"Constructed atom count {len(atoms)} disagrees with candidate estimate "
-                f"{candidate.n_atoms_estimate}."
+                f"Constructed atom count {len(atoms)} disagrees with candidate atom count "
+                f"{candidate.n_atoms}."
             )
         a_index = np.asarray(side_a_indices, dtype=np.int64).copy()
         b_index = np.asarray(side_b_indices, dtype=np.int64).copy()

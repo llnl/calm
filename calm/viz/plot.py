@@ -40,6 +40,8 @@ def _axis(data, key):
 
 def _label(data, key):
     name = data.labels.get(key, key.replace("_", " ").capitalize())
+    if key == "n_atoms_estimate":
+        return name
     unit = data.units.get(key)
     return f"{name} ({unit})" if unit else name
 
@@ -140,8 +142,21 @@ class Plot(Interactive):
         x, y = self.points.T
         kind = self.kind
         ax.set_title(data.title, loc="left", pad=12, weight="bold")
-        ax.set_xlabel(_label(data, data.x))
-        ax.set_ylabel(_label(data, data.y))
+        if kind in ("pareto", "orientation_sweep"):
+            ax.set_xlabel("Atom count")
+            ax.set_ylabel("Cell mismatch")
+            if not self.rows:
+                ax.text(
+                    0.5,
+                    0.5,
+                    "No supplied occurrences",
+                    ha="center",
+                    transform=ax.transAxes,
+                )
+                return
+        else:
+            ax.set_xlabel(_label(data, data.x))
+            ax.set_ylabel(_label(data, data.y))
         if self._xticks:
             ax.set_xticks(
                 range(len(self._xticks)), self._xticks, rotation=25, ha="right"
@@ -217,12 +232,9 @@ class Plot(Interactive):
     def _grouped(self, full):
         ax = self.axes
         x, y = self.points.T
-        if self.kind == "pareto":
-            groups = [
-                "Pareto" if r["is_pareto"] else "Other retained" for r in self.rows
-            ]
-        else:
-            groups = [r.get("group", "") for r in self.rows]
+        groups = [r.get("group", "") for r in self.rows]
+        if self.kind == "pareto" and len(self.groups) == 1:
+            groups = ["Candidates"] * len(self.rows)
         positions = {}
         for i, group in enumerate(groups):
             positions.setdefault(group, []).append(i)
@@ -242,12 +254,10 @@ class Plot(Interactive):
         for j, (label, indices) in enumerate(positions.items()):
             color = _COLORS[j % len(_COLORS)]
             marker = {}
-            if self.kind == "orientation_sweep":
+            if self.kind in ("orientation_sweep", "pareto"):
                 markers = "os^DvP"
                 marker = {"marker": markers[j % len(markers)]}
                 color = _COLORS[(j + j // len(markers)) % len(_COLORS)]
-            if self.kind == "pareto":
-                color = _COLORS[1] if label == "Pareto" else _COLORS[0]
             if hist:
                 ax.hist(
                     x[indices],
@@ -268,23 +278,14 @@ class Plot(Interactive):
                     edgecolors="white",
                     linewidth=0.35,
                     label=label,
-                    zorder=3 if label == "Pareto" else 2,
+                    zorder=2,
                 )
                 if adaptive:
                     limit = max(2, 4000 * len(indices) // self.population)
                     self._samples.append((artist, np.asarray(indices), limit))
+        if self.kind in ("pareto", "orientation_sweep"):
+            self._draw_front()
         if self.kind == "orientation_sweep":
-            mask = [row["pooled_pareto"] for row in self.rows]
-            ax.scatter(
-                x[mask],
-                y[mask],
-                s=94,
-                facecolors="none",
-                edgecolors="#182535",
-                linewidths=1.3,
-                label=f"Pooled front ({sum(mask)})",
-                zorder=4,
-            )
             ax.legend(
                 frameon=False,
                 fontsize="small",
@@ -299,6 +300,37 @@ class Plot(Interactive):
             "energy",
         ):
             ax.legend(frameon=False, fontsize="small", loc="best")
+
+    def _draw_front(self):
+        # Reduce only the line geometry. Keep every raw observation selectable.
+        vertices = {}
+        members = 0
+        for row in self.rows:
+            if row["in_front"]:
+                members += 1
+                key = row["n_atoms_estimate"], row["pareto_d_cell_key"]
+                vertices[key] = min(vertices.get(key, np.inf), row["d_cell"])
+        if not vertices:
+            return
+        ordered = sorted(vertices)
+        label = (
+            f"Pooled front ({members})"
+            if self.kind == "orientation_sweep"
+            else "Pareto front"
+        )
+        self.axes.plot(
+            [key[0] for key in ordered],
+            [vertices[key] for key in ordered],
+            "o-",
+            color="#172d4a",
+            ms=8,
+            mfc="none",
+            mew=1.6,
+            lw=1.7,
+            label=label,
+            gid="calm-front",
+            zorder=3,
+        )
 
     def _provenance(self):
         ax = self.axes
@@ -350,9 +382,14 @@ def plot(
     ax: Any = None,
     style: Any = None,
     full: bool = False,
+    scope: str | None = None,
 ) -> Plot:
     """Plot a CALM object or ordered scientific observations without running science.
 
+    Pareto uses recorded membership in one search by default. For kind="pareto",
+    set scope="collection" to recompute membership over the supplied occurrences.
+    This includes mixed searches and cannot recover discarded matches.
+    Rows preserve is_pareto for the original search and in_front for the plot.
     Matching kinds are pareto, tradeoff, strain, mismatch, orientations,
     terminations and systems. Other kinds are partition, registry,
     registry_history, convergence, energy, structure and provenance.
@@ -364,13 +401,18 @@ def plot(
     points. Candidate point plots support linked selection and full export.
     Missing histories or incompatible quantities raise ValueError.
     """
-    return _render(observations(source, kind, x, y), ax, style, full)
+    if scope is not None and (
+        kind != "pareto" or scope not in ("collection", "search")
+    ):
+        raise ValueError("Use scope='collection' or 'search' with kind='pareto'.")
+    return _render(observations(source, kind, x, y, scope), ax, style, full)
 
 
 def plot_sweep(candidates, front, labels, partial, count, *, ax, style):
     """Attach requested pair labels and collection membership to matching observations."""
     from dataclasses import replace
 
+    from calm.analysis.pareto import canonical_d_cell_key
     from calm.viz.observations import matching
 
     data = matching(candidates, "tradeoff", "n_atoms_estimate", "d_cell")
@@ -380,6 +422,8 @@ def plot_sweep(candidates, front, labels, partial, count, *, ax, style):
             pair=pair,
             group=f"{pair[0]} / {pair[1]}",
             pooled_pareto=id(candidate) in members,
+            in_front=id(candidate) in members,
+            pareto_d_cell_key=canonical_d_cell_key(row["d_cell"]),
         )
     scope = f"{count} ordered pair" + ("s" if count != 1 else "")
     if partial:

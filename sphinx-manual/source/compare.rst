@@ -246,7 +246,7 @@ Compare the plot coordinates with ``max_principal_strain`` in the shortlist.
    :class: calm-table
 
    * - Saved rank
-     - Estimated size
+     - Atom count
      - ``d_cell``
      - Maximum absolute principal strain
    * - 0

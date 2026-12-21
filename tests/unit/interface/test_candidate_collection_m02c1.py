@@ -172,3 +172,30 @@ def test_rows_csv_and_concise_representations(result, tmp_path):
     assert repr(result[0]).startswith("InterfaceCandidate(A=")
     assert "accepted=1392" in repr(result)
     assert "score=[" in repr(result.candidates)
+
+
+def test_exact_atom_count_and_legacy_keys(result, tmp_path):
+    def copies(matrix):
+        (a, b), (c, d) = matrix.tolist()
+        return abs(a * d - b * c)
+
+    for match in result:
+        expected = (copies(match.supercell_a) * match.surface_a.n_atoms
+                    + copies(match.supercell_b) * match.surface_b.n_atoms)
+        assert type(match.n_atoms) is int
+        assert match.n_atoms == match.n_atoms_estimate == expected
+        assert "n_atoms" not in match.to_dict()
+    boundary = result.where(n_atoms=88)
+    assert boundary and all(len(c.build().to_ase()) == 88 for c in boundary)
+    assert tuple(boundary) == tuple(result.where(n_atoms_estimate=(88, 88)))
+    assert tuple(result.where(n_atoms=(None, 88))) == tuple(c for c in result if c.n_atoms <= 88)
+    assert tuple(result.top(10, by="n_atoms")) == tuple(result.top(10, by="n_atoms_estimate"))
+    with pytest.raises(ValueError, match="only once"):
+        result.where(n_atoms=88, n_atoms_estimate=88)
+    with pytest.raises(TypeError):
+        result.where(n_atoms=True)
+    path = tmp_path / "aliases.csv"
+    boundary.write_table(path)
+    with path.open() as stream:
+        header = next(csv.reader(stream))
+    assert "n_atoms_estimate" in header and "n_atoms" not in header

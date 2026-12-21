@@ -8,7 +8,7 @@ The :doc:`lattice-matching guide <matching>` runs the 60-match LiF/Li₂O search
 Pareto dominance
 ----------------
 
-The two objectives are the estimated interface atom count ``n_atoms_estimate`` and the dimensionless distance ``d_cell``. CALM compares distances rounded to twelve decimal places, with ties rounded to even. Candidate :math:`x` dominates candidate :math:`y` when
+The two objectives are the :ref:`exact atom count <sec-supercells-counting-atoms>` ``n_atoms`` and the dimensionless distance ``d_cell``. CALM compares distances rounded to twelve decimal places, with ties rounded to even. Candidate :math:`x` dominates candidate :math:`y` when
 
 .. math::
 

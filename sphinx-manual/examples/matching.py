@@ -15,7 +15,7 @@ search = calm.search_interfaces(
 )
 print(search.n_admitted, search.n_retained)
 for pair in search.pareto:
-    print(pair.n_atoms_estimate, round(pair.d_cell, 5), pair.rank)
+    print(pair.n_atoms, round(pair.d_cell, 5), pair.rank)
 
 # Select rank 0 from this search and build that occurrence.
 match = search.top(1)[0]

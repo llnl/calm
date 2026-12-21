@@ -25,9 +25,9 @@ class Observations:
 
 def _data(kind, rows, sources, x, y, title, *, note="", units=None, labels=None):
     rows = tuple(rows)
-    if not rows:
+    if not rows and kind != "pareto":
         raise ValueError(f"No observations for {kind}.")
-    fields = set(rows[0])
+    fields = set(rows[0]) if rows else {x, y}
     if x not in fields or y not in fields:
         raise ValueError(f"Unavailable plot field. Choose from {sorted(fields)}.")
     return Observations(
@@ -39,7 +39,7 @@ def _pair(a, b):
     return f"{a} / {b}"
 
 
-def matching(items, kind, x, y):
+def matching(items, kind, x, y, scope=None):
     from calm.interface.model import InterfaceCandidate
 
     rows = []
@@ -52,7 +52,7 @@ def matching(items, kind, x, y):
             rank=c.rank,
             score=c.score,
             is_pareto=c.is_pareto,
-            n_atoms_estimate=c.n_atoms_estimate,
+            n_atoms_estimate=c.n_atoms,
             strain=c.max_principal_strain,
             d_cell=c.d_cell,
             miller_a=c.miller_a,
@@ -71,10 +71,10 @@ def matching(items, kind, x, y):
                 )
             row.update(pairs[pair])
         rows.append(row)
-    return matching_rows(items, rows, kind, x, y)
+    return matching_rows(items, rows, kind, x, y, scope)
 
 
-def matching_rows(items, rows, kind, x, y):
+def matching_rows(items, rows, kind, x, y, scope=None):
     defaults = {
         "pareto": ("n_atoms_estimate", "d_cell", "Search Pareto membership"),
         "tradeoff": ("n_atoms_estimate", "strain", "Size and matching strain"),
@@ -87,14 +87,17 @@ def matching_rows(items, rows, kind, x, y):
     if kind not in defaults:
         raise ValueError(f"Choose a matching plot from {tuple(defaults)}.")
     horizontal, vertical, title = defaults[kind]
-    if kind != "tradeoff" and (x or y):
+    # Keep the existing observation keys for in-memory and project plots.
+    x = "n_atoms_estimate" if x == "n_atoms" else x
+    y = "n_atoms_estimate" if y == "n_atoms" else y
+    if kind != "tradeoff" and (x is not None or y is not None):
         raise ValueError("Use tradeoff for custom matching axes.")
     if any(
         v is not None
         and v not in {"n_atoms_estimate", "strain", "d_cell", "score", "rank"}
         for v in (x, y)
     ):
-        raise ValueError("Choose n_atoms_estimate, strain, d_cell, score or rank.")
+        raise ValueError("Choose n_atoms, strain, d_cell, score or rank.")
     groups = {}
     for row in rows:
         key = row["search"]
@@ -106,10 +109,34 @@ def matching_rows(items, rows, kind, x, y):
                     f"{row['formula_' + side]} {row['miller_' + side]}"
                 )
         horizontal, vertical = "face_a", "face_b"
-    if kind == "pareto" and len(groups) > 1:
-        raise ValueError(
-            "Choose one search for a Pareto plot. Use tradeoff to compare searches."
-        )
+    note = ""
+    if kind == "pareto":
+        from calm.analysis.pareto import canonical_d_cell_key, strain_size_pareto
+
+        if scope == "collection":
+            title = f"Pareto front · {len(rows)} supplied occurrences"
+            note = "Recomputed for supplied occurrences only"
+            result = strain_size_pareto(
+                rows,
+                atom_count="n_atoms_estimate",
+                d_cell="d_cell",
+                ids="occurrence_id",
+            )
+            for row, keep, key in zip(
+                rows, result.mask, result.d_cell_keys, strict=True
+            ):
+                row.update(in_front=bool(keep), pareto_d_cell_key=key)
+        else:
+            if len(groups) > 1:
+                raise ValueError(
+                    "Choose one search or set scope='collection' for the supplied population."
+                )
+            note = "Stored membership in the admitted search population"
+            for row in rows:
+                row.update(
+                    in_front=row["is_pareto"],
+                    pareto_d_cell_key=canonical_d_cell_key(row["d_cell"]),
+                )
     return _data(
         kind,
         rows,
@@ -117,12 +144,10 @@ def matching_rows(items, rows, kind, x, y):
         x or horizontal,
         y or vertical,
         title,
-        note="Stored membership in the admitted search population"
-        if kind == "pareto"
-        else "",
+        note=note,
         units={"n_atoms_estimate": "atoms", "strain": "1", "d_cell": "1", "score": "1"},
         labels={
-            "n_atoms_estimate": "Estimated interface size",
+            "n_atoms_estimate": "Atom count",
             "strain": "Maximum absolute Hencky strain",
             "d_cell": "Lattice distance d_cell",
             "miller_a": "Side A (hkl)",
@@ -245,7 +270,7 @@ def _energy(items, kind, x):
     )
 
 
-def observations(source, kind, x, y):
+def observations(source, kind, x, y, scope=None):
     # Detached provenance is drawable without opening a project.
     if (
         hasattr(source, "nodes")
@@ -275,15 +300,15 @@ def observations(source, kind, x, y):
                 termination=_pair(row["termination_a"], row["termination_b"]),
             )
             rows.append(row)
-        return matching_rows(items, rows, kind or "tradeoff", x, y)
+        return matching_rows(items, rows, kind or "tradeoff", x, y, scope)
     if isinstance(
         source, (InterfaceSearchResult, CandidateCollection, InterfaceCandidate)
     ):
         items = (source,) if isinstance(source, InterfaceCandidate) else tuple(source)
-        return matching(items, kind or "pareto", x, y)
+        return matching(items, kind or "pareto", x, y, scope)
     if isinstance(source, (tuple, list)):
         if source and isinstance(source[0], InterfaceCandidate):
-            return matching(source, kind or "tradeoff", x, y)
+            return matching(source, kind or "tradeoff", x, y, scope)
         if kind in (None, "energy") and y is None:
             return _energy(source, "energy", x or "strain")
     if (

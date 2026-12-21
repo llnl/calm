@@ -250,6 +250,8 @@
         "scientific_id",
         "occurrence_id",
         "origin",
+        "n_atoms",
+        "n_atoms_estimate",
         "buildable",
         "build",
         "plot"
@@ -994,6 +996,8 @@
         "scientific_id",
         "occurrence_id",
         "origin",
+        "n_atoms",
+        "n_atoms_estimate",
         "buildable",
         "build",
         "plot"

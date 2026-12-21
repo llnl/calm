@@ -278,3 +278,155 @@ def test_large_pair_legend_and_empty_contributor(plt, tmp_path):
         view.export(tmp_path / "large.png")
     finally:
         plt.close(view.figure)
+
+
+@pytest.fixture(scope="module")
+def fluoride_oxide():
+    return calm.search_orientations(
+        calm.tutorial_structure("lif"),
+        calm.tutorial_structure("li2o"),
+        millers_a=HKL,
+        millers_b=HKL,
+        layers=4,
+        shifts_a={X: 0, Y: 0, Z: 0},
+        shifts_b={X: 1, Y: 0, Z: 2},
+        settings=calm.SearchSettings(
+            max_supercell_index=8,
+            max_candidates=1500,
+            max_principal_strain=0.15,
+            max_atoms=1000,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "selector,population,members,vertices",
+    [
+        ((X, X), 13, 2, 2),
+        ([(X, X), (X, Y), (Y, X)], 53, 6, 6),
+        (None, 165, 11, 7),
+    ],
+)
+def test_connected_vertices(
+    fluoride_oxide, plt, selector, population, members, vertices
+):
+    from collections import Counter
+
+    sweep = fluoride_oxide
+    pairs = (
+        list(sweep.searches)
+        if selector is None
+        else selector
+        if isinstance(selector, list)
+        else [selector]
+    )
+    searches = sweep.searches
+    candidates = [c for pair in pairs for c in searches[pair]]
+    expected = _oracle(candidates)
+    assert (len(candidates), sum(expected)) == (population, members)
+    coords = {}
+    for c, keep in zip(candidates, expected, strict=True):
+        if keep:
+            key = (
+                c.n_atoms,
+                Decimal(str(c.d_cell)).quantize(
+                    Decimal("1e-12"), rounding=ROUND_HALF_EVEN
+                ),
+            )
+            coords[key] = min(c.d_cell, coords.get(key, c.d_cell))
+    assert len(coords) == vertices
+    fig, ax = plt.subplots()
+    view = sweep.plot(selector, ax=ax)
+    try:
+        assert view.axes is ax
+        assert (ax.get_xlabel(), ax.get_ylabel()) == ("Atom count", "Cell mismatch")
+        assert [r["in_front"] for r in view.rows] == expected
+        assert [r["pooled_pareto"] for r in view.rows] == expected
+        assert [r["is_pareto"] for r in view.rows] == [c.is_pareto for c in candidates]
+        assert Counter(
+            tuple(pos) for artist in ax.collections for pos in artist.get_offsets()
+        ) == Counter((c.n_atoms, c.d_cell) for c in candidates)
+        (line,) = ax.lines
+        assert (line.get_marker(), line.get_linestyle()) == ("o", "-")
+        assert list(map(tuple, line.get_xydata())) == [
+            (k[0], coords[k]) for k in sorted(coords)
+        ]
+    finally:
+        plt.close(fig)
+
+
+def test_pooled_click_selects_tied_occurrences(fluoride_oxide, plt, tmp_path):
+    from matplotlib.backend_bases import MouseEvent
+
+    sweep = fluoride_oxide
+    view = sweep.plot().enable_selection()
+    try:
+        canvas = view.figure.canvas
+        canvas.draw()
+        point = next(point for point in view.points if point[0] == 20)
+        x, y = view.axes.transData.transform(point)
+        canvas.callbacks.process(
+            "button_press_event",
+            MouseEvent("button_press_event", canvas, x, y, button=1),
+        )
+        assert len({r["pair"] for r in view.table}) == 3
+        tied = [c for c in sweep.pareto() if c.n_atoms == 20]
+        assert len(tied) == len(view.selected) == 4
+        assert [c.occurrence_id for c in view.selected] == [
+            c.occurrence_id for c in tied
+        ]
+        (chosen,) = [
+            c
+            for c, r in zip(view.selected, view.table, strict=True)
+            if r["pair"] == (Z, Z) and c.supercell_b.tolist() == [[-1, -1], [0, -1]]
+        ]
+        assert view.select_point(*point) == tuple(
+            c for c in tied if c.d_cell == point[1]
+        )
+        model = chosen.build(alpha=0.5, gap=1.5, translation=(0, 0))
+        with calm.open_project(tmp_path / "study") as project:
+            project.save(model, name="selected")
+        with calm.open_project(tmp_path / "study", read_only=True) as project:
+            saved = project.load("selected")
+        assert saved.n_atoms == chosen.n_atoms == 20
+        _, companion = calm.export(saved, tmp_path / "chosen.vasp", metadata="json")
+        (member,) = json.loads(companion.read_text())["members"]
+        assert (
+            member["occurrence_id"]
+            == saved.candidate.occurrence_id
+            == chosen.occurrence_id
+        )
+        assert member["scientific_id"] == model.scientific_id
+    finally:
+        plt.close(view.figure)
+
+
+def test_collection_scope_and_tradeoff_axes(fluoride_oxide, plt):
+    sweep = fluoride_oxide
+    search = sweep.searches[X, X]
+    mixed = calm.CandidateCollection([search[0], sweep.searches[Y, X][0]])
+    with pytest.raises(ValueError, match="one search"):
+        mixed.plot("pareto")
+    with pytest.raises(ValueError, match="tradeoff"):
+        search.plot("pareto", y="score")
+    with pytest.raises(ValueError, match="pareto"):
+        search.plot("tradeoff", scope="collection")
+    rest = search.where(is_pareto=False)
+    views = [
+        rest.plot("pareto"),
+        rest.plot("pareto", scope="collection"),
+        search.plot("tradeoff", x="n_atoms", y="score"),
+        mixed.plot("pareto", scope="collection"),
+        calm.CandidateCollection().plot("pareto", scope="collection"),
+    ]
+    try:
+        local, subset, custom, combined, empty = views
+        assert not local.axes.lines and not empty.axes.lines
+        assert subset.axes.lines and combined.axes.lines
+        assert [r["in_front"] for r in subset.rows] == _oracle(rest)
+        assert not any(r["is_pareto"] for r in subset.rows)
+        assert not custom.axes.lines
+        assert list(map(tuple, custom.points)) == [(c.n_atoms, c.score) for c in search]
+    finally:
+        for view in views:
+            plt.close(view.figure)

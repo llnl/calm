@@ -17,12 +17,15 @@ class Plottable:
         ax: Any = None,
         style: Any = None,
         full: bool = False,
+        scope: str | None = None,
     ):
         """Plot these observations with calm.plot. Use ax for existing axes.
 
         The returned view exposes the figure, axes and ordered observations.
+        Pareto plots use stored search flags unless scope="collection"
+        requests a fresh comparison on exactly the supplied occurrences.
         Set full=True to draw every point in a large population.
         """
         from calm.viz.plot import plot
 
-        return plot(self, kind, x=x, y=y, ax=ax, style=style, full=full)
+        return plot(self, kind, x=x, y=y, ax=ax, style=style, full=full, scope=scope)

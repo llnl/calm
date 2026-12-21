@@ -64,7 +64,7 @@ Allow the one-to-one pairing to compete with larger repeats. An index limit of 1
    )
    print(search.n_admitted, search.n_retained, len(search.pareto))
    match = search.top(1)[0]
-   print(match.k_a, match.k_b, match.n_atoms_estimate)
+   print(match.k_a, match.k_b, match.n_atoms)
 
 .. code-block:: text
 
@@ -135,8 +135,8 @@ Compare the two nondominated candidates directly.
 
 .. code-block:: python
 
-   for pair in sorted(search.pareto, key=lambda c: c.n_atoms_estimate):
-       print(pair.n_atoms_estimate, f"{pair.max_principal_strain:.5f}",
+   for pair in sorted(search.pareto, key=lambda c: c.n_atoms):
+       print(pair.n_atoms, f"{pair.max_principal_strain:.5f}",
              f"{pair.score:.4f}")
 
 .. code-block:: text

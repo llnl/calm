@@ -66,9 +66,20 @@ class Interactive:
         self._highlight = self._selector = self._tooltip = self._table_ax = None
         self._callbacks = []
         self._pixels = None
+        self._ties = {}
+        if self.kind in ("pareto", "orientation_sweep"):
+            for i, row in enumerate(self.rows):
+                key = row["n_atoms_estimate"], row["pareto_d_cell_key"]
+                bucket = self._ties.setdefault(key, {})
+                # Do not count repeated representations of one occurrence.
+                bucket.setdefault(row["occurrence_id"], i)
 
     def _require_candidates(self):
-        if self.kind in ("strain", "mismatch") or "occurrence_id" not in self.rows[0]:
+        if (
+            not self.rows
+            or self.kind in ("strain", "mismatch")
+            or "occurrence_id" not in self.rows[0]
+        ):
             raise ValueError(
                 "Choose a candidate point view such as tradeoff or pareto for selection."
             )
@@ -221,6 +232,14 @@ class Interactive:
         i = distances.argmin()
         return i if distances[i] <= 8**2 else None
 
+    def _canvas_hits(self, index):
+        """Group Pareto clicks by exact comparison keys, never by pixel radius."""
+        if self.kind in ("pareto", "orientation_sweep"):
+            row = self.rows[index]
+            key = row["n_atoms_estimate"], row["pareto_d_cell_key"]
+            return tuple(self._ties[key].values())
+        return np.flatnonzero((self.points == self.points[index]).all(axis=1))
+
     def _hover(self, event):
         artist = self._tooltip
         i = self._nearest(event)
@@ -233,13 +252,19 @@ class Interactive:
             artist.set_visible(False)
         else:
             point = self.points[i]
-            count = np.count_nonzero((self.points == point).all(axis=1))
+            count = len(self._canvas_hits(i))
             row = self.rows[i]
             artist.xy = point
-            artist.set_text(
-                f"Position {i} · rank {row['rank']} · {count} here\n"
-                f"{row['n_atoms_estimate']} atoms · strain {row['strain']:.5g}"
-            )
+            if self.kind in ("pareto", "orientation_sweep") and count > 1:
+                artist.set_text(
+                    f"{count} here · click to inspect all\n"
+                    f"{row['n_atoms_estimate']} atoms · mismatch {row['d_cell']:.6g}"
+                )
+            else:
+                artist.set_text(
+                    f"Position {i} · rank {row['rank']} · {count} here\n"
+                    f"{row['n_atoms_estimate']} atoms · strain {row['strain']:.5g}"
+                )
             artist.set_visible(True)
         self.figure.canvas.draw_idle()
 
@@ -247,7 +272,7 @@ class Interactive:
         if event.button == 1 and not self.axes.get_navigate_mode():
             index = self._nearest(event)
             if index is not None:
-                self.select_point(*self.points[index])
+                self._select(self._canvas_hits(index))
 
     def _zoom(self, event):
         if event.inaxes is self.axes:
@@ -261,6 +286,9 @@ class Interactive:
     def enable_selection(self, mode: str = "point", *, table_ax=None):
         """Attach hover, wheel zoom and point, rectangle or lasso controls.
 
+        Mouse picks on a Pareto view include every distinct occurrence
+        at the atom count and canonical mismatch key. Scripted select_point
+        still compares raw coordinates exactly.
         Keep this view alive while interacting. Optionally supply a separate
         empty axes on the same figure for the first ten selected rows.
         """

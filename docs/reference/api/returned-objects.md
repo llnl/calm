@@ -12,7 +12,7 @@ Import: `calm.BulkOptimizationResult`. Report bulk optimization outcome, termina
 
 **Public operations**
 
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `Surface` { #surface }
 
@@ -25,7 +25,7 @@ Import: `calm.Surface`. A realized, detached finite slab derived from one bulk `
 - `to_ase() -> Atoms`
 - `characterize() -> dict[str, Any]`
 - `diagnose_molecular_cut(*, source: Atoms, groups: Mapping[str, Sequence[tuple[int, int, tuple[int, int, int]]]], include_poscar_indices: bool = False) -> dict[str, Any]`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `SurfaceCollection` { #surfacecollection }
 
@@ -36,7 +36,7 @@ Import: `calm.SurfaceCollection`. Small immutable ordered result sequence from s
 - `one(*, termination_top: str | None = None, termination_bottom: str | None = None, termination_shift: int | None = None) -> Surface`
 - `where(*, material: Material | str | None = None, miller: tuple[int, int, int] | None = None, termination_top: str | None = None, termination_bottom: str | None = None, termination_shift: int | None = None) -> SurfaceCollection`
 - `characterize() -> list[dict[str, Any]]`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 `one` returns the unique matching slab. No match raises `LookupError`.
 Multiple matches raise `calm.AmbiguousSelectionError`. Check both faces and the shift.
@@ -70,7 +70,7 @@ Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalo
 - `where(**filters: Any) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 `n_admitted` counts distinct matches within the bounds. `n_retained`
 counts the ranked matches returned. A retention cap can set `truncated`
@@ -81,12 +81,15 @@ while `complete` remains true. `best` is `None` if nothing was retained.
 
 Import: `calm.InterfaceCandidate`. Immutable scientific view of one exact coupled correspondence.
 
-**Key attributes:** `scientific_id`, `occurrence_id`, `origin`, `buildable`
+**Key attributes:** `scientific_id`, `occurrence_id`, `origin`, `n_atoms`, `n_atoms_estimate`, `buildable`
 
 **Public operations**
 
 - `build(*, settings: Any = None, **controls: Any)`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
+
+`n_atoms` is the exact count for the prepared slabs and integer repeats.
+The alias `n_atoms_estimate` remains the default table and dictionary key.
 
 `build` returns an unrelaxed periodic `Interface` for this exact
 `occurrence_id`. Supply [BuildSettings](inputs-settings.md#buildsettings)
@@ -104,7 +107,7 @@ Import: `calm.CandidateCollection`. Small ordered finite candidate sequence for 
 - `pareto(*, scope: Literal['search', 'collection']) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 `pareto(scope="search")` keeps members of the original admitted
 front and requires evidence from one search. `scope="collection"`
@@ -123,7 +126,7 @@ Import: `calm.Interface`. Immutable atomistic interface state from one exact can
 
 - `to_ase()`
 - `characterize() -> dict[str, Any]`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 `to_ase()` returns an ASE `Atoms` copy with cell vectors as rows.
 `area_A2` measures one contact. `gap` and `periodic_gap` are initial
@@ -137,7 +140,7 @@ Import: `calm.StrainPartitionScan`. Store ordered standalone strain-partition sa
 
 **Public operations**
 
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `RegistrySearchResult` { #registrysearchresult }
 
@@ -149,7 +152,7 @@ Import: `calm.RegistrySearchResult`. Store standalone registry-search samples, o
 
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str | Path, *, overwrite: bool = False) -> Path`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `RelaxationResult` { #relaxationresult }
 
@@ -159,7 +162,7 @@ Import: `calm.RelaxationResult`. Store terminal or converged interface geometry 
 
 **Public operations**
 
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `EnergyResult` { #energyresult }
 
@@ -169,7 +172,7 @@ Import: `calm.EnergyResult`. Associate a raw total potential energy with one exa
 
 **Public operations**
 
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `StrainedBulkReference` { #strainedbulkreference }
 
@@ -205,7 +208,7 @@ Import: `calm.InterfacialEnergyResult`. Report convention-bound interface excess
 
 **Public operations**
 
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `ManualReferenceEvidence` { #types-manualreferenceevidence }
 

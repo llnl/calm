@@ -72,7 +72,7 @@ class SearchSettings:
         max_principal_strain: Inclusive upper bound on the absolute principal
             Hencky mismatch between the unstrained paired cells, before strain
             partitioning. Dimensionless. Default: ``0.10``.
-        max_atoms: Inclusive upper bound on the estimated interface atom count.
+        max_atoms: Inclusive upper bound on the exact interface atom count for the prepared slabs.
             ``None`` disables the public atom-count gate. Default: ``1000``.
         max_supercell_index: Largest positive surface-supercell index enumerated
             for each side. Default: ``12``.

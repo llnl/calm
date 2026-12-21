@@ -199,11 +199,16 @@ The proper rotation :math:`Q` puts the first reduced supercell vector along +x. 
 Counting atoms
 --------------
 
-Let :math:`n_A` and :math:`n_B` be the input slab atom counts. With paired integer maps :math:`K_A,K_B` after removing common repetitions, the estimated count is
+Let :math:`n_A` and :math:`n_B` be the input slab atom counts. With paired integer maps :math:`K_A,K_B` after removing common repetitions, the exact atom count of the periodic interface is
 
 .. math::
 
    N=|\det K_A|n_A+|\det K_B|n_B.
+
+The candidate property ``n_atoms`` gives this integer before construction.
+Strain partition, translation and contact gaps change the geometry while
+preserving the number of atoms. Changing the prepared slabs can change
+both the count and the set of admitted matches.
 
 For the selected LiF square, two grid points :math:`(x,y)` belong to the same copy of the motif modulo the supercell if their :math:`x-2y` values agree modulo 5. The five remainders label the five copies. For Li₂O, the parities of the two coordinates label four copies. This gives :math:`5(8)+4(12)=88` atoms, whether we use the long basis or the short one.
 

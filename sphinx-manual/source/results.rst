@@ -77,9 +77,9 @@ for the full sweep. Absent pairs raise ``KeyError``. Duplicate pairs
 raise ``ValueError``. Within pairs, search order is preserved.
 
 The plot shows every retained occurrence. Its rows preserve the original
-search flag ``is_pareto``. The circles and ``pooled_pareto`` use
+search flag ``is_pareto``. The line and ``pooled_pareto`` use
 ``CandidateCollection.pareto(scope="collection")`` on the selected
-occurrences, minimizing estimated size and dimensionless ``d_cell``
+occurrences, minimizing atom count and dimensionless ``d_cell``
 with CALM's 12-decimal comparison. Equal objective pairs retain all
 nondominated occurrences. If any selected pair is truncated or unresolved,
 the plot is labelled partial and ``pareto()`` raises ``ValueError``.
@@ -119,7 +119,14 @@ InterfaceCandidate
 
 Import: ``calm.InterfaceCandidate``. Immutable scientific view of one exact coupled correspondence.
 
-**Key attributes:** ``scientific_id``, ``occurrence_id``, ``origin``, ``buildable``
+**Key attributes:** ``scientific_id``, ``occurrence_id``, ``origin``, ``n_atoms``, ``n_atoms_estimate``, ``buildable``
+
+Use ``candidate.n_atoms`` for the :ref:`exact count <sec-supercells-counting-atoms>`.
+For a search or candidate collection, ``where(n_atoms=(None, 224))``
+includes 224 atoms and ``top(2, by="n_atoms")`` selects the two smallest.
+The alias ``n_atoms_estimate`` remains the key in dictionaries, default
+tables, CSV files and plot rows. Use one spelling per filter. Project
+inventory filters do not support these count fields.
 
 **Public operations**
 

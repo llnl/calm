@@ -29,7 +29,30 @@ Matplotlib is included in the standard CALM installation. Use an object's ``plot
 For one Miller pair, a subset or all pairs in an orientation sweep,
 use :ref:`sweep.plot() <orientation-comparison>` to recompute the pooled front.
 
-The default search plot marks retained members of the search Pareto front. The full admitted population determined those flags. The axes show estimated atom count and the dimensionless lattice distance ``d_cell``. The :ref:`LiF/Li₂O comparison <sec-compare-why-a-larger-repeat-can-help>` shows how increasing the repeat size can reduce this distance. To compare size and maximum absolute principal Hencky strain on existing axes, use the following.
+The line connects the retained members of the search Pareto front in
+order of increasing atom count. The vertical axis shows the dimensionless
+cell mismatch ``d_cell``. The segments guide the eye between discrete
+matches. They do not represent intermediate structures.
+
+By default, ``is_pareto`` records membership in the full admitted search.
+A filtered view can therefore contain no front points. Use
+``matches.plot("pareto", scope="collection")`` to compare just the
+supplied occurrences, including matches from different searches.
+The plot row field ``in_front`` describes that comparison. Neither a
+filter nor a new comparison recovers discarded candidates.
+
+The scatter retains each occurrence at its raw coordinates. At equal
+atom count and :ref:`rounded mismatch <sec-ranking-pareto-dominance>`,
+the line uses one marker at the smallest raw mismatch. A mouse click
+selects each distinct occurrence at that comparison key once, including
+ties across orientations. In contrast, ``select_point(x, y)`` compares
+raw coordinates and preserves repeated rows.
+
+Use ``matches.plot("tradeoff", x="n_atoms", y="score")`` for other
+axes. Such plots omit the geometric front. A Pareto plot has fixed
+objectives and rejects custom axes.
+
+The :ref:`LiF/Li₂O comparison <sec-compare-why-a-larger-repeat-can-help>` shows how increasing the repeat size can reduce this distance. To compare size and maximum absolute principal Hencky strain on existing axes, use the following.
 
 .. code-block:: python
 
@@ -89,7 +112,7 @@ Keep the returned views while exploring. Link views of the same ordered occurren
        interface = project.load(saved.page()[0]).build()
        path, = size.export("plots/full-tradeoff.pdf")
 
-For mouse input, use an interactive Matplotlib backend and call ``plt.show()`` before saving. Hover to see rank, size, strain and the number of coincident occurrences. Scroll to zoom. Choose ``"point"``, ``"rectangle"`` or ``"lasso"`` when enabling a view. The first mode picks the nearest point within eight display pixels, or the clicked orientation cell, and includes every occurrence at that location. ``disconnect()`` releases the controls. The on-screen table previews ten rows. ``view.table`` contains the entire selection. A standalone search returns candidates in ``view.selected`` that can be built directly.
+For mouse input, use an interactive Matplotlib backend and call ``plt.show()`` before saving. Hover to inspect the nearest observation and its multiplicity. Scroll to zoom. Choose ``"point"``, ``"rectangle"`` or ``"lasso"`` when enabling a view. The first mode picks the nearest point within eight display pixels, or the clicked orientation cell, and applies the tie rule above for Pareto plots. ``disconnect()`` releases the controls. The on-screen table previews ten rows. ``view.table`` contains the entire selection. A standalone search returns candidates in ``view.selected`` that can be built directly.
 
 In a script, call ``select_point(x, y)`` with exact data coordinates, ``select_rectangle(x0, y0, x1, y1)`` with opposite corners, or ``select_lasso([(x0, y0), (x1, y1), (x2, y2)])`` with three or more vertices. These include boundaries and replace the current selection. Use ``clear_selection()`` to clear all linked views. Histograms summarize distributions. Use candidate point views to select occurrences.
 

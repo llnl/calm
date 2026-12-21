@@ -21,7 +21,7 @@ search = calm.search_interfaces(
 )
 print(search.n_admitted, search.n_retained, len(search.pareto))
 match = search.top(1)[0]
-print(match.k_a, match.k_b, match.n_atoms_estimate)
+print(match.k_a, match.k_b, match.n_atoms)
 
 print(search.n_accepted_correspondences, search.n_admitted, search.n_retained)
 print(match.source_provenance["source_count"], match.source_provenance["repeat_indices"])

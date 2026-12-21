@@ -80,7 +80,7 @@ exact candidate from a saved search, see :doc:`compare`.
 Compare ordered orientations
 ----------------------------
 
-For Cu and Ni, compare the estimated atom count and lattice distance
+For Cu and Ni, compare the atom count and lattice distance
 across nine ordered pairs. Use the same search bounds and three stacking
 repeats on both sides. Each of these orientations has one termination.
 
@@ -100,7 +100,7 @@ repeats on both sides. Each of these orientations has one termination.
    view = sweep.plot()
 
 The title counts the requested pairs. The legend identifies pairs with
-retained matches. Circles mark the pooled Pareto front. The nine searches
+retained matches. The line connects distinct points on the pooled Pareto front. The nine searches
 retain 189 matches. Of the 24 occurrences on individual fronts, six
 remain nondominated across all nine pairs. Several occupy the same point.
 These measures describe geometry. They do not determine interface stability.
@@ -143,7 +143,7 @@ Search function
    :param settings: A ``SearchSettings`` object. Alternatively, pass controls as keywords.
    :param max_supercell_index: Maximum index on each surface (default 12).
    :param max_principal_strain: Upper bound on the largest absolute principal logarithmic mismatch (default 0.10).
-   :param max_atoms: Upper bound on estimated atom count (default 1000).
+   :param max_atoms: Inclusive upper bound on atom count (default 1000).
    :param max_candidates: Maximum number retained after classification (default 25).
    :param mismatch_weight: Weight of the mismatch term, from 0 to 1 (default 0.5).
    :returns: An :ref:`InterfaceSearchResult <sec-results-interfacesearchresult>` with ranked candidates and Pareto membership.

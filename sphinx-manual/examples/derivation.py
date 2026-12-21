@@ -21,15 +21,15 @@ search = calm.search_interfaces(
 )
 print(search.n_admitted, search.n_retained, len(search.pareto))
 match = search.top(1)[0]
-print(match.k_a, match.k_b, match.n_atoms_estimate)
+print(match.k_a, match.k_b, match.n_atoms)
 
 source = match.source_provenance
 print(source["representative_source_H_A"])
 print(source["representative_source_H_B"])
 print(source["source_index_pairs"])
 
-for pair in sorted(search.pareto, key=lambda c: c.n_atoms_estimate):
-    print(pair.n_atoms_estimate, f"{pair.max_principal_strain:.5f}",
+for pair in sorted(search.pareto, key=lambda c: c.n_atoms):
+    print(pair.n_atoms, f"{pair.max_principal_strain:.5f}",
           f"{pair.score:.4f}")
 
 interface = match.build(alpha=0.5, gap=1.5, translation=(0.0, 0.0))

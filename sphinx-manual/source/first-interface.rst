@@ -154,7 +154,7 @@ A limit on the number of returned candidates does not shorten the enumeration.
    * - ``max_supercell_index=12``
      - Allows at most 12 primitive surface cells per side.
    * - ``max_atoms=1000``
-     - Rejects candidate interfaces estimated to exceed 1000 atoms.
+     - Rejects candidate interfaces with more than 1000 atoms.
    * - ``max_candidates=500``
      - Caps the number of retained candidates.
    * - ``mismatch_weight=0.5``

@@ -666,7 +666,10 @@ recomputes dominance on just the supplied matches. A filter on
 An invalid scope or missing search evidence for a nonempty search-scope
 selection raises `ValueError`.""",
     "EnergyConvention": """See [ReferenceCapability](returned-objects.md#types-referencecapability)\nfor the result of `reference_capability()`.""",
-    "InterfaceCandidate": """`build` returns an unrelaxed periodic `Interface` for this exact
+    "InterfaceCandidate": """`n_atoms` is the exact count for the prepared slabs and integer repeats.
+The alias `n_atoms_estimate` remains the default table and dictionary key.
+
+`build` returns an unrelaxed periodic `Interface` for this exact
 `occurrence_id`. Supply [BuildSettings](inputs-settings.md#buildsettings)
 or individual controls. Mixing them raises `TypeError`. An unbuildable
 candidate raises `calm.UnsupportedOperationError`.""",

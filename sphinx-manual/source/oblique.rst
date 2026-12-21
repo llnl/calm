@@ -38,7 +38,7 @@ Three candidates have indices 8 and 6. They all cost :math:`8(8)+6(12)=136` atom
        if p.supercell_a.tolist() == [[1, -3], [2, 2]]
        and p.supercell_b.tolist() == [[-2, -1], [0, -3]]
    ]
-   print(len(pairs), oblique.n_atoms_estimate, oblique.is_pareto)
+   print(len(pairs), oblique.n_atoms, oblique.is_pareto)
 
 .. code-block:: text
 
@@ -307,7 +307,7 @@ A half-step along the first vector gives a different comparison. Both maps have 
        initial = oxygen_sites(pair, (0, 0))
        shifts = [(0, 0.5), (0.5, 0), (0, 1)]
        counts = [len(initial & oxygen_sites(pair, q)) for q in shifts]
-       print(pair.n_atoms_estimate, counts)
+       print(pair.n_atoms, counts)
 
 .. code-block:: text
 

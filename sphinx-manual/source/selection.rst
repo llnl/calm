@@ -48,7 +48,7 @@ Search an ordered surface pair
 
 ``surface_a`` and ``surface_b`` are ordered: A supplies its top contact face, B its bottom face. The operation is calculator-free. ``max_principal_strain`` is the inclusive bound on the largest absolute principal Hencky mismatch between the **unstrained** paired cells. It is not the strain later assigned to one slab. For example, a limit of 0.10 admits principal length ratios between approximately 0.905 and 1.105 (the exponentials of −0.10 and +0.10). Pass a ``SearchSettings`` object **or** individual search keywords, not both.
 
-The supercell index, estimated atom count and strain limit determine which matches are admitted. ``max_candidates`` limits only how many are retained for inspection, after the admitted population has been ranked. Increasing ``max_supercell_index`` allows larger multiples of **each** primitive surface area and more pairs to test. A fixed ``max_atoms`` can still exclude them, especially for thick slabs. Record ``max_atoms`` alongside ``mismatch_weight`` when comparing ranks. The cap also sets the :ref:`scale of the size penalty <sec-ranking-ranking-and-retention>`, so changing it can reorder the same matches. Changing ``alpha`` at construction cannot recover a pair outside the mismatch bound.
+The supercell index, atom count and strain limit determine which matches are admitted. ``max_candidates`` limits only how many are retained for inspection, after the admitted population has been ranked. Increasing ``max_supercell_index`` allows larger multiples of **each** primitive surface area and more pairs to test. A fixed ``max_atoms`` can still exclude them, especially for thick slabs. Record ``max_atoms`` alongside ``mismatch_weight`` when comparing ranks. The cap also sets the :ref:`scale of the size penalty <sec-ranking-ranking-and-retention>`, so changing it can reorder the same matches. Changing ``alpha`` at construction cannot recover a pair outside the mismatch bound.
 
 .. _sec-selection-diagnose-an-empty-or-incomplete-search:
 
@@ -64,7 +64,7 @@ Diagnose an empty or incomplete search
      - Next calculation
    * - ``search.complete`` and ``search.n_admitted == 0``
      - No match met all the bounds for these ordered slabs. The count alone cannot identify the limiting bound.
-     - Check the cuts and estimated size. If affordable, raise the index bound alone and compare.
+     - Check the cuts and slab atom counts. If affordable, raise the index bound alone and compare.
    * - ``search.n_admitted > 0`` and ``search.n_retained == 0``
      - The search found matches but kept none.
      - Repeat with positive ``max_candidates`` and the same scientific limits.

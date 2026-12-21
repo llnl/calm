@@ -24,7 +24,7 @@ Import: `calm.Material`. Immutable validated snapshot of one periodic bulk-mater
 - `primitive_atoms() -> Atoms`
 - `single_point(*, calculator: Any = None, potential: Any = None, properties: tuple[str, ...] = ('energy', 'forces')) -> dict[str, Any]`
 - `characterize(*, frame: str = 'source') -> dict[str, Any]`
-- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False)`
+- `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 `single_point` evaluates only the requested properties on a detached copy.
 Request `properties=("energy",)` for an energy-only calculator. Values in
@@ -234,7 +234,7 @@ calm.SearchSettings(
 | Field | Meaning |
 | --- | --- |
 | `max_principal_strain` | Inclusive upper bound on the absolute principal Hencky mismatch between the unstrained paired cells, before strain partitioning. Dimensionless. Default: ``0.10``. |
-| `max_atoms` | Inclusive upper bound on the estimated interface atom count. ``None`` disables the public atom-count gate. Default: ``1000``. |
+| `max_atoms` | Inclusive upper bound on the exact interface atom count for the prepared slabs. ``None`` disables the public atom-count gate. Default: ``1000``. |
 | `max_supercell_index` | Largest positive surface-supercell index enumerated for each side. Default: ``12``. |
 | `max_candidates` | Maximum number of ranked candidates returned after the complete admitted population is classified. ``None`` uses the default result limit. Default: ``25``. |
 | `mismatch_weight` | Weight in ``[0, 1]`` assigned to cell mismatch in the post-Pareto ranking score. Default: ``0.5``. |
@@ -613,5 +613,6 @@ calm.plot(
     ax: Any = None,
     style: Any = None,
     full: bool = False,
+    scope: str | None = None,
 ) -> Plot
 ```

@@ -12,6 +12,7 @@ _Candidate = TypeVar("_Candidate")
 _CANDIDATE_NUMERIC_FILTERS = {
     "score",
     "rank",
+    "n_atoms",
     "n_atoms_estimate",
     "max_principal_strain",
     "strain_norm",
@@ -44,6 +45,8 @@ def select_candidates(
     unknown = set(filters) - _ALLOWED_FILTERS
     if unknown:
         raise ValueError(f"Unknown candidate filter(s): {', '.join(sorted(unknown))}.")
+    if "n_atoms" in filters and "n_atoms_estimate" in filters:
+        raise ValueError("Specify the atom count only once, using n_atoms.")
     predicates = {
         name: _candidate_filter_predicate(name, value)
         for name, value in filters.items()
@@ -136,7 +139,7 @@ def table_rows(
             **candidate.metrics,
             "max_principal_strain": candidate.max_principal_strain,
             "strain_norm": candidate.strain_norm,
-            "n_atoms_estimate": candidate.n_atoms_estimate,
+            "n_atoms_estimate": candidate.n_atoms,
         }
         if selection_evidence is not None:
             row["selection_scope"] = selection_evidence["scope"]

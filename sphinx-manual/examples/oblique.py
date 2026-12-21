@@ -21,7 +21,7 @@ search = calm.search_interfaces(
 )
 print(search.n_admitted, search.n_retained, len(search.pareto))
 match = search.top(1)[0]
-print(match.k_a, match.k_b, match.n_atoms_estimate)
+print(match.k_a, match.k_b, match.n_atoms)
 
 import numpy as np  # noqa: E402 - follows the manual’s notebook sequence
 
@@ -31,7 +31,7 @@ pairs = [p for p in search.candidates if (p.k_a, p.k_b) == (8, 6)]
     if p.supercell_a.tolist() == [[1, -3], [2, 2]]
     and p.supercell_b.tolist() == [[-2, -1], [0, -3]]
 ]
-print(len(pairs), oblique.n_atoms_estimate, oblique.is_pareto)
+print(len(pairs), oblique.n_atoms, oblique.is_pareto)
 
 SA = oblique.rotation_a @ a.to_ase().cell.array[:2, :2].T @ oblique.supercell_a
 SB = oblique.rotation_b @ b.to_ase().cell.array[:2, :2].T @ oblique.supercell_b
@@ -73,4 +73,4 @@ for pair in (match, oblique):
     initial = oxygen_sites(pair, (0, 0))
     shifts = [(0, 0.5), (0.5, 0), (0, 1)]
     counts = [len(initial & oxygen_sites(pair, q)) for q in shifts]
-    print(pair.n_atoms_estimate, counts)
+    print(pair.n_atoms, counts)
