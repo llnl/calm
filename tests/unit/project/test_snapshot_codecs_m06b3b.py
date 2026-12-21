@@ -8,6 +8,7 @@ import sys
 from copy import deepcopy
 from dataclasses import replace
 from math import sqrt
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -27,7 +28,14 @@ from calm.interface.energy.standalone import (
 )
 from calm.interface.refinement.relaxation import evaluate_energy
 from calm.interface.search import search_interfaces
+from calm.project.storage._reference_snapshots import (
+    _decode_reference_geometry,
+    _reference_summary,
+    decode_reference_snapshot,
+)
+from calm.project.storage._wire import _identity_decode
 from calm.project.storage.codecs import (
+    decode_reference_energy_set,
     decode_stored_record,
     encode_energy_result,
     encode_interface,
@@ -54,10 +62,34 @@ _ENERGY_ABS_EV = 128 * sys.float_info.epsilon
 _DENSITY_ABS_EV_PER_A2 = _ENERGY_ABS_EV / 6
 _RAW_VECTOR = "snapshot:v1:69beed0b5cdb96bf467eec28eaaa7c508e3aa06d2b62c683474c99efef231626"
 _REFERENCE_VECTOR = "snapshot:v1:337b96ffdc56eb3f23882cdaf15f8cb50acd828470b13e15e1e9589527a5dda8"
-_REFERENCE_TOLERANCES = {
-    ("references", "*", "total_energy_eV"): _ENERGY_ABS_EV,
-    ("references", "*", "energy_eV_per_formula_unit"): _ENERGY_ABS_EV / 4,
-}
+# For this FCC(100) fixture the final QF @ Q.T has three-term dots.
+# Each reduction has error bounded by gamma_3 times the sum of absolute
+# products (at most 1.03 by the row norms). With u = eps/2, 8 eps covers
+# two reductions. Only the in-plane block can vary. The four encodings
+# must agree exactly within a live record.
+_GRADIENT_ABS = 8 * sys.float_info.epsilon
+
+
+def _reference_tolerances():
+    bounds = {
+        ("references", "*", "total_energy_eV"): _ENERGY_ABS_EV,
+        ("references", "*", "energy_eV_per_formula_unit"): _ENERGY_ABS_EV / 4,
+    }
+    tag = "__calm_identity_tuple_v1__"
+    for i, side in enumerate(("a", "b")):
+        entry = ("references", i)
+        compat = ("compatibility", "deformation", side)
+        for j in (1, 2):
+            for k in (1, 2):
+                cell = (tag, j, tag, k)
+                bounds[(*entry, "deformation_gradient_conventional", "values", 3 * j + k)] = _GRADIENT_ABS
+                bounds[(*compat, "gradient", *cell, "__calm_identity_scalar_v1__", "value")] = _GRADIENT_ABS
+                for path in ((*entry, "deformation_evidence"), (*compat, "evidence")):
+                    bounds[(*path, "F_total_reference_conventional", *cell)] = _GRADIENT_ABS
+    return bounds
+
+
+_REFERENCE_TOLERANCES = _reference_tolerances()
 _COMPONENTS = {
     ("components", key): _ENERGY_ABS_EV
     for key in (
@@ -95,8 +127,8 @@ def _assert_live_vector(
     assert (record.kind, record.codec_version, record.scientific_id) == (
         archived["kind"], archived["codec_version"], archived["scientific_id"],
     )
-    # Recomputed dependencies use the exact live content IDs. Everything
-    # else, including edge roles/order and fixed reference nodes, is pinned.
+    # Recomputed dependencies use independently checked live content IDs.
+    # Preserve all edge roles, ordinals, order and remaining archived IDs.
     live_targets = {} if live_targets is None else live_targets
     expected = {(role, index): cid for role, index, cid in archived["dependencies"]}
     assert live_targets.keys() <= expected.keys()
@@ -132,6 +164,91 @@ def _write_twice(store, closure, name, root_id):
         assert store.write_snapshot_graph(
             tuple(closure), root_content_id=root_id, name=binding
         ) == root_id
+
+
+def _assert_fcc_geometry(atoms, gradient, side, alpha):
+    # Independent conventional axes. [100] stays normal and unchanged.
+    # Equal biaxial logarithmic partition gives the common lateral length.
+    z, a = {"a": (29, 3.61), "b": (28, 3.52)}[side]
+    t = 3.61 ** (1 - alpha) * 3.52 ** alpha
+    assert atoms.numbers.tolist() == [z] * 4 and atoms.pbc.all()
+    assert np.linalg.det(atoms.cell.array) > 0
+    np.testing.assert_array_equal(gradient[0], [1, 0, 0])
+    np.testing.assert_array_equal(gradient[:, 0], [1, 0, 0])
+    np.testing.assert_allclose(gradient, np.diag([1, t / a, t / a]), rtol=0, atol=_GRADIENT_ABS)
+    # Allow a second 8 eps for cell scaling and the well-conditioned
+    # diagonal change of basis for scaled positions. Lengths are in Å.
+    length_error = 2 * _GRADIENT_ABS * max(a, t)
+    cell = np.diag([a, t, t])
+    sites = np.array([[0, 0, 0], [0, .5, .5], [.5, 0, .5], [.5, .5, 0]])
+    np.testing.assert_allclose(atoms.cell.array, cell, rtol=0, atol=length_error)
+    np.testing.assert_allclose(atoms.positions, sites @ cell, rtol=0, atol=length_error)
+    np.testing.assert_allclose(
+        atoms.get_scaled_positions(wrap=False), sites, rtol=0, atol=2 * _GRADIENT_ABS
+    )
+
+
+def _checked_reference_targets(interface, refs, nodes, record):
+    """Check the physical states before accepting their exact live node IDs."""
+    assert refs.target_interface_id == interface.scientific_id
+    assert refs.convention.n_interfaces == 2
+    assert interface.to_ase().numbers.tolist() == [29, 29, 28, 28]
+    candidate = interface.candidate
+    assert candidate.rank == 0 and candidate.occurrence_identity_valid
+    assert candidate.origin["accepted_correspondences"] == 16
+    assert candidate.origin["population_size"] == 4 and candidate.origin["retained_count"] == 1
+    assert interface.gap == interface.periodic_gap == 2.4 and interface.translation == (0.5, 0.5)
+    np.testing.assert_array_equal(candidate.supercell_a, np.eye(2))
+    np.testing.assert_array_equal(candidate.supercell_b, -np.eye(2))
+    targets = {}
+    compat = _identity_decode(record.payload["compatibility"])
+    for i, (side, ref, node) in enumerate(zip(("a", "b"), refs.references, nodes, strict=True)):
+        assert ref.side == side and ref.n_formula_units == 2 and ref.reference_formula_units == 4
+        assert dict(ref.reduced_composition) == {29 - i: 1}
+        kind, atoms, fingerprint = decode_reference_snapshot(node)
+        assert kind == "strained_bulk" and fingerprint == ref.structure_fingerprint
+        np.testing.assert_array_equal(atoms.cell.array, ref.atoms.cell.array)
+        np.testing.assert_array_equal(atoms.positions, ref.atoms.positions)
+        np.testing.assert_array_equal(atoms.numbers, ref.atoms.numbers)
+        np.testing.assert_array_equal(atoms.pbc, ref.atoms.pbc)
+        gradient = np.asarray(ref.deformation_gradient_conventional)
+        _assert_fcc_geometry(atoms, gradient, side, interface.alpha)
+        entry = record.payload["references"][i]
+        deformation = compat["deformation"][side]
+        assert entry["side"] == side
+        assert entry["deformation_gradient_conventional"] == {
+            "dtype": "<f8", "shape": [3, 3], "values": gradient.ravel().tolist()
+        }
+        np.testing.assert_array_equal(deformation["gradient"], gradient)
+        for evidence in (deformation["evidence"], _identity_decode(entry["deformation_evidence"])):
+            np.testing.assert_array_equal(evidence["F_total_reference_conventional"], gradient)
+        atoms.calc = EMT()
+        assert ref.total_energy_eV == pytest.approx(atoms.get_potential_energy(), rel=0, abs=_ENERGY_ABS_EV)
+        assert entry["total_energy_eV"] == ref.total_energy_eV
+        assert entry["energy_eV_per_formula_unit"] == ref.energy_eV_per_formula_unit == ref.total_energy_eV / 4
+        targets["reference_" + side, 0] = _normalize(node)[2]
+    return targets
+
+
+def _assert_cu_ni_excess(interface, raw_eV, refs, derived):
+    t = 3.61 ** (1 - interface.alpha) * 3.52 ** interface.alpha
+    area = t**2 / 2
+    assert interface.area_A2 == pytest.approx(area, rel=0, abs=2 * _GRADIENT_ABS * area)
+    assert derived.normalization_area_A2 == interface.area_A2
+    assert derived.n_interfaces == 2 and derived.denominator_A2 == 2 * interface.area_A2
+    assert derived.energy.total_energy_eV == raw_eV
+    assert derived.energy.interface.scientific_id == interface.scientific_id
+    atoms = interface.to_ase()
+    atoms.calc = EMT()
+    assert raw_eV == pytest.approx(atoms.get_potential_energy(), rel=0, abs=_ENERGY_ABS_EV)
+    # Two atoms of each element in the target, four in each reference.
+    excess = raw_eV - sum(r.total_energy_eV / 2 for r in refs.references)
+    assert derived.numerator_eV == pytest.approx(excess, rel=0, abs=_ENERGY_ABS_EV)
+    expected = excess / (2 * area)
+    assert derived.value_eV_per_A2 == pytest.approx(expected, rel=0, abs=_DENSITY_ABS_EV_PER_A2)
+    assert derived.value_J_per_m2 == pytest.approx(
+        expected * 16.02176634, rel=0, abs=16.1 * _DENSITY_ABS_EV_PER_A2
+    )
 
 
 def _assert_saved_graph(store, name, root_id, closure):
@@ -311,14 +428,16 @@ def test_raw_energy_and_calculated_strained_bulk_reference_graph_roundtrip(
         reference_set, dependency_content_ids=(interface_id, *reference_ids)
     )
     reference_id = _normalize(reference_record)[2]
+    targets = _checked_reference_targets(cu_ni_interface, reference_set, reference_records, reference_record)
     _assert_live_vector(
         reference_record,
         _REFERENCE_VECTOR,
         tolerances=_REFERENCE_TOLERANCES,
         reference_interface=cu_ni_interface,
-        live_targets={("interface", 0): interface_id},
+        live_targets={("interface", 0): interface_id, **targets},
     )
     derived = derive_interfacial_energy(raw, reference_set, convention=convention)
+    _assert_cu_ni_excess(cu_ni_interface, raw.total_energy_eV, reference_set, derived)
     derived_record = encode_interfacial_energy_result(
         derived, energy_content_id=energy_id, reference_content_id=reference_id
     )
@@ -432,6 +551,47 @@ def test_raw_energy_content_identity_depends_on_calculator_even_at_equal_energy(
         assert restored.calculator_evidence == second.calculator_evidence
 
 
+def test_archived_strained_bulk_pair_replays_exactly(cu_ni_interface):
+    def frozen(cid):
+        row = VECTORS[cid]
+        snapshot = StoredSnapshot(**{**row, "dependencies": tuple(map(tuple, row["dependencies"]))})
+        assert _normalize(snapshot)[2] == cid
+        return snapshot
+
+    record = frozen(_REFERENCE_VECTOR)
+    target, *edges = record.dependencies
+    leaves = tuple(frozen(cid) for _, _, cid in edges)
+    pair = tuple(map(decode_reference_snapshot, leaves))
+    # The archive includes both geometry nodes and summaries, but only
+    # the identity of their target. Replay the leaves independently of it.
+    entries = record.payload["references"]
+    restored = tuple(_decode_reference_geometry(e, g) for e, g in zip(entries, pair, strict=True))
+    assert list(map(_reference_summary, restored)) == list(entries)
+    encoded = encode_reference_snapshots(SimpleNamespace(references=restored))
+    assert encoded == leaves
+    ids = tuple(_normalize(n)[2] for n in encoded)
+    assert ids == (
+        "snapshot:v1:061e978e8b531ddfa3ed389a3bc10a0a089916a82c599996cb558c5eb6e0857c",
+        "snapshot:v1:78ddcb62c2583f230e08ce967e0e2315cb0dfdb1eb677474554c0ea894fa101e",
+    )
+    # The frozen target includes spglib 2.8.0 provenance. A different
+    # target must be refused, never substituted into the frozen envelope.
+    target_id = record.payload["target_interface_id"]
+    material = cu_ni_interface.candidate.surface_a.material
+    if material.standardization["spglib_version"] == "2.8.0":
+        assert cu_ni_interface.scientific_id == target_id
+    wrong = cu_ni_interface.candidate.build(gap=2.4, periodic_gap=2.4, translation=(0., 0.))
+    with pytest.raises(ValueError, match="target Interface identity"):
+        decode_reference_energy_set(record, wrong, pair)
+    if cu_ni_interface.scientific_id != target_id:
+        with pytest.raises(ValueError, match="target Interface identity"):
+            decode_reference_energy_set(record, cu_ni_interface, pair)
+        return
+    refs = decode_reference_energy_set(record, cu_ni_interface, pair)
+    replay = encode_reference_energy_set(refs, dependency_content_ids=(target[2], *ids))
+    assert _normalize(replay) == _normalize(record)
+
+
 def test_calculated_strained_bulk_geometry_vectors_and_reference_payload(cu_ni_interface):
     convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
     refs = evaluate_reference_energies(cu_ni_interface, convention=convention, calculator=EMT())
@@ -440,15 +600,13 @@ def test_calculated_strained_bulk_geometry_vectors_and_reference_payload(cu_ni_i
     record = encode_reference_energy_set(
         refs, dependency_content_ids=("snapshot:v1:" + "a" * 64, *ids)
     )
-    assert ids == (
-        "snapshot:v1:061e978e8b531ddfa3ed389a3bc10a0a089916a82c599996cb558c5eb6e0857c",
-        "snapshot:v1:78ddcb62c2583f230e08ce967e0e2315cb0dfdb1eb677474554c0ea894fa101e",
-    )
+    targets = _checked_reference_targets(cu_ni_interface, refs, reference_nodes, record)
     _assert_live_vector(
         record,
         _REFERENCE_VECTOR,
         tolerances=_REFERENCE_TOLERANCES,
         reference_interface=cu_ni_interface,
+        live_targets=targets,
     )
     bad_payload = deepcopy(record.payload)
     bad_payload["compatibility"]["source_materials"]["a"]["scientific_id"] = (
@@ -460,7 +618,65 @@ def test_calculated_strained_bulk_geometry_vectors_and_reference_payload(cu_ni_i
             _REFERENCE_VECTOR,
             tolerances=_REFERENCE_TOLERANCES,
             reference_interface=cu_ni_interface,
+            live_targets=targets,
         )
+
+
+@pytest.mark.parametrize("fault", ["cell", "site", "permutation", "species", "pbc", "gradient"])
+def test_fcc_oracle_rejects_wrong_reference(cu_ni_interface, fault):
+    convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
+    ref = evaluate_reference_energies(cu_ni_interface, convention=convention, calculator=EMT()).reference_a
+    atoms = ref.atoms
+    gradient = np.array(ref.deformation_gradient_conventional)
+    _assert_fcc_geometry(atoms, gradient, "a", 0.5)
+    if fault == "cell":
+        atoms.cell[1, 2] += 1e-13
+    elif fault == "site":
+        atoms.positions[2, 1] += 1e-13
+    elif fault == "permutation":
+        atoms.positions[[1, 2]] = atoms.positions[[2, 1]]
+    elif fault == "species":
+        atoms.numbers[0] = 28
+    elif fault == "pbc":
+        atoms.pbc[2] = False
+    else:
+        gradient[1, 2] += 1e-14
+    with pytest.raises(AssertionError):
+        _assert_fcc_geometry(atoms, gradient, "a", 0.5)
+
+
+def test_reference_oracle_rejects_inconsistent_energy_and_evidence(cu_ni_interface):
+    x = cu_ni_interface
+    convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
+    refs = evaluate_reference_energies(x, convention=convention, calculator=EMT())
+    nodes = encode_reference_snapshots(refs)
+    ids = ("snapshot:v1:" + "a" * 64, *(_normalize(n)[2] for n in nodes))
+    record = encode_reference_energy_set(refs, dependency_content_ids=ids)
+    _checked_reference_targets(x, refs, nodes, record)
+    # Even one ULP of disagreement between two live copies is corruption.
+    payload = deepcopy(record.payload)
+    values = payload["references"][0]["deformation_gradient_conventional"]["values"]
+    values[8] = np.nextafter(values[8], np.inf).item()
+    with pytest.raises(AssertionError):
+        _checked_reference_targets(x, refs, nodes, replace(record, payload=payload))
+    # A coherent change of both energies passes unit conversion alone.
+    a, b = refs.references
+    energy = a.total_energy_eV + 1e-12
+    wrong_a = replace(a, total_energy_eV=energy, energy_eV_per_formula_unit=energy / 4)
+    wrong = replace(refs, references=(wrong_a, b))
+    changed = encode_reference_energy_set(wrong, dependency_content_ids=ids)
+    with pytest.raises(AssertionError):
+        _checked_reference_targets(x, wrong, nodes, changed)
+    raw = evaluate_energy(x, calculator=EMT())
+    derived = derive_interfacial_energy(raw, refs, convention=convention)
+    _assert_cu_ni_excess(x, raw.total_energy_eV, refs, derived)
+    for fault in (
+        {"n_interfaces": 1, "denominator_A2": x.area_A2},
+        {"value_eV_per_A2": derived.value_eV_per_A2 + 1e-13},
+        {"value_J_per_m2": derived.value_J_per_m2 + 1e-12},
+    ):
+        with pytest.raises(AssertionError):
+            _assert_cu_ni_excess(x, raw.total_energy_eV, refs, replace(derived, **fault))
 
 
 def test_manual_reference_origin_roundtrip_retains_unverified_flag(tmp_path, cu_ni_interface):

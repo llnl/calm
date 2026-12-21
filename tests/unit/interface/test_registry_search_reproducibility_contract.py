@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import json
-from math import log
+from fractions import Fraction
+from math import log, ulp
 
 import numpy as np
 import pytest
@@ -24,9 +25,17 @@ def _periodic_energy(x: np.ndarray) -> float:
     return float(delta @ delta)
 
 
-def test_seeded_translation_trace_has_frozen_pcg64_golden_vector() -> None:
-    result = monte_carlo_registry_search(
-        _periodic_energy,
+def _ordered_periodic_energy(x: np.ndarray) -> float:
+    # Specify the two-term reduction in the frozen trace. Round the first
+    # square to binary64, then round the exact sum with the second square
+    # once, as in a fused multiply-add. This also works without math.fma.
+    a, b = (float((v - t + 0.5) % 1.0 - 0.5) for v, t in zip(x, (0.2, 0.7), strict=True))
+    return float(Fraction(a * a) + Fraction(b) ** 2)
+
+
+def _translation_run(objective):
+    return monte_carlo_registry_search(
+        objective,
         x0=(0.0, 0.0),
         n_steps=4,
         step_scale=0.15,
@@ -36,6 +45,9 @@ def test_seeded_translation_trace_has_frozen_pcg64_golden_vector() -> None:
         score_units="eV",
     )
 
+
+def test_seeded_translation_trace_has_frozen_pcg64_golden_vector() -> None:
+    result = _translation_run(_ordered_periodic_energy)
     assert result.translation == (0.0, 0.0)
     assert result.score == 0.13000000000000003
     assert result.n_accepted == 2
@@ -74,6 +86,45 @@ def test_seeded_translation_trace_has_frozen_pcg64_golden_vector() -> None:
     assert metadata["translation_metric"] == "euclidean_in_fractional_coordinates"
     assert metadata["p_translate_effective"] == 1.0
     assert classify_registry_provenance(metadata) == REGISTRY_PROVENANCE_COMPLETE
+
+
+@pytest.mark.parametrize("objective", [_ordered_periodic_energy, _periodic_energy])
+def test_translation_decisions_against_independent_draws_and_exact_squares(objective):
+    result = _translation_run(objective)
+    assert result.score == 0.13000000000000003
+    assert result.translation == (0.0, 0.0) and result.n_accepted == 2
+    assert result.proposal_trace is not None and result.trace is not None
+    rng = np.random.Generator(np.random.PCG64(123))
+    state = np.zeros(2)
+    current = exact_current = result.score
+    for step, (p, row, accepted) in enumerate(zip(
+        result.proposal_trace, result.trace, (True, False, False, True), strict=True
+    ), 1):
+        increment = rng.normal(scale=0.15, size=2)
+        proposed = (state + increment) % 1.0
+        uniform = rng.random()  # All four proposals are uphill.
+        assert p.step == step and p.move_kind == "translation"
+        assert p.translation_increment == tuple(increment)
+        assert p.proposed_translation == tuple(proposed)
+        assert p.acceptance_uniform == uniform and p.temperature == 0.05
+        delta = (proposed - [0.2, 0.7] + 0.5) % 1.0 - 0.5
+        exact = float(sum(Fraction(float(v)) ** 2 for v in delta))
+        # Each positive square and the addition round at most once.
+        # No cancellation or underflow occurs on these four inputs.
+        assert abs(p.proposed_score - exact) <= 2 * ulp(exact)
+        assert p.proposed_score == objective(proposed)
+        ratio = (current - p.proposed_score) / 0.05
+        assert ratio < 0 and p.log_acceptance_ratio == ratio
+        margin = (exact_current - exact) / 0.05 - log(uniform)
+        assert abs(margin) > 0.48
+        assert p.accepted is accepted
+        assert accepted == (margin > 0.0) == (log(uniform) < ratio)
+        if accepted:
+            state, current, exact_current = proposed, p.proposed_score, exact
+        assert p.current_translation == tuple(state)
+        assert p.current_score == current and p.best_score == result.score
+        assert p.best_translation == result.translation
+        assert row == (step, current, result.score)
 
 
 def test_gap_trace_records_move_selector_clipping_and_draw_order() -> None:
@@ -162,7 +213,9 @@ def test_uphill_acceptance_is_compared_in_log_space() -> None:
 
 
 def test_callable_temperature_requires_stable_schedule_identifier() -> None:
-    schedule = lambda step: 1.0 / step
+    def schedule(step):
+        return 1.0 / step
+
     with pytest.raises(ValueError, match="temperature_schedule_id"):
         monte_carlo_registry_search(
             _periodic_energy,

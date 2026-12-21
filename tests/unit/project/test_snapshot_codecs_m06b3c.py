@@ -41,6 +41,8 @@ from tests.unit.project.test_snapshot_codecs_m06b3b import (
     _DENSITY_ABS_EV_PER_A2,
     _ENERGY_ABS_EV,
     _assert_live_vector,
+    _assert_cu_ni_excess,
+    _checked_reference_targets,
     _assert_payload,
     _assert_saved_graph,
     _interface_closure,
@@ -276,7 +278,11 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, vector_s
     gamma_ids = []
     wrappers = []
     historical_samples = VECTORS[_GAMMA_VECTOR]["payload"]["samples"]
+    assert tuple(p.alpha for p in scan.points) == (0.0, 0.5, 1.0)
+    assert scan.best_point is scan.points[2]
     for point, historical_sample in zip(scan.points, historical_samples, strict=True):
+        assert point.interface.candidate.occurrence_id == source.candidate.occurrence_id
+        assert point.interface.alpha == point.alpha and point.area_A2 == point.interface.area_A2
         iid, _irecord, graph = _interface_closure(store, point.interface)
         sample_ids.append(iid)
         sample_graphs.append(graph)
@@ -299,6 +305,9 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, vector_s
             point.references, dependency_content_ids=(iid, *reference_ids)
         )
         reference_id = _normalize(reference_record)[2]
+        targets = _checked_reference_targets(point.interface, point.references, reference_nodes, reference_record)
+        _assert_cu_ni_excess(point.interface, point.total_energy_eV, point.references, point.interfacial_energy)
+        assert point.objective_value == point.interfacial_energy.value_eV_per_A2
         assert _normalize(reference_record)[1] == (
             ("interface", 0, iid),
             ("reference_a", 0, reference_ids[0]),
@@ -307,7 +316,7 @@ def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, vector_s
         if point.alpha == 0.5:
             _assert_live_vector(
                 reference_record, _REFERENCE_VECTOR, tolerances=_REFERENCE_TOLERANCES,
-                live_targets={("interface", 0): iid},
+                live_targets={("interface", 0): iid, **targets},
             )
         derived_record = encode_interfacial_energy_result(
             point.interfacial_energy, energy_content_id=wrapped_raw_id, reference_content_id=reference_id
