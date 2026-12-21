@@ -67,6 +67,9 @@ Find the operation you need
    * - Compare lattice matches
      - :ref:`calm.search_interfaces <sec-search-api-search-interfaces>` and :ref:`calm.SearchSettings <sec-search-api-searchsettings>`
      - :ref:`InterfaceSearchResult <sec-results-interfacesearchresult>` for counts, candidates, and the retained Pareto front
+   * - Compare ordered Miller pairs
+     - :ref:`calm.search_orientations <sec-search-api-search-orientations>`
+     - :ref:`OrientationSweep <sec-results-orientationsweep>` for pair status and pooled Pareto plots
    * - Build a match or vary the registry
      - :ref:`InterfaceCandidate.build <sec-results-interfacecandidate>`, :ref:`calm.BuildSettings <sec-search-api-buildsettings>`, :ref:`calm.scan_strain_partition <sec-search-api-scan-strain-partition>` and :ref:`calm.search_registry <sec-search-api-search-registry>`
      - :doc:`Build and refine <building>` for partition, translation and the two contact gaps
@@ -113,6 +116,7 @@ Symbol index
 * :ref:`open_project <sec-project-api-open-project>`
 * :ref:`calm.types.OperationEvidence <sec-evidence-types-operationevidence>`
 * :ref:`optimize_bulk <sec-inputs-optimize-bulk>`
+* :ref:`OrientationSweep <sec-results-orientationsweep>`
 * :ref:`plot <sec-energy-api-plot>`
 * :ref:`Potential <sec-inputs-potential>`
 * :ref:`preview_thickness <sec-inputs-preview-thickness>`
@@ -149,6 +153,7 @@ Symbol index
 * :ref:`scan_strain_partition <sec-search-api-scan-strain-partition>`
 * :ref:`calm.types.ScientificObject <sec-evidence-types-scientificobject>`
 * :ref:`search_interfaces <sec-search-api-search-interfaces>`
+* :ref:`search_orientations <sec-search-api-search-orientations>`
 * :ref:`search_registry <sec-search-api-search-registry>`
 * :ref:`calm.types.SearchAudit <sec-evidence-types-searchaudit>`
 * :ref:`calm.types.SearchOrigin <sec-evidence-types-searchorigin>`

@@ -36,6 +36,7 @@ def test_interface_root_contains_only_shared_composition_modules() -> None:
         "config.py",
         "derived_interface_contract.py",
         "model.py",
+        "orientations.py",
         "pipeline.py",
         "results.py",
         "search.py",

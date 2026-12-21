@@ -806,9 +806,9 @@
     "signature_source": "runtime introspection of the live public API",
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
-      "top_level_exports": 54,
+      "top_level_exports": 56,
       "project_operations": 18,
-      "returned_object_types": 15,
+      "returned_object_types": 16,
       "supporting_types": 15,
       "table_view_owners": 0
     },

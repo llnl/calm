@@ -187,6 +187,29 @@ Returns a completed search even if no candidates are admitted or retained.
 A computational bound that prevents completion raises `calm.IncompleteSearchError`.
 `max_candidates` limits retention, not the population used to determine the Pareto front.
 
+## `search_orientations` { #search-orientations }
+
+Import: `calm.search_orientations`. Search the ordered product of two Miller lists within common bounds.
+
+```text
+calm.search_orientations(
+    material_a: Material | Atoms,
+    material_b: Material | Atoms,
+    *,
+    millers_a: Sequence[Miller],
+    millers_b: Sequence[Miller],
+    settings: SearchSettings,
+    layers: int | None = None,
+    thickness: float | None = None,
+    shifts_a: Mapping[Miller, int] | None = None,
+    shifts_b: Mapping[Miller, int] | None = None,
+) -> OrientationSweep
+```
+
+Pass ordered lists of signed Miller triples and one shared layer count
+or minimum thickness in Å. Select nonunique terminations with the shift maps.
+Inspect each pair in `to_rows()` before pooling.
+
 ## `SearchSettings` { #searchsettings }
 
 Import: `calm.SearchSettings`. Control deterministic interface-superlattice search and admissibility.

@@ -32,6 +32,23 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 
 ## Current qualification
 
+The 2.0 scope now includes a serial, in-memory search of ordered Miller
+pairs and pooled size–distance plots for one pair, subsets or all pairs.
+Only individual completed searches use the existing snapshot format.
+No campaign, scheduler, matcher or ranking change is included.
+
+Evidence and built artifacts for `64c29de652557aa7bad8124a25d412773bbb8c43`
+predate this addition and are historical. Before RC-06b, record the new
+candidate SHA and repeat RC-06a on that exact revision, including both
+supported platforms, the public sweep tests, strict manual, rebuilt wheel
+and sdist, and clean installed checks. Run the Cu/Ni example from the
+installed package and compare all nine ordered searches and their occurrence
+identities. Expect 189 retained matches, 24 individual memberships and six
+pooled memberships. Include partial scopes, coincident selections and exact
+build/export checks. Source checks alone do not qualify the artifacts.
+
+## Historical evidence
+
 The pushed baseline for this teaching pass is `2ba2923f541c4f79842e919c7cc4e43483a2308e`.
 It includes the anchored representative policy (`dfe05f2`), portable scientific
 checks for live snapshots (`c7083b4`) and deterministic SVG painter order
@@ -39,11 +56,6 @@ checks for live snapshots (`c7083b4`) and deterministic SVG painter order
 tests and current and minimum wheel and sdist installs on Python 3.10–3.12.
 The Linux qualification workstream supplies its own exact-revision results.
 The independent reader exercise in RC-05 is open.
-
-## Historical evidence
-
-The records below describe earlier revisions and prototypes. Current decisions
-and required gates are above.
 
 > **Historical RC-01b handoff (Dec 19).** Then-draft PR #11 at `e3214f1` proposes Python 3.11–3.12, ASE ≥3.30.0 and spglib ≥2.8.0. Its local session reported 124 affected tests on each Python version, passing Sphinx and MkDocs checks, and passing current-dependency packaging. The follow-up on the same PR SHA passed on macOS 27.3 arm64 (Python 3.11.18 and 3.12.16): per interpreter, 2/2 wheel and sdist build/metadata checks, 4/4 minimum base/science install smokes and 2/2 supplemental installed project CLI smokes, with all 12 installs clean under `pip check`. Verified NumPy 1.26.0, SciPy 1.11.2, ASE 3.30.0 and spglib 2.8.0; project CLI smokes used SQLAlchemy 2.1.10 and do not qualify its minimum. Local scratch evidence: `/private/tmp/calm-min.pGRNvb` (commands and two install reports). This qualifies neither `develop/v1.1` nor other OSes. The PR #7 note is ready but not posted; maintainer floor approval, integration, and exact-candidate qualification remain open.
 

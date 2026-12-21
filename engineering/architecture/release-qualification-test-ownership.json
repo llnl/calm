@@ -76,6 +76,16 @@
     ]
   },
   "release_coverage": {
+    "orientation_sweep": [
+      {
+        "path": "tests/unit/interface/test_orientation_sweep.py",
+        "test": "test_direct_pair_parity"
+      },
+      {
+        "path": "tests/unit/interface/test_orientation_sweep.py",
+        "test": "test_pooled_front_and_plot"
+      }
+    ],
     "packaging_contract": [
       {
         "path": "tests/unit/engineering/test_install_artifact_qualification.py",
@@ -85,7 +95,7 @@
     "artifact_identity": [
       {
         "path": "tests/unit/engineering/test_install_artifact_qualification.py",
-        "test": "test_artifact_requirements_select_exact_extra"
+        "test": "test_artifact_requirement_uses_plain_default_install"
       },
       {
         "path": "tests/unit/engineering/test_install_artifact_qualification.py",

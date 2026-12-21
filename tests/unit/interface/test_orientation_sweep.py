@@ -1,0 +1,280 @@
+"""Public ordered orientation search, independently enumerated and pooled."""
+
+from decimal import Decimal, ROUND_HALF_EVEN
+from itertools import product
+import json
+from unittest.mock import patch
+
+import pytest
+
+import calm
+
+
+@pytest.fixture
+def plt():
+    matplotlib = pytest.importorskip("matplotlib")
+    matplotlib.use("Agg")
+    from matplotlib import pyplot
+
+    return pyplot
+
+
+X, Y, Z = HKL = [(1, 0, 0), (1, 1, 0), (1, 1, 1)]
+
+
+@pytest.fixture(scope="module")
+def control():
+    cu, ni = calm.tutorial_structure("cu"), calm.tutorial_structure("ni")
+    settings = calm.SearchSettings(
+        max_supercell_index=8, max_candidates=250, max_principal_strain=0.15
+    )
+    with patch(
+        "calm.interface.orientations.generate_surfaces", wraps=calm.generate_surfaces
+    ) as generate:
+        sweep = calm.search_orientations(
+            cu, ni, millers_a=HKL, millers_b=HKL, layers=3, settings=settings
+        )
+        assert generate.call_count == 6
+    assert isinstance(sweep, calm.OrientationSweep)
+    return cu, ni, settings, sweep
+
+
+def test_direct_pair_parity(control):
+    cu, ni, settings, sweep = control
+    assert list(sweep.searches) == list(product(HKL, repeat=2))
+    assert [row["n_retained"] for row in sweep.to_rows()] == [
+        21,
+        28,
+        8,
+        26,
+        51,
+        10,
+        13,
+        14,
+        18,
+    ]
+    assert all(row["status"] == "complete" for row in sweep.to_rows())
+    for (a, b), actual in sweep.searches.items():
+        direct = calm.search_interfaces(
+            calm.generate_surfaces(cu, miller=a, layers=3).one(),
+            calm.generate_surfaces(ni, miller=b, layers=3).one(),
+            settings=settings,
+        )
+        assert actual.search_request_id == direct.search_request_id
+        assert actual.n_admitted == direct.n_admitted == direct.n_retained
+        assert [
+            (c.occurrence_id, c.scientific_id, c.rank, c.is_pareto) for c in actual
+        ] == [(c.occurrence_id, c.scientific_id, c.rank, c.is_pareto) for c in direct]
+    assert sum(len(s.pareto) for s in sweep.searches.values()) == 24
+
+
+def _oracle(items):
+    points = [
+        (
+            c.n_atoms_estimate,
+            Decimal(str(c.d_cell)).quantize(Decimal("1e-12"), rounding=ROUND_HALF_EVEN),
+        )
+        for c in items
+    ]
+    return [
+        not any(a <= x and b <= y and (a < x or b < y) for a, b in points)
+        for x, y in points
+    ]
+
+
+@pytest.mark.parametrize("selector", [None, (X, Y), [(Y, X), (X, Y), (Z, Z)]])
+def test_pooled_front_and_plot(control, selector, plt):
+    sweep = control[-1]
+    searches = sweep.searches
+    pairs = (
+        list(searches)
+        if selector is None
+        else [selector]
+        if isinstance(selector, tuple)
+        else selector
+    )
+    items = [c for pair in pairs for c in searches[pair]]
+    expected = _oracle(items)
+    front = sweep.pareto(selector)
+    assert list(map(id, front)) == [
+        id(c) for c, keep in zip(items, expected, strict=True) if keep
+    ]
+    if selector is None:
+        assert (len(items), len(front)) == (189, 6)
+    view = sweep.plot(selector)
+    try:
+        assert view.displayed == len(items)
+        assert [r["pooled_pareto"] for r in view.rows] == expected
+        assert [r["is_pareto"] for r in view.rows] == [c.is_pareto for c in items]
+        assert [r["pair"] for r in view.rows] == [
+            pair for pair in pairs for _ in searches[pair]
+        ]
+        assert len(view.groups) == len(pairs)
+        assert list(map(id, view.data.sources)) == list(map(id, items))
+    finally:
+        plt.close(view.figure)
+
+
+def test_coincident_selection_build_and_export(tmp_path, plt):
+    # Parallel signed normals reduce to the same plane, with distinct requests.
+    sweep = calm.search_orientations(
+        calm.tutorial_structure("cu"),
+        calm.tutorial_structure("ni"),
+        millers_a=[X, (2, 0, 0)],
+        millers_b=[X],
+        layers=3,
+        settings=calm.SearchSettings(max_supercell_index=1),
+    )
+    assert len(sweep.pareto()) == 2
+    view = sweep.plot()
+    try:
+        view.export(tmp_path / "front.svg")
+        assert "Pooled front" in (tmp_path / "front.svg").read_text()
+        view.select_point(*view.points[0])
+        assert len(view.selected) == 2
+        assert view.table[-1]["pair"] == ((2, 0, 0), X)
+        assert len({c.occurrence_id for c in view.selected}) == len(view.selected)
+        candidate = view.selected[-1]
+        record = view.table[-1]
+        assert candidate in sweep.searches[record["pair"]].candidates
+        model = candidate.build(gap=1.6, periodic_gap=2.0)
+        _, path = calm.export(model, tmp_path / "chosen.vasp", metadata="json")
+        (saved,) = json.loads(path.read_text())["members"]
+        assert (
+            saved["occurrence_id"]
+            == record["occurrence_id"]
+            == model.candidate.occurrence_id
+        )
+        assert saved["scientific_id"] == model.scientific_id
+    finally:
+        plt.close(view.figure)
+
+
+def _small(*, b="ni", millers=(X,), shifts=None, **controls):
+    return calm.search_orientations(
+        calm.tutorial_structure("cu"),
+        calm.tutorial_structure(b),
+        millers_a=[X],
+        millers_b=millers,
+        layers=3,
+        shifts_b=shifts,
+        settings=calm.SearchSettings(max_supercell_index=5, **controls),
+    )
+
+
+def test_empty_and_retention_are_distinct(plt):
+    empty = _small(max_atoms=1)
+    assert empty.to_rows() == [
+        dict(pair=(X, X), status="empty", n_admitted=0, n_retained=0, error=None)
+    ]
+    assert len(empty.pareto()) == 0
+    with pytest.raises(ValueError, match="Empty search"):
+        empty.plot()
+    for cap in (0, 1):
+        limited = _small(max_candidates=cap)
+        (row,) = limited.to_rows()
+        assert (
+            row["status"] == "truncated"
+            and row["n_admitted"] > row["n_retained"] == cap
+        )
+        with pytest.raises(ValueError, match="truncated"):
+            limited.pareto()
+        if cap:
+            view = limited.plot()
+            assert "partial (truncated)" in view.data.title
+            plt.close(view.figure)
+        else:
+            with pytest.raises(ValueError, match="Partial"):
+                limited.plot()
+
+
+def test_termination_and_failure():
+    sweep = _small(b="li2o", millers=[X, Y])
+    first, second = sweep.to_rows()
+    assert first["status"] == "ambiguous" and first["n_retained"] is None
+    assert (X, X) not in sweep.searches
+    assert second["status"] in {"empty", "complete"}
+    sweep.pareto((X, Y))
+    with pytest.raises(ValueError, match="ambiguous"):
+        sweep.pareto()
+    chosen = _small(b="li2o", shifts={X: 1})
+    assert chosen.searches[X, X].surface_b.termination_shift == 1
+    assert _small(b="li2o", shifts={X: 999}).to_rows()[0]["status"] == "failed"
+
+
+def test_incomplete_is_local_to_selection(plt):
+    failure = calm.IncompleteSearchError(
+        "unresolved", settings=calm.SearchSettings(), diagnostic={"index_pair": (1, 1)}
+    )
+    with patch(
+        "calm.interface.orientations.search_interfaces",
+        side_effect=[_small().searches[X, X], failure],
+    ):
+        sweep = _small(millers=[X, Y])
+    assert "index_pair" in sweep.to_rows()[1]["error"]
+    assert sweep.pareto((X, X))
+    with pytest.raises(ValueError, match="incomplete"):
+        sweep.pareto()
+    view = sweep.plot()
+    assert "partial (incomplete)" in view.data.title
+    plt.close(view.figure)
+
+
+def test_invalid_scopes(control):
+    sweep = control[-1]
+    with pytest.raises(KeyError):
+        sweep.plot((X, (-1, 0, 0)))
+    with pytest.raises(ValueError, match="Duplicate"):
+        sweep.pareto([(X, Y), (X, Y)])
+    with pytest.raises(ValueError, match="least one"):
+        sweep.plot([])
+    with pytest.raises(ValueError, match="Duplicate"):
+        _small(millers=[X, X])
+    with pytest.raises(TypeError):
+        sweep.plot((X, (True, 0, 0)))
+
+
+def test_sizing_and_per_search_reopen(tmp_path):
+    args = (calm.tutorial_structure("cu"), calm.tutorial_structure("ni"))
+    options = dict(
+        millers_a=[X],
+        millers_b=[X],
+        settings=calm.SearchSettings(max_supercell_index=1),
+    )
+    for size in ({}, dict(layers=0), dict(thickness=-2), dict(thickness=4, layers=3)):
+        with pytest.raises(ValueError):
+            calm.search_orientations(*args, **options, **size)
+    sweep = calm.search_orientations(*args, **options, thickness=4)
+    with pytest.raises(TypeError):
+        calm.OrientationSweep({(Y, X): sweep.searches[X, X]})
+    with calm.open_project(tmp_path) as project:
+        project.save(sweep.searches[X, X], name="pair")
+    with calm.open_project(tmp_path) as project:
+        assert project.candidates(search="pair").count() == 1
+        assert (
+            project.load("pair").best.occurrence_id == sweep.pareto()[0].occurrence_id
+        )
+
+
+def test_large_pair_legend_and_empty_contributor(plt, tmp_path):
+    parallel = [(n, 0, 0) for n in range(1, 6)]
+    sweep = calm.search_orientations(
+        calm.tutorial_structure("cu"),
+        calm.tutorial_structure("ni"),
+        millers_a=parallel,
+        millers_b=[*parallel, Y],
+        layers=3,
+        settings=calm.SearchSettings(max_supercell_index=1),
+    )
+    assert sum(row["status"] == "empty" for row in sweep.to_rows()) == 5
+    assert len(sweep.pareto()) == 25
+    view = sweep.plot()
+    try:
+        assert "30 ordered pairs" in view.data.title
+        assert len(view.groups) == 25
+        view.figure.canvas.draw()
+        legend = view.axes.get_legend().get_window_extent()
+        assert legend.y0 >= 0 and legend.x1 <= view.figure.bbox.x1
+        view.export(tmp_path / "large.png")
+    finally:
+        plt.close(view.figure)

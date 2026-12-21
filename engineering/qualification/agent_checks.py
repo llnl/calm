@@ -28,6 +28,7 @@ GROUPS = {
         "tests/unit/slab/test_surface_snapshot.py",
     ),
     "matching": (
+        "tests/unit/interface/test_orientation_sweep.py",
         "tests/unit/interface/test_candidate_collection_m02c1.py",
         "tests/unit/interface/test_candidate_retention_m02c2.py",
         "tests/unit/interface/test_m02d_reduced_b05.py",

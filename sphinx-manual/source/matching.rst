@@ -75,6 +75,64 @@ mismatch. The second gives the built atom count and cell lengths in Å.
 For file export, continue with :doc:`getting-started`. To reopen an
 exact candidate from a saved search, see :doc:`compare`.
 
+.. _orientation-comparison:
+
+Compare ordered orientations
+----------------------------
+
+For Cu and Ni, compare the estimated atom count and lattice distance
+across nine ordered pairs. Use the same search bounds and three stacking
+repeats on both sides. Each of these orientations has one termination.
+
+.. code-block:: python
+
+   import calm
+
+   cu, ni = calm.tutorial_structure("cu"), calm.tutorial_structure("ni")
+   hkl = [(1, 0, 0), (1, 1, 0), (1, 1, 1)]
+   bounds = calm.SearchSettings(max_supercell_index=8, max_candidates=250,
+                                max_principal_strain=0.15)
+
+.. code-block:: python
+
+   sweep = calm.search_orientations(cu, ni, millers_a=hkl, millers_b=hkl,
+                                    layers=3, settings=bounds)
+   view = sweep.plot()
+
+The title counts the requested pairs. The legend identifies pairs with
+retained matches. Circles mark the pooled Pareto front. The nine searches
+retain 189 matches. Of the 24 occurrences on individual fronts, six
+remain nondominated across all nine pairs. Several occupy the same point.
+These measures describe geometry. They do not determine interface stability.
+
+To compare Cu(100)/Ni(110) with Cu(110)/Ni(100), keep the material order
+fixed and change the Miller indices. Each call recomputes membership
+within the selected population.
+
+.. code-block:: python
+
+   first, second = (hkl[0], hkl[1]), (hkl[1], hkl[0])
+   single = sweep.plot(first)
+   subset = sweep.plot([first, second])
+   subset.export("two-pairs.svg")
+
+Inspect ``sweep.to_rows()`` for coverage. To build a particular occurrence
+at a plotted point, use the same position in ``view.table`` and
+``view.selected``. The example chooses the last occurrence at the first
+point in source order. A click with :doc:`interactive selection <plotting>`
+can replace the first line.
+
+.. code-block:: python
+
+   view.select_point(*view.points[0])
+   print(view.table[-1]["pair"], view.table[-1]["occurrence_id"])
+   interface = view.selected[-1].build(gap=1.6, periodic_gap=2.0)
+   calm.export(interface, "chosen.vasp", metadata="json")
+
+See :ref:`search_orientations <sec-search-api-search-orientations>` for
+termination choices and :ref:`OrientationSweep <sec-results-orientationsweep>`
+for incomplete searches and retention limits.
+
 Search function
 ---------------
 

@@ -651,6 +651,10 @@ def _render_member_list(cls: type[Any], members: tuple[str, ...]) -> list[str]:
 _SCIENTIFIC_NOTES = {
     "SurfaceCollection": """`one` returns the unique matching slab. No match raises `LookupError`.
 Multiple matches raise `calm.AmbiguousSelectionError`. Check both faces and the shift.""",
+    "OrientationSweep": """Pass one ordered pair of Miller triples, a list of pairs or omit the
+selector for all pairs. `plot()` marks the front among retained matches.
+`pareto()` requires complete, untruncated results for every selected pair.
+Save completed searches individually through `searches`.""",
     "InterfaceSearchResult": """`n_admitted` counts distinct matches within the bounds. `n_retained`
 counts the ranked matches returned. A retention cap can set `truncated`
 while `complete` remains true. `best` is `None` if nothing was retained.
@@ -708,6 +712,9 @@ for a minimum atom span in Å. Omit `vacuum` for an interface. A positive
 value pads each side of an isolated slab in Å. Use `build(gap=...)` for
 the two initial contacts and `reference_vacuum` for isolated energy
 references. Inspect the selected cut in `surface.generation["construction"]`.""",
+    "search_orientations": """Pass ordered lists of signed Miller triples and one shared layer count
+or minimum thickness in Å. Select nonunique terminations with the shift maps.
+Inspect each pair in `to_rows()` before pooling.""",
     "search_interfaces": """Pass `settings` or standalone keyword controls. Mixing them raises `TypeError`.
 The inclusive strain cutoff tests the maximum absolute principal log
 mismatch of each unstrained pair. See the [Mg/ZnO comparison](../../use/searches.md#compare-search-limits-on-mg-and-zno).

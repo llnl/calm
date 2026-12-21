@@ -52,6 +52,47 @@ Import: ``calm.SurfaceCollection``. Small immutable ordered result sequence from
 
 ``one`` returns the unique matching slab. No match raises ``LookupError``. Multiple matches raise ``calm.AmbiguousSelectionError``. Check both faces and the shift.
 
+.. _sec-results-orientationsweep:
+
+OrientationSweep
+----------------
+
+Import: ``calm.OrientationSweep``. Obtain this result from
+:ref:`search_orientations <sec-search-api-search-orientations>`.
+
+* :calm-signature:`OrientationSweep.to_rows`
+* :calm-signature:`OrientationSweep.pareto`
+* :calm-signature:`OrientationSweep.plot`
+
+Each row gives the requested ``pair``, ``status``, ``n_admitted``,
+``n_retained`` and any ``error``. A completed search is ``empty`` if it
+admitted zero matches, ``truncated`` if the retention cap discarded any,
+and ``complete`` otherwise. An unresolved cut is ``ambiguous``, an unfinished
+enumeration is ``incomplete`` and other reported errors are ``failed``.
+Counts are unknown (``None``) for these three cases.
+
+For either front operation, the selector is one ``(miller_a, miller_b)``
+tuple, a nonempty list of such pairs in the desired order, or ``None``
+for the full sweep. Absent pairs raise ``KeyError``. Duplicate pairs
+raise ``ValueError``. Within pairs, search order is preserved.
+
+The plot shows every retained occurrence. Its rows preserve the original
+search flag ``is_pareto``. The circles and ``pooled_pareto`` use
+``CandidateCollection.pareto(scope="collection")`` on the selected
+occurrences, minimizing estimated size and dimensionless ``d_cell``
+with CALM's 12-decimal comparison. Equal objective pairs retain all
+nondominated occurrences. If any selected pair is truncated or unresolved,
+the plot is labelled partial and ``pareto()`` raises ``ValueError``.
+A fully searched empty scope returns an empty front. Plotting requires
+at least one retained occurrence.
+
+The read-only ``searches`` mapping includes completed searches, even when
+empty or truncated. For an open project, save a search with
+``project.save(sweep.searches[first], name="pair1")`` using the
+:ref:`example pair <orientation-comparison>`. Reopen it with
+``project.load("pair1")`` or query ``project.candidates(search="pair1")``.
+The sweep, its pair ordering and its failure records are in memory only.
+
 .. _sec-results-interfacesearchresult:
 
 InterfaceSearchResult

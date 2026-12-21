@@ -194,6 +194,29 @@
       "members": []
     },
     {
+      "name": "search_orientations",
+      "import_path": "calm.search_orientations",
+      "kind": "function",
+      "implementation": "calm.interface.orientations.search_orientations",
+      "group": "science",
+      "purpose": "Search the ordered product of two Miller lists within common bounds.",
+      "members": []
+    },
+    {
+      "name": "OrientationSweep",
+      "import_path": "calm.OrientationSweep",
+      "kind": "class",
+      "implementation": "calm.interface.orientations.OrientationSweep",
+      "group": "results",
+      "purpose": "Inspect ordered pair outcomes and compare retained matches across orientations.",
+      "members": [
+        "searches",
+        "to_rows",
+        "pareto",
+        "plot"
+      ]
+    },
+    {
       "name": "InterfaceSearchResult",
       "import_path": "calm.InterfaceSearchResult",
       "kind": "class",
@@ -929,6 +952,17 @@
         "one",
         "where",
         "characterize",
+        "plot"
+      ]
+    },
+    {
+      "name": "OrientationSweep",
+      "implementation": "calm.interface.orientations.OrientationSweep",
+      "role": "Inspect ordered pair outcomes and compare retained matches across orientations.",
+      "members": [
+        "searches",
+        "to_rows",
+        "pareto",
         "plot"
       ]
     },

@@ -58,6 +58,8 @@ provides signatures and result attributes.
 | calm.preview_thickness | function | science | Compare finite, exactly closing and shared slab sizes for each registered cut. |
 | calm.generate_surfaces | function | science | Generate every baseline decorated termination as standalone surfaces. |
 | calm.search_interfaces | function | science | Search two ordered Surface snapshots using CALM's coupled-v2 kernel. |
+| calm.search_orientations | function | science | Search the ordered product of two Miller lists within common bounds. |
+| calm.OrientationSweep | class | results | Inspect ordered pair outcomes and compare retained matches across orientations. |
 | calm.InterfaceSearchResult | class | results | Immutable result of one completed standalone interface search. |
 | calm.InterfaceCandidate | class | results | Immutable scientific view of one exact coupled correspondence. |
 | calm.CandidateCollection | class | results | Small ordered finite candidate sequence for initial matching results. |
@@ -156,6 +158,7 @@ provides signatures and result attributes.
 | BulkOptimizationResult | calm.bulk.optimization.BulkOptimizationResult | Report bulk optimization outcome, terminal geometry, and stopping evidence. |
 | Surface | calm.slab.surface.Surface | A realized, detached finite slab derived from one bulk ``Material``. |
 | SurfaceCollection | calm.slab.surface.SurfaceCollection | Small immutable ordered result sequence from surface generation. |
+| OrientationSweep | calm.interface.orientations.OrientationSweep | Inspect ordered pair outcomes and compare retained matches across orientations. |
 | InterfaceSearchResult | calm.interface.results.InterfaceSearchResult | Immutable result of one completed standalone interface search. |
 | InterfaceCandidate | calm.interface.model.InterfaceCandidate | Immutable scientific view of one exact coupled correspondence. |
 | CandidateCollection | calm.interface.model.CandidateCollection | Small ordered finite candidate sequence for initial matching results. |

@@ -26,6 +26,9 @@ Matplotlib is included in the standard CALM installation. Use an object's ``plot
    path, = calm.export(figure, "plots/pareto.pdf")
    print(path)
 
+For one Miller pair, a subset or all pairs in an orientation sweep,
+use :ref:`sweep.plot() <orientation-comparison>` to recompute the pooled front.
+
 The default search plot marks retained members of the search Pareto front. The full admitted population determined those flags. The axes show estimated atom count and the dimensionless lattice distance ``d_cell``. The :ref:`LiF/Li₂O comparison <sec-compare-why-a-larger-repeat-can-help>` shows how increasing the repeat size can reduce this distance. To compare size and maximum absolute principal Hencky strain on existing axes, use the following.
 
 .. code-block:: python

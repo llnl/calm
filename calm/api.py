@@ -35,6 +35,8 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "preview_thickness": ("calm.slab.surface", "preview_thickness"),
     "generate_surfaces": ("calm.slab.surface", "generate_surfaces"),
     "search_interfaces": ("calm.interface.search", "search_interfaces"),
+    "search_orientations": ("calm.interface.orientations", "search_orientations"),
+    "OrientationSweep": ("calm.interface.orientations", "OrientationSweep"),
     "InterfaceSearchResult": ("calm.interface.results", "InterfaceSearchResult"),
     "InterfaceCandidate": ("calm.interface.model", "InterfaceCandidate"),
     "CandidateCollection": ("calm.interface.model", "CandidateCollection"),

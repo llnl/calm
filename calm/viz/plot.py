@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from math import ceil, sqrt
 from typing import Any
 
 import numpy as np
@@ -19,6 +20,11 @@ _CATEGORICAL = {
     "termination",
     "system",
 }
+
+
+def _legend_columns(groups):
+    # Include the front key and allow more rows as the number of columns grows.
+    return ceil(sqrt((groups + 1) / 16))
 
 
 def _axis(data, key):
@@ -235,6 +241,11 @@ class Plot(Interactive):
         )
         for j, (label, indices) in enumerate(positions.items()):
             color = _COLORS[j % len(_COLORS)]
+            marker = {}
+            if self.kind == "orientation_sweep":
+                markers = "os^DvP"
+                marker = {"marker": markers[j % len(markers)]}
+                color = _COLORS[(j + j // len(markers)) % len(_COLORS)]
             if self.kind == "pareto":
                 color = _COLORS[1] if label == "Pareto" else _COLORS[0]
             if hist:
@@ -251,6 +262,7 @@ class Plot(Interactive):
                     [] if adaptive else x[indices],
                     [] if adaptive else y[indices],
                     color=color,
+                    **marker,
                     s=105 if self.kind == "structure" else 30,
                     alpha=0.88,
                     edgecolors="white",
@@ -261,7 +273,27 @@ class Plot(Interactive):
                 if adaptive:
                     limit = max(2, 4000 * len(indices) // self.population)
                     self._samples.append((artist, np.asarray(indices), limit))
-        if len(positions) > 1 or self.kind in (
+        if self.kind == "orientation_sweep":
+            mask = [row["pooled_pareto"] for row in self.rows]
+            ax.scatter(
+                x[mask],
+                y[mask],
+                s=94,
+                facecolors="none",
+                edgecolors="#182535",
+                linewidths=1.3,
+                label=f"Pooled front ({sum(mask)})",
+                zorder=4,
+            )
+            ax.legend(
+                frameon=False,
+                fontsize="small",
+                loc="upper left",
+                bbox_to_anchor=(1, 1),
+                title="A / B",
+                ncols=_legend_columns(len(positions)),
+            )
+        elif len(positions) > 1 or self.kind in (
             "pareto",
             "structure",
             "energy",
@@ -332,6 +364,35 @@ def plot(
     points. Candidate point plots support linked selection and full export.
     Missing histories or incompatible quantities raise ValueError.
     """
+    return _render(observations(source, kind, x, y), ax, style, full)
+
+
+def plot_sweep(candidates, front, labels, partial, count, *, ax, style):
+    """Attach requested pair labels and collection membership to matching observations."""
+    from dataclasses import replace
+
+    from calm.viz.observations import matching
+
+    data = matching(candidates, "tradeoff", "n_atoms_estimate", "d_cell")
+    members = {id(candidate) for candidate in front}
+    for row, candidate, pair in zip(data.rows, candidates, labels, strict=True):
+        row.update(
+            pair=pair,
+            group=f"{pair[0]} / {pair[1]}",
+            pooled_pareto=id(candidate) in members,
+        )
+    scope = f"{count} ordered pair" + ("s" if count != 1 else "")
+    if partial:
+        scope += " · partial (" + ", ".join(dict.fromkeys(partial)) + ")"
+    return _render(
+        replace(data, kind="orientation_sweep", title=f"Retained matches · {scope}"),
+        ax,
+        style,
+        True,
+    )
+
+
+def _render(data, ax, style, full):
     try:
         import matplotlib.pyplot as plt
     except ImportError as exc:
@@ -339,11 +400,16 @@ def plot(
             "CALM plotting requires Matplotlib. Check the active Python "
             "environment and reinstall CALM from the checkout or wheel."
         ) from exc
-    data = observations(source, kind, x, y)
     with plt.style.context(style) if style is not None else nullcontext():
         created = ax is None
         if created:
-            _, ax = plt.subplots(figsize=(7.2, 4.6), layout="constrained")
+            width, height = 7.2, 4.6
+            if data.kind == "orientation_sweep":
+                entries = len({row["group"] for row in data.rows})
+                columns = _legend_columns(entries)
+                width += 2.2 * (columns - 1)
+                height = max(height, 1.4 + 0.2 * ceil((entries + 1) / columns))
+            _, ax = plt.subplots(figsize=(width, height), layout="constrained")
         try:
             return Plot(data, ax, full)
         except BaseException:

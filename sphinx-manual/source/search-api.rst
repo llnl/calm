@@ -14,6 +14,35 @@ Import: ``calm.search_interfaces``. Match the top face of A to the bottom face o
 
 Pass ``settings`` or standalone keyword controls. Mixing them raises ``TypeError``. The inclusive strain cutoff tests the maximum absolute principal log mismatch of each unstrained pair. See the :ref:`Mg/ZnO comparison <sec-selection-compare-search-limits-on-mg-and-zno>`. Returns a completed search even if no candidates are admitted or retained. CALM raises ``calm.IncompleteSearchError`` if a computational bound or failed surface reduction prevents coverage of the requested domain. For a reduction failure, the exception’s ``diagnostic`` gives the affected ``index_pair`` and the counts of unresolved cells on A and B in ``reduction_failed``. Exclusion by ``cond_max`` is a completed screening decision. Reopening a saved search preserves its original audit. Rerun an earlier search with nonzero ``reduction_failed`` counts to check coverage under the current implementation. ``max_candidates`` limits retention, not the population used to determine the Pareto front.
 
+.. _sec-search-api-search-orientations:
+
+search_orientations
+-------------------
+
+Import: ``calm.search_orientations``. Run a serial search for every ordered
+pair of orientations. See the :ref:`Cu/Ni example <orientation-comparison>`.
+
+.. calm-signature:: calm.search_orientations
+
+Pass bulk materials or ASE bulk structures. Each ``Miller`` value is a
+signed integer triple in that material's standardized conventional basis.
+Use nonempty ordered sequences without duplicate triples. B varies fastest.
+The requested triples remain the pair keys even if the slab normal reduces
+to a shorter triple. The contact is A top against B bottom.
+
+Supply one shared ``layers`` count of stacking repeats or a minimum
+atom span ``thickness`` in Å. Each orientation is prepared once per side
+with zero added vacuum. Inspect :ref:`generate_surfaces <sec-inputs-generate-surfaces>`
+for the chosen size. Where several terminations exist, specify the integer
+shift for that side and orientation, for example
+``shifts_b={(1, 0, 0): 1}`` for Li₂O(100). Unspecified cuts must be unique.
+Use separate single searches for different slab sizes or multiple cuts
+of one orientation.
+
+The same ``SearchSettings`` bounds apply separately to each pair. Memory
+includes every returned search and its retained candidates. Inspect the
+:ref:`OrientationSweep <sec-results-orientationsweep>` before interpreting a front.
+
 .. _sec-search-api-searchsettings:
 
 SearchSettings

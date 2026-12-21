@@ -41,6 +41,23 @@ Import: `calm.SurfaceCollection`. Small immutable ordered result sequence from s
 `one` returns the unique matching slab. No match raises `LookupError`.
 Multiple matches raise `calm.AmbiguousSelectionError`. Check both faces and the shift.
 
+## `OrientationSweep` { #orientationsweep }
+
+Import: `calm.OrientationSweep`. Inspect ordered pair outcomes and compare retained matches across orientations.
+
+**Key attributes:** `searches`
+
+**Public operations**
+
+- `to_rows() -> list[dict[str, Any]]`
+- `pareto(pairs: Selector = None) -> CandidateCollection`
+- `plot(pairs: Selector = None, *, ax: Any = None, style: Any = None) -> Plot`
+
+Pass one ordered pair of Miller triples, a list of pairs or omit the
+selector for all pairs. `plot()` marks the front among retained matches.
+`pareto()` requires complete, untruncated results for every selected pair.
+Save completed searches individually through `searches`.
+
 ## `InterfaceSearchResult` { #interfacesearchresult }
 
 Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalone interface search.

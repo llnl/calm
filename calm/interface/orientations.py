@@ -1,0 +1,252 @@
+"""Serial search of the Cartesian product of two ordered orientation lists."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from itertools import product
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
+
+from ase import Atoms
+
+from calm.bulk.material import Material
+from calm.exceptions import CALMError
+from calm.interface.model import CandidateCollection
+from calm.interface.results import InterfaceSearchResult
+from calm.interface.search import IncompleteSearchError, search_interfaces
+from calm.interface.settings import SearchSettings
+from calm.slab.surface import (
+    AmbiguousSelectionError,
+    Surface,
+    _surface_material,
+    _surface_miller,
+    _thickness_target,
+    generate_surfaces,
+)
+from calm.structure.standardization import exact_integer
+
+if TYPE_CHECKING:
+    from calm.viz.plot import Plot
+
+Miller = tuple[int, int, int]
+Pair = tuple[Miller, Miller]
+Selector = Pair | list[Pair] | None
+
+
+@dataclass(frozen=True)
+class _Failure:
+    status: str
+    message: str
+
+
+def _indices(values: Sequence[Miller]) -> tuple[Miller, ...]:
+    if not isinstance(values, Sequence) or not values:
+        raise ValueError(
+            "Supply a nonempty ordered sequence of Miller triples per side."
+        )
+    indices = tuple(_surface_miller(value) for value in values)
+    if len(set(indices)) != len(indices):
+        raise ValueError("Duplicate Miller triple on one side.")
+    return indices
+
+
+def _prepare(
+    material: Material | Atoms,
+    indices: tuple[Miller, ...],
+    shifts: Mapping[Miller, int] | None,
+    layers: int | None,
+    thickness: float | None,
+) -> dict[Miller, Surface | _Failure]:
+    if shifts is not None and not isinstance(shifts, Mapping):
+        raise TypeError("Supply a mapping from Miller triples to integer shifts.")
+    bulk, _ = _surface_material(material)
+    choices = (
+        {}
+        if shifts is None
+        else {
+            _surface_miller(k): exact_integer("termination_shift", v)
+            for k, v in shifts.items()
+        }
+    )
+    if choices.keys() - set(indices):
+        raise ValueError("Termination shift supplied for an unrequested orientation.")
+    prepared = {}
+    for hkl in indices:
+        try:
+            surfaces = generate_surfaces(
+                bulk, miller=hkl, layers=layers, thickness=thickness
+            )
+            prepared[hkl] = surfaces.one(termination_shift=choices.get(hkl))
+        except AmbiguousSelectionError as exc:
+            prepared[hkl] = _Failure("ambiguous", str(exc))
+        except (LookupError, ValueError, RuntimeError, CALMError) as exc:
+            prepared[hkl] = _Failure("failed", f"{type(exc).__name__}: {exc}")
+    return prepared
+
+
+class OrientationSweep:
+    """Ordered pair outcomes from search_orientations. Inspect to_rows() before pooling."""
+
+    __slots__ = ("_outcomes",)
+
+    def __init__(self) -> None:
+        raise TypeError("Use search_orientations() to create an OrientationSweep.")
+
+    @classmethod
+    def _from_outcomes(
+        cls, outcomes: Mapping[Pair, InterfaceSearchResult | _Failure]
+    ) -> OrientationSweep:
+        result = object.__new__(cls)
+        result._outcomes = MappingProxyType(dict(outcomes))
+        return result
+
+    @property
+    def searches(self) -> Mapping[Pair, InterfaceSearchResult]:
+        """Completed searches keyed by requested (A, B), including empty and capped results."""
+        return MappingProxyType(
+            {
+                pair: result
+                for pair, result in self._outcomes.items()
+                if isinstance(result, InterfaceSearchResult)
+            }
+        )
+
+    def to_rows(self) -> list[dict[str, Any]]:
+        """Return detached pair records. Unknown counts are None, never inferred zeros."""
+        rows = []
+        for pair, result in self._outcomes.items():
+            if isinstance(result, _Failure):
+                status, error = result.status, result.message
+                admitted = retained = None
+            else:
+                admitted, retained = result.n_admitted, result.n_retained
+                status = "complete" if admitted else "empty"
+                if result.truncated:
+                    status = "truncated"
+                error = None
+            rows.append(
+                dict(
+                    pair=pair,
+                    status=status,
+                    error=error,
+                    n_admitted=admitted,
+                    n_retained=retained,
+                )
+            )
+        return rows
+
+    def _select(self, pairs: Selector) -> tuple[Pair, ...]:
+        if pairs is None:
+            return tuple(self._outcomes)
+        requested = pairs if isinstance(pairs, list) else [pairs]
+        if not requested:
+            raise ValueError("Supply at least one pair or omit pairs for all.")
+        selected = []
+        for pair in requested:
+            if not isinstance(pair, tuple) or len(pair) != 2:
+                raise TypeError("Each pair must be a tuple of two Miller triples.")
+            key = (_surface_miller(pair[0]), _surface_miller(pair[1]))
+            if key not in self._outcomes:
+                raise KeyError(f"Pair absent from sweep: {key}")
+            selected.append(key)
+        if len(set(selected)) != len(selected):
+            raise ValueError("Duplicate pair selector.")
+        return tuple(selected)
+
+    def _pool(self, pairs: Selector):
+        selected = self._select(pairs)
+        labels = []
+        candidates = []
+        partial = []
+        for pair in selected:
+            result = self._outcomes[pair]
+            if isinstance(result, _Failure):
+                partial.append(result.status)
+                continue
+            if result.truncated:
+                partial.append("truncated")
+            labels.extend([pair] * result.n_retained)
+            candidates.extend(result)
+        return CandidateCollection(candidates), labels, partial, len(selected)
+
+    def pareto(self, pairs: Selector = None) -> CandidateCollection:
+        """Return exact nondominated occurrences. Refuse a partial selected population."""
+        candidates, _, partial, _ = self._pool(pairs)
+        if partial:
+            raise ValueError(
+                f"Partial population ({', '.join(dict.fromkeys(partial))}). Inspect to_rows()."
+            )
+        return candidates.pareto(scope="collection")
+
+    def plot(
+        self, pairs: Selector = None, *, ax: Any = None, style: Any = None
+    ) -> Plot:
+        """Plot all selected retained occurrences and circle their pooled size–d_cell front.
+
+        Pass one ordered pair, a list of pairs in display order, or omit for all.
+        Partial scopes are labelled. No retained observations raises ValueError.
+        """
+        from calm.viz.plot import plot_sweep
+
+        candidates, labels, partial, count = self._pool(pairs)
+        if not candidates:
+            reason = "Partial population" if partial else "Empty search"
+            raise ValueError(f"{reason}: no retained candidates. Inspect to_rows().")
+        front = candidates.pareto(scope="collection")
+        return plot_sweep(candidates, front, labels, partial, count, ax=ax, style=style)
+
+
+def search_orientations(
+    material_a: Material | Atoms,
+    material_b: Material | Atoms,
+    *,
+    millers_a: Sequence[Miller],
+    millers_b: Sequence[Miller],
+    settings: SearchSettings,
+    layers: int | None = None,
+    thickness: float | None = None,
+    shifts_a: Mapping[Miller, int] | None = None,
+    shifts_b: Mapping[Miller, int] | None = None,
+) -> OrientationSweep:
+    """Search A-top against B-bottom for each signed conventional Miller pair.
+
+    Use one shared count of stacking repeats or minimum atom span in Å.
+    Optional shift maps select one termination per orientation. Unspecified
+    orientations must have a unique termination. B varies fastest. Each
+    search uses the same bounds independently. Inspect to_rows() for errors.
+    """
+    if not isinstance(settings, SearchSettings):
+        raise TypeError("settings must be SearchSettings.")
+    settings.validate()
+    if (layers is None) == (thickness is None):
+        raise ValueError("Supply exactly one of layers or thickness.")
+    if layers is not None:
+        if exact_integer("layers", layers) <= 0:
+            raise ValueError("layers must be positive.")
+    else:
+        _thickness_target(thickness)
+    a, b = _indices(millers_a), _indices(millers_b)
+    left = _prepare(material_a, a, shifts_a, layers, thickness)
+    right = _prepare(material_b, b, shifts_b, layers, thickness)
+    outcomes = {}
+    for pair in product(a, b):
+        top, bottom = left[pair[0]], right[pair[1]]
+        if isinstance(top, _Failure) or isinstance(bottom, _Failure):
+            errors = [
+                (side, item)
+                for side, item in (("A", top), ("B", bottom))
+                if isinstance(item, _Failure)
+            ]
+            outcomes[pair] = _Failure(
+                errors[0][1].status,
+                " / ".join(f"{side}: {error.message}" for side, error in errors),
+            )
+            continue
+        try:
+            outcomes[pair] = search_interfaces(top, bottom, settings=settings)
+        except IncompleteSearchError as exc:
+            outcomes[pair] = _Failure("incomplete", f"{exc} ({exc.diagnostic})")
+        except (ValueError, RuntimeError, CALMError) as exc:
+            outcomes[pair] = _Failure("failed", f"{type(exc).__name__}: {exc}")
+    return OrientationSweep._from_outcomes(outcomes)
