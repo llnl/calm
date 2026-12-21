@@ -188,14 +188,19 @@ def test_one_step_phase_error_changes_the_boundary_contact_at_fixed_first_contac
     assert copper[3].scientific_id != copper[4].scientific_id
     reference = None
     for na, nb in ((3, 3), (4, 3), (6, 3), (7, 3), (3, 4), (3, 6)):
-        match = calm.search_interfaces(
+        matches = calm.search_interfaces(
             copper[na],
             nickel[nb],
             max_supercell_index=1,
             max_principal_strain=0.05,
             max_atoms=30,
             surface_symmetry_mode="identity_only",
-        ).best
+        )
+        (match,) = [
+            candidate for candidate in matches.candidates
+            if candidate.supercell_a.tolist() == [[1, 1], [0, 1]]
+            and candidate.supercell_b.tolist() == [[-1, 0], [-1, -1]]
+        ]
         np.testing.assert_array_equal(match.supercell_a, [[1, 1], [0, 1]])
         np.testing.assert_array_equal(match.supercell_b, [[-1, 0], [-1, -1]])
         initial, _ = _contacts(match.build(alpha=0.5, gap=2.4))

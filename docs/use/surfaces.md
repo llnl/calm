@@ -173,10 +173,15 @@ ni = calm.generate_surfaces(calm.tutorial_structure("ni"), miller=(1, 1, 1), lay
 series = []
 for steps in (3, 6, 9):
     cu = calm.generate_surfaces(cu_bulk, miller=(1, 1, 1), layers=steps).one()
-    match = calm.search_interfaces(
+    matches = calm.search_interfaces(
         cu, ni, max_supercell_index=1, max_principal_strain=0.05,
         surface_symmetry_mode="identity_only",
-    ).best
+    )
+    (match,) = [
+        candidate for candidate in matches.candidates
+        if candidate.supercell_a.tolist() == [[1, 1], [0, 1]]
+        and candidate.supercell_b.tolist() == [[-1, 0], [-1, -1]]
+    ]
     model = match.build(alpha=0.5, gap=2.4, translation=(0.0, 0.0))
     series.append(model)
     phase = cu.generation["construction"]["parent_phase_steps"]
@@ -189,8 +194,10 @@ for steps in (3, 6, 9):
 | 6 | 0 | 10.421 | 9 |
 | 9 | 0 | 16.674 | 12 |
 
-For these inputs the best match keeps the same two supercell maps and
-rotations. In other searches the ranking can change with thickness.
+All six matches share the same Cu map but differ in how they orient Ni.
+Geometric ranking alone cannot guarantee the registry shown here.
+Selecting both maps and unpacking `(match,)` requires exactly one match.
+
 Before comparing energies, verify the maps and rotations and compare
 the species and positions at **both** contacts in a common frame.
 If you add just one Cu step and realign the first contact, the registry

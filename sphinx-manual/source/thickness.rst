@@ -167,10 +167,15 @@ Keep Ni(111) at three steps. Add one full ABC repeat of Cu(111) at a time so tha
    series = []
    for steps in (3, 6, 9):
        cu = calm.generate_surfaces(cu_bulk, miller=(1, 1, 1), layers=steps).one()
-       match = calm.search_interfaces(
+       matches = calm.search_interfaces(
            cu, ni, max_supercell_index=1, max_principal_strain=0.05,
            surface_symmetry_mode="identity_only",
-       ).best
+       )
+       (match,) = [
+           candidate for candidate in matches.candidates
+           if candidate.supercell_a.tolist() == [[1, 1], [0, 1]]
+           and candidate.supercell_b.tolist() == [[-1, 0], [-1, -1]]
+       ]
        model = match.build(alpha=0.5, gap=2.4, translation=(0.0, 0.0))
        series.append(model)
        phase = cu.generation["construction"]["parent_phase_steps"]
@@ -197,7 +202,15 @@ Keep Ni(111) at three steps. Add one full ABC repeat of Cu(111) at a time so tha
      - 16.674
      - 12
 
-For these inputs the best match keeps the same two supercell maps and rotations. In other searches the ranking can change with thickness. Before comparing energies, verify the maps and rotations and compare the species and positions at **both** contacts in a common frame. If you add just one Cu step and realign the first contact, the registry across the periodic boundary can change even when both gaps still measure 2.4 Å.
+All six matches share the same Cu map but differ in how they orient Ni.
+Geometric ranking alone cannot guarantee the registry shown here.
+Selecting both maps and unpacking ``(match,)`` requires exactly one match.
+
+Before comparing energies, verify the maps and rotations and compare
+the species and positions at **both** contacts in a common frame.
+If you add just one Cu step and realign the first contact, the registry
+across the periodic boundary can change even when both gaps still
+measure 2.4 Å.
 
 The four-plane comparison below adjusts the Ni translation to restore the interior registry of the three-plane model. Follow the top two rows across the periodic contact. The first Cu plane of the next repeat now sits directly above the last Ni plane.
 

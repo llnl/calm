@@ -51,10 +51,15 @@ ni = calm.generate_surfaces(calm.tutorial_structure("ni"), miller=(1, 1, 1), lay
 series = []
 for steps in (3, 6, 9):
     cu = calm.generate_surfaces(cu_bulk, miller=(1, 1, 1), layers=steps).one()
-    match = calm.search_interfaces(
+    matches = calm.search_interfaces(
         cu, ni, max_supercell_index=1, max_principal_strain=0.05,
         surface_symmetry_mode="identity_only",
-    ).best
+    )
+    (match,) = [
+        candidate for candidate in matches.candidates
+        if candidate.supercell_a.tolist() == [[1, 1], [0, 1]]
+        and candidate.supercell_b.tolist() == [[-1, 0], [-1, -1]]
+    ]
     model = match.build(alpha=0.5, gap=2.4, translation=(0.0, 0.0))
     series.append(model)
     phase = cu.generation["construction"]["parent_phase_steps"]

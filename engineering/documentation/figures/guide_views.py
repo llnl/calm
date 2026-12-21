@@ -132,13 +132,18 @@ def _cu_series():
         cu = calm.generate_surfaces(
             calm.tutorial_structure("cu"), miller=(1, 1, 1), layers=steps
         ).one()
-        match = calm.search_interfaces(
+        matches = calm.search_interfaces(
             cu,
             ni,
             max_supercell_index=1,
             max_principal_strain=0.05,
             surface_symmetry_mode="identity_only",
-        ).best
+        )
+        (match,) = [
+            candidate for candidate in matches.candidates
+            if candidate.supercell_a.tolist() == [[1, 1], [0, 1]]
+            and candidate.supercell_b.tolist() == [[-1, 0], [-1, -1]]
+        ]
         model = match.build(alpha=0.5, gap=2.4, translation=(0, 0))
         atoms = model.to_ase()
         q = atoms.get_scaled_positions()[np.argsort(atoms.positions[:, 2]), :2]
@@ -166,6 +171,14 @@ def cu_stacking() -> SVG:
         _layer(svg, f"{steps} Cu planes")
         center(svg, cx, 68, f"{steps} Cu planes")
         atoms = atoms[np.argsort(atoms.positions[:, 2])]
+        # Choose periodic images on this drawing copy before sorting by depth.
+        # Center the ABC window on the two-thirds site, with Ni centered
+        # laterally on its first plane. This keeps the cut between sites
+        # even when a boundary coordinate is returned as 0 or 1.
+        xy = atoms.get_scaled_positions(wrap=False)[:, :2]
+        center_xy = np.full_like(xy, 2 / 3)
+        center_xy[steps:, 1] = xy[steps, 1] % 1
+        atoms.positions += np.rint(center_xy - xy) @ atoms.cell.array[:2]
         atoms.translate([0, 0, -atoms.positions[steps - 1, 2]])
         # Show the first Cu plane of the next image above the Ni slab.
         image = atoms[:1]
