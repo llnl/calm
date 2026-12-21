@@ -126,7 +126,7 @@ def test_core_matrix_preserves_platform_ci_and_skip_policy() -> None:
     contract = matrix["qualification_contract"]
     assert len(cells) == len(matrix["cells"]) == 4
     assert contract["python_minors"] == ["3.11", "3.12"]
-    assert contract["package_version"] == "1.0.0"
+    assert contract["package_version"] == "2.0.0"
     assert contract["requires_python"] == ">=3.11,<3.13"
     assert contract["dependency_tracks"] == ["current", "minimum-direct"]
 

@@ -1,7 +1,7 @@
 # CALM conda recipe
 
 This is CALM's **internal local-source qualification recipe** for stable version
-`1.0.0`. It is not a public conda-forge recipe and it is not a release-source
+`2.0.0`. It is not a public conda-forge recipe and it is not a release-source
 recipe.
 
 ## Package policy
