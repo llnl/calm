@@ -274,8 +274,8 @@ class SnapshotStore:
             from sqlalchemy.engine import URL
         except ImportError as exc:
             raise ImportError(
-                "CALM snapshot storage requires SQLAlchemy. Install with "
-                '`python -m pip install "calm[project]"`.'
+                "CALM snapshot storage requires SQLAlchemy. Check the active "
+                "Python environment and reinstall CALM from the checkout or wheel."
             ) from exc
 
         database = Path(path)

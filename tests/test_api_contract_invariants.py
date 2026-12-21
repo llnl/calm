@@ -27,7 +27,7 @@ def test_optional_dependency_error_has_actionable_public_context() -> None:
     assert "pip install matplotlib" in str(error)
 
 
-def test_science_extra_reports_complete_required_stack() -> None:
+def test_missing_science_dependencies_report_standard_install() -> None:
     from calm.exceptions import optional_dependency_error
 
     error = optional_dependency_error(
@@ -36,6 +36,6 @@ def test_science_extra_reports_complete_required_stack() -> None:
         symbol="calm.open_project",
     )
     message = str(error)
-    assert "pip install calm[science]" in message
+    assert "reinstall CALM from the checkout or wheel" in message
     assert "`ase`" in message
     assert "`spglib`" in message

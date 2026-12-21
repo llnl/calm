@@ -1,4 +1,4 @@
-"""Shared optional Matplotlib plots of already evaluated CALM observations."""
+"""Shared Matplotlib plots of already evaluated CALM observations."""
 
 from __future__ import annotations
 
@@ -336,7 +336,8 @@ def plot(
         import matplotlib.pyplot as plt
     except ImportError as exc:
         raise ImportError(
-            "CALM plotting requires the optional matplotlib package (calm[plot])."
+            "CALM plotting requires Matplotlib. Check the active Python "
+            "environment and reinstall CALM from the checkout or wheel."
         ) from exc
     data = observations(source, kind, x, y)
     with plt.style.context(style) if style is not None else nullcontext():

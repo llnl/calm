@@ -16,7 +16,7 @@ try:
 except ModuleNotFoundError as exc:  # pragma: no cover - environment dependent
     raise SystemExit(
         "Lattice figure generation requires Matplotlib. Install CALM's existing "
-        "plot environment with: python -m pip install -e '.[plot]'"
+        "checkout with: python -m pip install -e ."
     ) from exc
 
 from lattice_figure_recipes import (

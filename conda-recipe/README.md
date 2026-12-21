@@ -6,17 +6,11 @@ recipe.
 
 ## Package policy
 
-The conda artifact mirrors the NumPy-only base Python package:
-
-```text
-python >=3.11,<3.13
-numpy >=1.26,<3
-```
-
-Science dependencies are not bundled. Install ASE, SciPy, and `spglib==2.8.0` separately
-for atomistic and crystallographic workflows, using a qualified CALM environment
-or an equivalent reviewed environment. SQLAlchemy is also optional; install the
-`project` extra only when named snapshots or saved queries are needed.
+The recipe mirrors the default runtime dependencies from `pyproject.toml`:
+NumPy, SciPy, ASE, spglib 2.8.0, SQLAlchemy, pandas, and Matplotlib on
+Python 3.11 or 3.12. It does not install documentation or calculator
+provider environments. The single package supports both in-memory workflows and
+saved projects without pip extras.
 
 `meta.yaml` is the sole build authority. It installs with:
 
@@ -63,9 +57,8 @@ conda build conda-recipe \
 
 Conda-build automatically executes `conda-recipe/run_test.py` in a fresh test
 environment after the build. The test verifies package version, standalone
-top-level API import, noarch package record, NumPy-only base dependency closure,
-and installed package-file boundary. Optional project persistence is not tested
-by this base recipe.
+top-level API import, noarch package record, the default direct dependencies, all four tutorial structures, and the
+installed CLI. Fresh-install release tests also exercise modeling and persistence.
 
 Inspect the expected artifact path with:
 

@@ -12,6 +12,8 @@ build:
   number: 0
   noarch: python
   script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  entry_points:
+    - calm = calm.project.cli:main
 
 requirements:
   host:
@@ -22,6 +24,12 @@ requirements:
   run:
     - python >=3.11,<3.13
     - numpy >=1.26,<3
+    - scipy >=1.11.2,<2
+    - ase >=3.25,<4
+    - spglib ==2.8.0
+    - sqlalchemy >=2.0,<3
+    - matplotlib >=3.8,<4
+    - pandas >=2.1.4,<3
 
 test:
   imports:
@@ -37,8 +45,8 @@ about:
   summary: Canonicalized Affine-invariant Lattice Matching for Interface Models
   description: |
     CALM constructs periodic coherent interfaces from explicit bulk structures.
-    The package base requires NumPy. Install atomistic dependencies for geometry;
-    install optional SQLAlchemy project support for snapshots and saved queries.
+    The default package supports modeling, saved projects, tables, and plots.
+    Install calculator-provider environments separately.
   doc_url: https://llnl.github.io/calm/
   dev_url: https://czgitlab.llnl.gov/weitzner/calm
 

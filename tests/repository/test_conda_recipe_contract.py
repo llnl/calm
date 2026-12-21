@@ -30,8 +30,14 @@ def test_conda_recipe_contract_is_exact_and_current() -> None:
     assert result["run_requirements"] == [
         "python >=3.11,<3.13",
         "numpy >=1.26,<3",
+        "scipy >=1.11.2,<2",
+        "ase >=3.25,<4",
+        "spglib ==2.8.0",
+        "sqlalchemy >=2.0,<3",
+        "matplotlib >=3.8,<4",
+        "pandas >=2.1.4,<3",
     ]
-    assert payload["dependency_policy"]["science"] == "not_bundled"
+    assert payload["dependency_policy"]["science"] == "included"
     assert payload["publication"] == {
         "release_recipe_required": True,
         "source_digest_required": True,
@@ -52,9 +58,9 @@ def test_conda_recipe_has_one_build_authority_and_exact_files() -> None:
     assert metadata.count("script:") == 1
     assert "  number: 0\n" in metadata
     assert "--no-deps --no-build-isolation" in metadata
-    assert "\n    - scipy " not in metadata
-    assert "\n    - ase " not in metadata
-    assert "\n    - spglib " not in metadata
+    assert "\n    - scipy " in metadata
+    assert "\n    - ase " in metadata
+    assert "\n    - spglib " in metadata
     assert "pytest" not in metadata
     assert "mkdocs" not in metadata
     assert "  license: MIT\n" in metadata
@@ -81,7 +87,7 @@ def test_conda_readme_marks_local_and_publication_boundaries() -> None:
     ).lower()
 
     assert "internal local-source qualification recipe" in text
-    assert "science dependencies are not bundled" in text
+    assert "default runtime dependencies" in text
     assert "clean commit" in text
     assert "immutable source archive" in text
     assert "sha-256" in text

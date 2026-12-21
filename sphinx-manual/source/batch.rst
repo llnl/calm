@@ -9,7 +9,7 @@ Shell and batch jobs
 Run CALM from a shell
 ---------------------
 
-An installation with the science and project extras provides ``calm``. Use ``calm --help`` or ``calm inspect --help`` for arguments. Commands print JSON on standard output. Exit status 0 indicates success. Status 1 means a manifest check did not match. Inspect the report even when the command returns 1. A usage, data or execution error returns 2 with details on standard error. Use trusted manifests.
+A standard installation provides ``calm``. Use ``calm --help`` or ``calm inspect --help`` for arguments. Commands print JSON on standard output. Exit status 0 indicates success. Status 1 means a manifest check did not match. Inspect the report even when the command returns 1. A usage, data or execution error returns 2 with details on standard error. Use trusted manifests.
 
 .. _sec-batch-local-example:
 

@@ -210,7 +210,8 @@ def optimize_bulk(
         raise OptionalDependencyError(
             f"Bulk optimization requires ASE {effective.optimizer}"
             + (" and FrechetCellFilter" if effective.relax_cell else "")
-            + ". Install CALM's scientific extras."
+            + ". Check the active Python environment and reinstall CALM "
+            "from the checkout or wheel."
         ) from exc
 
     def perform(resolved):

@@ -70,7 +70,7 @@ No authentication was needed for these six checkpoints. The :ref:`experimental F
 Install and run the first calculation
 -------------------------------------
 
-From the root of a checkout containing ``Potential.isolated``, use a native arm64 Conda installation and new prefix paths. The recipes use conda-forge and pip packages from PyPI. You can also activate your existing CALM science environment and skip the host creation and installation steps. Keep the host active while creating workers. For a different model, stop after the host import check and choose a :ref:`tested worker <sec-workers-other-tested-workers>`.
+From the root of a checkout containing ``Potential.isolated``, use a native arm64 Conda installation and new prefix paths. The recipes use conda-forge and pip packages from PyPI. You can also activate your existing CALM environment and skip the host creation and installation steps. Keep the host active while creating workers. For a different model, stop after the host import check and choose a :ref:`tested worker <sec-workers-other-tested-workers>`.
 
 .. code-block:: bash
 

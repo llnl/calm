@@ -7,15 +7,15 @@ The former standalone scripts now live in `in_memory/`. Choose this route for on
 From the checkout root in an activated environment, run
 
 ```bash
-python -m pip install -e ".[science]"
+python -m pip install -e .
 python examples/in_memory/build_without_project.py --work-dir examples/work/geometry
 ```
 
-The NumPy deformation example also runs with the base install. The build writes
+The geometry build writes
 a POSCAR and JSON companion under `examples/work/geometry/`. For a repeat,
 choose a fresh `--work-dir`. The Cu optimization also writes a
 fixed filename. To save and reopen the search, use
-[lesson 01](../with_project/README.md) with the project extra.
+[lesson 01](../with_project/README.md) in the same environment.
 
 ## Choose a script
 

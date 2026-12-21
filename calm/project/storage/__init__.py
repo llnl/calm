@@ -1,7 +1,7 @@
 """Optional snapshot storage foundation.
 
 Importing this package does not load SQLAlchemy. Access ``SnapshotStore`` or
-``open_snapshot_store`` to load the project extra on demand.
+``open_snapshot_store`` to load the database dependencies on demand.
 """
 
 from __future__ import annotations

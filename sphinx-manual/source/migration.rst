@@ -10,7 +10,7 @@ tagged installation separate.
 Preserve the original study
 ---------------------------
 
-The science extra now requires ``spglib==2.8.0``. The spglib version is
+The standard installation now requires ``spglib==2.8.0``. The spglib version is
 part of a material's standardization record and scientific identity.
 Projects saved with a different version may fail to reopen, even when the
 atomic coordinates match. CALM does not migrate these projects. Reopen
@@ -31,10 +31,10 @@ formats also have :doc:`compatibility limits <maintenance>`.
 Move calculations out of the project
 -------------------------------------
 
-In 1.0 the base installation included SQLAlchemy. The candidate requires
-only NumPy for the base API. Install the :doc:`science extra <install>`
-for the atomistic examples and add ``project`` for persistence.
-The source environment file is now ``environments/calm.yml``.
+The candidate uses one :doc:`standard installation <install>` for
+in-memory calculations, saved projects, tables and plots. SQLAlchemy is
+installed but no database is created unless you open a project. The source
+environment file is ``environments/calm.yml``.
 
 .. list-table::
    :header-rows: 1

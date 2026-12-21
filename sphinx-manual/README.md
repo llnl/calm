@@ -6,7 +6,7 @@ The build requires LaTeX with the `preview` and `stix2` packages and
 `dvisvgm` on PATH.
 
 ```sh
-python -m pip install -e ".[science,project,plot,dataframe]"
+python -m pip install -e ".[dev]"
 python -m pip install -r engineering/ci/requirements-sphinx-py312.txt
 python -m sphinx -j 1 -n -W --keep-going -b html -d build/doctrees sphinx-manual/source build/sphinx
 python engineering/documentation/add_sphinx_redirects.py build/sphinx

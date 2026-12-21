@@ -146,7 +146,7 @@ Calculator-backed workflow requirements
    * - Standalone structures, surfaces, matching, and geometry
      - None
    * - Snapshot persistence and saved queries
-     - Optional project extra (``SQLAlchemy``)
+     - None. Project storage uses SQLAlchemy from the standard installation.
    * - Material import
      - None
    * - Material optimization
@@ -237,7 +237,7 @@ Common provider failures
      - Use one of the five exact registered family names
    * - Optional dependency missing
      - Availability
-     - Install the matching environment or project extra
+     - Install the matching calculator provider or worker environment
    * - Calculator construction fails
      - Specification/upstream API
      - Check model, device, and option names against the selected provider

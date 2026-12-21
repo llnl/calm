@@ -79,7 +79,7 @@ def test_science_validator_rejects_mismatched_spglib(
     assert "spglib==2.8.0" in checks[0]["detail"]
 
 
-def test_validator_defaults_to_the_import_light_base(
+def test_validator_defaults_to_the_single_runtime(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = _module()
@@ -91,10 +91,14 @@ def test_validator_defaults_to_the_import_light_base(
     assert report["profile"] == "base"
     assert report["provider"] is None
     assert report["passed"] is True
-    assert calls == ["python", "distributions:numpy", "calm:False"]
+    assert calls == [
+        "python",
+        "distributions:ase,matplotlib,numpy,pandas,scipy,spglib,sqlalchemy",
+        "calm:False",
+    ]
 
 
-def test_validator_science_profile_adds_only_the_science_layer(
+def test_validator_science_profile_checks_the_same_runtime(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = _module()
@@ -105,13 +109,12 @@ def test_validator_science_profile_adds_only_the_science_layer(
     assert report["profile"] == "science"
     assert calls == [
         "python",
-        "distributions:numpy",
-        "distributions:ase,scipy,spglib",
+        "distributions:ase,matplotlib,numpy,pandas,scipy,spglib,sqlalchemy",
         "calm:False",
     ]
 
 
-def test_validator_runs_optional_project_smoke_when_extra_is_installed(
+def test_validator_science_profile_checks_project_reopen(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = _module()
@@ -123,7 +126,7 @@ def test_validator_runs_optional_project_smoke_when_extra_is_installed(
     assert calls[-1] == "calm:True"
 
 
-def test_validator_skips_optional_project_smoke_for_numpy_only_base(
+def test_validator_also_checks_project_reopen_in_the_default_profile(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = _module()
@@ -132,7 +135,7 @@ def test_validator_skips_optional_project_smoke_for_numpy_only_base(
 
     module.validate_environment(profile="base")
 
-    assert calls[-1] == "calm:False"
+    assert calls[-1] == "calm:True"
 
 
 def test_validator_provider_profile_adds_one_registered_provider(
@@ -147,8 +150,7 @@ def test_validator_provider_profile_adds_one_registered_provider(
     assert report["provider"] == "grace"
     assert calls == [
         "python",
-        "distributions:numpy",
-        "distributions:ase,scipy,spglib",
+        "distributions:ase,matplotlib,numpy,pandas,scipy,spglib,sqlalchemy",
         "distributions:tensorpotential",
         "required:",
         "any:",

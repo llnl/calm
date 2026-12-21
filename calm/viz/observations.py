@@ -246,7 +246,7 @@ def _energy(items, kind, x):
 
 
 def observations(source, kind, x, y):
-    # Detached provenance is drawable with just the plot extra.
+    # Detached provenance is drawable without opening a project.
     if (
         hasattr(source, "nodes")
         and hasattr(source, "edges")

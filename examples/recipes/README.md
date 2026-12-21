@@ -7,11 +7,10 @@ Choose a recipe to answer one diagnostic question. These modules are independent
 From the checkout root, run
 
 ```bash
-python -m pip install -e ".[science]"
+python -m pip install -e .
 python -m examples.recipes.diagnose_search_bounds
 ```
 
-For the saved geometry and relaxation recipes install `python -m pip install -e ".[science,project]"`.
 Each command writes under `examples/work/<recipe-name>/outputs/`, with hyphens
 in the recipe name. For example, look in `examples/work/diagnose-search-bounds/outputs/`.
 
@@ -34,9 +33,9 @@ Choose the slab thickness before matching. Compare both retained geometries at
 the same registry, inspect both contacts, then export the intended occurrence.
 For a saved study, check lineage and verify the files after reopening.
 
-The first two recipes do not need project storage. The third needs the
-`project` extra but no calculator. The fourth needs the `project` extra
-and uses EMT from ASE; no external calculations or models are required.
+The first two recipes do not create a project. The third uses a project
+but no calculator. The fourth uses a project and ASE EMT; it does not
+require an external calculator or model file.
 For the fourth recipe, keep the trajectory alongside the saved study;
 verification checks the external file.
 

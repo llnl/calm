@@ -2,8 +2,8 @@
   "about": {
     "description_lines": [
       "CALM constructs periodic coherent interfaces from explicit bulk structures.",
-      "The package base requires NumPy. Install atomistic dependencies for geometry;",
-      "install optional SQLAlchemy project support for snapshots and saved queries."
+      "The default package supports modeling, saved projects, tables, and plots.",
+      "Install calculator-provider environments separately."
     ],
     "dev_url": "https://czgitlab.llnl.gov/weitzner/calm",
     "doc_url": "https://llnl.github.io/calm/",
@@ -12,6 +12,9 @@
   },
   "build": {
     "authority": "meta_yaml_script",
+    "entry_points": [
+      "calm = calm.project.cli:main"
+    ],
     "noarch": "python",
     "number": 0,
     "script": "{{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation",
@@ -20,7 +23,7 @@
   "dependency_policy": {
     "host": "python + pip + pyproject.build-system.requires",
     "run": "python + pyproject.project.dependencies",
-    "science": "not_bundled"
+    "science": "included"
   },
   "license_policy_authority": "engineering/architecture/current-python-distribution.json#license_policy",
   "maintainers": [

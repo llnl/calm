@@ -502,18 +502,9 @@
     ],
     "package_version": "1.0.0",
     "requires_python": ">=3.11,<3.13",
-    "base_install": "NumPy only; import the standalone top-level API without atomistic or project extras",
-    "install_qualified_extras": [
-      "science",
-      "project",
-      "dataframe",
-      "plot",
-      "viz"
-    ],
-    "maintainer_extras": [
-      "dev",
-      "docs"
-    ],
+    "base_install": "One install for in-memory modeling, saved projects, pandas tables, and Matplotlib plots",
+    "install_qualified_extras": [],
+    "maintainer_extras": ["dev"],
     "dependency_tracks": [
       "current",
       "minimum-direct"

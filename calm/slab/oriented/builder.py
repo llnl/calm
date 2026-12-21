@@ -74,7 +74,7 @@ if TYPE_CHECKING:
 try:
     from ase import Atoms
     from ase.build import make_supercell
-except ImportError:  # pragma: no cover - exercised without the science extra
+except ImportError:  # pragma: no cover - missing required dependency
     Atoms = Any  # type: ignore[misc,assignment]
     make_supercell = None  # type: ignore[assignment]
 

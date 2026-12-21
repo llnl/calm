@@ -3,7 +3,7 @@ Comparing interface candidates
 
 An index limit of 20 gives 429 LiF/Li₂O matches. Four belong to the Pareto front. This example applies a second strain limit to those four matches and builds one of the three that remain.
 
-The :download:`standalone script <../examples/compare.py>` requires the ``science`` and ``project`` extras. Run ``python compare.py`` in an empty directory. It writes to ``my-candidate-comparison/``. Add the plot extra and set ``plot=True`` to generate the figure.
+The :download:`standalone script <../examples/compare.py>` runs with the standard CALM installation. Run ``python compare.py`` in an empty directory. It writes to ``my-candidate-comparison/``. Set ``plot=True`` to generate the figure.
 
 Each point on the plot represents one or more ways to pair the LiF and Li₂O surface lattices. Moving right adds atoms to the periodic cell. Moving down reduces the mismatch between the two **unstrained** in-plane supercells. The example runs without a calculator.
 
@@ -46,7 +46,7 @@ For the **88-atom match**, five LiF surface cells give an edge of 6.4565 Å and 
 Run the example
 ---------------
 
-Run from the checkout root with the ``science`` and ``project`` extras installed.
+Run from the checkout root after installing CALM.
 
 .. code-block:: bash
 
@@ -59,7 +59,7 @@ Choose an unused work directory for the script.
    python examples/with_project/02_compare_candidates.py \
      --work-dir examples/work/compare-candidates
 
-For a PNG plot, install the plotting extra and use a fresh work directory.
+For a PNG plot, use a fresh work directory.
 
 .. code-block:: bash
 
@@ -72,7 +72,7 @@ For a PNG plot, install the plotting extra and use a fresh work directory.
 Search a larger candidate space
 -------------------------------
 
-Read ``run()`` in ``examples/with_project/02_compare_candidates.py``. To follow the excerpts in a notebook, start in a fresh directory. Set ``plot = True`` if you have the ``plot`` extra and want a PNG.
+Read ``run()`` in ``examples/with_project/02_compare_candidates.py``. To follow the excerpts in a notebook, start in a fresh directory. Set ``plot = True`` if you want a PNG.
 
 .. code-block:: python
 

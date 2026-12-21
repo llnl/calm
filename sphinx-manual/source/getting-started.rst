@@ -2,11 +2,11 @@ Getting started
 ===============
 
 This example constructs a periodic LiF(100)/Li₂O(100) interface and writes
-the unrelaxed structure to a POSCAR. Install the science extra as described
+the unrelaxed structure to a POSCAR. Install CALM as described
 in :doc:`install`, then run the :download:`complete script <../examples/interface.py>`
 from an empty directory with ``python interface.py``. It writes ``POSCAR``
 there using ASE. For occurrence metadata and a project you can reopen,
-follow :doc:`first-interface` with the science and project extras.
+follow :doc:`first-interface` in the same environment.
 
 Surface slabs
 -------------

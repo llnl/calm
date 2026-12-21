@@ -10,7 +10,7 @@ Lesson 03 starts a separate Cu/Ni calculation with ASE EMT.
 From the checkout root in an activated environment, run
 
 ```bash
-python -m pip install -e ".[science,project]"
+python -m pip install -e .
 python examples/with_project/01_first_interface.py
 ```
 
@@ -82,7 +82,7 @@ Compare the 88-atom and 224-atom choices. Try `strain_limit = 0.01` in a
 fresh run and inspect `selected.vasp`. If no match qualifies, the script
 stops and leaves the saved search available.
 
-For a plot, install the `plot` extra and add `--plot` to the command above.
+For a plot, add `--plot` to the command above.
 Choose a new `--work-dir` if you already ran this example.
 `search.plot("pareto")` highlights the full front in `outputs/candidate-pareto.png`.
 [Explore the selection rules](../../sphinx-manual/source/compare.rst)

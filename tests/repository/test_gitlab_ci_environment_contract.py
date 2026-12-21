@@ -208,7 +208,7 @@ def test_test_requirements_exclude_unrelated_interactive_and_docs_tools() -> Non
         if line.strip() and not line.lstrip().startswith("#")
     ]
 
-    assert "-e .[science,project,dataframe,plot]" in requirements
+    assert "-e ." in requirements
     assert any(line.startswith("pytest>=") for line in requirements)
     assert "ruff==0.15.22" in requirements
     for excluded in ("jupyter", "notebook", "sphinx", "mkdocs", "twine", "build>="):

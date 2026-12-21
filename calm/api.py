@@ -14,13 +14,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:  # pragma: no cover - static-analysis imports only
     pass
 
-_OPTIONAL_DEP_INSTALL_HINTS: dict[str, str] = {
-    "ase": 'python -m pip install "calm[science]"',
-    "scipy": 'python -m pip install "calm[science]"',
-    "spglib": 'python -m pip install "calm[science]"',
-    "matplotlib": 'python -m pip install "calm[plot]"',
-    "sqlalchemy": 'python -m pip install "SQLAlchemy>=2,<3"',
-}
+_RUNTIME_DEPENDENCIES = frozenset({"ase", "scipy", "spglib", "matplotlib", "sqlalchemy"})
 
 # Name -> (module path, attribute name). This is the sole runtime registry for
 # supported ``calm.<name>`` attributes.  The order below is the teaching order
@@ -171,17 +165,17 @@ def _validate_contract() -> None:
 _validate_contract()
 
 
-def _raise_optional_dependency_error(
+def _raise_missing_runtime_dependency(
     *,
     missing: str,
     symbol: str,
     module_path: str,
     err: BaseException,
 ) -> None:
-    hint = _OPTIONAL_DEP_INSTALL_HINTS.get(missing, f"pip install {missing}")
     raise ImportError(
-        f"Optional dependency {missing!r} is required to use calm.{symbol} "
-        f"(needed to import {module_path!r}).\nInstall it with: {hint}"
+        f"Required dependency {missing!r} is unavailable for calm.{symbol} "
+        f"(needed to import {module_path!r}). Check the active Python "
+        "environment and reinstall CALM from the checkout or wheel."
     ) from err
 
 
@@ -204,8 +198,8 @@ def _resolve_optional_target(name: str, target: tuple[str, str]) -> Any:
     except ModuleNotFoundError as exc:
         missing_name = exc.name or ""
         missing_root = missing_name.split(".", maxsplit=1)[0]
-        if missing_root in _OPTIONAL_DEP_INSTALL_HINTS:
-            _raise_optional_dependency_error(
+        if missing_root in _RUNTIME_DEPENDENCIES:
+            _raise_missing_runtime_dependency(
                 missing=missing_root,
                 symbol=name,
                 module_path=module_path,

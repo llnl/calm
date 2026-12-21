@@ -309,10 +309,6 @@ def validate_environment(
     _check_distribution_imports(
         checks, dependency_profiles["base"]["imports"]
     )
-    if selected_profile in {"science", "provider"}:
-        _check_distribution_imports(
-            checks, dependency_profiles["science"]["imports"]
-        )
 
     expected_environment: str | None = None
     if provider is not None:
@@ -328,7 +324,6 @@ def validate_environment(
 
     project_smoke = (
         bool(validation["project_smoke"])
-        and selected_profile in {"science", "provider"}
         and _module_available("sqlalchemy")
     )
     _check_calm_installation(

@@ -3,7 +3,7 @@ Work of adhesion of Cu and Ni
 
 For a coherent Cu(100)/Ni(100) interface, the work of adhesion is the energy released per unit area when two relaxed slabs join at fixed in-plane lattice vectors.
 
-The :download:`standalone script <../examples/adhesion.py>` requires the ``science`` and ``project`` extras. Run ``python adhesion.py`` in an empty directory. It prints the work of adhesion in J/m² and writes a project and a registry table under ``my-cu-ni-calculation/``. The additional energy and convergence tables below come from checkout lesson 03.
+The :download:`standalone script <../examples/adhesion.py>` runs with the standard CALM installation. Run ``python adhesion.py`` in an empty directory. It prints the work of adhesion in J/m² and writes a project and a registry table under ``my-cu-ni-calculation/``. The additional energy and convergence tables below come from checkout lesson 03.
 
 Separation breaks **both periodic Cu/Ni contacts**. The joined state is one relaxed bicrystal. The separated state consists of two slabs, each relaxed independently in vacuum with the same in-plane cell as the bicrystal. The script uses ASE EMT for all three calculations.
 
@@ -28,7 +28,7 @@ The joined bar below represents the four-atom cell on the left. The two segments
 Run the example
 ---------------
 
-Use the ``science`` and ``project`` extras and run from the checkout root. ASE includes EMT. Check that you can create the calculator.
+After installing CALM, run from the checkout root. ASE includes EMT. Check that you can create the calculator.
 
 .. code-block:: bash
 

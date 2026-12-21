@@ -14,12 +14,15 @@ authors = [
   { name = "Stephen Weitzner", email = "weitzner1@llnl.gov" },
 ]
 
-# Core dependencies for scientific APIs. Project storage is an optional extra.
-# Atomistic construction, symmetry, tables, plotting, and calculators remain
-# explicit extras so a base installation can perform scientific geometry without
-# silently installing project persistence or provider runtimes.
+# Default installation supports geometric modeling, saved projects, tables, and plots.
 dependencies = [
-    "numpy>=1.26,<3",
+  "numpy>=1.26,<3",
+  "scipy>=1.11.2,<2",
+  "ase>=3.25,<4",
+  "spglib==2.8.0",
+  "sqlalchemy>=2.0,<3",
+  "matplotlib>=3.8,<4",
+  "pandas>=2.1.4,<3",
 ]
 
 keywords = [
@@ -45,31 +48,6 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-project = ["sqlalchemy>=2.0,<3"]
-# Atomistic and crystallographic workflows.
-science = [
-  "scipy>=1.11.2,<2",
-  "ase>=3.25,<4",
-  "spglib==2.8.0",
-]
-
-# Optional tabular and visualization helpers.
-dataframe = ["pandas>=2.1,<3"]
-plot = ["matplotlib>=3.8,<4"]
-viz = [
-  "matplotlib>=3.8,<4",
-  "seaborn",
-  "plotly",
-]
-
-# Docs toolchain (optional): use the pinned Python 3.12 profile for publication.
-docs = [
-  "Sphinx>=8.1.3,<9",
-  "pydata-sphinx-theme==0.16.1",
-  "beautifulsoup4>=4.12,<5",
-]
-
-
 # Developer / test tooling.
 dev = [
   "pytest>=7",

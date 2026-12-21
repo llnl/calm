@@ -148,8 +148,8 @@ Using CALM
 ----------
 
 :doc:`getting-started`
-   With the science extra, choose surfaces, search, build and export one geometry.
-   See :doc:`first-interface` for the route that also saves and reopens a study. That route uses the science and project extras.
+   Choose surfaces, search, build and export one geometry.
+   See :doc:`first-interface` for the route that also saves and reopens a study. Both routes use the same installation.
 
 :doc:`Surfaces <surfaces>` and :doc:`lattice matching <matching>`
    Select terminations, bound the strain and compare candidate supercells.
@@ -174,9 +174,9 @@ CALM in a Python 3.11–3.12 environment.
 
 .. code-block:: console
 
-   $ python -m pip install -e ".[science]"
+   $ python -m pip install -e .
 
-See :doc:`install` for Conda and optional dependencies. The following example constructs a four-repeat LiF(100) slab and prints
+See :doc:`install` for Conda, local wheels and calculator providers. The following example constructs a four-repeat LiF(100) slab and prints
 the number of atoms. :download:`Download the script <../examples/quick.py>`.
 
 .. literalinclude:: ../examples/quick.py

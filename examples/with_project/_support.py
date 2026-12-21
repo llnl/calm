@@ -19,7 +19,7 @@ def parse_args(lesson: str, description: str, *, with_plot: bool = False) -> arg
         help="delete the chosen work directory and its contents before running",
     )
     if with_plot:
-        parser.add_argument("--plot", action="store_true", help="export a Pareto plot with the plot extra")
+        parser.add_argument("--plot", action="store_true", help="export a Pareto plot")
     return parser.parse_args()
 
 

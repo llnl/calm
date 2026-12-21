@@ -39,9 +39,10 @@ def validate_atoms(
 
     try:
         from ase import Atoms
-    except ImportError as exc:  # pragma: no cover - ASE is an optional dependency
+    except ImportError as exc:  # pragma: no cover - missing required dependency
         raise RuntimeError(
-            "ASE is required for atoms validation. Install with `pip install ase`."
+            "ASE is required for atoms validation. Check the active Python "
+            "environment and reinstall CALM from the checkout or wheel."
         ) from exc
 
     ctx = f" for {context}" if context else ""

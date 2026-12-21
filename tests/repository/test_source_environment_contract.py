@@ -55,30 +55,24 @@ def test_source_environment_contract_is_exact_and_current() -> None:
         "provider",
         "science",
     ]
-    assert payload["dependency_profiles"]["base"]["imports"] == {"numpy": "numpy"}
+    assert set(payload["dependency_profiles"]) == {"base"}
+    assert set(payload["dependency_profiles"]["base"]["imports"]) == {
+        "ase", "matplotlib", "numpy", "pandas", "scipy", "spglib", "sqlalchemy",
+    }
     assert payload["validation"]["project_smoke"] is True
 
 
 def test_environment_recipes_are_pyproject_derived_runtime_layers() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
-    shared = [*project["dependencies"], *project["optional-dependencies"]["science"]]
-    documentation = project["optional-dependencies"]["docs"]
-    assert "Sphinx>=8.1.3,<9" in documentation
     assert "Sphinx>=8.1.3,<9" in project["optional-dependencies"]["dev"]
-    assert project["dependencies"] == ["numpy>=1.26,<3"]
-    assert project["optional-dependencies"]["project"] == ["sqlalchemy>=2.0,<3"]
     assert sorted(ENVIRONMENTS.glob("*.yml")) == [ENVIRONMENTS / "calm.yml"]
     text = (ENVIRONMENTS / "calm.yml").read_text(encoding="utf-8")
     assert f"  - python{project['requires-python']}" in text
     assert "  - conda-forge\n  - nodefaults\n" in text
-    for requirement in shared:
+    for requirement in project["dependencies"]:
         assert f"  - {requirement}\n" in text
-    assert "Sphinx" in text
-    assert text.split("  - pip:\n")[1].splitlines() == [
-        f"      - {requirement}" for requirement in documentation
-    ]
-    for excluded in ("jupyter", "notebook", "pytest", "matplotlib", "pandas"):
+    for excluded in ("Sphinx", "jupyter", "notebook", "pytest", "plotly", "seaborn"):
         assert excluded not in text
 
 

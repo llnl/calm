@@ -9,7 +9,7 @@ Snapshot projects
 
 A local project stores named snapshots of inputs, searches and results. Standalone calculations and ASE export do not require a project.
 
-The :download:`standalone script <../examples/projects.py>` creates both copper projects used in the following sections. Install the ``science`` and ``project`` extras and run it in an empty directory.
+The :download:`standalone script <../examples/projects.py>` creates both copper projects used in the following sections. After installing CALM, run it in an empty directory.
 
 .. _sec-projects-choose-the-project-scope:
 

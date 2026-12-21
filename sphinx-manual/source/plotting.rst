@@ -16,7 +16,7 @@ The :download:`standalone script <../examples/plotting.py>` creates a search and
 Plot scientific observations
 ----------------------------
 
-Install the optional ``calm[plot]`` dependencies for plotting. Use an object's ``plot()`` method or pass the same object to ``calm.plot()``. Both return a view of the existing data. A plot leaves the order of the population intact.
+Matplotlib is included in the standard CALM installation. Use an object's ``plot()`` method or pass the same object to ``calm.plot()``. Both return a view of the existing data. A plot leaves the order of the population intact.
 
 .. code-block:: python
 
@@ -68,7 +68,7 @@ For a file-only session, select a headless backend with ``MPLBACKEND=Agg`` befor
 Select exact candidates across plots
 ------------------------------------
 
-For this example install the ``project`` extra as well as ``plot``. Keep the returned views while exploring. Link views of the same ordered occurrences. Use a candidate inventory to save a fixed selection in a project. The example makes a reproducible choice even in a headless script.
+Keep the returned views while exploring. Link views of the same ordered occurrences. Use a candidate inventory to save a fixed selection in a project. The example makes a reproducible choice even in a headless script.
 
 .. code-block:: python
 

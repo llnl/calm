@@ -7,12 +7,17 @@ partitioning, registry refinement, relaxation, and reference-based energetics.
 Snapshot projects are optional.
 
 Both routes use bundled LiF/Li₂O structures and run without a calculator.
-Run the commands from the checkout root.
+Install CALM once from the checkout root in a Python 3.11 or 3.12 environment:
+
+```bash
+python -m pip install -e .
+```
+
+Then choose how to run the calculation.
 
 **Build and export one geometry**
 
 ```bash
-python -m pip install -e ".[science]"
 python examples/in_memory/build_without_project.py --work-dir examples/work/geometry
 ```
 
@@ -23,7 +28,6 @@ Choose a fresh `--work-dir` to repeat the run.
 **Save and reopen a study**
 
 ```bash
-python -m pip install -e ".[science,project]"
 python examples/with_project/01_first_interface.py \
   --work-dir examples/work/first-interface
 ```
@@ -41,17 +45,20 @@ The [Sphinx manual](sphinx-manual/README.md) is the sole documentation
 source. Use its instructions to build, preview, and check documentation
 changes.
 
-## Install optional components
+## Installation and calculator providers
 
-The base package requires NumPy. Install `.[science]` for ASE-based geometry
-workflows and add `.[project]` when snapshots and saved queries are
-needed. Optional dataframe and plotting helpers are `.[dataframe]` and
-`.[plot]`/`.[viz]`; registered calculator provider extras are `.[grace]`,
-`.[mace]`, and `.[chgnet]`. LAMMPS uses an external runtime and potential files.
-Developer/testing tools and the strict documentation toolchain are `.[dev]`
-and `.[docs]`. Registered calculator families include ASE, CHGNet, GRACE, MACE,
-and LAMMPS; provider packages are optional and LAMMPS additionally needs its
-external runtime and parameter files.
+A standard install provides NumPy, SciPy, ASE, spglib, SQLAlchemy, pandas,
+and Matplotlib. The same installation supports in-memory calculations,
+saved projects, tables, and plots. Creating a project is optional.
+
+See [installation](sphinx-manual/source/install.rst) for a local wheel or
+a Conda environment for the source checkout. The source environment
+file is not a published Conda package.
+
+The `grace`, `mace`, and `chgnet` extras remain available for their
+respective calculator providers. ASE provides EMT in the standard install.
+LAMMPS also requires an external runtime and parameter files. The `dev`
+extra adds development, test, and documentation tooling.
 
 ## Find documentation
 
@@ -83,17 +90,21 @@ from retained scientific inputs.
 See [installation](sphinx-manual/source/install.rst), [the user guide](sphinx-manual/source/index.rst), and the
 [generated API reference](sphinx-manual/source/api.rst). The source checkout
 targets Python 3.11–3.12 on macOS arm64 and Linux x86-64.
-CALM is released under the MIT license.
+CALM is licensed under the MIT license.
 
-The `science` extra requires `spglib==2.8.0`. Projects saved
+CALM requires `spglib==2.8.0`. Projects saved
 with a different spglib version may fail to reopen. CALM does not migrate them.
 
 ## Unreleased
 
+The default installation includes dependencies for interface construction,
+saved projects, pandas tables, and Matplotlib plots. Development tools and
+machine-learning calculator providers remain separate.
+
 [Moving from 1.0 to 2.0](sphinx-manual/source/migration.rst) describes the
 standalone scientific API, optional snapshot projects and the change from
 boundary vacuum to a second periodic contact. Preserve 1.0 projects with
-their original environment. New projects require the `project` extra.
+their original environment.
 
 The [minimum-based tie-break](sphinx-manual/source/ranking.rst#choosing-a-representative)
 can change the selected supercell maps, contact geometry and shortlist.

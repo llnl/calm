@@ -2,17 +2,15 @@
   "dependency_profiles": {
     "base": {
       "imports": {
-        "numpy": "numpy"
+        "ase": "ase",
+        "matplotlib": "matplotlib",
+        "numpy": "numpy",
+        "pandas": "pandas",
+        "scipy": "scipy",
+        "spglib": "spglib",
+        "sqlalchemy": "sqlalchemy"
       },
       "source": "project.dependencies"
-    },
-    "science": {
-      "imports": {
-        "ase": "ase",
-        "scipy": "scipy",
-        "spglib": "spglib"
-      },
-      "source": "project.optional-dependencies.science"
     }
   },
   "owned_files": [
@@ -97,14 +95,12 @@
     "include_pip": true,
     "provider_dependency_source": "project.optional-dependencies",
     "shared_dependency_profiles": [
-      "base",
-      "science"
+      "base"
     ]
   },
   "recipes": {
     "calm.yml": {
-      "environment_name": "calm",
-      "pip_extra": "docs"
+      "environment_name": "calm"
     }
   },
   "schema_version": "calm.source_environments.v1",

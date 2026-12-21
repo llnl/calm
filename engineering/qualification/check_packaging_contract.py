@@ -48,37 +48,27 @@ MINIMUM_CONSTRAINTS = (
     / "minimum-py311-py312.txt"
 )
 EXPECTED_PYTHON = ">=3.11,<3.13"
-EXPECTED_BASE = {"numpy"}
-EXPECTED_BASE_REQUIREMENTS = {"numpy>=1.26,<3"}
-EXPECTED_SCIENCE_REQUIREMENTS = {
+EXPECTED_BASE_REQUIREMENTS = {
+    "numpy>=1.26,<3",
     "scipy>=1.11.2,<2",
     "ase>=3.25,<4",
     "spglib==2.8.0",
+    "sqlalchemy>=2.0,<3",
+    "matplotlib>=3.8,<4",
+    "pandas>=2.1.4,<3",
 }
+EXPECTED_BASE = {"numpy", "scipy", "ase", "spglib", "sqlalchemy", "matplotlib", "pandas"}
 EXPECTED_MINIMUM_REQUIREMENTS = {
     "numpy==1.26.0",
     "scipy==1.11.2",
     "ase==3.25.0",
     "spglib==2.8.0",
+    "sqlalchemy==2.0.0",
+    "matplotlib==3.8.0",
+    "pandas==2.1.4",
 }
-EXPECTED_EXTRAS = {
-    "project",
-    "science",
-    "dataframe",
-    "plot",
-    "viz",
-    "docs",
-    "dev",
-    "grace",
-    "mace",
-    "chgnet",
-}
+EXPECTED_EXTRAS = {"dev", "grace", "mace", "chgnet"}
 EXTRA_DEPENDENCIES = {
-    "project": {"sqlalchemy"},
-    "science": {"scipy", "ase", "spglib"},
-    "dataframe": {"pandas"},
-    "plot": {"matplotlib"},
-    "viz": {"matplotlib", "seaborn", "plotly"},
     "grace": {"tensorpotential"},
     "mace": {"mace-torch"},
     "chgnet": {"chgnet"},
@@ -418,13 +408,6 @@ def validate() -> dict[str, object]:
             "dev extra is missing release qualification prerequisites: "
             + ", ".join(missing_dev)
         )
-    if set(extras.get("science", ())) != EXPECTED_SCIENCE_REQUIREMENTS:
-        errors.append(
-            "science dependency bounds must be exact: "
-            f"expected {sorted(EXPECTED_SCIENCE_REQUIREMENTS)}, "
-            f"observed {sorted(extras.get('science', ()))}"
-        )
-
     build_requirements = set(data.get("build-system", {}).get("requires", ()))
     if build_requirements != {"setuptools>=84.1.0", "wheel"}:
         errors.append(
@@ -434,7 +417,7 @@ def validate() -> dict[str, object]:
     if setuptools_config.get("include-package-data") is not False:
         errors.append(
             "tool.setuptools.include-package-data must be false; CALM currently "
-            "ships Python package sources only"
+            "ships Python modules and explicit tutorial data"
         )
     if setuptools_config.get("zip-safe") is not False:
         errors.append("tool.setuptools.zip-safe must be false")
@@ -451,10 +434,10 @@ def validate() -> dict[str, object]:
 
     minimum_requirements = _minimum_constraints()
     minimum = _minimum_names(minimum_requirements)
-    required_minimum = EXPECTED_BASE | EXTRA_DEPENDENCIES["science"]
+    required_minimum = EXPECTED_BASE
     if minimum != required_minimum:
         errors.append(
-            "minimum dependency constraints must cover exactly base + science: "
+            "minimum dependency constraints must cover exactly the default installation: "
             f"expected {sorted(required_minimum)}, observed {sorted(minimum)}"
         )
     if minimum_requirements != EXPECTED_MINIMUM_REQUIREMENTS:

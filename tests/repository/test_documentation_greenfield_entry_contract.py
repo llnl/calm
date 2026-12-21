@@ -149,7 +149,7 @@ def test_live_install_page_matches_supported_python_and_spglib() -> None:
     text = (ROOT / "sphinx-manual/source/install.rst").read_text(encoding="utf-8")
     assert pyproject["project"]["requires-python"] == ">=3.11,<3.13"
     assert "Python 3.11–3.12" in text
-    assert "spglib==2.8.0" in pyproject["project"]["optional-dependencies"]["science"]
+    assert "spglib==2.8.0" in pyproject["project"]["dependencies"]
     assert "spglib==2.8.0" in text
 
 

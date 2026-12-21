@@ -1,31 +1,26 @@
 # CALM source environment
 
-Use Python 3.11–3.12 on macOS arm64 or Linux x86-64. The source environment
-and the `science` extra both require `spglib==2.8.0`. The Conda specification installs the
-scientific dependencies from conda-forge and the Sphinx tools from the
-Python `docs` extra via pip. The version ranges in `pyproject.toml` and
-`calm.yml` are not lock files. The separate [package build
-recipe](../conda-recipe/README.md) builds the base package, which requires NumPy only.
+Use Python 3.11–3.12 on macOS arm64 or Linux x86-64. The standard
+installation and the Conda source environment require `spglib==2.8.0`.
+Both provide NumPy, SciPy, ASE, spglib, SQLAlchemy, pandas and Matplotlib.
+Creating a snapshot project is optional.
 
-## Base package only
+The environment file supplies dependencies from conda-forge but does not
+install CALM. The separate [package build recipe](../conda-recipe/README.md)
+builds an installable CALM package. No public Conda artifact for this
+candidate is available yet. The version ranges in `pyproject.toml` and
+`calm.yml` are not lock files.
 
-A plain Python environment is sufficient for importing the standalone API and
-using dependency-light scientific operations:
+## Install from source with pip
+
+From the checkout root in an activated Python environment, run:
 
 ```bash
 python -m pip install -e .
 python environments/validate_environment.py --profile base
 ```
 
-The base package does not install ASE, SciPy, spglib, plotting tools, notebooks,
-documentation tools, SQLAlchemy, or calculator runtimes. Install
-`python -m pip install -e ".[project]"` for optional snapshot persistence,
-campaigns, and datasets. Install `.[science]` for atomistic geometry operations.
-
-## Create the CALM environment
-
-The shared environment supports geometry, crystallography, matching,
-ASE calculators and the manual.
+## Create the Conda source environment
 
 ```bash
 conda env create -f environments/calm.yml
@@ -34,9 +29,9 @@ python -m pip install -e . --no-deps
 python environments/validate_environment.py --profile science
 ```
 
-To save projects or run the numbered lessons, install the optional
-`calm[project]` dependencies with
-`python -m pip install -e ".[project]"`.
+Conda already supplies the runtime dependencies, so pip need not install
+them again. The `base` and `science` validation profiles both check the
+standard runtime.
 
 ## Build the manual
 
@@ -74,8 +69,9 @@ library, model file, accelerator driver, or scientific parameterization.
 
 CALM does not maintain a generic GPU recipe. CUDA, ROCm, Apple MPS, TensorFlow,
 and PyTorch accelerator installation must follow the selected provider's
-upstream instructions. Install that provider stack in a dedicated environment,
-then install CALM without asking pip to resolve it again:
+upstream instructions. Supply the standard CALM dependencies in a dedicated
+environment, then install the provider stack there. Once both sets of
+dependencies are present, install CALM without resolving them again:
 
 ```bash
 python -m pip install -e . --no-deps

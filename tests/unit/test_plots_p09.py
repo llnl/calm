@@ -30,7 +30,7 @@ c=calm.Material.from_ase(calm.tutorial_structure('cu'))
 assert c.formula
 for fn in (lambda: calm.plot(c), c.plot):
     try: fn()
-    except ImportError as exc: assert 'calm[plot]' in str(exc)
+    except ImportError as exc: assert 'reinstall CALM from the checkout or wheel' in str(exc)
     else: raise AssertionError()
 """
     subprocess.run([sys.executable, "-c", script], check=True)

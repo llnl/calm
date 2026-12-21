@@ -158,12 +158,14 @@ class InventoryPage(Sequence[InventoryEntry]):
         return tuple(entry.to_dict() for entry in self)
 
     def to_dataframe(self):
-        """Convert this page alone. pandas is an optional dependency."""
+        """Convert this page alone to a pandas DataFrame."""
         try:
             import pandas as pd
         except ImportError as exc:
             raise ImportError(
-                "to_dataframe() requires pandas. Use to_rows() without pandas."
+                "to_dataframe() requires pandas. Check the active Python "
+                "environment and reinstall CALM from the checkout or wheel. "
+                "Use to_rows() to obtain plain Python records."
             ) from exc
         return pd.DataFrame.from_records(self.to_rows())
 

@@ -18,7 +18,7 @@ optimizations and reruns matching to regenerate the enumeration audits. Existing
 
 Required installation extras::
 
-    python -m pip install -e ".[science,project,plot,grace]"
+    python -m pip install -e ".[grace]"
 
 Generated artifacts are written below ``WORK_DIR / "outputs-grace-eps020"``.
 """

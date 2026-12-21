@@ -60,7 +60,7 @@ _RECIPE_POLICY_KEYS = frozenset(
         "shared_dependency_profiles",
     }
 )
-_RECIPE_KEYS = frozenset({"environment_name", "pip_extra"})
+_RECIPE_KEYS = frozenset({"environment_name"})
 _VALIDATION_KEYS = frozenset(
     {
         "default_profile",
@@ -114,8 +114,6 @@ _REQUIRED_README_FRAGMENTS = (
     "python environments/validate_environment.py --provider",
     "external lammps runtime",
     "not lock files",
-    "numpy only",
-    "calm[project]",
     "sqlalchemy",
 )
 _FORBIDDEN_README_FRAGMENTS = (
@@ -347,8 +345,8 @@ def validate(
     recipes = _mapping(contract, "recipes", None, errors)
     validation = _mapping(contract, "validation", _VALIDATION_KEYS, errors)
 
-    if set(dependency_profiles) != {"base", "science"}:
-        errors.append("dependency_profiles must contain exactly base and science")
+    if set(dependency_profiles) != {"base"}:
+        errors.append("dependency_profiles must contain exactly base")
     if set(recipes) != _EXPECTED_RECIPES:
         errors.append("the sole source environment must be calm.yml")
 
@@ -409,9 +407,9 @@ def validate(
     shared_profiles = _string_list(
         recipe_policy, "shared_dependency_profiles", errors
     )
-    if shared_profiles != ["base", "science"]:
+    if shared_profiles != ["base"]:
         errors.append(
-            "recipe_policy.shared_dependency_profiles must be ['base', 'science']"
+            "recipe_policy.shared_dependency_profiles must be ['base']"
         )
     if recipe_policy.get("include_pip") is not True:
         errors.append("recipe_policy.include_pip must be true")
@@ -564,20 +562,15 @@ def validate(
         if list(raw_recipe) != sorted(raw_recipe):
             errors.append(f"recipe {recipe_name!r} keys must be sorted")
         environment_name = raw_recipe.get("environment_name")
-        if raw_recipe.get("pip_extra") != "docs":
-            errors.append(f"{recipe_name} must include the docs extra")
         if not isinstance(environment_name, str) or not environment_name:
             errors.append(f"recipe {recipe_name!r} environment_name is invalid")
             continue
-        pip_requirements = _requirements_for_source(
-            project, "project.optional-dependencies.docs", errors
-        )
         expected_text = _expected_recipe(
             environment_name=environment_name,
             channels=channels,
             python_spec=python_spec,
             shared_requirements=shared_requirements,
-            pip_requirements=pip_requirements,
+            pip_requirements=[],
             include_pip=recipe_policy.get("include_pip") is True,
         )
         recipe_path = environment_dir / recipe_name

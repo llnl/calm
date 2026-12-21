@@ -1,6 +1,6 @@
 """Build and export a LiF/Li2O interface without a Project or calculator.
 
-Run in a fresh directory after installing CALM with its science extra.
+Run in a fresh directory after installing CALM.
 Use the path to this script from your checkout.
 """
 

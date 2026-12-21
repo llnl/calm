@@ -9,13 +9,23 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
+import sys
 from typing import Any, Mapping
 
 
 EXPECTED_NAME = "calm"
 EXPECTED_BUILD_NUMBER = 0
 EXPECTED_SUBDIR = "noarch"
-EXPECTED_DEPENDENCIES = {"numpy", "python"}
+EXPECTED_DEPENDENCIES = {
+    "ase", "matplotlib", "numpy", "pandas", "python", "scipy", "spglib", "sqlalchemy"
+}
+_TUTORIAL_FILES = {
+    "calm/data/tutorials/cu.json",
+    "calm/data/tutorials/lif.json",
+    "calm/data/tutorials/li2o.json",
+    "calm/data/tutorials/ni.json",
+}
 _DEPENDENCY_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)")
 _DIST_INFO_RE = re.compile(r"^calm-[^/]+\.dist-info/")
 
@@ -77,7 +87,11 @@ def _record_projection(record: Mapping[str, Any]) -> dict[str, object]:
             and item.endswith(".pyc")
         )
     ]
-    assert non_python_package_files == [], non_python_package_files
+    actual_data = set(non_python_package_files)
+    assert actual_data == _TUTORIAL_FILES, {
+        "missing": sorted(_TUTORIAL_FILES - actual_data),
+        "unexpected": sorted(actual_data - _TUTORIAL_FILES),
+    }
     forbidden = [
         item
         for item in installed
@@ -123,6 +137,18 @@ def main() -> None:
         ) from exc
     assert callable(calm.SearchSettings)
     assert calm.SearchSettings().max_principal_strain == 0.10
+
+    import spglib
+
+    assert spglib.__version__ == "2.8.0"
+    assert set(calm.tutorial_structure("lif").get_chemical_symbols()) == {"Li", "F"}
+    cli = Path(sys.executable).with_name("calm")
+    if sys.platform == "win32":
+        cli = prefix / "Scripts" / "calm.exe"
+    help_result = subprocess.run(
+        [str(cli), "--help"], check=True, capture_output=True, text=True, timeout=30
+    )
+    assert "Inspect a local CALM project" in help_result.stdout
 
 
 if __name__ == "__main__":

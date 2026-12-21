@@ -81,8 +81,11 @@ def test_project_and_conda_metadata_publish_the_same_mit_license() -> None:
 
     assert project["license"] == "MIT"
     assert project["license-files"] == ["LICENSE", "NOTICE"]
-    assert project["dependencies"] == ["numpy>=1.26,<3"]
-    assert project["optional-dependencies"]["project"] == ["sqlalchemy>=2.0,<3"]
+    assert set(project["dependencies"]) == {
+        "numpy>=1.26,<3", "scipy>=1.11.2,<2", "ase>=3.25,<4", "spglib==2.8.0",
+        "sqlalchemy>=2.0,<3", "matplotlib>=3.8,<4", "pandas>=2.1.4,<3",
+    }
+    assert set(project["optional-dependencies"]) == {"dev", "grace", "mace", "chgnet"}
     assert not any(
         classifier.startswith("License ::")
         for classifier in project.get("classifiers", ())
@@ -102,7 +105,7 @@ def test_project_and_conda_metadata_publish_the_same_mit_license() -> None:
     assert "licensed under the mit license" in conda_readme.lower()
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "is released under the mit license" in readme.lower()
+    assert "is licensed under the mit license" in readme.lower()
     assert (ROOT / "LICENSE").is_file()
     assert (ROOT / "NOTICE").is_file()
 
@@ -180,5 +183,5 @@ def test_install_artifact_qualification_runs_the_same_content_checker() -> None:
     ).read_text(encoding="utf-8")
 
     assert "check_python_distribution_artifacts.py" in text
-    assert '"schema": "calm.install_artifact_qualification.v3"' in text
+    assert '"schema": "calm.install_artifact_qualification.v4"' in text
     assert 'report["distribution_artifacts"]' in text
