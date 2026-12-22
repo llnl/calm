@@ -1,8 +1,10 @@
 """Compare finite and exactly closing Li₂O(111) slabs without a calculator."""
 
 from pathlib import Path
+import sys
 
 import calm
+
 if __package__:
     from ._support import parse_args, prepare_directory
 else:
@@ -14,11 +16,16 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
     material = calm.Material.from_ase(calm.tutorial_structure("li2o"))
     miller, thickness = (1, 1, 1), 7.0
     preview = calm.preview_thickness(material, miller=miller, thickness=thickness)
-    print(f"Li₂O(111) at a minimum atomic span of {thickness:.1f} Å")
-    print(f"{'Shift':>5}  {'Top':>5}  {'Bottom':>6}  {'Min steps':>9}  {'Closing':>7}  {'Shared':>6}")
+    terminal = sys.stdout.isatty()
+    if terminal:
+        print(f"Li₂O(111)   minimum span {thickness:.1f} Å")
+    else:
+        print(f"Li₂O(111) at a minimum atomic span of {thickness:.1f} Å")
+    minimum = "Min" if terminal else "Min steps"
+    print(f"{'Shift':>5}  {'Top':>5}  {'Bottom':>6}  {minimum}  {'Closing':>7}  {'Shared':>6}")
     for row in preview:
         print(f"{row['termination_shift']:>5}  {row['termination_top']:>5}  "
-              f"{row['termination_bottom']:>6}  {row['minimum']['layers']:>9}  "
+              f"{row['termination_bottom']:>6}  {row['minimum']['layers']:>{len(minimum)}}  "
               f"{row['exact']['layers']:>7}  {row['generation']['layers']:>6}")
 
     # Compare the automatic shared size with a deliberate closing size for Li/Li.
@@ -35,8 +42,12 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
         raise RuntimeError("The explicit closing cut did not close.")
     for name, slab in (("shared", automatic), ("closing", closing)):
         path, = calm.export(slab, output / f"{name}.vasp")
-        print(f"\n{name.capitalize()}: {slab.layers} steps, {slab.n_atoms} atoms, "
-              f"{slab.thickness:.3f} Å atomic span\n  {path}")
+        if terminal:
+            print(f"\n{name.capitalize()}   {slab.layers} steps   {slab.n_atoms} atoms")
+            print(f"  {slab.thickness:.3f} Å span   {path.name}")
+        else:
+            print(f"\n{name.capitalize()}: {slab.layers} steps, {slab.n_atoms} atoms, "
+                  f"{slab.thickness:.3f} Å atomic span\n  {path}")
 
 
 if __name__ == "__main__":

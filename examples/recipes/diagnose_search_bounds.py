@@ -1,15 +1,17 @@
 """Compare admission and retention for the hexagonal Mg and ZnO basal nets."""
 
 from pathlib import Path
+import sys
 
 from ase.build import bulk
 from ase.geometry import find_mic
 
 import calm
+
 if __package__:
-    from ._support import parse_args, prepare_directory
+    from ._support import display_path, parse_args, prepare_directory
 else:
-    from _support import parse_args, prepare_directory
+    from _support import display_path, parse_args, prepare_directory
 
 
 def run(work_dir: Path, *, reset: bool = False) -> None:
@@ -28,8 +30,12 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
         ("One retained", 0.035, 1),
         ("All retained", 0.035, 5),
     )
-    print(f"{'Case':<16}  {'Strain':>6}  {'Cap':>3}  "
-          f"{'Admitted':>8}  {'Retained':>8}  {'Complete':>8}")
+    terminal = sys.stdout.isatty()
+    if terminal:
+        print("Case           Strain  Cap  Admit  Keep")
+    else:
+        print(f"{'Case':<16}  {'Strain':>6}  {'Cap':>3}  "
+              f"{'Admitted':>8}  {'Retained':>8}  {'Complete':>8}")
     for name, strain, cap in cases:
         settings = calm.SearchSettings(
             max_supercell_index=1, max_principal_strain=strain, max_candidates=cap,
@@ -39,8 +45,11 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
         except calm.IncompleteSearchError as exc:
             print(f"{name:<16}  incomplete: {exc}")
             raise
-        print(f"{name:<16}  {strain:>6.3f}  {cap:>3}  "
-              f"{search.n_admitted:>8}  {search.n_retained:>8}  {str(search.complete):>8}")
+        if terminal:
+            print(f"{name:<14} {strain:6.3f}  {cap:3}  {search.n_admitted:5}  {search.n_retained:4}")
+        else:
+            print(f"{name:<16}  {strain:>6.3f}  {cap:>3}  "
+                  f"{search.n_admitted:>8}  {search.n_retained:>8}  {str(search.complete):>8}")
 
     # Rank and Pareto membership come from the last completed search,
     # not a new calculation on a subset of rows.
@@ -63,13 +72,19 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
             max_candidates=5, max_atoms=budget,
         )
         print(f"Index 8, at most {budget} atoms, {wider.n_admitted} admitted")
+        if terminal:
+            print("  A × B   Atoms   Max strain   Pareto")
         for match in wider:
-            print(f"  {match.k_a} × {match.k_b} indices, {match.n_atoms_estimate} atoms, "
-                  f"mismatch {match.max_principal_strain:.5f}, Pareto {match.is_pareto}")
+            if terminal:
+                print(f"  {match.k_a} × {match.k_b}   {match.n_atoms:5}   {match.max_principal_strain:10.5f}   "
+                      f"{str(match.is_pareto):>6}")
+            else:
+                print(f"  {match.k_a} × {match.k_b} indices, {match.n_atoms_estimate} atoms, "
+                      f"mismatch {match.max_principal_strain:.5f}, Pareto {match.is_pareto}")
 
     destination = output / "retained-matches.csv"
     search.write_table(destination)
-    print(f"\nWrote {destination}")
+    print(f"\nWrote {display_path(destination)}")
     compare_contacts(search, output)
 
 
@@ -90,10 +105,15 @@ def compare_contacts(search: calm.InterfaceSearchResult, output: Path) -> None:
         boundary_offset = mg_bottom.position + atoms.cell[2] - zinc.position
         _, inside_xy = find_mic([*inside_offset[:2], 0.0], atoms.cell, pbc=(True, True, False))
         _, boundary_xy = find_mic([*boundary_offset[:2], 0.0], atoms.cell, pbc=(True, True, False))
-        print(f"\n{candidate.occurrence_id}")
-        print(f"  Mg top to O bottom: gap {inside_offset[2]:.3f} Å, lateral offset {inside_xy:.3f} Å")
-        print(f"  Zn top to next Mg bottom: gap {boundary_offset[2]:.3f} Å, "
-              f"lateral offset {boundary_xy:.3f} Å")
+        if sys.stdout.isatty():
+            print(f"\nRank {candidate.rank}   gap / lateral offset")
+            print(f"  Mg to O   {inside_offset[2]:.3f} / {inside_xy:.3f} Å")
+            print(f"  Zn to Mg  {boundary_offset[2]:.3f} / {boundary_xy:.3f} Å")
+        else:
+            print(f"\n{candidate.occurrence_id}")
+            print(f"  Mg top to O bottom: gap {inside_offset[2]:.3f} Å, lateral offset {inside_xy:.3f} Å")
+            print(f"  Zn top to next Mg bottom: gap {boundary_offset[2]:.3f} Å, "
+                  f"lateral offset {boundary_xy:.3f} Å")
         pairings.append((inside_xy < 1e-6, interface))
 
     # Choose the stated geometric target, oxygen atop Mg at the inner contact.
@@ -103,7 +123,10 @@ def compare_contacts(search: calm.InterfaceSearchResult, output: Path) -> None:
     for atop, interface in pairings:
         label = "selected-atop" if atop else "alternative-hollow"
         structure, companion = calm.export(interface, output / f"{label}.vasp", metadata="json")
-        print(f"Wrote {structure} and {companion}")
+        if sys.stdout.isatty():
+            print(f"Wrote {structure.name} + JSON")
+        else:
+            print(f"Wrote {structure} and {companion}")
 
 
 if __name__ == "__main__":

@@ -5,10 +5,11 @@ from pathlib import Path
 from ase.build import bulk
 
 import calm
+
 if __package__:
-    from ._support import parse_args, prepare_directory
+    from ._support import display_path, parse_args, prepare_directory
 else:
-    from _support import parse_args, prepare_directory
+    from _support import display_path, parse_args, prepare_directory
 
 
 def run(work_dir: Path, *, reset: bool = False) -> None:
@@ -56,7 +57,7 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
     report = calm.verify_manifest(manifest)
     print(f"Reopened {saved.n_atoms} atoms · {len(lineage.nodes)} lineage nodes")
     print(f"Manifest: {report['status']}")
-    print(f"\nTracked files\n  {poscar}\n  {companion}\n  {manifest}")
+    print(f"\nTracked files\n  {display_path(poscar)}\n  {display_path(companion)}\n  {display_path(manifest)}")
     if report["status"] != "match":
         raise RuntimeError("Inspect the manifest's per-item verification checks.")
 

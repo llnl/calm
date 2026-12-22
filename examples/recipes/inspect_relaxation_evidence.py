@@ -1,8 +1,10 @@
 """Inspect a deliberately short fixed-cell ASE EMT relaxation attempt."""
 
 from pathlib import Path
+import sys
 
 import calm
+
 if __package__:
     from ._support import parse_args, prepare_directory
 else:
@@ -38,12 +40,21 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
     if verified != "match":
         raise RuntimeError(f"Recorded trajectory did not verify: {verified}")
     with reference.open() as frames:
-        print(f"Verified {len(frames)} frames · {len(frames[-1])} atoms in the last frame")
+        if sys.stdout.isatty():
+            print(f"Verified {len(frames)} frames · last has {len(frames[-1])} atoms")
+        else:
+            print(f"Verified {len(frames)} frames · {len(frames[-1])} atoms in the last frame")
 
-    print(f"\n{saved.status}: {saved.termination_reason} "
-          f"({saved.n_steps}/{saved.settings.steps} steps)")
-    print(f"Terminal optimizer residual: {saved.optimizer_residual_eV_per_A:.6g} eV/Å "
-          f"(target {saved.settings.fmax:g} eV/Å)")
+    if sys.stdout.isatty():
+        print(f"\n{saved.status}   {saved.n_steps}/{saved.settings.steps} steps")
+        print(f"  {saved.termination_reason}")
+        print(f"Optimizer residual   {saved.optimizer_residual_eV_per_A:.6g} eV/Å")
+        print(f"Target               {saved.settings.fmax:g} eV/Å")
+    else:
+        print(f"\n{saved.status}: {saved.termination_reason} "
+              f"({saved.n_steps}/{saved.settings.steps} steps)")
+        print(f"Terminal optimizer residual: {saved.optimizer_residual_eV_per_A:.6g} eV/Å "
+              f"(target {saved.settings.fmax:g} eV/Å)")
     print(f"Converged interface available: {saved.interface is not None}")
     print(f"Terminal geometry: {saved.terminal_interface.n_atoms} atoms")
 
