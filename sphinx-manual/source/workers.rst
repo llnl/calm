@@ -338,10 +338,48 @@ MatterSim, Orb and MatGL are registered worker families with recipes under
 ``environments/workers/``. They are named for Linux x86-64 because that is the
 platform their loaders were built against; no recipe claims another platform.
 
-**Status: built, not yet exercised.** Registration is fail-closed and covered by
-unit tests, and ``mlip_doctor`` knows all three. No worker-prefix inference run,
-stress check or adhesion comparison has been recorded for them, so this section
-reports no numbers. Treat them as unqualified until a doctor run is recorded.
+Three ``mlip_doctor`` runs on Linux x86-64, CPU, float32, each comparing the
+registered worker against an independent calculator built in the same prefix,
+with the independent stress check and the adhesion workflow check enabled. All
+three exited 0.
+
+.. list-table::
+   :header-rows: 1
+   :class: calm-table
+
+   * - Family
+     - Max stress error (eV/A^3)
+     - Energy (eV)
+     - Warm median (s)
+     - Adhesion (eV/A^2)
+   * - ``mattersim``
+     - 3.80e-05
+     - -17.9652
+     - 3.80
+     - 0.19568
+   * - ``orb``
+     - 3.93e-06
+     - -16.6261
+     - 8.43
+     - 0.20920
+   * - ``matgl``
+     - 3.54e-05
+     - -44.1258
+     - 4.45
+     - 0.24427
+
+Worker runtime: Python 3.12.13, PyTorch 2.13.0, ASE 3.29.0, NumPy 2.4.6, SciPy
+1.18.0, glibc 2.28. The energies are not comparable across rows, and the
+adhesion figures are a workflow check on one fixture, not a converged physical
+result. MatGL passing the independent stress check is the evidence for
+``stress_unit``: a wrong unit would show as an error near the GPa conversion
+factor rather than 3.5e-05.
+
+**The cuda path is registered and unexercised.** Every run above is CPU. The
+prefix used carries ``torch 2.13.0+cu130``, an NVIDIA build, on an AMD MI300A
+host, so ``torch.cuda.is_available()`` is False there. A bare ``torch==2.13.0``
+pin resolves to the NVIDIA wheel on PyPI; an AMD target needs a ROCm wheel from
+a different index, which a requirements pin cannot express.
 
 Register them with ``device="cpu"`` or ``device="cuda"`` only. Apple MPS is not
 offered, because no MPS evidence exists for these three. ROCm builds of PyTorch

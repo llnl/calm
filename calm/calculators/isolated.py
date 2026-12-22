@@ -45,8 +45,10 @@ class _Channel:
             env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
         elif family in ("mattersim", "orb", "matgl"):
             # Loading is path-only, so no download should occur. Enforce that.
-            # Cache locations are inherited from the host environment and are
-            # documented in the worker guide, as for the FAIRChem worker.
+            # MatGL and MatterSim resolve their caches from HOME alone and
+            # honour no cache variable, and MatGL creates its cache directory
+            # on import, so HOME must point somewhere writable. The worker
+            # guide says so; CALM does not rewrite HOME for the caller.
             env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
         self.socket, child = socket.socketpair()
         with child:

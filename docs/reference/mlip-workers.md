@@ -228,11 +228,40 @@ MatterSim, Orb and MatGL are registered worker families with recipes under
 platform their loaders were built against; no recipe here claims another
 platform.
 
-**Status: built, not yet exercised.** Registration is fail-closed and covered
-by unit tests, and `mlip_doctor` knows all three. No worker-prefix inference
-run, stress check or adhesion comparison has been recorded for them, so this
-section reports no numbers. Treat them as unqualified until a doctor run is
-recorded, the way the families above were.
+### What ran
+
+Three `mlip_doctor` runs on Linux x86-64, CPU, float32, each comparing the
+registered worker against an independent calculator built in the same prefix,
+with the independent stress check and the adhesion workflow check enabled. All
+three exited 0.
+
+| Family | Checkpoint digest | Max stress error (eV/A^3) | Energy (eV) | Max force (eV/A) | Warm median (s) | Adhesion (eV/A^2) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mattersim` | `28b0b0b0...` | 3.80e-05 | -17.9652 | 0.4474 | 3.80 | 0.19568 |
+| `orb` | `0a41ef11...` | 3.93e-06 | -16.6261 | 0.4392 | 8.43 | 0.20920 |
+| `matgl` | `e4c88a0f...` | 3.54e-05 | -44.1258 | 0.3948 | 4.45 | 0.24427 |
+
+Checkpoints were MatterSim v1.0.0 1M, Orb `orb-v3-conservative-inf-omat-20250404`
+and MatGL `TensorNet-PES-MatPES-r2SCAN-2025.2`. The MatterSim and Orb digests
+are of the downloaded file; the MatGL digest is of the materialised model
+directory. Worker runtime: Python 3.12.13, PyTorch 2.13.0, ASE 3.29.0, NumPy
+2.4.6, SciPy 1.18.0, glibc 2.28, adapter `25ee9d70...`.
+
+The energies are not comparable across rows: each model has its own reference.
+The adhesion figures are a workflow check on one fixture, not a converged
+physical result, exactly as for the families above.
+
+MatGL passing the independent stress check is the evidence for `stress_unit`:
+`PESCalculator` defaults to GPa and CALM works in eV/angstrom^3, so a wrong
+unit would show as an error near the GPa conversion factor rather than 3.5e-05.
+
+**The `cuda` path is registered and unexercised.** Every run above is CPU. The
+prefix used carries `torch 2.13.0+cu130`, an NVIDIA build, on an AMD MI300A
+host, so `torch.cuda.is_available()` is False there and a GPU compute node
+would not change that. A bare `torch==2.13.0` pin resolves to the NVIDIA wheel
+on PyPI: an AMD target needs a ROCm wheel from a different index, which a
+requirements pin cannot express. Record a doctor run on the accelerator before
+treating `device="cuda"` as supported.
 
 Register them with `device="cpu"` or `device="cuda"` only. Apple MPS is not
 offered, because no MPS evidence exists for these three. ROCm builds of PyTorch
@@ -256,6 +285,17 @@ conda env create -p "$ROOT/mattersim" -f environments/workers/mattersim-linux-x8
 python -m engineering.qualification.mlip_doctor mattersim --prefix "$ROOT/mattersim" \
     --checkpoint "$ROOT/mattersim.pth" --dtype float32 --stress --adhesion
 ```
+
+Point `HOME` at writable storage before running these workers. MatGL derives
+its cache from `Path.home()` and creates it when the module is imported, and
+MatterSim uses `~/.local/mattersim/pretrained_models`; neither honours any
+cache variable, so on a host with an exhausted home quota `import matgl` fails
+before any model is read.
+
+MatGL resolves a pretrained name through the Hugging Face Hub into a snapshot
+of symlinks pointing at content-addressed blobs. CALM's directory digest
+refuses symlinks, so copy the snapshot into a real directory, for example with
+`cp -rL`, and register that path. Registering the snapshot itself is rejected.
 
 MatterSim loads with `load_training_state=False`, so optimizer state in a
 training checkpoint cannot change the evaluated model. MatGL reports stress in
