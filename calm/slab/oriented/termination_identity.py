@@ -13,7 +13,12 @@ import numpy as np
 from calm.symmetry.surface_group import validate_surface_symmetry_group_2d
 
 TERMINATION_IDENTITY_VERSION = 2
-TERMINATION_IDENTITY_SCHEME = "decorated_periodic_halfspace_v2"
+STACKING_IMAGE_IDENTITY_VERSION = 3
+PLANAR_LAYER_TOLERANCE_FRAC = 1e-12
+SUPPORTED_TERMINATION_IDENTITY_VERSIONS = (
+    TERMINATION_IDENTITY_VERSION,
+    STACKING_IMAGE_IDENTITY_VERSION,
+)
 
 
 @dataclass(frozen=True)
@@ -34,6 +39,7 @@ class DecoratedPeriodicLayer:
     composition: str
     stoichiometry: tuple[tuple[str, int], ...]
     atoms: tuple[DecoratedLayerAtom, ...]
+    normal_span_frac: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -263,15 +269,17 @@ def canonical_halfspace_signature(
 def _identity_payload(
     signature: tuple,
     *,
+    version: int,
     orientation: str,
     layer_tolerance_A: float,
     position_tolerance_frac: float,
     stacking_tolerance_frac: float,
     translation_order: int,
 ) -> dict[str, object]:
+    scheme = f"decorated_periodic_halfspace_v{version}"
     canonical = {
-        "scheme": TERMINATION_IDENTITY_SCHEME,
-        "version": TERMINATION_IDENTITY_VERSION,
+        "scheme": scheme,
+        "version": version,
         "orientation": str(orientation),
         "layer_tolerance_A": format(float(layer_tolerance_A), ".17g"),
         "position_tolerance_frac": format(
@@ -292,20 +300,22 @@ def _identity_payload(
         sort_keys=True,
     ).encode("ascii")
     return {
-        "version": TERMINATION_IDENTITY_VERSION,
-        "scheme": TERMINATION_IDENTITY_SCHEME,
+        "version": version,
+        "scheme": scheme,
         "orientation": str(orientation),
         "digest": f"sha256:{sha256(encoded).hexdigest()}",
     }
 
 
 def _pair_identity(
+    version: int,
     top_identity: dict[str, object],
     bottom_identity: dict[str, object],
 ) -> dict[str, object]:
+    scheme = f"ordered_termination_pair_v{version}"
     payload = {
-        "version": TERMINATION_IDENTITY_VERSION,
-        "scheme": "ordered_termination_pair_v2",
+        "version": version,
+        "scheme": scheme,
         "top": top_identity,
         "bottom": bottom_identity,
     }
@@ -316,8 +326,8 @@ def _pair_identity(
         sort_keys=True,
     ).encode("ascii")
     return {
-        "version": TERMINATION_IDENTITY_VERSION,
-        "scheme": "ordered_termination_pair_v2",
+        "version": version,
+        "scheme": scheme,
         "digest": f"sha256:{sha256(encoded).hexdigest()}",
     }
 
@@ -375,6 +385,16 @@ def enumerate_decorated_termination_classes(
         tolerance=stacking_tol,
         max_order=max_stacking_order,
     )
+    # A tilted stacking step changes the decoration of a layer that spans
+    # distinct heights unless all sites are projected in a common layer image.
+    # Keep the existing namespace for planar layers and normal repeats.
+    version = (
+        STACKING_IMAGE_IDENTITY_VERSION
+        if order > 1 and any(
+            layer.normal_span_frac > PLANAR_LAYER_TOLERANCE_FRAC for layer in ordered_layers
+        )
+        else TERMINATION_IDENTITY_VERSION
+    )
     operations = normalize_surface_operations(symmetry_operations)
     expanded = _expanded_period(
         ordered_layers,
@@ -416,6 +436,7 @@ def enumerate_decorated_termination_classes(
         )
         top_identity = _identity_payload(
             top_signature,
+            version=version,
             orientation="plus_surface_normal",
             layer_tolerance_A=layer_tol,
             position_tolerance_frac=position_tol,
@@ -424,6 +445,7 @@ def enumerate_decorated_termination_classes(
         )
         bottom_identity = _identity_payload(
             bottom_signature,
+            version=version,
             orientation="minus_surface_normal",
             layer_tolerance_A=layer_tol,
             position_tolerance_frac=position_tol,
@@ -440,7 +462,7 @@ def enumerate_decorated_termination_classes(
                 ),
                 top_identity=top_identity,
                 bottom_identity=bottom_identity,
-                pair_identity=_pair_identity(top_identity, bottom_identity),
+                pair_identity=_pair_identity(version, top_identity, bottom_identity),
                 top_signature=top_signature,
                 bottom_signature=bottom_signature,
             )

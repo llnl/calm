@@ -16,6 +16,7 @@ from calm.slab.oriented.cell_contract import (
     assess_oriented_surface_cell,
     require_interface_ready_slab_cell,
 )
+from calm.slab.oriented.termination_identity import SUPPORTED_TERMINATION_IDENTITY_VERSIONS
 from calm.slab.oriented.transforms import (
     ORIENTED_SLAB_TRANSFORMS_INFO_KEY,
     from_transforms_payload,
@@ -226,47 +227,45 @@ def _canonical_termination_identity(value: Any) -> dict[str, Any] | None:
         _TERMINATION_IDENTITY_FIELDS,
     )
     version = _exact_int("termination identity version", stored["version"])
-    if version != 2:
-        raise ValueError("Current slab termination identities require version 2.")
+    if version not in SUPPORTED_TERMINATION_IDENTITY_VERSIONS:
+        raise ValueError("Slab termination identities require version 2 or 3.")
     scheme = _nonempty_string("termination identity scheme", stored["scheme"])
-    if scheme != "decorated_periodic_halfspace_v2":
-        raise ValueError(
-            "Current slab termination identity scheme must be "
-            "'decorated_periodic_halfspace_v2'."
-        )
+    if scheme != f"decorated_periodic_halfspace_v{version}":
+        raise ValueError("Slab termination identity scheme must match its version.")
+    pair_scheme = f"ordered_termination_pair_v{version}"
     primary = _identity_mapping(
         "termination identity primary",
         stored["primary"],
-        version=2,
+        version=version,
         scheme=scheme,
         orientation="plus_surface_normal",
     )
     top = _identity_mapping(
         "termination identity top",
         stored["top"],
-        version=2,
+        version=version,
         scheme=scheme,
         orientation="plus_surface_normal",
     )
     bottom = _identity_mapping(
         "termination identity bottom",
         stored["bottom"],
-        version=2,
+        version=version,
         scheme=scheme,
         orientation="minus_surface_normal",
     )
     pair = _identity_mapping(
         "termination identity pair",
         stored["pair"],
-        version=2,
-        scheme="ordered_termination_pair_v2",
+        version=version,
+        scheme=pair_scheme,
         orientation=None,
     )
     if primary != top:
         raise ValueError("Slab termination identity primary must equal top.")
     pair_payload = {
-        "version": 2,
-        "scheme": "ordered_termination_pair_v2",
+        "version": version,
+        "scheme": pair_scheme,
         "top": top,
         "bottom": bottom,
     }
@@ -296,7 +295,7 @@ def _canonical_termination_identity(value: Any) -> dict[str, Any] | None:
     if not 0.0 <= cut < 1.0:
         raise ValueError("cut_fractional must lie in [0, 1).")
     return {
-        "version": 2,
+        "version": version,
         "scheme": scheme,
         "primary": primary,
         "top": top,

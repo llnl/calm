@@ -21,6 +21,8 @@ Distinct terminations
 
 CALM groups sites by height, retaining species and lateral positions. It considers cuts midway between successive layers, including the last layer and the first in the next image. It compares the decorated sequences seen from each face under the allowed symmetry operations, preserving the order of top and bottom. The returned ``termination_shift`` is a discrete index. Two planes with the same outermost species can have different subsurface arrangements.
 
+CALM uses the full stacking vector to bring sites into a common layer image. If a layer spans distinct heights and the stacking advance has a lateral component modulo the surface lattice, the generated cuts use version 3 termination identities. Saved surfaces retain their recorded identities and geometry.
+
 The symmetry classification tracks the lateral shift accumulated over stacking steps. If CALM cannot establish a repeat within its bound, see :doc:`stacking search limits <thickness>`. For molecules, also check :doc:`which bonds survive the cut <molecular>`.
 
 ``calm.generate_surfaces()`` returns a collection. Use ``.one(...)`` with enough information to select a single slab. At the interior contact, side A contributes its **top** face and side B contributes its **bottom** face. The other faces meet across the periodic boundary. CALM does not infer the physically correct termination.

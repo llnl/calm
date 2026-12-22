@@ -33,8 +33,6 @@ from calm.slab.oriented.termination_identity import (
     DecoratedPeriodicLayer,
     DecoratedTerminationClass,
     StackingOrderExhausted,
-    TERMINATION_IDENTITY_SCHEME,
-    TERMINATION_IDENTITY_VERSION,
     enumerate_decorated_termination_classes,
     stacking_translation_order,
 )
@@ -220,19 +218,29 @@ def _periodic_phase_groups(
     return groups
 
 
-def _periodic_layer_phase(phases: np.ndarray, indices: list[int]) -> float:
-    values = np.asarray([phases[index] for index in indices], dtype=float)
+def _periodic_layer_images(
+    normal_coordinates: np.ndarray,
+) -> tuple[float, np.ndarray, float]:
+    """Choose site images in the layer whose mean phase is in [0, 1)."""
+    periods = np.floor(normal_coordinates)
+    values = normal_coordinates % 1.0
     reference = float(values[0])
-    unwrapped = values.copy()
-    unwrapped[unwrapped - reference > 0.5] -= 1.0
-    unwrapped[reference - unwrapped > 0.5] += 1.0
-    return float(np.mean(unwrapped) % 1.0)
+    offsets = (reference - values > 0.5).astype(int) - (values - reference > 0.5)
+    unwrapped = values + offsets
+    mean = float(np.mean(unwrapped))
+    phase = mean % 1.0
+    layer_period = np.floor(mean)
+    if phase == 1.0:
+        phase = 0.0
+        layer_period += 1
+    return phase, offsets - layer_period - periods, float(np.ptp(unwrapped))
 
 
 def _extract_decorated_periodic_layers(
     block: Atoms,
     *,
     layer_tolerance_A: float,
+    stacking_tolerance_frac: float = 1e-8,
 ) -> tuple[tuple[DecoratedPeriodicLayer, ...], float, np.ndarray]:
     """Extract decorated layers from one exact periodic stacking repeat."""
 
@@ -247,18 +255,24 @@ def _extract_decorated_periodic_layers(
     if len(symbols) != positions.shape[0] or not symbols:
         raise ValueError("periodic block must contain labelled atoms")
     normal, normal_period, stacking_translation = _surface_frame(cell)
-    phases = np.mod((positions @ normal) / normal_period, 1.0)
+    normal_coordinates = (positions @ normal) / normal_period
+    phases = np.mod(normal_coordinates, 1.0)
     groups = _periodic_phase_groups(
         phases,
         tolerance_fractional=tolerance / normal_period,
     )
     surface_columns = np.column_stack([cell[0], cell[1]])
+    lateral_image_step = stacking_translation - np.rint(stacking_translation)
+    # The declared stacking tolerance treats an order-one step as a surface
+    # lattice translation. Its lateral contribution is zero modulo that lattice.
+    if np.max(np.abs(lateral_image_step)) <= stacking_tolerance_frac:
+        lateral_image_step = np.zeros(2)
     decorated: list[DecoratedPeriodicLayer] = []
     for group in groups:
-        phase = _periodic_layer_phase(phases, group)
+        phase, image_offsets, span = _periodic_layer_images(normal_coordinates[group])
         counts = Counter(symbols[index] for index in group)
         atoms: list[DecoratedLayerAtom] = []
-        for index in group:
+        for index, image_offset in zip(group, image_offsets, strict=True):
             position = positions[index]
             parallel = position - float(np.dot(position, normal)) * normal
             uv, _residuals, rank, _singular = np.linalg.lstsq(
@@ -268,6 +282,9 @@ def _extract_decorated_periodic_layers(
             )
             if rank != 2:
                 raise ValueError("surface basis is rank deficient")
+            # Apply the projection of the same full stacking vector used to
+            # unwrap the height. Its integer in-plane part vanishes modulo one.
+            uv += image_offset * lateral_image_step
             atoms.append(
                 DecoratedLayerAtom(
                     symbol=str(symbols[index]),
@@ -281,6 +298,7 @@ def _extract_decorated_periodic_layers(
                 atom_indices=tuple(sorted(int(index) for index in group)),
                 composition=_format_layer_composition(counts),
                 stoichiometry=tuple(sorted(counts.items())),
+                normal_span_frac=span,
                 atoms=tuple(
                     sorted(
                         atoms,
@@ -342,8 +360,8 @@ def _identity_metadata(
         "bottom_composition": bottom_layer.composition,
         "top_stoichiometry": top_layer.stoichiometry,
         "bottom_stoichiometry": bottom_layer.stoichiometry,
-        "termination_identity_version": TERMINATION_IDENTITY_VERSION,
-        "termination_identity_scheme": TERMINATION_IDENTITY_SCHEME,
+        "termination_identity_version": termination_class.top_identity["version"],
+        "termination_identity_scheme": termination_class.top_identity["scheme"],
         "termination_identity": termination_class.top_identity,
         "termination_top_identity": termination_class.top_identity,
         "termination_bottom_identity": termination_class.bottom_identity,
@@ -426,6 +444,7 @@ def _analyze_terminations(
         _extract_decorated_periodic_layers(
             result.block,
             layer_tolerance_A=tolerance,
+            stacking_tolerance_frac=stacking_tolerance_frac,
         )
     )
     resolved_symprec = (

@@ -30,6 +30,7 @@ from calm.keys.uid import (
 )
 from calm.slab.slab import Slab
 from calm.slab.surface import Surface
+from calm.slab.oriented.termination_identity import SUPPORTED_TERMINATION_IDENTITY_VERSIONS
 
 
 _CLASS_RANKING = "anchored_weighted_cell_size_score_v2"
@@ -63,8 +64,11 @@ def search_interfaces(
 
     _validate_surface_identity_snapshot(surface_a)
     _validate_surface_identity_snapshot(surface_b)
-    if surface_a.termination_identity_version != 2 or surface_b.termination_identity_version != 2:
-        raise ValueError("Surface termination identities must use baseline version 2.")
+    if any(
+        surface.termination_identity_version not in SUPPORTED_TERMINATION_IDENTITY_VERSIONS
+        for surface in (surface_a, surface_b)
+    ):
+        raise ValueError("Surface termination identities must use version 2 or 3.")
     if surface_a.termination_top_identity is None or surface_b.termination_bottom_identity is None:
         raise ValueError("Selected A-top and B-bottom contact faces must be identified.")
     if controls:
