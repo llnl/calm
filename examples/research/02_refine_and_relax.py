@@ -64,29 +64,25 @@ from matplotlib.ticker import MaxNLocator, PercentFormatter
 from calm import (
     BuildSettings,
     CalculationError,
-    EnergyResult,
-    RegistrySearchResult,
-    RelaxationResult,
-    StrainPartitionScan,
     Potential,
     RegistrySettings,
     RelaxSettings,
     StrainPartitionSettings,
     open_project,
-    scan_strain_partition,
-    search_registry,
 )
 
 from calm import ProviderUnavailableError
 
 if __package__:
     from ._low_index_manuscript import (
-        PLAN_NAME, RESTORE_STUDY, MissingInput, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        PLAN_NAME, WORKFLOW_PREFIX, RESTORE_STUDY, MissingInput, reviewed_checkpoint,
+        candidate_data, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
         relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
-        PLAN_NAME, RESTORE_STUDY, MissingInput, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        PLAN_NAME, WORKFLOW_PREFIX, RESTORE_STUDY, MissingInput, reviewed_checkpoint,
+        candidate_data, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
         relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 
@@ -310,7 +306,7 @@ def candidate_metadata(row: Mapping[str, Any]) -> dict[str, Any]:
     name = str(row["search_name"])
     miller_a, miller_b = SEARCH_ORIENTATIONS[name]
     return {
-        "candidate_key": candidate_key(row),
+        "candidate_key": row.get("candidate_key") or candidate_key(row),
         "candidate_id": str(row.get("candidate_id") or ""),
         "candidate_uid": candidate_uid(row),
         "scientific_id": row["scientific_id"],
@@ -564,31 +560,32 @@ def registry_controls(row, index):
                             seed=registry_seed(row, index))
 
 
-def completed_stage(project, name, kind, source, settings, evidence, calculate, *, names):
-    """Reuse a checkpoint only for the exact input, controls and calculator."""
-    if name in names:
-        result = project.load(name)
-        if not isinstance(result, kind):
-            raise RuntimeError(f"Wrong snapshot type under {name!r}.")
-        if isinstance(result, EnergyResult):
-            parent = result.interface
-        elif isinstance(result, RelaxationResult):
-            parent = result.input_interface
-        else:
-            parent = result.source_interface
-        actual = result.calculator if hasattr(result, "calculator") else result.calculator_evidence
-        result.require_source(source, settings=settings, calculator_uid=evidence["calculator_uid"])
-        if project.lineage(parent).root_content_id != project.lineage(source).root_content_id or actual != evidence:
-            raise RuntimeError(f"Snapshot {name!r} differs from the requested stage. Use a fresh project or name.")
-        return result
-    if kind in (EnergyResult, RelaxationResult):
-        return calculate()
-    with project.record():
-        result = calculate()
-    if result.status == "completed":
-        project.save(result, name=name)
-        names.add(name)
-    return result
+def review_stages(project, positions, controls, reason):
+    """Check every saved predecessor before starting any new evaluation."""
+    for position in positions:
+        stages = position["stages"]
+        source = stages["built"].get("result")
+        for stage, operation, settings in (
+            ("strain", "scan_strain_partition", StrainPartitionSettings(**controls["scan"])),
+            ("registry", "search_registry", RegistrySettings(**position["registry"])),
+            ("relaxation", "relax_interface", RelaxSettings(**position.get("relaxation", controls["relaxation"]))),
+            ("terminal-energy", "evaluate_energy", None),
+        ):
+            ref = stages[stage]
+            if not ref["content_id"]:
+                break
+            reviewed_checkpoint(project, source, name=ref["name"], operation=operation,
+                                settings=settings, reason=reason)
+            if stage in ("strain", "registry"):
+                source = ref["result"].require_best_interface()
+            elif stage == "relaxation":
+                source = ref["result"].require_converged()
+
+
+def completed_stage(project, ref, source, operation, settings=None):
+    if "result" in ref:
+        return ref["result"]
+    return project.calculate(source, operation=operation, settings=settings, name=ref["name"], reuse=True)
 
 
 def write_refinement_tables(directory, strain_rows, registry_row, trace_rows, strain, registry):
@@ -603,55 +600,53 @@ def write_refinement_tables(directory, strain_rows, registry_row, trace_rows, st
         }])
 
 
-def _relax_and_evaluate(project, selected, potential, relax_name, energy_name, evidence, names):
-    """Keep the saved relaxation evidence even when its terminal energy fails."""
-    try:
-        relaxation = completed_stage(
-            project, relax_name, RelaxationResult, selected, RELAX_SETTINGS, evidence,
-            lambda: project.calculate(selected, operation="relax_interface", settings=RELAX_SETTINGS,
-                                      name=relax_name, reuse=True),
-            names=names,
-        )
-    except CalculationError as exc:
+def _relax_and_evaluate(project, selected, stages, settings):
+    """Keep a stopped attempt visible until a successor is approved."""
+    relax, terminal = stages["relaxation"], stages["terminal-energy"]
+    relax_name, energy_name = relax["name"], terminal["name"]
+    prior = relax["last_attempt"]
+
+    def failed(reason):
         return {
             "target_uid_full": selected.scientific_id, "status": "failed", "converged": None,
-            "terminal_energy_status": "not_attempted", "failure_stage": "relaxation", "failure": str(exc),
+            "terminal_energy_status": "not_attempted", "failure_stage": "relaxation", "failure": reason,
         }
 
+    if not relax["content_id"] and prior:
+        if not prior["saved_name"]:
+            return failed(prior["termination_reason"])
+        relax_name = prior["saved_name"]
+        relaxation = project.load(relax_name)
+    else:
+        try:
+            relaxation = completed_stage(project, relax, selected, "relax_interface", settings)
+        except CalculationError as exc:
+            return failed(str(exc))
+        if not relaxation.converged:
+            relax_name = next(entry["saved_name"] for entry in reversed(project.history(relaxation))
+                              if entry.get("requested_name") == relax_name)
+    uid = project.lineage(relax_name).root_content_id
+    table = relaxation_table(uid, relax_name, relaxation)
     if not relaxation.converged:
-        if relax_name not in names:
-            relax_name = next(n for n in set(project.names()) - names if n.startswith(relax_name + "-attempt-"))
         return {
-            **relaxation_table(project, relax_name, relaxation),
-            "terminal_energy_status": "not_attempted", "failure_stage": "relaxation",
+            **table, "terminal_energy_status": "not_attempted", "failure_stage": "relaxation",
             "failure": relaxation.termination_reason,
         }
     try:
-        energy = completed_stage(
-            project, energy_name, EnergyResult, relaxation.interface, None, evidence,
-            lambda: project.calculate(relaxation.interface, name=energy_name, reuse=True), names=names,
-        )
+        energy = completed_stage(project, terminal, relaxation.require_converged(), "evaluate_energy")
     except CalculationError as exc:
         return {
-            **relaxation_table(project, relax_name, relaxation),
-            "terminal_energy_status": "failed", "failure_stage": "terminal_energy", "failure": str(exc),
+            **table, "terminal_energy_status": "failed", "failure_stage": "terminal_energy", "failure": str(exc),
         }
     return {
-        **relaxation_table(project, relax_name, relaxation, energy_name, energy),
+        **relaxation_table(uid, relax_name, relaxation, energy_name, energy,
+                           project.lineage(energy_name).root_content_id),
         "terminal_energy_status": energy.status,
     }
 
 
-def run_candidate_followups(
-    project: Any,
-    selected_rows: Sequence[Mapping[str, Any]],
-    searches: Mapping[str, Any],
-    potential: Potential,
-) -> dict[str, list[dict[str, Any]]]:
-    """Run refinement and relaxation for every selected candidate."""
-
-    evidence = potential.identity()
-    names = set(project.names())
+def run_candidate_followups(project, selected_rows, positions, controls):
+    """Run only missing stages of the reviewed positions."""
     selected_output = [
         {**dict(candidate), **candidate_metadata(candidate)}
         for candidate in selected_rows
@@ -687,7 +682,7 @@ def run_candidate_followups(
     )
 
     for index, candidate in enumerate(selected_rows):
-        metadata = candidate_metadata(candidate)
+        metadata = dict(candidate_metadata(candidate), position=index)
         key = str(metadata["candidate_key"])
         candidate_dir = OUTPUT_DIR / "candidates" / key
         candidate_dir.mkdir(parents=True, exist_ok=True)
@@ -695,32 +690,24 @@ def run_candidate_followups(
         print(
             f"\n[{index + 1}/{len(selected_rows)}] Refining and relaxing {key}"
         )
-        registry_settings = registry_controls(candidate, index)
-        built_name = stage_name(key, "built")
-        if built_name in names:
-            built = project.load(built_name)
-        else:
-            match = searches[candidate["search_name"]].by_occurrence_id(candidate_uid(candidate))
-            built = match.build(settings=BUILD_SETTINGS)
-            project.save(built, name=built_name)
-        strain_name, registry_name, relax_name, energy_name = (
-            stage_name(key, suffix) for suffix in ("strain", "registry", "relaxation", "terminal-energy")
-        )
-        strain = completed_stage(project, strain_name, StrainPartitionScan, built,
-                                 STRAIN_PARTITION_SETTINGS, evidence,
-                                 lambda: scan_strain_partition(built, settings=STRAIN_PARTITION_SETTINGS,
-                                                               potential=potential), names=names)
+        position = positions[index]
+        stages = position["stages"]
+        built = stages["built"].get("result")
+        if built is None:
+            built = position["candidate"].build(settings=BuildSettings(**controls["build"]))
+            project.save(built, name=stages["built"]["name"])
+        strain_name, registry_name = stages["strain"]["name"], stages["registry"]["name"]
+        strain = completed_stage(project, stages["strain"], built, "scan_strain_partition",
+                                 StrainPartitionSettings(**controls["scan"]))
         if strain.status != "completed" or strain.best_interface is None:
             raise RuntimeError(f"Incomplete strain scan for {key}: {strain.status}")
-        registry = completed_stage(project, registry_name, RegistrySearchResult, strain.best_interface,
-                                   registry_settings, evidence,
-                                   lambda: search_registry(strain.best_interface, settings=registry_settings,
-                                                           potential=potential), names=names)
+        registry = completed_stage(project, stages["registry"], strain.require_best_interface(), "search_registry",
+                                   RegistrySettings(**position["registry"]))
         if registry.status != "completed" or registry.best_interface is None:
             raise RuntimeError(f"Incomplete registry search for {key}: {registry.status}")
         selected = registry.best_interface
-        strain_rows = strain_table(project, strain_name, strain)
-        registry_row, trace_rows = registry_tables(project, registry_name, registry)
+        strain_rows = strain_table(project.lineage(strain_name).root_content_id, strain_name, strain)
+        registry_row, trace_rows = registry_tables(project.lineage(registry_name).root_content_id, registry_name, registry)
         write_refinement_tables(candidate_dir, strain_rows, registry_row, trace_rows, strain, registry)
         strain_points.extend(add_metadata(strain_rows, metadata))
         registry_results.extend(add_metadata([registry_row], metadata))
@@ -745,7 +732,8 @@ def run_candidate_followups(
                                   "objective_units": registry_row["objective_units"],
                                   "area_A2": area, "energy_eV": initial,
                                   "energy_source": "registry_selected_objective_times_area"})
-        relaxed_row = _relax_and_evaluate(project, selected, potential, relax_name, energy_name, evidence, names)
+        settings = RelaxSettings(**position.get("relaxation", controls["relaxation"]))
+        relaxed_row = _relax_and_evaluate(project, selected, stages, settings)
         relaxation_results.append({**metadata, **relaxed_row})
         if relaxed_row["terminal_energy_status"] == "completed":
             summary_rows.append(energy_summary(target, relaxed_row))
@@ -755,7 +743,7 @@ def run_candidate_followups(
             if relaxed_row["failure_stage"] == "terminal_energy":
                 reason = "Terminal energy failed after relaxation converged"
             elif relaxed_row["status"] == "nonconverged":
-                reason = "Relaxation did not converge"
+                reason = "Relaxation did not converge. Review project.revise_refinement() before retrying"
             else:
                 reason = "Relaxation failed"
             print(f"WARNING: {key}. {reason}. Skipping energy comparison.")
@@ -1358,6 +1346,8 @@ def checkpoint_results(
 def main() -> None:
     global INCLUDE_DETAIL_FIGURES
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", default=PLAN_NAME, help="Name of an approved plan or successor.")
+    parser.add_argument("--accept-unverified", metavar="REASON", help="Record an independent provider review.")
     review = parser.add_mutually_exclusive_group()
     review.add_argument("--save-plan", action="store_true",
                         help="Save the reviewed selection and settings without starting calculations.")
@@ -1374,11 +1364,12 @@ def main() -> None:
     selection_only = (SELECTION_ONLY or args.selection_only) and not args.save_plan
     opener = open_study if selection_only else open_project_for_refinement
     with opener(PROJECT_DIR) as project:
-        if not (selection_only or args.save_plan or PLAN_NAME in project.names()):
+        if not (selection_only or args.save_plan or args.plan in project.names()):
             raise SystemExit("Review the selection and save the plan before starting. Run\n"
                              "python 02_refine_and_relax.py --selection-only\n"
                              "python 02_refine_and_relax.py --save-plan")
-        run(project, selection_only=selection_only, save_plan=args.save_plan)
+        run(project, selection_only=selection_only, save_plan=args.save_plan,
+            plan_name=args.plan, accept_unverified=args.accept_unverified)
 
 
 def open_project_for_refinement(path):
@@ -1388,19 +1379,33 @@ def open_project_for_refinement(path):
         raise MissingInput(f"{exc}\n{RESTORE_STUDY}") from exc
 
 
-def run(project, potential=None, *, selection_only=False, save_plan=False):
+def run(project, potential=None, *, selection_only=False, save_plan=False, plan_name=PLAN_NAME,
+        accept_unverified=None):
     names = set(project.names())
-    searches = {name: load_search(project, name, names=names) for name in SEARCH_ORIENTATIONS}
-    selected_rows = select_candidate_rows(project, searches)
-    plan = project.plan_refinement(
-        [(row["search_name"], candidate_uid(row)) for row in selected_rows],
-        labels=[stage_name(candidate_key(row), "")[:-1] for row in selected_rows],
-        build=BUILD_SETTINGS, scan=STRAIN_PARTITION_SETTINGS, relaxation=RELAX_SETTINGS,
-        registry=[registry_controls(row, i) for i, row in enumerate(selected_rows)],
-    )
-    if PLAN_NAME in names and project.load(PLAN_NAME) != plan:
-        raise RuntimeError("The saved refinement plan differs. Restore the reviewed selection and settings.")
-    project.progress(plan)
+    if plan_name != PLAN_NAME:
+        if selection_only or save_plan or plan_name not in names:
+            raise ValueError("Use --plan with an already saved successor.")
+        plan = project.load(plan_name)
+        positions = project.progress(plan, include_results=True)["rows"]
+        selected_rows = []
+        for row in positions:
+            item, = candidate_data(row["search_name"], row["search_uid"], [row["candidate"]])
+            key = row["label"].removeprefix(WORKFLOW_PREFIX + "-")
+            if not key or Path(key).name != key or key == "..":
+                raise ValueError("Use a single directory name for each research label.")
+            selected_rows.append(dict(item, candidate_key=key))
+    else:
+        searches = {name: load_search(project, name, names=names) for name in SEARCH_ORIENTATIONS}
+        selected_rows = select_candidate_rows(project, searches)
+        plan = project.plan_refinement(
+            [(row["search_name"], candidate_uid(row)) for row in selected_rows],
+            labels=[stage_name(candidate_key(row), "")[:-1] for row in selected_rows],
+            build=BUILD_SETTINGS, scan=STRAIN_PARTITION_SETTINGS, relaxation=RELAX_SETTINGS,
+            registry=[registry_controls(row, i) for i, row in enumerate(selected_rows)],
+        )
+        if PLAN_NAME in names and project.load(PLAN_NAME) != plan:
+            raise RuntimeError("The saved refinement plan differs. Restore the reviewed selection and settings.")
+        positions = project.progress(plan, include_results=True)["rows"]
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     controls = plan.settings
     selection_plan = [{**row, **candidate_metadata(row), **position, **controls}
@@ -1415,7 +1420,7 @@ def run(project, potential=None, *, selection_only=False, save_plan=False):
         project.save(plan, name=PLAN_NAME)
         print(f"Saved {len(selected_rows)} positions. Run python 02_refine_and_relax.py to start.")
         return None
-    print(f"Selected {len(selected_rows)} candidates from {CANDIDATE_SCOPE!r}.")
+    print(f"Refinement plan {plan_name!r} contains {len(selected_rows)} positions.")
     if selection_only:
         write_csv(preview, selection_plan)
         print(f"Selection preview saved to {OUTPUT_DIR / 'selection-plan.csv'}")
@@ -1428,9 +1433,10 @@ def run(project, potential=None, *, selection_only=False, save_plan=False):
     potential.validate()
     if potential.identity() != project.potential.identity():
         raise RuntimeError("The calculator differs from the study potential.")
-    if PLAN_NAME not in names:
-        project.save(plan, name=PLAN_NAME)
-    results = run_candidate_followups(project, selected_rows, searches, potential)
+    if plan_name not in names:
+        project.save(plan, name=plan_name)
+    review_stages(project, positions, controls, accept_unverified)
+    results = run_candidate_followups(project, selected_rows, positions, controls)
     write_aggregate_outputs(results, output_dir=OUTPUT_DIR)
     make_figures(results, output_dir=OUTPUT_DIR)
     checkpoint_results(results, completed=len(selected_rows), total=len(selected_rows), state="complete", force=True)

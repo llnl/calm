@@ -213,8 +213,6 @@ with calm.open_project(sys.argv[1], read_only=True) as project:
         pytest.fail("An exact completed calculation was rerun")
 
     monkeypatch.setattr(calm.Project, "calculate", must_not_run)
-    for operation in ("scan_strain_partition", "search_registry"):
-        monkeypatch.setattr(refine, operation, must_not_run)
     with calm.open_project(project_dir) as project:
         assert refine.run(project, potential)["summary"] == results["summary"]
 
@@ -231,7 +229,7 @@ def test_terminal_failure_keeps_saved_relaxation_and_retries_only_energy(
     calculate = calm.Project.calculate
 
     def fail_first(self, interface, **kwargs):
-        if kwargs.get("operation") == "relax_interface":
+        if kwargs.get("operation") != "evaluate_energy":
             assert len(attempted) < 2
             return calculate(self, interface, **kwargs)
         attempted.append(project.lineage(interface).root_content_id)
@@ -285,11 +283,14 @@ def test_terminal_failure_keeps_saved_relaxation_and_retries_only_energy(
     assert status["successful_relaxations"] == "2"
     assert status["complete_relaxation_pairs"] == status["incomplete_candidates"] == "1"
 
-    def unexpected(*args, **kwargs):
-        pytest.fail("Retry reran an already saved calculation")
+    from ase.calculators.emt import EMT
 
-    for operation in ("scan_strain_partition", "search_registry"):
-        monkeypatch.setattr(refine, operation, unexpected)
+    with calm.open_project(project_dir) as project, monkeypatch.context() as patch:
+        before = project.history()
+        patch.setattr(EMT, "calculate", lambda *a, **kw: pytest.fail("evaluated after implementation change"))
+        with pytest.raises(RuntimeError, match="incompatible.*implementation"):
+            refine.run(project, potential)
+        assert project.history() == before and len(attempted) == 2
     with calm.open_project(project_dir) as project:
         retried = refine.run(project, potential)
         assert project.lineage(relax_name).root_content_id == uid
@@ -302,19 +303,16 @@ def test_terminal_failure_keeps_saved_relaxation_and_retries_only_energy(
 @pytest.mark.parametrize("outcome", ["nonconverged", "failed"])
 def test_unsuccessful_relaxation_skips_energy(manuscript_project, monkeypatch, outcome):
     project_dir, _, potential, _ = manuscript_project
-    if outcome == "failed":
-        def fail(*args, **kwargs):
-            raise calm.CalculationError("optimizer failed")
-
-        monkeypatch.setattr(calm.Project, "calculate", fail)
-    else:
+    if outcome == "nonconverged":
         settings = calm.RelaxSettings(fmax=1e-8, steps=1, relax_cell=False)
         monkeypatch.setattr(refine, "RELAX_SETTINGS", settings)
 
     calculate = calm.Project.calculate
 
     def only_relax(self, *args, **kwargs):
-        assert kwargs.get("operation") == "relax_interface"
+        assert kwargs["operation"] in ("scan_strain_partition", "search_registry", "relax_interface")
+        if outcome == "failed" and kwargs["operation"] == "relax_interface":
+            raise calm.CalculationError("optimizer failed")
         return calculate(self, *args, **kwargs)
 
     monkeypatch.setattr(calm.Project, "calculate", only_relax)
@@ -350,11 +348,14 @@ def test_partial_scan_with_valid_points_still_stops_refinement(manuscript_projec
             raise calm.CalculationError("midpoint failed")
         return original(self, atoms, *args, **kwargs)
 
-    def unexpected(*args, **kwargs):
-        pytest.fail("Started registry search with a partial scan")
+    calculate = calm.Project.calculate
+
+    def scan_only(self, *args, **kwargs):
+        assert kwargs["operation"] == "scan_strain_partition"
+        return calculate(self, *args, **kwargs)
 
     monkeypatch.setattr(EMT, "get_potential_energy", fail_midpoint)
-    monkeypatch.setattr(refine, "search_registry", unexpected)
+    monkeypatch.setattr(calm.Project, "calculate", scan_only)
     with calm.open_project(project_dir) as project:
         with pytest.raises(RuntimeError, match="Incomplete strain scan .*partial"):
             refine.run(project, potential)
@@ -636,3 +637,173 @@ def test_strain_report_counts_pairs_before_candidates(tmp_path, monkeypatch, cap
         project.save(limited, name=name)
         with pytest.raises(RuntimeError, match="retained 1 of 2"):
             components.run(project)
+
+
+def test_refresh_is_one_committed_view(manuscript_project, monkeypatch):
+    from contextlib import closing
+    from calm.project import refinement
+
+    path, output, potential, _ = manuscript_project
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *a, **kw: None)
+    monkeypatch.setattr(partial, "make_figures", lambda *a, **kw: None)
+    calculate = calm.Project.calculate
+    pending = []
+
+    def interrupt(self, source, **kwargs):
+        if kwargs["operation"] == "evaluate_energy":
+            pending.append((source, kwargs))
+            raise calm.CalculationError("interruption")
+        return calculate(self, source, **kwargs)
+
+    with calm.open_project(path, create=False) as project, monkeypatch.context() as patch:
+        patch.setattr(calm.Project, "calculate", interrupt)
+        assert not refine.run(project, potential)["summary"]
+    with closing(sqlite3.connect(path / "calm.sqlite")) as db:
+        assert db.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+    args = SimpleNamespace(output_dir=output, summary_only=True, show_legend=False, watch=None)
+    original = refinement.read_plan
+    with calm.open_project(path, create=False) as writer, calm.open_project(path, read_only=True) as reader:
+        def commit_during_refresh(*args):
+            plan = original(*args)
+            if pending:
+                source, kwargs = pending.pop()
+                writer.calculate(source, **kwargs)
+            return plan
+
+        monkeypatch.setattr(refinement, "read_plan", commit_during_refresh)
+        for completed, outstanding in [(0, 1), (1, 0)]:
+            partial.run(reader, args)
+            assert not pending
+            status, = rows(output / "partial-status.csv")
+            assert status["planned"] == "1"
+            assert int(status["complete_relaxation_pairs"]) == completed
+            assert int(status["pending_or_incomplete"]) == outstanding
+            assert len(rows(output / "partial-relaxation-energy-summary.csv")) == completed
+        view = reader.progress(include_results=True)
+        assert view["planned"] is view["outstanding"] is view["completed"] is None
+        assert len(partial.collect_snapshots(reader, progress=view)[3]) == 1
+
+
+def test_stopped_positions_and_successor(manuscript_project, monkeypatch):
+    from dataclasses import replace
+
+    path, _, potential, name = manuscript_project
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *a, **kw: None)
+    settings = calm.RelaxSettings(fmax=0.05, steps=1, relax_cell=False)
+    with calm.open_project(path, create=False) as project:
+        candidate = project.load(name).require_best()
+        picks = [(name, candidate.occurrence_id)] * 2
+        original = project.plan_refinement(
+            picks, build=refine.BUILD_SETTINGS, scan=refine.STRAIN_PARTITION_SETTINGS,
+            registry=calm.RegistrySettings(steps=3, seed=19), relaxation=settings,
+        )
+        project.save(original, name="original")
+        assert len(refine.run(project, potential, plan_name="original")["failures"]) == 2
+        history = project.history()
+    with calm.open_project(path, create=False) as project:
+        stopped = project.progress("original")
+        assert stopped["outstanding"] == 2
+        attempts = [r["stages"]["relaxation"]["last_attempt"] for r in stopped["rows"]]
+        assert len({a["attempt_id"] for a in attempts}) == 2
+        for i, attempt in enumerate(attempts):
+            assert attempt["status"] == "nonconverged"
+            assert attempt["saved_name"] == f"item-{i}-relaxation-attempt-1"
+            assert project.load(attempt["saved_name"]).termination_reason == attempt["termination_reason"]
+        refine.run(project, potential, plan_name="original")
+        assert project.history() == history
+        for bad in ([], [0, 0], [-1], [2]):
+            with pytest.raises(ValueError, match="positions"):
+                project.revise_refinement("original", positions=bad, relaxation=replace(settings, steps=200))
+        successor = project.revise_refinement("original", positions=[1], relaxation=replace(settings, steps=200))
+        assert project.history() == history and project.load("original") == original
+        assert successor.to_rows()[0] == original.to_rows()[0]
+        assert successor.to_rows()[1]["effective_seeds"] == original.to_rows()[1]["effective_seeds"]
+        with pytest.raises(calm.ProjectPersistenceError):
+            project.save(successor, name="original")
+        project.save(successor, name="retry")
+    with calm.open_project(path, create=False) as project:
+        result = refine.run(project, potential, plan_name="retry")
+        assert len(result["summary"]) == len(result["failures"]) == 1
+        assert project.progress("original") == stopped
+        assert project.history()[:len(history)] == history
+        new = project.history()[len(history):]
+        assert [r["operation"] for r in new] == ["relax_interface", "evaluate_energy"]
+        view = project.progress("retry", include_results=True)
+        assert view["completed"] == view["outstanding"] == 1
+        first, second = view["rows"]
+        assert "terminal_eV" not in first and first["occurrence_id"] == second["occurrence_id"]
+        assert second["candidate"].occurrence_id == candidate.occurrence_id
+        assert second["stages"]["relaxation"]["result"].converged
+        assert second["stages"]["relaxation"]["name"] != first["stages"]["relaxation"]["name"]
+        for stage in ("built", "strain", "registry"):
+            assert second["stages"][stage]["content_id"] == stopped["rows"][1]["stages"][stage]["content_id"]
+        for stage in second["stages"].values():
+            assert stage["content_id"] == project.lineage(stage["name"]).root_content_id
+        registry = second["stages"]["registry"]["result"]
+        terminal = second["stages"]["terminal-energy"]["result"]
+        delta = (terminal.total_energy_eV - registry.best_point.total_energy_eV) / registry.best_interface.n_atoms
+        assert second["relaxation_energy_eV_per_atom"] == pytest.approx(delta)
+        assert partial.collect_snapshots(project, progress=view)[3][0]["position"] == 1
+
+
+def test_grace_workflow_requires_recorded_provider_review(manuscript_project, monkeypatch):
+    """Exercise the GRACE provider boundary with EMT in place of a downloaded model."""
+    from ase.calculators.emt import EMT
+
+    _, output, _, _ = manuscript_project
+    path = output.parent / "simulated-grace.calm"
+    monkeypatch.setattr(GRACEProvider, "is_available", lambda self: True)
+    monkeypatch.setattr(GRACEProvider, "create", lambda self, spec, **kwargs: EMT())
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *a, **kw: None)
+    potential = calm.Potential.grace()
+    with calm.open_project(path, potential=potential) as project:
+        producer.run(project, potential)
+        assert len(refine.run(project)["summary"]) == 1
+        before = project.history()
+    with calm.open_project(path, create=False) as project:
+        monkeypatch.setattr(EMT, "calculate", lambda *a, **kw: pytest.fail("evaluated on resume"))
+        for script in (producer, refine):
+            with pytest.raises(RuntimeError, match="unverifiable.*--accept-unverified"):
+                script.run(project, potential)
+        assert project.history() == before
+        reason = "Independently checked the simulated model and provider"
+        assert len(refine.run(project, accept_unverified=reason)["summary"]) == 1
+        approvals = project.history()[len(before):]
+        assert len(approvals) == 4
+        for approval in approvals:
+            assert approval["reuse"]["decision"] == "unverifiable"
+            assert approval["reuse"]["accepted_reason"] == reason
+        with pytest.raises(RuntimeError, match="unverifiable"):
+            refine.run(project)
+
+
+def test_failed_relaxation_has_named_history_without_a_result(manuscript_project, monkeypatch):
+    from ase.calculators.emt import EMT
+
+    path, _, potential, _ = manuscript_project
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *a, **kw: None)
+    calculate = calm.Project.calculate
+
+    def interrupt(self, source, **kwargs):
+        if kwargs["operation"] == "relax_interface":
+            def fail(*a, **kw):
+                raise RuntimeError("interrupted optimizer")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(EMT, "calculate", fail)
+                return calculate(self, source, **kwargs)
+        return calculate(self, source, **kwargs)
+
+    with calm.open_project(path, create=False) as project, monkeypatch.context() as patch:
+        patch.setattr(calm.Project, "calculate", interrupt)
+        result = refine.run(project, potential)
+        assert not result["summary"]
+        before = project.history()
+    with calm.open_project(path, create=False) as project:
+        row, = project.progress(refine.PLAN_NAME)["rows"]
+        last = row["stages"]["relaxation"]["last_attempt"]
+        assert last["status"] == "failed" and last["saved_name"] is None
+        assert last["attempt_id"] == before[-1]["attempt_id"]
+        assert last["termination_reason"] == before[-1]["failure"]["message"]
+        assert not refine.run(project, potential)["summary"]
+        assert project.history() == before

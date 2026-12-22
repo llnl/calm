@@ -172,10 +172,23 @@ class SnapshotProject:
         return refinement.preview(self, picks, build=build, scan=scan, registry=registry,
                                   relaxation=relaxation, labels=labels)
 
-    def progress(self, plan=None) -> dict[str, Any]:
-        """Validate refinement checkpoints. Totals are unknown without a plan or name."""
+    def revise_refinement(self, plan, *, positions, relaxation) -> refinement.RefinementPlan:
+        """Preview changed relaxation settings at distinct zero-based positions.
+
+        Supply a saved plan or its name. Review the successor and save it under
+        a new name to approve. Earlier checkpoints and the parent are preserved.
+        """
+        return refinement.revise(self, plan, positions, relaxation)
+
+    def progress(self, plan=None, *, include_results: bool = False) -> dict[str, Any]:
+        """Read ordered stage references, latest attempts and counts in one committed view.
+
+        Include detached candidates and stage results with include_results=True.
+        Only complete chains carry both measured energies (eV) and their signed
+        difference per atom. Totals are unknown without a plan.
+        """
         self._ensure_open()
-        return refinement.progress(self, plan)
+        return refinement.progress(self, plan, include_results)
 
     def summary(self) -> dict[str, Any]:
         """Count identities, retained occurrences and recorded statuses in one committed view.
@@ -354,10 +367,23 @@ class SnapshotProject:
         """
         return self._record()
 
+    def check_reuse(self, source: Any, *, operation: str, name: str, settings: Any = None,
+                    retention: str | None = None) -> dict[str, Any]:
+        """Check a named result without writing history or running a calculator.
+
+        Return decision, reason, source attempt content ID and attempt_id. A
+        missing result has no producer. Only unverifiable compatible evidence
+        may be accepted with an explicit reason in calculate().
+        """
+        from calm.project.reuse import check_reuse
+
+        return check_reuse(self, source, operation, settings, name, retention)
+
     @reported
     def calculate(self, interface: Any, *, operation: str = "evaluate_energy",
                   settings: Any = None, reuse: bool = False,
-                  retention: str | None = None, name: str | None = None) -> Any:
+                  retention: str | None = None, name: str | None = None,
+                  accept_unverified: str | None = None) -> Any:
         """Run a calculation with the project's fixed potential.
 
         Pass a Material for optimize_bulk or an Interface for evaluate_energy,
@@ -368,12 +394,14 @@ class SnapshotProject:
         Nonconverged results use name-attempt-N. A retry restarts from the
         supplied interface. Reuse is opt-in and requires a verified compatible success. History
         records the decision, reason and source attempt when available.
+        Set accept_unverified to a nonempty review reason only for an
+        unverifiable named result. This records the decision in history.
         Requires a writable potential project. Invalid controls raise ValueError
         or TypeError. Calculation errors propagate after recording.
         """
         from calm.project.reuse import calculate
 
-        return calculate(self, interface, operation, settings, reuse, retention, name)
+        return calculate(self, interface, operation, settings, reuse, retention, name, accept_unverified)
 
     def _inspection_id(self, obj: Any) -> str:
         if isinstance(obj, Selection):

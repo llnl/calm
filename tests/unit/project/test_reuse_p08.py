@@ -235,3 +235,61 @@ def test_managed_bulk_scan_and_registry_reuse(tmp_path, monkeypatch):
         for source, operation, controls in sources:
             with pytest.raises(ProjectPersistenceError, match="already bound"):
                 p.calculate(source, operation=operation, settings=controls, name=operation, reuse=True)
+
+
+def test_named_decision_and_override_preserve_execution_evidence(tmp_path, candidate, monkeypatch):
+    source = candidate.build(gap=1.7)
+    controls = dict(name="accepted", operation="relax_interface", settings=calm.RelaxSettings(fmax=2, steps=1))
+    with calm.open_project(tmp_path, potential=potential) as project:
+        assert project.check_reuse(source, **controls)["decision"] == "missing"
+        result = project.calculate(source, **controls)
+        assert result.converged
+        before = project.history()
+    with calm.open_project(tmp_path, read_only=True) as project:
+        verified = project.check_reuse(source, **controls)
+        assert verified["decision"] == "verified"
+        assert verified["attempt_id"] == before[-1]["attempt_id"]
+        assert project.history() == before
+    with calm.open_project(tmp_path, create=False) as project:
+        for item, request in (
+            (candidate.build(gap=2.1), controls),
+            (source, dict(controls, settings=calm.RelaxSettings(fmax=2, steps=2))),
+            (source, dict(controls, retention="history")),
+        ):
+            check = project.check_reuse(item, **request)
+            assert check["decision"] == "incompatible" and check["source"] == verified["source"]
+            with pytest.raises(ProjectPersistenceError, match="already bound"):
+                project.calculate(item, **request, reuse=True)
+        with monkeypatch.context() as patch:
+            patch.setattr(EMT, "calculate", lambda *a, **kw: pytest.fail("evaluated"))
+            assert project.check_reuse(source, **controls)["decision"] == "incompatible"
+            with pytest.raises(ProjectPersistenceError, match="implementation"):
+                project.calculate(source, **controls, reuse=True)
+            with pytest.raises(ValueError, match="unverifiable"):
+                project.calculate(source, **controls, reuse=True, accept_unverified="cannot override a mismatch")
+        assert project.history() == before
+        monkeypatch.setattr(reuse, "_identity", lambda *_: None)
+        assert project.check_reuse(source, **controls)["decision"] == "unverifiable"
+        with pytest.raises(ProjectPersistenceError, match="unverified"):
+            project.calculate(source, **controls, reuse=True)
+        assert project.history() == before
+        reason = "Compared the installed provider and model against the run log"
+        project.calculate(source, **controls, reuse=True, accept_unverified=reason)
+        decision = project.history()[-1]["reuse"]
+        assert decision["accepted_reason"] == reason and decision["source"] == verified["source"]
+        assert project.check_reuse(source, **controls)["decision"] == "unverifiable"
+        assert project.load("accepted").converged
+
+
+def test_named_reuse_does_not_substitute_an_identical_new_execution(tmp_path, candidate, monkeypatch):
+    original = EMT.calculate
+    item = candidate.build()
+    with calm.open_project(tmp_path, potential=potential) as project:
+        project.calculate(item, name="first")
+        producer = project.history()[-1]["attempt_id"]
+        monkeypatch.setattr(EMT, "calculate", lambda *a, **kw: original(*a, **kw))
+        project.calculate(item, name="second")
+        assert project.lineage("first").root_content_id == project.lineage("second").root_content_id
+        first = project.check_reuse(item, name="first", operation="evaluate_energy")
+        assert first["decision"] == "incompatible" and first["attempt_id"] == producer
+        assert project.check_reuse(item, name="second", operation="evaluate_energy")["decision"] == "verified"

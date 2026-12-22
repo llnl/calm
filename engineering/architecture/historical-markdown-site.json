@@ -807,7 +807,7 @@
     "description_source": "engineering/documentation/api_reference_manifest.py",
     "coverage": {
       "top_level_exports": 60,
-      "project_operations": 24,
+      "project_operations": 26,
       "returned_object_types": 16,
       "supporting_types": 15,
       "table_view_owners": 0

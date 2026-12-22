@@ -52,9 +52,14 @@ python 02_refine_and_relax.py
 
 Saving checks the preview against the saved searches and current settings.
 Once approved, the project fixes the order, occurrences and settings.
-Rerun the last command after an interruption. Each build and calculation
-must match its saved input. A failed terminal evaluation leaves a converged
-relaxation available for retry.
+A failed terminal evaluation leaves a converged relaxation available for
+retry. Steps 01 and 02 check the saved calculation before continuing.
+A changed implementation, input, setting or retention requirement blocks
+reuse. GRACE implementation verification is unavailable. Independently
+check the model and provider before resuming. Supply the reason for accepting
+unverifiable results with `--accept-unverified "your review evidence"`.
+The reason applies to each unverifiable checkpoint in that invocation and
+is recorded in project history. Without a reason the script stops.
 
 Check `refine-relax/relaxation-energy-summary.csv` for complete results and
 `refine-relax/incomplete-candidates.csv` for missing stages and reasons.
@@ -71,7 +76,7 @@ Choose any applicable command. These tools run without GRACE.
 | `python plot_relaxation_progress.py --summary-only` | Saved project with a plan or refinement checkpoints | Summary figures and `partial-status.csv` in `refine-relax/partial-plots/` |
 
 To monitor a running calculation, use a second terminal in this directory.
-The plotter reads geometry and both total energies from committed snapshots.
+The plotter reads counts, geometry and both total energies in one committed view.
 It reports (terminal energy − registry energy) per atom in eV. The total
 workload is unknown for older studies without a saved plan. A selection preview alone contains
 no relaxation results. Stop watching with Ctrl-C.
@@ -79,6 +84,35 @@ no relaxation results. Stop watching with Ctrl-C.
 ```bash
 python plot_relaxation_progress.py --summary-only --watch 120
 ```
+
+## Review a stopped relaxation
+
+An ordinary restart leaves a failed or unconverged relaxation in place.
+From this directory, inspect the position and its last attempt in Python.
+This example doubles the step budget for position zero.
+
+```python
+import calm
+from _low_index_manuscript import PLAN_NAME
+
+path = "../work/lif-li2o-low-index-pareto/lif-li2o-low-index-grace.calm"
+with calm.open_project(path, create=False) as project:
+    row = project.progress(PLAN_NAME)["rows"][0]
+    print(row["stages"]["relaxation"]["last_attempt"])
+    settings = project.load(PLAN_NAME).settings["relaxation"]
+    settings["steps"] *= 2
+    retry = project.revise_refinement(
+        PLAN_NAME, positions=[0], relaxation=calm.RelaxSettings(**settings)
+    )
+    print(retry.to_rows()[0])
+```
+
+After review, reopen the same project and save the preview with
+`project.save(retry, name="longer")`. Run `python 02_refine_and_relax.py --plan longer`
+with the provider review reason when required. Use
+`python plot_relaxation_progress.py --plan longer --summary-only` to follow it.
+The revised position starts again from the same selected registry geometry.
+Its original attempt and the other positions remain available.
 
 ## Files and recovery
 

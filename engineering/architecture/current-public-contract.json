@@ -907,6 +907,11 @@
       "purpose": "Preview ordered occurrences, settings and registry seeds without calculations."
     },
     {
+      "name": "revise_refinement",
+      "group": "queries_and_provenance",
+      "purpose": "Preview a successor with changed relaxation settings for selected positions."
+    },
+    {
       "name": "progress",
       "group": "queries_and_provenance",
       "purpose": "Check refinement checkpoints against a fixed plan and count outstanding positions."
@@ -970,6 +975,11 @@
       "name": "record",
       "group": "project",
       "purpose": "Record attempts and software evidence during explicit standalone calls."
+    },
+    {
+      "name": "check_reuse",
+      "group": "project",
+      "purpose": "Check a named calculation and its source attempt without running or recording work."
     },
     {
       "name": "calculate",

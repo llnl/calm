@@ -127,6 +127,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`apply_cleanup`](#project-apply-cleanup) | Confirm a cleanup preview, retire its names and compact the database. |
 | [`export_manifest`](#project-export-manifest) | Write reproducibility evidence for a selected result or a full project. |
 | [`record`](#project-record) | Record attempts and software evidence during explicit standalone calls. |
+| [`check_reuse`](#project-check-reuse) | Check a named calculation and its source attempt without running or recording work. |
 | [`calculate`](#project-calculate) | Run a bulk or interface calculation with optional verified reuse. |
 | [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
 | [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
@@ -140,6 +141,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 | --- | --- |
 | [`compare_searches`](#project-compare-searches) | Compare complete saved searches in a declared order. |
 | [`plan_refinement`](#project-plan-refinement) | Preview ordered occurrences, settings and registry seeds without calculations. |
+| [`revise_refinement`](#project-revise-refinement) | Preview a successor with changed relaxation settings for selected positions. |
 | [`progress`](#project-progress) | Check refinement checkpoints against a fixed plan and count outstanding positions. |
 | [`summary`](#project-summary) | Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes. |
 | [`materials`](#project-materials) | Browse source and optimized materials by formula and state. |
@@ -256,6 +258,21 @@ Record attempts and software evidence during explicit standalone calls.
 project.record()
 ```
 
+#### `check_reuse` { #project-check-reuse }
+
+Check a named calculation and its source attempt without running or recording work.
+
+```text
+project.check_reuse(
+    source: Any,
+    *,
+    operation: str,
+    name: str,
+    settings: Any = None,
+    retention: str | None = None,
+) -> dict[str, Any]
+```
+
 #### `calculate` { #project-calculate }
 
 Run a bulk or interface calculation with optional verified reuse.
@@ -269,6 +286,7 @@ project.calculate(
     reuse: bool = False,
     retention: str | None = None,
     name: str | None = None,
+    accept_unverified: str | None = None,
 ) -> Any
 ```
 
@@ -325,12 +343,20 @@ project.plan_refinement(
 ) -> refinement.RefinementPlan
 ```
 
+#### `revise_refinement` { #project-revise-refinement }
+
+Preview a successor with changed relaxation settings for selected positions.
+
+```text
+project.revise_refinement(plan, *, positions, relaxation) -> refinement.RefinementPlan
+```
+
 #### `progress` { #project-progress }
 
 Check refinement checkpoints against a fixed plan and count outstanding positions.
 
 ```text
-project.progress(plan = None) -> dict[str, Any]
+project.progress(plan = None, *, include_results: bool = False) -> dict[str, Any]
 ```
 
 #### `summary` { #project-summary }

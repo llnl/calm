@@ -134,6 +134,34 @@ constructing a calculator or building an interface. The scan determines
 the starting strain partition, so each row lists the effective registry
 seed for each possible alpha. Saving the plan starts no calculations.
 
+.. _sec-methods-project-revise-refinement:
+
+revise_refinement
+~~~~~~~~~~~~~~~~~
+
+.. calm-signature:: project.revise_refinement
+
+Inspect the stopping reason before increasing a relaxation budget. Positions
+are zero-based. The same occurrence can occupy more than one position.
+
+.. code-block:: python
+
+   row = project.progress("approved")["rows"][0]
+   print(row["stages"]["relaxation"]["last_attempt"])
+   original = project.load("approved")
+   controls = row.get("relaxation", original.settings["relaxation"])
+   retry = project.revise_refinement(
+       original, positions=[0],
+       relaxation=calm.RelaxSettings(**{**controls, "steps": 2 * controls["steps"]}),
+   )
+   print(retry.to_rows()[0])
+
+After review, approve with ``project.save(retry, name="second-budget")``.
+The successor retains its parent, ordered occurrences, builds, scans,
+registry settings and seeds. Only revised positions receive new relaxation
+and terminal energy names. Use their stage names from ``progress``.
+Each new relaxation starts at the selected registry geometry.
+
 .. _sec-methods-project-progress:
 
 progress
@@ -148,6 +176,23 @@ each label (default ``item-0``, ``item-1``, …) followed by ``-built``,
 ``-strain``, ``-registry``, ``-relaxation`` and ``-terminal-energy``.
 CALM checks the inputs, settings, calculator and selected seed before
 counting a completed chain. A conflicting checkpoint raises an error.
+
+Each entry in ``row["stages"]`` gives the checkpoint name, content ID, status
+and last attempt. The attempt includes its ID, saved name, status and
+termination reason when available. A failed call may have no saved result.
+Earlier records may lack an association between the attempt and its name.
+
+.. code-block:: python
+
+   view = project.progress("approved", include_results=True)
+   for row in view["rows"]:
+       if row["next_stage"] is None:
+           print(row["position"], row["occurrence_id"], row["relaxation_energy_eV_per_atom"])
+
+The same committed view supplies the counts, exact candidate and saved
+stage results. Complete positions report ``(terminal_eV - registry_eV) / n_atoms``
+from the measured energies. Negative values indicate a decrease in energy
+per atom. Without a plan, only identifiable named chains can be recovered.
 
 .. _sec-methods-project-preview-cleanup:
 
@@ -200,6 +245,20 @@ Use ``with project.record():`` around a standalone CALM operation such as
 records attempts, inputs, results and software evidence. Bind names separately
 with ``project.save()``. Recording does not request calculation reuse.
 
+.. _sec-methods-project-check-reuse:
+
+check_reuse
+~~~~~~~~~~~
+
+.. calm-signature:: project.check_reuse
+
+Inspect a named checkpoint without running a calculator or writing history.
+The dictionary contains ``decision``, ``reason``, the source attempt content ID
+(``source``) and its ``attempt_id`` when known. A missing name reports
+``missing``. A compatible execution reports ``verified``. A known mismatch
+reports ``incompatible``. Missing implementation evidence reports
+``unverifiable``. Historical results remain available through ``load``.
+
 .. _sec-methods-project-calculate:
 
 calculate
@@ -218,9 +277,9 @@ Only bulk optimization and relaxation support history or trajectory retention.
 Supply ``name`` to save the successful result together with its attempt.
 An unconverged relaxation keeps the terminal geometry and stopping evidence
 under ``name-attempt-1``, then the next unused number. A retry starts from
-the supplied geometry with a new optimizer. For a name already bound, only
-a verified reuse of that exact result succeeds. See :doc:`exports` for the
-retention and calculator checks.
+the supplied geometry with a new optimizer. For a bound name, ``reuse=True``
+applies the same checks as ``check_reuse``. A known mismatch blocks reuse.
+See :doc:`exports` for review of unverifiable evidence.
 
 .. _sec-methods-project-lineage:
 

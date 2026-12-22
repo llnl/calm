@@ -1,5 +1,10 @@
 # CALM
 
+**This branch contains unreleased CALM 2.0 development.** For the stable
+version, use the [v1.0.0 tag on GitHub](https://github.com/llnl/calm/tree/v1.0.0).
+Read the [migration guide](sphinx-manual/source/migration.rst) before moving
+a 1.0 study to 2.0.
+
 CALM searches coherent solid–solid interfaces from explicit bulk structures
 and surface terminations. Standalone operations cover bulk optimization,
 surface generation, candidate search, periodic bicrystal construction, strain

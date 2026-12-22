@@ -122,11 +122,13 @@ Symbol index
 * :ref:`preview_thickness <sec-inputs-preview-thickness>`
 * :ref:`Project <sec-project-api-open-project>`
 * :ref:`Project.apply_cleanup <sec-methods-project-apply-cleanup>`
+* :ref:`Project.check_reuse <sec-methods-project-check-reuse>`
 * :ref:`Project.calculate <sec-methods-project-calculate>`
 * :ref:`Project.candidates <sec-methods-project-candidates>`
 * :ref:`Project.close <sec-methods-project-close>`
 * :ref:`ProviderUnavailableError <sec-exceptions-providerunavailableerror>`
 * :ref:`Project.plan_refinement <sec-methods-project-plan-refinement>`
+* :ref:`Project.revise_refinement <sec-methods-project-revise-refinement>`
 * :ref:`Project.progress <sec-methods-project-progress>`
 * :ref:`Project.compare_searches <sec-methods-project-compare-searches>`
 * :ref:`Project.create_selection <sec-methods-project-create-selection>`

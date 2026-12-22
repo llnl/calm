@@ -111,7 +111,23 @@ Use ``project.calculate()`` to run one calculation with the project's fixed pote
 
 Use ``operation="relax_interface"`` with ``settings=calm.RelaxSettings(...)`` for relaxation. The default ``reuse=False`` runs a fresh calculation. A verified match requires the exact input, settings, implementation, calculator and requested retention. A missing or changed trajectory prevents reuse at that retention level. Failed and unconverged calculations remain in history. A saved standalone result lacks a managed execution record.
 
-CALM currently verifies the built-in ASE provider for reuse. Other providers run again. The calculation and its source attempt remain distinguishable in history. Reusing an existing trajectory keeps its original file and owner.
+CALM can verify the built-in ASE provider in the current interpreter.
+An isolated worker or a provider such as GRACE can have a known calculator
+specification while the implementation remains unverifiable.
+
+.. code-block:: python
+
+   request = dict(name="terminal", operation="evaluate_energy")
+   check = project.check_reuse(target, **request)
+   print(check["decision"], check["reason"], check["attempt_id"])
+
+For an unverifiable named result, independently review the software and
+model evidence before proceeding. To record the decision, pass a nonempty
+review reason as ``accept_unverified`` with ``reuse=True`` and the same name,
+input and settings to ``project.calculate()``. History records the reason
+in ``reuse["accepted_reason"]``. This leaves the original evidence
+unverifiable. An incompatible input, setting, implementation or retention
+requirement still blocks reuse. Reusing a trajectory preserves its file and owner.
 
 .. _sec-exports-naming-and-lineage:
 

@@ -166,6 +166,8 @@ class Recorder:
             "operation": operation.__qualname__,
             "started_at": datetime.now(timezone.utc).isoformat(),
         }
+        if self.name is not None and not self._stack:
+            attempt["requested_name"] = self.name
         if self.decision is not None and not self._stack:
             attempt["reuse"] = self.decision
         self._stack.append(attempt["attempt_id"])
@@ -239,8 +241,7 @@ class Recorder:
                             ) from exc
                         if binding["content_id"] != origin["content_id"]:
                             raise ProjectPersistenceError("Recorded input binding changed.")
-                output_ids = [self._publish(publish, *event) for event in events]
-                if self.name is not None and output_ids[-1] is not None:
+                if self.name is not None and events[-1][2] is not None:
                     name = self.name
                     result = events[-1][2]
                     if not getattr(result, "converged", True) or getattr(result, "status", None) in (
@@ -252,7 +253,10 @@ class Recorder:
                         ).first():
                             attempt += 1
                         name = f"{name}-attempt-{attempt}"
-                    store._bind_name(conn, output_ids[-1], name)
+                    events[-1][0]["saved_name"] = name
+                output_ids = [self._publish(publish, *event) for event in events]
+                if self.name is not None and output_ids[-1] is not None:
+                    store._bind_name(conn, output_ids[-1], events[-1][0]["saved_name"])
         except ProjectPersistenceError:
             raise
         except Exception as exc:

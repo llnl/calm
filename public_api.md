@@ -27,7 +27,10 @@ with `project.require("pick", "built")`. Extend named orientation searches with
 with `project.compare_searches(names)`. See the [Cu/Ni lessons](sphinx-manual/source/cu-ni.rst).
 Use `project.plan_refinement()` to review exact occurrences and effective
 registry seeds before building. Save the approved plan and call
-`project.progress("approved")` to check its named stages.
+`project.progress("approved", include_results=True)` for the stage references,
+last attempts and measured energies from one committed view. Check reuse
+with `project.check_reuse()` before resuming. Use `project.revise_refinement()`
+to preview a new relaxation budget for selected positions.
 Start with `project.summary()` and a paged inventory such as `project.searches()`.
 Use [scientific queries](sphinx-manual/source/queries.rst#query-a-study) to filter, group,
 sort and limit rows. Choose a search or an explicit aggregate for ranks.
@@ -149,6 +152,7 @@ provides signatures and result attributes.
 | Project.orientations | project | Extend a study of ordered Miller pairs using individual search snapshots. |
 | Project.compare_searches | queries_and_provenance | Compare complete saved searches in a declared order. |
 | Project.plan_refinement | queries_and_provenance | Preview ordered occurrences, settings and registry seeds without calculations. |
+| Project.revise_refinement | queries_and_provenance | Preview a successor with changed relaxation settings for selected positions. |
 | Project.progress | queries_and_provenance | Check refinement checkpoints against a fixed plan and count outstanding positions. |
 | Project.summary | queries_and_provenance | Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes. |
 | Project.materials | queries_and_provenance | Browse source and optimized materials by formula and state. |
@@ -162,6 +166,7 @@ provides signatures and result attributes.
 | Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
 | Project.export_manifest | project | Write reproducibility evidence for a selected result or a full project. |
 | Project.record | project | Record attempts and software evidence during explicit standalone calls. |
+| Project.check_reuse | project | Check a named calculation and its source attempt without running or recording work. |
 | Project.calculate | project | Run a bulk or interface calculation with optional verified reuse. |
 | Project.lineage | project | Trace scientific dependencies and downstream consumers. |
 | Project.history | project | Inspect recorded attempts, settings and outcomes. |

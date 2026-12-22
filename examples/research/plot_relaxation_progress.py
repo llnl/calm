@@ -38,17 +38,15 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
-from calm import EnergyResult, RegistrySearchResult, RelaxationResult, StrainPartitionScan
-
 if __package__:
     from ._low_index_manuscript import (
-        PLAN_NAME, WORKFLOW_PREFIX, candidate_rows, MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
-        save_figure, stage_name, strain_table, study_command,
+        PLAN_NAME, WORKFLOW_PREFIX, candidate_data, MissingInput, MissingStudy, energy_summary, open_study, registry_tables, relaxation_table,
+        save_figure, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
-        PLAN_NAME, WORKFLOW_PREFIX, candidate_rows, MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
-        save_figure, stage_name, strain_table, study_command,
+        PLAN_NAME, WORKFLOW_PREFIX, candidate_data, MissingInput, MissingStudy, energy_summary, open_study, registry_tables, relaxation_table,
+        save_figure, strain_table, study_command,
     )
 
 
@@ -110,6 +108,7 @@ SEARCH_PATTERN = re.compile(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", help="Read this saved refinement plan, including a reviewed successor.")
     parser.add_argument(
         "--project-dir",
         type=Path,
@@ -303,103 +302,60 @@ def candidate_index(path: Path) -> dict[str, dict[str, str]]:
     return result
 
 
+def read_progress(project, plan_name=None):
+    if plan_name is not None:
+        return project.progress(plan_name, include_results=True)
+    try:
+        return project.progress(PLAN_NAME, include_results=True)
+    except KeyError as exc:
+        if exc.args != (PLAN_NAME,):
+            raise
+        return project.progress(include_results=True)
+
+
 def collect_snapshots(project, *, progress=None):
-    """Resolve geometry and energies from the saved study, independent of CSV files."""
-    names = set(project.names())
+    """Format only the committed view used for the counts."""
     if progress is None:
-        progress = project.progress(PLAN_NAME if PLAN_NAME in names else None)
-    keys = {}
-    planned = progress["planned"] is not None
-    by_search = {}
-    for item in progress["rows"]:
-        by_search.setdefault(item["search_name"], []).append(item)
-    if not planned:
-        by_search = {name: [] for name in sorted(names)
-                     if name.startswith("lif-li2o-low-index-eps020-v1-") and SEARCH_PATTERN.search(name)}
-    for name, positions in by_search.items():
-        search = load_search(project, name, names=names)
-        a, b = orientation_from_search(name)
-        for surface, miller in zip((search.surface_a, search.surface_b), (a, b), strict=True):
+        progress = read_progress(project)
+    strain_points, registry_trace, selected_candidates, summary, warnings = [], [], [], [], []
+    for position in progress["rows"]:
+        stages = position["stages"]
+        if progress["planned"] is None and not position["label"].startswith(WORKFLOW_PREFIX + "-"):
+            continue
+        if stages["registry"]["status"] != "completed" or not stages["registry"]["content_id"]:
+            continue
+        key = position["label"].removeprefix(WORKFLOW_PREFIX + "-")
+        candidate = position["candidate"]
+        name = position["search_name"]
+        for surface, miller in zip((candidate.surface_a, candidate.surface_b), orientation_from_search(name), strict=True):
             if tuple(surface.generation.get("requested_miller", surface.miller)) != miller:
                 raise ValueError(f"Saved cut does not match the declared orientation in {name}.")
-        members = {c.occurrence_id: c for c in search}
-        rows = {r["occurrence_id"]: r for r in candidate_rows(project, name, search, detailed=False)}
-        if not planned:
-            positions = [dict(occurrence_id=oid, label=stage_name(
-                f"lif{compact_hkl(a)}-li2o{compact_hkl(b)}-{row['candidate_id']}", "")[:-1])
-                         for oid, row in rows.items()]
-        for position in positions:
-            key = position["label"].removeprefix(WORKFLOW_PREFIX + "-")
-            occurrence = position["occurrence_id"]
-            if stage_name(key, "registry") in names:
-                if key in keys:
-                    raise RuntimeError(f"Duplicate candidate output key: {key}")
-                keys[key] = (members[occurrence], rows[occurrence])
-
-    strain_points, registry_trace, selected_candidates, summary, warnings = [], [], [], [], []
-    for key, (candidate, row) in keys.items():
-        built_name, strain_name, registry_name, relax_name, energy_name = (
-            stage_name(key, stage) for stage in ("built", "strain", "registry", "relaxation", "terminal-energy")
-        )
-        try:
-            built = project.load(built_name)
-            if project.lineage(built.candidate).root_content_id != project.lineage(candidate).root_content_id:
-                raise ValueError("Build does not match the exact saved occurrence.")
-            registry = project.load(registry_name)
-            if strain_name not in names:
-                raise ValueError("No named strain checkpoint for the registry result.")
-            strain = project.load(strain_name)
-            if (not isinstance(registry, RegistrySearchResult) or not isinstance(strain, StrainPartitionScan)
-                    or strain.best_interface is None or registry.best_interface is None
-                    or registry.status != "completed" or strain.status != "completed"
-                    or strain.calculator != registry.calculator
-                    or project.lineage(strain.source_interface).root_content_id
-                    != project.lineage(built_name).root_content_id
-                    or project.lineage(registry.source_interface).root_content_id
-                    != project.lineage(strain.best_interface).root_content_id):
-                raise ValueError("Strain and registry checkpoints do not join to this occurrence.")
-            uid = registry.calculator["calculator_uid"]
-            strain.require_source(built, calculator_uid=uid)
-            registry.require_source(strain.require_best_interface(), calculator_uid=uid)
-            metadata = candidate_metadata(row, candidate_key=key)
-            strain_points.extend({**metadata, **point} for point in strain_table(project, strain_name, strain))
-            registry_row, trace = registry_tables(project, registry_name, registry)
-            registry_trace.extend({**metadata, **point} for point in trace)
-            selected_candidates.append(metadata)
-            if relax_name not in names:
-                continue
-            relaxation = project.load(relax_name)
-            selected = registry.best_interface
-            if (not isinstance(relaxation, RelaxationResult)
-                    or project.lineage(relaxation.input_interface).root_content_id
-                    != project.lineage(selected).root_content_id
-                    or relaxation.calculator_evidence != registry.calculator):
-                raise ValueError("Relaxation checkpoint does not join to this registry result.")
-            relaxation.require_source(selected, calculator_uid=uid)
-            if not relaxation.converged:
-                raise ValueError("Relaxation has not converged.")
-            if energy_name not in names:
-                continue
-            energy = project.load(energy_name)
-            if (not isinstance(energy, EnergyResult)
-                    or project.lineage(energy.interface).root_content_id
-                    != project.lineage(relaxation.interface).root_content_id
-                    or energy.calculator_evidence != relaxation.calculator_evidence):
-                raise ValueError("Terminal energy does not join to this relaxation result.")
-            energy.require_source(relaxation.require_converged(), calculator_uid=uid)
-            target = {**metadata, "unrelaxed_energy_eV": registry.best_point.total_energy_eV, "n_atoms": selected.n_atoms, "selected_alpha": strain.best_point.alpha,
-                      "registry_shift_frac_a": registry.best_translation,
-                      "registry_interface_uid": selected.scientific_id,
-                      "strain_snapshot_name": strain_name,
-                      "strain_snapshot_uid": project.lineage(strain_name).root_content_id,
-                      "registry_snapshot_name": registry_name, "registry_snapshot_uid": registry_row["registry_snapshot_uid"],
-                      "interface_area_A2": selected.area_A2,
-                      "unrelaxed_energy_density_eV_per_A2": registry.best_point.objective_value}
-            summary.append(energy_summary(target, relaxation_table(project, relax_name, relaxation, energy_name, energy)))
-        except (RuntimeError, KeyError, ValueError) as exc:
-            warnings.append(f"{key}: {exc}")
-    selected_candidates.sort(key=lambda row: (row["n_atoms_estimate"], row["strain_norm"], row["candidate_uid"]))
-    summary.sort(key=lambda row: (row["n_atoms"], row["strain_norm"], row["candidate_uid"]))
+        row, = candidate_data(name, position["search_uid"], [candidate], detailed=False)
+        metadata = dict(candidate_metadata(row, candidate_key=key), position=position["position"])
+        scan_ref, reg_ref = stages["strain"], stages["registry"]
+        strain, registry = scan_ref["result"], reg_ref["result"]
+        points = strain_table(scan_ref["content_id"], scan_ref["name"], strain)
+        strain_points.extend({**metadata, **point} for point in points)
+        _, trace = registry_tables(reg_ref["content_id"], reg_ref["name"], registry)
+        registry_trace.extend({**metadata, **point} for point in trace)
+        selected_candidates.append(metadata)
+        if position["next_stage"] is not None:
+            attempt = stages[position["next_stage"]]["last_attempt"]
+            if attempt:
+                warnings.append(f"{key}: {attempt['status']} ({attempt['termination_reason']})")
+            continue
+        selected = registry.require_best_interface()
+        target = {**metadata, "unrelaxed_energy_eV": position["registry_eV"], "n_atoms": position["n_atoms"],
+                  "selected_alpha": strain.best_point.alpha, "registry_shift_frac_a": registry.best_translation,
+                  "registry_interface_uid": selected.scientific_id,
+                  "strain_snapshot_name": scan_ref["name"], "strain_snapshot_uid": scan_ref["content_id"],
+                  "registry_snapshot_name": reg_ref["name"], "registry_snapshot_uid": reg_ref["content_id"],
+                  "interface_area_A2": selected.area_A2,
+                  "unrelaxed_energy_density_eV_per_A2": registry.best_point.objective_value}
+        relax, energy = stages["relaxation"], stages["terminal-energy"]
+        relaxed = relaxation_table(relax["content_id"], relax["name"], relax["result"],
+                                   energy["name"], energy["result"], energy["content_id"])
+        summary.append(energy_summary(target, relaxed))
     return strain_points, registry_trace, selected_candidates, summary, warnings
 
 
@@ -779,7 +735,7 @@ def make_figures(
 
 
 def scan_once(project: Any, args: argparse.Namespace) -> None:
-    progress = project.progress(PLAN_NAME if PLAN_NAME in project.names() else None)
+    progress = read_progress(project, getattr(args, "plan", None))
     if getattr(args, "candidate_table", None) is not None:
         listed = candidate_index(args.candidate_table)
         required = {row["occurrence_id"] for row in progress["rows"]}
@@ -821,13 +777,6 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
     timestamp = datetime.now(timezone.utc).isoformat()
     status = {
         "updated_utc": timestamp,
-        "candidate_directories": len(
-            [
-                path
-                for path in (args.results_dir / "candidates").glob("*")
-                if path.is_dir()
-            ]
-        ),
         "refinements_read": len(selected_candidates),
         "complete_relaxation_pairs": len(summary),
         "planned": progress["planned"] if progress["planned"] is not None else "unknown",

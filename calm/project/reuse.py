@@ -107,64 +107,9 @@ def _adequate(output, level):
     )
 
 
-def _find(project, interface, operation, settings, level, decision, bound, result_type, source):
-    key = project._closure(interface)[1]
-    store = project._store
-    with store._reader() as conn:
-        rows = conn.exec_driver_sql(
-            """
-          SELECT a.* FROM snapshot_edges e JOIN snapshots a ON a.content_id=e.owner_id
-          WHERE e.dependency_id=? AND e.role IN ('input:interface','input:material')
-          AND a.kind='operation_attempt' ORDER BY a.rowid DESC""",
-            (key,),
-        )
-        for row in rows:
-            data, edges = history._metadata(conn, row)
-            previous = data.get("reuse", {})
-            if (
-                data["operation"] != operation
-                or data["status"] != "completed"
-                or previous.get("source")
-                or previous.get("identity") != decision["identity"]
-                or canonical_json(data.get("settings"))
-                != canonical_json(settings.to_dict())
-            ):
-                continue
-            result_id = next(
-                (cid for role, _, cid in edges if role == "output:result"), None
-            )
-            if result_id is None or (bound is not None and result_id != bound):
-                continue
-            record = store._read_graph(conn, result_id)
-            value = codecs.decode_stored_record(record)
-            if not isinstance(value, result_type) or project._inspection_id(getattr(value, source)) != key:
-                raise ProjectPersistenceError("Stored result type or input differs from the operation.")
-            evidence = value.calculator if hasattr(value, "calculator") else value.calculator_evidence
-            store.scope.check_evidence(evidence)
-            adequate = (_adequate(value, level) if hasattr(value, "retained")
-                        else value.status == "completed" and value.best_interface is not None)
-            if adequate and canonical_json(value.settings.to_dict()) == canonical_json(settings.to_dict()):
-                decision.update(
-                    source=row.content_id,
-                    attempt_id=data["attempt_id"],
-                    reason="verified success",
-                )
-                return value
-    decision["reason"] = "no compatible successful attempt with the requested evidence"
-    return None
-
-
-def calculate(project, interface, operation, settings, reuse, level, name=None):
+def _request(project, interface, operation, settings, level):
     from calm.interface.model import Interface
 
-    from calm.project.storage.store import SnapshotNameConflictError
-
-    store = project._store
-    store.ensure_writable()
-    bound = None
-    if name is not None:
-        with store._reader() as conn:
-            bound = store.destination(conn, name)
     operations = {
         "evaluate_energy": (relaxation.evaluate_energy, EnergySettings, relaxation.EnergyResult, "interface"),
         "relax_interface": (relaxation.relax_interface, RelaxSettings, relaxation.RelaxationResult, "input_interface"),
@@ -179,8 +124,8 @@ def calculate(project, interface, operation, settings, reuse, level, name=None):
         raise ValueError("Choose one of " + ", ".join(operations))
     function, cls, result_type, source = operations[operation]
     expected = Material if operation == "optimize_bulk" else Interface
-    if not isinstance(interface, expected) or type(reuse) is not bool:
-        raise TypeError(f"Provide a {expected.__name__} and a Boolean reuse flag.")
+    if not isinstance(interface, expected):
+        raise TypeError(f"Provide a {expected.__name__}.")
     if operation not in ("optimize_bulk", "relax_interface"):
         if level not in (None, "final"):
             raise ValueError("Only relaxation and bulk optimization support history and trajectory retention.")
@@ -197,37 +142,156 @@ def calculate(project, interface, operation, settings, reuse, level, name=None):
         raise ProjectPersistenceError(
             "A geometry-only project cannot run calculator work."
         )
-    identity = _identity(store.scope, [function])
-    decision = dict(
-        requested=reuse, identity=identity, reason="recomputation requested"
+    project._store.scope.check_potential(project.potential)
+    return function, settings, result_type, source, level
+
+
+def _assess(project, conn, interface, operation, request, bound, identity, name):
+    """Use the original execution evidence. A recorded override is never proof."""
+    _, settings, result_type, source, level = request
+    store = project._store
+    key = project._inspection_id(interface)
+    expected = canonical_json(settings.to_dict())
+
+    def inspect_result(cid):
+        value = codecs.decode_stored_record(store._read_graph(conn, cid))
+        if not isinstance(value, result_type):
+            return None, "different operation"
+        if project._inspection_id(getattr(value, source)) != key:
+            return None, "different input geometry or occurrence"
+        if canonical_json(value.settings.to_dict()) != expected:
+            return None, "different settings"
+        evidence = value.calculator if hasattr(value, "calculator") else value.calculator_evidence
+        store.scope.check_evidence(evidence)
+        if hasattr(value, "retained"):
+            if not _adequate(value, level):
+                return None, "unsuccessful result or incompatible retention evidence"
+        elif value.status != "completed" or value.best_interface is None:
+            return None, "incomplete calculation"
+        return value, None
+
+    if bound is not None:
+        # A second calculation can produce identical bytes. Prefer the attempt
+        # that bound this name, following any reuse link to the execution.
+        producers = {}
+        named = None
+        for row in conn.exec_driver_sql(
+            """SELECT a.* FROM snapshot_edges e JOIN snapshots a ON a.content_id=e.owner_id
+               WHERE e.dependency_id=? AND e.role='output:result'
+               AND a.kind='operation_attempt' ORDER BY a.rowid""", (bound,),
+        ):
+            data, edges = history._metadata(conn, row)
+            if data["status"] != "completed":
+                continue
+            prior = data.get("reuse", {})
+            if prior.get("accepted_reason"):
+                continue
+            origin = prior.get("source", row.content_id)
+            if prior.get("source"):
+                if ("source:reuse", 0, origin) not in edges:
+                    raise ProjectPersistenceError("Reuse evidence lacks the original execution.")
+            else:
+                producers[origin] = (data, edges)
+            if named is None and data.get("saved_name") == name:
+                named = origin
+        if named is None and len(producers) == 1:
+            named = next(iter(producers))
+        producer, links = producers.get(named, ({}, ()))
+        origin = dict(source=named, attempt_id=producer.get("attempt_id"))
+        value, problem = inspect_result(bound)
+        if problem:
+            return dict(decision="incompatible", reason=problem, **origin), None
+        prior = producer.get("reuse", {}).get("identity")
+        if prior is not None and (
+            producer["operation"] != operation or canonical_json(producer.get("settings")) != expected
+            or not any(role in ("input:interface", "input:material") and cid == key for role, _, cid in links)
+        ):
+            return dict(decision="incompatible", reason="different execution evidence", **origin), None
+        if prior is None or identity is None:
+            return dict(decision="unverifiable", reason="unverified implementation or provider", **origin), value
+        if prior != identity:
+            return dict(decision="incompatible", reason="implementation or provider changed", **origin), None
+        return dict(decision="verified", reason="verified success", **origin), value
+
+    # An unbound destination may reuse any verified execution for these inputs.
+    rows = conn.exec_driver_sql(
+        """SELECT a.* FROM snapshot_edges e JOIN snapshots a ON a.content_id=e.owner_id
+           WHERE e.dependency_id=? AND e.role IN ('input:interface','input:material')
+           AND a.kind='operation_attempt' ORDER BY a.rowid DESC""", (key,),
     )
+    for row in rows:
+        data, edges = history._metadata(conn, row)
+        previous = data.get("reuse", {})
+        if (data["operation"] != operation or data["status"] != "completed"
+                or previous.get("source") or previous.get("accepted_reason")
+                or identity is None or previous.get("identity") != identity
+                or canonical_json(data.get("settings")) != expected):
+            continue
+        cid = next((cid for role, _, cid in edges if role == "output:result"), None)
+        if cid is not None:
+            value, problem = inspect_result(cid)
+            if not problem:
+                return dict(decision="verified", reason="verified success",
+                            source=row.content_id, attempt_id=data["attempt_id"]), value
+    reason = ("unverified implementation or provider" if identity is None else
+              "no compatible successful attempt with the requested evidence")
+    return dict(decision="missing", reason=reason), None
+
+
+def check_reuse(project, interface, operation, settings, name, level):
+    request = _request(project, interface, operation, settings, level)
+    store = project._store
+    with store._reader() as conn:
+        bound = store.destination(conn, name)
+        request = (*request[:-1], project._retention[0] if request[-1] is None else request[-1])
+        if request[-1] not in ("final", "history", "trajectory"):
+            raise ValueError("Choose final, history or trajectory retention.")
+        if bound is None:
+            return dict(decision="missing", reason="no saved result under this name", attempt_id=None, source=None)
+        decision, _ = _assess(project, conn, interface, operation, request, bound,
+                              _identity(store.scope, [request[0]]), name)
+        return {"source": None, "attempt_id": None, **decision}
+
+
+def calculate(project, interface, operation, settings, reuse, level, name=None, accept_unverified=None):
+    from calm.project.storage.store import SnapshotNameConflictError
+
+    store = project._store
+    store.ensure_writable()
+    if type(reuse) is not bool:
+        raise TypeError("Provide a Boolean reuse flag.")
+    if accept_unverified is not None and (not reuse or name is None or
+            not isinstance(accept_unverified, str) or not accept_unverified.strip()):
+        raise ValueError("Supply a nonempty reason with name and reuse=True.")
+    request = _request(project, interface, operation, settings, level)
+    function, settings, _, _, level = request
+    identity = _identity(store.scope, [function])
+    decision = dict(requested=reuse, identity=identity, reason="recomputation requested")
     with retention.using(project._retention, retention=level, exclude=project.path):
         value = None
-        if reuse:
-            if identity is None:
-                decision["reason"] = "unverified implementation or provider"
-            else:
-                value = _find(
-                    project,
-                    interface,
-                    operation,
-                    settings,
-                    retention.requested_level(),
-                    decision,
-                    bound,
-                    result_type,
-                    source,
-                )
-        if bound is not None:
-            if value is None or project._closure(value)[1] != bound:
-                raise SnapshotNameConflictError(
-                    f"{name!r} is already bound. Use reuse=True for verified identical work or choose a new name."
-                )
+        with store._reader() as conn:
+            bound = None if name is None else store.destination(conn, name)
+            if reuse:
+                outcome, value = _assess(project, conn, interface, operation,
+                                         (*request[:-1], retention.requested_level()), bound, identity, name)
+                decision.update(outcome)
+                if outcome["decision"] == "unverifiable":
+                    if accept_unverified is None:
+                        value = None
+                    else:
+                        decision["accepted_reason"] = accept_unverified.strip()
+                if accept_unverified is not None and outcome["decision"] != "unverifiable":
+                    raise ValueError("Only an unverifiable named result can be accepted explicitly.")
+        if bound is not None and (value is None or project._inspection_id(value) != bound):
+            raise SnapshotNameConflictError(
+                f"{name!r} is already bound. {decision['reason']}. Check project.check_reuse() or use a new name."
+            )
         report = current("calculate")
         if report is not None:
             report.operation = operation
             if value is not None:
-                report.reuse = "Reused verified result. Calculation skipped"
+                report.reuse = ("Accepted unverifiable result with recorded reason. Calculation skipped"
+                                if "accepted_reason" in decision else "Reused verified result. Calculation skipped")
             else:
                 if reuse:
                     report.reuse = "Recomputed. " + decision["reason"]

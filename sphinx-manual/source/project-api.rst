@@ -136,6 +136,8 @@ Workflow guidance: :doc:`Projects <projects>`.
      - Pool a declared set of complete searches.
    * - :ref:`plan_refinement <sec-methods-project-plan-refinement>`
      - Preview ordered occurrences, settings and registry seeds.
+   * - :ref:`revise_refinement <sec-methods-project-revise-refinement>`
+     - Preview a successor with changed relaxation settings for selected positions.
    * - :ref:`progress <sec-methods-project-progress>`
      - Check saved stages against the approved positions.
    * - :ref:`record <sec-methods-project-record>`
@@ -146,6 +148,8 @@ Workflow guidance: :doc:`Projects <projects>`.
      - Confirm a cleanup preview, retire its names and compact the database.
    * - :ref:`export_manifest <sec-methods-project-export-manifest>`
      - Write reproducibility evidence for a selected result or a full project.
+   * - :ref:`check_reuse <sec-methods-project-check-reuse>`
+     - Check a named calculation and its source attempt without running or recording work.
    * - :ref:`calculate <sec-methods-project-calculate>`
      - Run an energy evaluation or relaxation with optional verified reuse.
    * - :ref:`lineage <sec-methods-project-lineage>`

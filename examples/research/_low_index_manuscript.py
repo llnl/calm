@@ -84,6 +84,20 @@ def study_command(main):
         raise SystemExit(str(exc)) from None
 
 
+def reviewed_checkpoint(project, source, *, name, operation, settings, reason):
+    """Accept a known gap only after the scientist records a review reason."""
+    request = dict(name=name, operation=operation, settings=settings)
+    check = project.check_reuse(source, **request)
+    if check["decision"] == "verified":
+        return
+    if check["decision"] == "unverifiable" and reason:
+        project.calculate(source, **request, reuse=True, accept_unverified=reason)
+        return
+    hint = (" Review the provider independently and supply a reason with --accept-unverified."
+            if check["decision"] == "unverifiable" else " Use a separate study or restore the original inputs.")
+    raise RuntimeError(f"{name}: {check['decision']}. {check['reason']}.{hint}")
+
+
 def stage_name(key, stage):
     return f"{WORKFLOW_PREFIX}-{key}-{stage}"
 
@@ -107,9 +121,13 @@ def require_full_population(search, name):
 
 
 def candidate_rows(project, name, search, candidates=None, *, detailed=True):
-    search_id = project.lineage(name).root_content_id
+    return candidate_data(name, project.lineage(name).root_content_id,
+                          search.candidates if candidates is None else candidates, detailed=detailed)
+
+
+def candidate_data(name, search_id, candidates, *, detailed=True):
     rows = []
-    for candidate in search.candidates if candidates is None else candidates:
+    for candidate in candidates:
         e1, e2 = map(float, candidate.principal_strains)
         row = candidate.to_dict() if detailed else {
             **candidate.metrics,
@@ -169,21 +187,20 @@ def scatter_panel(rows, styles, *, x, y, figsize, alpha, size):
     return fig, ax
 
 
-def strain_table(project, name, scan):
-    uid = project.lineage(name).root_content_id
+def strain_table(uid, name, scan):
     return [dict(row, strain_snapshot_name=name, strain_snapshot_uid=uid,
                  potential_energy_density_eV_per_A2=row["objective_value"])
             for row in scan.to_rows()]
 
 
-def registry_tables(project, name, registry):
+def registry_tables(uid, name, registry):
     if registry.objective != REGISTRY_ENERGY_OBJECTIVE or registry.objective_units != "eV/angstrom^2":
         raise RuntimeError(f"Unsupported registry objective: {registry.objective}, {registry.objective_units}")
     evidence = {
         "objective": REGISTRY_ENERGY_OBJECTIVE,
         "objective_units": REGISTRY_ENERGY_UNITS,
         "registry_snapshot_name": name,
-        "registry_snapshot_uid": project.lineage(name).root_content_id,
+        "registry_snapshot_uid": uid,
     }
     trace = [
         {**entry.to_dict(), **evidence, "step": step, "current_score": current, "best_score": best}
@@ -196,9 +213,9 @@ def registry_tables(project, name, registry):
     return result, trace
 
 
-def relaxation_table(project, name, result, energy_name=None, energy=None):
+def relaxation_table(uid, name, result, energy_name=None, energy=None, energy_uid=None):
     return {
-        "uid_full": project.lineage(name).root_content_id,
+        "uid_full": uid,
         "relaxation_snapshot_name": name,
         "target_uid_full": result.input_interface.scientific_id,
         "terminal_interface_uid": result.terminal_interface.scientific_id,
@@ -207,7 +224,7 @@ def relaxation_table(project, name, result, energy_name=None, energy=None):
         "termination_reason": result.termination_reason,
         "final_energy_eV": None if energy is None else energy.total_energy_eV,
         "terminal_energy_snapshot_name": energy_name,
-        "terminal_energy_snapshot_uid": None if energy is None else project.lineage(energy_name).root_content_id,
+        "terminal_energy_snapshot_uid": energy_uid,
     }
 
 

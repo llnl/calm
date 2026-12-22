@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 import json
+from math import isclose
 from typing import Any
 
 from calm.exceptions import ProjectPersistenceError
@@ -21,9 +23,10 @@ from calm.interface.settings import (
     RegistrySettings,
     RelaxSettings,
 )
-from calm.project.storage import history
+from calm.project.storage import codecs, history
 from calm.project.storage.store import (
     PLAN_KIND,
+    RETIRED_KIND,
     StoredSnapshot,
     _normalize,
     _validate_name,
@@ -44,7 +47,7 @@ class RefinementPlan:
 
     @property
     def settings(self) -> dict:
-        """Return detached build, scan and relaxation settings shared by the positions."""
+        """Return detached build, scan and relaxation defaults. Revised rows override relaxation."""
         return json.loads(self._document)["settings"]
 
     def to_rows(self) -> list[dict[str, Any]]:
@@ -62,6 +65,8 @@ class RefinementPlan:
                 "Refinement plan requires the original potential and version."
             )
         edges = []
+        if "parent" in data:
+            edges.append(("parent", 0, data["parent"]))
         seen = {}
         for i, row in enumerate(data["positions"]):
             name = row["search_name"]
@@ -187,99 +192,219 @@ def preview(project, picks, *, build, scan, registry, relaxation, labels=None):
     )
 
 
-def progress(project, plan):
-    """Count positions only after checking every saved predecessor and the terminal state."""
-    if plan is None:
-        return dict(planned=None, outstanding=None, completed=None, rows=[])
+def _resolve_plan(project, conn, plan):
     if isinstance(plan, str):
-        plan = project.load(plan)
-    elif isinstance(plan, RefinementPlan):
-        plan._snapshot(project)
-    if not isinstance(plan, RefinementPlan):
-        raise TypeError("Supply a refinement plan or its saved name.")
-    names = set(project.names())
-    controls = plan.settings
-    rows = plan.to_rows()
-    for row in rows:
-        previous = None
-        for stage, kind in zip(
-            _STAGES,
-            (
-                Interface,
-                StrainPartitionScan,
-                RegistrySearchResult,
-                RelaxationResult,
-                EnergyResult,
-            ),
-            strict=True,
-        ):
-            name = f"{row['label']}-{stage}"
-            if name not in names:
-                later = _STAGES[_STAGES.index(stage) + 1 :]
-                if any(f"{row['label']}-{suffix}" in names for suffix in later):
-                    raise ValueError(f"Missing predecessor checkpoint {name}.")
-                row["next_stage"] = stage
-                break
-            result = project.load(name)
-            if not isinstance(result, kind):
-                raise ValueError(f"Wrong checkpoint type for {name}.")
-            if stage == "built":
-                if (
-                    result.stage != "built"
-                    or project._inspection_id(result.candidate) != row["candidate_id"]
-                    or canonical_json(result.settings.to_dict()) != canonical_json(controls["build"])
-                ):
-                    raise ValueError(f"Incompatible build for {name}.")
-                previous = result
-                continue
-            result.require_source(previous, calculator_uid=row["calculator_uid"])
-            evidence = (
-                result.calculator
-                if stage in ("strain", "registry")
-                else result.calculator_evidence
-            )
-            project._store.scope.check_evidence(evidence)
-            source = (
-                result.source_interface
-                if stage in ("strain", "registry")
-                else result.input_interface
-                if stage == "relaxation"
-                else result.interface
-            )
-            if project._inspection_id(source) != project._inspection_id(previous):
-                raise ValueError(f"Wrong input evidence for {name}.")
-            expected = {
-                "strain": controls["scan"],
-                "registry": row["registry"],
-                "relaxation": controls["relaxation"],
-            }.get(stage)
-            if expected is not None and canonical_json(
-                result.settings.to_dict()
-            ) != canonical_json(expected):
-                raise ValueError(f"Incompatible settings for {name}.")
-            if stage == "registry" and row["effective_seed"] != result.effective_seed:
-                raise ValueError(f"Registry seed changed for {name}.")
-            if result.status != "completed" or (
-                stage == "relaxation" and not result.converged
-            ):
-                row.update(next_stage=stage, status=result.status)
-                break
-            if stage == "strain":
-                row["effective_seed"] = next(
-                    s["seed"]
-                    for s in row["effective_seeds"]
-                    if s["alpha"] == result.best_point.alpha
-                )
-            if stage in ("strain", "registry"):
-                previous = result.require_best_interface()
-            elif stage == "relaxation":
-                previous = result.require_converged()
+        binding, kind = project._store.name_binding(conn, plan)
+        if kind == PLAN_KIND:
+            return read_plan(project, conn, binding["content_id"]), binding["content_id"]
+    if isinstance(plan, RefinementPlan):
+        return plan, _normalize(plan._bound_snapshot(project, conn))[2]
+    raise TypeError("Supply a refinement plan or its saved name.")
+
+
+def revise(project, plan, positions, relaxation):
+    """Retain the parent as a dependency and fork only selected downstream stages."""
+    if not isinstance(relaxation, RelaxSettings):
+        raise TypeError("Expected RelaxSettings.")
+    relaxation.validate()
+    with project._store._reader() as conn:
+        plan, parent = _resolve_plan(project, conn, plan)
+        if not conn.exec_driver_sql("SELECT 1 FROM names WHERE content_id=?", (parent,)).first():
+            raise ValueError("Save the parent plan before revising it.")
+    data = json.loads(plan._document)
+    rows = data["positions"]
+    positions = tuple(positions)
+    if (not positions or any(type(i) is not int or not 0 <= i < len(rows) for i in positions)
+            or len(set(positions)) != len(positions)):
+        raise ValueError("Choose distinct zero-based positions in the saved plan.")
+    data["parent"] = parent
+    controls = relaxation.to_dict()
+    for i in positions:
+        row = rows[i]
+        if controls == row.get("relaxation", data["settings"]["relaxation"]):
+            raise ValueError(f"Relaxation settings are unchanged at position {i}.")
+        row["relaxation"] = controls
+        row["revision"] = sha256(canonical_json([parent, i, controls]).encode()).hexdigest()
+    return RefinementPlan(canonical_json(data))
+
+
+def _attempts(conn, names):
+    """Index by requested name, never by occurrence or scientific identity."""
+    latest, anonymous = {}, {}
+    for event in history.attempts(conn, None, "both"):
+        name = event.get("requested_name")
+        if name:
+            latest[name] = event
         else:
-            row["next_stage"] = None
+            for output in event["outputs"]:
+                if output["role"] == "result":
+                    anonymous[output["content_id"]] = event
+
+    # Older managed calls did not record the destination in the attempt.
+    legacy = {}
+    for saved, cid in names.items():
+        if cid not in anonymous:
+            continue
+        prefix, sep, index = saved.rpartition("-attempt-")
+        if sep and index.isdecimal() and prefix not in names:
+            if int(index) <= legacy.get(prefix, (0, None))[0]:
+                continue
+            legacy[prefix] = (int(index), saved)
+        else:
+            latest.setdefault(saved, dict(anonymous[cid], saved_name=saved))
+    for prefix, (_, saved) in legacy.items():
+        latest.setdefault(prefix, dict(anonymous[names[saved]], saved_name=saved))
+    return latest
+
+
+def _stage(row, stage, names, attempts):
+    label = row["label"]
+    if "revision" in row and stage in ("relaxation", "terminal-energy"):
+        label += "-revision-" + row["revision"]
+    name = f"{label}-{stage}"
+    cid = names.get(name)
+    event = attempts.get(name)
+    last = None
+    if event:
+        saved = event.get("saved_name")
+        output = next((o["content_id"] for o in event["outputs"] if o["role"] == "result"), None)
+        if saved and saved in names and names[saved] != output:
+            raise ProjectPersistenceError(f"Attempt output differs from {saved}.")
+        last = dict(
+            attempt_id=event["attempt_id"], saved_name=saved, content_id=output,
+            status=event.get("result_status", event["status"]),
+            termination_reason=event.get("termination_reason") or event.get("failure", {}).get("message"),
+        )
+    status = "completed" if cid else last["status"] if last else "not_started"
+    return dict(name=name, content_id=cid, last_attempt=last, status=status)
+
+
+def _candidate(store, conn, row):
+    ordinal = conn.exec_driver_sql(
+        """SELECT m.ordinal FROM snapshot_edges h JOIN snapshot_edges m ON h.dependency_id=m.owner_id
+           WHERE h.owner_id=? AND h.role='candidate_collection' AND m.role='candidate' AND m.dependency_id=?""",
+        (row["search_uid"], row["candidate_id"]),
+    ).scalar_one_or_none()
+    if ordinal is None:
+        raise ValueError("Plan position is absent from its saved search.")
+    binding = dict(name=row["search_name"], content_id=row["search_uid"])
+    member = store.read_member(conn, binding, ordinal)
+    candidate = codecs.decode_stored_record(member)
+    if member["content_id"] != row["candidate_id"] or candidate.occurrence_id != row["occurrence_id"]:
+        raise ValueError("Plan position differs from the saved search occurrence.")
+    return candidate
+
+
+def _unplanned(store, conn, names):
+    """Recover earlier named chains with an exact saved search, without inferring a total."""
+    rows = []
+    for name, cid in sorted(names.items()):
+        if not name.endswith("-built") or name[:-6] + "-registry" not in names:
+            continue
+        source = conn.exec_driver_sql(
+            """SELECT n.name,n.content_id,b.dependency_id FROM snapshot_edges b
+               JOIN snapshot_edges m ON m.dependency_id=b.dependency_id AND m.role='candidate'
+               JOIN snapshot_edges h ON h.dependency_id=m.owner_id AND h.role='candidate_collection'
+               JOIN names n ON n.content_id=h.owner_id
+               WHERE b.owner_id=? AND b.role='candidate' ORDER BY n.name LIMIT 1""", (cid,)
+        ).first()
+        if source is None:
+            continue
+        candidate = codecs.decode_stored_record(store._read_graph(conn, source.dependency_id))
+        evidence = (candidate.surface_a.material.optimization or {}).get("calculator")
+        if evidence:
+            rows.append(dict(position=None, label=name[:-6], search_name=source.name,
+                             search_uid=source.content_id, candidate_id=source.dependency_id,
+                             occurrence_id=candidate.occurrence_id, calculator_uid=evidence["calculator_uid"]))
+    return rows
+
+
+def _inspect(project, conn, row, controls, names, attempts, include_results):
+    store = project._store
+    stages = row["stages"] = {stage: _stage(row, stage, names, attempts) for stage in _STAGES}
+    if include_results:
+        row["candidate"] = _candidate(store, conn, row)
+    expected = {} if controls is None else {
+        "built": controls["build"], "strain": controls["scan"], "registry": row["registry"],
+        "relaxation": row.get("relaxation", controls["relaxation"]),
+    }
+    previous = None
+    kinds = (Interface, StrainPartitionScan, RegistrySearchResult, RelaxationResult, EnergyResult)
+    for index, (stage, kind) in enumerate(zip(_STAGES, kinds, strict=True)):
+        ref = stages[stage]
+        name = ref["name"]
+        cid = ref["content_id"]
+        if cid is None:
+            if any(stages[later]["content_id"] for later in _STAGES[index + 1:]):
+                raise ValueError(f"Missing predecessor checkpoint {name}.")
+            row.update(next_stage=stage, status=ref["status"])
+            return
+        result = codecs.decode_stored_record(store._read_graph(conn, cid))
+        if not isinstance(result, kind):
+            raise ValueError(f"Wrong checkpoint type for {name}.")
+        if stage in expected and canonical_json(result.settings.to_dict()) != canonical_json(expected[stage]):
+            what = "build" if stage == "built" else "settings"
+            raise ValueError(f"Incompatible {what} for {name}.")
+        if include_results:
+            ref["result"] = result
+        if stage == "built":
+            if result.stage != "built" or project._inspection_id(result.candidate) != row["candidate_id"]:
+                raise ValueError(f"Incompatible build for {name}.")
+            previous = result
+            continue
+        result.require_source(previous, calculator_uid=row["calculator_uid"])
+        sampled = stage in ("strain", "registry")
+        store.scope.check_evidence(result.calculator if sampled else result.calculator_evidence)
+        source = (result.source_interface if sampled else result.input_interface
+                  if stage == "relaxation" else result.interface)
+        if project._inspection_id(source) != project._inspection_id(previous):
+            raise ValueError(f"Wrong input evidence for {name}.")
+        if result.status != "completed" or (stage == "relaxation" and not result.converged):
+            ref["status"] = result.status
+            row.update(next_stage=stage, status=result.status)
+            return
+        if stage == "strain" and controls is not None:
+            row["effective_seed"] = next(s["seed"] for s in row["effective_seeds"]
+                                         if s["alpha"] == result.best_point.alpha)
+        if stage == "registry":
+            if controls is not None and row["effective_seed"] != result.effective_seed:
+                raise ValueError(f"Registry seed changed for {name}.")
+            selected = result.require_best_interface()
+            initial = result.best_point.total_energy_eV
+            atoms = selected.n_atoms
+            if not isclose(initial, result.best_point.objective_value * selected.area_A2,
+                           rel_tol=1e-10, abs_tol=1e-10):
+                raise ValueError(f"Inconsistent registry energy for {name}.")
+        if sampled:
+            previous = result.require_best_interface()
+        elif stage == "relaxation":
+            previous = result.require_converged()
+        elif include_results:
+            row.update(registry_eV=initial, terminal_eV=result.total_energy_eV, n_atoms=atoms,
+                       relaxation_energy_eV_per_atom=(result.total_energy_eV - initial) / atoms)
+    row.update(next_stage=None, status="completed")
+
+
+def progress(project, plan, include_results):
+    """Read the plan, bindings, history and all stage graphs in one SQLite snapshot."""
+    if type(include_results) is not bool:
+        raise TypeError("Provide a Boolean include_results flag.")
+    if plan is None and not include_results:
+        return dict(planned=None, outstanding=None, completed=None, rows=[])
+    store = project._store
+    with store._reader() as conn:
+        names = dict(conn.exec_driver_sql(
+            "SELECT name,content_id FROM names JOIN snapshots USING(content_id) WHERE kind!=?", (RETIRED_KIND,)
+        ).all())
+        if plan is None:
+            rows, controls = _unplanned(store, conn, names), None
+        else:
+            plan, _ = _resolve_plan(project, conn, plan)
+            rows, controls = plan.to_rows(), plan.settings
+        attempts = _attempts(conn, names)
+        for row in rows:
+            _inspect(project, conn, row, controls, names, attempts, include_results)
+    if plan is None:
+        return dict(planned=None, outstanding=None, completed=None, rows=rows)
     complete = sum(row["next_stage"] is None for row in rows)
-    return dict(
-        planned=len(rows),
-        completed=complete,
-        outstanding=len(rows) - complete,
-        rows=rows,
-    )
+    return dict(planned=len(rows), completed=complete, outstanding=len(rows) - complete, rows=rows)

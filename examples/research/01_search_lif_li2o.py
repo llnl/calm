@@ -29,10 +29,10 @@ Generated artifacts are written below ``WORK_DIR / "outputs-grace-eps020"``.
 
 from __future__ import annotations
 
+import argparse
 import json
 from itertools import product
 from pathlib import Path
-import sys
 
 from calm import (
     Material,
@@ -48,9 +48,9 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
+    from ._low_index_manuscript import reviewed_checkpoint, candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
 else:
-    from _low_index_manuscript import candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
+    from _low_index_manuscript import reviewed_checkpoint, candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
 
 # -----------------------------------------------------------------------------
 # Configuration
@@ -203,6 +203,7 @@ def ensure_optimized_material(
     tutorial_name: str,
     source_name: str,
     optimized_name: str,
+    accept_unverified=None,
 ):
     """Return an existing optimized bulk or create it with provenance."""
 
@@ -211,22 +212,19 @@ def ensure_optimized_material(
     controls = dict(fmax=BULK_OPTIMIZATION_FMAX, steps=BULK_OPTIMIZATION_STEPS,
                     relax_cell=BULK_RELAX_CELL)
     result_name = f"{optimized_name}:optimization"
+    request = dict(operation="optimize_bulk", settings=BulkOptimizationSettings(**controls), name=result_name)
     if result_name in project.names():
+        reviewed_checkpoint(project, source, **request, reason=accept_unverified)
         result = project.load(result_name)
-        if (result.input_material.scientific_id != source.scientific_id
-                or result.calculator != potential.identity()
-                or any(getattr(result.settings, k) != v for k, v in controls.items())):
-            raise RuntimeError(f"Bulk snapshot {result_name!r} differs from the requested calculation.")
     else:
-        result = project.calculate(source, operation="optimize_bulk", settings=BulkOptimizationSettings(**controls),
-                                   reuse=True, name=result_name)
+        result = project.calculate(source, **request, reuse=True)
     if not result.converged:
         raise RuntimeError(f"Bulk optimization {optimized_name!r} did not converge.")
     project.save(result.material, name=optimized_name)
     return result.material
 
 
-def main() -> None:
+def main(*, accept_unverified=None) -> None:
     potential = Potential.grace(
         POTENTIAL_MODEL,
         device=POTENTIAL_DEVICE,
@@ -234,10 +232,10 @@ def main() -> None:
     )
     potential.validate()
     with open_project(PROJECT_DIR, potential=potential) as project:
-        run(project, potential)
+        run(project, potential, accept_unverified=accept_unverified)
 
 
-def run(project, potential) -> None:
+def run(project, potential, *, accept_unverified=None) -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     # Source structures and GRACE-optimized bulks are persisted separately. The
@@ -249,14 +247,14 @@ def run(project, potential) -> None:
         potential,
         tutorial_name="lif",
         source_name=SOURCE_MATERIAL_A,
-        optimized_name=MATERIAL_A,
+        optimized_name=MATERIAL_A, accept_unverified=accept_unverified,
     )
     bulk_b = ensure_optimized_material(
         project,
         potential,
         tutorial_name="li2o",
         source_name=SOURCE_MATERIAL_B,
-        optimized_name=MATERIAL_B,
+        optimized_name=MATERIAL_B, accept_unverified=accept_unverified,
     )
 
     selected_surfaces = {}
@@ -495,13 +493,10 @@ def run(project, potential) -> None:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["-h"], ["--help"]):
-        print(__doc__)
-        raise SystemExit(0)
-    if sys.argv[1:]:
-        raise SystemExit("This script takes no arguments. Edit the configuration in the script.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--accept-unverified", metavar="REASON", help="Record an independent provider review.")
     try:
-        main()
+        main(accept_unverified=parser.parse_args().accept_unverified)
     except ProviderUnavailableError as exc:
         raise SystemExit(
             f'{exc}\nRun python -m pip install "../..[grace]" and arrange access to GRACE-1L-OMAT.'
