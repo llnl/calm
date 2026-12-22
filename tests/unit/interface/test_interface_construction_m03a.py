@@ -81,12 +81,10 @@ def test_m00a_selected_candidate_build_matches_frozen_geometry(candidates):
         np.asarray(expected["cartesian_positions_A"], dtype=float)
         @ np.linalg.inv(np.asarray(expected["cell_ASE_rows_A"], dtype=float))
     )
-    np.testing.assert_allclose(
-        np.mod(in_plane_fractional[:, :2], 1.0),
-        np.mod(expected_fractional[:, :2], 1.0),
-        atol=1e-12,
-        rtol=0,
-    )
+    # The frozen record may pick a different periodic image at a cell face.
+    # Compare each ordered site's in-plane displacement on the torus.
+    delta_xy = in_plane_fractional[:, :2] - expected_fractional[:, :2]
+    np.testing.assert_allclose(delta_xy - np.rint(delta_xy), 0.0, atol=1e-12, rtol=0)
     assert atoms.cell.lengths()[2] == pytest.approx(
         sum(np.ptp(atoms.positions[index, 2]) for index in (built.side_a_indices, built.side_b_indices)) + settings["gap"] + settings["periodic_gap"]
     )

@@ -103,6 +103,8 @@ def check_build(atoms):
     normal = np.cross(a, b)
     normal /= np.linalg.norm(normal)
     assert atoms.pbc.all() and c @ normal > 0
+    scaled = atoms.get_scaled_positions(wrap=False)
+    assert np.all((scaled >= -1e-15) & (scaled < 1.0))
     heights = atoms.positions @ normal
     cu, ni = heights[atoms.numbers == 29], heights[atoms.numbers == 28]
     assert (len(cu), len(ni), len(atoms)) == (16, 12, 28)
@@ -175,6 +177,7 @@ def test_memory_lessons_are_independent(tmp_path):
                  and np.array_equal(m.supercell_b, np.diag([-1, -3]))]
     assert diagonal.rank == 1 and diagonal.n_atoms == 28
     model = diagonal.build(alpha=0.5, gap=2.1, periodic_gap=2.3, translation=(0.2, 0.35))
+    check_build(model.to_ase())
     check_build(check_poscar(tmp_path / "3/outputs/selected", model))
     lesson(tmp_path / "3", 3, track=MEMORY, fail="exists")
     check_poscar(tmp_path / "3/outputs/selected", model)

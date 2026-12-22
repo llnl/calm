@@ -106,6 +106,10 @@ A fractional translation :math:`q` moves B by :math:`Xq` in Å, where
 Both spacings are in Å. Equal spacings can give chemically distinct
 contacts, as in the :doc:`LiF/Li₂O example <getting-started>`.
 
+New interface builds wrap periodic in-plane fractions into ``[0, 1)``.
+Fractions within 10⁻¹² of an integer use zero. Placement along the
+normal retains the order of the two slabs.
+
 See also
 --------
 

@@ -52,7 +52,7 @@ from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
 
 
-from tests.unit.project.test_snapshot_content_vectors import VECTORS
+from tests.unit.project.test_snapshot_content_vectors import VECTORS, replay_archived_interface_images
 
 
 # A binary64 roundoff budget for this four-atom EMT example and its bulk
@@ -577,17 +577,22 @@ def test_archived_strained_bulk_pair_replays_exactly(cu_ni_interface):
     # The frozen target includes spglib 2.8.0 provenance. A different
     # target must be refused, never substituted into the frozen envelope.
     target_id = record.payload["target_interface_id"]
+    with replay_archived_interface_images():
+        archived = cu_ni_interface.candidate.build(settings=cu_ni_interface.settings)
     material = cu_ni_interface.candidate.surface_a.material
     if material.standardization["spglib_version"] == "2.8.0":
-        assert cu_ni_interface.scientific_id == target_id
+        assert archived.scientific_id == target_id
     wrong = cu_ni_interface.candidate.build(gap=2.4, periodic_gap=2.4, translation=(0., 0.))
     with pytest.raises(ValueError, match="target Interface identity"):
         decode_reference_energy_set(record, wrong, pair)
     if cu_ni_interface.scientific_id != target_id:
         with pytest.raises(ValueError, match="target Interface identity"):
             decode_reference_energy_set(record, cu_ni_interface, pair)
+    if archived.scientific_id != target_id:
+        with pytest.raises(ValueError, match="target Interface identity"):
+            decode_reference_energy_set(record, archived, pair)
         return
-    refs = decode_reference_energy_set(record, cu_ni_interface, pair)
+    refs = decode_reference_energy_set(record, archived, pair)
     replay = encode_reference_energy_set(refs, dependency_content_ids=(target[2], *ids))
     assert _normalize(replay) == _normalize(record)
 

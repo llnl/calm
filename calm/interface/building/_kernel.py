@@ -341,14 +341,9 @@ def _wrap_interface_positions(atoms: Any, *, clamp_z: bool = True) -> None:
         atoms.wrap()
         return
 
-    if clamp_z:
-        from calm.structure.ase_adapter import wrap_xy_clamp_z
+    from calm.structure.ase_adapter import wrap_interface_coordinates
 
-        wrap_xy_clamp_z(atoms)
-    else:
-        scaled = np.asarray(atoms.get_scaled_positions(wrap=False), dtype=float)
-        scaled[:, :2] = np.mod(scaled[:, :2], 1.0)
-        atoms.set_scaled_positions(scaled)
+    wrap_interface_coordinates(atoms, clamp_z=clamp_z)
 
 
 def _validated_build_inputs(
