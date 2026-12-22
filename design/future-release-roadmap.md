@@ -53,6 +53,8 @@ On approval of each baseline, complete Q1 before any numbered task in that relea
 
 **Critical path.** V21-01 → V21-02 → V21-03 → V21-06 joins the solver track at V21-08. Start V21-07 immediately alongside V21-01 because obtaining real output may dominate elapsed time. V21-04 and V21-05 can proceed while the solver is being qualified. Only isolate code that obstructs this path.
 
+Start the [Python compatibility evaluation](#f14) after Q1 in parallel with the pilot. Inventory the [ASE geometry boundary](#f13) as soon as V21-01 is available. Both tracks have separate promotion criteria and can continue after the pilot.
+
 | Task · class · owner | Predecessors | Scientific question and output | Pass condition | Risk and fallback |
 | --- | --- | --- | --- | --- |
 | V21-01 · C · Structure | — | Which identities exist? Trace one occurrence from signed cuts through build, relaxation, ASE export and reload. List missing fields under F01/F08. | Reconcile side indices, atom counts, maps, cell conventions and two gaps against an independent Cartesian build. | Restrict the pilot to proven settings. Resolve any missing identity before proceeding. |
@@ -68,6 +70,9 @@ On approval of each baseline, complete Q1 before any numbered task in that relea
 | V21-11 · C · Analysis | V21-04, V21-10 | Which local changes coincide with spectral differences? Deliver site spectra, paired changes, depth profiles and a quantitative residual table under F12f. | Independently recompute one site difference, both contact profiles and a normalized aggregate. Require a shared energy zero for shifts. Otherwise compare normalized line shapes only. | Keep contacts separate and report sensitivity limits if no contrast resolves. |
 | V21-12 · C · Workflow | V21-05, V21-11 | Can a scientist repeat the pilot? Deliver a native lesson from selection to the final plot with run, import and skip paths. | Fresh execution or verified import reproduces the site table, curves and metrics. Reopening needs zero solver calls. A skipped example cannot qualify the release. | Provide a redistributable real fixture or authorized retrieval instructions. Hold if neither is reproducible. |
 | V21-13 · S · Crystallography | V21-03 | Does a second oblique or molecular fixture require broader F02/R01 support? Publish a coverage decision. | Independent net and cleavage controls pass for each advertised extension. | Retain diagnostics and exclude unresolved cuts. |
+| V21-14 · S · Architecture | V21-01 | Which geometry operations need ASE? Map dependencies and agree on the numerical contract under F13a–b. | Classify every importer and reproduce cell, coordinate and ordered site-image conventions on a skew-cell fixture. | Keep disputed operations at their current boundary. |
+| V21-15 · S · Geometry | V21-03, V21-14 | Can a geometry kernel run without ASE? Isolate one F13c slice and add an import guard. | Independent periodic geometry and saved identity checks pass with the current adapters. Kernel tests pass with ASE absent. | Retain the existing implementation if parity fails. |
+| V21-16 · S · Release engineering | — | Which of CPython 3.13 and 3.14 can CALM support? Produce the F14 platform and installation matrix. | Qualify each advertised interpreter on both target platforms before changing support declarations. | Record dependency or runtime gaps and keep the current supported range where needed. |
 
 **Go only with V21-12 and the recurring checks.** Agreement with a direct solver run establishes computational parity for that case. Controlled, converged state differences establish the pilot's scientific scope. Neither establishes general predictive accuracy. No registry research, model registry, bulk refactor or campaign engine is required.
 
@@ -91,6 +96,7 @@ On approval of each baseline, complete Q1 before any numbered task in that relea
 | V22-10 · C · Spectral analysis | V22-07, V22-08 | How do local changes track spectra across the ensemble? Supply the F12g matched comparisons. | Hold settings and beam convention fixed within each series. Reproduce site, strain and chemistry contrasts with clear residuals. | Separate incompatible reference or polarization groups. |
 | V22-11 · C · Workflow | V22-09, V22-10 | Can a user repeat the comparison? Publish a concise lesson and exact support matrix. | Clean install, standalone and project runs agree for one qualified MLIP and spectral engine. Wrong environments fail clearly. | Continue the spectral route without the MLIP. Hold the combined release if either core capability lacks evidence. |
 | V22-12 · S · Provider onboarding | V22-04 | Does an additional provider, GPU or asymmetric polar oxide extend coverage? Document one incremental qualification. | Independent runtime and physical controls pass for the new configuration. | Retain the qualified CPU and metallic baseline. |
+| V22-13 · S · Provider interoperability | V21-15, V22-05 | Does the F13 geometry boundary preserve existing calculator and relaxation behavior? Replay qualified adapter paths. | Direct provider parity, convergence, ordered geometry and exact reopened provenance agree with the baseline. | Retain the current adapter path where evidence is incomplete. |
 
 **Go only with V22-11 and the recurring checks.** The provider and spectroscopy tracks join at the ensemble comparison. V22-06 and V22-07 need no MLIP. Installation success alone does not qualify an engine, a checkpoint or a material.
 
@@ -309,6 +315,27 @@ Trace proposal and evaluation boundaries in `search_registry` (274 lines), `scan
 - [ ] **F12g · Reference sensitivity, V22-06–10.** Expand to a documented ensemble of sites, strains and chemistries with a metallic control and asymmetric oxide or polar controls where feasible. Record whether polarization is laboratory-fixed or follows the interface frame. Contrast geometry changes at fixed electronic protocol with electronic and core-hole changes at fixed geometry. Use independent reference calculations or authorized observations. Geometry alone cannot establish charge, oxidation state or spectral accuracy.
 - [ ] **F12h · Selection experiment, V23-06–08.** Vary registry, strain, termination and equivalent orientations. Fit clusters and pick actual medoid sites on training families only. Hold out whole interfaces and symmetry-related copies together. Compare population sums, worst-site and window errors against the full site-resolved calculation, including rare motifs, within-cluster spread and an explicit broadening and noise model. Expand clusters or revert to full evaluation on failure.
 - [ ] **F12i · Campaign and inference, V24-06 through V30-08.** Preserve multiplicities and probe-dependent weights separately. Normalize by the relevant population and document which sites are represented. Propagate sampling, alignment, instrument and model sensitivity. Verify uncertainty on independent cases before using it to reject a candidate. Report multiple compatible structures when the data cannot separate them.
+
+<a id="f13"></a>
+
+### F13 · Separate numerical geometry from ASE adapters
+
+**Architecture owner.** Start with V21-14 and one V21-15 slice under [F06](#f06) and [F08](#f08). Extend only after parity and revisit the provider boundary in V22-13 with [F07](#f07).
+
+- [ ] **F13a · Inventory imports.** Count direct ASE imports by module at the pinned baseline, including type-only imports. Trace lazy and dynamic imports. Classify each use as numerical geometry, file I/O, `Atoms` interoperability, calculator execution or relaxation. Record callers, ownership and migration order.
+- [ ] **F13b · Specify numerical records.** Define units, CALM column and ASE row cell conventions, Cartesian and fractional coordinates, periodic axes, handedness, species and ordered sites with integer image offsets. State how signed maps and both contacts survive conversion. Reuse F08 identity and provenance contracts.
+- [ ] **F13c · Isolate and check one kernel at a time.** Move coordinate transforms, periodic neighbors and construction calculations behind numerical records. Keep ASE I/O, `Atoms` conversion, calculators and relaxation at adapter boundaries. Test kernels in a clean environment with ASE absent and guard against direct and indirect imports. Compare skew and mixed-periodicity cases against independently enumerated images, including order, offsets and unequal contacts. Verify exact occurrence IDs, signed maps, saved identity and provenance on build, export and reopen.
+- [ ] **F13d · Verify provider paths.** Recheck energy, forces, supported stress and relaxation convergence for existing qualified configurations against direct ASE/provider results. Keep public ASE interoperability and the installed ASE dependency. Any change to that dependency requires a separate compatibility decision.
+
+<a id="f14"></a>
+
+### F14 · Qualify newer CPython versions
+
+**Release engineering owner, early in 2.1.** Start V21-16 with CPython 3.13 and 3.14 independently of MLIP onboarding. Extend the [F10](#f10) matrix. The 2.0 support range remains Python 3.11–3.12.
+
+- [ ] **F14a · Check stack availability.** Record actual compatible versions and distributions on macOS arm64 and Linux x86-64 for pinned spglib, NumPy, SciPy, ASE, SQLAlchemy, pandas and Matplotlib. Inventory optional provider stacks separately, including MLIPs. Escalate a blocked pin or dependency for an explicit compatibility decision.
+- [ ] **F14b · Qualify each interpreter.** Build wheel, sdist and Conda artifacts from an exact candidate and verify clean installs on both target platforms. Run current and supported minimum dependency tracks, deterministic scientific controls, exact project and export reopening, numbered lessons and strict documentation checks. Record versions, results and artifact digests by cell.
+- [ ] **F14c · Promote passing versions.** Update package and Conda metadata, CI and documentation only after both required platform cells pass for that interpreter. Publish provider-specific restrictions from actual runtime evidence. Defer unsupported cells and evaluate newer stable CPython releases when the required stack is available.
 
 <a id="research"></a>
 
