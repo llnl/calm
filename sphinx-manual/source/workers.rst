@@ -329,6 +329,52 @@ Reuse a calculation safely
 * For :doc:`snapshot projects <projects>`, pass the potential at creation. A saved standalone result can lack the execution record needed for full manifest verification. Use ``project.calculate(interface)`` to record a managed calculation. Worker-backed requests recompute even with ``reuse=True``. A recovered project declaration cannot launch an interpreter until you register it locally.
 * The worker sets PyTorch MPS fallback off. CPU preprocessing and data transfer can still occur. For unavailable devices, request CPU explicitly and keep the results separate. A missing package requires fixing that prefix. No worker installs packages or fetches weights during evaluation.
 
+.. _sec-workers-linux-x86-64-worker-families:
+
+Linux x86-64 worker families
+----------------------------
+
+MatterSim, Orb and MatGL are registered worker families with recipes under
+``environments/workers/``. They are named for Linux x86-64 because that is the
+platform their loaders were built against; no recipe claims another platform.
+
+**Status: built, not yet exercised.** Registration is fail-closed and covered by
+unit tests, and ``mlip_doctor`` knows all three. No worker-prefix inference run,
+stress check or adhesion comparison has been recorded for them, so this section
+reports no numbers. Treat them as unqualified until a doctor run is recorded.
+
+Register them with ``device="cpu"`` or ``device="cuda"`` only. Apple MPS is not
+offered, because no MPS evidence exists for these three. ROCm builds of PyTorch
+present AMD GPUs through the ``torch.cuda`` namespace, so one device string
+covers both vendors; the builds differ by ``torch.version.hip``, never by the
+device string.
+
+Each takes a trusted local path and never a model name, so no loader reaches the
+network. Every ``orb_v3_*`` factory otherwise defaults ``weights_path`` to a
+public URL, and CALM passes the verified local file explicitly.
+
+.. list-table::
+   :header-rows: 1
+   :class: calm-table
+
+   * - Family
+     - Checkpoint
+     - Required settings
+   * - ``mattersim``
+     - a single checkpoint file
+     - float32 or float64, no head
+   * - ``orb``
+     - a single checkpoint file
+     - float32, and the architecture as ``head``, for example ``orb_v3_conservative_inf_omat``
+   * - ``matgl``
+     - a model **directory**
+     - float32, no head
+
+MatterSim loads with ``load_training_state=False``, so optimizer state in a
+training checkpoint cannot change the evaluated model. MatGL reports stress in
+eV/angstrom^3 rather than its calculator default of GPa, and its identity is the
+recursive digest of the model directory, which refuses symlinks.
+
 .. _sec-workers-other-frameworks-to-evaluate:
 
 Other frameworks to evaluate
@@ -345,13 +391,13 @@ These are upstream entry points with **no tested CALM worker profile**. CPU, MPS
      - Remaining checks
    * - `Orb <https://github.com/orbital-materials/orb-models>`__, ``orb_v3_conservative_inf_omat``
      - ``ORBCalculator``
-     - Apache-2.0 code. Review model terms and native neighbor-list dependencies before inference.
+     - Apache-2.0 code. Worker family registered; see :ref:`sec-workers-linux-x86-64-worker-families`. Review model terms and native neighbor-list dependencies, then record a doctor run.
    * - `MatterSim <https://github.com/microsoft/mattersim>`__, v1.0.0 1M
      - ``MatterSimCalculator``
-     - MIT code. Check the exact weight and Python 3.12 scientific dependencies.
+     - MIT code. Worker family registered; see :ref:`sec-workers-linux-x86-64-worker-families`. Check the exact weight, then record a doctor run.
    * - `MatGL <https://github.com/materialyzeai/matgl>`__, TensorNet-PES-MatPES-r2SCAN-2025.2
      - ``matgl.load_model`` and ``PESCalculator``
-     - BSD-3-Clause code. Pin the model revision, backend and ASE stress units.
+     - BSD-3-Clause code. Worker family registered with eV/angstrom^3 stress; see :ref:`sec-workers-linux-x86-64-worker-families`. Pin the model revision and backend, then record a doctor run.
    * - `UPET <https://github.com/lab-cosmo/upet>`__, ``pet-mad-s`` 1.6.0
      - ``upet.ase.UPETCalculator``
      - BSD-3-Clause code. Check the model card and native metatomic dependencies.

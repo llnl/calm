@@ -81,10 +81,17 @@ python environments/validate_environment.py --provider <family>
 ## Frameworks without registered CALM providers
 
 M3GNet, MatGL, SevenNet, NequIP/Allegro, MatterSim, and Orb are not registered
-`Potential.family` values in the current CALM contract. CALM therefore does not
-maintain source environment recipes for them. An independently managed
+`Potential.family` values in the current CALM contract, so CALM does not
+maintain source environment recipes for them as host environments: none has a
+`calm-<framework>.yml` recipe and none is installable through a packaging
+extra.
+
+Some are supported as isolated workers instead. A worker recipe under
+`workers/` pins one framework's native stack in its own prefix, reached through
+`Potential.isolated`, and grants no host provider: an independently managed
 framework environment does not create a CALM provider or broaden CALM's
-qualification claims.
+qualification claims. Worker recipes are named for the platform they were
+exercised on, and a recipe for one platform makes no claim about another.
 
 ## Reference numerical environment for macOS qualification
 

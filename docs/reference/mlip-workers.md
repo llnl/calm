@@ -221,15 +221,57 @@ Use the same `uma` throughout the bulk, interface and separated-surface calculat
 - For [snapshot projects](../use/projects.md), pass the potential at creation. A saved standalone result can lack the execution record needed for full manifest verification. Use `project.calculate(interface)` to record a managed calculation. Worker-backed requests recompute even with `reuse=True`. A recovered project declaration cannot launch an interpreter until you register it locally.
 - The worker sets PyTorch MPS fallback off. CPU preprocessing and data transfer can still occur. For unavailable devices, request CPU explicitly and keep the results separate. A missing package requires fixing that prefix. No worker installs packages or fetches weights during evaluation.
 
+## Linux x86-64 worker families
+
+MatterSim, Orb and MatGL are registered worker families with recipes under
+`environments/workers/`. They are named for Linux x86-64 because that is the
+platform their loaders were built against; no recipe here claims another
+platform.
+
+**Status: built, not yet exercised.** Registration is fail-closed and covered
+by unit tests, and `mlip_doctor` knows all three. No worker-prefix inference
+run, stress check or adhesion comparison has been recorded for them, so this
+section reports no numbers. Treat them as unqualified until a doctor run is
+recorded, the way the families above were.
+
+Register them with `device="cpu"` or `device="cuda"` only. Apple MPS is not
+offered, because no MPS evidence exists for these three. ROCm builds of PyTorch
+present AMD GPUs through the `torch.cuda` namespace, so one device string
+covers both vendors; the builds differ by `torch.version.hip`, never by the
+device string.
+
+Each takes a trusted local path and never a model name, so no loader reaches
+the network. Orb is the reason this matters most: every `orb_v3_*` factory
+otherwise defaults `weights_path` to a public URL, and CALM passes the verified
+local file explicitly.
+
+| Family | Checkpoint | Required settings |
+| --- | --- | --- |
+| `mattersim` | a single checkpoint file | float32 or float64, no head |
+| `orb` | a single checkpoint file | float32, and the architecture as `head`, for example `orb_v3_conservative_inf_omat` |
+| `matgl` | a model **directory** | float32, no head |
+
+```bash
+conda env create -p "$ROOT/mattersim" -f environments/workers/mattersim-linux-x86_64.yml
+python -m engineering.qualification.mlip_doctor mattersim --prefix "$ROOT/mattersim" \
+    --checkpoint "$ROOT/mattersim.pth" --dtype float32 --stress --adhesion
+```
+
+MatterSim loads with `load_training_state=False`, so optimizer state in a
+training checkpoint cannot change the evaluated model. MatGL reports stress in
+eV/angstrom^3 rather than its calculator default of GPa. MatGL identity is the
+recursive digest of the model directory, which refuses symlinks, so a changed
+weight file is a different potential.
+
 ## Other frameworks to evaluate
 
 These are upstream entry points with **no tested CALM worker profile**. CPU, MPS, stress and eligibility for each checkpoint remain unverified. Check model terms independently of package licensing.
 
 | Framework and example | Upstream ASE route | Remaining checks |
 | --- | --- | --- |
-| [Orb](https://github.com/orbital-materials/orb-models), `orb_v3_conservative_inf_omat` | `ORBCalculator` | Apache-2.0 code. Review model terms and native neighbor-list dependencies before inference. |
-| [MatterSim](https://github.com/microsoft/mattersim), v1.0.0 1M | `MatterSimCalculator` | MIT code. Check the exact weight and Python 3.12 scientific dependencies. |
-| [MatGL](https://github.com/materialyzeai/matgl), TensorNet-PES-MatPES-r2SCAN-2025.2 | `matgl.load_model` and `PESCalculator` | BSD-3-Clause code. Pin the model revision, backend and ASE stress units. |
+| [Orb](https://github.com/orbital-materials/orb-models), `orb_v3_conservative_inf_omat` | `ORBCalculator` | Apache-2.0 code. Worker family registered; see above. Review model terms and native neighbor-list dependencies, then record a doctor run. |
+| [MatterSim](https://github.com/microsoft/mattersim), v1.0.0 1M | `MatterSimCalculator` | MIT code. Worker family registered; see above. Check the exact weight, then record a doctor run. |
+| [MatGL](https://github.com/materialyzeai/matgl), TensorNet-PES-MatPES-r2SCAN-2025.2 | `matgl.load_model` and `PESCalculator` | BSD-3-Clause code. Worker family registered with eV/angstrom^3 stress; see above. Pin the model revision and backend, then record a doctor run. |
 | [UPET](https://github.com/lab-cosmo/upet), `pet-mad-s` 1.6.0 | `upet.ase.UPETCalculator` | BSD-3-Clause code. Check the model card and native metatomic dependencies. |
 | [DeePMD/DPA](https://docs.deepmodeling.com/projects/deepmd/en/latest/model/pretrained.html), DPA-3.2-5M | [`deepmd.calculator.DP`](https://docs.deepmodeling.com/projects/deepmd/en/stable/autoapi/deepmd/calculator/index.html) | [LGPL-3.0 code](https://github.com/deepmodeling/deepmd-kit). Select a materials head and verify its terms, model format and runtime. |
 
