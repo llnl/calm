@@ -16,7 +16,8 @@ SOURCE_EXAMPLES = REPO_ROOT / "examples"
 TRACKS = {
     "in_memory": ("01_choose_surfaces", "02_choose_a_match", "03_build_and_export", "04_compare_orientations"),
     "with_project": ("01_start_study", "02_reopen_and_select", "03_add_orientations", "04_compare_saved_searches",
-                     "05_refine_registry", "06_relax_interface", "07_work_of_adhesion"),
+                     "05_scan_strain_partition", "06_refine_registry", "07_relax_interface",
+                     "08_work_of_adhesion", "09_interfacial_energy"),
 }
 
 

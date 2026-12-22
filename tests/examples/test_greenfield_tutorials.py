@@ -328,3 +328,16 @@ def test_teaching_scripts_use_local_settings_and_output_paths() -> None:
         assert "--work-dir" not in page.read_text()
     ignore = (ROOT / "examples/.gitignore").read_text()
     assert "/recipes/outputs/" in ignore and "/with_project/outputs/" in ignore
+
+
+def test_comparison_report_tracks_the_built_occurrence(tmp_path):
+    from examples.recipes._support import write_comparison_report
+
+    rows = [{"occurrence_id": value} for value in ("first", "second", "first")]
+    project = tmp_path / "study.calm"
+    summary = write_comparison_report(project, "pair", 3, 2, rows, selected_occurrence="second")
+    assert summary["selected_candidate"] == "second"
+    with (tmp_path / "candidates-shortlist.csv").open() as stream:
+        assert list(csv.DictReader(stream)) == rows
+    with pytest.raises(ValueError, match="outside"):
+        write_comparison_report(project, "pair", 3, 2, rows, selected_occurrence="missing")

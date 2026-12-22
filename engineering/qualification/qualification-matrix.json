@@ -229,7 +229,7 @@
       ]
     },
     "examples": {
-      "description": "Two independent passes of the four in-memory and seven project lessons.",
+      "description": "Two independent passes of the four in-memory and nine project lessons.",
       "checks": [
         {
           "id": "numbered-examples-two-pass",

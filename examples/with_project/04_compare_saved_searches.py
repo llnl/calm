@@ -1,7 +1,7 @@
 """Recompute three fronts from saved occurrences without repeating matching."""
 
 import calm
-from _study import BOUNDS, EXTEND, LAYERS, PAIRS, SELECT, START, require, work_directory
+from _study import BOUNDS, EXTEND, LAYERS, PAIRS, SELECT, START, require, selected_build, work_directory
 
 
 def main() -> None:
@@ -15,8 +15,7 @@ def main() -> None:
         chosen = project.load("pick").one()
         study = project.orientations("", layers=LAYERS, settings=BOUNDS)
         scopes = {n: study.compare(list(PAIRS)[:n]) for n in (1, 2, 4)}
-        if chosen.occurrence_id != project.load("built").candidate.occurrence_id:
-            raise SystemExit("The saved selection and initial geometry disagree.")
+        selected_build(project)
 
     print(f"Fixed pick   Cu(100)/Ni(110)   {chosen.n_atoms} atoms")
     print("Pairs   Retained   On front   Pick on front")

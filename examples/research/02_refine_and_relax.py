@@ -76,13 +76,15 @@ from calm import ProviderUnavailableError
 if __package__:
     from ._low_index_manuscript import (
         PLAN_NAME, WORKFLOW_PREFIX, RESTORE_STUDY, MissingInput, reviewed_checkpoint,
-        candidate_data, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        candidate_metadata, compact_hkl, position_data, candidate_rows, comparison_front, energy_summary,
+        global_pareto, load_search, open_study, registry_tables,
         relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
         PLAN_NAME, WORKFLOW_PREFIX, RESTORE_STUDY, MissingInput, reviewed_checkpoint,
-        candidate_data, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        candidate_metadata, compact_hkl, position_data, candidate_rows, comparison_front, energy_summary,
+        global_pareto, load_search, open_study, registry_tables,
         relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 
@@ -108,6 +110,8 @@ SEARCH_PREFIX = "lif-li2o-low-index-eps020-v1"
 # "pair_pareto_plus_high_strain". The combined scope preserves the original
 # pair-Pareto ordering so compatible completed work retains its registry seed.
 CANDIDATE_SCOPE = "all_admitted"
+# Optional B-side index limit for global_pareto only. None keeps the full pool.
+GLOBAL_MAX_K_B: int | None = None
 
 # These controls apply to all_admitted; the search must first enumerate this
 # strain range. None removes only this script's atom filter, not search bounds.
@@ -223,12 +227,6 @@ LI2O_MARKERS = {
 }
 
 
-def compact_hkl(miller: tuple[int, int, int]) -> str:
-    """Return a compact Miller label such as ``100`` or ``111``."""
-
-    return "".join(str(value) for value in miller)
-
-
 def search_name(
     miller_a: tuple[int, int, int],
     miller_b: tuple[int, int, int],
@@ -247,22 +245,17 @@ SEARCH_ORIENTATIONS = {
 }
 
 
-def candidate_uid(row: Mapping[str, Any]) -> str:
-    """Return the full authoritative identity used to join workflow stages."""
-
-    return str(row["occurrence_id"])
-
-
-def candidate_key(row: Mapping[str, Any]) -> str:
-    """Return a readable key that is unique across the nine searches."""
-
-    name = str(row["search_name"])
-    miller_a, miller_b = SEARCH_ORIENTATIONS[name]
-    display_id = str(row.get("candidate_id") or candidate_uid(row)[-8:])
-    return (
-        f"lif{compact_hkl(miller_a)}-li2o{compact_hkl(miller_b)}-"
-        f"{display_id}"
-    )
+def position_key(row, names):
+    """Reuse existing stage names and annotate new plan positions for reporting."""
+    a, b = SEARCH_ORIENTATIONS[row["search_name"]]
+    key = f"lif{compact_hkl(a)}-li2o{compact_hkl(b)}-{row['candidate_label']}"
+    if stage_name(key, "built") in names:
+        return key
+    key += f"--cohort-{row['analysis_cohort']}"
+    if row["analysis_cohort"] == "global_pareto":
+        limit = "all" if row["max_k_b"] is None else row["max_k_b"]
+        key += f"--kb-{limit}-rank-{row['pooled_rank']}-of-{row['pooled_population_size']}"
+    return key
 
 
 def candidate_sort_key(row: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -272,22 +265,8 @@ def candidate_sort_key(row: Mapping[str, Any]) -> tuple[Any, ...]:
         int(row["n_atoms_estimate"]),
         float(row["strain_norm"]),
         str(row.get("search_name") or ""),
-        candidate_uid(row),
+        row["occurrence_id"],
     )
-
-
-def max_abs_principal_log_strain(row: Mapping[str, Any]) -> float:
-    """Recover the spectral norm from 2D iso/dev Frobenius norms.
-
-    For eigenvalues e1,e2: iso=abs(e1+e2)/sqrt(2),
-    dev=abs(e1-e2)/sqrt(2), so max(abs(e1),abs(e2))=(iso+dev)/sqrt(2).
-    """
-
-    iso = float(row["isotropic_strain_norm"])
-    dev = float(row["deviatoric_strain_norm"])
-    if not all(isfinite(value) and value >= 0.0 for value in (iso, dev)):
-        raise ValueError("Strain-component norms must be finite and nonnegative.")
-    return (iso + dev) / (2.0**0.5)
 
 
 def registry_seed(row: Mapping[str, Any], index: int) -> int:
@@ -295,34 +274,9 @@ def registry_seed(row: Mapping[str, Any], index: int) -> int:
 
     if CANDIDATE_SCOPE != "all_admitted":
         return REGISTRY_BASE_SEED + index
-    identity = f"{REGISTRY_BASE_SEED}:{row['search_name']}:{candidate_uid(row)}"
+    identity = f"{REGISTRY_BASE_SEED}:{row['search_name']}:{row['occurrence_id']}"
     digest = hashlib.sha256(identity.encode("utf-8")).digest()
     return int.from_bytes(digest[:4], "big") & 0x7FFF_FFFF
-
-
-def candidate_metadata(row: Mapping[str, Any]) -> dict[str, Any]:
-    """Return plotting and provenance metadata for one selected candidate."""
-
-    name = str(row["search_name"])
-    miller_a, miller_b = SEARCH_ORIENTATIONS[name]
-    return {
-        "candidate_key": row.get("candidate_key") or candidate_key(row),
-        "candidate_id": str(row.get("candidate_id") or ""),
-        "candidate_uid": candidate_uid(row),
-        "scientific_id": row["scientific_id"],
-        "search_uid": row["search_uid"],
-        "search_name": name,
-        "lif_surface": f"({compact_hkl(miller_a)})",
-        "li2o_surface": f"({compact_hkl(miller_b)})",
-        "lif_miller": compact_hkl(miller_a),
-        "li2o_miller": compact_hkl(miller_b),
-        "analysis_cohort": row.get("analysis_cohort"),
-        "n_atoms_estimate": int(row["n_atoms_estimate"]),
-        "strain_norm": float(row["strain_norm"]),
-        "isotropic_strain_norm": float(row["isotropic_strain_norm"]),
-        "deviatoric_strain_norm": float(row["deviatoric_strain_norm"]),
-        "max_abs_principal_log_strain": max_abs_principal_log_strain(row),
-    }
 
 
 def add_metadata(
@@ -364,8 +318,8 @@ def pair_pareto_rows(project: Any, searches) -> list[dict[str, Any]]:
     """Return the deterministically ordered union of pair-local fronts."""
 
     rows: list[dict[str, Any]] = []
-    for name, search in searches.items():
-        rows.extend(candidate_rows(project, name, search, search.pareto, detailed=False))
+    for name in searches:
+        rows.extend(row for row in candidate_rows(project, name) if row["is_pareto"])
     rows.sort(key=candidate_sort_key)
     return rows
 
@@ -407,11 +361,11 @@ def high_strain_rows(
         )
 
     selected: list[dict[str, Any]] = []
-    for name, search in searches.items():
-        admitted = candidate_rows(project, name, search, detailed=False)
+    for name in searches:
+        admitted = candidate_rows(project, name)
         eligible = []
         for row in admitted:
-            uid = candidate_uid(row)
+            uid = row["occurrence_id"]
             strain = float(row["strain_norm"])
             n_atoms = int(row["n_atoms_estimate"])
             if uid in excluded_uids or strain < HIGH_STRAIN_MIN_NORM:
@@ -425,7 +379,7 @@ def high_strain_rows(
         chosen_uids: set[str] = set()
         for target in targets:
             available = [
-                row for row in eligible if candidate_uid(row) not in chosen_uids
+                row for row in eligible if row["occurrence_id"] not in chosen_uids
             ]
             if not available:
                 break
@@ -435,12 +389,12 @@ def high_strain_rows(
                     abs(isotropic_strain_fraction(row) - target),
                     -float(row["strain_norm"]),
                     int(row["n_atoms_estimate"]),
-                    candidate_uid(row),
+                    row["occurrence_id"],
                 ),
             )
             chosen = {**chosen, "analysis_cohort": "high_strain_extension"}
             selected.append(chosen)
-            chosen_uids.add(candidate_uid(chosen))
+            chosen_uids.add(chosen["occurrence_id"])
 
         print(
             f"High-strain extension for {name}: selected "
@@ -460,11 +414,11 @@ def all_admitted_rows(project: Any, searches) -> list[dict[str, Any]]:
         raise ValueError("MAX_INTERFACE_ATOMS must be positive or None.")
 
     rows: list[dict[str, Any]] = []
-    for name, search in searches.items():
-        admitted = candidate_rows(project, name, search, detailed=False)
+    for name in searches:
+        admitted = candidate_rows(project, name)
         selected = []
         for row in admitted:
-            if max_abs_principal_log_strain(row) > (
+            if row["max_principal_strain"] > (
                 MAX_PRINCIPAL_LOG_STRAIN + PRINCIPAL_STRAIN_ATOL
             ):
                 continue
@@ -487,14 +441,15 @@ def select_candidate_rows(project: Any, searches) -> list[dict[str, Any]]:
     if CANDIDATE_SCOPE == "all_admitted":
         rows = all_admitted_rows(project, searches)
     elif CANDIDATE_SCOPE == "global_pareto":
-        population = [row for name, search in searches.items()
-                      for row in candidate_rows(project, name, search, detailed=False)]
+        population = [row for name in searches for row in candidate_rows(project, name)]
+        front = comparison_front(project, searches, max_k_b=GLOBAL_MAX_K_B)
         rows = [
             {
                 **dict(row),
                 "analysis_cohort": "global_pareto",
+                "max_k_b": GLOBAL_MAX_K_B,
             }
-            for row in global_pareto(population, searches)
+            for row in global_pareto(population, front)
         ]
         rows.sort(key=candidate_sort_key)
     elif CANDIDATE_SCOPE == "pair_pareto":
@@ -507,7 +462,7 @@ def select_candidate_rows(project: Any, searches) -> list[dict[str, Any]]:
         "pair_pareto_plus_high_strain",
     }:
         pair_rows = pair_pareto_rows(project, searches)
-        excluded = {candidate_uid(row) for row in pair_rows}
+        excluded = {row["occurrence_id"] for row in pair_rows}
         extension = high_strain_rows(project, excluded_uids=excluded, searches=searches)
         if CANDIDATE_SCOPE == "high_strain":
             rows = extension
@@ -538,7 +493,7 @@ def select_candidate_rows(project: Any, searches) -> list[dict[str, Any]]:
         "deviatoric_strain_norm",
     )
     incomplete = [
-        row.get("candidate_id") or candidate_uid(row)
+        row.get("candidate_label") or row["occurrence_id"]
         for row in rows
         if any(row.get(field) is None for field in required)
     ]
@@ -625,7 +580,7 @@ def _relax_and_evaluate(project, selected, stages, settings):
         if not relaxation.converged:
             relax_name = next(entry["saved_name"] for entry in reversed(project.history(relaxation))
                               if entry.get("requested_name") == relax_name)
-    uid = project.lineage(relax_name).root_content_id
+    uid = relax["content_id"] or project.lineage(relax_name).root_content_id
     table = relaxation_table(uid, relax_name, relaxation)
     if not relaxation.converged:
         return {
@@ -640,17 +595,16 @@ def _relax_and_evaluate(project, selected, stages, settings):
         }
     return {
         **relaxation_table(uid, relax_name, relaxation, energy_name, energy,
-                           project.lineage(energy_name).root_content_id),
+                           terminal["content_id"] or project.lineage(energy_name).root_content_id),
         "terminal_energy_status": energy.status,
     }
 
 
 def run_candidate_followups(project, selected_rows, positions, controls):
     """Run only missing stages of the reviewed positions."""
-    selected_output = [
-        {**dict(candidate), **candidate_metadata(candidate)}
-        for candidate in selected_rows
-    ]
+    metadata_rows = [dict(candidate_metadata(row, SEARCH_ORIENTATIONS[row["search_name"]]), position=i)
+                     for i, row in enumerate(selected_rows)]
+    selected_output = [dict(row, **meta) for row, meta in zip(selected_rows, metadata_rows, strict=True)]
     strain_points: list[dict[str, Any]] = []
     registry_results: list[dict[str, Any]] = []
     registry_trace: list[dict[str, Any]] = []
@@ -681,8 +635,7 @@ def run_candidate_followups(project, selected_rows, positions, controls):
         force=True,
     )
 
-    for index, candidate in enumerate(selected_rows):
-        metadata = dict(candidate_metadata(candidate), position=index)
+    for index, metadata in enumerate(metadata_rows):
         key = str(metadata["candidate_key"])
         candidate_dir = OUTPUT_DIR / "candidates" / key
         candidate_dir.mkdir(parents=True, exist_ok=True)
@@ -705,9 +658,11 @@ def run_candidate_followups(project, selected_rows, positions, controls):
                                    RegistrySettings(**position["registry"]))
         if registry.status != "completed" or registry.best_interface is None:
             raise RuntimeError(f"Incomplete registry search for {key}: {registry.status}")
-        selected = registry.best_interface
-        strain_rows = strain_table(project.lineage(strain_name).root_content_id, strain_name, strain)
-        registry_row, trace_rows = registry_tables(project.lineage(registry_name).root_content_id, registry_name, registry)
+        selected = registry.require_best_interface()
+        strain_id = stages["strain"]["content_id"] or project.lineage(strain_name).root_content_id
+        strain_rows = strain_table(strain_id, strain_name, strain)
+        registry_id = stages["registry"]["content_id"] or project.lineage(registry_name).root_content_id
+        registry_row, trace_rows = registry_tables(registry_id, registry_name, registry)
         write_refinement_tables(candidate_dir, strain_rows, registry_row, trace_rows, strain, registry)
         strain_points.extend(add_metadata(strain_rows, metadata))
         registry_results.extend(add_metadata([registry_row], metadata))
@@ -731,7 +686,7 @@ def run_candidate_followups(project, selected_rows, positions, controls):
         unrelaxed_results.append({**target, "objective": registry.objective,
                                   "objective_units": registry_row["objective_units"],
                                   "area_A2": area, "energy_eV": initial,
-                                  "energy_source": "registry_selected_objective_times_area"})
+                                  "energy_source": "registry_selected_total_energy"})
         settings = RelaxSettings(**position.get("relaxation", controls["relaxation"]))
         relaxed_row = _relax_and_evaluate(project, selected, stages, settings)
         relaxation_results.append({**metadata, **relaxed_row})
@@ -879,7 +834,7 @@ def detail_title(metadata: Mapping[str, Any], index: int) -> str:
     """Return a compact small-multiple title."""
 
     return (
-        f"{panel_label(index)}) {metadata['candidate_id']}  "
+        f"{panel_label(index)}) {metadata['candidate_label']}  "
         f"LiF{metadata['lif_surface']}/Li$_2$O{metadata['li2o_surface']}  "
         f"$N={metadata['n_atoms_estimate']}$"
     )
@@ -1155,7 +1110,7 @@ def write_aggregate_outputs(
 
     preferred_identity = (
         "candidate_key",
-        "candidate_id",
+        "candidate_label",
         "candidate_uid",
         "scientific_id",
         "search_name",
@@ -1274,9 +1229,7 @@ def make_figures(
         make_summary_figures(results, output_dir=output_dir)
         return
 
-    metadata_rows = [
-        candidate_metadata(row) for row in results["selected_candidates"]
-    ]
+    metadata_rows = results["selected_candidates"]
     metadata_by_key = {
         str(row["candidate_key"]): row for row in metadata_rows
     }
@@ -1382,34 +1335,43 @@ def open_project_for_refinement(path):
 def run(project, potential=None, *, selection_only=False, save_plan=False, plan_name=PLAN_NAME,
         accept_unverified=None):
     names = set(project.names())
-    if plan_name != PLAN_NAME:
-        if selection_only or save_plan or plan_name not in names:
-            raise ValueError("Use --plan with an already saved successor.")
+    if plan_name != PLAN_NAME and (selection_only or save_plan or plan_name not in names):
+        raise ValueError("Use --plan with an already saved successor.")
+    if plan_name in names and not (selection_only or save_plan):
         plan = project.load(plan_name)
-        positions = project.progress(plan, include_results=True)["rows"]
-        selected_rows = []
-        for row in positions:
-            item, = candidate_data(row["search_name"], row["search_uid"], [row["candidate"]])
-            key = row["label"].removeprefix(WORKFLOW_PREFIX + "-")
-            if not key or Path(key).name != key or key == "..":
-                raise ValueError("Use a single directory name for each research label.")
-            selected_rows.append(dict(item, candidate_key=key))
     else:
         searches = {name: load_search(project, name, names=names) for name in SEARCH_ORIENTATIONS}
         selected_rows = select_candidate_rows(project, searches)
+        for row in selected_rows:
+            row["candidate_key"] = position_key(row, names)
         plan = project.plan_refinement(
-            [(row["search_name"], candidate_uid(row)) for row in selected_rows],
-            labels=[stage_name(candidate_key(row), "")[:-1] for row in selected_rows],
+            [(row["search_name"], row["occurrence_id"]) for row in selected_rows],
+            labels=[f"{WORKFLOW_PREFIX}-{row['candidate_key']}" for row in selected_rows],
             build=BUILD_SETTINGS, scan=STRAIN_PARTITION_SETTINGS, relaxation=RELAX_SETTINGS,
             registry=[registry_controls(row, i) for i, row in enumerate(selected_rows)],
         )
         if PLAN_NAME in names and project.load(PLAN_NAME) != plan:
             raise RuntimeError("The saved refinement plan differs. Restore the reviewed selection and settings.")
-        positions = project.progress(plan, include_results=True)["rows"]
+    positions = project.progress(plan, include_results=True)["rows"]
+    approved = []
+    for position in positions:
+        name = position["search_name"]
+        if name not in SEARCH_ORIENTATIONS:
+            raise ValueError(f"Unknown study orientation for {name}.")
+        item = position_data(position, SEARCH_ORIENTATIONS[name])
+        key = position["label"].removeprefix(WORKFLOW_PREFIX + "-")
+        if not key or Path(key).name != key or key == "..":
+            raise ValueError("Use a single directory name for each research label.")
+        approved.append(dict(item, candidate_key=key))
+    if not (selection_only or save_plan):
+        selected_rows = approved
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     controls = plan.settings
-    selection_plan = [{**row, **candidate_metadata(row), **position, **controls}
-                      for row, position in zip(selected_rows, plan.to_rows(), strict=True)]
+    if selection_only or save_plan:
+        selection_plan = [
+            {**row, **candidate_metadata(row, SEARCH_ORIENTATIONS[row["search_name"]]), **position, **controls}
+            for row, position in zip(selected_rows, plan.to_rows(), strict=True)
+        ]
     preview = OUTPUT_DIR / "selection-plan.csv"
     if save_plan:
         with TemporaryDirectory(dir=OUTPUT_DIR) as scratch:

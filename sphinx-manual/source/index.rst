@@ -11,8 +11,8 @@ periodic bicrystals. Use ``to_ase()`` to obtain an
 
 Lattice matching requires only the crystal structures. After matching,
 ASE calculators, including machine-learning interatomic potentials (MLIPs),
-can supply energies and forces for registry searches, relaxation and
-adhesion calculations. For an energy-based registry search, optimize
+can supply energies and forces for registry searches, relaxation, work of
+adhesion and interfacial energy. For an energy-based registry search, optimize
 both bulk crystals with the same calculator before generating the slabs.
 
 .. toctree::
@@ -149,7 +149,8 @@ Using CALM
 ----------
 
 :doc:`cu-ni`
-   Choose a signed correspondence, extend a saved search and follow the same model through relaxation.
+   Choose a signed correspondence, extend a saved search and scan the strain partition.
+   Follow the same model through relaxation and :ref:`compare adhesion and interfacial energy <sec-cu-ni-interfacial-energy>`.
 
 :doc:`getting-started`
    Choose surfaces, search, build and export one geometry.

@@ -63,14 +63,17 @@ def write_interface_report(project: Path, search: str, count: int, saved) -> dic
     )
 
 
-def write_comparison_report(project: Path, search: str, count: int, pareto_count: int, shortlist) -> dict[str, object]:
+def write_comparison_report(project: Path, search: str, count: int, pareto_count: int, shortlist, *,
+                            selected_occurrence: str) -> dict[str, object]:
+    if not any(row["occurrence_id"] == selected_occurrence for row in shortlist):
+        raise ValueError("The built occurrence is outside the reported shortlist.")
     fields = tuple(shortlist[0])
     write_csv(project.parent / "candidates-shortlist.csv", fields, *(
         [row[key] for key in fields] for row in shortlist
     ))
     return write_run_summary(
         project, search, ["lif", "li2o"], candidate_count=count, pareto_count=pareto_count,
-        shortlist_count=len(shortlist), selected_candidate=shortlist[0]["occurrence_id"],
+        shortlist_count=len(shortlist), selected_candidate=selected_occurrence,
     )
 
 

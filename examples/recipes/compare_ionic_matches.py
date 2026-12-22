@@ -58,7 +58,8 @@ def run(
     show_stage("Results", enabled=show_stages)
     print(f"Shortlisted {len(shortlist)} of {len(pareto)} Pareto matches.")
     print(f"Built {interface.n_atoms} atoms at maximum strain {selected.max_principal_strain:.5f}.")
-    summary = write_comparison_report(project_dir, name, len(search), len(pareto), shortlist)
+    summary = write_comparison_report(project_dir, name, len(search), len(pareto), shortlist,
+                                      selected_occurrence=selected.occurrence_id)
     show_output(output / "candidates-shortlist.csv")
     if "candidate-pareto.png" in summary["artifacts"]:
         print("  candidate-pareto.png   full search front")

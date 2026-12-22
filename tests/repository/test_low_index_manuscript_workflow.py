@@ -145,6 +145,11 @@ def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
         assert abs(atoms.cell.array[2] @ normal) - (zb.max() - za.min()) == pytest.approx(1.5, abs=1e-10)
         assert registry.best_point.objective_value == pytest.approx(
             registry.best_point.total_energy_eV / registry.best_interface.area_A2, abs=1e-12)
+        raw, = results["unrelaxed_results"]
+        assert raw["energy_source"] == summary["unrelaxed_energy_source"] == "registry_selected_total_energy"
+        assert raw["energy_eV"] == registry.best_point.total_energy_eV
+        assert summary["candidate_snapshot_uid"] == project.lineage(built.candidate).root_content_id
+        assert summary["candidate_label"] == chosen["occurrence_id"][-16:]
         assert summary["unrelaxed_energy_eV"] == pytest.approx(registry.best_point.total_energy_eV, abs=1e-12)
         assert summary["relaxation_energy_eV_per_atom"] == pytest.approx(
             (energy.total_energy_eV - registry.best_point.total_energy_eV) / built.n_atoms, abs=1e-12)
@@ -193,7 +198,8 @@ with calm.open_project(sys.argv[1], read_only=True) as project:
             float(row["isotropic_strain_norm"]) ** 2 + float(row["deviatoric_strain_norm"]) ** 2,
             abs=1e-14)
     partial_row, = rows(output / "partial" / "partial-relaxation-energy-summary.csv")
-    for field in ("search_uid", "registry_snapshot_uid", "relaxation_result_uid", "terminal_energy_snapshot_uid"):
+    for field in ("candidate_snapshot_uid", "candidate_label", "unrelaxed_energy_source", "search_uid",
+                  "registry_snapshot_uid", "relaxation_result_uid", "terminal_energy_snapshot_uid"):
         assert partial_row[field] == summary[field]
     assert float(partial_row["relaxation_energy_eV_per_atom"]) == summary["relaxation_energy_eV_per_atom"]
     assert rows(refine.CHECKPOINT_DIR / "checkpoint-status.csv")[0]["state"] == "complete"
@@ -213,6 +219,8 @@ with calm.open_project(sys.argv[1], read_only=True) as project:
         pytest.fail("An exact completed calculation was rerun")
 
     monkeypatch.setattr(calm.Project, "calculate", must_not_run)
+    monkeypatch.setattr(refine, "select_candidate_rows", must_not_run)
+    monkeypatch.setattr(refine, "registry_controls", must_not_run)
     with calm.open_project(project_dir) as project:
         assert refine.run(project, potential)["summary"] == results["summary"]
 
@@ -361,6 +369,13 @@ def test_partial_scan_with_valid_points_still_stops_refinement(manuscript_projec
             refine.run(project, potential)
         assert sampled == [0.0, 0.5, 1.0]
         assert not any(name.endswith("-strain") for name in project.names())
+    with calm.open_project(project_dir, read_only=True) as project:
+        report = refine.OUTPUT_DIR / "progress"
+        partial.run(project, SimpleNamespace(results_dir=refine.OUTPUT_DIR, output_dir=report,
+                                             summary_only=True, show_legend=False, watch=None))
+        assert "strain partial" in (report / "partial-read-warnings.txt").read_text()
+        status, = rows(report / "partial-status.csv")
+        assert status["warnings"] == "1" and status["complete_relaxation_pairs"] == "0"
 
 
 @pytest.mark.parametrize("stage", ["tables", "figures", "status"])
@@ -501,6 +516,7 @@ def test_missing_grace_is_catchable_and_selection_needs_no_calculator(manuscript
         assert project.names() == names
         plan.write_bytes(before)
         refine.run(project, save_plan=True)
+        plan.unlink()
     with calm.open_project(project_dir, read_only=True) as project:
         assert project.progress(refine.PLAN_NAME)["outstanding"] == 1
         partial.run(project, SimpleNamespace(results_dir=refine.OUTPUT_DIR, output_dir=output / "partial",
@@ -892,3 +908,108 @@ def test_unrelated_stop_does_not_suppress_relaxation(manuscript_project, monkeyp
             assert "terminal_eV" not in row
         refine.run(project, potential)
         assert project.history() == history
+
+
+def test_secondary_index_bound_recomputes_the_pooled_front(tmp_path, monkeypatch):
+    from itertools import product
+
+    from tests.unit.interface.test_orientation_sweep import _oracle
+
+    cuts = [(1, 0, 0), (1, 1, 0), (1, 1, 1)]
+    pairs = list(product(cuts, repeat=2))
+    settings = calm.SearchSettings(max_supercell_index=8, max_candidates=250, max_principal_strain=0.15)
+    with calm.open_project(tmp_path) as project:
+        study = project.orientations("cu-ni", calm.tutorial_structure("cu"), calm.tutorial_structure("ni"),
+                                     layers=3, settings=settings)
+        study.extend(pairs).require_complete()
+        names = [study.search_name(pair) for pair in pairs]
+    with calm.open_project(tmp_path, read_only=True) as project:
+        searches = {name: project.load(name) for name in names}
+        pool = [candidate for search in searches.values() for candidate in search]
+        eligible = [candidate for candidate in pool if candidate.k_b <= 5]
+        assert (len(pool), len(eligible)) == (189, 65)
+        monkeypatch.setattr(refine, "CANDIDATE_SCOPE", "global_pareto")
+        for limit, members in ((None, pool), (5, eligible)):
+            monkeypatch.setattr(refine, "GLOBAL_MAX_K_B", limit)
+            front = refine.select_candidate_rows(project, searches)
+            expected = {c.occurrence_id: c for c, keep in zip(members, _oracle(members), strict=True) if keep}
+            assert len(front) == len(expected) == 6
+            assert {r["occurrence_id"] for r in front} == expected.keys()
+            assert {r["pooled_population_size"] for r in front} == {len(members)}
+            for row in front:
+                candidate = expected[row["occurrence_id"]]
+                assert (row["rank"], row["is_pareto"]) == (candidate.rank, candidate.is_pareto)
+            if limit is None:
+                assert sum(c.k_b <= 5 for c in expected.values()) == 5
+                assert sum(c.n_atoms == 6 for c in expected.values()) == 4
+
+
+def test_restart_approved_constrained_plan_without_preview(manuscript_project, monkeypatch):
+    path, _, potential, name = manuscript_project
+    monkeypatch.setattr(refine, "CANDIDATE_SCOPE", "global_pareto")
+    monkeypatch.setattr(refine, "GLOBAL_MAX_K_B", 2)
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *args, **kw: None)
+    preview = refine.OUTPUT_DIR / "selection-plan.csv"
+    with calm.open_project(path, create=False) as project:
+        refine.run(project, selection_only=True)
+        proposed, = rows(preview)
+        refine.run(project, save_plan=True)
+        preview.unlink()
+        count = sum(c.k_b <= 2 for c in project.load(name))
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Restart reconstructed the workload")
+
+    monkeypatch.setattr(refine, "select_candidate_rows", forbidden)
+    monkeypatch.setattr(refine, "registry_controls", forbidden)
+    monkeypatch.setattr(refine, "GLOBAL_MAX_K_B", None)
+    with calm.open_project(path, create=False) as project:
+        result = refine.run(project, potential)
+        saved, = result["selected_candidates"]
+        assert saved["occurrence_id"] == proposed["occurrence_id"]
+        assert saved["candidate_snapshot_uid"] == proposed["candidate_snapshot_uid"]
+        assert saved["analysis_cohort"] == "global_pareto" and saved["max_k_b"] == 2
+        assert saved["pooled_pareto"] and saved["pooled_population_size"] == count
+        assert saved["pooled_rank"] == int(proposed["pooled_rank"])
+        assert saved["rank"] == int(proposed["rank"])
+        assert not preview.exists()
+
+
+def test_saved_plan_rejects_incorrect_ordered_cuts(manuscript_project, monkeypatch):
+    path, _, potential, name = manuscript_project
+    with calm.open_project(path, create=False) as project:
+        refine.run(project, selection_only=True)
+        refine.run(project, save_plan=True)
+        before = project.history()
+        monkeypatch.setattr(refine, "SEARCH_ORIENTATIONS", {name: ((1, 0, 0), (1, 1, 0))})
+        with pytest.raises(ValueError, match="Saved cut"):
+            refine.run(project, potential)
+        assert project.history() == before
+
+
+def test_approval_preserves_preplan_stopped_checkpoint(manuscript_project, monkeypatch):
+    path, _, potential, name = manuscript_project
+    monkeypatch.setattr(refine, "RELAX_SETTINGS", calm.RelaxSettings(fmax=1e-8, steps=1, relax_cell=False))
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *a, **kw: None)
+    with calm.open_project(path, create=False) as project:
+        search = project.load(name)
+        row, = refine.select_candidate_rows(project, {name: search})
+        key = "lif100-li2o100-" + row["occurrence_id"][-16:]
+        candidate = search.by_occurrence_id(row["occurrence_id"])
+        built = candidate.build(settings=refine.BUILD_SETTINGS)
+        project.save(built, name=stage_name(key, "built"))
+        scan = project.calculate(built, operation="scan_strain_partition", settings=refine.STRAIN_PARTITION_SETTINGS,
+                                 name=stage_name(key, "strain"))
+        registry = project.calculate(scan.require_best_interface(), operation="search_registry",
+                                     settings=refine.registry_controls(row, 0), name=stage_name(key, "registry"))
+        stop = project.calculate(registry.require_best_interface(), operation="relax_interface",
+                                 settings=refine.RELAX_SETTINGS, name=stage_name(key, "relaxation"))
+        assert not stop.converged
+        before = project.history()
+        refine.run(project, selection_only=True)
+        refine.run(project, save_plan=True)
+    with calm.open_project(path, create=False) as project:
+        failed, = refine.run(project, potential)["failures"]
+        assert failed["candidate_key"] == key
+        assert failed["relaxation_snapshot_name"] == stage_name(key, "relaxation-attempt-1")
+        assert project.history() == before
