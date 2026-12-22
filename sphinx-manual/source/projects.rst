@@ -69,7 +69,7 @@ In the :ref:`first lesson <sec-first-interface-save-the-match-and-the-structure>
    from pathlib import Path
    import calm
 
-   root = Path("examples/work/first-interface")  # numbered checkout example
+   root = Path("examples/recipes/outputs/first-interface")  # checkout recipe
    # For the downloaded script, use Path("my-first-interface") instead.
    with calm.open_project(root / "first-interface.calm", read_only=True) as reader:
        saved = reader.load("first-interface_0000")

@@ -1,16 +1,15 @@
-"""Query saved LiF/Li₂O matches, build one and optionally plot the tradeoff."""
+"""Query saved LiF/Li₂O matches, build one and plot the full Pareto front."""
 
 from pathlib import Path
 
 import calm
-from _support import parse_args, prepare_directory, show_output, show_stage, write_comparison_report
+from _support import prepare_directory, recipe_output, show_output, show_stage, write_comparison_report
 
 
 def run(
-    work_dir: Path, *, reset: bool = False, plot: bool = False, show_stages: bool = False,
+    work_dir: Path, *, plot: bool = True, show_stages: bool = False,
 ) -> dict[str, object]:
-    root = prepare_directory(work_dir, reset=reset)
-    output = root / "outputs"
+    output = prepare_directory(work_dir)
 
     show_stage("Search surface matches", enabled=show_stages, first=True)
     # Use the same faces as ionic_interface.py, but allow larger cells.
@@ -27,7 +26,7 @@ def run(
         ).require_complete()
 
     show_stage("Save and filter matches", enabled=show_stages)
-    project_dir = root / "compare-candidates.calm"
+    project_dir = output / "compare-candidates.calm"
     name = "lif-li2o-candidate-comparison"
     with calm.open_project(project_dir) as project:
         project.save(search, name=name)
@@ -52,16 +51,20 @@ def run(
         from matplotlib import pyplot as plt
 
         view = search.plot("pareto")
-        view.export(output / "candidate-pareto.png")
+        with plt.rc_context({"savefig.dpi": 300}):
+            view.export(output / "candidate-pareto.png")
         plt.close(view.figure)
 
     show_stage("Results", enabled=show_stages)
     print(f"Shortlisted {len(shortlist)} of {len(pareto)} Pareto matches.")
     print(f"Built {interface.n_atoms} atoms at maximum strain {selected.max_principal_strain:.5f}.")
+    summary = write_comparison_report(project_dir, name, len(search), shortlist)
     show_output(output / "candidates-shortlist.csv")
-    return write_comparison_report(project_dir, name, len(search), shortlist)
+    if "candidate-pareto.png" in summary["artifacts"]:
+        print("  candidate-pareto.png   full search front")
+    return summary
 
 
 if __name__ == "__main__":
-    args = parse_args("compare-candidates", __doc__, with_plot=True)
-    run(args.work_dir, reset=args.reset, plot=args.plot, show_stages=True)
+    directory = recipe_output("compare-candidates", "LiF/Li₂O   Select a match within 8% strain")
+    run(directory, plot=True, show_stages=True)

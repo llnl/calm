@@ -47,7 +47,8 @@ Using ``root``, ``saved`` and ``chosen`` from :ref:`the reopened lesson <sec-pro
    from hashlib import sha256
    import json
 
-   path = root / "outputs/first-interface_0000.vasp"
+   # For the standalone download, use root / "outputs/first-interface_0000.vasp".
+   path = root / "first-interface_0000.vasp"
    member, = json.loads(path.with_suffix(".vasp.json").read_text())["members"]
    assert member["path"] == path.name
    assert sha256(path.read_bytes()).hexdigest() == member["sha256"]

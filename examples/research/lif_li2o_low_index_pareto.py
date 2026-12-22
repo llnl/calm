@@ -48,9 +48,9 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import candidate_rows, global_pareto, require_full_population
+    from ._low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure
 else:
-    from _low_index_manuscript import candidate_rows, global_pareto, require_full_population
+    from _low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure
 
 # -----------------------------------------------------------------------------
 # Configuration
@@ -506,12 +506,7 @@ def run(project, potential) -> None:
             markerfirst=False,
         )
 
-    pdf_path = OUTPUT_DIR / "pareto-strain-norm-vs-atoms.pdf"
-    png_path = OUTPUT_DIR / "pareto-strain-norm-vs-atoms.png"
-    # Do not use bbox_inches="tight" here: tight cropping changes the known
-    # physical dimensions used to assemble matched multipanel figures.
-    fig.savefig(pdf_path)
-    fig.savefig(png_path, dpi=300)
+    save_figure(fig, OUTPUT_DIR, "pareto-strain-norm-vs-atoms")
 
     print(f"\nCompleted {len(names)} LiF/Li2O low-index searches.")
     print(f"Candidates: {len(all_candidates)}")

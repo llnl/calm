@@ -6,13 +6,13 @@ import sys
 import calm
 
 if __package__:
-    from ._support import parse_args, prepare_directory
+    from ._support import prepare_directory, recipe_output
 else:
-    from _support import parse_args, prepare_directory
+    from _support import prepare_directory, recipe_output
 
 
-def run(work_dir: Path, *, reset: bool = False) -> None:
-    output = prepare_directory(work_dir, reset=reset) / "outputs"
+def run(work_dir: Path) -> None:
+    output = prepare_directory(work_dir)
     material = calm.Material.from_ase(calm.tutorial_structure("li2o"))
     miller, thickness = (1, 1, 1), 7.0
     preview = calm.preview_thickness(material, miller=miller, thickness=thickness)
@@ -51,5 +51,5 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    args = parse_args("choose-slab-thickness", __doc__)
-    run(args.work_dir, reset=args.reset)
+    directory = recipe_output("choose-slab-thickness", "Li₂O(111)   Compare shared and closing slab sizes")
+    run(directory)

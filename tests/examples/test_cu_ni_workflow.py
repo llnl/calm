@@ -5,12 +5,13 @@ from decimal import Decimal, ROUND_HALF_EVEN
 from itertools import product
 import json
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import sys
-from xml.etree import ElementTree
 
 from ase.io import read
 import numpy as np
+from PIL import Image
 
 import calm
 
@@ -18,10 +19,12 @@ import calm
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
-def _run(folder, script, work, *options, success=True):
+def _run(script, folder, *, success=True):
+    for name in (script, "_support.py"):
+        copyfile(EXAMPLES / "recipes" / name, folder / name)
     result = subprocess.run(
-        [sys.executable, script, "--work-dir", str(work), *options],
-        cwd=EXAMPLES / folder, text=True, capture_output=True, timeout=180,
+        [sys.executable, script],
+        cwd=folder, text=True, capture_output=True, timeout=180,
     )
     assert (result.returncode == 0) == success, result.stdout + result.stderr
     assert "Traceback" not in result.stderr
@@ -29,15 +32,15 @@ def _run(folder, script, work, *options, success=True):
 
 
 def test_shortlist_and_exact_recovery_in_another_process(tmp_path):
-    work = tmp_path / "cu-ni"
+    work = tmp_path / "outputs/cu-ni"
 
     def reopen(success=True):
-        return _run("recipes", "reopen_cu_ni.py", work, success=success)
+        return _run("reopen_cu_ni.py", tmp_path, success=success)
 
     missing = reopen(False)
-    assert "python build_without_project.py --save" in missing.stderr
+    assert "python build_without_project.py" in missing.stderr
     assert not work.exists()
-    _run("recipes", "build_without_project.py", work, "--save")
+    _run("build_without_project.py", tmp_path)
     with calm.open_project(work / "cu-ni.calm", read_only=True) as project:
         search = project.load("cu100-ni111")
     assert len(search) == 8 and search.complete and not search.truncated
@@ -55,10 +58,11 @@ def test_shortlist_and_exact_recovery_in_another_process(tmp_path):
     np.testing.assert_allclose([ni.min() - cu.max(), cu.min() + model.cell[2, 2] - ni.max()],
                                [2.0, 2.2], atol=1e-10, rtol=0)
 
+    assert "Preserving" in _run("build_without_project.py", tmp_path, success=False).stderr
     original_text = original.read_text(encoding="utf-8")
     for invalid in ("{}", original_text.replace(chosen.occurrence_id, search.best.occurrence_id)):
         original.write_text(invalid, encoding="utf-8")
-        assert "--save" in reopen(False).stderr
+        assert "python build_without_project.py" in reopen(False).stderr
         assert not list(work.glob("reopened.*"))
     original.write_text(original_text, encoding="utf-8")
     reopen()
@@ -129,7 +133,9 @@ def test_orientation_budget_and_front_membership(tmp_path):
         chosen = {r["occurrence_id"] for r in actual if r["budget_choice"] == "True"}
         assert best[1] == atoms and len(chosen) == ties
         assert chosen == {key for key, (n, d) in points.items() if (d, n) == best}
-        assert ElementTree.parse(output / f"{name}.svg").getroot().tag.endswith("}svg")
+        with Image.open(output / f"{name}.png") as image:
+            assert image.format == "PNG"
+            image.verify()
 
 
 def test_orientation_completed_empty_search(tmp_path):
@@ -154,3 +160,17 @@ def test_partial_comparison_stops_before_writing_results(tmp_path):
     assert "max_candidates to at least 51" in detail and "9 affected pairs" in detail
     assert "No matches" not in run.stdout and "Pooled front" not in run.stdout
     assert not (tmp_path / "outputs").exists()
+
+
+def test_build_only_recipe_respects_script_settings_and_location(tmp_path):
+    scripts = tmp_path / "recipes"
+    scripts.mkdir()
+    script = scripts / "build_without_project.py"
+    script.write_text((EXAMPLES / "recipes" / script.name).read_text().replace("save_search = True", "save_search = False"))
+    support = EXAMPLES / "recipes/_support.py"
+    (scripts / support.name).write_text(support.read_text().replace('/ "outputs"', '/ "second-run"'))
+    result = subprocess.run([sys.executable, str(script)], cwd=tmp_path, text=True, capture_output=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    folder = scripts / "second-run/cu-ni"
+    assert {p.name for p in folder.iterdir()} == {"first-interface.vasp", "first-interface.vasp.json"}
+    assert set(tmp_path.iterdir()) == {scripts}

@@ -28,7 +28,7 @@ python 04_compare_orientations.py
 Choose the signed diagonal correspondence among two tied matches.
 Inspect the 28-atom cell in `outputs/selected/POSCAR` from `examples/in_memory/`.
 Lesson 04 compares 189 matches under a 30-atom budget. Inspect
-`outputs/orientations/all.svg` and the tied choices in `front.csv`.
+`outputs/orientations/all.png` and the tied choices in `front.csv`.
 The [project sequence](examples/with_project/README.md) follows the
 28-atom model across separate processes, from two saved searches to
 four ordered pairs and optional EMT refinement. See [optional snapshot workflows](sphinx-manual/source/projects.rst),

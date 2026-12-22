@@ -52,20 +52,12 @@ Run from the checkout root after installing CALM.
 
    python -c "import calm, ase, spglib, sqlalchemy"
 
-Choose an unused work directory for the script.
+To repeat the checkout recipe, set ``OUTPUT`` in ``examples/recipes/_support.py`` to a fresh directory.
 
 .. code-block:: bash
 
-   python examples/recipes/compare_ionic_matches.py \
-     --work-dir examples/work/compare-candidates
+   python examples/recipes/compare_ionic_matches.py
 
-For a PNG plot, use a fresh work directory.
-
-.. code-block:: bash
-
-   python examples/recipes/compare_ionic_matches.py \
-     --work-dir examples/work/compare-candidates-plot \
-     --plot
 
 .. _sec-compare-search-a-larger-candidate-space:
 
@@ -82,7 +74,7 @@ Read ``run()`` in ``examples/recipes/compare_ionic_matches.py``. To follow the e
    root = Path("my-candidate-comparison")
    output = root / "outputs"
    output.mkdir(parents=True)
-   plot = False
+   plot = True
 
 Keep the same LiF and Li₂O faces as in :doc:`the ionic interface recipe <first-interface>`. Raising the supercell index limit from 12 to 20 and the atom limit from 1,000 to 1,500 allows larger cells to compete.
 
@@ -153,8 +145,8 @@ match.
   working directory.
 
 At the original strain limit, compare ``interface.candidate.occurrence_id``
-with the first member's ``occurrence_id`` in ``outputs/selected.vasp.json``
-beside that project. To export a revised selection, set ``output`` to a
+with the first member's ``occurrence_id`` in ``selected.vasp.json``
+beside the recipe project (or in ``outputs/`` for the download). To export a revised selection, set ``output`` to a
 fresh writable ``Path`` and run only the ``calm.export`` line in the next
 section. The table and plot commands require the original search session.
 
@@ -162,7 +154,7 @@ section. The table and plot commands require the original search session.
 
    import calm
 
-   project_dir = "examples/work/compare-candidates/compare-candidates.calm"
+   project_dir = "examples/recipes/outputs/compare-candidates/compare-candidates.calm"
    name = "lif-li2o-candidate-comparison"
    strain_limit = 0.08
    with calm.open_project(project_dir, read_only=True) as project:
@@ -193,10 +185,11 @@ Export the model and plot the tradeoff
        from matplotlib import pyplot as plt
 
        view = search.plot("pareto")
-       view.export(output / "candidate-pareto.png")
+       with plt.rc_context({"savefig.dpi": 300}):
+           view.export(output / "candidate-pareto.png")
        plt.close(view.figure)
 
-``calm.export`` writes the built structure and a JSON record of its identity and atom order. With ``--plot``, ``search.plot("pareto")`` shows all retained matches and highlights the full front, including the 20-atom match that exceeds the strain limit. ``view.export`` saves the plot as a PNG.
+``calm.export`` writes the built structure and a JSON record of its identity and atom order. By default, ``search.plot("pareto")`` shows all retained matches and highlights the full front, including the 20-atom match that exceeds the strain limit. ``view.export`` saves the plot as a PNG.
 
 .. _sec-compare-inspect-the-result:
 
@@ -211,7 +204,7 @@ Search progress goes to standard error. The script prints the query results and 
    Shortlisted 3 of 4 Pareto matches.
    Built 88 atoms at maximum strain 0.01916.
 
-In ``examples/work/compare-candidates/outputs/``, follow the ``occurrence_id`` from ``selected.vasp.json`` through the tables from the same search.
+In ``examples/recipes/outputs/compare-candidates/``, follow the ``occurrence_id`` from ``selected.vasp.json`` through the tables from the same search.
 
 .. list-table::
    :header-rows: 1
@@ -230,7 +223,7 @@ In ``examples/work/compare-candidates/outputs/``, follow the ``occurrence_id`` f
    * - ``run-summary.json``
      - The chosen occurrence under ``selected_candidate``.
    * - ``candidate-pareto.png``
-     - The full front when you request ``--plot``.
+     - The full search front at 300 dpi.
 
 .. _sec-compare-which-model-would-you-build:
 

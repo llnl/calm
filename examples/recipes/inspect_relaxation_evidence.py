@@ -6,15 +6,14 @@ import sys
 import calm
 
 if __package__:
-    from ._support import parse_args, prepare_directory
+    from ._support import prepare_directory, recipe_output
 else:
-    from _support import parse_args, prepare_directory
+    from _support import prepare_directory, recipe_output
 
 
-def run(work_dir: Path, *, reset: bool = False) -> None:
-    root = prepare_directory(work_dir, reset=reset)
-    output = root / "outputs"
-    project_path = root / "attempt.calm"
+def run(work_dir: Path) -> None:
+    output = prepare_directory(work_dir)
+    project_path = output / "attempt.calm"
     potential = calm.Potential(family="ase", model="EMT")
     surfaces = [
         calm.generate_surfaces(calm.tutorial_structure(name), miller=(1, 0, 0), layers=2).one()
@@ -57,8 +56,9 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
               f"(target {saved.settings.fmax:g} eV/Å)")
     print(f"Converged interface available: {saved.interface is not None}")
     print(f"Terminal geometry: {saved.terminal_interface.n_atoms} atoms")
+    print("Inspect attempt.traj before deciding to continue.")
 
 
 if __name__ == "__main__":
-    args = parse_args("inspect-relaxation-evidence", __doc__)
-    run(args.work_dir, reset=args.reset)
+    directory = recipe_output("inspect-relaxation-evidence", "Cu/Ni   Inspect a one-step EMT relaxation")
+    run(directory)

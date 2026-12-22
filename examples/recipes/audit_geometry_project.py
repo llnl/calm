@@ -7,15 +7,14 @@ from ase.build import bulk
 import calm
 
 if __package__:
-    from ._support import display_path, parse_args, prepare_directory
+    from ._support import display_path, prepare_directory, recipe_output
 else:
-    from _support import display_path, parse_args, prepare_directory
+    from _support import display_path, prepare_directory, recipe_output
 
 
-def run(work_dir: Path, *, reset: bool = False) -> None:
-    root = prepare_directory(work_dir, reset=reset)
-    output = root / "outputs"
-    project_path = root / "geometry.calm"
+def run(work_dir: Path) -> None:
+    output = prepare_directory(work_dir)
+    project_path = output / "geometry.calm"
 
     surfaces = [
         calm.generate_surfaces(bulk(symbol, "fcc", a=lattice, cubic=True),
@@ -63,5 +62,5 @@ def run(work_dir: Path, *, reset: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    args = parse_args("audit-geometry-project", __doc__)
-    run(args.work_dir, reset=args.reset)
+    directory = recipe_output("audit-geometry-project", "Ag/Au   Reopen and verify the tracked geometry")
+    run(directory)

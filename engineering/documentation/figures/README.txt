@@ -222,9 +222,9 @@ The relaxed_structures entries store species, cell vectors and positions
 in Å from the saved adhesion result. Keys joined, a and b identify the
 bicrystal, Cu slab and Ni slab respectively.
 
-    python examples/recipes/scan_partition.py --work-dir /tmp/calm-theory-emt
+    python examples/recipes/scan_partition.py
     python engineering/documentation/figures/capture_cu_ni.py \
-      /tmp/calm-theory-emt/refine-relax-evaluate.calm /tmp/cu_ni.json
+      examples/recipes/outputs/refine-relax-evaluate/refine-relax-evaluate.calm /tmp/cu_ni.json
     diff -u engineering/documentation/figures/cu_ni.json /tmp/cu_ni.json
 
 Inspect any changes in the walk, convergence and reference values before

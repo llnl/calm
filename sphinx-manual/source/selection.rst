@@ -85,7 +85,7 @@ For Mg on polar ZnO, two different orientations of the atomic motifs can give th
 
 .. code-block:: bash
 
-   python -m examples.recipes.diagnose_search_bounds --work-dir examples/work/mg-zno
+   python examples/recipes/diagnose_search_bounds.py
 
 The signed basal cut is ``(0, 0, 1)`` in three-index notation. Two stacking steps give four Mg atoms on A and eight atoms on B, with O on the bottom of B and Zn on top. Each primitive surface cell is a rhombus with a 60° angle. The edges are 3.209 Å for Mg and 3.250 Å for ZnO. The shapes agree, so the principal log mismatches in both directions are :math:`\ln(3.250/3.209)\simeq0.01270`.
 
@@ -157,9 +157,9 @@ the offsets are near zero for both contacts in the atop pairing and about
 1.865 Å for both in the hollow pairing.
 
 If your geometric target is O over Mg inside the cell, inspect
-``outputs/selected-atop.vasp``. Keep ``outputs/alternative-hollow.vasp``
+``examples/recipes/outputs/diagnose-search-bounds/selected-atop.vasp``. Keep ``examples/recipes/outputs/diagnose-search-bounds/alternative-hollow.vasp``
 for comparison. Match each JSON companion's ``occurrence_id`` to its row
-in ``outputs/retained-matches.csv`` and use ``output_to_source`` to map atom
+in ``examples/recipes/outputs/diagnose-search-bounds/retained-matches.csv`` and use ``output_to_source`` to map atom
 order. The table records both choices. To recover a build directly from
 its saved occurrence, use :doc:`projects`. These coordinates describe a
 geometric preference at one registry and cannot establish relative stability.

@@ -5,7 +5,8 @@ from _study import SELECT, START, require, work_directory
 
 
 def main() -> None:
-    root = work_directory("registry")
+    root = work_directory("05  Sample translations at fixed strain with EMT", "registry")
+    steps, translation_step, seed = 16, 0.08, 20260801
     require(root, START, SELECT)
     with calm.open_project(root / "cu-ni.calm") as project:
         row, = project.load("pick").page()
@@ -14,8 +15,8 @@ def main() -> None:
             raise SystemExit("The saved selection and initial geometry disagree.")
 
         # Keep the cell and strain partition fixed. Fractional shifts wrap modulo one.
-        registry = calm.search_registry(built, potential=project.potential, steps=16,
-                                        translation_step=0.08, seed=20260801)
+        registry = calm.search_registry(built, potential=project.potential, steps=steps,
+                                        translation_step=translation_step, seed=seed)
         refined = registry.require_best_interface()
         project.save(registry, name="registry")
         project.save(refined, name="refined")
@@ -27,8 +28,9 @@ def main() -> None:
     print("Unrelaxed total energy / area (eV/Å²)")
     print(f"Initial        {rows[0]['objective_value']:.6f}")
     print(f"Best sampled   {registry.best_point.objective_value:.6f}")
-    print(f"Shift   {refined.translation}")
-    print("Wrote registry/POSCAR and samples.csv")
+    x, y = refined.translation
+    print(f"Fractional shift   ({x:.5f}, {y:.5f})")
+    print("Results   registry/POSCAR and registry/samples.csv\n")
 
 
 if __name__ == "__main__":

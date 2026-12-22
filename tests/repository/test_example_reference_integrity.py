@@ -58,7 +58,7 @@ def test_examples_readme_inventory_matches_canonical_tutorials() -> None:
         first_block = readme.split("```bash", 1)[1].split("```", 1)[0]
         assert TUTORIAL_COMMAND_RE.findall(first_block) == [f"{name}.py" for name in scripts]
         entries = {p.name for p in directory.iterdir() if not p.name.startswith(("_", "."))}
-        if folder == "in_memory" and (directory / "outputs").is_dir():
+        if (directory / "outputs").is_dir():
             entries.discard("outputs")
         assert entries == {"README.md", *(f"{name}.py" for name in scripts)}
 

@@ -1,8 +1,8 @@
 """File guards and consistency checks shared by the Cu/Ni study."""
 
-import argparse
+from os.path import relpath
 from pathlib import Path
-from shlex import quote
+import sys
 
 import calm
 
@@ -12,23 +12,28 @@ PAIRS = {
     (CU100, NI110): "100-110", (CU100, NI111): "100-111",
     (CU110, NI110): "110-110", (CU110, NI111): "110-111",
 }
+LAYERS = 4
 BOUNDS = calm.SearchSettings(max_supercell_index=6, max_principal_strain=0.05,
                              max_atoms=48, max_candidates=None)
-DEFAULT = Path(__file__).resolve().parents[1] / "work/cu-ni-study"
+OUTPUT = Path(__file__).resolve().parent / "outputs"
 START = "01_start_study.py"
 SELECT = "02_reopen_and_select.py"
 EXTEND = "03_add_orientations.py"
+FRESH = f"Set OUTPUT in _study.py to a fresh directory and run\npython {START}"
 
 
-def work_directory(*outputs: str) -> Path:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--work-dir", type=Path, default=DEFAULT)
-    root = parser.parse_args().work_dir
+def work_directory(title: str, *outputs: str) -> Path:
+    """All seven scripts use the same directory. Only 03 extends an existing search set."""
+    if sys.argv[1:]:
+        raise SystemExit("Set OUTPUT in _study.py and run each lesson without arguments.")
+    if OUTPUT.exists() and not OUTPUT.is_dir():
+        raise SystemExit(f"Expected a directory at {OUTPUT}. Set OUTPUT in _study.py.")
     for name in outputs:
-        if (root / name).exists():
-            parser.error(f"Preserving {root / name}. To start a separate study, run\n"
-                         f"python {START} --work-dir ../work/second-study")
-    return root
+        if (OUTPUT / name).exists():
+            raise SystemExit(f"Preserving {OUTPUT / name}. {FRESH}")
+    print(title)
+    print(f"    Study   {relpath(OUTPUT / 'cu-ni.calm')}\n", flush=True)
+    return OUTPUT
 
 
 PREREQUISITES = {
@@ -43,22 +48,20 @@ PREREQUISITES = {
 def require(root: Path, *scripts: str) -> None:
     """Check prerequisites without creating a project or guessing which search to use."""
     path = root / "cu-ni.calm"
-    option = "" if root == DEFAULT else f" --work-dir {quote(str(root))}"
-    fresh = f"Preserve this study. Start separately with\npython {START} --work-dir ../work/second-study"
     if not path.exists():
-        raise SystemExit(f"Missing {path}. Start with\npython {START}{option}")
+        raise SystemExit(f"Missing {path}. Start with\npython {START}")
     try:
         with calm.open_project(path, read_only=True) as reader:
             saved = set(reader.names())
     except (FileNotFoundError, calm.ProjectPersistenceError) as error:
-        raise SystemExit(f"{error}\n{fresh}") from None
+        raise SystemExit(f"{error}\n{FRESH}") from None
     for script in scripts:
         expected = PREREQUISITES[script]
         missing = [name for name in expected if name not in saved]
         if missing:
-            recovery = f"Run\npython {script}{option}"
+            recovery = f"Run\npython {script}"
             if script == START or (script != EXTEND and len(missing) != len(expected)):
-                recovery = fresh
+                recovery = FRESH
             raise SystemExit(f"Missing {', '.join(missing)}. {recovery}")
 
 
@@ -91,7 +94,7 @@ def checked_searches(project, pairs):
         if search.requested_settings != BOUNDS or search.settings != seed.settings:
             raise SystemExit(f"Incompatible search bounds for {name}. Check the study directory.")
         for bulk, hkl, surface in zip((cu, ni), pair, (search.surface_a, search.surface_b)):
-            expected = calm.generate_surfaces(bulk, miller=hkl, layers=4).one(termination_shift=0)
+            expected = calm.generate_surfaces(bulk, miller=hkl, layers=LAYERS).one(termination_shift=0)
             if surface.scientific_id != expected.scientific_id:
                 raise SystemExit(f"Incompatible surface for {name}. Check the ordered Miller pair and shift.")
         searches[pair] = search

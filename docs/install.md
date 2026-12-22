@@ -38,23 +38,23 @@ Use the checkout for these commands. `pip install calm` is not yet a supported i
 
 ## Check the installation
 
-With the science extra, build a geometry and check for `first-interface.vasp`
-and its JSON companion under `examples/work/geometry/`.
+With the standard installation, build a geometry and check for `first-interface.vasp`
+and its JSON companion under `examples/recipes/outputs/cu-ni/`.
 
 ```bash
-python examples/recipes/build_without_project.py --work-dir examples/work/geometry
+python examples/recipes/build_without_project.py
 ```
 
 With the science and project extras, run the [first tutorial](learn/first-interface.md)
 in a fresh work directory.
 
 ```bash
-python examples/recipes/ionic_interface.py --work-dir examples/work/first-interface
+python examples/recipes/ionic_interface.py
 ```
 
-Look for `outputs/first-interface_0000.vasp` in that directory. The script
+Look for `examples/recipes/outputs/first-interface/first-interface_0000.vasp`. The script
 builds the structure without a calculator and saves it alongside a CSV table
-and a project. To repeat a run, choose a different `--work-dir`.
+and a project. To repeat a run, set `OUTPUT` in `examples/recipes/_support.py` to a fresh directory.
 
 If imports fail, check which interpreter and checkout Python is using.
 
@@ -71,10 +71,11 @@ starting Python to use exceptions on versions that support the setting.
 ## Add a calculator
 
 The [Cu/Ni tutorial](learn/refine-relax-evaluate.md) uses EMT, included with ASE.
+Inspect `examples/recipes/outputs/refine-relax-evaluate/` after the run.
 
 ```bash
 python environments/validate_environment.py --provider ase
-python examples/recipes/scan_partition.py --work-dir examples/work/refine-relax-evaluate
+python examples/recipes/scan_partition.py
 ```
 
 To keep CALM in this environment and run a model in a separate local

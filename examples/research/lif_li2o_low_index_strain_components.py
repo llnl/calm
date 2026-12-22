@@ -27,10 +27,10 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, study_command
+    from ._low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, save_figure, study_command
     from .lif_li2o_low_index_pareto import write_csv
 else:
-    from _low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, study_command
+    from _low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, save_figure, study_command
     from lif_li2o_low_index_pareto import write_csv
 
 
@@ -406,12 +406,7 @@ def run(project) -> None:
             markerfirst=False,
         )
 
-    pdf_path = OUTPUT_DIR / "isotropic-vs-deviatoric-strain.pdf"
-    png_path = OUTPUT_DIR / "isotropic-vs-deviatoric-strain.png"
-    # Preserve the known physical dimensions for matched multipanel assembly.
-    # In particular, do not add bbox_inches="tight" to these save calls.
-    fig.savefig(pdf_path)
-    fig.savefig(png_path, dpi=300)
+    save_figure(fig, OUTPUT_DIR, "isotropic-vs-deviatoric-strain")
 
     print("\nCompleted isotropic/deviatoric strain plot.")
     print(f"Candidates: {len(rows)}")

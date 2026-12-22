@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+from PIL import Image
 import pytest
 
 import calm
@@ -153,8 +154,17 @@ def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
         assert partial_row[field] == summary[field]
     assert float(partial_row["relaxation_energy_eV_per_atom"]) == summary["relaxation_energy_eV_per_atom"]
     assert rows(refine.CHECKPOINT_DIR / "checkpoint-status.csv")[0]["state"] == "complete"
-    assert (output / "pareto-strain-norm-vs-atoms.pdf").stat().st_size > 0
-    assert (output / "isotropic-vs-deviatoric-strain.pdf").stat().st_size > 0
+    figures = list(output.rglob("*.png"))
+    assert output / "pareto-strain-norm-vs-atoms.png" in figures
+    assert output / "isotropic-vs-deviatoric-strain.png" in figures
+    assert any(path.parent == refine.OUTPUT_DIR for path in figures)
+    assert any(path.parent == output / "partial" for path in figures)
+    assert not list(output.rglob("*.pdf"))
+    for path in figures:
+        with Image.open(path) as image:
+            assert image.format == "PNG"
+            assert image.info["dpi"] == pytest.approx((300, 300), abs=0.01)
+            image.verify()
 
     def must_not_run(*args, **kwargs):
         pytest.fail("An exact completed calculation was rerun")
@@ -429,3 +439,24 @@ def test_missing_grace_is_catchable_and_selection_needs_no_calculator(manuscript
             refine.run(project)
         assert plan.read_bytes() == before
         assert project.names() == names
+
+
+def test_optional_manuscript_pdf_and_failed_refresh(tmp_path, monkeypatch):
+    from matplotlib import pyplot as plt
+    from examples.research import _low_index_manuscript as manuscript
+
+    monkeypatch.setattr(manuscript, "SAVE_PDF", True)
+    manuscript.save_figure(plt.figure(), tmp_path, "panel")
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert before["panel.pdf"].startswith(b"%PDF")
+    assert before["panel.png"].startswith(b"\x89PNG")
+
+    def interrupted(path, **kwargs):
+        path.write_bytes(b"partial")
+        raise OSError("interrupted")
+
+    fig = plt.figure()
+    monkeypatch.setattr(fig, "savefig", interrupted)
+    with pytest.raises(OSError, match="interrupted"):
+        manuscript.save_figure(fig, tmp_path, "panel")
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before

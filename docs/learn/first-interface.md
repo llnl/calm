@@ -29,11 +29,10 @@ python -c "import calm, ase, spglib, sqlalchemy"
 
 CALM includes the input structures. The script lives in the source checkout, so run the command from its root.
 
-Choose a fresh work directory for each run. The optional `--reset` flag removes the entire selected directory.
+To repeat the checkout recipe, set `OUTPUT` in `examples/recipes/_support.py` to a fresh directory.
 
 ```bash
-python examples/recipes/ionic_interface.py \
-  --work-dir examples/work/first-interface
+python examples/recipes/ionic_interface.py
 ```
 
 CALM starts quiet. At the bottom of the script, `calm.set_verbosity("summary")`
@@ -53,10 +52,11 @@ with an empty directory for your own files.
 
 ```python
 from pathlib import Path
+import sys
 import calm
 
 root = Path("my-first-interface")
-(root / "outputs").mkdir(parents=True)
+root.mkdir(parents=True)
 ```
 
 For the same feedback in a notebook, call `calm.set_verbosity("summary")`
@@ -215,13 +215,12 @@ The script also writes `interfaces.csv` and `run-summary.json`. The notebook
 excerpts produce just the project, POSCAR and companion JSON.
 
 ```text
-examples/work/first-interface/
+examples/recipes/outputs/first-interface/
 ├── first-interface.calm/
-└── outputs/
-    ├── first-interface_0000.vasp
-    ├── first-interface_0000.vasp.json
-    ├── interfaces.csv
-    └── run-summary.json
+├── first-interface_0000.vasp
+├── first-interface_0000.vasp.json
+├── interfaces.csv
+└── run-summary.json
 ```
 
 The final line on standard output gives the stage of the reloaded
@@ -231,7 +230,7 @@ a new Python session to recover the same structure without repeating the search.
 ```python
 import calm
 
-with calm.open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
+with calm.open_project("examples/recipes/outputs/first-interface/first-interface.calm", read_only=True) as project:
     saved = project.load("first-interface_0000")
     print(saved.stage, saved.n_atoms, round(saved.area_A2, 2))
 ```

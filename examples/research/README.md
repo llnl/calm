@@ -7,6 +7,11 @@ Run them from this directory (`examples/research/`) with the
 refinement, install the optional provider with `python -m pip install "../..[grace]"`
 and arrange access to GRACE-1L-OMAT. See [calculator setup](../../sphinx-manual/source/calculators.rst).
 The scripts do not bundle the model or saved study.
+Figures are saved as 300 dpi PNGs. For manuscript assembly, set
+`SAVE_PDF = True` in `_low_index_manuscript.py` to also write PDFs.
+Previously generated PDFs stay in place and are only refreshed when
+that setting is enabled.
+
 Keep the checkout's `benchmarks/` directory available. The method comparison
 imports its analysis code from there.
 

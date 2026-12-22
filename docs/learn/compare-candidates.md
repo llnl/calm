@@ -61,35 +61,26 @@ Run from the checkout root with the `science` and `project` extras installed.
 python -c "import calm, ase, spglib, sqlalchemy"
 ```
 
-Run the example in a fresh directory.
+To repeat the checkout recipe, set `OUTPUT` in `examples/recipes/_support.py` to a fresh directory.
 
 ```bash
-python examples/recipes/compare_ionic_matches.py \
-  --work-dir examples/work/compare-candidates
+python examples/recipes/compare_ionic_matches.py
 ```
 
-For a PNG plot, install the plotting extra and use a fresh work directory.
-
-```bash
-python examples/recipes/compare_ionic_matches.py \
-  --work-dir examples/work/compare-candidates-plot \
-  --plot
-```
 
 ## Search a larger candidate space
 
 Read `run()` in `examples/recipes/compare_ionic_matches.py`. To follow the excerpts
-in a notebook, start in a fresh directory. Set `plot = True` if you have
-the `plot` extra and want a PNG.
+in a notebook, start in a fresh directory. Set `plot = True` to include the PNG.
 
 ```python
 from pathlib import Path
 import calm
 
 root = Path("my-candidate-comparison")
-output = root / "outputs"
+output = root
 output.mkdir(parents=True)
-plot = False
+plot = True
 ```
 
 Keep the same LiF and Li₂O faces as in [Lesson 1](first-interface.md).
@@ -137,7 +128,7 @@ only the `calm.export` line below. The table and plot commands require the origi
 ```python
 import calm
 
-project_dir = "examples/work/compare-candidates/compare-candidates.calm"
+project_dir = "examples/recipes/outputs/compare-candidates/compare-candidates.calm"
 name = "lif-li2o-candidate-comparison"
 strain_limit = 0.08
 with calm.open_project(project_dir, read_only=True) as project:
@@ -161,7 +152,7 @@ assert interface.candidate.occurrence_id == selected.occurrence_id
 ```
 
 `calm.export` writes the built structure and a JSON record of its identity
-and atom order. With `--plot`, `search.plot("pareto")` shows all retained
+and atom order. By default, `search.plot("pareto")` shows all retained
 matches and highlights the full front, including the 20-atom match that
 exceeds the strain limit. `view.export` saves the plot as a PNG.
 
@@ -176,7 +167,7 @@ Shortlisted 3 of 4 Pareto matches.
 Built 88 atoms at maximum strain 0.01916.
 ```
 
-In `examples/work/compare-candidates/outputs/`, follow the `occurrence_id`
+In `examples/recipes/outputs/compare-candidates/`, follow the `occurrence_id`
 from `selected.vasp.json` through the tables from the same search.
 
 | Output | What to check |
@@ -186,7 +177,7 @@ from `selected.vasp.json` through the tables from the same search.
 | `candidates-shortlist.csv` | The script copies the qualifying rows in query order. |
 | `selected.vasp` and `selected.vasp.json` | The built bicrystal and the mapping from VASP order to CALM sites. |
 | `run-summary.json` | The chosen occurrence under `selected_candidate`. |
-| `candidate-pareto.png` | The full front when you request `--plot`. |
+| `candidate-pareto.png` | The full search front at 300 dpi. |
 
 ## Effect of the strain limit { #which-model-would-you-build }
 

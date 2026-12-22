@@ -1,27 +1,23 @@
-"""Command-line options and file formatting shared by the recipes."""
+"""Output locations, progress headings and saved evidence for the recipes."""
 
-import argparse
 import csv
 import json
 from os.path import relpath
 from pathlib import Path
-import shutil
 import sys
 
-EXAMPLES_ROOT = Path(__file__).resolve().parents[1]
-WORK_ROOT = EXAMPLES_ROOT / "work"
+
+OUTPUT = Path(__file__).resolve().parent / "outputs"
 
 
-def parse_args(lesson: str, description: str, *, with_plot: bool = False) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--work-dir", type=Path, default=WORK_ROOT / lesson)
-    parser.add_argument(
-        "--reset", action="store_true",
-        help="delete the chosen work directory and its contents before running",
-    )
-    if with_plot:
-        parser.add_argument("--plot", action="store_true", help="export a Pareto plot")
-    return parser.parse_args()
+def recipe_output(name: str, title: str) -> Path:
+    """Show where to find this recipe's results, even when launched from another folder."""
+    if sys.argv[1:]:
+        raise SystemExit("Edit the settings in the script and OUTPUT in _support.py. Run without arguments.")
+    path = OUTPUT / name
+    print(title)
+    print(f"    Results   {relpath(path)}\n", flush=True)
+    return path
 
 
 def show_stage(title: str, *, enabled: bool, first: bool = False) -> None:
@@ -41,16 +37,11 @@ def show_output(path: Path, *, summary: str = "") -> None:
         print(f"{summary} Inspect {path}" if summary else f"Inspect {path}")
 
 
-def prepare_directory(path: Path, *, reset: bool) -> Path:
-    path = path.expanduser().resolve()
-    if reset and path.exists():
-        shutil.rmtree(path)
-    if path.exists() and any(path.iterdir()):
-        raise FileExistsError(
-            f"Tutorial output directory already exists and is not empty: {path}. "
-            "Choose a fresh --work-dir, for example ../work/retry."
-        )
-    (path / "outputs").mkdir(parents=True)
+def prepare_directory(path: Path) -> Path:
+    """Reserve a new output directory without clearing earlier results."""
+    if path.exists() or path.is_symlink() or path.parent.is_file():
+        raise SystemExit(f"Preserving {path}. Set OUTPUT in _support.py to a fresh directory.")
+    path.mkdir(parents=True)
     return path
 
 
@@ -62,7 +53,7 @@ def write_csv(path: Path, header, *rows) -> int:
 
 def write_interface_report(project: Path, search: str, count: int, saved) -> dict[str, object]:
     write_csv(
-        project.parent / "outputs" / "interfaces.csv",
+        project.parent / "interfaces.csv",
         ("scientific_id", "stage", "area_A2", "n_atoms"),
         (saved.scientific_id, saved.stage, saved.area_A2, saved.n_atoms),
     )
@@ -74,7 +65,7 @@ def write_interface_report(project: Path, search: str, count: int, saved) -> dic
 
 def write_comparison_report(project: Path, search: str, count: int, shortlist) -> dict[str, object]:
     # Copy the complete Pareto table fields in query order, including tied matches.
-    output = project.parent / "outputs"
+    output = project.parent
     with (output / "candidates-pareto.csv").open(newline="", encoding="utf-8") as stream:
         table = csv.DictReader(stream)
         rows = {row["occurrence_id"]: row for row in table}
@@ -89,7 +80,7 @@ def write_comparison_report(project: Path, search: str, count: int, shortlist) -
 def write_energy_report(
     project: Path, search: str, potential, strain, registry, relaxation, adhesion,
 ) -> dict[str, object]:
-    output = project.parent / "outputs"
+    output = project.parent
     raw = adhesion.energy
     relaxations = write_csv(
         output / "relaxation-results.csv", ("converged", "n_steps", "max_force_eV_per_A"),
@@ -116,7 +107,7 @@ def write_energy_report(
 
 
 def write_run_summary(project: Path, search: str, structures: list[str], **details) -> dict[str, object]:
-    output = project.parent / "outputs"
+    output = project.parent
     destination = output / "run-summary.json"
     summary = {
         "schema_version": "calm.tutorial_run.v1",
@@ -125,7 +116,7 @@ def write_run_summary(project: Path, search: str, structures: list[str], **detai
         "structures": structures,
         "project": project.name,
         "search": search,
-        "artifacts": sorted({path.name for path in output.iterdir()} | {destination.name}),
+        "artifacts": sorted({path.name for path in output.iterdir() if path.is_file()} | {destination.name}),
         **details,
     }
     destination.write_text(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")

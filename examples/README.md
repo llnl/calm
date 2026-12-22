@@ -14,9 +14,10 @@ See [installation](../sphinx-manual/source/install.rst).
 ## Follow the calculation
 
 Open a terminal **in the folder containing the scripts**. Each guide starts
-with commands for that folder. The in-memory lessons write beside the
-scripts in `examples/in_memory/outputs/`. The other examples use
-`examples/work/` for generated results.
+with commands for that folder. The lessons and recipes write to `outputs/`
+beside their scripts. Set parameters in the scripts, then run them
+without arguments. The research tools retain their command-line controls
+and shared study in `examples/work/`.
 
 1. [In memory](in_memory/README.md) · Run 01–04 in order to inspect the
    cuts, choose the maps, measure both contacts and compare nine ordered

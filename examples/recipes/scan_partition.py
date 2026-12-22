@@ -4,12 +4,11 @@ from pathlib import Path
 import sys
 
 import calm
-from _support import parse_args, prepare_directory, show_output, show_stage, write_energy_report
+from _support import prepare_directory, recipe_output, show_output, show_stage, write_energy_report
 
 
-def run(work_dir: Path, *, reset: bool = False, show_stages: bool = False) -> dict[str, object]:
-    root = prepare_directory(work_dir, reset=reset)
-    output = root / "outputs"
+def run(work_dir: Path, *, show_stages: bool = False) -> dict[str, object]:
+    output = prepare_directory(work_dir)
 
     show_stage("Prepare Cu and Ni surfaces", enabled=show_stages, first=True)
     # Use one demonstration potential for both bulks, the interface and the references.
@@ -61,7 +60,7 @@ def run(work_dir: Path, *, reset: bool = False, show_stages: bool = False) -> di
     )
     adhesion = calm.derive_interfacial_energy(raw, references, convention=convention)
 
-    project_dir = root / "refine-relax-evaluate.calm"
+    project_dir = output / "refine-relax-evaluate.calm"
     search_name = "cu-ni-100-emt"
     with calm.open_project(project_dir, potential=potential) as project, calm.verbosity("quiet"):
         project.save(search, name=search_name)
@@ -74,11 +73,12 @@ def run(work_dir: Path, *, reset: bool = False, show_stages: bool = False) -> di
     print(f"Contact area A = {relaxation.interface.area_A2:.4f} Å²")
     label = "EMT demo adhesion" if sys.stdout.isatty() else "EMT demonstration work of adhesion"
     print(f"{label} = {adhesion.value_J_per_m2:.4f} J/m²")
+    summary = write_energy_report(project_dir, search_name, potential, strain, registry, relaxation, adhesion)
     show_output(output / "work-of-adhesion.csv")
-    return write_energy_report(project_dir, search_name, potential, strain, registry, relaxation, adhesion)
+    return summary
 
 
 if __name__ == "__main__":
-    args = parse_args("refine-relax-evaluate", __doc__)
+    directory = recipe_output("refine-relax-evaluate", "Cu/Ni   Estimate work of adhesion with EMT")
     calm.set_verbosity("summary")
-    run(args.work_dir, reset=args.reset, show_stages=True)
+    run(directory, show_stages=True)

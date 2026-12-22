@@ -35,11 +35,10 @@ print(EMT())
 PY
 ```
 
-Run the example in a fresh directory.
+To repeat the checkout recipe, set `OUTPUT` in `examples/recipes/_support.py` to a fresh directory.
 
 ```bash
-python examples/recipes/scan_partition.py \
-  --work-dir examples/work/refine-relax-evaluate
+python examples/recipes/scan_partition.py
 ```
 
 The script calls `calm.set_verbosity("summary")` before `run()`. Follow
@@ -60,7 +59,7 @@ from pathlib import Path
 import calm
 
 root = Path("my-cu-ni-calculation")
-output = root / "outputs"
+output = root
 output.mkdir(parents=True)
 ```
 
@@ -184,22 +183,21 @@ propagates. On exit, CALM restores the previous verbosity.
 The script creates the following files.
 
 ```text
-examples/work/refine-relax-evaluate/
+examples/recipes/outputs/refine-relax-evaluate/
 ├── refine-relax-evaluate.calm/
-└── outputs/
-    ├── refinement-registry.csv
-    ├── relaxation-results.csv
-    ├── reference-energies.csv
-    ├── raw-energies.csv
-    ├── work-of-adhesion.csv
-    └── run-summary.json
+├── refinement-registry.csv
+├── relaxation-results.csv
+├── reference-energies.csv
+├── raw-energies.csv
+├── work-of-adhesion.csv
+└── run-summary.json
 ```
 
 Check the result counts and the energy convention in the summary.
 
 ```bash
 python -m json.tool \
-  examples/work/refine-relax-evaluate/outputs/run-summary.json
+  examples/recipes/outputs/refine-relax-evaluate/run-summary.json
 ```
 
 For the bundled structures, look for `3/3 valid` in the strain scan
@@ -210,7 +208,7 @@ the returned results before evaluating adhesion. Its standard output is
 Maximum force = 0.3624 eV/Å
 Contact area A = 6.1952 Å²
 EMT demonstration work of adhesion = 2.0207 J/m²
-Inspect …/outputs/work-of-adhesion.csv
+Inspect …/refine-relax-evaluate/work-of-adhesion.csv
 ```
 
 ## Reproduce the work of adhesion

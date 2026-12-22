@@ -2,6 +2,7 @@
 
 import csv
 import json
+from shutil import copyfile
 import subprocess
 import sys
 from pathlib import Path
@@ -52,16 +53,17 @@ def _assert_initial_contacts(interface, gap, *, inside, across_boundary):
 @pytest.fixture(scope="module")
 def workflow(tmp_path_factory):
     root = tmp_path_factory.mktemp("canonical-examples")
-    for output, script in (("first_interface", "ionic_interface"), ("compare_candidates", "compare_ionic_matches"),
-                           ("refine_relax_evaluate", "scan_partition")):
-        result = subprocess.run([sys.executable, script + ".py", "--work-dir", str(root / output)],
-                                cwd=EXAMPLES / "recipes", capture_output=True, text=True, timeout=300)
+    copyfile(EXAMPLES / "recipes/_support.py", root / "_support.py")
+    for script in ("ionic_interface", "compare_ionic_matches", "scan_partition"):
+        copyfile(EXAMPLES / "recipes" / f"{script}.py", root / f"{script}.py")
+        result = subprocess.run([sys.executable, f"{script}.py"], cwd=root,
+                                capture_output=True, text=True, timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
-    return root
+    return root / "outputs"
 
 
 def test_first_interface_preserves_selected_geometry(workflow):
-    root = workflow / "first_interface"
+    root = workflow / "first-interface"
     with calm.open_project(root / "first-interface.calm") as project:
         search = project.load("lif-li2o-100")
         built = project.load("first-interface_0000")
@@ -77,7 +79,7 @@ def test_first_interface_preserves_selected_geometry(workflow):
     _assert_initial_contacts(
         built, 1.5, inside=({"Li", "F"}, {"O"}), across_boundary=({"Li"}, {"Li", "F"})
     )
-    out = root / "outputs"
+    out = root
     summary = json.loads((out / "run-summary.json").read_text(encoding="utf-8"))
     assert summary["interface"] == built.scientific_id
     assert summary["interface_stage"] == built.stage
@@ -103,7 +105,7 @@ def _check_poscar(path, built):
 
 
 def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):
-    root = workflow / "compare_candidates"
+    root = workflow / "compare-candidates"
     with calm.open_project(root / "compare-candidates.calm") as project:
         search = project.load("lif-li2o-candidate-comparison")
     assert search.complete and search.verify_identity()
@@ -115,9 +117,9 @@ def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):
     assert [match.rank for match in shortlist] == [0, 1, 2]
     assert [match.n_atoms_estimate for match in shortlist] == [88, 224, 224]
     assert len({match.occurrence_id for match in shortlist}) == 3
-    _check_poscar(root / "outputs" / "selected.vasp", shortlist[0].build(alpha=0.5, gap=1.5))
+    _check_poscar(root / "selected.vasp", shortlist[0].build(alpha=0.5, gap=1.5))
     for name, selected in (("all", search.candidates), ("pareto", front), ("shortlist", shortlist)):
-        rows = _rows(root / "outputs" / f"candidates-{name}.csv")
+        rows = _rows(root / f"candidates-{name}.csv")
         assert [row["occurrence_id"] for row in rows] == [candidate.occurrence_id for candidate in selected]
         for row, candidate in zip(rows, selected, strict=True):
             assert float(row["score"]) == candidate.score
@@ -130,7 +132,7 @@ def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):
 
 
 def test_energetics_tables_match_exact_relaxation_and_references(workflow):
-    root = workflow / "refine_relax_evaluate"
+    root = workflow / "refine-relax-evaluate"
     with calm.open_project(root / "refine-relax-evaluate.calm") as project:
         assert (project.potential.family, project.potential.model) == ("ase", "EMT")
         search = project.load("cu-ni-100-emt")
@@ -162,7 +164,7 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
     assert adhesion.convention.formula == "work_of_adhesion_relaxed_surfaces" and adhesion.n_interfaces == 2
     expected = (sum(ref.total_energy_eV for ref in refs) - adhesion.energy.total_energy_eV) / (2 * relaxed.interface.area_A2)
     assert adhesion.value_eV_per_A2 == pytest.approx(expected, rel=0, abs=1e-12)
-    out = root / "outputs"
+    out = root
     trials = _rows(out / "refinement-registry.csv")
     assert len(trials) == 17  # Starting position and 16 proposals.
     best = min(trials, key=lambda row: float(row["objective_value"]))

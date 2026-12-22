@@ -64,9 +64,9 @@ the 30-atom budget. Choose the lowest point on or left of that line.
 
 | Plot | Allowed orientations | Matches | Front occurrences | Choice (atoms, distance) |
 | --- | --- | ---: | ---: | --- |
-| `one.svg` | Cu(100) with Ni(111) | 8 | 3 | 27, 0.207462 |
-| `two.svg` | Cu(100) with Ni(111) or Ni(110) | 36 | 4 | 21, 0.084128 |
-| `all.svg` | (100), (110) and (111) on each side | 189 | 6 | 6, 0.071409 |
+| `one.png` | Cu(100) with Ni(111) | 8 | 3 | 27, 0.207462 |
+| `two.png` | Cu(100) with Ni(111) or Ni(110) | 36 | 4 | 21, 0.084128 |
+| `all.png` | (100), (110) and (111) on each side | 189 | 6 | 6, 0.071409 |
 
 Each front has three distinct points. In `front.csv`, filter by `scope`
 and `budget_choice`. The first choice is unique. Adding Ni(110) gives

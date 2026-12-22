@@ -85,12 +85,12 @@ from calm.serialization.json import canonical_json
 if __package__:
     from ._low_index_manuscript import (
         candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
-        relaxation_table, stage_name, strain_table, study_command,
+        relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
         candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
-        relaxation_table, stage_name, strain_table, study_command,
+        relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 
 
@@ -881,20 +881,6 @@ def add_orientation_legend(fig: Any) -> None:
     )
 
 
-def save_figure(
-    fig: Any,
-    stem: str,
-    *,
-    output_dir: Path = OUTPUT_DIR,
-) -> None:
-    """Save matched vector and high-resolution raster figure artifacts."""
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output_dir / f"{stem}.pdf")
-    fig.savefig(output_dir / f"{stem}.png", dpi=300)
-    plt.close(fig)
-
-
 def panel_label(index: int) -> str:
     """Return spreadsheet-style panel labels: a, ..., z, aa, ab, ...."""
 
@@ -1025,11 +1011,7 @@ def plot_strain_partition_grid(
         fontsize=AXIS_LABEL_FONT_SIZE,
         x=0.018,
     )
-    save_figure(
-        fig,
-        "strain-partition-energy-vs-alpha",
-        output_dir=output_dir,
-    )
+    save_figure(fig, output_dir, "strain-partition-energy-vs-alpha")
 
 
 def plot_registry_trace_grid(
@@ -1117,11 +1099,7 @@ def plot_registry_trace_grid(
             frameon=False,
             fontsize=LEGEND_FONT_SIZE,
         )
-    save_figure(
-        fig,
-        "registry-monte-carlo-energy-trace",
-        output_dir=output_dir,
-    )
+    save_figure(fig, output_dir, "registry-monte-carlo-energy-trace")
 
 
 def y_limits_with_zero(values: Sequence[float]) -> tuple[float, float]:
@@ -1184,7 +1162,7 @@ def plot_relaxation_summary(
     style_axes(ax)
     configure_panel_layout(fig, ax)
     add_orientation_legend(fig)
-    save_figure(fig, stem, output_dir=output_dir)
+    save_figure(fig, output_dir, stem)
 
 
 def write_aggregate_outputs(

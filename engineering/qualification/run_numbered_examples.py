@@ -20,11 +20,11 @@ TRACKS = {
 }
 
 
-def _run(script: Path, *, cwd: Path, timeout: int, args: tuple[str, ...] = ()) -> None:
+def _run(script: Path, *, cwd: Path, timeout: int) -> None:
     environment = os.environ.copy()
     environment.setdefault("MPLBACKEND", "Agg")
     completed = subprocess.run(
-        [sys.executable, script.name, *args],
+        [sys.executable, script.name],
         cwd=cwd,
         env=environment,
         text=True,
@@ -57,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
         root = work / f"pass-{pass_number}"
         root.mkdir()
         for folder, scripts in TRACKS.items():
+            if folder == "with_project":
+                study = root / folder
+                study.mkdir()
+                shutil.copyfile(SOURCE_EXAMPLES / folder / "_study.py", study / "_study.py")
             for name in scripts:
                 script = SOURCE_EXAMPLES / folder / f"{name}.py"
                 if folder == "in_memory":
@@ -66,8 +70,8 @@ def main(argv: list[str] | None = None) -> int:
                     shutil.copyfile(script, isolated / script.name)
                     _run(script, cwd=isolated, timeout=args.timeout)
                 else:
-                    _run(script, cwd=script.parent, timeout=args.timeout,
-                         args=("--work-dir", str(root / folder)))
+                    shutil.copyfile(script, study / script.name)
+                    _run(study / script.name, cwd=study, timeout=args.timeout)
     return 0
 
 

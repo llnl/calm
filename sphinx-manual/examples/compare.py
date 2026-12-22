@@ -6,7 +6,7 @@ import calm
 root = Path("my-candidate-comparison")
 output = root / "outputs"
 output.mkdir(parents=True)
-plot = False
+plot = True
 
 # Use the same faces as Lesson 1, but allow larger cells.
 surface_a = calm.generate_surfaces(calm.tutorial_structure("lif"), miller=(1, 0, 0), layers=4).one(
@@ -47,5 +47,6 @@ if plot:
     from matplotlib import pyplot as plt
 
     view = search.plot("pareto")
-    view.export(output / "candidate-pareto.png")
+    with plt.rc_context({"savefig.dpi": 300}):
+        view.export(output / "candidate-pareto.png")
     plt.close(view.figure)

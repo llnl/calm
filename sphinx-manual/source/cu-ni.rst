@@ -61,11 +61,11 @@ per pair. Check ``outputs/orientations/pairs.csv`` for complete retention.
 In each plot, find the point with the lowest ``d_cell`` on or to the left
 of the dashed 30-atom line.
 
-* ``one.svg`` shows eight Cu(100)/Ni(111) matches. The 27-atom choice
+* ``one.png`` shows eight Cu(100)/Ni(111) matches. The 27-atom choice
   has distance 0.207462. The 33-atom alternative exceeds the budget.
-* ``two.svg`` adds Ni(110) at fixed Cu(100). Among 36 matches, two
+* ``two.png`` adds Ni(110) at fixed Cu(100). Among 36 matches, two
   21-atom correspondences tie at 0.084128.
-* ``all.svg`` allows (100), (110) and (111) on both sides. Among 189
+* ``all.png`` allows (100), (110) and (111) on both sides. Among 189
   matches, four six-atom occurrences tie at 0.071409.
 
 Each front has three distinct points. In ``front.csv``, inspect the
@@ -77,9 +77,10 @@ One study across seven processes
 ---------------------------------
 
 Return to the four-repeat model from lesson 03. Save these files together
-in ``with_project/``, including the helper. Use the same work directory
-throughout this sequence. For a separate study, append the same fresh
-``--work-dir`` to each project command.
+in ``with_project/``, including the helper. Run each command from that folder.
+The layers, search bounds and output path are shared in ``_study.py``.
+For a new study, set ``OUTPUT`` there to a fresh directory before starting
+at 01. Keep it unchanged throughout the sequence.
 
 * :download:`_study.py <../../examples/with_project/_study.py>` defines the bounds and checks saved inputs.
 * :download:`01_start_study.py <../../examples/with_project/01_start_study.py>`
@@ -99,13 +100,14 @@ throughout this sequence. For a separate study, append the same fresh
 
 The first process prepares both bulks at fixed cell with EMT so that
 subsequent calculations have calculator provenance. The project at
-``../work/cu-ni-study/cu-ni.calm`` stores each named search separately.
+``outputs/cu-ni.calm`` stores each named search separately.
 The second process freezes the signed diagonal occurrence as ``pick``.
 The third adds only missing Cu(110) pairs. A repeat adds zero searches.
 
 The four ordered pairs retain 2, 1, 2 and 0 matches. Cu(110)/Ni(111)
 completed with no match. An incomplete or truncated population cannot
-support this comparison. In ``comparison/scope-4.csv``, compare the
+support this comparison. Under ``outputs/``, open ``comparison/scope-4.png`` to see the pooled
+front. In ``comparison/scope-4.csv``, compare the
 original ``is_pareto`` column to ``pooled_pareto``. The one-, two- and
 four-pair fronts contain 2, 3 and 2 occurrences. The 8-atom Cu(110)/Ni(110)
 cell dominates the diagonal pick on size and distance. It does not meet the

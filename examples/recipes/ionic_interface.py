@@ -4,11 +4,11 @@ from pathlib import Path
 import sys
 
 import calm
-from _support import parse_args, prepare_directory, show_output, show_stage, write_interface_report
+from _support import prepare_directory, recipe_output, show_output, show_stage, write_interface_report
 
 
-def run(work_dir: Path, *, reset: bool = False, show_stages: bool = False) -> dict[str, object]:
-    root = prepare_directory(work_dir, reset=reset)
+def run(work_dir: Path, *, show_stages: bool = False) -> dict[str, object]:
+    root = prepare_directory(work_dir)
 
     show_stage("Prepare bulk surfaces", enabled=show_stages, first=True)
     lif = calm.tutorial_structure("lif")
@@ -48,7 +48,7 @@ def run(work_dir: Path, *, reset: bool = False, show_stages: bool = False) -> di
     print("Angles", cell.angles().round(2), "degrees")
     print("Gaps", interface.gap, interface.periodic_gap, "Å")
     name = "first-interface_0000"
-    structure = root / "outputs" / f"{name}.vasp"
+    structure = root / f"{name}.vasp"
     calm.export(interface, structure, metadata="json")
 
     show_stage("Save and reload the project", enabled=show_stages)
@@ -66,6 +66,6 @@ def run(work_dir: Path, *, reset: bool = False, show_stages: bool = False) -> di
 
 
 if __name__ == "__main__":
-    args = parse_args("first-interface", __doc__)
+    directory = recipe_output("first-interface", "LiF/Li₂O   Build the first ranked interface")
     calm.set_verbosity("summary")
-    run(args.work_dir, reset=args.reset, show_stages=True)
+    run(directory, show_stages=True)

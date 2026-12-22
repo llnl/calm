@@ -1,21 +1,17 @@
 """Which Cu(100)/Ni(111) match fits 30 atoms and 0.09 maximum strain?"""
 
-import argparse
-from os.path import relpath
-from pathlib import Path
-
 import calm
+
+if __package__:
+    from ._support import prepare_directory, recipe_output
+else:
+    from _support import prepare_directory, recipe_output
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--work-dir", type=Path, default=Path(__file__).resolve().parents[1] / "work/cu-ni")
-    parser.add_argument("--save", action="store_true", help="also save the search for reopening")
-    args = parser.parse_args()
-    output = args.work_dir
-    if output.exists() and any(output.iterdir()):
-        parser.error("Choose a fresh --work-dir, for example --work-dir ../work/cu-ni-2")
-    output.mkdir(parents=True, exist_ok=True)
+    save_search = True  # Keep the search for reopen_cu_ni.py.
+    output = recipe_output("cu-ni", "Cu(100)/Ni(111)   Choose within 30 atoms and 9% strain")
+    prepare_directory(output)
 
     # Index the supplied bulk cells. Use three stacking repeats on each side.
     cu = calm.generate_surfaces(calm.tutorial_structure("cu"), miller=(1, 0, 0), layers=3).one(
@@ -45,11 +41,11 @@ def main() -> None:
     print(f"Inside    {inside[0]} top / {inside[1]} bottom  {model.gap} Å")
     print(f"Periodic  {boundary[0]} top / {boundary[1]} bottom  {model.periodic_gap} Å")
     calm.export(model, output / "first-interface.vasp", metadata="json")
-    print(f"\nOutput   {relpath(output)}")
+    print("\nSaved geometry and identity")
     print("  first-interface.vasp")
     print("  first-interface.vasp.json")
 
-    if args.save:
+    if save_search:
         with calm.open_project(output / "cu-ni.calm") as project:
             project.save(search, name="cu100-ni111")
         print("  cu-ni.calm   search cu100-ni111")

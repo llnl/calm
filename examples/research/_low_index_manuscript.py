@@ -2,6 +2,7 @@
 
 from math import sqrt
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from calm import InterfaceSearchResult
 from calm.analysis.pareto import strain_size_pareto
@@ -10,6 +11,30 @@ from calm.project.snapshot_project import open_existing_snapshot_project
 WORKFLOW_PREFIX = "lif-li2o-refine-relax-eps020-all-periodic-v2"
 REGISTRY_ENERGY_OBJECTIVE = "unrelaxed_total_energy_density_eV_per_A2"
 REGISTRY_ENERGY_UNITS = "eV_per_A2"
+
+
+# Set to True when vector files are also needed for manuscript assembly.
+SAVE_PDF = False
+
+
+def save_figure(fig, output_dir: Path, stem: str) -> None:
+    """Keep the panel dimensions and replace each completed figure atomically."""
+    from matplotlib import pyplot as plt
+
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        for suffix in ((".png", ".pdf") if SAVE_PDF else (".png",)):
+            target = output_dir / f"{stem}{suffix}"
+            # A concurrent reader should never see a half-written progress plot.
+            with NamedTemporaryFile(dir=output_dir, suffix=suffix, delete=False) as stream:
+                temporary = Path(stream.name)
+            try:
+                fig.savefig(temporary, dpi=300)
+                temporary.replace(target)
+            finally:
+                temporary.unlink(missing_ok=True)
+    finally:
+        plt.close(fig)
 
 
 class MissingStudy(RuntimeError):

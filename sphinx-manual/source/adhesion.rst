@@ -38,12 +38,11 @@ After installing CALM, run from the checkout root. ASE includes EMT. Check that 
    print(EMT())
    PY
 
-Choose an unused work directory for the script.
+To repeat the checkout recipe, set ``OUTPUT`` in ``examples/recipes/_support.py`` to a fresh directory.
 
 .. code-block:: bash
 
-   python examples/recipes/scan_partition.py \
-     --work-dir examples/work/refine-relax-evaluate
+   python examples/recipes/scan_partition.py
 
 The script calls ``calm.set_verbosity("summary")`` before ``run()``. Follow the ``Strain scan``, ``Registry`` and ``Relaxation`` lines on standard error. If you run the excerpts in a notebook, you can turn on the same setting after importing CALM.
 
@@ -229,22 +228,21 @@ The script creates the following files.
 
 .. code-block:: text
 
-   examples/work/refine-relax-evaluate/
+   examples/recipes/outputs/refine-relax-evaluate/
    ├── refine-relax-evaluate.calm/
-   └── outputs/
-       ├── refinement-registry.csv
-       ├── relaxation-results.csv
-       ├── reference-energies.csv
-       ├── raw-energies.csv
-       ├── work-of-adhesion.csv
-       └── run-summary.json
+   ├── refinement-registry.csv
+   ├── relaxation-results.csv
+   ├── reference-energies.csv
+   ├── raw-energies.csv
+   ├── work-of-adhesion.csv
+   └── run-summary.json
 
 Check the result counts and the energy convention in the summary.
 
 .. code-block:: bash
 
    python -m json.tool \
-     examples/work/refine-relax-evaluate/outputs/run-summary.json
+     examples/recipes/outputs/refine-relax-evaluate/run-summary.json
 
 For the bundled structures, look for ``3/3 valid`` in the strain scan and ``Converged`` in the interface relaxation summary. The script checks the returned results before evaluating adhesion. The reference run with spglib 2.8.0 printed
 
@@ -253,7 +251,7 @@ For the bundled structures, look for ``3/3 valid`` in the strain scan and ``Conv
    Maximum force = 0.3624 eV/Å
    Contact area A = 6.1952 Å²
    EMT demonstration work of adhesion = 2.0207 J/m²
-   Inspect …/outputs/work-of-adhesion.csv
+   Inspect …/refine-relax-evaluate/work-of-adhesion.csv
 
 Check your own result using the raw and reference energies in the output directory and the two contact areas.
 

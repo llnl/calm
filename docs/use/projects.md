@@ -73,7 +73,7 @@ search. The check works even if several matches have the same size.
 from pathlib import Path
 import calm
 
-root = Path("examples/work/first-interface")
+root = Path("examples/recipes/outputs/first-interface")
 with calm.open_project(root / "first-interface.calm", read_only=True) as reader:
     saved = reader.load("first-interface_0000")
     matches = reader.load("lif-li2o-100")
@@ -496,7 +496,7 @@ to the chosen build. Run these checks before transferring the coordinates.
 from hashlib import sha256
 import json
 
-path = root / "outputs/first-interface_0000.vasp"
+path = root / "first-interface_0000.vasp"
 member, = json.loads(path.with_suffix(".vasp.json").read_text())["members"]
 assert member["path"] == path.name
 assert sha256(path.read_bytes()).hexdigest() == member["sha256"]

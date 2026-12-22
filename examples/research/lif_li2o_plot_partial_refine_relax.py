@@ -42,12 +42,12 @@ from calm import EnergyResult, RegistrySearchResult, RelaxationResult, StrainPar
 if __package__:
     from ._low_index_manuscript import (
         MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
-        stage_name, strain_table, study_command,
+        save_figure, stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
         MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
-        stage_name, strain_table, study_command,
+        save_figure, stage_name, strain_table, study_command,
     )
 
 
@@ -470,18 +470,6 @@ def add_orientation_legend(fig: Any, *, show_legend: bool) -> None:
         columnspacing=0.8,
         markerfirst=False,
     )
-
-
-def save_figure(fig: Any, output_dir: Path, stem: str) -> None:
-    """Atomically refresh vector and high-resolution raster plots."""
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for suffix, options in ((".pdf", {}), (".png", {"dpi": 300})):
-        target = output_dir / f"{stem}{suffix}"
-        temporary = target.with_name(f".{stem}.tmp{suffix}")
-        fig.savefig(temporary, **options)
-        temporary.replace(target)
-    plt.close(fig)
 
 
 def panel_label(index: int) -> str:

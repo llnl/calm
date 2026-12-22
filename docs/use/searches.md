@@ -69,7 +69,7 @@ ZnO with illustrative lattice constants. Run it from the checkout root
 with the science dependencies and an unused output directory.
 
 ```bash
-python -m examples.recipes.diagnose_search_bounds --work-dir examples/work/mg-zno
+python examples/recipes/diagnose_search_bounds.py
 ```
 
 The signed basal cut is `(0, 0, 1)` in three-index notation. Two stacking
@@ -114,9 +114,9 @@ the offsets are near zero for both contacts in the atop pairing and about
 1.865 Å for both in the hollow pairing.
 
 If your geometric target is O over Mg inside the cell, inspect
-`outputs/selected-atop.vasp`. Keep `outputs/alternative-hollow.vasp` for
+`examples/recipes/outputs/diagnose-search-bounds/selected-atop.vasp`. Keep `examples/recipes/outputs/diagnose-search-bounds/alternative-hollow.vasp` for
 comparison. Match each JSON companion's `occurrence_id` to its row in
-`outputs/retained-matches.csv` and use `output_to_source` to map atom order.
+`examples/recipes/outputs/diagnose-search-bounds/retained-matches.csv` and use `output_to_source` to map atom order.
 The table records both choices. To recover a build directly from its
 saved occurrence, use [a project](projects.md). These coordinates describe
 a geometric preference at one registry and cannot establish relative stability.

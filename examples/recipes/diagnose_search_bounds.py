@@ -9,13 +9,13 @@ from ase.geometry import find_mic
 import calm
 
 if __package__:
-    from ._support import display_path, parse_args, prepare_directory
+    from ._support import display_path, prepare_directory, recipe_output
 else:
-    from _support import display_path, parse_args, prepare_directory
+    from _support import display_path, prepare_directory, recipe_output
 
 
-def run(work_dir: Path, *, reset: bool = False) -> None:
-    output = prepare_directory(work_dir, reset=reset) / "outputs"
+def run(work_dir: Path) -> None:
+    output = prepare_directory(work_dir)
     # Illustrative lattice parameters in Å. These are geometric models,
     # not a calculation of the stability of Mg on polar ZnO.
     magnesium = bulk("Mg", "hcp", a=3.209, c=5.211)
@@ -130,5 +130,5 @@ def compare_contacts(search: calm.InterfaceSearchResult, output: Path) -> None:
 
 
 if __name__ == "__main__":
-    args = parse_args("diagnose-search-bounds", __doc__)
-    run(args.work_dir, reset=args.reset)
+    directory = recipe_output("diagnose-search-bounds", "Mg/ZnO   Compare admission and retention")
+    run(directory)

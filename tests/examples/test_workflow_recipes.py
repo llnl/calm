@@ -4,6 +4,7 @@ import ast
 import csv
 import json
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import sys
 
@@ -20,16 +21,23 @@ def run_recipe(tmp_path, request):
     pytest.importorskip("spglib")
 
     def run(module):
+        folder = tmp_path / "examples/recipes"
+        folder.mkdir(parents=True)
+        for name in (f"{module}.py", "_support.py"):
+            copyfile(ROOT / "examples/recipes" / name, folder / name)
         if request.param == "folder":
             command = [sys.executable, f"{module}.py"]
-            cwd = ROOT / "examples/recipes"
+            cwd = folder
         else:
             command = [sys.executable, "-m", f"examples.recipes.{module}"]
-            cwd = ROOT
-        command.extend(["--work-dir", str(tmp_path / module)])
+            cwd = tmp_path
         result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=90)
         assert result.returncode == 0, result.stderr
-        return tmp_path / module, result.stdout
+        directory = folder / "outputs" / module.replace("_", "-")
+        assert directory.is_dir()
+        assert "outputs/" in result.stdout
+        assert not (tmp_path / "examples/work").exists()
+        return directory, result.stdout
 
     return run
 
@@ -38,8 +46,8 @@ def test_choose_slab_thickness(run_recipe):
     from ase.io import read
 
     root, text = run_recipe("choose_slab_thickness")
-    shared = read(root / "outputs" / "shared.vasp")
-    closing = read(root / "outputs" / "closing.vasp")
+    shared = read(root / "shared.vasp")
+    closing = read(root / "closing.vasp")
     assert len(shared) == 12 and len(closing) == 18
     assert 7.0 <= np.ptp(shared.positions[:, 2]) < np.ptp(closing.positions[:, 2])
     assert "Shared: 4 steps" in text and "Closing: 6 steps" in text
@@ -47,9 +55,9 @@ def test_choose_slab_thickness(run_recipe):
 
 def test_diagnose_search_bounds(run_recipe):
     root, text = run_recipe("diagnose_search_bounds")
-    cases = [line.split()[-3:] for line in text.splitlines()[1:5]]
+    cases = [line.split()[-3:] for line in text.split("Complete\n", 1)[1].splitlines()[:4]]
     assert cases == [["0", "0", "True"], ["2", "0", "True"], ["2", "1", "True"], ["2", "2", "True"]]
-    with (root / "outputs" / "retained-matches.csv").open(newline="", encoding="utf-8") as stream:
+    with (root / "retained-matches.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
     assert [int(row["rank"]) for row in rows] == [0, 1]
     assert [int(row["n_atoms_estimate"]) for row in rows] == [12, 12]
@@ -78,7 +86,7 @@ def test_diagnose_search_bounds(run_recipe):
     hollow_offset = np.sqrt(3.209 * 3.250 / 3)
     exported_ids = set()
     for name, lateral in (("selected-atop", 0.0), ("alternative-hollow", hollow_offset)):
-        base = root / "outputs" / f"{name}.vasp"
+        base = root / f"{name}.vasp"
         member, = json.loads(base.with_suffix(".vasp.json").read_text())["members"]
         exported_ids.add(member["occurrence_id"])
         assert sorted(member["output_to_source"]) == list(range(12))
@@ -100,7 +108,7 @@ def test_audit_geometry_project(run_recipe):
     import calm
 
     root, text = run_recipe("audit_geometry_project")
-    output = root / "outputs"
+    output = root
     assert "Manifest: match" in text
     with calm.open_project(root / "geometry.calm", read_only=True) as reader:
         geometry = reader.load("as-built")

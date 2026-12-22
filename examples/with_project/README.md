@@ -13,8 +13,10 @@ python 06_relax_interface.py
 python 07_work_of_adhesion.py
 ```
 
-Each command opens the same study at `../work/cu-ni-study/cu-ni.calm`.
-Keep `_study.py` beside the scripts. Start with 01 even if you ran the
+Each command opens the same study at `outputs/cu-ni.calm`.
+Keep `_study.py` beside the scripts. It contains the shared output path,
+ordered pairs, layer count and bounds. Edit the build, registry and
+relaxation settings in the corresponding lessons before starting a study. Start with 01 even if you ran the
 [in-memory lessons](../in_memory/README.md). The geometry question carries
 forward. The project uses its own prepared bulks and occurrence identities.
 
@@ -42,7 +44,7 @@ The fixed selection `pick` identifies the saved occurrence. The `built`
 model has 28 atoms, equal strain partition, fractional translation
 (0.2, 0.35) and initial separations 2.1 Å inside and 2.3 Å across the
 periodic boundary. Inspect `selected/POSCAR` and `selected/POSCAR.json`
-under `../work/cu-ni-study/`. Each POSCAR has a companion recording the
+under `outputs/`. Each POSCAR has a companion recording the
 occurrence, geometry, source periodicity and site permutation. VASP is not run.
 
 ## 03 · Add the second Cu orientation
@@ -56,7 +58,7 @@ complete comparison.
 
 ## 04 · Compare the saved populations
 
-Open the three CSV and SVG pairs under `comparison/`. Compare
+Open the three CSV and PNG pairs under `outputs/comparison/`. Compare
 `is_pareto` (original search), `pooled_pareto` (current population)
 and `chosen` (fixed selection). The scripts use the saved results directly.
 
@@ -92,9 +94,12 @@ applies to the saved pick. Changing the comparison does not change it.
 
 If step 04 reports a missing Cu(110) pair, run
 `python 03_add_orientations.py` and then `python 04_compare_saved_searches.py`.
-For a separate experiment, append the same fresh `--work-dir ../work/second-study`
-to each command, starting at 01. Preserve incomplete studies for inspection.
-Only the extension is designed for repeated execution in place.
+Only 03 is designed for repeated execution in place. To start a separate
+study, change `OUTPUT` in `_study.py` to `Path(__file__).resolve().parent / "outputs-2"`
+and run 01 again. Keep the same setting throughout the sequence.
+The commands leave previous output directories intact. Earlier studies
+under `../work/cu-ni-study/` remain there. To inspect one with 04, point
+`OUTPUT` at its directory and check that `comparison/` is unused.
 
 See [the manual and downloads](../../sphinx-manual/source/cu-ni.rst),
 [project queries](../../sphinx-manual/source/queries.rst) and

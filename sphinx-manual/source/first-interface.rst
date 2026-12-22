@@ -29,12 +29,11 @@ The script builds and exports the structure without a calculator, then saves the
 
 CALM includes the input structures. The following command runs the longer checkout recipe from the repository root. If you ran the download, skip this command.
 
-Choose a fresh work directory for each run. The optional ``--reset`` flag removes the entire selected directory.
+To repeat the checkout recipe, set ``OUTPUT`` in ``examples/recipes/_support.py`` to a fresh directory.
 
 .. code-block:: bash
 
-   python examples/recipes/ionic_interface.py \
-     --work-dir examples/work/first-interface
+   python examples/recipes/ionic_interface.py
 
 CALM starts quiet. At the bottom of the script, ``calm.set_verbosity("summary")`` turns on feedback for the run. Follow the steps from surface generation to the two project saves on standard error. Check both gaps on the ``Build`` line. Elapsed times vary.
 
@@ -232,17 +231,17 @@ Open ``first-interface_0000.vasp`` in an atom viewer. Repeat the structure twice
 
 .. code-block:: text
 
-   examples/work/first-interface/
+   examples/recipes/outputs/first-interface/
    ├── first-interface.calm/
-   └── outputs/
-       ├── first-interface_0000.vasp
-       ├── first-interface_0000.vasp.json
-       ├── interfaces.csv
-       └── run-summary.json
+   ├── first-interface_0000.vasp
+   ├── first-interface_0000.vasp.json
+   ├── interfaces.csv
+   └── run-summary.json
 
 Reopen the saved build in a new Python session. For the ionic interface recipe, start at the
 checkout root. For the download, start where you ran ``first-interface.py``
-and use ``root = Path("my-first-interface")`` below. Use the same directory
+and set ``root = Path("my-first-interface")`` and
+``companion = root / "outputs/first-interface_0000.vasp.json"`` below. Use the same directory
 for the project and the export. The two assertions check the saved
 structure and the particular match used to construct it.
 
@@ -252,8 +251,8 @@ structure and the particular match used to construct it.
    from pathlib import Path
    import calm
 
-   root = Path("examples/work/first-interface")
-   companion = root / "outputs/first-interface_0000.vasp.json"
+   root = Path("examples/recipes/outputs/first-interface")
+   companion = root / "first-interface_0000.vasp.json"
    record = json.loads(companion.read_text())["members"][0]
    with calm.open_project(root / "first-interface.calm", read_only=True) as project:
        saved = project.load("first-interface_0000")

@@ -10,6 +10,7 @@ import sys
 
 from ase.io import read
 import numpy as np
+from PIL import Image
 import pytest
 
 import calm
@@ -38,15 +39,14 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 
 def lesson(root, step, *, track=PROJECT, calls=0, fail=None):
     script = TRACKS[track][step - 1] + ".py"
-    directory = ROOT / track
-    options = ["--work-dir", str(root)]
-    if track == MEMORY:
-        root.mkdir(exist_ok=True)
-        copyfile(directory / script, root / script)
-        directory = root
-        options = []
+    directory = root if track == MEMORY else root.parent
+    directory.mkdir(exist_ok=True)
+    copyfile(ROOT / track / script, directory / script)
+    if track == PROJECT:
+        assert root.name == "outputs"
+        copyfile(ROOT / track / "_study.py", directory / "_study.py")
     result = subprocess.run(
-        [sys.executable, "-c", OBSERVE, script, *options],
+        [sys.executable, "-c", OBSERVE, script],
         cwd=directory, capture_output=True, text=True, timeout=120,
     )
     assert result.stdout.count("ENUMERATION") == calls, result.stdout + result.stderr
@@ -54,6 +54,8 @@ def lesson(root, step, *, track=PROJECT, calls=0, fail=None):
         assert result.returncode and fail in result.stderr and "Traceback" not in result.stderr, result.stderr
     else:
         assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout.startswith(script[:2] + "  ")
+        assert "outputs/" in result.stdout
     return result.stdout
 
 
@@ -123,7 +125,7 @@ def test_memory_default_outputs_beside_scripts(tmp_path):
         "cu-100/POSCAR", "cu-100/POSCAR.json", "ni-110/POSCAR", "ni-110/POSCAR.json",
         "selected/POSCAR", "selected/POSCAR.json", "matches.csv",
         "orientations/pairs.csv", "orientations/front.csv",
-        "orientations/one.svg", "orientations/two.svg", "orientations/all.svg",
+        "orientations/one.png", "orientations/two.png", "orientations/all.png",
     }
     assert set(tmp_path.iterdir()) == {scripts}
     for name in names:
@@ -171,7 +173,7 @@ def initial_state(root):
 
 @pytest.fixture(scope="module")
 def completed(tmp_path_factory):
-    root = tmp_path_factory.mktemp("saved-cu-ni")
+    root = tmp_path_factory.mktemp("saved-cu-ni") / "outputs"
     lesson(root, 1, calls=2)
     initial = initial_state(root)
     lesson(root, 2)
@@ -214,7 +216,9 @@ def test_preserved_pick_and_saved_scopes(completed):
         assert [r["pooled_pareto"] for r in table] == list(map(str, flags))
         pick, = [r for r in table if r["chosen"] == "True"]
         assert pick["occurrence_id"] == chosen.occurrence_id and pick["pooled_pareto"] == str(size < 4)
-        assert "<svg" in (completed / f"comparison/scope-{size}.svg").read_text()
+        with Image.open(completed / f"comparison/scope-{size}.png") as image:
+            assert image.format == "PNG"
+            image.verify()
 
 
 def test_energy_handoffs_and_normalization(completed):
@@ -245,7 +249,7 @@ def test_energy_handoffs_and_normalization(completed):
 
 
 def test_missing_and_partially_extended_study(completed, tmp_path):
-    root = tmp_path / "study"
+    root = tmp_path / "outputs"
     lesson(root, 2, fail="python 01_start_study.py")
     assert not root.exists()
     lesson(root, 1, calls=2)
@@ -256,7 +260,7 @@ def test_missing_and_partially_extended_study(completed, tmp_path):
     with calm.open_project(root / "cu-ni.calm") as project:
         project.save(one, name="110-110")
     before = initial_state(root)
-    assert "Added 1 searches" in lesson(root, 3, calls=1)
+    assert "Added 1 search" in lesson(root, 3, calls=1)
     assert "Added 0 searches" in lesson(root, 3)
     assert initial_state(root) == before
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
@@ -269,8 +273,8 @@ def test_missing_and_partially_extended_study(completed, tmp_path):
 
 @pytest.mark.parametrize("problem", ["wrong pair", "truncated"])
 def test_refuse_incompatible_saved_population(completed, tmp_path, problem):
-    lesson(tmp_path, 1, calls=2)
-    lesson(tmp_path, 2)
+    lesson(tmp_path / "outputs", 1, calls=2)
+    lesson(tmp_path / "outputs", 2)
     with calm.open_project(completed / "cu-ni.calm", read_only=True) as source:
         search = source.load("100-111" if problem == "wrong pair" else "110-110")
     message = "Incompatible surface"
@@ -279,24 +283,40 @@ def test_refuse_incompatible_saved_population(completed, tmp_path, problem):
                                         max_principal_strain=0.05, max_atoms=48, max_candidates=1)
         assert search.complete and search.truncated and search.n_retained == 1
         message = "incomplete or truncated"
-    with calm.open_project(tmp_path / "cu-ni.calm") as project:
+    with calm.open_project(tmp_path / "outputs/cu-ni.calm") as project:
         project.save(search, name="110-110")
-    lesson(tmp_path, 3, fail=message)
-    with calm.open_project(tmp_path / "cu-ni.calm", read_only=True) as project:
+    lesson(tmp_path / "outputs", 3, fail=message)
+    with calm.open_project(tmp_path / "outputs/cu-ni.calm", read_only=True) as project:
         assert "110-111" not in project.names()
 
 
 def test_wrong_shift_of_same_occurrence_is_rejected(completed, tmp_path):
     # Build another small study with the original build saved in place of the refined result.
-    lesson(tmp_path, 1, calls=2)
-    lesson(tmp_path, 2)
+    lesson(tmp_path / "outputs", 1, calls=2)
+    lesson(tmp_path / "outputs", 2)
     with calm.open_project(completed / "cu-ni.calm", read_only=True) as source:
         registry = source.load("registry")
-    with calm.open_project(tmp_path / "cu-ni.calm") as project:
+    with calm.open_project(tmp_path / "outputs/cu-ni.calm") as project:
         built = project.load("built")
         assert built.candidate.occurrence_id == registry.best_interface.candidate.occurrence_id
         assert built.scientific_id != registry.best_interface.scientific_id
         project.save(registry, name="registry")
         project.save(built, name="refined")
-    lesson(tmp_path, 6, fail="Saved geometry or occurrence differs")
-    assert not (tmp_path / "relaxed").exists()
+    lesson(tmp_path / "outputs", 6, fail="Saved geometry or occurrence differs")
+    assert not (tmp_path / "outputs/relaxed").exists()
+
+
+def test_study_setting_follows_scripts_from_another_directory(tmp_path):
+    scripts = tmp_path / "with_project"
+    scripts.mkdir()
+    helper = ROOT / PROJECT / "_study.py"
+    (scripts / helper.name).write_text(helper.read_text().replace('/ "outputs"', '/ "second-run"'))
+    for name in TRACKS[PROJECT][:2]:
+        script = scripts / f"{name}.py"
+        copyfile(ROOT / PROJECT / script.name, script)
+        result = subprocess.run([sys.executable, str(script)], cwd=tmp_path, text=True, capture_output=True, timeout=120)
+        assert result.returncode == 0, result.stderr
+        assert "with_project/second-run/cu-ni.calm" in result.stdout
+    assert (scripts / "second-run/selected/POSCAR").is_file()
+    assert not (scripts / "outputs").exists()
+    assert set(tmp_path.iterdir()) == {scripts}

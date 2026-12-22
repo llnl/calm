@@ -24,7 +24,7 @@ def check_comparison_restart(manual: Path, work: Path) -> None:
     if block is None:
         raise ValueError("Missing comparison restart example")
     code = dedent(block[1]).replace(
-        "examples/work/compare-candidates/compare-candidates.calm",
+        "examples/recipes/outputs/compare-candidates/compare-candidates.calm",
         "my-candidate-comparison/compare-candidates.calm",
     )
     output = work / "my-candidate-comparison/outputs"

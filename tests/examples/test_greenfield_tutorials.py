@@ -8,7 +8,7 @@ import csv
 import importlib.util
 import json
 import os
-import runpy
+from shutil import copyfile
 from pathlib import Path
 import subprocess
 import sys
@@ -35,27 +35,17 @@ def _expectation(name: str) -> dict[str, object]:
     )
 
 
-def _run(script: Path, work_dir: Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    env = os.environ.copy()
-    env.setdefault("MPLBACKEND", "Agg")
+def _run(script: Path, directory: Path, *, plot: bool = True) -> subprocess.CompletedProcess[str]:
+    directory.mkdir(exist_ok=True)
+    copyfile(TUTORIAL_ROOT / "_support.py", directory / "_support.py")
+    source = script.read_text()
+    if not plot:
+        source = source.replace("run(directory, plot=True", "run(directory, plot=False")
+    (directory / script.name).write_text(source)
     return subprocess.run(
-        [
-            sys.executable,
-            str(script),
-            "--work-dir",
-            str(work_dir),
-            "--reset",
-            *extra,
-        ],
-        cwd=script.parent,
-        env=env,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=900,
-        check=False,
+        [sys.executable, script.name], cwd=directory, env=dict(os.environ, MPLBACKEND="Agg"),
+        text=True, capture_output=True, timeout=900,
     )
-
 
 
 def _assert_section_spacing(stderr: str, *headings: str) -> None:
@@ -75,7 +65,7 @@ def _require_science_environment() -> None:
 
 
 def _assert_summary(name: str, work_dir: Path) -> dict[str, object]:
-    summary_path = work_dir / "outputs" / "run-summary.json"
+    summary_path = work_dir / "run-summary.json"
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     expected = _expectation(name)
     assert summary["schema_version"] == "calm.tutorial_run.v1"
@@ -133,25 +123,20 @@ def test_first_interface_reads_identity_from_the_saved_project_record() -> None:
     assert "interface = interfaces.get(" not in text
 
 
-def test_each_tutorial_is_independently_runnable_by_contract(tmp_path: Path) -> None:
-    _require_science_environment()
+def test_tutorials_protect_existing_results(tmp_path: Path) -> None:
     for name, script in SCRIPTS.items():
-        result = _run(script, tmp_path / name, "--help")
-        assert result.returncode == 0, result.stderr
-        assert not result.stderr
-        assert "--work-dir" in result.stdout and "--reset" in result.stdout
-        assert ("--plot" in result.stdout) == (name == "compare-candidates")
-        assert not (tmp_path / name).exists()
+        previous = tmp_path / "outputs" / name / "previous-run"
+        previous.parent.mkdir(parents=True)
+        previous.write_text("keep")
+        result = _run(script, tmp_path)
+        assert result.returncode != 0 and "Preserving" in result.stderr
+        assert "Traceback" not in result.stderr and previous.read_text() == "keep"
 
 
 def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) -> None:
     _require_science_environment()
-    work_dir = tmp_path / "first"
-    work_dir.mkdir()
-    previous = work_dir / "previous-run"
-    previous.touch()
-    result = _run(SCRIPTS["first-interface"], work_dir)
-    assert not previous.exists()
+    result = _run(SCRIPTS["first-interface"], tmp_path)
+    work_dir = tmp_path / "outputs/first-interface"
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
@@ -175,7 +160,7 @@ def test_first_interface_tutorial_executes_without_calculator(tmp_path: Path) ->
         assert checkpoint in result.stdout
     from ase.io import read
 
-    atoms = read(work_dir / "outputs/first-interface_0000.vasp", format="vasp")
+    atoms = read(work_dir / "first-interface_0000.vasp", format="vasp")
     assert len(atoms) == 5 * 8 + 4 * 12
     assert atoms.cell.cellpar() == pytest.approx(
         [6.5186, 6.5186, 17.2691, 90, 90, 90], abs=0.00005
@@ -210,7 +195,7 @@ def comparison(tmp_path_factory):
         for line in result.stderr.splitlines()
     )
     assert "matches retained" not in result.stdout and "Shortlisted" not in result.stderr
-    return work_dir, result.stdout
+    return work_dir / "outputs/compare-candidates", result.stdout
 
 
 def test_compare_candidates_tutorial_executes_independently(comparison) -> None:
@@ -218,29 +203,28 @@ def test_compare_candidates_tutorial_executes_independently(comparison) -> None:
     summary = _assert_summary("compare-candidates", work_dir)
     assert int(summary["candidate_count"]) >= int(summary["pareto_count"]) >= 1
     assert int(summary["shortlist_count"]) >= 1
-    output = work_dir / "outputs"
+    output = work_dir
     with (output / "candidates-all.csv").open(newline="", encoding="utf-8") as stream:
         expected = sum(float(row["max_principal_strain"]) <= 0.08 for row in csv.DictReader(stream))
     assert expected == 52
     assert "Shortlisted 3 of 4 Pareto matches." in stdout.splitlines()
     assert "Built 88 atoms at maximum strain 0.01916." in stdout.splitlines()
     assert f"{expected} saved matches meet the strain limit." in stdout.splitlines()
-    assert "candidate-pareto.png" not in summary["artifacts"]
+    assert "candidate-pareto.png" in summary["artifacts"]
 
 
 def test_optional_pareto_plot_uses_the_same_shortlist(tmp_path: Path, comparison) -> None:
-    plain, _ = comparison
-    pytest.importorskip("matplotlib")
-    work_dir = tmp_path / "plot"
-    result = _run(SCRIPTS["compare-candidates"], work_dir, "--plot")
+    output, _ = comparison
+    result = _run(SCRIPTS["compare-candidates"], tmp_path, plot=False)
     assert result.returncode == 0, result.stderr
-    summary = _assert_summary("compare-candidates", work_dir)
-    output = work_dir / "outputs"
+    plain = tmp_path / "outputs/compare-candidates"
+    assert "candidate-pareto.png" not in _assert_summary("compare-candidates", plain)["artifacts"]
+    summary = _assert_summary("compare-candidates", output)
     for artifact in (
         "candidates-all.csv", "candidates-pareto.csv", "candidates-shortlist.csv",
         "selected.vasp", "selected.vasp.json",
     ):
-        assert (output / artifact).read_bytes() == (plain / "outputs" / artifact).read_bytes()
+        assert (output / artifact).read_bytes() == (plain / artifact).read_bytes()
     with (output / "candidates-shortlist.csv").open(newline="", encoding="utf-8") as stream:
         assert next(csv.DictReader(stream))["occurrence_id"] == summary["selected_candidate"]
     assert "candidate-pareto.png" in summary["artifacts"]
@@ -256,8 +240,8 @@ def test_optional_pareto_plot_uses_the_same_shortlist(tmp_path: Path, comparison
 )
 def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
     _require_science_environment()
-    work_dir = tmp_path / "advanced"
-    result = _run(SCRIPTS["refine-relax-evaluate"], work_dir)
+    result = _run(SCRIPTS["refine-relax-evaluate"], tmp_path)
+    work_dir = tmp_path / "outputs/refine-relax-evaluate"
     assert result.returncode == 0, (
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
@@ -273,7 +257,7 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
     assert result.stderr.count("3/3 valid · best sampled alpha=1.0") == 1
     assert "initial + 16 proposals" in result.stderr
     assert "best sampled fractional shift" in result.stderr
-    with (work_dir / "outputs" / "relaxation-results.csv").open(newline="", encoding="utf-8") as stream:
+    with (work_dir / "relaxation-results.csv").open(newline="", encoding="utf-8") as stream:
         relaxation, = csv.DictReader(stream)
     assert f"Converged · {relaxation['n_steps']} steps" in result.stderr and "target 0.5 eV/Å" in result.stderr
     assert "Project" not in result.stderr
@@ -284,7 +268,7 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
     import calm
 
     def rows(filename):
-        with (work_dir / "outputs" / filename).open(newline="", encoding="utf-8") as stream:
+        with (work_dir / filename).open(newline="", encoding="utf-8") as stream:
             return list(csv.DictReader(stream))
 
     raw, = rows("raw-energies.csv")
@@ -332,28 +316,15 @@ def test_refine_relax_evaluate_tutorial_executes(tmp_path: Path) -> None:
         ("raw_energy_results", "raw-energies.csv"),
         ("thermodynamic_results", "work-of-adhesion.csv"),
     ):
-        with (work_dir / "outputs" / filename).open(newline="", encoding="utf-8") as stream:
+        with (work_dir / filename).open(newline="", encoding="utf-8") as stream:
             assert summary[field] == len(list(csv.DictReader(stream))) == 1
 
 
-def test_canonical_tutorial_work_directories_live_under_examples() -> None:
-    for name, script in SCRIPTS.items():
-        assert f'parse_args("{name}",' in script.read_text(encoding="utf-8")
-    helper = runpy.run_path(str(TUTORIAL_ROOT / "_support.py"))
-    assert helper["WORK_ROOT"] == ROOT / "examples" / "work"
-    support = (TUTORIAL_ROOT / "_support.py").read_text(encoding="utf-8")
-    assert 'WORK_ROOT = EXAMPLES_ROOT / "work"' in support
-    assert "default=WORK_ROOT / lesson" in support
-
-    public_text = "\n".join(
-        path.read_text(encoding="utf-8")
-        for path in (ROOT / "docs" / "learn").glob("*.md")
-    )
-    public_text += (ROOT / "README.md").read_text(encoding="utf-8")
-    public_text += (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
-    for name in SCRIPTS:
-        assert f"--work-dir examples/work/{name}" in public_text
-    assert "--work-dir calm-first-interface" not in public_text
-    assert "--work-dir calm-compare-candidates" not in public_text
-    assert "--work-dir calm-refine-relax-evaluate" not in public_text
-    assert "work/" in (ROOT / "examples" / ".gitignore").read_text(encoding="utf-8")
+def test_teaching_scripts_use_local_settings_and_output_paths() -> None:
+    for folder in ("with_project", "recipes"):
+        for script in (ROOT / "examples" / folder).glob("*.py"):
+            assert "argparse" not in script.read_text(), script
+    for page in (ROOT / "docs/learn").glob("*.md"):
+        assert "--work-dir" not in page.read_text()
+    ignore = (ROOT / "examples/.gitignore").read_text()
+    assert "/recipes/outputs/" in ignore and "/with_project/outputs/" in ignore

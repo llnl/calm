@@ -181,8 +181,8 @@ def test_install_page_tracks_every_registered_provider_and_work_directory_rule()
     for family in families:
         assert f"`{family}`" in text
         assert f"--provider {family}" in text
-    assert "examples/work/first-interface" in text
-    assert "examples/work/refine-relax-evaluate" in text
+    assert "examples/recipes/outputs/first-interface" in text
+    assert "examples/recipes/outputs/refine-relax-evaluate" in text
     assert "--work-dir calm-" not in text
 
 

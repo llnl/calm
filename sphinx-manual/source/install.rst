@@ -86,7 +86,7 @@ Then switch to ``examples/with_project/`` to start the saved study.
 
    python 01_start_study.py
 
-The study command creates ``../work/cu-ni-study/cu-ni.calm``.
+The study command creates ``outputs/cu-ni.calm``.
 Follow :doc:`cu-ni` to reopen and extend it.
 
 If imports fail, check the active interpreter and the installed dependencies:
@@ -111,7 +111,7 @@ source checkout:
 .. code-block:: bash
 
    python environments/validate_environment.py --provider ase
-   python examples/recipes/scan_partition.py --work-dir examples/work/refine-relax-evaluate
+   python examples/recipes/scan_partition.py
 
 To keep CALM in this environment and run a model in a separate local worker, see :doc:`ML potentials on Apple Silicon <workers>` for tested checkpoints, installation and CPU or MPS checks.
 

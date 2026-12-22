@@ -77,10 +77,10 @@ def main() -> None:
         view = sweep.plot(pairs)
         view.axes.axvline(budget, color="0.35", linestyle="--", linewidth=1)
         view.axes.set_xlabel(f"Atom count (dashed line at {budget})")
-        # Fix SVG identifiers and omit the timestamp for repeatable exports.
-        with plt.rc_context({"svg.hashsalt": "cu-ni"}):
-            view.figure.savefig(output / f"{name}.svg", metadata={"Date": None})
-        plots.append(f"{name}.svg")
+        # Keep the budget line and custom axis label in the exported view.
+        with plt.rc_context({"savefig.dpi": 300}):
+            view.export(output / f"{name}.png", full=False)
+        plots.append(f"{name}.png")
         plt.close(view.figure)
 
     calm.export(records, output / "front.csv")
