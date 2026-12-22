@@ -355,7 +355,7 @@ three exited 0.
    * - ``mattersim``
      - 3.80e-05
      - -17.9652
-     - 3.80
+     - 3.40
      - 0.19568
    * - ``orb``
      - 3.93e-06
@@ -369,7 +369,8 @@ three exited 0.
      - 0.24427
 
 Worker runtime: Python 3.12.13, PyTorch 2.13.0, ASE 3.29.0, NumPy 2.4.6, SciPy
-1.18.0, glibc 2.28. The energies are not comparable across rows, and the
+1.18.0, glibc 2.28. Warm medians are single-run timings on a shared login node
+and do not reproduce. The energies are not comparable across rows, and the
 adhesion figures are a workflow check on one fixture, not a converged physical
 result. MatGL passing the independent stress check is the evidence for
 ``stress_unit``: a wrong unit would show as an error near the GPa conversion

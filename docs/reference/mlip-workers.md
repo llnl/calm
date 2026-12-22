@@ -237,7 +237,7 @@ three exited 0.
 
 | Family | Checkpoint digest | Max stress error (eV/A^3) | Energy (eV) | Max force (eV/A) | Warm median (s) | Adhesion (eV/A^2) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `mattersim` | `28b0b0b0...` | 3.80e-05 | -17.9652 | 0.4474 | 3.80 | 0.19568 |
+| `mattersim` | `28b0b0b0...` | 3.80e-05 | -17.9652 | 0.4474 | 3.40 | 0.19568 |
 | `orb` | `0a41ef11...` | 3.93e-06 | -16.6261 | 0.4392 | 8.43 | 0.20920 |
 | `matgl` | `e4c88a0f...` | 3.54e-05 | -44.1258 | 0.3948 | 4.45 | 0.24427 |
 
@@ -246,6 +246,11 @@ and MatGL `TensorNet-PES-MatPES-r2SCAN-2025.2`. The MatterSim and Orb digests
 are of the downloaded file; the MatGL digest is of the materialised model
 directory. Worker runtime: Python 3.12.13, PyTorch 2.13.0, ASE 3.29.0, NumPy
 2.4.6, SciPy 1.18.0, glibc 2.28, adapter `25ee9d70...`.
+
+Warm medians are single-run timings on a shared login node and do not
+reproduce; a repeat of the MatterSim run returned every energy, force, stress
+and adhesion value bit-identically and a warm median of 3.40 s against 3.80 s.
+Treat them as an order of magnitude, not a benchmark.
 
 The energies are not comparable across rows: each model has its own reference.
 The adhesion figures are a workflow check on one fixture, not a converged
