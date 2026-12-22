@@ -360,16 +360,16 @@ def _metadata(
     ]
     if sorted(minors) != ["3.11", "3.12"]:
         errors.append(f"{label} must classify only Python 3.11 and 3.12")
-    science = message.get_all("Provides-Extra", []).count("science")
+    if any(extra.lower() == "science" for extra in message.get_all("Provides-Extra", [])):
+        errors.append(f"{label} must omit the retired science extra")
     spglib = [
         value for value in message.get_all("Requires-Dist", [])
         if re.match(r"spglib\b", value, re.IGNORECASE)
     ]
-    if science != 1 or len(spglib) != 1 or not re.fullmatch(
-        r"""spglib\s*==\s*2\.8\.0\s*;\s*extra\s*==\s*(['"])science\1""",
-        spglib[0], re.IGNORECASE,
+    if len(spglib) != 1 or not re.fullmatch(
+        r"spglib\s*==\s*2\.8\.0", spglib[0], re.IGNORECASE,
     ):
-        errors.append(f"{label} must require spglib==2.8.0 only for the science extra")
+        errors.append(f"{label} must require spglib==2.8.0 unconditionally")
     if message.get_all("License"):
         errors.append(f"{label} must omit the deprecated License header")
     expected_expression = license_policy.get("expression")

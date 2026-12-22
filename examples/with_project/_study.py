@@ -13,6 +13,13 @@ PAIRS = {
     (CU110, NI110): "110-110", (CU110, NI111): "110-111",
 }
 LAYERS = 4
+JOINED_FMAX = 0.05  # eV/Å
+# Run 05 to inspect the grid. Set USE_SCAN to True to use its minimum in 06–09.
+USE_SCAN = False
+SCAN = calm.StrainPartitionSettings(
+    target_metric="potential_energy_density_eV_per_A2", alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
+)
+REGISTRY = calm.RegistrySettings(steps=16, translation_step=0.08, seed=20260801)
 BOUNDS = calm.SearchSettings(max_supercell_index=6, max_principal_strain=0.05,
                              max_atoms=48, max_candidates=None)
 OUTPUT = Path(__file__).resolve().parent / "outputs"
@@ -23,7 +30,7 @@ FRESH = f"Set OUTPUT in _study.py to a fresh directory and run\npython {START}"
 
 
 def work_directory(title: str, *outputs: str) -> Path:
-    """All seven scripts use the same directory. Keep completed outputs intact."""
+    """All nine scripts use the same directory. Keep completed outputs intact."""
     if sys.argv[1:]:
         raise SystemExit("Set OUTPUT in _study.py and run each lesson without arguments.")
     if OUTPUT.exists() and not OUTPUT.is_dir():
@@ -36,12 +43,25 @@ def work_directory(title: str, *outputs: str) -> Path:
     return OUTPUT
 
 
+def stage(name: str) -> str:
+    """Keep the original names for the fixed route and separate the scanned results."""
+    return f"scanned-{name}" if USE_SCAN else name
+
+
+def refinement_directory(title: str, artifact: str | None) -> tuple[Path, Path]:
+    folder = Path("scanned") if USE_SCAN else Path(".")
+    root = work_directory(title) if artifact is None else work_directory(title, str(folder / artifact))
+    print("Partition   " + ("scan minimum" if USE_SCAN else "fixed at the original build"))
+    print(f"Output      {relpath(root / folder)}\n")
+    return root, root / folder
+
+
 PREREQUISITES = {
     START: ("100-110", "100-111"),
     SELECT: ("pick", "built"),
     EXTEND: ("110-110", "110-111"),
-    "05_refine_registry.py": ("registry", "refined"),
-    "06_relax_interface.py": ("relaxation", "relaxed"),
+    "06_refine_registry.py": (stage("registry"), stage("refined")),
+    "07_relax_interface.py": (stage("relaxation"), stage("relaxed")),
 }
 
 
@@ -60,9 +80,35 @@ def require(root: Path, *scripts: str) -> None:
         missing = [name for name in expected if name not in saved]
         if missing:
             recovery = f"Run\npython {script}"
-            if script not in (START, EXTEND) and len(missing) != len(expected):
+            output = root / "scanned" if USE_SCAN else root
+            recover_registry = missing == [stage("refined")] and not (output / "registry/POSCAR").exists()
+            can_resume = recover_registry or missing in ([stage("relaxed")], ["built"])
+            if script not in (START, EXTEND) and len(missing) != len(expected) and not can_resume:
                 recovery = FRESH
             raise SystemExit(f"Missing {', '.join(missing)}. {recovery}")
+
+
+def preparation_names(project, saved):
+    """Recognize only the tutorial inputs and controls, including stopped attempts."""
+    settings = calm.BulkOptimizationSettings(relax_cell=False, steps=100)
+    uid = project.potential.identity()["calculator_uid"]
+    attempts = set()
+    for event in project.history():
+        name = event.get("requested_name")
+        if (name not in ("cu-prep", "ni-prep") or event["operation"] != "optimize_bulk"
+                or event["requested"].get("settings") != settings.to_dict()
+                or event.get("calculator_evidence", event.get("calculator", {})).get("calculator_uid") != uid):
+            raise SystemExit(f"Preserving unrelated study history. {FRESH}")
+        source = calm.Material.from_ase(calm.tutorial_structure(name[:2]))
+        try:
+            expected = project.lineage(source).root_content_id
+        except KeyError:
+            raise SystemExit(f"Preserving unrelated bulk preparation. {FRESH}") from None
+        if event["inputs"] != ({"role": "material", "ordinal": 0, "content_id": expected},):
+            raise SystemExit(f"Preserving unrelated bulk preparation. {FRESH}")
+        if event.get("saved_name") and event["saved_name"] != name:
+            attempts.add(event["saved_name"])
+    return saved - attempts
 
 
 def partial_start(path: Path, potential: calm.Potential):
@@ -70,9 +116,19 @@ def partial_start(path: Path, potential: calm.Potential):
     try:
         with calm.open_project(path, potential=potential, read_only=True) as project:
             saved = set(project.names())
-            if not saved and not project.history():
+            saved = preparation_names(project, saved)
+            if not saved:
                 return None
             pairs = [pair for pair in PAIRS if pair[0] == CU100 and PAIRS[pair] in saved]
+            preparation = {"cu-prep", "ni-prep"}
+            if saved & preparation:
+                # A managed run may stop between preparations or between searches.
+                if saved in ({"cu-prep"}, preparation) or (
+                    len(pairs) == 1 and saved == preparation | {PAIRS[pairs[0]]}
+                ):
+                    return None
+                raise SystemExit(f"Preserving {path}. {FRESH}")
+            # A pair-only study has no named preparation to verify or repeat.
             if len(saved) != 1 or len(pairs) != 1:
                 raise SystemExit(f"Preserving {path}. {FRESH}")
             seed = project.load(PAIRS[pairs[0]])
@@ -110,21 +166,77 @@ def report(sweep: calm.OrientationSweep, retry: str) -> None:
         raise SystemExit(f"{error}\nComplete searches saved in this run: {added}.\n{recovery}") from None
 
 
-def check_registry(project, refined, relaxation=None) -> None:
-    """A registry shift changes the geometry while preserving the candidate occurrence."""
+def selected_build(project):
     built = project.load("built")
-    occurrence = project.load("pick").one().occurrence_id
-    registry = project.load("registry")
+    if project.load("pick").one().occurrence_id != built.candidate.occurrence_id:
+        raise SystemExit("The saved selection and initial geometry disagree.")
+    return built
+
+
+def check_alias(project, saved, expected):
+    """Check the exact stored evidence as well as scientific geometry."""
+    if project.lineage(expected).root_content_id != project.lineage(saved).root_content_id:
+        raise SystemExit("Saved geometry or occurrence differs from the selected registry path. Check the study.")
+
+
+def checked_scan(project, built):
+    """Reopen the grid for the exact study build, settings and potential."""
+    if "strain-scan" not in project.names():
+        raise SystemExit("Missing complete strain-scan. Run python 05_scan_strain_partition.py")
+    scan = project.load("strain-scan")
+    if not isinstance(scan, calm.StrainPartitionScan):
+        raise SystemExit("Expected a strain scan under strain-scan. Check the study.")
     try:
-        registry.require_source(built)
-        if relaxation is not None:
-            relaxation.require_source(refined)
+        scan.require_source(
+            built, settings=SCAN, calculator_uid=project.potential.identity()["calculator_uid"],
+        )
+        check_alias(project, "built", scan.source_interface)
+        return scan
     except calm.UnsupportedOperationError as error:
         raise SystemExit(str(error)) from None
-    stages = [(registry.require_best_interface(), "refined")]
-    if relaxation is not None:
-        stages.append((relaxation.require_converged(), "relaxed"))
-    for expected, name in stages:
-        if (expected.candidate.occurrence_id != occurrence or
-                project.lineage(expected).root_content_id != project.lineage(name).root_content_id):
-            raise SystemExit("Saved geometry or occurrence differs from the selected registry path. Check the study.")
+
+
+def registry_optimum(project):
+    built = selected_build(project)
+    try:
+        source = checked_scan(project, built).require_best_interface() if USE_SCAN else built
+        registry = project.load(stage("registry"))
+        if not isinstance(registry, calm.RegistrySearchResult):
+            raise SystemExit("Expected a registry search. Check the study.")
+        registry.require_source(
+            source, settings=REGISTRY, calculator_uid=project.potential.identity()["calculator_uid"],
+        )
+        check_alias(project, source, registry.source_interface)
+        refined = registry.require_best_interface()
+    except calm.UnsupportedOperationError as error:
+        raise SystemExit(str(error)) from None
+    check_alias(project, stage("refined"), refined)
+    return refined
+
+
+def joined_energy(project, *, fmax):
+    """Use the converged lesson 07 state and one verified single-point energy."""
+    refined = registry_optimum(project)
+    relaxation = project.load(stage("relaxation"))
+    if not isinstance(relaxation, calm.RelaxationResult):
+        raise SystemExit("Expected a relaxation result. Check the study.")
+    # A retry may use a larger step budget, with the same fixed-cell force target.
+    fixed = calm.RelaxSettings(fmax=fmax, steps=relaxation.settings.steps, relax_cell=False)
+    uid = project.potential.identity()["calculator_uid"]
+    try:
+        relaxation.require_source(refined, settings=fixed, calculator_uid=uid)
+        check_alias(project, stage("refined"), relaxation.input_interface)
+        relaxed = relaxation.require_converged()
+    except calm.UnsupportedOperationError as error:
+        raise SystemExit(str(error)) from None
+    check_alias(project, stage("relaxed"), relaxed)
+    if stage("raw") in project.names():
+        check = project.check_reuse(relaxed, operation="evaluate_energy", name=stage("raw"))
+        if check["decision"] != "verified":
+            raise SystemExit(f"Cannot reuse raw ({check['decision']}): {check['reason']}. Check the study.")
+        raw = project.load(stage("raw"))
+    else:
+        raw = project.calculate(relaxed, operation="evaluate_energy", name=stage("raw"), reuse=True)
+    raw.require_source(relaxed, calculator_uid=uid)
+    check_alias(project, stage("relaxed"), raw.interface)
+    return relaxation, raw

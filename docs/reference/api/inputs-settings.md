@@ -437,6 +437,10 @@ calm.ManualReferenceEvidence(
 
 **Key attributes:** `target_interface_id`, `target_structure_fingerprint`, `normal_contact_convention`, `area_A2`, `calculator_uid`, `calculator_status`, `reference_kind`, `reference_atoms`, `vacuum_padding_A`, `interface_formula_units`, `reference_formula_units`, `deformation_gradients`, `source_formula_counts`, `interface_relaxation`, `surface_relaxations`
 
+**Public operations**
+
+- `from_ase(raw: Any, *, convention: EnergyConvention, reference_atoms: tuple[Any, Any], calculator_uid: str, vacuum_padding_A: tuple[float, float] | None = None, interface_formula_units: tuple[int, int] | None = None, reference_formula_units: tuple[int, int] | None = None, deformation_gradients: tuple[Any, Any] | None = None, source_formula_counts: tuple[Mapping[int, int], Mapping[int, int]] | None = None, interface_relaxation: Mapping[str, Any] | None = None, surface_relaxations: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None, initial_reference_atoms: tuple[Any, Any] | None = None, target_structure_fingerprint: str | None = None, reference_geometry_fingerprints: tuple[str, str] | None = None) -> ManualReferenceEvidence`
+
 ## `evaluate_reference_energies` { #evaluate-reference-energies }
 
 Import: `calm.evaluate_reference_energies`. Calculate strained-bulk or isolated-surface references required by a supported formula for one exact interface.

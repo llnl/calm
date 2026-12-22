@@ -8,9 +8,11 @@ import subprocess
 import sys
 from dataclasses import replace
 
+import numpy as np
 import pytest
 from ase.calculators.emt import EMT
 from ase.calculators.calculator import Calculator, all_changes
+from ase.geometry import find_mic
 
 pytest.importorskip("sqlalchemy")
 
@@ -18,8 +20,9 @@ from calm import Potential
 from calm.calculators.spec import CalculatorSpec
 
 from calm.interface.refinement.scan import scan_strain_partition
+from calm.interface.settings import EnergyConvention
 from calm.project.snapshot_project import open_snapshot_project
-from calm.exceptions import ProjectPersistenceError
+from calm.exceptions import ProjectPersistenceError, UnsupportedOperationError
 from calm.interface.refinement.registry_search import search_registry
 from calm.project.storage.codecs import (
     _normalize,
@@ -33,6 +36,7 @@ from calm.project.storage.codecs import (
 )
 from calm.project.storage.store import StoredSnapshot, open_snapshot_store
 
+from tests.unit.project.test_snapshot_content_vectors import replay_archived_interface_images
 from tests.unit.project.test_snapshot_codecs_m06b3b import (
     VECTORS,
     _RAW_VECTOR,
@@ -182,6 +186,14 @@ def vector_source(request, cu_ni_interface, tmp_path_factory):
     return source, False
 
 
+@pytest.fixture
+def archived_vector_source(vector_source):
+    """Reproduce stored geometry for assertions against the original IDs."""
+    source, live_ranking = vector_source
+    with replay_archived_interface_images():
+        return source.candidate.build(settings=source.settings), live_ranking
+
+
 def _interface_targets(live, source_id, sample_ids):
     if not live:
         return {}  # Keep every historical edge pinned to the original content ID.
@@ -198,12 +210,13 @@ def _records(graph):
     ) for row in graph.values()]
 
 
-def test_raw_strain_scan_roundtrip_and_known_answer(tmp_path, vector_source):
-    source, live = vector_source
-    scan = scan_strain_partition(
-        source, calculator=EMT(), target_metric="potential_energy_density_eV_per_A2",
-        alphas=(0.0, 0.5, 1.0),
-    )
+def test_raw_strain_scan_roundtrip_and_known_answer(tmp_path, archived_vector_source):
+    source, live = archived_vector_source
+    with replay_archived_interface_images():
+        scan = scan_strain_partition(
+            source, calculator=EMT(), target_metric="potential_energy_density_eV_per_A2",
+            alphas=(0.0, 0.5, 1.0),
+        )
     store = open_snapshot_store(tmp_path / "strain.sqlite", potential=Potential("ase", "EMT"))
     source_id, _source_record, graph = _interface_closure(store, source)
     point_records = [_interface_closure(store, point.interface) for point in scan.points]
@@ -262,14 +275,14 @@ def test_public_snapshot_project_roundtrip_scan_interface_material(tmp_path, req
         project.names()
 
 
-def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, vector_source):
-    source, live = vector_source
-    from calm.interface.settings import EnergyConvention
+def test_gamma_strain_scan_roundtrip_with_per_sample_evidence(tmp_path, archived_vector_source):
+    source, live = archived_vector_source
     convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
-    scan = scan_strain_partition(
-        source, calculator=EMT(), convention=convention,
-        target_metric="gamma_eV_per_A2", alphas=(0.0, 0.5, 1.0),
-    )
+    with replay_archived_interface_images():
+        scan = scan_strain_partition(
+            source, calculator=EMT(), convention=convention,
+            target_metric="gamma_eV_per_A2", alphas=(0.0, 0.5, 1.0),
+        )
     store = open_snapshot_store(tmp_path / "gamma-scan.sqlite", potential=Potential("ase", "EMT"))
     source_id, _source_record, source_graph = _interface_closure(store, source)
     sample_graphs = []
@@ -422,11 +435,75 @@ def _historical_registry(source, monkeypatch):
     )
 
 
+def test_canonical_images_preserve_refinement_and_keep_exact_sources(tmp_path, cu_ni_interface):
+    convention = EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
+
+    def evaluate(source):
+        return (
+            scan_strain_partition(
+                source, calculator=EMT(), convention=convention,
+                target_metric="gamma_eV_per_A2", alphas=(0.0, 0.5, 1.0),
+            ),
+            search_registry(source, calculator=EMT(), steps=3, seed=17),
+        )
+
+    with replay_archived_interface_images():
+        archived = cu_ni_interface.candidate.build(settings=cu_ni_interface.settings)
+        old_scan, old_registry = evaluate(archived)
+    scan, registry = evaluate(cu_ni_interface)
+    assert archived.candidate.occurrence_id == cu_ni_interface.candidate.occurrence_id
+    assert archived.scientific_id != cu_ni_interface.scientific_id
+    assert registry.declaration_id == old_registry.declaration_id
+    assert registry.effective_seed == old_registry.effective_seed
+    assert registry.operation_id != old_registry.operation_id
+    _assert_payload(
+        {"proposal_trace": [item.to_dict() for item in registry.proposal_trace]},
+        {"proposal_trace": [item.to_dict() for item in old_registry.proposal_trace]},
+        _REGISTRY_TOLERANCES,
+    )
+    assert registry.best_translation == old_registry.best_translation
+    assert scan.best_point.alpha == old_scan.best_point.alpha
+    for fresh, prior in (
+        *zip(scan.points, old_scan.points, strict=True),
+        *zip(registry.samples, old_registry.samples, strict=True),
+    ):
+        assert fresh.status == prior.status == "completed"
+        assert fresh.total_energy_eV == pytest.approx(prior.total_energy_eV, abs=_ENERGY_ABS_EV, rel=0)
+        assert fresh.objective_value == pytest.approx(prior.objective_value, abs=_DENSITY_ABS_EV_PER_A2, rel=0)
+        a, b = fresh.interface.to_ase(), prior.interface.to_ase()
+        np.testing.assert_array_equal(a.numbers, b.numbers)
+        np.testing.assert_array_equal(a.cell, b.cell)
+        _, distances = find_mic(a.positions - b.positions, a.cell, a.pbc)
+        np.testing.assert_allclose(distances, 0, atol=1e-10, rtol=0)
+
+    names = {
+        "old-scan": (old_scan, cu_ni_interface),
+        "old-registry": (old_registry, cu_ni_interface),
+        "scan": (scan, archived),
+        "registry": (registry, archived),
+    }
+    path = tmp_path / "images.calm"
+    with open_snapshot_project(path, potential=Potential("ase", "EMT")) as project:
+        for name, (result, _) in names.items():
+            project.save(result, name=name)
+        ids = {name: project.lineage(name).root_content_id for name in names}
+        assert len(set(ids.values())) == len(ids)
+    with open_snapshot_project(path, read_only=True) as project:
+        for name, (result, wrong_source) in names.items():
+            reopened = project.load(name)
+            assert reopened.require_source(result.source_interface) is reopened
+            with pytest.raises(UnsupportedOperationError, match="geometry or occurrence differs"):
+                reopened.require_source(wrong_source)
+            assert reopened.to_rows() == result.to_rows()
+            assert project.lineage(name).root_content_id == ids[name]
+
+
 @pytest.mark.parametrize("historical", [True, False], ids=["seed-v1", "seed-v2"])
-def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, vector_source, historical, monkeypatch):
-    source, live = vector_source
-    registry = (_historical_registry(source, monkeypatch) if historical else
-                search_registry(source, calculator=EMT(), steps=3, seed=17))
+def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, archived_vector_source, historical, monkeypatch):
+    source, live = archived_vector_source
+    with replay_archived_interface_images():
+        registry = (_historical_registry(source, monkeypatch) if historical else
+                    search_registry(source, calculator=EMT(), steps=3, seed=17))
     from tests.unit.interface.test_standalone_strain_partition_m05a1 import candidate as alpha_candidate
     alpha_source = alpha_candidate.__wrapped__().build()
     scan = scan_strain_partition(alpha_source, calculator=_AlwaysFailAlpha(),
@@ -466,7 +543,8 @@ def test_seeded_registry_trace_and_all_failed_strain_roundtrip(tmp_path, vector_
     assert restored.effective_seed == registry.effective_seed
     assert restored.seed_base_policy == registry.seed_base_policy
     if not historical:
-        rerun = search_registry(restored.source_interface, calculator=EMT(), settings=restored.settings)
+        with replay_archived_interface_images():
+            rerun = search_registry(restored.source_interface, calculator=EMT(), settings=restored.settings)
         assert rerun.declaration_id == restored.declaration_id == registry.declaration_id
         assert rerun.operation_id == restored.operation_id == registry.operation_id
         assert rerun.effective_seed == restored.effective_seed

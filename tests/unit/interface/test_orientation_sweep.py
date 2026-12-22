@@ -94,6 +94,9 @@ def test_pooled_front_and_plot(control, selector, plt):
         else selector
     )
     items = [c for pair in pairs for c in searches[pair]]
+    pool = sweep.candidates(selector)
+    assert isinstance(pool, calm.CandidateCollection)
+    assert [c.occurrence_id for c in pool] == [c.occurrence_id for c in items]
     expected = _oracle(items)
     front = sweep.pareto(selector)
     assert list(map(id, front)) == [
@@ -101,6 +104,13 @@ def test_pooled_front_and_plot(control, selector, plt):
     ]
     if selector is None:
         assert (len(items), len(front)) == (189, 6)
+        eligible = pool.where(k_b=(None, 5))
+        independent = [c for c in items if c.k_b <= 5]
+        result = eligible.pareto(scope="collection")
+        assert (len(eligible), len(result), len(front.where(k_b=(None, 5)))) == (65, 6, 5)
+        assert [c.occurrence_id for c in result] == [
+            c.occurrence_id for c, keep in zip(independent, _oracle(independent), strict=True) if keep
+        ]
     view = sweep.plot(selector)
     try:
         assert view.displayed == len(items)
@@ -167,11 +177,13 @@ def test_empty_and_retention_are_distinct(plt):
     assert empty.to_rows() == [
         dict(pair=(X, X), status="empty", n_admitted=0, n_retained=0, error=None)
     ]
-    assert len(empty.pareto()) == 0
+    assert len(empty.pareto()) == len(empty.candidates()) == 0
     with pytest.raises(ValueError, match="Empty search"):
         empty.plot()
     for cap in (0, 1):
         limited = _small(max_candidates=cap)
+        with pytest.raises(calm.UnsupportedOperationError, match="truncated"):
+            limited.candidates()
         (row,) = limited.to_rows()
         assert (
             row["status"] == "truncated"
@@ -221,6 +233,9 @@ def test_incomplete_is_local_to_selection(plt):
     ):
         sweep = _small(millers=[X, Y])
     assert "index_pair" in sweep.to_rows()[1]["error"]
+    assert sweep.candidates((X, X))
+    with pytest.raises(calm.UnsupportedOperationError, match="incomplete"):
+        sweep.candidates()
     assert sweep.pareto((X, X))
     with pytest.raises(calm.UnsupportedOperationError, match="incomplete.*diagnostic") as caught:
         sweep.pareto()
@@ -349,7 +364,7 @@ def test_connected_vertices(
     view = sweep.plot(selector, ax=ax)
     try:
         assert view.axes is ax
-        assert (ax.get_xlabel(), ax.get_ylabel()) == ("Atom count", "Cell mismatch")
+        assert (ax.get_xlabel(), ax.get_ylabel()) == ("Atom count", "Cell mismatch d_cell (dimensionless)")
         assert [r["in_front"] for r in view.rows] == expected
         assert [r["pooled_pareto"] for r in view.rows] == expected
         assert [r["is_pareto"] for r in view.rows] == [c.is_pareto for c in candidates]
@@ -479,3 +494,58 @@ def test_sweep_propagates_unexpected_errors_even_if_the_message_resembles_a_limi
         with pytest.raises(type(error)) as caught:
             _small()
     assert caught.value is error
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("side", ["A", "B"])
+def test_stacking_limit_is_local_to_the_affected_cut(tmp_path, reverse, side):
+    from ase.build import bulk
+    from calm.slab.oriented.termination_identity import StackingOrderExhausted
+
+    zn = bulk("ZnO", "wurtzite", a=3.25, c=5.2, u=.38)
+    ga = bulk("GaN", "wurtzite", a=3.19, c=5.18, u=.377)
+    p, r = (0, 0, 1), (1, 0, 1)
+    with pytest.raises(StackingOrderExhausted, match="max_order=96"):
+        calm.generate_surfaces(zn, miller=r, layers=2)
+    materials = (zn, ga) if side == "A" else (ga, zn)
+    cuts = [r, p] if reverse else [p, r]
+    a, b = (cuts, [p]) if side == "A" else ([p], cuts)
+    options = dict(millers_a=a, millers_b=b, shifts_a=dict.fromkeys(a, 0), shifts_b=dict.fromkeys(b, 0))
+    settings = calm.SearchSettings(
+        max_supercell_index=4, max_candidates=None, max_principal_strain=.18, max_atoms=75,
+    )
+
+    def check(sweep):
+        rows = sweep.to_rows()
+        assert [row["pair"] for row in rows] == list(product(a, b))
+        failed = rows[0 if reverse else 1]
+        assert failed["status"] == "failed" and f"{side}: StackingOrderExhausted" in failed["error"]
+        assert str(r) in failed["error"]
+        with pytest.raises(calm.UnsupportedOperationError, match="Partial"):
+            sweep.candidates()
+        assert len(sweep.candidates([(p, p)])) == 7
+
+    check(calm.search_orientations(*materials, layers=2, settings=settings, **options))
+    path = tmp_path / "study"
+    with calm.open_project(path) as project:
+        study = project.orientations("zn", *materials, layers=2, settings=settings)
+        check(study.extend(**options))
+        assert project.names() == (study.search_name((p, p)),)
+    with calm.open_project(path, create=False) as project:
+        with patch("calm.interface.orientations.search_interfaces", side_effect=AssertionError):
+            resumed = project.orientations("zn").extend(**options)
+            check(resumed)
+            assert resumed.reused_pairs == ((p, p),)
+    if side == "A" and not reverse:
+        q = (1, 0, 0)
+        with calm.open_project(path, create=False) as project:
+            extended = project.orientations("zn").extend(
+                millers_a=cuts, millers_b=[p, q], shifts_a={p: 0, r: 0}, shifts_b={p: 0, q: 0},
+            )
+            assert extended.reused_pairs == ((p, p),)
+            assert len(extended.candidates([(p, p)])) == 7
+            for row in extended.to_rows()[2:]:
+                assert row["status"] == "failed" and "A: StackingOrderExhausted" in row["error"]
+    with patch("calm.interface.orientations.generate_surfaces", side_effect=ValueError("unrelated")):
+        with pytest.raises(ValueError, match="unrelated"):
+            calm.search_orientations(*materials, layers=2, settings=settings, **options)

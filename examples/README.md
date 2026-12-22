@@ -1,9 +1,8 @@
 # Which Cu/Ni match should I keep when I allow more orientations?
 
-Build a specific Cu(100)/Ni(110) model from two tied matches. For a
-broader comparison, run [lesson 04](in_memory/04_compare_orientations.py)
-on its own. Which planes give the lowest lattice distance within 30 atoms
-when you can choose among 189 matches?
+Choose between two tied Cu(100)/Ni(110) matches, or run
+[lesson 04](in_memory/04_compare_orientations.py) independently to find
+the lowest lattice distance among 189 matches within a 30-atom budget.
 
 ## Install once
 
@@ -23,8 +22,10 @@ and shared study in `examples/work/`.
    cuts, choose the maps, measure both contacts and compare nine ordered
    pairs. Each script also runs independently.
 2. [With a project](with_project/README.md) · Run 01–04 to save, reopen,
-   extend and compare. Optional steps 05–07 use ASE EMT to refine, relax
-   and calculate adhesion for the same frozen occurrence.
+   extend and compare. After 02, optionally scan the strain partition
+   in 05. Use 06–07 for registry and relaxation at the fixed or scanned
+   partition. Calculate [work of adhesion](with_project/08_work_of_adhesion.py)
+   and [interfacial energy](with_project/09_interfacial_energy.py) with ASE EMT.
 3. [Recipes](recipes/README.md) · Explore alternative materials, a strain
    partition scan, slab closure, bulk optimization and evidence checks.
 4. [Research](research/README.md) · Run 01 to search nine LiF/Li₂O pairs.

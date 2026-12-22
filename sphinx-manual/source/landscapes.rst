@@ -1,7 +1,7 @@
 Registry energy landscapes
 ==========================
 
-For a runnable example, see :doc:`registry refinement <building>`. The API entry for :ref:`search_registry <sec-search-api-search-registry>` lists the corresponding inputs or result fields.
+The :doc:`refinement example <building>` uses :ref:`search_registry <sec-search-api-search-registry>` to sample translations.
 
 These maps compare two :doc:`LiF/Li₂O correspondences <oblique>` at fixed strain partition and gaps. Each energy difference includes both periodic contacts.
 

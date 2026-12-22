@@ -209,6 +209,10 @@ calculator, direct checks and energy differences before replacing data.
 The capture records occurrence identifiers for provenance. Rendering
 matches the ordered cells and zero-shift atom geometry, since numerical
 libraries can change the search record without moving an atom appreciably.
+The square scan retains its capture digest and recorded energies. Its
+canonical geometry digest binds rendering to the newer in-plane image
+convention. The cell, species order, slab membership and positions modulo
+in-plane lattice translations were checked against the captured geometry.
 Keep model files outside the repository.
 
 Reproduce the Cu/Ni walk

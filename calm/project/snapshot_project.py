@@ -22,6 +22,7 @@ from calm.project.storage import cleanup, codecs, discovery, history, selections
 from calm.project.storage.store import SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
 
 if TYPE_CHECKING:
+    from calm.project.orientations import OrientationStudy, SearchComparison
     from calm.types import ScientificObject
 
 
@@ -143,7 +144,7 @@ class SnapshotProject:
             raise KeyError(f"Missing {', '.join(missing)} in {self.path}. Check project.names() or save the inputs first.")
 
     def orientations(self, name: str, material_a=None, material_b=None, *, layers: int | None = None,
-                     thickness: float | None = None, settings=None, search_names=None):
+                     thickness: float | None = None, settings=None, search_names=None) -> OrientationStudy:
         """Open a live view over individually named orientation searches.
 
         Supply bounds and prepared surface pairs on extension, or supply ordered
@@ -156,7 +157,7 @@ class SnapshotProject:
         self._ensure_open()
         return OrientationStudy(self, name, material_a, material_b, layers, thickness, settings, search_names)
 
-    def compare_searches(self, names):
+    def compare_searches(self, names) -> SearchComparison:
         """Pool complete named searches in order, retaining repeated occurrences."""
         from calm.project.orientations import compare_searches
 

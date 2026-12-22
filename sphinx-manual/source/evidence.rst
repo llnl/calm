@@ -335,7 +335,7 @@ Import: ``calm.types.ReferenceSideEvidence``. Ordered bulk or surface reference 
    * - Fields or access paths
      - Meaning and availability
    * - ``side, atoms, structure_fingerprint, calculator_evidence, total_energy_eV``
-     - A/B side, detached ASE geometry in Å, exact fingerprint, calculator evidence, and energy in eV. For strained bulk the total is scaled to the target-side count.
+     - A/B side, detached ASE geometry in Å, exact fingerprint, calculator evidence, and energy in eV. For strained bulk this is the reference-cell total. The target contribution is ``n_formula_units * energy_eV_per_formula_unit``.
    * - ``energy_eV_per_formula_unit, n_formula_units, reference_formula_units, reduced_composition, deformation_gradient_conventional, deformation_evidence``
      - Bulk-only energy per formula unit in eV, target/reference counts, reduced formula and dimensionless deformation with provenance.
    * - ``vacuum_padding_A, cell_height_A, relaxation_settings, convergence_evidence``

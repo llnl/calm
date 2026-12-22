@@ -1,22 +1,19 @@
 Plotting and linked selection
 =============================
 
-**Compare size and mismatch**
-   Use the complete search in :doc:`Lattice matching <matching>` to interpret the Pareto plot. :ref:`Cell distance and strain bound <mismatch>`.
-
-**Build a selected point**
-   Inspect all occurrences at that point before choosing one. :ref:`plot <sec-energy-api-plot>`.
-
-Use ``search`` and ``calm`` from the search block in :doc:`matching`. A single plotted point may represent several crystallographic correspondences.
-
-The :download:`standalone script <../examples/plotting.py>` creates a search and links two candidate plots in a new project.
+A marker may represent several correspondences. Start with the search in
+:doc:`matching` or run :download:`plotting.py <../examples/plotting.py>`
+to link two candidate plots in a new project.
 
 .. _sec-plotting-plot-scientific-observations:
 
 Plot scientific observations
 ----------------------------
 
-Matplotlib is included in the standard CALM installation. Use an object's ``plot()`` method or pass the same object to ``calm.plot()``. Both return a view of the existing data. A plot leaves the order of the population intact.
+Use ``calm.plot()`` for individual searches, candidate collections,
+inventories, selections and supported calculation results. Use
+:ref:`sweep.plot(pairs) <orientation-comparison>` for orientations and
+``comparison.plot()`` for detached project comparisons. Plotting preserves order.
 
 .. code-block:: python
 
@@ -26,33 +23,27 @@ Matplotlib is included in the standard CALM installation. Use an object's ``plot
    path, = calm.export(figure, "plots/pareto.pdf")
    print(path)
 
-For one Miller pair, a subset or all pairs in an orientation sweep,
-use :ref:`sweep.plot() <orientation-comparison>` to recompute the pooled front.
+The line connects discrete retained front members in atom-count order.
+The vertical axis gives dimensionless :ref:`mismatch <mismatch>` ``d_cell``.
+The :ref:`LiF/Li₂O example <sec-compare-why-a-larger-repeat-can-help>` shows why
+increasing the repeat size can reduce this distance.
 
-The line connects the retained members of the search Pareto front in
-order of increasing atom count. The vertical axis shows the dimensionless
-cell mismatch ``d_cell``. The segments guide the eye between discrete
-matches. They do not represent intermediate structures.
-
-By default, ``is_pareto`` records membership in the full admitted search.
-A filtered view can therefore contain no front points. Use
-``matches.plot("pareto", scope="collection")`` to compare just the
-supplied occurrences, including matches from different searches.
-The plot row field ``in_front`` describes that comparison. Neither a
-filter nor a new comparison recovers discarded candidates.
+``is_pareto`` refers to the full admitted search. A filter can hide the
+entire front. Use ``matches.plot("pareto", scope="collection")`` to compare
+the supplied occurrences across searches. Read ``in_front`` for that
+comparison. Discarded candidates remain unavailable.
 
 The scatter retains each occurrence at its raw coordinates. At equal
 atom count and :ref:`rounded mismatch <sec-ranking-pareto-dominance>`,
 the line uses one marker at the smallest raw mismatch. A mouse click
-selects each distinct occurrence at that comparison key once, including
-ties across orientations. In contrast, ``select_point(x, y)`` compares
-raw coordinates and preserves repeated rows.
+selects the first row of each distinct occurrence at that key, including
+ties across orientations. If several aliases refer to the same occurrence,
+the first name wins. Use ``select_point(x, y)`` for exact raw coordinates or
+a rectangle or lasso for a region. These selections preserve repeated rows.
 
-Use ``matches.plot("tradeoff", x="n_atoms", y="score")`` for other
-axes. Such plots omit the geometric front. A Pareto plot has fixed
-objectives and rejects custom axes.
-
-The :ref:`LiF/Li₂O comparison <sec-compare-why-a-larger-repeat-can-help>` shows how increasing the repeat size can reduce this distance. To compare size and maximum absolute principal Hencky strain on existing axes, use the following.
+Pareto axes are fixed. For other quantities use
+``matches.plot("tradeoff", x="n_atoms", y="score")`` without a front.
+To compare size and maximum principal mismatch on existing axes, use
 
 .. code-block:: python
 
@@ -64,7 +55,9 @@ The :ref:`LiF/Li₂O comparison <sec-compare-why-a-larger-repeat-can-help>` show
    print(trade.rows[0], trade.points[0])
    calm.export(figure, "plots/strain.png")
 
-Use ``style`` for a Matplotlib style name or a dictionary of drawing defaults. The style is scoped to that plot. Inspect ``view.rows`` for the original observations, ``view.groups`` for comparison labels and ``view.missing`` for zero-based positions with unavailable observations.
+``style`` accepts a Matplotlib name or dictionary local to one plot.
+Inspect ``view.rows`` for observations, ``view.groups`` for labels and
+``view.missing`` for zero-based missing positions.
 
 .. list-table::
    :header-rows: 1
@@ -94,7 +87,8 @@ For a file-only session, select a headless backend with ``MPLBACKEND=Agg`` befor
 Select exact candidates across plots
 ------------------------------------
 
-Keep the returned views while exploring. Link views of the same ordered occurrences. Use a candidate inventory to save a fixed selection in a project. The example makes a reproducible choice even in a headless script.
+Keep the views alive and link the same ordered occurrences. The following
+selection also works without a display.
 
 .. code-block:: python
 
@@ -109,14 +103,44 @@ Keep the returned views while exploring. Link views of the same ordered occurren
        size.select_point(*size.points[0])
        print(size.selected_indices, distance.table)
        saved = size.save_selection(project, "inspect")
-       interface = project.load(saved.page()[0]).build()
+       if saved.count() == 1:
+           interface = saved.one().build()
+       else:
+           for match in saved.load_all():
+               print(match.occurrence_id, match.supercell_a, match.supercell_b)
        path, = size.export("plots/full-tradeoff.pdf")
 
-For mouse input, use an interactive Matplotlib backend and call ``plt.show()`` before saving. Hover to inspect the nearest observation and its multiplicity. Scroll to zoom. Choose ``"point"``, ``"rectangle"`` or ``"lasso"`` when enabling a view. The first mode picks the nearest point within eight display pixels, or the clicked orientation cell, and applies the tie rule above for Pareto plots. ``disconnect()`` releases the controls. The on-screen table previews ten rows. ``view.table`` contains the entire selection. A standalone search returns candidates in ``view.selected`` that can be built directly.
+For ``project.compare_searches(names)`` or ``study.compare(pairs)``, filter
+before plotting to rank only eligible matches. The rectangle below selects
+every occurrence with at most 30 atoms and a cell distance up to 0.1.
 
-In a script, call ``select_point(x, y)`` with exact data coordinates, ``select_rectangle(x0, y0, x1, y1)`` with opposite corners, or ``select_lasso([(x0, y0), (x1, y1), (x2, y2)])`` with three or more vertices. These include boundaries and replace the current selection. Use ``clear_selection()`` to clear all linked views. Histograms summarize distributions. Use candidate point views to select occurrences.
+.. code-block:: python
 
-Large candidate scatter plots show a deterministic sample of about 4,000 visible points, updated on zoom. The displayed count is available as ``view.displayed``. Selection always uses the original population. Use ``full=True`` when plotting to show every point. By default ``view.export(path)`` redraws the whole population on a fresh figure with default styling. Pass ``full=False`` to save the current figure including its zoom and annotations.
+   comparison = project.compare_searches(names)
+   view = comparison.where(k_b=(None, 5)).plot()
+   view.select_rectangle(0, 0, 30, 0.1)
+   print(view.table)
+   saved = view.save_selection(project, "ties")
+
+Inspect both signed maps before saving. Repeated names retain their positions
+and search ordinals, even if you close and reopen the original project.
+
+With an interactive backend, call ``plt.show()`` before saving. Hover for
+multiplicity and scroll to zoom. Point mode picks the nearest observation
+within eight display pixels or the clicked orientation cell. Rectangle and lasso
+modes select regions. Use ``disconnect()`` to release the controls.
+
+In scripts, use ``select_point(x, y)``, ``select_rectangle(x0, y0, x1, y1)`` or
+``select_lasso(vertices)`` with at least three vertices. Selections include
+boundaries and replace previous rows. ``clear_selection()`` clears linked
+views. Histograms summarize distributions. Select occurrences in point views.
+The preview shows ten rows, ``view.table`` holds all rows and
+``view.selected`` supplies buildable candidates for standalone searches.
+
+Scatter plots sample about 4,000 visible points deterministically on zoom
+(``view.displayed``). Selection uses the full population. Plot with
+``full=True`` for every point. ``view.export(path)`` redraws all points
+with default styling. Use ``full=False`` to keep current zoom and annotations.
 
 Function reference
 ------------------

@@ -48,9 +48,15 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import reviewed_checkpoint, candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
+    from ._low_index_manuscript import (
+        reviewed_checkpoint, candidate_rows, compact_hkl, global_pareto, scatter_panel, require_full_population,
+        save_figure, write_csv,
+    )
 else:
-    from _low_index_manuscript import reviewed_checkpoint, candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
+    from _low_index_manuscript import (
+        reviewed_checkpoint, candidate_rows, compact_hkl, global_pareto, scatter_panel, require_full_population,
+        save_figure, write_csv,
+    )
 
 # -----------------------------------------------------------------------------
 # Configuration
@@ -144,12 +150,6 @@ LI2O_MARKERS = {
     (1, 1, 0): "s",
     (1, 1, 1): "^",
 }
-
-
-def compact_hkl(miller: tuple[int, int, int]) -> str:
-    """Return a compact Miller label such as ``100`` or ``111``."""
-
-    return "".join(str(value) for value in miller)
 
 
 def search_name(
@@ -321,11 +321,12 @@ def run(project, potential, *, accept_unverified=None) -> None:
         pair_totals = audit["totals"]["pairs"]
         if pair_totals["primitive_classes_created"] != search.n_admitted:
             raise RuntimeError(f"Search {name!r} disagrees with its enumeration audit.")
-        all_candidates.extend(candidate_rows(project, name, search))
+        pair_rows = candidate_rows(project, name, details=search)
+        all_candidates.extend(pair_rows)
         local_pareto = search.pareto
         write_csv(
             OUTPUT_DIR / "pair-local-pareto" / f"{name}.csv",
-            candidate_rows(project, name, search, local_pareto),
+            [row for row in pair_rows if row["is_pareto"]],
         )
         pareto_count = len(local_pareto)
         summary_rows.append(
@@ -354,7 +355,7 @@ def run(project, potential, *, accept_unverified=None) -> None:
         return
 
     write_csv(OUTPUT_DIR / "candidates-all.csv", all_candidates)
-    aggregate_pareto_rows = global_pareto(all_candidates, sweep.searches)
+    aggregate_pareto_rows = global_pareto(all_candidates, sweep.pareto())
     write_csv(OUTPUT_DIR / "candidates-aggregate-pareto.csv", aggregate_pareto_rows)
 
     group_styles = {}

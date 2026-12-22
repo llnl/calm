@@ -1,6 +1,6 @@
 # Recipes by task
 
-Choose a recipe to answer one diagnostic question. These scripts are separate from the numbered Cu/Ni sequences.
+Each recipe addresses a separate question and runs independently of the Cu/Ni lessons.
 
 ## Start
 
@@ -11,9 +11,7 @@ Use the [installed package](../README.md#install-once). From this directory
 python diagnose_search_bounds.py
 ```
 
-Compare the first two rows. Tight strain admits no matches. A retention
-cap of zero admits two but keeps neither. Both enumerations completed.
-An incomplete enumeration stops with a diagnostic.
+Both searches complete. A tight strain limit admits no matches, whereas a zero retention cap admits two and keeps neither. An incomplete search stops with a diagnostic.
 
 Keep `_support.py` beside the scripts. Each recipe sets its parameters
 in the script. Files go under `outputs/` in this folder, for example
@@ -40,11 +38,9 @@ Choose the slab thickness before matching. Compare both retained geometries at
 the same registry, inspect both contacts, then export the intended occurrence.
 For a saved study, check lineage and verify the files after reopening.
 
-The first two recipes do not create a project. The third uses a project
-but no calculator. The fourth uses a project and ASE EMT; it does not
-require an external calculator or model file.
-For the fourth recipe, keep the trajectory alongside the saved study;
-verification checks the external file.
+The first two recipes run in memory. The third saves a geometry project.
+The fourth uses a project and ASE EMT without an external model. Keep
+the trajectory beside the study so verification can check the file.
 
 A closing slab size is a geometric property, not a thickness convergence
 test. A completed search is complete only within its declared bounds.

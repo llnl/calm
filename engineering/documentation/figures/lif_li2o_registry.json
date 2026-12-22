@@ -42,6 +42,7 @@
       ]
     ],
     "geometry_sha256": "a8095c43a31df99e83785dbdc86dedefb0dbdda88c6aa622b5cbce8f9f1259a2",
+    "canonical_geometry_sha256": "cfb0a1ea750e964a47dee243d5e267ac911a67fce59a957cc407c75f07d223e8",
     "area_A2": 42.492180235259035,
     "atoms": 88,
     "samples_eV": [

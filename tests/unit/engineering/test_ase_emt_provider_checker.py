@@ -1,4 +1,4 @@
-"""Dependency-light tests for the ASE EMT provider evidence checker."""
+"""Tests for the ASE EMT provider evidence checker."""
 
 from __future__ import annotations
 
@@ -52,6 +52,16 @@ def test_identity_paths_find_nested_ase_emt_cpu_specs() -> None:
 
     assert "root.configuration.calculator" in matches
     assert "root.backends[0].identity.calculator_specs.target" in matches
+
+
+def test_emt_provenance_survives_project_reopen(tmp_path: Path) -> None:
+    checker = _checker_module()
+    evidence = checker._check_provenance(tmp_path)
+
+    expected_uid = checker._potential().identity()["calculator_uid"]
+    assert evidence["calculator"]["calculator_uid"] == expected_uid
+    assert "optimization.calculator.spec" in evidence["identity_paths"]
+    assert evidence["optimized_material_id"] != evidence["input_material_id"]
 
 
 def test_run_check_records_success_and_failure_without_optional_dependencies(

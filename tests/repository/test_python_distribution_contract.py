@@ -105,7 +105,7 @@ def test_project_and_conda_metadata_publish_the_same_mit_license() -> None:
     assert "licensed under the mit license" in conda_readme.lower()
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "is licensed under the mit license" in readme.lower()
+    assert "CALM is distributed under the terms of the [MIT License](LICENSE)." in readme
     assert (ROOT / "LICENSE").is_file()
     assert (ROOT / "NOTICE").is_file()
 

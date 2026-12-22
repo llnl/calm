@@ -18,9 +18,22 @@ def main() -> None:
                      .where("max_principal_strain", "<=", strain_percent, unit="%")
                      .order_by("d_cell"))
         print(f"{shortlist.count()} matches within {atom_budget} atoms and {strain_percent}% strain")
+        for match in shortlist.to_rows(columns=["rank", "supercell_a", "supercell_b", "occurrence_id"]):
+            print(match)
         row = (shortlist.where("supercell_a", "==", cu_map)
                .where("supercell_b", "==", ni_map).one())
-        chosen = project.create_selection("pick", [row]).one()
+        if "built" in project.names() and "pick" not in project.names():
+            raise SystemExit("Preserving a build without a saved pick.")
+        if "pick" in project.names():
+            pick = project.load("pick")
+            if getattr(pick, "dynamic", True) or pick.count() != 1:
+                raise SystemExit("Expected one fixed pick. Check the saved selection.")
+            entry, = pick.page()
+            if (entry.search, entry.ordinal, entry.exact_id()) != (row.search, row.ordinal, row.exact_id()):
+                raise SystemExit("Preserving a different saved pick.")
+        else:
+            pick = project.create_selection("pick", [row])
+        chosen = pick.one()
         print(f"Cu map   {cu_map}    Ni map   {ni_map}")
         built = chosen.build(alpha=0.5, gap=2.1, periodic_gap=2.3, translation=(0.2, 0.35))
         project.save(built, name="built")

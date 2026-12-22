@@ -48,8 +48,16 @@ def test_registry_resolves_calculator_once_and_uses_sample_area_without_storage(
     evaluation = next(node for node in objective.body if isinstance(node, ast.Try)
                       and "atoms.get_potential_energy()" in ast.unparse(node.body))
     assert attachments[0].lineno < evaluation.lineno
-    assert any(ast.unparse(handler.body[0]) == "clear_calculator_cache(resolved.calculator)"
-               for handler in evaluation.handlers if handler.type and ast.unparse(handler.type) == "Exception")
+    # Provider failures are translated at the evaluation boundary. Internal
+    # errors must propagate instead of becoming rejected proposals.
+    assert isinstance(evaluation.body[0], ast.With)
+    assert ast.unparse(evaluation.body[0].items[0].context_expr.func) == "calculator_execution"
+    handler, = evaluation.handlers
+    assert ast.unparse(handler.type) == "CalculatorExecutionError"
+    failures = [ast.unparse(stmt) for stmt in handler.body]
+    clear = failures.index("clear_calculator_cache(resolved.calculator)")
+    record = next(i for i, stmt in enumerate(failures) if stmt.startswith("evaluated.append("))
+    assert clear < record
     assert "value = energy / sample_area" in objective_source
     imports = [ast.unparse(node) for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
     assert not any("calm.project" in statement for statement in imports)

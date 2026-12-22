@@ -239,7 +239,7 @@ def test_poscar_readback_checks_site_mapping_and_identity(workflow, tmp_path):
     assert member["species"][0] == member["species"][1]
     order[0], order[1] = order[1], order[0]
     companion.write_text(json.dumps(data))
-    verify("Coordinates disagree")
+    verify("output_to_source differs from the expected site permutation")
     companion.write_bytes(original)
     with calm.open_project(root / "first-interface.calm", read_only=True) as project:
         source = project.load("first-interface_0000")

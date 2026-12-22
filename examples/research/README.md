@@ -1,14 +1,12 @@
 # Low-index LiF/Li₂O interfaces
 
-**Run 01 for a geometric comparison. Continue to 02 for energies.**
-Both steps use one CALM project. If you already have the nine saved
-searches, start at 02 or choose an analysis below. The four unnumbered
-tools each read the study independently. None is a prerequisite for another.
+Run 01 for geometry and 02 for energies in the same CALM project.
+With all nine searches saved, proceed directly to 02 or any of the
+four independent analysis tools.
 
-Run the commands from `examples/research/` with the [matching CALM installation](../README.md#install-once).
-Keep `_low_index_manuscript.py` beside the scripts. It provides shared code
-and has no command to run. For a first calculation without a model,
-[start with Cu/Ni](../in_memory/README.md).
+Run commands from `examples/research/` with the [matching CALM installation](../README.md#install-once).
+Keep the shared helper `_low_index_manuscript.py` beside the scripts.
+For a first calculation without a model, [start with Cu/Ni](../in_memory/README.md).
 
 ## 01 · Search nine ordered pairs and plot the Pareto front
 
@@ -52,6 +50,14 @@ python 02_refine_and_relax.py
 
 Saving checks the preview against the saved searches and current settings.
 Once approved, the project fixes the order, occurrences and settings.
+To restart, run 02 without either flag. It reads the approved plan and
+stage results from `project.progress(..., include_results=True)`. You can
+remove the preview CSV after approval. New position labels carry the
+reviewed cohort and, for a pooled front, the index limit, display rank
+and eligible count. These annotations are for reports only. Existing
+checkpoint names stay unchanged, so older positions can have empty
+cohort fields. Editing selection rules or seed
+defaults will not change the saved workload.
 A failed terminal evaluation leaves a converged relaxation available for
 retry. Steps 01 and 02 check the saved calculation before continuing.
 A changed implementation, input, setting or retention requirement blocks
@@ -134,7 +140,21 @@ in `_low_index_manuscript.py`. Existing PDFs stay in place when disabled.
 Each pair has its own saved Pareto membership. Step 01 computes the global
 front over all nine searches using atom count and `d_cell`. The strain plots
 retain that membership even when the axes show other strain components.
-The front provides a geometric comparison only.
+The front provides a geometric comparison only. The columns `rank`,
+`is_pareto` and `pareto_rank` describe the original search. The aggregate
+table uses `pooled_rank` for its display order and `pooled_pareto` for
+membership across searches.
+
+For a constrained global front, set `CANDIDATE_SCOPE = "global_pareto"`
+and, for example, `GLOBAL_MAX_K_B = 5` in 02 before previewing a new plan.
+This filters the full comparison by the B-side supercell index, then
+recomputes the front. A candidate dominated in the full pool may now qualify.
+
+Use `candidate_label` only for display. Match the full occurrence
+(`candidate_uid`) and search snapshot (`search_uid`), and use
+`candidate_snapshot_uid` for the stored candidate. Check
+`partial-read-warnings.txt` for partial scans, even when no registry
+result is ready to plot.
 
 Step 02 builds the selected occurrence with two 1.5 Å contact separations
 and no external vacuum. The 10 Å per-side vacuum applies to the input surfaces.

@@ -1,7 +1,7 @@
 Strain scans and registry searches
 ==================================
 
-For a runnable example, see :doc:`calculator-backed scans <building>`. The API entry for :ref:`RegistrySearchResult <sec-results-registrysearchresult>` lists the corresponding inputs or result fields.
+The :doc:`scan examples <building>` show how to inspect the samples in a :ref:`RegistrySearchResult <sec-results-registrysearchresult>`.
 
 A :doc:`strain scan <building>` varies the common lattice. A registry search varies the in-plane translation at fixed lattice.
 

@@ -56,6 +56,9 @@ def total_energies(model: calm.Interface, record: dict, shape: str) -> np.ndarra
     """Expand the recorded raw eV values, with no interpolation or extrapolation."""
     pair = model.candidate
     scan = record[shape]
+    # Preserve the capture digest. An alternate digest is recorded only after
+    # checking that boundary wrapping changed the periodic image of each site.
+    expected_geometry = scan.get("canonical_geometry_sha256", scan["geometry_sha256"])
     if (
         record["model"] != MODEL
         or record["grid"] != GRID
@@ -64,7 +67,7 @@ def total_energies(model: calm.Interface, record: dict, shape: str) -> np.ndarra
         or record["periodic_gap_A"] != model.periodic_gap
         or scan["supercell_a"] != pair.supercell_a.tolist()
         or scan["supercell_b"] != pair.supercell_b.tolist()
-        or scan["geometry_sha256"] != geometry_key(model)
+        or expected_geometry != geometry_key(model)
         or not np.isclose(scan["area_A2"], model.area_A2, atol=1e-8, rtol=0)
     ):
         raise ValueError(

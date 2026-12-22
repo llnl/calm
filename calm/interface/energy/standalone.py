@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from math import isclose, isfinite
 from numbers import Integral
 from types import SimpleNamespace
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 import numpy as np
 
@@ -28,8 +28,13 @@ from calm.interface.energy.contract import (
     INTERFACE_EXCESS_STRAINED_BULK_FORMULA,
     derive_thermodynamic_quantity,
 )
-from calm.interface.settings import EnergyConvention, EnergySettings
+from calm.interface.settings import EnergyConvention, EnergySettings, ReferenceEnergySettings
 from calm.structure.standardization import positive_finite_float
+
+
+if TYPE_CHECKING:
+    from calm.interface.refinement.relaxation import RelaxationResult
+    from calm.interface.settings import RelaxSettings
 
 
 _DEFAULT_REFERENCE_VACUUM_A = 10.0
@@ -316,8 +321,8 @@ class StrainedBulkReference:
     def __post_init__(self) -> None:
         if self.side not in {"a", "b"}:
             raise ValueError("A strained-bulk reference side must be 'a' or 'b'.")
-        if not isfinite(float(self.total_energy_eV)) or not isfinite(float(self.energy_eV_per_formula_unit)):
-            raise ValueError("Strained-bulk reference energies must be finite.")
+        ReferenceEnergySettings._finite(self.total_energy_eV, name="total_energy_eV")
+        ReferenceEnergySettings._finite(self.energy_eV_per_formula_unit, name="energy_eV_per_formula_unit")
         if self.n_formula_units < 1 or self.reference_formula_units < 1:
             raise ValueError("Strained-bulk formula-unit counts must be positive.")
         if not isinstance(self.structure_fingerprint, str) or len(self.structure_fingerprint) != 64:
@@ -356,8 +361,9 @@ class SurfaceReference:
     _atoms: Any
 
     def __post_init__(self) -> None:
-        if self.side not in {"a", "b"} or not isfinite(float(self.total_energy_eV)):
-            raise ValueError("Surface reference requires a side and finite total energy.")
+        if self.side not in {"a", "b"}:
+            raise ValueError("Surface reference side must be 'a' or 'b'.")
+        ReferenceEnergySettings._finite(self.total_energy_eV, name="total_energy_eV")
         positive_finite_float("Surface-reference vacuum", self.vacuum_padding_A)
         positive_finite_float("Surface-reference cell height", self.cell_height_A)
         if self.structure_fingerprint != _structure_fingerprint(self._atoms):
@@ -411,6 +417,90 @@ class ReferenceEnergySet(ObservableInput):
         ):
             raise ValueError("Reference pair has inconsistent geometry evidence.")
 
+    def __repr__(self) -> str:
+        return (f"ReferenceEnergySet({self.convention.formula}, {self.origin}, "
+                f"{self.convention.n_interfaces} contacts, energies in eV, {self.status})")
+
+    def require_source(
+        self, relaxation: RelaxationResult, *, convention: EnergyConvention, calculator_uid: str,
+        reference_vacuum: float | None = None, surface_relaxation: RelaxSettings | None = None,
+    ) -> ReferenceEnergySet:
+        """Check a calculated pair against a completed joined relaxation and request.
+
+        Parameters
+        ----------
+        relaxation : RelaxationResult
+            The converged, fixed-cell joined state used to calculate the pair.
+        convention : EnergyConvention
+            Requested formula and contact multiplicity.
+        calculator_uid : str
+            Expected calculator identifier. Verify the provider and its
+            resources separately.
+        reference_vacuum : float, optional
+            Initial vacuum in Å per face for a surface reference. Default 10.
+        surface_relaxation : RelaxSettings, optional
+            Expected surface relaxation settings. Omit both surface controls
+            for strained-bulk references.
+
+        Returns
+        -------
+        ReferenceEnergySet
+            This reference set if compatible. Raises ValueError on mismatch.
+        """
+        from calm.interface.refinement.relaxation import RelaxationResult
+        from calm.interface.settings import RelaxSettings
+
+        if not isinstance(relaxation, RelaxationResult):
+            raise TypeError("Supply the joined relaxation result.")
+        target = _validated_terminal_interface(relaxation)
+        if not isinstance(calculator_uid, str) or not calculator_uid:
+            raise ValueError("Supply the requested calculator identity.")
+        if self.convention != convention:
+            raise ValueError("Reference energy convention differs from the request.")
+        bulk = convention.formula == INTERFACE_EXCESS_STRAINED_BULK_FORMULA
+        origin = "calculated_strained_bulk" if bulk else "calculated_isolated_surfaces"
+        if self.origin != origin or self.status != "completed" or self._manual_evidence is not None:
+            raise ValueError("Expected completed calculated references.")
+        self.interface._require_source(
+            target, settings=None, actual_settings=None, calculator_uid=calculator_uid,
+            calculator=self.calculator_evidence,
+        )
+        if self.target_interface_id != target.scientific_id or self.interface.history != target.history:
+            raise ValueError("Reference target or relaxation evidence differs.")
+        if (self.compatibility.get("target_interface_id") != self.target_interface_id
+                or self.compatibility.get("calculator_uid") != calculator_uid):
+            raise ValueError("Reference compatibility evidence differs from the request.")
+        if relaxation.calculator_evidence.get("calculator_uid") != calculator_uid:
+            raise ValueError("Joined calculator differs.")
+        if bulk:
+            if reference_vacuum is not None or surface_relaxation is not None:
+                raise ValueError("Strained bulk does not accept surface controls.")
+            return self
+        expected = dict(converged=True, status=relaxation.status, settings=relaxation.settings.to_dict(),
+                        calculator_uid=calculator_uid)
+        if (self.compatibility.get("target_relaxation") != expected
+                or self.compatibility.get("target_structure_fingerprint") != _structure_fingerprint(target.to_ase())):
+            raise ValueError("Surface references lack matching joined relaxation evidence.")
+        vacuum = _DEFAULT_REFERENCE_VACUUM_A if reference_vacuum is None else reference_vacuum
+        if self.compatibility.get("reference_vacuum_A") != vacuum:
+            raise ValueError("Reference vacuum differs from the request.")
+        relaxed = convention.formula == "work_of_adhesion_relaxed_surfaces"
+        if relaxed and not isinstance(surface_relaxation, RelaxSettings):
+            raise ValueError("Supply the requested surface relaxation settings.")
+        if not relaxed and surface_relaxation is not None:
+            raise ValueError("Unexpected surface relaxation settings.")
+        settings = surface_relaxation.to_dict() if relaxed else None
+        if relaxed:
+            _check_adhesion_relaxation(self.compatibility.get("target_relaxation"), target=target)
+        if self.compatibility.get("relaxation_settings") != settings:
+            raise ValueError("Surface relaxation settings differ from the request.")
+        for ref in self.references:
+            if ref.vacuum_padding_A != vacuum:
+                raise ValueError("Surface vacuum differs from the request.")
+            if relaxed:
+                _check_calculated_surface_relaxation(ref, settings)
+        return self
+
     @property
     def reference_a(self) -> Any:
         return self.references[0]
@@ -444,6 +534,85 @@ class ManualReferenceEvidence:
     source_formula_counts: tuple[Mapping[int, int], Mapping[int, int]] | None = None
     interface_relaxation: Mapping[str, Any] | None = None
     surface_relaxations: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None
+
+    @classmethod
+    def from_ase(
+        cls, raw: Any, *, convention: EnergyConvention, reference_atoms: tuple[Any, Any],
+        calculator_uid: str, vacuum_padding_A: tuple[float, float] | None = None,
+        interface_formula_units: tuple[int, int] | None = None,
+        reference_formula_units: tuple[int, int] | None = None,
+        deformation_gradients: tuple[Any, Any] | None = None,
+        source_formula_counts: tuple[Mapping[int, int], Mapping[int, int]] | None = None,
+        interface_relaxation: Mapping[str, Any] | None = None,
+        surface_relaxations: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None,
+        initial_reference_atoms: tuple[Any, Any] | None = None,
+        target_structure_fingerprint: str | None = None,
+        reference_geometry_fingerprints: tuple[str, str] | None = None,
+    ) -> ManualReferenceEvidence:
+        """Bind ordered ASE structures to a raw CALM energy without running a calculator.
+
+        Declare the reference calculator UID independently. Supply bulk formula
+        counts and deformation, or vacuum per face in Å for each isolated slab.
+        Adhesion requires explicit joined and surface relaxation records. Supply
+        the two initial slabs or their recorded fingerprints. Geometry checks
+        cannot verify external energies or prove convergence.
+        """
+        from calm.interface.refinement.relaxation import EnergyResult
+
+        if not isinstance(raw, EnergyResult) or not isinstance(convention, EnergyConvention):
+            raise TypeError("Supply a raw EnergyResult and EnergyConvention.")
+        convention.validate()
+        if len(reference_atoms) != 2:
+            raise ValueError("Supply reference structures in A, B order.")
+        target = raw.interface
+        atoms = target.to_ase()
+        fingerprint = _structure_fingerprint(atoms)
+        if target_structure_fingerprint is not None and target_structure_fingerprint != fingerprint:
+            raise IncompatibleReferenceError("Saved target geometry fingerprint differs.")
+        fingerprints = tuple(_structure_fingerprint(item) for item in reference_atoms)
+        if reference_geometry_fingerprints is not None and tuple(reference_geometry_fingerprints) != fingerprints:
+            raise IncompatibleReferenceError("Saved reference geometry fingerprints differ.")
+        bulk = convention.formula == INTERFACE_EXCESS_STRAINED_BULK_FORMULA
+        relaxed = convention.formula == "work_of_adhesion_relaxed_surfaces"
+        if bulk and vacuum_padding_A is not None:
+            raise ValueError("Strained bulk does not accept surface padding.")
+        if not bulk and any(x is not None for x in (
+            interface_formula_units, reference_formula_units, deformation_gradients, source_formula_counts,
+        )):
+            raise ValueError("Surface references do not accept bulk declarations.")
+        if relaxed:
+            if surface_relaxations is None or len(surface_relaxations) != 2:
+                raise ValueError("Adhesion needs two surface relaxation records.")
+            if initial_reference_atoms is not None and len(initial_reference_atoms) != 2:
+                raise ValueError("Supply both initial surface structures.")
+            rows = []
+            for i, record in enumerate(surface_relaxations):
+                row = dict(record)
+                if initial_reference_atoms is not None:
+                    initial = _structure_fingerprint(initial_reference_atoms[i])
+                    if row.setdefault("initial_structure_fingerprint", initial) != initial:
+                        raise ValueError("Initial surface fingerprint differs.")
+                if row.setdefault("terminal_structure_fingerprint", fingerprints[i]) != fingerprints[i]:
+                    raise ValueError("Terminal surface fingerprint differs.")
+                rows.append(row)
+            surface_relaxations = tuple(rows)
+        elif any(x is not None for x in (initial_reference_atoms, interface_relaxation, surface_relaxations)):
+            raise ValueError("Only adhesion accepts relaxation declarations.")
+        evidence = cls(
+            target_interface_id=target.scientific_id, target_structure_fingerprint=fingerprint,
+            normal_contact_convention=atoms.info["calm:interface_construction"]["normal_contact_convention"],
+            area_A2=_finite_positive_area(target, convention), calculator_uid=calculator_uid,
+            calculator_status=raw.calculator_evidence["status"],
+            reference_kind=("strained_bulk" if bulk else "relaxed_isolated_surfaces" if relaxed
+                            else "unrelaxed_isolated_surfaces"),
+            reference_atoms=reference_atoms, reference_geometry_fingerprints=fingerprints,
+            vacuum_padding_A=vacuum_padding_A, interface_formula_units=interface_formula_units,
+            reference_formula_units=reference_formula_units, deformation_gradients=deformation_gradients,
+            source_formula_counts=source_formula_counts, interface_relaxation=interface_relaxation,
+            surface_relaxations=surface_relaxations,
+        )
+        _assemble_manual_references(raw, convention, evidence)
+        return evidence
 
     def __post_init__(self) -> None:
         if not isinstance(self.target_interface_id, str) or not self.target_interface_id:
@@ -520,9 +689,11 @@ def _isolated_surface_atoms(
         raise ValueError("Target in-plane cell must have finite positive area.")
     normal /= area
     positions = np.asarray(block.positions, dtype=np.float64).copy()
+    if not np.isfinite(positions).all():
+        raise ValueError(f"Target side {side.upper()} requires finite positions.")
     height = positions @ normal
     span = float(np.max(height) - np.min(height))
-    if not isfinite(span) or span <= 0:
+    if not isfinite(span) or span < 0:
         raise ValueError(f"Target side {side.upper()} has invalid normal atom span.")
     cell_height = span + 2.0 * padding
     if not isfinite(cell_height) or cell_height <= span:
@@ -791,6 +962,55 @@ def _check_isolated_cell(
         raise ValueError(f"Surface reference {side.upper()} vacuum/cell-height evidence is incompatible.")
 
 
+def _check_adhesion_relaxation(row, *, target=None, surface=False, manual=False):
+    """Check fixed-cell completion independently of truthiness or file encoding."""
+    from calm.interface.settings import RelaxSettings
+
+    settings = row.get("settings") if isinstance(row, Mapping) else None
+    if (
+        not isinstance(settings, Mapping) or settings.get("relax_cell") is not False
+        or row.get("converged") is not True
+        or row.get("status", "completed" if surface else None) != "completed"
+        or row.get("cell_fixed", not surface) is not True
+        or set(settings) != {"fmax", "steps", "relax_cell"}
+    ):
+        raise ValueError("Adhesion requires converged fixed-cell relaxation evidence.")
+    controls = RelaxSettings(**settings)
+    controls.validate()
+    if manual:
+        residuals = ("max_force_eV_per_A", "optimizer_residual_eV_per_A",
+                     "max_atomic_force_eV_per_A", "max_optimizer_residual")
+        for key in residuals:
+            if key in row:
+                value = row[key]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= controls.fmax:
+                    raise ValueError(f"Adhesion relaxation {key} must satisfy the force tolerance.")
+        reason = row.get("termination_reason", "converged")
+        reported = row.get("optimizer_reported_converged", True)
+        stopped = (reason == "residual_satisfied_after_optimizer_stop" and reported is False
+                   and any(key in row for key in residuals))
+        steps = row.get("n_steps", 0)
+        if (
+            not (stopped or (reason == "converged" and reported is True))
+            or row.get("residual_satisfied", True) is not True
+            or type(steps) is not int or not 0 <= steps <= controls.steps
+            or any(row[key] != controls.fmax or isinstance(row[key], bool)
+                   for key in ("fmax_eV_per_A", "force_tolerance_eV_per_A") if key in row)
+            or any(type(row[key]) is not int or row[key] != controls.steps
+                   for key in ("steps", "max_steps") if key in row)
+        ):
+            raise ValueError("Contradictory manual adhesion convergence evidence.")
+    if target is not None:
+        history = target.history[-1] if target.history else {}
+        if (
+            target.stage != "relaxed" or history.get("converged") is not True
+            or history.get("settings") != settings
+            or history.get("calculator_uid") != row.get("calculator_uid")
+            or (manual and row.get("reference_target_interface_id") != target.scientific_id)
+        ):
+            raise ValueError("Adhesion requires matching fixed-cell interface relaxation history.")
+
+
 def _check_calculated_surface_relaxation(reference: SurfaceReference, settings: Mapping | None) -> None:
     """An adhesion reference must meet its own fixed-cell force threshold."""
     from calm.bulk.relaxation_contract import validate_relaxation_result
@@ -804,6 +1024,7 @@ def _check_calculated_surface_relaxation(reference: SurfaceReference, settings: 
         or row.get("steps") != settings.get("steps")
     ):
         raise ValueError("Adhesion surface relaxation disagrees with its fixed-cell settings.")
+    _check_adhesion_relaxation(dict(row, settings=settings), surface=True)
     certificate = validate_relaxation_result(
         final_energy_eV=reference.total_energy_eV,
         n_steps=row.get("n_steps"),
@@ -848,13 +1069,11 @@ def _derive_surface_energy(
         )
         if target_relaxation_evidence is None:
             raise ValueError("Work of adhesion requires the converged interface RelaxationResult.")
-        if (
-            not target_relaxation_evidence.get("converged")
-            or target_relaxation_evidence.get("status") != "completed"
-            or target_relaxation_evidence.get("settings", {}).get("relax_cell")
-            or target_relaxation_evidence.get("calculator_uid")
-            != references.calculator_evidence.get("calculator_uid")
-        ):
+        _check_adhesion_relaxation(
+            target_relaxation_evidence, target=target_interface,
+            manual=references.origin == "manual_reference_settings",
+        )
+        if target_relaxation_evidence.get("calculator_uid") != energy_target_uid:
             raise IncompatibleReferenceError("Work of adhesion target relaxation evidence is incompatible.")
         target_atoms = references.interface.to_ase()
         from calm.slab.oriented.cell_contract import validate_interface_deformation_provenance
@@ -966,7 +1185,7 @@ def _derive_surface_energy(
                 )
         elif any(
             reference.convergence_evidence is None
-            or not reference.convergence_evidence.get("converged")
+            or reference.convergence_evidence.get("converged") is not True
             or reference.relaxation_settings is None
             or reference.relaxation_settings.get("relax_cell")
             or reference.convergence_evidence.get("calculator_uid") != reference_uid
@@ -1017,9 +1236,7 @@ def manual_reference_energies(
     settings: Any,
 ) -> ReferenceEnergySet:
     """Bind declared reference energies to typed scientific evidence, without calculations."""
-    from calm.interface.model import Interface
     from calm.interface.refinement.relaxation import EnergyResult
-    from calm.interface.settings import ReferenceEnergySettings
 
     if not isinstance(energy, EnergyResult):
         raise TypeError("energy must be an EnergyResult.")
@@ -1028,10 +1245,18 @@ def manual_reference_energies(
     if not isinstance(settings, ReferenceEnergySettings):
         raise TypeError("settings must be ReferenceEnergySettings.")
     settings.validate_for(convention, require_typed_evidence=True)
+    return _assemble_manual_references(energy, convention, settings.reference_evidence, settings)
+
+
+def _assemble_manual_references(energy, convention, evidence, settings=None):
+    """Validate geometry and state first. Only supplied energies produce a reference set."""
+    from calm.interface.model import Interface
+
     if convention.area_source != "authoritative_interface_area" or convention.n_interfaces != 2:
         raise ValueError("Manual references require authoritative area and n_interfaces=2.")
-    if energy.status != "completed" or not isfinite(float(energy.total_energy_eV)):
+    if energy.status != "completed":
         raise ValueError("Manual references require one completed finite target energy.")
+    ReferenceEnergySettings._finite(energy.total_energy_eV, name="target total_energy_eV")
     target = energy.interface
     if not isinstance(target, Interface) or target.candidate is None:
         raise TypeError("Manual references require a standalone candidate-built Interface.")
@@ -1041,7 +1266,6 @@ def manual_reference_energies(
         "normal_contact_convention"
     ) != "periodic_bicrystal_two_contacts":
         raise ValueError("Manual references require the corrected two-contact periodic target.")
-    evidence = settings.reference_evidence
     if not isinstance(evidence, ManualReferenceEvidence):
         raise ValueError("reference_evidence must be ManualReferenceEvidence.")
     if evidence.target_interface_id != target.scientific_id:
@@ -1076,8 +1300,14 @@ def manual_reference_energies(
             evidence.deformation_gradients, evidence.source_formula_counts,
         )):
             raise ValueError("Strained-bulk manual references require counts, formula, deformation and position geometry evidence.")
-        counts = (settings.n_formula_units_a, settings.n_formula_units_b)
-        values = (settings.bulk_a_eV_per_formula_unit, settings.bulk_b_eV_per_formula_unit)
+        for pair in (evidence.interface_formula_units, evidence.reference_formula_units,
+                     evidence.deformation_gradients, evidence.source_formula_counts):
+            if len(pair) != 2:
+                raise ValueError("Supply ordered A and B bulk evidence.")
+        counts = evidence.interface_formula_units
+        if settings is not None:
+            counts = (settings.n_formula_units_a, settings.n_formula_units_b)
+            values = (settings.bulk_a_eV_per_formula_unit, settings.bulk_b_eV_per_formula_unit)
         refs = []
         geometry = _ReferenceGeometry.from_atoms(target_atoms)
         for i, side in enumerate(("a", "b")):
@@ -1088,7 +1318,9 @@ def manual_reference_energies(
                 raise ValueError(f"Manual formula-unit count for side {side.upper()} disagrees with target.")
             if evidence.interface_formula_units[i] != counts[i]:
                 raise ValueError(f"Manual interface formula-unit evidence for side {side.upper()} is inconsistent.")
-            if evidence.reference_formula_units[i] < 1:
+            if any(isinstance(n, bool) or not isinstance(n, Integral) or n < 1 for n in (
+                evidence.reference_formula_units[i], evidence.interface_formula_units[i],
+            )):
                 raise ValueError(f"Manual reference formula-unit count for side {side.upper()} must be positive.")
             expected_atoms, expected_deformation, _ = _reference_atoms(target, side, geometry=geometry)
             reference_atoms = evidence.reference_atoms[i]
@@ -1106,6 +1338,8 @@ def manual_reference_energies(
                 raise IncompatibleReferenceError(f"Manual strained-bulk positions for side {side.upper()} are incompatible with scaled-position geometry.")
             if _formula_units(reference_atoms.numbers, formula, name=f"Reference side {side.upper()}") != evidence.reference_formula_units[i]:
                 raise ValueError(f"Manual reference formula-unit evidence for side {side.upper()} is inconsistent.")
+            if settings is None:
+                continue
             refs.append(StrainedBulkReference(
                 side=side,
                 total_energy_eV=float(values[i]) * evidence.reference_formula_units[i],
@@ -1124,6 +1358,8 @@ def manual_reference_energies(
         kind = "unrelaxed_isolated_surfaces" if convention.formula == "work_of_separation_unrelaxed_surfaces" else "relaxed_isolated_surfaces"
         if evidence.reference_kind != kind:
             raise IncompatibleReferenceError("Manual surface convention requires matching isolated-surface geometry evidence.")
+        if evidence.surface_relaxations is not None and len(evidence.surface_relaxations) != 2:
+            raise ValueError("Supply ordered A and B surface relaxation evidence.")
         if evidence.vacuum_padding_A is None or len(evidence.vacuum_padding_A) != 2:
             raise ValueError("Manual surface evidence requires vacuum padding for sides A and B.")
         refs = []
@@ -1147,12 +1383,11 @@ def manual_reference_energies(
             )
             relaxation_row = None if evidence.surface_relaxations is None else evidence.surface_relaxations[i]
             if convention.formula == "work_of_adhesion_relaxed_surfaces":
-                if relaxation_row is None:
+                if not isinstance(relaxation_row, Mapping):
                     raise ValueError("Manual adhesion requires terminal state and convergence evidence for both surfaces.")
                 if relaxation_row.get("reference_target_interface_id") != target.scientific_id or relaxation_row.get("calculator_uid") != uid:
                     raise ValueError("Manual surface relaxation evidence target/calculator is incompatible.")
-                if not relaxation_row.get("converged") or relaxation_row.get("cell_fixed") is not True or relaxation_row.get("settings", {}).get("relax_cell"):
-                    raise ValueError("Manual adhesion requires converged fixed-cell surface relaxations.")
+                _check_adhesion_relaxation(relaxation_row, surface=True, manual=True)
                 for key, expected in (
                     ("atom_numbers", initial.numbers),
                     ("initial_cell_ASE_rows_A", initial.cell.array),
@@ -1164,8 +1399,10 @@ def manual_reference_energies(
                     raise ValueError("Manual surface relaxation initial structure is not target cleavage geometry.")
                 if relaxation_row.get("terminal_structure_fingerprint") != _structure_fingerprint(observed):
                     raise ValueError("Manual surface relaxation terminal structure does not match supplied geometry.")
-            if not np.array_equal(initial.numbers, observed.numbers) or not np.array_equal(initial.cell.array, observed.cell.array):
-                raise ValueError("Manual surface relaxation changed atom membership or fixed cell.")
+                if not np.array_equal(initial.numbers, observed.numbers) or not np.array_equal(initial.cell.array, observed.cell.array):
+                    raise ValueError("Manual surface relaxation changed atom membership or fixed cell.")
+            if settings is None:
+                continue
             refs.append(SurfaceReference(
                 side=side,
                 total_energy_eV=float((settings.surface_a_total_energy_eV, settings.surface_b_total_energy_eV)[i]),
@@ -1179,16 +1416,12 @@ def manual_reference_energies(
             ))
         if convention.formula == "work_of_adhesion_relaxed_surfaces":
             interface_relaxation = evidence.interface_relaxation
-            if (
-                interface_relaxation is None
-                or interface_relaxation.get("reference_target_interface_id") != target.scientific_id
-                or interface_relaxation.get("calculator_uid") != uid
-                or not interface_relaxation.get("converged")
-                or interface_relaxation.get("status") != "completed"
-                or interface_relaxation.get("settings", {}).get("relax_cell")
-            ):
+            _check_adhesion_relaxation(interface_relaxation, target=target, manual=True)
+            if interface_relaxation.get("calculator_uid") != uid:
                 raise ValueError("Manual adhesion requires matching converged fixed-cell interface relaxation evidence.")
         manual_refs = tuple(refs)
+    if settings is None:
+        return None
     compatibility = {
         "target_interface_id": target.scientific_id,
         "target_structure_fingerprint": _structure_fingerprint(target_atoms),
@@ -1510,6 +1743,7 @@ def _validate_manual_declaration(references: ReferenceEnergySet) -> None:
     evidence, settings = record
     if not isinstance(evidence, ManualReferenceEvidence) or not isinstance(settings, Mapping):
         raise ValueError("Invalid manual reference declaration.")
+    ReferenceEnergySettings(**settings).validate_for(references.convention)
     if (
         evidence.target_interface_id != references.target_interface_id
         or evidence.area_A2 != references.compatibility.get("normalization_area_A2")
@@ -1517,6 +1751,22 @@ def _validate_manual_declaration(references: ReferenceEnergySet) -> None:
         or evidence.target_structure_fingerprint != references.compatibility.get("target_structure_fingerprint")
     ):
         raise ValueError("Manual declaration target, calculator or area is inconsistent.")
+    if evidence.reference_kind == "relaxed_isolated_surfaces":
+        declared = references.compatibility["manual_reference_evidence"]
+        _check_adhesion_relaxation(evidence.interface_relaxation, target=references.interface, manual=True)
+        if (not evidence.surface_relaxations or len(evidence.surface_relaxations) != 2
+                or declared.get("interface_relaxation") != evidence.interface_relaxation):
+            raise ValueError("Inconsistent manual adhesion relaxation declarations.")
+        recorded = declared.get("surface_relaxations")
+        if recorded is None or len(recorded) != 2:
+            raise ValueError("Missing manual surface relaxation evidence.")
+        for ref, row, stored in zip(references.references, evidence.surface_relaxations, recorded, strict=True):
+            _check_adhesion_relaxation(stored, surface=True, manual=True)
+            _check_adhesion_relaxation(row, surface=True, manual=True)
+            _check_adhesion_relaxation(ref.convergence_evidence, surface=True, manual=True)
+            if (stored != _freeze(row) or ref.convergence_evidence != stored
+                    or ref.relaxation_settings != row["settings"]):
+                raise ValueError("Inconsistent manual surface relaxation evidence.")
     for i, ref in enumerate(references.references):
         if (
             evidence.reference_geometry_fingerprints[i] != ref.structure_fingerprint

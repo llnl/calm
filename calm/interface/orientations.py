@@ -13,6 +13,7 @@ from ase import Atoms
 from calm.bulk.material import Material
 from calm.exceptions import UnsupportedOperationError
 from calm.slab.oriented._thickness import SlabThicknessLimitError
+from calm.slab.oriented.termination_identity import StackingOrderExhausted
 from calm.interface.model import CandidateCollection
 from calm.interface.results import InterfaceSearchResult
 from calm.interface.search import IncompleteSearchError, search_interfaces
@@ -78,7 +79,7 @@ def _prepare(
             surfaces = generate_surfaces(
                 bulk, miller=hkl, layers=layers, thickness=thickness
             )
-        except (SlabThicknessLimitError, UnsupportedOperationError) as exc:
+        except (SlabThicknessLimitError, StackingOrderExhausted, UnsupportedOperationError) as exc:
             prepared[hkl] = _Failure("failed", f"{type(exc).__name__}: {exc}")
             continue
         try:
@@ -193,6 +194,39 @@ class OrientationSweep:
             raise self._partial_error(partial)
         return self
 
+    def candidates(self, pairs: Selector = None) -> CandidateCollection:
+        """Pool candidates from fully retained orientation searches.
+
+        Parameters
+        ----------
+        pairs : tuple or list of tuple or None, optional
+            One ordered (A, B) pair of signed Miller triples, a nonempty list
+            of distinct pairs, or None to use the full sweep in its own order.
+
+        Returns
+        -------
+        CandidateCollection
+            Candidates in selector and original search order. Completed empty
+            searches contribute zero rows. Filter this collection before
+            computing a front with scope="collection".
+
+        Raises
+        ------
+        KeyError
+            A pair is absent from the sweep.
+        UnsupportedOperationError
+            A selected search failed, is incomplete, or has truncated results.
+        """
+        selected = self._select(pairs)
+        partial = self._partial(selected)
+        if partial:
+            raise self._partial_error(partial)
+        searches = self.searches
+        return CandidateCollection(candidate for pair in selected for candidate in searches[pair])
+
+    def __repr__(self) -> str:
+        return f"OrientationSweep({self.summary()})"
+
     def _pool(self, pairs: Selector):
         selected = self._select(pairs)
         labels = []
@@ -233,10 +267,7 @@ class OrientationSweep:
 
     def pareto(self, pairs: Selector = None) -> CandidateCollection:
         """Return exact nondominated occurrences. Refuse a partial selected population."""
-        candidates, _, partial, _ = self._pool(pairs)
-        if partial:
-            raise self._partial_error(partial)
-        return candidates.pareto(scope="collection")
+        return self.candidates(pairs).pareto(scope="collection")
 
     def plot(
         self, pairs: Selector = None, *, ax: Any = None, style: Any = None

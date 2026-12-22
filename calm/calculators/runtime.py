@@ -47,6 +47,7 @@ class ResolvedCalculator:
 def _evaluation_caches(calculator: Any) -> tuple[Any, ...]:
     """Check the entire ASE combination before changing any member."""
     from ase.calculators.calculator import BaseCalculator
+    from ase.calculators.loggingcalc import LoggingCalculator
     from ase.calculators.mixing import LinearCombinationCalculator
     from ase.calculators.singlepoint import SinglePointCalculator
 
@@ -56,6 +57,8 @@ def _evaluation_caches(calculator: Any) -> tuple[Any, ...]:
         raise CalculatorExecutionError(
             "SinglePointCalculator stores previous results. Supply a calculator that can recompute them."
         )
+    if isinstance(calculator, LoggingCalculator):
+        return (calculator, *_evaluation_caches(calculator.calculator))
     if isinstance(calculator, LinearCombinationCalculator):
         return (calculator, *(cache for child in calculator.mixer.calcs for cache in _evaluation_caches(child)))
     return (calculator,) if isinstance(calculator, BaseCalculator) else ()
@@ -166,6 +169,14 @@ def _provider_release(runtime: Any, spec: CalculatorSpec):
     if isinstance(release_name, str):
         cleaner = getattr(runtime, release_name, None)
         if callable(cleaner):
+            stage = getattr(runtime, "_calm_lammps_stage", None)
+            if stage is not None:
+                def release():
+                    try:
+                        cleaner()
+                    finally:
+                        stage()
+                return release
             return cleaner
     return None
 
@@ -188,13 +199,27 @@ def create_calculator_from_potential(potential: Any) -> ResolvedCalculator:
     spec = CalculatorSpec.from_dict(potential.to_spec())
     evidence = resolved_spec_identity_evidence(spec)
     runtime = _construct_from_snapshot(spec, potential)
+    release = _provider_release(runtime, spec)
+    if spec.family == "lammps":
+        staged = getattr(runtime, "_calm_lammps_resource_sha256", {})
+        expected = evidence.get("resource_sha256", {})
+        if staged != expected:
+            from .exceptions import CalculatorSpecError
+
+            if release is not None:
+                if hasattr(runtime, "_calm_lammps_stage"):
+                    release()
+                else:
+                    runtime.clean(force=True)
+            changed = sorted(k for k in staged.keys() | expected.keys() if staged.get(k) != expected.get(k))
+            raise CalculatorSpecError(f"LAMMPS inputs changed between identity capture and staging: {changed}")
     if spec.family == "lammps" and callable(getattr(runtime, "clean", None)):
         object.__setattr__(runtime, "calm_release_method", "clean")
     return ResolvedCalculator(
         calculator=runtime,
         ownership="owned",
         evidence=evidence,
-        _release=_provider_release(runtime, spec),
+        _release=release,
     )
 
 

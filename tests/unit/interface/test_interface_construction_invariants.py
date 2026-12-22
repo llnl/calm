@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-import types
-
 import numpy as np
 import pytest
 
@@ -13,12 +10,14 @@ from calm.interface.building._kernel import (
     _embed_2x2_in_3x3,
     _validate_inplane_orthogonal_gauge,
     _validate_supercell_matrix,
+    _wrap_interface_positions,
     build_interface_atoms,
     build_prepared_interface_atoms,
     prepare_interface_atoms,
     quantize_translation_frac,
 )
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
+from calm.structure import ase_adapter
 from oriented_slab_fixtures import current_compact_transforms
 
 
@@ -66,8 +65,6 @@ class _AtomsLike:
 
 
 def _install_fake_ase_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
-    adapter = types.ModuleType("calm.structure.ase_adapter")
-
     def make_supercell_col(atoms, matrix):
         matrix = np.asarray(matrix, dtype=int)
         determinant = int(round(np.linalg.det(matrix)))
@@ -77,15 +74,45 @@ def _install_fake_ase_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
         copied.set_cell(matrix.T @ copied.cell.array, scale_atoms=False)
         return copied
 
-    def wrap_xy_clamp_z(atoms, eps=1.0e-8):
-        scaled = atoms.get_scaled_positions(wrap=False)
-        scaled[:, :2] = np.mod(scaled[:, :2], 1.0)
-        scaled[:, 2] = np.clip(scaled[:, 2], 0.0, 1.0 - eps)
-        atoms.set_scaled_positions(scaled)
+    monkeypatch.setattr(ase_adapter, "make_supercell_col", make_supercell_col)
 
-    adapter.make_supercell_col = make_supercell_col
-    adapter.wrap_xy_clamp_z = wrap_xy_clamp_z
-    monkeypatch.setitem(sys.modules, "calm.structure.ase_adapter", adapter)
+
+@pytest.mark.parametrize("clamp_z", [False, True])
+def test_periodic_boundary_wrapping_preserves_nonperiodic_coordinates(clamp_z):
+    from ase import Atoms
+
+    cell = [[2.0, .3, 0.0], [.25, 1.5, 0.0], [.1, -.2, 4.0]]
+    noise, resolved = 1e-13, 1e-8
+    initial = [
+        [1.0, -1.4, -.2],
+        [1 - noise, .3, 1.2],
+        [1 + noise, 1 + noise, .5],
+        [-noise, .3, .5],
+        [noise, .3, .5],
+        [-3 - noise, .3, .5],
+        [4 + noise, .3, .5],
+        [1 - resolved, .3, .5],
+        [1 + resolved, .3, .5],
+        [-resolved, .3, .5],
+        [.25, .375, .625],
+    ]
+    atoms = Atoms("Cu11", scaled_positions=initial, cell=cell, pbc=(True, False, False))
+    _wrap_interface_positions(atoms, clamp_z=clamp_z)
+    actual = atoms.get_scaled_positions(wrap=False)
+    # Cartesian-to-fractional conversion on a skewed cell can introduce
+    # machine-scale noise at mathematical zero.
+    np.testing.assert_allclose(actual[:, 0], [0] * 7 + [1 - resolved, resolved, 1 - resolved, .25],
+                               atol=5e-16, rtol=0)
+    np.testing.assert_allclose(actual[:, 1:], np.array(initial)[:, 1:], atol=5e-16, rtol=0)
+
+
+@pytest.mark.parametrize("clamp_z, height", [(False, 1.0), (True, 1 - 1e-8)])
+def test_interface_wrap_leaves_normal_placement_policy_intact(clamp_z, height):
+    from ase import Atoms
+
+    atoms = Atoms("Cu", scaled_positions=[[1.0, 1 - 1e-13, 1.0]], cell=[2, 3, 4], pbc=True)
+    _wrap_interface_positions(atoms, clamp_z=clamp_z)
+    np.testing.assert_allclose(atoms.get_scaled_positions(wrap=False), [[0., 0., height]], atol=1e-15, rtol=0)
 
 
 def _identity_inputs():

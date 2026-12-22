@@ -1,13 +1,9 @@
 Slab thickness and surface export
 =================================
 
-**Count occupied planes**
-   Choose a stacking repeat count or a minimum occupied span. Four repeats can expose different numbers of planes in different crystals. :ref:`Slab thickness and vacuum <sec-planes-slab-thickness-and-vacuum>`.
-
-**Preview a cut**
-   Inspect attainable thicknesses before constructing or exporting the slab. :ref:`preview_thickness <sec-inputs-preview-thickness>`.
-
-Changing the thickness can change the termination on the far side of a slab. The examples below use LiF and Li₂O to inspect the cuts, then Cu and Ni to construct a series with fixed contact chemistry.
+Changing slab thickness can change the opposite termination. Inspect
+:ref:`the attainable cuts <sec-inputs-preview-thickness>` before comparing
+energies. The Cu/Ni example keeps the contact chemistry fixed.
 
 The :download:`standalone script <../examples/thickness.py>` runs the slab examples and exports an isolated slab.
 
@@ -16,9 +12,10 @@ The :download:`standalone script <../examples/thickness.py>` runs the slab examp
 Generate and select
 -------------------
 
-Choose the signed Miller indices in the standardized conventional cell. Changing orientation changes which translations lie in the plane. Reversing all signs reverses the normal, so check the face order again. At fixed orientation, the cut (``termination_shift``) selects the stacking sequence at the boundary. Changing the thickness can change the opposite face and the number of atoms in every candidate. Compare **both** faces and composition before attributing a change in energy to thickness alone.
-
-Start with :ref:`the LiF slab <sec-first-interface-choose-which-planes-touch>`. The :ref:`surface generation reference <sec-inputs-generate-surfaces>` gives the sizing options.
+Use signed Miller indices in the standardized conventional basis.
+Reversing the indices reverses the normal. Recheck both terminations.
+At fixed orientation,
+``termination_shift`` selects the cut. Compare both faces and composition.
 
 .. code-block:: python
 
@@ -37,9 +34,14 @@ Start with :ref:`the LiF slab <sec-first-interface-choose-which-planes-touch>`. 
    print(surface_a.miller, surface_a.termination_top)
    print(surface_a.generation["construction"])
 
-``layers`` selects the finite slab repeat count. ``thickness`` can be used instead when a target normal span is preferable. They are alternative sizing modes. By default CALM adds no vacuum. Read ``thickness_A`` for the actual atom span and ``cut_fractional`` for the cut within one stacking step. ``parent_normal_repeat_order`` counts the steps in the shortest exact normal translation of the parent lattice. ``parent_phase_steps`` is the remainder after dividing the slab's step count by that order. A zero remainder means the parent lattice closes. It does not establish equivalent interface chemistry or convergence with thickness.
+Choose either ``layers`` (stacking steps) or ``thickness`` (target span).
+Read ``thickness_A`` for the occupied span and ``cut_fractional`` for the
+cut within a step. Vacuum defaults to zero.
 
-For an A/B interface, CALM uses the selected **top face of A** and the selected **bottom face of B** as one contact. Choose both faces explicitly:
+``parent_normal_repeat_order`` counts steps in the shortest exact normal
+translation. The remainder ``parent_phase_steps`` vanishes for whole
+repeats. Closure alone establishes neither equivalent contacts nor
+thickness convergence.
 
 .. code-block:: python
 
@@ -48,18 +50,21 @@ For an A/B interface, CALM uses the selected **top face of A** and the selected 
        li2o, miller=(1, 0, 0), layers=4
    ).one(termination_bottom="O", termination_shift=1)
 
-If ``SurfaceCollection.one()`` raises ``LookupError``, compare the available faces with the request and correct or remove a conflicting criterion. For ``calm.AmbiguousSelectionError``, narrow the choices by specifying the other face or ``termination_shift``. Enumeration order is not a surface-stability ranking. CALM does not infer the physically preferred cleavage or termination.
+For ``LookupError``, remove conflicting face criteria. For
+``calm.AmbiguousSelectionError``, specify the opposite face or shift.
+Enumeration order does not rank stability. Check :doc:`molecular` for bond preservation.
 
-For a molecular crystal, :doc:`check which bonds the selected cut preserves <molecular>`.
-
-If termination classification exhausts the stacking search, CALM could not establish a periodic stacking translation within 96 repeats at a fractional tolerance of 10⁻⁸. The error identifies the Miller indices and the closest repeat, which still exceeds the tolerance. A finite slab may still be geometrically possible. Check ``miller`` against the standardized conventional basis in ``material.conventional_atoms().cell`` before considering another orientation. Increasing the slab thickness or vacuum does not change the classification bound.
+Classification requires a periodic stacking translation within 96 repeats
+at fractional tolerance 10⁻⁸. On failure, check the reported closest repeat
+and indices against ``material.conventional_atoms().cell``. A finite slab
+may still exist. Thickness and vacuum cannot extend the search.
 
 .. _sec-thickness-preview-thickness-before-building:
 
 Preview thickness before building
 ---------------------------------
 
-Use ``calm.preview_thickness`` to compare slab sizes for every registered cut. For example, the outermost atoms of Li₂O(111) can be closer together on one termination than on another, even at the same step count.
+Li₂O(111) cuts can have different occupied spans at the same step count.
 
 .. code-block:: python
 
@@ -96,9 +101,10 @@ Use ``calm.preview_thickness`` to compare slab sizes for every registered cut. F
      - 3
      - 4
 
-* ``minimum`` gives the smallest count meeting the target for that cut, allowing 0.0001 Å of numerical tolerance.
-* ``exact`` gives the first compatible count that also completes a whole number of parent lattice repeats. For shift 1 this means 18 atoms spanning 14.778 Å, well above the 7 Å request.
-* ``generation`` predicts the shared count used by ``generate_surfaces(..., thickness=7.0)``. CALM starts with an estimate from conventional plane spacing and requires every cut to meet the target.
+* ``minimum`` uses the fewest steps spanning at least the target minus 0.0001 Å.
+* ``exact`` also completes parent repeats. Shift 1 needs 18 atoms spanning 14.778 Å.
+* ``generation`` predicts the shared count from conventional plane spacing,
+  increasing it until every cut meets the target.
 
 .. figure:: _static/figures/use/oxide-thickness.svg
    :alt: Three four-step Li₂O(111) cuts aligned on their bottom planes. The two Li faces of shift 1 are closer together than the outer planes of shifts 0 and 2.
@@ -107,9 +113,10 @@ Use ``calm.preview_thickness`` to compare slab sizes for every registered cut. F
 
    The three slabs generated for the 7 Å target each contain twelve atoms per primitive surface cell. Each side view shows two in-plane repeats. The brackets measure the occupied span. The dashed line marks the requested minimum above the bottom plane.
 
-Inspect ``thickness_A``, ``overshoot_A`` and ``n_atoms`` in each size before choosing. Counts are for one primitive surface cell. If ``row["generation"]["within_layer_limit"]`` is false, automatic generation would reject the request. A small stacking shift within tolerance can still give an enormous exact repeat in the stored lattice. Check the size before using an explicit count.
-
-To build the six-step Li/Li model deliberately, use ``calm.generate_surfaces(oxide, miller=(1, 1, 1), layers=6).one(termination_shift=1)``. Previewing leaves the input unchanged and requires no project or calculator.
+Compare ``thickness_A``, ``overshoot_A`` and ``n_atoms`` per primitive cell.
+Small stacking offsets can give large exact repeats. Automatic generation
+rejects ``within_layer_limit=False``. For the six-step Li/Li model, use
+``calm.generate_surfaces(oxide, miller=(1, 1, 1), layers=6).one(termination_shift=1)``.
 
 .. _sec-thickness-use-surfaces-directly-or-save-them:
 
@@ -137,7 +144,7 @@ For a study that must be reopened, save the exact inputs:
 Build a dense periodic bicrystal
 --------------------------------
 
-CALM keeps **c** perpendicular to the **a–b** plane even for (111) layers that stack with a lateral offset. The in-plane vectors **a** and **b** can meet at an oblique angle.
+The **c** vector stays normal to the possibly oblique **a–b** plane.
 
 .. code-block:: python
 
@@ -149,14 +156,17 @@ CALM keeps **c** perpendicular to the **a–b** plane even for (111) layers that
    bicrystal = matches.best.build(alpha=0.5, gap=2.4, translation=(0.2, 0.35))
    print(bicrystal.to_ase().cell)
 
-Here the Cu top and Ni bottom are 2.4 Å apart. The Ni top and Cu bottom are also 2.4 Å apart across the periodic boundary. Set ``periodic_gap`` only to change the second spacing. For example, ``cu`` has two of the three steps in an FCC (111) repeat. Its **c** axis is normal to the surface, yet the parent stacking has not returned to its starting position.
+Both gaps are 2.4 Å. Set ``periodic_gap`` to vary the boundary gap.
+Despite the normal **c** axis, two Cu steps leave the three-step FCC (111)
+stacking sequence incomplete.
 
 .. _sec-thickness-grow-cu-without-changing-either-contact:
 
 Grow Cu without changing either contact
 ---------------------------------------
 
-Keep Ni(111) at three steps. Add one full ABC repeat of Cu(111) at a time so that both Cu faces return to the same stacking phase. Here we use a single in-plane cell on each side and hold the strain partition, registry and gaps fixed.
+Hold Ni(111) at three steps and add whole Cu(111) ABC repeats to preserve
+both faces. Fix the primitive cells, strain partition, registry and gaps.
 
 .. code-block:: python
 
@@ -202,17 +212,13 @@ Keep Ni(111) at three steps. Add one full ABC repeat of Cu(111) at a time so tha
      - 16.674
      - 12
 
-All six matches share the same Cu map but differ in how they orient Ni.
-Geometric ranking alone cannot guarantee the registry shown here.
-Selecting both maps and unpacking ``(match,)`` requires exactly one match.
+All six matches share the Cu map. Select both maps and unpack ``(match,)``
+to require a unique Ni orientation. Check rotations and compare both
+contacts in a common frame before comparing energies.
 
-Before comparing energies, verify the maps and rotations and compare
-the species and positions at **both** contacts in a common frame.
-If you add just one Cu step and realign the first contact, the registry
-across the periodic boundary can change even when both gaps still
-measure 2.4 Å.
-
-The four-plane comparison below adjusts the Ni translation to restore the interior registry of the three-plane model. Follow the top two rows across the periodic contact. The first Cu plane of the next repeat now sits directly above the last Ni plane.
+Adding one Cu plane and realigning Ni restores the interior registry but
+changes the periodic contact. In the four-plane model the next Cu plane
+sits above the last Ni plane despite unchanged gaps.
 
 .. figure:: _static/figures/use/cu-stacking.svg
    :alt: With three or six Cu planes the next Cu image occupies site A above Ni at C. With four Cu planes both occupy site C.
@@ -238,7 +244,9 @@ The ``thickness`` target measures the distance between the outermost atomic plan
    except ValueError as error:
        print(error)
 
-Ten Cu(210) steps span only 7.265 Å. The error reports that shift 0 needs 11 steps, exceeding ``max_n_layers=10``. If you want exactly 11 steps, use ``layers=11`` **instead of** ``thickness``. This satisfies the span but changes the stacking phase. For whole repeats of this Cu(210) lattice the next choice is 20 steps, spanning 15.337 Å. Check the resulting atom count before committing to the larger model.
+Ten Cu(210) steps span 7.265 Å. Shift 0 needs 11, exceeding ``max_n_layers=10``.
+Replacing ``thickness`` with ``layers=11`` changes the stacking phase.
+The next whole repeat needs 20 steps (15.337 Å). Check its atom cost.
 
 .. _sec-thickness-export-an-isolated-slab:
 
@@ -254,9 +262,10 @@ Request padding explicitly for a separate surface calculation.
    ).one()
    calm.export(isolated, "Cu111.POSCAR", metadata="json")
 
-The POSCAR retains 8 Å on each side, giving 16 Å between periodic images. The companion records the construction and exported atom order. With no added padding, ``surface.vacuum`` can still include a natural interlayer spacing across the cell boundary. Neither spacing sets the bicrystal gaps.
-
-For work of separation or adhesion, CALM isolates the actual interface blocks. :ref:`Set reference_vacuum when evaluating the references <sec-relaxation-choose-and-calculate-references>`. It defaults to 10 Å per side, independent of surface generation.
+The POSCAR has 8 Å padding per side (16 Å between images).
+Even without padding, ``surface.vacuum`` can include a natural interlayer
+spacing. Bicrystal gaps and :ref:`reference_vacuum <sec-relaxation-choose-and-calculate-references>`
+(default 10 Å per side) are independent.
 
 Function reference
 ------------------

@@ -7,9 +7,9 @@ projects, database sessions, identifiers, plotting or optional providers.
 ## Establish the scope
 
 - Inspect `git status --short --branch` and preserve existing work. Stay on
-  the assigned branch. `develop/v1.1` is the provisional integration branch.
-  Use `v1.0.0` as the scientific regression baseline. Identify revisions by
-  commit when comparing results. The branch name does not select a release.
+  the assigned branch. `main` is the active development and integration branch.
+  This implies no v2.0 tag or release. Use `v1.0.0` as the scientific regression
+  baseline. Identify revisions by commit when comparing results.
 - Read only the relevant contract, implementation and tests. Distinguish
   proposed, approved and implemented behavior. The project redesign calls
   for no v1 compatibility layer or legacy database migration. Leave existing
@@ -25,6 +25,39 @@ projects, database sessions, identifiers, plotting or optional providers.
   environments and generated outputs from general discovery. Use disposable
   copies for storage tests. Never copy credentials or personal provider,
   model, agent or environment settings into the checkout.
+
+## Protect the root README
+
+Keep the official title `# CALM: Canonicalized Affine-invariant Lattice Matching for Interface Modeling` and the
+`## Development and support`, `## Contributing` and `## License` sections
+in the root `README.md`. Preserve the institutional wording, public support
+information, PEP 8 requirement and expectations for unit, documentation
+and package build tests. Operational details such as the pull request
+destination, support URLs and build commands may track the repository.
+
+Even during documentation consolidation or cleanup, do not remove,
+relocate, paraphrase or replace mandatory attribution, legal or support
+text with Sphinx links or other material unless Stephen explicitly approves
+the specific change. Keep the approved License section verbatim, including
+both links, the contribution terms, SPDX identifier and LLNL code.
+
+```markdown
+## License
+
+CALM is distributed under the terms of the [MIT License](LICENSE). See [MIT License](LICENSE) and [NOTICE](NOTICE) for details.
+
+All new contributions must be made under the MIT license.
+
+SPDX-License-Identifier: MIT
+
+LLNL-CODE-2024998
+```
+
+Before merging or recommending merge of any README or documentation
+change, review the root `README.md` diff against the approved content
+(`git show 682e096:README.md` and any subsequent specific approvals).
+Run `python -m pytest -q tests/repository/test_root_readme.py` and
+resolve any discrepancy before proceeding.
 
 ## Find the source of truth
 

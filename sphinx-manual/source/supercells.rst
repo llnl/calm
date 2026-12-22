@@ -1,7 +1,7 @@
 Surface supercells and basis reduction
 ======================================
 
-For a runnable example, see :doc:`the 88-atom search <matching>`. The API entry for :ref:`SearchSettings <sec-search-api-searchsettings>` lists the corresponding inputs or result fields.
+In the :doc:`88-atom example <matching>`, :ref:`SearchSettings <sec-search-api-searchsettings>` bounds the supercell indices.
 
 A surface supercell specifies a larger repeat of the same lattice. Repeats with the same area and atom count can have different shapes and admit different matches.
 

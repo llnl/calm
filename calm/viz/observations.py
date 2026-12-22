@@ -21,6 +21,7 @@ class Observations:
     units: dict
     labels: dict
     note: str = ""
+    origins: tuple[Any, ...] = ()
 
 
 def _data(kind, rows, sources, x, y, title, *, note="", units=None, labels=None):
@@ -149,7 +150,7 @@ def matching_rows(items, rows, kind, x, y, scope=None):
         labels={
             "n_atoms_estimate": "Atom count",
             "strain": "Maximum absolute Hencky strain",
-            "d_cell": "Lattice distance d_cell",
+            "d_cell": "Lattice distance d_cell (dimensionless)",
             "miller_a": "Side A (hkl)",
             "miller_b": "Side B (hkl)",
             "face_a": "Side A · material and (hkl)",

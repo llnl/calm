@@ -3,6 +3,7 @@
 from os.path import relpath
 from pathlib import Path
 
+# To import your own cell, see README.md and ../recipes/ionic_interface.py.
 import calm
 
 

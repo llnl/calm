@@ -45,8 +45,8 @@ REQUIRED_OPERATIONS = {
     ),
     "compare-candidates-select": (
         "project.save(", "read_only=True", "project.candidates(", "matches.count()",
-        'where("is_pareto", "==", True)', 'order_by("rank").limit(5).page()', "if not shortlist:",
-        "project.load(shortlist[0])", "selected.build(",
+        'where("is_pareto", "==", True)', 'front.order_by("rank").limit(5).to_rows()', "if not shortlist:",
+        'selected = search.by_occurrence_id(shortlist[0]["occurrence_id"])', "selected.build(",
     ),
     "compare-candidates-export": ("calm.export(", "candidates.write_table(", "search.plot(", "plt.close("),
     "refine-configure-materials": ("Potential(", "optimize_bulk(", "result.require_converged()", "surfaces.append("),

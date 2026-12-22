@@ -124,14 +124,14 @@ class Potential:
     def to_spec(self) -> dict[str, Any]:
         """Return the exact current CalculatorSpec mapping without importing backends."""
 
-        from calm.calculators.spec import CalculatorSpec
+        from calm.calculators.spec import CalculatorSpec, _MORSE_NEIGHBORS
 
         return {
             "schema_version": 1,
             "family": self.family,
             "model": self.model,
             "version": None,
-            "source": None,
+            "source": _MORSE_NEIGHBORS if (self.family, self.model) == ("ase", "Morse") else None,
             "device": self.device,
             "dtype": self.options["worker"]["dtype"] if "worker" in self.options else None,
             "options": (

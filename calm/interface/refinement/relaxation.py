@@ -14,6 +14,7 @@ from calm.operations.observation import ObservableInput, observed
 from calm.operations.retention import Capture, Retained, final_values
 from calm.calculators._output import calculator_execution, scalar_energy_eV
 from calm.calculators.exceptions import CalculatorExecutionError
+from calm.calculators.identity import require_consistent_resources
 from calm.calculators.runtime import attach_calculator, resolve_calculator
 from calm.interface.building._kernel import _embed_2x2_in_3x3
 from calm.bulk.relaxation_contract import (
@@ -124,8 +125,7 @@ class EnergyResult(Plottable, ObservableInput):
 
     def __post_init__(self, _measurement: Retained | None) -> None:
         object.__setattr__(self, "retained", _measurement)
-        if not np.isfinite(float(self.total_energy_eV)):
-            raise ValueError("EnergyResult total_energy_eV must be finite.")
+        scalar_energy_eV(self.total_energy_eV, nonfinite_message="EnergyResult total_energy_eV must be finite.")
         if self.status != "completed":
             raise ValueError("EnergyResult status must be completed.")
         object.__setattr__(self, "calculator_evidence", _freeze_evidence(self.calculator_evidence))
@@ -137,8 +137,8 @@ class EnergyResult(Plottable, ObservableInput):
         )
 
 
-def _optimized_calculator_ids(interface: Any) -> set[str]:
-    identifiers: set[str] = set()
+def _optimized_calculators(interface: Any) -> dict[str, Any]:
+    sources = {}
     for side, surface in (("A", interface.surface_a), ("B", interface.surface_b)):
         material = surface.material
         optimization = material.optimization
@@ -147,8 +147,8 @@ def _optimized_calculator_ids(interface: Any) -> set[str]:
         calculator = optimization.get("calculator", {})
         uid = calculator.get("calculator_uid")
         if calculator.get("status") == "identified" and isinstance(uid, str):
-            identifiers.add(uid)
-    return identifiers
+            sources[f"Source bulk {side}"] = calculator
+    return sources
 
 
 def _resolved_settings(settings: RelaxSettings | None, controls: dict[str, Any]) -> RelaxSettings:
@@ -278,12 +278,13 @@ def relax_interface(
     with Capture(retention, trajectory) as capture, resolve_calculator(
         calculator=calculator, potential=potential
     ) as resolved:
-        expected = _optimized_calculator_ids(interface)
+        sources = _optimized_calculators(interface)
         uid = resolved.evidence.get("calculator_uid")
         if resolved.evidence.get("status") != "identified":
             raise ValueError("Interface relaxation requires identified calculator evidence.")
-        if expected and expected != {uid}:
+        if any(source["calculator_uid"] != uid for source in sources.values()):
             raise ValueError("Relaxation calculator is incompatible with optimized source bulks.")
+        require_consistent_resources(resolved.evidence, sources)
         atoms = interface.to_ase()
         from calm.slab.oriented.cell_contract import INTERFACE_DEFORMATION_ACCOUNTING_INFO_KEY
 

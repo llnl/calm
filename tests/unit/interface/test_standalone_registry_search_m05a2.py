@@ -553,6 +553,17 @@ def test_registry_trace_csv_export_is_explicit(tmp_path, candidate):
         result.write_table(destination)
     with pytest.raises(ValueError, match=".csv extension"):
         result.write_table(tmp_path / "registry.json")
+    import calm
+
+    before = destination.read_bytes()
+    with pytest.raises(TypeError, match="overwrite"):
+        result.write_table(destination, overwrite="False")
+    assert destination.read_bytes() == before
+    with calm.open_project(tmp_path / "study"):
+        with pytest.raises(ValueError, match="outside"):
+            result.write_table(tmp_path / "study" / "nested" / "trace.csv")
+    with calm.open_project(tmp_path / "study", create=False):
+        pass
 
 
 def test_registry_requires_matching_calculator_ownership(candidate):

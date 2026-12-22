@@ -200,7 +200,8 @@ def test_partial_and_truncated_scopes(tmp_path):
             assert study.extend(PAIRS[:2]).reused_pairs == (PAIRS[1],)
             assert run.call_count == 1
         p.save(partial.searches[PAIRS[0]], name="100-110")
-        assert len(study.compare([PAIRS[1]]).pareto()) == 1
+        complete = study.compare([PAIRS[1]])
+        assert len(complete.pareto()) == len(complete.where(n_atoms=(None, 48)).pareto()) == 1
         with pytest.raises(calm.UnsupportedOperationError, match="truncated"):
             study.compare(PAIRS[:2])
         with pytest.raises(calm.UnsupportedOperationError, match="truncated"):
@@ -386,3 +387,209 @@ def test_strain_norm_round_trip_across_nine_pairs(tmp_path):
                 assert exact.where("strain_norm", "==", value).count() == 1
                 assert exact.where("strain_norm", "<=", value).count() == 1
         assert offset == 189
+
+
+def test_detached_plot_freezes_exact_named_positions(tmp_path, fresh):
+    pytest.importorskip("matplotlib")
+    from matplotlib import pyplot as plt
+    from matplotlib.backend_bases import MouseEvent
+
+    path = tmp_path / "study"
+    with calm.open_project(path) as project:
+        project.save(fresh.searches[PAIRS[1]], name="retire")
+        for name in ("100-110", "alias"):
+            project.save(fresh.searches[PAIRS[0]], name=name)
+        project.save(fresh.searches[PAIRS[-1]], name="110-111")
+        study = project.orientations("").compare([PAIRS[0], PAIRS[-1]])
+        repeated = project.compare_searches(["100-110", "alias", "100-110"])
+        assert "6 matches" in repr(repeated) and len(repr(repeated)) < 160
+        retired = project.compare_searches(["retire"])
+    with patch("calm.interface.orientations.search_interfaces", side_effect=AssertionError):
+        view = repeated.plot()
+        marker = study.plot().enable_selection()
+        assert "empty: 110-111" in marker.data.title
+        stale = retired.plot()
+        try:
+            with calm.open_project(path, create=False) as project:
+                with pytest.raises(ValueError):
+                    view.save_selection(project, "empty")
+                view.select_point(*view.points[0])
+                assert view.selected_indices == (0, 2, 4)
+                view.save_selection(project, "exact")
+                view.enable_selection()
+                canvas = view.figure.canvas
+                canvas.draw()
+                x, y = view.axes.transData.transform(view.points[0])
+                canvas.callbacks.process("button_press_event", MouseEvent("button_press_event", canvas, x, y, button=1))
+                assert view.selected_indices == (0, 1)
+                view.save_selection(project, "repeated-click")
+                view.select_rectangle(0, 0, 40, 1)
+                assert view.selected_indices == tuple(range(6))
+                view.rows[0]["search"] = "fake"
+                with pytest.raises(TypeError):
+                    project.create_selection("bare", view.selected)
+                view.save_selection(project, "box")
+                canvas = marker.figure.canvas
+                canvas.draw()
+                x, y = marker.axes.transData.transform(marker.points[0])
+                canvas.callbacks.process("button_press_event", MouseEvent("button_press_event", canvas, x, y, button=1))
+                assert marker.selected_indices == (0, 1)
+                marker.save_selection(project, "ties")
+                stale.select_point(*stale.points[0])
+                project.apply_cleanup(project.preview_cleanup(names=["retire"]))
+                with pytest.raises((KeyError, calm.ProjectPersistenceError)):
+                    stale.save_selection(project, "stale")
+                assert {"empty", "bare", "stale"}.isdisjoint(project.names())
+            with calm.open_project(tmp_path / "other") as other:
+                with pytest.raises(ValueError):
+                    view.save_selection(other, "foreign")
+                assert not other.names()
+            with calm.open_project(path, read_only=True) as project:
+                assert ids(project.load("ties").load_all()) == ids(marker.selected)
+                assert ids(project.load("repeated-click").load_all()) == ids(marker.selected)
+                models = [candidate.build() for candidate in marker.selected]
+                models += [models[0], models[0].candidate.build(gap=2.5)]
+                calm.export(models, tmp_path / "models", metadata="json")
+                assert calm.verify_export(tmp_path / "models", source=models)
+                with pytest.raises(ValueError, match="index 0"):
+                    calm.verify_export(tmp_path / "models", source=[models[1], *models[1:]])
+                assert ids(project.load("exact").load_all()) == ids(view.selected[::2])
+                saved = project.load("box")
+                assert [(e.search, e.ordinal) for e in saved.page()] == [
+                    (name, i) for name in repeated.names for i in (0, 1)
+                ]
+                for a, b in zip(saved.load_all(), view.selected, strict=True):
+                    assert a.supercell_a.tolist() == b.supercell_a.tolist()
+                    assert a.supercell_b.tolist() == b.supercell_b.tolist()
+                    assert a.build().scientific_id == b.build().scientific_id
+        finally:
+            for plot in (view, marker, stale):
+                plt.close(plot.figure)
+
+
+def test_filtered_comparison_reopens_exact_alias_positions(tmp_path):
+    from matplotlib import pyplot as plt
+
+    path = tmp_path / "nine"
+    pairs = list(product((X, Y, Z), repeat=2))
+    settings = calm.SearchSettings(
+        max_supercell_index=8, max_atoms=1000, max_candidates=250, max_principal_strain=.15,
+    )
+    with calm.open_project(path) as project:
+        study = project.orientations("", *bulks(), layers=3, settings=settings)
+        study.extend(pairs)
+        names = [study.search_name(pair) for pair in pairs]
+        project.save(project.load(names[1]), name="alias")
+        repeated = names + ["alias", names[1]]
+        source_ids = {
+            (name, entry.ordinal): entry.exact_id()
+            for name in dict.fromkeys(repeated)
+            for entry in project.candidates(search=name, occurrences=True).page(limit=200)
+        }
+        original = study.compare(pairs)
+        pool = project.compare_searches(repeated)
+        expected = [
+            (name, i, candidate)
+            for name in repeated for i, candidate in enumerate(project.load(name))
+            if candidate.k_b <= 5
+        ]
+        project.create_selection("fixed", [project.candidates(search=names[0]).page()[0]])
+        before = project.names()
+        fixed_id = project.lineage("fixed").root_content_id
+
+    with patch("calm.interface.orientations.search_interfaces", side_effect=AssertionError):
+        eligible = original.where(k_b=(None, 5))
+        assert len(original.candidates) == 189
+        assert len(original.pareto().where(k_b=(None, 5))) == 5
+        assert len(eligible.candidates) == 65 and len(eligible.pareto()) == 6
+        expected_front = [c for c, keep in zip(eligible.candidates, _oracle(eligible.candidates), strict=True) if keep]
+        assert ids(eligible.pareto()) == ids(expected_front)
+        with pytest.raises(ValueError, match="Unknown"):
+            eligible.where(unknown=2)
+        with pytest.raises(ValueError, match="filter"):
+            eligible.where(k_b=500).plot()
+        subset = pool.where(k_b=(None, 5))
+        assert subset.names == tuple(repeated)
+        assert len(subset.candidates) == 103 and len(subset.pareto()) == 8
+        assert ids(subset.candidates) == ids(c for _, _, c in expected)
+        assert [r["search"] for r in subset.to_rows()] == [n for n, _, _ in expected]
+        assert len(subset.where(n_atoms=(None, 30)).candidates) == sum(c.n_atoms <= 30 for _, _, c in expected)
+        view = subset.plot()
+        try:
+            assert sum(row["in_front"] for row in view.rows) == 8
+            view.select_rectangle(0, 0, 30, .1)
+            selected = [(n, i, c) for n, i, c in expected if c.n_atoms <= 30 and c.d_cell <= .1]
+            assert len(selected) == len(view.selected) == 13
+            with calm.open_project(path, create=False) as project:
+                assert project.names() == before
+                view.save_selection(project, "picked")
+                view.select_rectangle(-1, -1, 1000, 1)
+                view.save_selection(project, "all-eligible")
+            with calm.open_project(path, read_only=True) as project:
+                assert project.lineage("fixed").root_content_id == fixed_id
+                for name, wanted in (("picked", selected), ("all-eligible", expected)):
+                    saved = project.load(name)
+                    entries = saved.page(limit=200)
+                    assert [e.details["selection_position"] for e in entries] == list(range(len(wanted)))
+                    assert [(e.search, e.ordinal, e.exact_id()) for e in entries] == [
+                        (n, i, source_ids[n, i]) for n, i, _ in wanted
+                    ]
+                    for loaded, (_, _, candidate) in zip(saved.load_all(), wanted, strict=True):
+                        assert loaded.occurrence_id == candidate.occurrence_id
+                        assert loaded.supercell_a.tolist() == candidate.supercell_a.tolist()
+                        assert loaded.supercell_b.tolist() == candidate.supercell_b.tolist()
+        finally:
+            plt.close(view.figure)
+
+
+def test_filtered_links_require_exact_origins(tmp_path, fresh):
+    from matplotlib import pyplot as plt
+
+    def setup(path):
+        with calm.open_project(path) as project:
+            for name in ("one", "alias"):
+                project.save(fresh.searches[PAIRS[0]], name=name)
+            project.save(fresh.searches[PAIRS[-1]], name="empty")
+            return project.compare_searches(["one", "alias", "empty"])
+
+    path = tmp_path / "first"
+    first = setup(path)
+    other = setup(tmp_path / "other")
+    with calm.open_project(path, create=False) as project:
+        reversed_names = project.compare_searches(["alias", "one"])
+        project.save(fresh.searches[PAIRS[1]], name="retire")
+        transient = project.compare_searches(["one", "retire", "empty"])
+    views = [cmp.where(supercell_a=A, supercell_b=B).plot() for cmp in (first, first, reversed_names, other)]
+    view, same, reverse, foreign = views
+    try:
+        stale = transient.where(n_atoms=(None, 48)).plot()
+        views.append(stale)
+        stale.select_rectangle(0, 0, 100, 1)
+        narrowed = transient.where(supercell_a=A, supercell_b=B).plot()
+        views.append(narrowed)
+        assert "empty: empty" in narrowed.data.title
+        assert "filtered out: retire" in narrowed.data.title
+        assert "empty: empty" in view.data.title
+        view.rows[0]["search"] = "edited"
+        view.link(same)
+        for wrong in (reverse, foreign):
+            with pytest.raises(ValueError, match="ordered"):
+                view.link(wrong)
+        same.select_rectangle(0, 0, 100, 1)
+        assert view.selected_indices == (0, 1)
+        with calm.open_project(path, create=False) as project:
+            selection = view.save_selection(project, "exact")
+            saved = selection.plot("tradeoff")
+            views.append(saved)
+            view.link(saved)
+            assert saved.selected_indices == (0, 1)
+            foreign.select_rectangle(0, 0, 100, 1)
+            with pytest.raises(ValueError):
+                foreign.save_selection(project, "foreign")
+            project.apply_cleanup(project.preview_cleanup(names=["retire"]))
+            with pytest.raises((KeyError, calm.ProjectPersistenceError)):
+                stale.save_selection(project, "retired")
+            assert {"foreign", "retired"}.isdisjoint(project.names())
+    finally:
+        for plot in views:
+            plt.close(plot.figure)

@@ -144,7 +144,7 @@ class Plot(Interactive):
         ax.set_title(data.title, loc="left", pad=12, weight="bold")
         if kind in ("pareto", "orientation_sweep"):
             ax.set_xlabel("Atom count")
-            ax.set_ylabel("Cell mismatch")
+            ax.set_ylabel("Cell mismatch d_cell (dimensionless)")
             if not self.rows:
                 ax.text(
                     0.5,
@@ -408,7 +408,7 @@ def plot(
     return _render(observations(source, kind, x, y, scope), ax, style, full)
 
 
-def plot_sweep(candidates, front, labels, partial, count, *, ax, style, searches=None):
+def plot_sweep(candidates, front, labels, partial, count, *, ax, style, searches=None, origins=(), empty=(), excluded=()):
     """Attach requested pair labels and collection membership to matching observations."""
     from dataclasses import replace
 
@@ -430,10 +430,14 @@ def plot_sweep(candidates, front, labels, partial, count, *, ax, style, searches
         for row, name in zip(data.rows, searches, strict=True):
             row.update(group=name, search=name)
         scope = f"{count} saved search" + ("es" if count != 1 else "")
+    if empty:
+        scope += " · empty: " + ", ".join(empty)
+    if excluded:
+        scope += " · filtered out: " + ", ".join(excluded)
     if partial:
         scope += " · partial (" + ", ".join(dict.fromkeys(partial)) + ")"
     return _render(
-        replace(data, kind="orientation_sweep", title=f"Retained matches · {scope}"),
+        replace(data, origins=origins, kind="orientation_sweep", title=f"Retained matches · {scope}"),
         ax,
         style,
         True,

@@ -1,22 +1,19 @@
 Export and reproducibility
 ==========================
 
-**Export coordinates or a table**
-   Select a named object or an ordered set of rows and write outside the project. :ref:`export <sec-exceptions-export>`.
-
-**Verify inputs and outputs**
-   Save a manifest and check it with the same calculator declaration when needed. :ref:`verify_manifest <sec-exceptions-verify-manifest>`.
-
-Create ``geometry.calm`` and ``cu-emt.calm`` using the first two examples in :doc:`projects`. Exported coordinates can be read by other atomistic simulation tools. Keep the manifest to identify the saved calculation.
-
-The :download:`standalone script <../examples/exports.py>` creates the copper projects, exports structures and verifies the manifests.
+Run :download:`exports.py <../examples/exports.py>` to create the
+:doc:`copper projects <projects>`, export their structures and verify the manifests.
 
 .. _sec-exports-export-files:
 
 Export files
 ------------
 
-Use ``calm.export()`` for a single POSCAR, a batch of structures, a CSV table or a Matplotlib figure. Choose a path outside the project directory. The return value is a tuple of absolute paths, with the requested outputs first and any companions last. Existing files are protected.
+Export a POSCAR, batch, CSV or figure outside the project. ``calm.export()``
+returns absolute paths, outputs first and companions last. Existing paths
+raise ``FileExistsError``. Candidate, search and registry ``write_table()``
+calls also publish complete CSV files outside projects. Pass ``overwrite=True``
+only to replace an existing file.
 
 .. code-block:: python
 
@@ -31,16 +28,24 @@ Use ``calm.export()`` for a single POSCAR, a batch of structures, a CSV table or
        table, = calm.export(view, "outputs/structures.csv")
        batch = [project.load(entry) for entry in view]
        files = calm.export(batch, "outputs/cells", metadata="yaml", track_in=project)
+       calm.verify_export("outputs/cells", source=batch)
        print(table, files, project.history("cu-interface")[-1]["files"])
 
-A batch keeps the supplied order, including repeats. Filenames start at ``000000.POSCAR``. Build candidates explicitly before exporting. Within a POSCAR, CALM groups atoms by species. Use the companion's zero-based ``output_to_source`` array to map each file position to its original atom. Check the cell, periodicity and supported constraints when transferring to another code. POSCAR cannot preserve arbitrary ASE arrays or nested metadata.
+Use a fresh directory outside the project for each batch. Build candidates
+first. Verify the original sequence including repeats,
+starting at ``000000.POSCAR``. CALM checks the numbered files and their
+:ref:`companions <sec-exports-export-multiple-results>`, ignoring unrelated files.
+
+POSCAR groups atoms by species. The zero-based ``output_to_source``
+permutation recovers the original order. Check periodicity and constraints
+before transfer. Arbitrary ASE arrays and nested metadata do not survive.
 
 .. _sec-exports-check-a-poscar-against-its-saved-build:
 
 Check a POSCAR against its saved build
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Using ``root``, ``saved`` and ``chosen`` from :ref:`the reopened lesson <sec-projects-recover-the-match-used-in-a-build>`, verify that the file matches its companion and that the companion refers to the chosen build. Run these checks before transferring the coordinates.
+Use ``root``, ``saved`` and ``chosen`` from :ref:`the reopened lesson <sec-projects-recover-the-match-used-in-a-build>`.
 
 .. code-block:: python
 
@@ -49,9 +54,11 @@ Using ``root``, ``saved`` and ``chosen`` from :ref:`the reopened lesson <sec-pro
    member, = calm.read_export_metadata(path.with_suffix(".vasp.json"))["members"]
    assert member["occurrence_id"] == chosen.occurrence_id
 
-Verification checks the checksum, scientific and occurrence IDs, site permutation,
-species order, cell and Cartesian positions against the original structure.
-The absolute coordinate tolerance is 10⁻¹⁰ Å. Use a single JSON or YAML
+Verification checks the checksum, scientific and occurrence IDs, species order,
+cell and Cartesian positions against the original structure. Each entry in
+``output_to_source`` must be the exact zero-based integer index of the source
+site. The absolute coordinate tolerance is 10⁻¹⁰ Å. Verification leaves
+Selective Dynamics constraints unchecked. Use a single JSON or YAML
 companion beside the POSCAR. See :ref:`export formats and options <sec-exceptions-export>`.
 
 .. _sec-exports-export-multiple-results:
@@ -59,22 +66,27 @@ companion beside the POSCAR. See :ref:`export formats and options <sec-exception
 Export multiple results
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-Omit ``metadata`` to write only the requested files. With ``"json"`` or ``"yaml"``, a batch has one ``metadata.json`` or ``metadata.yaml`` by default. Pass ``per_member=True`` for one companion per structure. CALM writes JSON companions with two-space indentation and keeps symbols such as Å and Li₂O readable. Companions use relative filenames and include SHA-256 checksums.
+With ``metadata="json"`` or ``"yaml"``, a batch has one ``metadata.json``
+or ``metadata.yaml`` containing relative filenames and SHA-256 checksums.
+Use ``per_member=True`` for adjacent companions. Omit ``metadata`` for data alone.
 
-CSV exports use the supplied rows in order. Missing columns on a CALM page become empty cells. For a figure, use ``calm.export(figure, "outputs/plot.pdf")`` with the desired file extension.
+CSV preserves row order and leaves missing page fields blank. A figure’s
+extension sets its format, e.g. ``calm.export(figure, "outputs/plot.pdf")``.
 
-Tracking is optional. ``track_in=project`` logs paths, checksums and links to already saved inputs, including positions loaded from a selection. CALM publishes the requested data files first, then their companions, and records tracking only after all files are present. Each filename is created without replacing an existing file. A multi-file export can be interrupted between files.
-
-After an interruption, treat the output as incomplete until you have checked every requested path. For example, a POSCAR exported with ``metadata="json"`` needs ``POSCAR.json`` beside it. Check each member's filename and SHA-256 against the companion and confirm the expected member count. Compare the ordered ``scientific_id`` and ``occurrence_id`` values, where available, with your requested structures. For per-member metadata check every companion. Without metadata, compare with the original input list. If tracking was requested, match the export entry in ``project.history()`` by directory, filenames and checksums. A complete set of files can exist before history is committed. If you cannot identify the output confidently, retry.
-
-Keep the original files and any hidden staging directory in place. Once the original process has stopped, retry from the same saved inputs in a fresh, empty directory such as ``outputs/retry-1/POSCAR``. Check the returned paths before using them. Existing paths cause a ``FileExistsError``.
+With ``track_in=project``, CALM writes data, then companions, then history.
+After interruption, verify the export above or compare files with the
+original inputs if metadata is absent. Separately check ``project.history()``
+for paths, checksums and source links, including selection positions.
+Preserve uncertain files and hidden staging directories. Once writing stops,
+retry with the same inputs in a fresh directory.
 
 .. _sec-exports-check-reproducibility:
 
 Check reproducibility
 ---------------------
 
-Use the copper energy project and its ASE EMT calculator. Export one saved result by name or inventory entry. Omit ``result`` for the entire project. Use a ``.gz`` suffix for compressed JSON Lines.
+Select a result by name or inventory entry. Omit ``result`` for the full
+EMT project. A ``.gz`` suffix compresses the JSON Lines file.
 
 .. code-block:: python
 
@@ -87,18 +99,27 @@ Use the copper energy project and its ASE EMT calculator. Export one saved resul
        print(report["status"], report["counts"])
        print([item for item in report["checks"] if item["status"] != "match"])
 
-The selected manifest includes the exact inputs, retained calculation evidence and relevant attempts. It identifies positions in originating searches and selections. Export the full study to retain other members, prior versions and separate exports.
+A selected manifest includes inputs, evidence, relevant attempts and
+positions in searches and selections. Export the full study for other
+members, earlier versions and separate exports.
 
-Verify trusted files only. CALM checks internal fingerprints and file checksums, compares software and effective calculator settings and reads referenced files without running calculations. Pass ``remap={"/old/models": "/new/models"}`` to relocate a specific directory. Omit the potential for a geometry project. Missing evidence, including unidentified model weights, yields ``unverifiable``. A known difference takes precedence and yields ``mismatch``. Corrupt documents raise an exception. A ``match`` describes recorded evidence and cannot guarantee identical numerical results or establish authorship.
+Use :ref:`verify_manifest() <sec-exceptions-verify-manifest>` on trusted manifests only. CALM reads referenced files and compares
+fingerprints, checksums, software and calculator settings without recalculating.
+For moved files pass ``remap={"/old/models": "/new/models"}``. Omit the
+potential for geometry projects.
 
-Review metadata, paths and diagnostics before sharing. CALM refuses common credential patterns, but arbitrary user text can still contain sensitive data.
+A known ``mismatch`` takes precedence over ``unverifiable`` evidence such
+as missing weights. Corruption raises an exception. A ``match`` establishes
+agreement of recorded evidence alone. Check paths and user text for
+sensitive information before sharing.
 
 .. _sec-exports-reuse-a-verified-calculation:
 
 Reuse a verified calculation
 ----------------------------
 
-Use ``project.calculate()`` to run one calculation with the project's fixed potential and record the outcome. It evaluates a raw total energy in eV by default. Ask for reuse on a later call and inspect the decision in history.
+``project.calculate()`` records an attempt with the project potential.
+The default operation evaluates the raw total energy in eV.
 
 .. code-block:: python
 
@@ -109,11 +130,11 @@ Use ``project.calculate()`` to run one calculation with the project's fixed pote
        print(first.total_energy_eV, second.total_energy_eV)
        print(project.history(second)[-1]["reuse"]["reason"])
 
-Use ``operation="relax_interface"`` with ``settings=calm.RelaxSettings(...)`` for relaxation. The default ``reuse=False`` runs a fresh calculation. A verified match requires the exact input, settings, implementation, calculator and requested retention. A missing or changed trajectory prevents reuse at that retention level. Failed and unconverged calculations remain in history. A saved standalone result lacks a managed execution record.
-
-CALM can verify the built-in ASE provider in the current interpreter.
-An isolated worker or a provider such as GRACE can have a known calculator
-specification while the implementation remains unverifiable.
+For relaxation use ``operation="relax_interface"`` and ``settings=calm.RelaxSettings(...)``.
+Reuse defaults to false. Verification requires the same input, settings,
+implementation, calculator and retention, including any trajectory.
+CALM can verify built-in ASE locally. An isolated worker or GRACE
+installation may have a known specification but unverifiable implementation.
 
 .. code-block:: python
 
@@ -121,20 +142,18 @@ specification while the implementation remains unverifiable.
    check = project.check_reuse(target, **request)
    print(check["decision"], check["reason"], check["attempt_id"])
 
-For an unverifiable named result, independently review the software and
-model evidence before proceeding. To record the decision, pass a nonempty
-review reason as ``accept_unverified`` with ``reuse=True`` and the same name,
-input and settings to ``project.calculate()``. History records the reason
-in ``reuse["accepted_reason"]``. This leaves the original evidence
-unverifiable. An incompatible input, setting, implementation or retention
-requirement still blocks reuse. Reusing a trajectory preserves its file and owner.
+After independent review of a named result, supply a nonempty reason in
+``accept_unverified`` with ``reuse=True``. History stores ``reuse["accepted_reason"]``.
+The evidence remains unverifiable. Known incompatibilities still block
+reuse. A reused trajectory keeps its file and owner.
 
 .. _sec-exports-naming-and-lineage:
 
 Naming and lineage
 ------------------
 
-Use exact names that describe each structure or result. Saving identical content under the same name is safe. Choose a new name for changed content, such as ``Cu-100-8L`` after ``Cu-100-6L``. Existing consumers keep their inputs. ``load()`` returns the stored object without rerunning the calculation.
+Resaving identical content under the same name is safe. Give changed
+content a fresh name. Existing consumers retain their original inputs.
 
 .. code-block:: python
 
@@ -149,9 +168,13 @@ Use exact names that describe each structure or result. Saving identical content
 
    atoms = restored.to_ase()
 
-``project.lineage()`` follows scientific dependencies upstream and consumers downstream. The default ``direction="both"`` includes both views. Nodes carry names and content IDs. Edge roles and zero-based ordinals distinguish ordered inputs. Check the actual termination, cell, convergence and energy convention before interpreting a result.
+``project.lineage()`` follows inputs upstream and consumers downstream
+(default ``direction="both"``). Names and content IDs identify nodes.
+Edge roles and zero-based ordinals distinguish ordered inputs.
 
-``project.history()`` shows recorded attempts. Use an exact name or object to find producers with ``direction="upstream"`` and consumers with ``direction="downstream"``. Omit the object to see the project's recorded activity. Repeated calculations can share an output and still have distinct attempts. A failed calculation can have no output. Saving a standalone result creates no execution record, so the example above prints an empty history even though the energy appears in downstream lineage.
+``project.history()`` lists attempts, including failures without outputs
+and repeated runs with identical results. Filter by object or exact name
+and direction. Here the standalone energy has lineage but no managed attempt.
 
 Function reference
 ------------------

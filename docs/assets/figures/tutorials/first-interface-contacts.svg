@@ -112,7 +112,6 @@
 <line x1="329" y1="218.75" x2="571" y2="218.75" class="line-muted"/>
 <text x="450" y="201" class="panel-title" text-anchor="middle">1.5 Å</text>
 <circle cx="353.199" cy="257.143" r="12.54" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="3.63"/>
-<circle cx="353.199" cy="257.143" r="12.54" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="3.63"/>
 <circle cx="460.756" cy="257.143" r="12.54" class="" data-element="O" fill="none" stroke="#ce4b20" stroke-width="3.63"/>
 <circle cx="353.199" cy="218.75" r="5.28" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.056"/>
 <circle cx="406.977" cy="218.75" r="5.28" class="" data-element="Li" fill="#32b6af" stroke="#006d70" stroke-width="1.056"/>

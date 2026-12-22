@@ -1,18 +1,9 @@
 Bulk crystals
 =============
 
-**Create a bulk input**
-   Import an ASE structure and inspect its cell before cutting a slab. :ref:`Material <sec-inputs-material>`.
-
-**Optimize before an energy scan**
-   Use the same identified calculator for both bulks and the scan. :ref:`optimize_bulk <sec-inputs-optimize-bulk>`.
-
-**Choose a coordinate frame**
-   Compare the input structure with its standardized conventional and primitive cells. :ref:`Cell layout and units <sec-units-basis-vector-layout>`.
-
-Create validated bulk structures from ASE or files, then optionally optimize them with a suitable calculator before generating surfaces.
-
-The :download:`standalone script <../examples/materials.py>` runs the copper example, including the snapshot project.
+Import an ordered periodic :ref:`crystal <sec-inputs-material>` from ASE or a file. The
+:download:`copper example <../examples/materials.py>` also optimizes the
+bulk and saves both states.
 
 .. _sec-materials-create-a-material:
 
@@ -27,9 +18,12 @@ Create a material
    print(material.formula, material.scientific_id)
    atoms = material.to_ase()  # detached ASE Atoms
 
-For a file, use ``ase.io.read("POSCAR")`` and pass the resulting atoms to ``Material.from_ase()``. An experimentally measured cell, a standardized cell and an optimized cell are distinct scientific inputs. Bulk inputs intended for surface generation should be periodic in all three directions with a valid nonsingular cell.
+For a POSCAR, use ``calm.Material.from_ase(ase.io.read("POSCAR"))`` after
+importing ``ase.io``. Surface generation requires a nonsingular cell
+periodic in all three directions.
 
-The bundled Cu crystal illustrates how the choice of repeat affects the atom count. The primitive cell occupies a quarter of the conventional cube. Both describe the same face-centred cubic lattice.
+For fcc Cu the primitive cell occupies a quarter of the conventional cube.
+Keep measured, standardized and optimized states distinct.
 
 .. figure:: _static/figures/use/cu-cell-choices.svg
    :alt: The same Cu lattice with a cubic outline on the left and a primitive rhombohedron inside the cube on the right.
@@ -43,7 +37,7 @@ The bundled Cu crystal illustrates how the choice of repeat affects the atom cou
 Keep the original ASE input
 ---------------------------
 
-``to_ase()`` returns an independent copy in the original atom order and ASE row-cell convention. Edits to the caller's atoms or a returned copy leave the material unchanged. Attached calculators stay with the caller.
+``to_ase()`` returns an independent copy in input order with :ref:`cell vectors as rows <sec-units-basis-vector-layout>`. Attached calculators stay with the caller.
 
 .. code-block:: python
 
@@ -58,9 +52,15 @@ Keep the original ASE input
    print(tagged.primitive_atoms().get_tags())
    print(tagged.standardization["property_transfer"])
 
-The default ``property_policy="map"`` maps scalar site arrays and each ``FixAtoms`` group to the conventional and primitive cells. Each target site lists its zero-based input indices in ``standardization["property_transfer"]``. The mapping uses species, periodic positions, the recorded basis and origin transforms, and the material's ``symprec`` tolerance in Å. Replication copies each property's value. When a reduction merges sites, the values and fixed membership must agree. CALM refuses an ambiguous merge when that cell is requested. It also refuses to guess how to rotate a vector or tensor array.
+By default ``property_policy="map"`` transfers scalar arrays and ``FixAtoms``
+groups to standardized cells. ``standardization["property_transfer"]`` lists
+zero-based source indices by species and periodic position, using the
+basis and origin transforms and ``symprec`` in Å. Replicas inherit values.
+Merged sites must agree on values and fixed membership. Ambiguous merges
+and unspecified vector or tensor rotations fail when requesting the cell.
 
-Slab generation changes periodicity and has no automatic site-property mapping. To retain properties on the original input and use geometry alone in standardized cells and slabs, choose this explicitly.
+For slabs, keep properties on the input and explicitly request geometry
+alone on the standardized cells.
 
 .. code-block:: python
 
@@ -68,11 +68,21 @@ Slab generation changes periodicity and has no automatic site-property mapping. 
    slab = calm.generate_surfaces(parent, miller=(1, 0, 0), layers=2).one()
    print(slab.material.to_ase().get_tags())
 
-CALM requires full occupancy by one element at each site. Keep ASE’s fractional occupancy information and site kinds when reading CIFs. CALM rejects mixed sites, vacancies and inconsistent occupancy records under both property policies. Supply an explicit ordered model for a disordered material. Removing the occupancy information can hide a partial site from subsequent checks.
+Keep CIF occupancies and site kinds. Both policies require one fully
+occupied element per site. Supply an ordered model for disordered inputs.
 
-For ordered CIF input, CALM converts ASE’s ``info["spacegroup"]`` object to a descriptive dictionary with the number, setting, symbol, inversion flag, sublattice translations, rotations and translations. CALM determines symmetry from the submitted geometry. When ``spacegroup_kinds`` is the only site array beyond numbers and positions, the CIF indices remain with the original input and occupancy table. Additional site properties and constraints still require an explicit choice for slab generation.
+CALM stores ASE’s ``info["spacegroup"]`` as a descriptive dictionary
+(number, setting, symbol, inversion, sublattice translations, rotations
+and translations) and determines symmetry from geometry.
+``spacegroup_kinds`` alone stays with the original occupancy table.
+Additional arrays or constraints require a policy for cutting slabs.
 
-Original inputs support nested finite JSON metadata with string keys, Boolean and integer arrays, 32-bit and 64-bit floating-point arrays, and ``FixAtoms`` groups with nonnegative indices. Metadata stays on the original state. Site properties contribute to material identity. Descriptive metadata is stored separately. Unsupported constraints, object arrays, calculator output arrays and nonzero cell display displacements raise before saving. Bulk optimization uses the original frame and constraints under either policy.
+Originals accept nested finite JSON with string keys, Boolean, integer and
+32- or 64-bit floating arrays, and ``FixAtoms`` with nonnegative indices.
+Site properties affect identity. Descriptive metadata stays separate.
+Unsupported constraints, object or calculator output arrays and nonzero
+cell display displacements fail before saving. Optimization uses the
+original frame and constraints under either policy.
 
 .. _sec-materials-characterize-a-material-or-slab:
 
@@ -95,9 +105,15 @@ Characterize a material or slab
        print(face["termination_top"], face["termination_bottom"], face["area_A2"])
        print(face["bulk_formula_units"], face["excess_composition"])
 
-Material values use the source cell by default. Compare ``frame="conventional"`` and ``frame="primitive"`` after checking the site mapping. Explicit masses kept only on the source make mass and density unavailable in the standardized frames. Symmetry labels come from the material's standardization.
+Compare ``frame="conventional"`` and ``frame="primitive"`` with the default
+source frame after checking the site map. Source-only explicit masses
+leave standardized mass and density unavailable.
 
-For a slab, ``slab_thickness_A`` measures the span along the normal before wrapping and ``vacuum_A`` is the total unoccupied height. Matching termination labels alone establish ``symmetric_termination``. This does not prove symmetry of the atomic arrangement. Formula-unit accounting uses the reduced parent composition. A slab with two Li and one F relative to LiF has one complete unit, one excess Li and no exact ``bulk_formula_units`` count. The reservoir flag identifies a missing reference. CALM assigns no chemical potential.
+For slabs, ``slab_thickness_A`` measures the unwrapped normal span and
+``vacuum_A`` the total empty height. ``symmetric_termination`` compares
+labels alone. Relative to LiF, two Li and one F give one complete unit
+and an excess Li, so ``bulk_formula_units`` is undefined. A reservoir flag
+indicates a missing reference without assigning a chemical potential.
 
 .. _sec-materials-optimize-explicitly-when-needed:
 
@@ -118,9 +134,12 @@ Optimize explicitly when needed
    )
    optimized = result.require_converged()
 
-The result records the input, optimizer settings, calculator evidence, terminal energy, steps, force diagnostics, and convergence. ``relax_cell=True`` allows the cell to change; set it to ``False`` when the model calls for a fixed cell. Convergence under that optimizer and threshold is not proof of a global minimum or scientific suitability. EMT is a workflow demonstration, not a general recommendation for physical materials studies.
+Use ``relax_cell=False`` to keep the cell fixed. Inspect the input, settings,
+calculator evidence, terminal energy, forces, steps and convergence.
+Convergence alone cannot establish a global minimum. EMT illustrates the workflow.
 
-Calculator specifications are lazy; no provider is initialized until an operation needs it. An identified calculator specification does not capture all external model files, hardware, or environment state. Preserve those inputs separately when reproducibility requires them.
+Providers load on demand. Keep external model files and environment details
+alongside the :doc:`calculator specification <calculators>`.
 
 .. _sec-materials-optional-snapshot-persistence:
 
@@ -136,7 +155,8 @@ Save material states only when they should be reopened by name:
        project.save(result, name="cu-optimized-result")
        project.save(optimized, name="cu-optimized")
 
-Then pass ``optimized`` directly to ``calm.generate_surfaces()``. Older project databases are unsupported; CALM rejects them without migration or modification. Create a new snapshot project from retained inputs rather than editing a legacy database.
+Pass ``optimized`` directly to ``calm.generate_surfaces()``.
+See :doc:`migration` for older projects.
 
 Function reference
 ------------------

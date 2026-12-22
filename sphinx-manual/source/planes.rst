@@ -1,7 +1,7 @@
 Surface lattices and stacking
 =============================
 
-For a runnable example, see :doc:`the two Li₂O terminations <surfaces>`. The API entry for :ref:`generate_surfaces <sec-inputs-generate-surfaces>` lists the corresponding inputs or result fields.
+The :doc:`Li₂O example <surfaces>` uses :ref:`generate_surfaces <sec-inputs-generate-surfaces>` to select between two terminations.
 
 A Miller index identifies a family of bulk lattice planes. Sliding a cut between successive planes can expose different atoms even though the surface lattice stays the same.
 

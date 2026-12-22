@@ -10,32 +10,28 @@
     ],
     [
       "getting-started",
-      "Getting started"
-    ],
-    [
-      "migration",
-      "Moving from 1.0 to 2.0"
+      "Quick start"
     ]
   ],
   "Tutorials": [
     [
-      "cu-ni",
-      "Choose and follow a Cu/Ni interface"
-    ],
-    [
       "first-interface",
-      "Save and recover an exact lattice match"
+      "Recover a saved lattice match"
     ],
     [
       "compare",
-      "Comparing interface candidates"
+      "Compare candidates by size and mismatch"
     ],
     [
       "adhesion",
       "Work of adhesion of Cu and Ni"
+    ],
+    [
+      "cu-ni",
+      "Cu/Ni from matching to energy"
     ]
   ],
-  "Bulk and surfaces": [
+  "User guide": [
     [
       "materials",
       "Bulk crystals"
@@ -47,9 +43,7 @@
     [
       "thickness",
       "Slab thickness and surface export"
-    ]
-  ],
-  "Matching and selection": [
+    ],
     [
       "matching",
       "Lattice matching"
@@ -61,15 +55,11 @@
     [
       "plotting",
       "Plotting and linked selection"
-    ]
-  ],
-  "Construction and refinement": [
+    ],
     [
       "building",
       "Interface construction and refinement"
-    ]
-  ],
-  "Relaxation and energies": [
+    ],
     [
       "relaxation",
       "Relaxation and energy evaluation"
@@ -77,9 +67,7 @@
     [
       "references",
       "Energy reference calculations"
-    ]
-  ],
-  "Calculators": [
+    ],
     [
       "calculators",
       "ASE calculators and potentials"
@@ -129,7 +117,7 @@
       "Model assumptions and limits"
     ]
   ],
-  "Algorithms": [
+  "Methods": [
     [
       "overview",
       "Coherent interfaces"
@@ -227,7 +215,7 @@
       "Exceptions and utilities"
     ]
   ],
-  "Troubleshooting": [
+  "Help": [
     [
       "geometry-help",
       "Geometry and project errors"
@@ -235,6 +223,10 @@
     [
       "energy-help",
       "Calculation and data errors"
+    ],
+    [
+      "migration",
+      "Moving from 1.0 to 2.0"
     ]
   ]
 }

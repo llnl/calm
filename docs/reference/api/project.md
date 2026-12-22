@@ -211,7 +211,7 @@ project.orientations(
     thickness: float | None = None,
     settings = None,
     search_names = None,
-)
+) -> OrientationStudy
 ```
 
 #### `preview_cleanup` { #project-preview-cleanup }
@@ -324,7 +324,7 @@ scientific interpretation.
 Compare complete saved searches in a declared order.
 
 ```text
-project.compare_searches(names)
+project.compare_searches(names) -> SearchComparison
 ```
 
 #### `plan_refinement` { #project-plan-refinement }
