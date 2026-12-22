@@ -120,6 +120,7 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
         "ReferenceEnergySettings",
     ),
     # Catchable public workflow failures.
+    "WorkflowError": ("calm.exceptions", "WorkflowError"),
     "AmbiguousSelectionError": ("calm.slab.surface", "AmbiguousSelectionError"),
     "IncompleteSearchError": ("calm.interface.search", "IncompleteSearchError"),
     "CalculationError": ("calm.calculators.exceptions", "CalculatorExecutionError"),

@@ -4,6 +4,32 @@ Exceptions and utilities
 * :doc:`Geometry troubleshooting <geometry-help>` for cut and search errors.
 * :doc:`Calculation troubleshooting <energy-help>` for calculator and data errors.
 
+.. _sec-exceptions-workflowerror:
+
+WorkflowError
+-------------
+
+Use ``calm.WorkflowError`` to catch the documented workflow failures in the
+table at an application boundary. Most scripts can let CALM raise the error
+at the step that needs a usable result. Catch a specific subclass when
+the next action depends on the failure.
+
+.. code-block:: python
+
+   search = calm.search_interfaces(surface_a, surface_b, settings=bounds)
+   match = search.require_best()
+   interface = match.build(gap=2.1, periodic_gap=2.3)
+
+Here the first ranked match is the intended choice. For a comparison,
+``search.require_complete()`` accepts a completed empty search and rejects
+discarded matches. For a particular correspondence, select the exact
+occurrence. CALM never substitutes the first rank for a missing selection.
+
+Invalid arguments, missing names and filesystem problems can still raise
+standard Python exceptions such as ``TypeError``, ``ValueError``, ``KeyError``
+and ``FileExistsError``. A workflow failure can include a project write
+failure. Check project history before repeating a calculation.
+
 .. list-table::
    :header-rows: 1
    :class: calm-table
@@ -11,7 +37,7 @@ Exceptions and utilities
    * - Exception
      - Meaning
      - Recovery guidance
-     - Direct bases
+     - Other supported catches
    * - ``calm.AmbiguousSelectionError``
      - Raised when the requested surface selectors match multiple slabs.
      - :doc:`Geometry troubleshooting <geometry-help>`
@@ -23,23 +49,23 @@ Exceptions and utilities
    * - ``calm.CalculationError``
      - Raised when a constructed calculator fails during scientific execution.
      - :doc:`Calculation troubleshooting <energy-help>`
-     - ``CalculatorError``, ``RuntimeError``
+     - ``RuntimeError``
    * - ``calm.IncompatibleReferenceError``
      - Reference evidence does not match the target or convention.
      - :doc:`Energy and reference conventions <energies>`
-     - ``CALMError``, ``ValueError``
+     - ``ValueError``
    * - ``calm.UnsupportedOperationError``
      - The operation does not support the requested scientific state or capability.
      - :doc:`Build and refine interfaces <building>`
-     - ``CALMError``, ``ValueError``
+     - ``ValueError``
    * - ``calm.ProjectPersistenceError``
      - Report that a directory-backed project cannot be opened or persisted safely.
      - :doc:`Projects <projects>`; :doc:`Geometry troubleshooting <geometry-help>`
-     - ``CalmPublicAPIError``
+     - —
    * - ``calm.UnsupportedReferenceWorkflowError``
      - Report a thermodynamic reference workflow that CALM does not implement.
      - :doc:`Relax and evaluate <relaxation>`; :doc:`Energy and reference conventions <energies>`
-     - ``UnsupportedOperationError``
+     - ``calm.UnsupportedOperationError``, ``ValueError``
 
 .. _sec-exceptions---version--:
 
@@ -70,6 +96,13 @@ CalculationError
 ----------------
 
 Import: ``calm.CalculationError``. Raised when a constructed calculator fails during scientific execution.
+
+A failed calculator call or malformed energy from either reference slab
+raises ``calm.CalculationError``. Isolated-surface execution errors also
+retain the existing ``ValueError`` catch. Check the exception's
+``__cause__`` for the original calculator error. If recording the failure
+also failed, CALM keeps the original cause and attaches the secondary
+exception as ``recording_error``. No automatic retry occurs.
 
 .. _sec-exceptions-incompatiblereferenceerror:
 

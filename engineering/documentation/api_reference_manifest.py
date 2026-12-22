@@ -35,6 +35,7 @@ PROJECT_GROUP_GUIDES = {
 }
 
 EXCEPTION_GUIDES = {
+    "WorkflowError": (("Public API overview", "../public-api.md"),),
     "IncompatibleReferenceError": (("Energy and reference conventions", "../../understand/energetics.md"),),
     "UnsupportedOperationError": (("Build and refine interfaces", "../../use/build-refine.md"),),
     "AmbiguousSelectionError": (("Geometry troubleshooting", "../troubleshooting-geometry.md"),),

@@ -1,8 +1,8 @@
 """Work through CALM's deformation-accounting conventions numerically.
 
-Run from the repository root:
+Run from this directory.
 
-    python examples/in_memory/deformation_accounting.py
+    python deformation_accounting.py
 
 The example uses only NumPy. It distinguishes a rigid gauge rotation, a
 physical construction shear, an incremental interface-matching deformation,
@@ -12,6 +12,7 @@ when the same maps are applied to ASE row-oriented cell arrays.
 
 from __future__ import annotations
 
+import sys
 from typing import Final
 
 import numpy as np
@@ -156,6 +157,7 @@ def main() -> None:
         ("total after relaxation", "total_post_relaxation"),
     )
 
+    separator = "\n  " if sys.stdout.isatty() else " "
     print("CALM deformation-accounting example")
     for label, key in ordered:
         matrix = np.asarray(result[key], dtype=float)
@@ -164,14 +166,14 @@ def main() -> None:
         print(_format_matrix(matrix))
         print(f"determinant: {np.linalg.det(matrix):.9f}")
         print(
-            "principal Hencky strain (%): "
+            f"principal Hencky strain (%):{separator}"
             + np.array2string(strains, precision=4, suppress_small=True)
         )
 
     print("\nfinal column-oriented cell")
     print(_format_matrix(np.asarray(result["final_cell"], dtype=float)))
     print(
-        "composition-order difference: "
+        f"composition-order difference:{separator}"
         f"{result['composition_order_difference']:.9e}"
     )
     print("ASE row-cell transpose check: passed")

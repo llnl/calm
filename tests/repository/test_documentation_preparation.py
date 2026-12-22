@@ -96,7 +96,7 @@ def test_missing_snapshots_and_edits_use_live_sources(sources, monkeypatch):
 
 
 def test_broken_lesson_cannot_leave_partial_output(sources):
-    script = sources / "examples/with_project/01_first_interface.py"
+    script = sources / "examples/recipes/ionic_interface.py"
     text = script.read_text(encoding="utf-8").replace("    lif =", "    other =")
     script.write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match="first-interface-inputs: expected one 'lif'"):

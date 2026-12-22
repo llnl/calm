@@ -437,3 +437,29 @@ def test_partial_index_failure_records_no_search_result(tmp_path, material, monk
         assert attempt["failure"]["type"] == "IncompleteSearchError"
         assert reader.searches().count() == 0
         assert reader.candidates().count() == 0
+
+
+def test_recording_failure_preserves_existing_calculator_cause(tmp_path, cu_ni_interface, monkeypatch):
+    provider_error = RuntimeError("provider stopped")
+    write_error = RuntimeError("database write failed")
+
+    def calculation(*args, **kwargs):
+        raise provider_error
+
+    def write(*args, **kwargs):
+        raise write_error
+
+    with calm.open_project(tmp_path, potential=calm.Potential("ase", "EMT")) as project:
+        with monkeypatch.context() as patch:
+            patch.setattr(EMT, "get_potential_energy", calculation)
+            patch.setattr(project._store, "_write_snapshot_row", write)
+            with pytest.raises(calm.CalculationError) as caught:
+                project.calculate(cu_ni_interface, reuse=False)
+        error = caught.value
+        assert error.__cause__ is provider_error
+        assert isinstance(error.recording_error, calm.ProjectPersistenceError)
+        assert error.recording_error.__cause__ is write_error
+        assert any("Recording unconfirmed" in note for note in error.__notes__)
+        assert project.history() == ()
+    with calm.open_project(tmp_path, read_only=True) as reader:
+        assert reader.history() == ()

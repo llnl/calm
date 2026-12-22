@@ -3,7 +3,7 @@ Work of adhesion of Cu and Ni
 
 For a coherent Cu(100)/Ni(100) interface, the work of adhesion is the energy released per unit area when two relaxed slabs join at fixed in-plane lattice vectors.
 
-The :download:`standalone script <../examples/adhesion.py>` runs with the standard CALM installation. Run ``python adhesion.py`` in an empty directory. It prints the work of adhesion in J/m² and writes a project and a registry table under ``my-cu-ni-calculation/``. The additional energy and convergence tables below come from checkout lesson 03.
+The :download:`standalone script <../examples/adhesion.py>` runs with the standard CALM installation. Run ``python adhesion.py`` in an empty directory. It prints the work of adhesion in J/m² and writes a project and a registry table under ``my-cu-ni-calculation/``. The additional energy and convergence tables below come from the partition scan recipe.
 
 Separation breaks **both periodic Cu/Ni contacts**. The joined state is one relaxed bicrystal. The separated state consists of two slabs, each relaxed independently in vacuum with the same in-plane cell as the bicrystal. The script uses ASE EMT for all three calculations.
 
@@ -42,7 +42,7 @@ Choose an unused work directory for the script.
 
 .. code-block:: bash
 
-   python examples/with_project/03_refine_relax_evaluate.py \
+   python examples/recipes/scan_partition.py \
      --work-dir examples/work/refine-relax-evaluate
 
 The script calls ``calm.set_verbosity("summary")`` before ``run()``. Follow the ``Strain scan``, ``Registry`` and ``Relaxation`` lines on standard error. If you run the excerpts in a notebook, you can turn on the same setting after importing CALM.
@@ -56,7 +56,7 @@ The script calls ``calm.set_verbosity("summary")`` before ``run()``. Follow the 
 Configure the calculator and prepare bulk structures
 ----------------------------------------------------
 
-Follow ``run()`` in ``examples/with_project/03_refine_relax_evaluate.py``. To run the excerpts in a notebook, set up a fresh output directory first.
+Follow ``run()`` in ``examples/recipes/scan_partition.py``. To run the excerpts in a notebook, set up a fresh output directory first.
 
 .. code-block:: python
 
@@ -75,12 +75,10 @@ Follow ``run()`` in ``examples/with_project/03_refine_relax_evaluate.py``. To ru
    for name in ("cu", "ni"):
        bulk = calm.tutorial_structure(name)
        result = calm.optimize_bulk(bulk, potential=potential, relax_cell=False, steps=100)
-       if not result.converged:
-           raise RuntimeError(f"Bulk optimization failed for {name}.")
-       surface = calm.generate_surfaces(result.material, miller=(1, 0, 0), layers=2).one()
+       surface = calm.generate_surfaces(result.require_converged(), miller=(1, 0, 0), layers=2).one()
        surfaces.append(surface)
 
-``calm.Potential`` describes the calculator to use throughout the lesson. ``calm.optimize_bulk`` takes a bulk structure and returns a result. Check ``result.converged`` before passing ``result.material`` to surface generation. The Cu slab becomes A and the Ni slab becomes B.
+``calm.Potential`` describes the calculator to use throughout the lesson. ``calm.optimize_bulk`` takes a bulk structure and returns a result. The call to ``require_converged()`` returns the optimized material or stops before surface generation. The Cu slab becomes A and the Ni slab becomes B.
 
 The script allows up to 100 steps to reach a force threshold of 0.03 eV/Å. Since ``relax_cell=False``, the bulk lattice parameters remain at their input values.
 
@@ -121,13 +119,10 @@ The example selects the lowest sampled total energy per current area. If area va
        interface, potential=potential, alphas=(0.0, 0.5, 1.0),
        target_metric="potential_energy_density_eV_per_A2",
    )
-   if strain.status != "completed" or strain.best_interface is None:
-       raise RuntimeError(f"Strain scan did not complete: {strain.status}")
    registry = calm.search_registry(
-       strain.best_interface, potential=potential, steps=16, translation_step=0.08, seed=20260801,
+       strain.require_best_interface(), potential=potential, steps=16, translation_step=0.08, seed=20260801,
    )
-   if registry.status != "completed" or registry.best_interface is None:
-       raise RuntimeError(f"Registry search did not complete: {registry.status}")
+   refined = registry.require_best_interface()
    registry.write_table(output / "refinement-registry.csv")
 
 The initial build uses ``alpha=0.4``. The scan compares three other ways of sharing the strain at the same fractional shift.
@@ -163,9 +158,8 @@ Relax the registry-refined interface
 
    # Relax the atoms while keeping the matched cell fixed.
    fixed_cell = calm.RelaxSettings(fmax=0.5, steps=100, relax_cell=False)
-   relaxation = calm.relax_interface(registry.best_interface, potential=potential, settings=fixed_cell)
-   if not relaxation.converged:
-       raise RuntimeError(relaxation.termination_reason)
+   relaxation = calm.relax_interface(refined, potential=potential, settings=fixed_cell)
+   relaxed = relaxation.require_converged()
 
 The fixed-cell relaxation starts from ``registry.best_interface``. The optimizer has up to 100 steps to bring the maximum force below 0.5 eV/Å. With ``relax_cell=False``, the coherent cell stays fixed. The atoms can move, so the two gaps can change from their initial 2.4 Å.
 
@@ -178,7 +172,7 @@ Evaluate raw and referenced energies
 
 .. code-block:: python
 
-   raw = calm.evaluate_energy(relaxation.interface, potential=potential)
+   raw = calm.evaluate_energy(relaxed, potential=potential)
    # Separate and relax the slabs with 8 Å per side. Average over both contacts.
    convention = calm.EnergyConvention(formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2)
    references = calm.evaluate_reference_energies(

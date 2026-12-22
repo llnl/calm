@@ -56,14 +56,14 @@ Choose an unused work directory for the script.
 
 .. code-block:: bash
 
-   python examples/with_project/02_compare_candidates.py \
+   python examples/recipes/compare_ionic_matches.py \
      --work-dir examples/work/compare-candidates
 
 For a PNG plot, use a fresh work directory.
 
 .. code-block:: bash
 
-   python examples/with_project/02_compare_candidates.py \
+   python examples/recipes/compare_ionic_matches.py \
      --work-dir examples/work/compare-candidates-plot \
      --plot
 
@@ -72,7 +72,7 @@ For a PNG plot, use a fresh work directory.
 Search a larger candidate space
 -------------------------------
 
-Read ``run()`` in ``examples/with_project/02_compare_candidates.py``. To follow the excerpts in a notebook, start in a fresh directory. Set ``plot = True`` if you want a PNG.
+Read ``run()`` in ``examples/recipes/compare_ionic_matches.py``. To follow the excerpts in a notebook, start in a fresh directory. Set ``plot = True`` if you want a PNG.
 
 .. code-block:: python
 
@@ -84,11 +84,11 @@ Read ``run()`` in ``examples/with_project/02_compare_candidates.py``. To follow 
    output.mkdir(parents=True)
    plot = False
 
-Keep the same LiF and Li₂O faces as in :doc:`Lesson 1 <first-interface>`. Raising the supercell index limit from 12 to 20 and the atom limit from 1,000 to 1,500 allows larger cells to compete.
+Keep the same LiF and Li₂O faces as in :doc:`the ionic interface recipe <first-interface>`. Raising the supercell index limit from 12 to 20 and the atom limit from 1,000 to 1,500 allows larger cells to compete.
 
 .. code-block:: python
 
-   # Use the same faces as Lesson 1, but allow larger cells.
+   # Use the same faces as ionic_interface.py, but allow larger cells.
    surface_a = calm.generate_surfaces(calm.tutorial_structure("lif"), miller=(1, 0, 0), layers=4).one(
        termination_top="LiF", termination_shift=0,
    )
@@ -99,9 +99,7 @@ Keep the same LiF and Li₂O faces as in :doc:`Lesson 1 <first-interface>`. Rais
        search = calm.search_interfaces(
            surface_a, surface_b, max_supercell_index=20, max_principal_strain=0.15,
            max_atoms=1500, max_candidates=1000, mismatch_weight=0.5,
-       )
-   if search.best is None:
-       raise RuntimeError(search.summary())
+       ).require_complete()
 
 The ``with calm.verbosity("progress")`` block reports the chosen faces and index limit when the search starts. At completion, check for **429 of 429 matches retained** and **4 retained on front**. Longer searches also report completed index pairs. Leaving the block restores the previous setting, so the rest of the script runs with CALM's quiet default.
 
@@ -149,7 +147,7 @@ The project stores the search. Loading a row recovers the match without
 repeating the search. The final build constructs a new interface from that
 match.
 
-* For lesson 02, run the block below from the checkout root.
+* For the ionic comparison recipe, run the block below from the checkout root.
 * For the download or notebook, set ``project_dir`` to
   ``"my-candidate-comparison/compare-candidates.calm"`` in the original
   working directory.

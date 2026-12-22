@@ -55,7 +55,7 @@ to verify a saved build against its export. In :doc:`compare`, a saved
 search supports a new selection without repeating the enumeration.
 
 For a saved project, the :doc:`command-line tools <batch>` provide summaries,
-inspection, validation and export. After checkout lesson 01, run
+inspection, validation and export. After the ionic interface recipe, run
 ``calm summary examples/work/first-interface/first-interface.calm``.
 The summary should show one search, 60 candidate occurrences and one
 built structure. Scheduling jobs and provisioning potential files remain

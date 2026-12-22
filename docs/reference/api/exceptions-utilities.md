@@ -2,17 +2,22 @@
 
 | Exception | Meaning | Recovery guidance | Direct bases |
 | --- | --- | --- | --- |
-| `calm.AmbiguousSelectionError` | Raised when the requested surface selectors match multiple slabs. | [Geometry troubleshooting](../troubleshooting-geometry.md) | `LookupError` |
-| `calm.IncompleteSearchError` | A finite matching domain could not be fully enumerated under the limits. | [Search outcomes](../../use/searches.md#diagnose-an-empty-or-incomplete-search) | `RuntimeError` |
-| `calm.CalculationError` | Raised when a constructed calculator fails during scientific execution. | [Calculation troubleshooting](../troubleshooting-calculations.md) | `CalculatorError`, `RuntimeError` |
-| `calm.IncompatibleReferenceError` | Reference evidence does not match the target or convention. | [Energy and reference conventions](../../understand/energetics.md) | `CALMError`, `ValueError` |
-| `calm.UnsupportedOperationError` | The operation does not support the requested scientific state or capability. | [Build and refine interfaces](../../use/build-refine.md) | `CALMError`, `ValueError` |
+| `calm.WorkflowError` | Catch documented CALM workflow failures at an application boundary. | [Public API overview](../public-api.md) | `Exception` |
+| `calm.AmbiguousSelectionError` | Raised when the requested surface selectors match multiple slabs. | [Geometry troubleshooting](../troubleshooting-geometry.md) | `WorkflowError`, `LookupError` |
+| `calm.IncompleteSearchError` | A finite matching domain could not be fully enumerated under the limits. | [Search outcomes](../../use/searches.md#diagnose-an-empty-or-incomplete-search) | `WorkflowError`, `RuntimeError` |
+| `calm.CalculationError` | Raised when a constructed calculator fails during scientific execution. | [Calculation troubleshooting](../troubleshooting-calculations.md) | `CalculatorError`, `WorkflowError`, `RuntimeError` |
+| `calm.IncompatibleReferenceError` | Reference evidence does not match the target or convention. | [Energy and reference conventions](../../understand/energetics.md) | `CALMError`, `WorkflowError`, `ValueError` |
+| `calm.UnsupportedOperationError` | The operation does not support the requested scientific state or capability. | [Build and refine interfaces](../../use/build-refine.md) | `CALMError`, `WorkflowError`, `ValueError` |
 | `calm.ProjectPersistenceError` | Report that a directory-backed project cannot be opened or persisted safely. | [Projects](../../use/projects.md); [Geometry troubleshooting](../troubleshooting-geometry.md) | `CalmPublicAPIError` |
 | `calm.UnsupportedReferenceWorkflowError` | Report a thermodynamic reference workflow that CALM does not implement. | [Relax and evaluate](../../use/relax-evaluate.md); [Energy and reference conventions](../../understand/energetics.md) | `UnsupportedOperationError` |
 
 ## `__version__` { #--version-- }
 
 Import: `calm.__version__`. Installed CALM version.
+
+## `WorkflowError` { #workflowerror }
+
+Import: `calm.WorkflowError`. Catch documented CALM workflow failures at an application boundary.
 
 ## `AmbiguousSelectionError` { #ambiguousselectionerror }
 

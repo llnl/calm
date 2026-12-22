@@ -282,8 +282,7 @@ class Material(Plottable, ObservableInput):
 
     def _evaluate_calculator(self, resolved: Any, properties: tuple[str, ...]):
         """Evaluate on detached working atoms under an existing runtime scope."""
-        from calm.calculators._output import real_array, scalar_energy_eV
-        from calm.calculators.exceptions import CalculatorExecutionError
+        from calm.calculators._output import calculator_execution, real_array, scalar_energy_eV
         from calm.calculators.runtime import attach_calculator
 
         if not isinstance(properties, tuple) or not properties:
@@ -297,7 +296,7 @@ class Material(Plottable, ObservableInput):
         attach_calculator(atoms, resolved.calculator)
         results = {}
         for name in properties:
-            try:
+            with calculator_execution(f"Calculator failed while evaluating Material {name}"):
                 if name == "energy":
                     results[name] = scalar_energy_eV(
                         atoms.get_potential_energy(),
@@ -323,10 +322,6 @@ class Material(Plottable, ObservableInput):
                     for constraint in atoms.constraints:
                         constraint.adjust_forces(atoms, value)
                 results[name] = value
-            except Exception as exc:
-                raise CalculatorExecutionError(
-                    f"Calculator failed while evaluating Material {name}: {type(exc).__name__}: {exc}"
-                ) from exc
         return {
             "material_scientific_id": self.scientific_id,
             "calculator": deepcopy(resolved.evidence),

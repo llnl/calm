@@ -12,6 +12,7 @@ Import: `calm.BulkOptimizationResult`. Report bulk optimization outcome, termina
 
 **Public operations**
 
+- `require_converged() -> Material`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `Surface` { #surface }
@@ -51,6 +52,7 @@ Import: `calm.OrientationSweep`. Inspect ordered pair outcomes and compare retai
 
 - `to_rows() -> list[dict[str, Any]]`
 - `pareto(pairs: Selector = None) -> CandidateCollection`
+- `require_complete() -> OrientationSweep`
 - `plot(pairs: Selector = None, *, ax: Any = None, style: Any = None) -> Plot`
 
 Pass one ordered pair of Miller triples, a list of pairs or omit the
@@ -70,6 +72,8 @@ Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalo
 - `where(**filters: Any) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
+- `require_complete() -> InterfaceSearchResult`
+- `require_best() -> InterfaceCandidate`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 `n_admitted` counts distinct matches within the bounds. `n_retained`
@@ -140,6 +144,7 @@ Import: `calm.StrainPartitionScan`. Store ordered standalone strain-partition sa
 
 **Public operations**
 
+- `require_best_interface() -> Interface`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `RegistrySearchResult` { #registrysearchresult }
@@ -152,6 +157,7 @@ Import: `calm.RegistrySearchResult`. Store standalone registry-search samples, o
 
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str | Path, *, overwrite: bool = False) -> Path`
+- `require_best_interface() -> Interface`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `RelaxationResult` { #relaxationresult }
@@ -162,6 +168,7 @@ Import: `calm.RelaxationResult`. Store terminal or converged interface geometry 
 
 **Public operations**
 
+- `require_converged() -> Interface`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
 ## `EnergyResult` { #energyresult }

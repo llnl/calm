@@ -1,8 +1,9 @@
-"""Command-line options and file formatting shared by the three lessons."""
+"""Command-line options and file formatting shared by the recipes."""
 
 import argparse
 import csv
 import json
+from os.path import relpath
 from pathlib import Path
 import shutil
 import sys
@@ -23,10 +24,21 @@ def parse_args(lesson: str, description: str, *, with_plot: bool = False) -> arg
     return parser.parse_args()
 
 
-def show_stage(title: str, *, enabled: bool) -> None:
+def show_stage(title: str, *, enabled: bool, first: bool = False) -> None:
     """Separate terminal lesson stages on the same stream as CALM feedback."""
     if enabled:
-        print(f"\n{title}", file=sys.stderr, flush=True)
+        print(title if first else f"\n{title}", file=sys.stderr, flush=True)
+
+
+def show_output(path: Path, *, summary: str = "") -> None:
+    """Keep machine-captured paths intact and terminal summaries short."""
+    if sys.stdout.isatty():
+        if summary:
+            print(summary)
+        print(relpath(path.parent))
+        print(f"  {path.name}")
+    else:
+        print(f"{summary} Inspect {path}" if summary else f"Inspect {path}")
 
 
 def prepare_directory(path: Path, *, reset: bool) -> Path:
@@ -36,7 +48,7 @@ def prepare_directory(path: Path, *, reset: bool) -> Path:
     if path.exists() and any(path.iterdir()):
         raise FileExistsError(
             f"Tutorial output directory already exists and is not empty: {path}. "
-            "Use --reset to replace it."
+            "Choose a fresh --work-dir, for example ../work/retry."
         )
     (path / "outputs").mkdir(parents=True)
     return path
@@ -118,3 +130,8 @@ def write_run_summary(project: Path, search: str, structures: list[str], **detai
     }
     destination.write_text(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     return summary
+
+
+def display_path(path: Path) -> Path:
+    """Show output filenames in the terminal and full paths in saved reports."""
+    return Path(path.name) if sys.stdout.isatty() else path

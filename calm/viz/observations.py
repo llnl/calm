@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -144,7 +144,7 @@ def matching_rows(items, rows, kind, x, y, scope=None):
         x or horizontal,
         y or vertical,
         title,
-        note=note,
+        note=note if rows else "No supplied occurrences",
         units={"n_atoms_estimate": "atoms", "strain": "1", "d_cell": "1", "score": "1"},
         labels={
             "n_atoms_estimate": "Atom count",
@@ -305,7 +305,14 @@ def observations(source, kind, x, y, scope=None):
         source, (InterfaceSearchResult, CandidateCollection, InterfaceCandidate)
     ):
         items = (source,) if isinstance(source, InterfaceCandidate) else tuple(source)
-        return matching(items, kind or "pareto", x, y, scope)
+        data = matching(items, kind or "pareto", x, y, scope)
+        if isinstance(source, InterfaceSearchResult) and data.kind == "pareto" and not items:
+            note = (
+                f"Retained 0 of {source.n_admitted} admitted matches. Increase max_candidates."
+                if source.truncated else "No matches met the search bounds."
+            )
+            return replace(data, note=note)
+        return data
     if isinstance(source, (tuple, list)):
         if source and isinstance(source[0], InterfaceCandidate):
             return matching(source, kind or "tradeoff", x, y, scope)

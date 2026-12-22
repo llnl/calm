@@ -32,7 +32,7 @@ CALM includes the input structures. The script lives in the source checkout, so 
 Choose a fresh work directory for each run. The optional `--reset` flag removes the entire selected directory.
 
 ```bash
-python examples/with_project/01_first_interface.py \
+python examples/recipes/ionic_interface.py \
   --work-dir examples/work/first-interface
 ```
 
@@ -47,7 +47,7 @@ Build        Rank 0 · 88 atoms · 42.49 Å² · initial A/B gap 1.5 Å · perio
 
 ## Load the tutorial structures
 
-Read `run()` in `examples/with_project/01_first_interface.py` from top to bottom.
+Read `run()` in `examples/recipes/ionic_interface.py` from top to bottom.
 The script uses `import calm`. To try the excerpts in a notebook, start
 with an empty directory for your own files.
 
@@ -64,7 +64,7 @@ after importing CALM. Switch back with `calm.set_verbosity("quiet")` or
 [enable progress for a single block](../use/searches.md#follow-a-calculation).
 
 ```python
---8<-- "examples/with_project/01_first_interface.py:first-interface-inputs"
+--8<-- "examples/recipes/ionic_interface.py:first-interface-inputs"
 ```
 
 Each call to `calm.tutorial_structure()` returns a fresh ASE `Atoms`
@@ -88,7 +88,7 @@ Choose the oxygen face of Li₂O for the contact inside the cell.
 For this slab thickness, that leaves a lithium plane on the opposite face.
 
 ```python
---8<-- "examples/with_project/01_first_interface.py:first-interface-materials-surfaces"
+--8<-- "examples/recipes/ionic_interface.py:first-interface-materials-surfaces"
 ```
 
 `generate_surfaces()` returns a `SurfaceCollection`. Each call to `.one(...)`
@@ -129,7 +129,7 @@ example the limits are broad enough to keep a small, strongly mismatched
 pair for comparison with the larger model.
 
 ```python
---8<-- "examples/with_project/01_first_interface.py:first-interface-search"
+--8<-- "examples/recipes/ionic_interface.py:first-interface-search"
 ```
 
 A limit on the number of returned candidates does not shorten the enumeration.
@@ -171,7 +171,7 @@ separately: `gap=1.5` places the two faces at that initial separation.
 Neither choice relaxes the atoms.
 
 ```python
---8<-- "examples/with_project/01_first_interface.py:first-interface-build-export"
+--8<-- "examples/recipes/ionic_interface.py:first-interface-build-export"
 ```
 
 Check the **built** cell against the script output. The first two vectors
@@ -203,7 +203,7 @@ The search, build and export work without a database. Save both objects
 if you want to revisit the other matches or recover the exact structure.
 
 ```python
---8<-- "examples/with_project/01_first_interface.py:first-interface-save"
+--8<-- "examples/recipes/ionic_interface.py:first-interface-save"
 ```
 
 ## Inspect the result

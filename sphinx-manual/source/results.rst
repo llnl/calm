@@ -7,6 +7,22 @@ Structures and calculation results
 
 Scientific results come from their owning operations; their constructors are not part of the normal workflow. Use ``to_rows()`` for detached values and ``write_table()`` where supported.
 
+The following methods raise ``calm.UnsupportedOperationError`` if the
+requested result is unavailable. They inspect existing evidence without
+rerunning a calculation. The same checks work on reopened results.
+
+* ``require_converged()`` returns the optimized material or relaxed interface.
+  On nonconvergence, inspect ``terminal_atoms`` or ``terminal_interface``.
+* ``require_complete()`` returns the search or sweep after checking that all
+  requested pairs finished and retained every admitted match. Zero matches
+  within the bounds is a complete outcome.
+* ``require_best()`` returns the first ranked occurrence from a complete,
+  nonempty search. Use ``best`` to inspect the first retained match, if any.
+* ``require_best_interface()`` returns the selected interface when all
+  evaluations in a strain scan or registry search succeeded. A partial
+  result can still have a ``best_interface`` among successful samples.
+  Inspect ``samples`` and their ``failure`` fields before using it.
+
 .. _sec-results-bulkoptimizationresult:
 
 BulkOptimizationResult
@@ -18,6 +34,7 @@ Import: ``calm.BulkOptimizationResult``. Report bulk optimization outcome, termi
 
 **Public operations**
 
+* :calm-signature:`BulkOptimizationResult.require_converged`
 * :calm-signature:`BulkOptimizationResult.plot`
 
 .. _sec-results-surface:
@@ -62,6 +79,7 @@ Import: ``calm.OrientationSweep``. Obtain this result from
 
 * :calm-signature:`OrientationSweep.to_rows`
 * :calm-signature:`OrientationSweep.pareto`
+* :calm-signature:`OrientationSweep.require_complete`
 * :calm-signature:`OrientationSweep.plot`
 
 Each row gives the requested ``pair``, ``status``, ``n_admitted``,
@@ -82,9 +100,17 @@ search flag ``is_pareto``. The line and ``pooled_pareto`` use
 occurrences, minimizing atom count and dimensionless ``d_cell``
 with CALM's 12-decimal comparison. Equal objective pairs retain all
 nondominated occurrences. If any selected pair is truncated or unresolved,
-the plot is labelled partial and ``pareto()`` raises ``ValueError``.
+the plot is labelled partial and ``pareto()`` raises
+``calm.UnsupportedOperationError``, a subclass of ``ValueError``.
+The message identifies the first affected pair in the requested order.
+For truncation it gives the retention limit needed across the selected searches.
+Use ``sweep.to_rows()`` for the full list of affected pairs and their
+diagnostics. You can still compare a subset of completed pairs.
+
 A fully searched empty scope returns an empty front. Plotting requires
-at least one retained occurrence.
+at least one retained occurrence. An empty plot request raises
+``ValueError`` for a completed search or ``calm.UnsupportedOperationError``
+for a partial population.
 
 The read-only ``searches`` mapping includes completed searches, even when
 empty or truncated. For an open project, save a search with
@@ -108,6 +134,8 @@ Import: ``calm.InterfaceSearchResult``. Immutable result of one completed standa
 * :calm-signature:`InterfaceSearchResult.where`
 * :calm-signature:`InterfaceSearchResult.to_rows`
 * :calm-signature:`InterfaceSearchResult.write_table`
+* :calm-signature:`InterfaceSearchResult.require_complete`
+* :calm-signature:`InterfaceSearchResult.require_best`
 * :calm-signature:`InterfaceSearchResult.plot`
 
 ``n_admitted`` counts distinct matches within the bounds. ``n_retained`` counts the ranked matches returned. A retention cap can set ``truncated`` while ``complete`` remains true. ``best`` is ``None`` if nothing was retained. ``pareto`` returns retained members of the full admitted front.
@@ -181,6 +209,7 @@ Import: ``calm.StrainPartitionScan``. Store ordered standalone strain-partition 
 
 **Public operations**
 
+* :calm-signature:`StrainPartitionScan.require_best_interface`
 * :calm-signature:`StrainPartitionScan.plot`
 
 .. _sec-results-registrysearchresult:
@@ -196,6 +225,7 @@ Import: ``calm.RegistrySearchResult``. Store standalone registry-search samples,
 
 * :calm-signature:`RegistrySearchResult.to_rows`
 * :calm-signature:`RegistrySearchResult.write_table`
+* :calm-signature:`RegistrySearchResult.require_best_interface`
 * :calm-signature:`RegistrySearchResult.plot`
 
 .. _sec-results-relaxationresult:
@@ -209,6 +239,7 @@ Import: ``calm.RelaxationResult``. Store terminal or converged interface geometr
 
 **Public operations**
 
+* :calm-signature:`RelaxationResult.require_converged`
 * :calm-signature:`RelaxationResult.plot`
 
 .. _sec-results-energyresult:

@@ -28,14 +28,12 @@ search = calm.search_interfaces(
     max_atoms=1000, max_candidates=500, mismatch_weight=0.5,
 )
 print(search.n_admitted, "admitted,", search.n_retained, "retained")
-if search.best is None:
-    raise RuntimeError(search.summary())
 
-match = search.best
+match = search.require_best()
 print(match.k_a, match.k_b, "surface cells, mismatch", round(match.max_principal_strain, 5))
 
 # Build the first ranked match with 1.5 Å at both contacts.
-interface = search.best.build(alpha=0.5, gap=1.5)
+interface = match.build(alpha=0.5, gap=1.5)
 cell = interface.to_ase().cell
 print(interface.n_atoms, "atoms, cell lengths", cell.lengths().round(4), "Å")
 print("Angles", cell.angles().round(2), "degrees")

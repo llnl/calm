@@ -4,13 +4,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from calm.exceptions import UnsupportedOperationError
 from calm.operations.plotting import Plottable
 from calm.operations.observation import observed
 from calm.operations.retention import Capture, Retained
+
+
+if TYPE_CHECKING:
+    from calm.bulk.material import Material
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +122,15 @@ class BulkOptimizationResult(Plottable):
     def status(self) -> str:
         return "converged" if self.converged else "nonconverged"
 
+    def require_converged(self) -> Material:
+        """Return the converged Material or raise UnsupportedOperationError with the stopping reason."""
+        if not self.converged:
+            raise UnsupportedOperationError(
+                f"Bulk optimization did not converge after {self.n_steps} steps "
+                f"({self.termination_reason}). Inspect terminal_atoms and the optimizer residual."
+            )
+        return self.material
+
     def __repr__(self) -> str:
         formula = getattr(self.input_material, "formula", "bulk")
         return (
@@ -154,11 +168,10 @@ def optimize_bulk(
     from ase import Atoms
 
     from calm.calculators.exceptions import (
-        CalculatorError,
         CalculatorExecutionError,
         CalculatorFingerprintError,
     )
-    from calm.calculators._output import scalar_energy_eV
+    from calm.calculators._output import calculator_execution, scalar_energy_eV
     from calm.calculators.runtime import attach_calculator, resolve_calculator
     from calm.bulk.relaxation_contract import (
         max_vector_norm,
@@ -228,78 +241,83 @@ def optimize_bulk(
         initial_numbers = terminal.get_atomic_numbers()
         initial_pbc = terminal.get_pbc()
         attach_calculator(terminal, resolved.calculator)
-        target = terminal
-        cell_factor = None
-        if effective.relax_cell:
-            cell_factor = float(len(terminal))
-            target = FrechetCellFilter(terminal, exp_cell_factor=cell_factor)
-        dynamics = Optimizer(target, logfile=None)
-        capture.attach(dynamics, terminal)
-        optimizer_reported = bool(dynamics.run(fmax=effective.fmax, steps=effective.steps))
-        capture.remember(terminal)
-        final_energy = scalar_energy_eV(terminal.get_potential_energy())
-        capture.remember(terminal)
-        atomic_forces = np.asarray(terminal.get_forces(), dtype=np.float64)
-        if effective.relax_cell or terminal.constraints:
+        with calculator_execution("Bulk optimization failed during ASE execution"):
+            target = terminal
+            cell_factor = None
+            if effective.relax_cell:
+                cell_factor = float(len(terminal))
+                target = FrechetCellFilter(terminal, exp_cell_factor=cell_factor)
+            dynamics = Optimizer(target, logfile=None)
+            capture.attach(dynamics, terminal)
+            optimizer_reported = bool(dynamics.run(fmax=effective.fmax, steps=effective.steps))
             capture.remember(terminal)
-        optimizer_forces = np.asarray(
-            target.get_forces() if effective.relax_cell else atomic_forces,
-            dtype=np.float64,
-        )
-        max_atomic_force = max_vector_norm(
-            "Bulk optimization atomic forces", atomic_forces, rows=len(terminal)
-        )
-        optimizer_residual = max_vector_norm(
-            "Bulk optimization optimizer residual", optimizer_forces
-        )
-        optimizer_step_count = getattr(dynamics, "nsteps", None)
-        if optimizer_step_count is None:
-            raise CalculatorExecutionError(
-                "ASE optimizer did not provide a terminal step count."
+            final_energy = scalar_energy_eV(terminal.get_potential_energy())
+            capture.remember(terminal)
+            atomic_forces = np.asarray(terminal.get_forces(), dtype=np.float64)
+            if effective.relax_cell or terminal.constraints:
+                capture.remember(terminal)
+            optimizer_forces = np.asarray(
+                target.get_forces() if effective.relax_cell else atomic_forces,
+                dtype=np.float64,
             )
-        certificate = validate_relaxation_result(
-            final_energy_eV=final_energy,
-            n_steps=int(optimizer_step_count),
-            max_steps=effective.steps,
-            converged=optimizer_reported,
-            max_atomic_force_eV_per_A=max_atomic_force,
-            max_optimizer_residual=optimizer_residual,
-            force_tolerance_eV_per_A=effective.fmax,
-        )
-        if certificate["converged"]:
-            certificate["termination_reason"] = (
-                "converged"
-                if certificate["optimizer_reported_converged"]
-                else "residual_satisfied_after_optimizer_stop"
+        try:
+            max_atomic_force = max_vector_norm(
+                "Bulk optimization atomic forces", atomic_forces, rows=len(terminal)
             )
-        elif certificate["n_steps"] >= effective.steps:
-            certificate["termination_reason"] = "maximum_steps_reached"
-        else:
-            certificate["termination_reason"] = "optimizer_stopped_without_convergence"
-        transition = validate_relaxed_structure_transition(
-            initial_positions=initial_positions,
-            final_positions=terminal.get_positions(),
-            initial_cell=initial_cell,
-            final_cell=terminal.get_cell(),
-            initial_numbers=initial_numbers,
-            final_numbers=terminal.get_atomic_numbers(),
-            initial_pbc=initial_pbc,
-            final_pbc=terminal.get_pbc(),
-            cell_mode="full" if effective.relax_cell else "fixed",
-        )
-        if bool(effective.relax_cell) is False and not np.array_equal(
-            terminal.cell.array, initial_cell.array
-        ):
-            raise ValueError("Fixed-cell bulk optimization changed the input cell.")
-        if effective.relax_cell:
-            atomic_stress = np.asarray(terminal.get_stress(voigt=False), dtype=np.float64)
-            if atomic_stress.shape != (3, 3) or not np.all(np.isfinite(atomic_stress)):
-                raise CalculatorExecutionError("Bulk optimizer returned invalid stress diagnostics.")
-        stress = (
-            np.asarray(terminal.get_stress(voigt=False), dtype=np.float64)
-            if effective.relax_cell
-            else None
-        )
+            optimizer_residual = max_vector_norm(
+                "Bulk optimization optimizer residual", optimizer_forces
+            )
+            optimizer_step_count = getattr(dynamics, "nsteps", None)
+            if optimizer_step_count is None:
+                raise CalculatorExecutionError(
+                    "ASE optimizer did not provide a terminal step count."
+                )
+            certificate = validate_relaxation_result(
+                final_energy_eV=final_energy,
+                n_steps=int(optimizer_step_count),
+                max_steps=effective.steps,
+                converged=optimizer_reported,
+                max_atomic_force_eV_per_A=max_atomic_force,
+                max_optimizer_residual=optimizer_residual,
+                force_tolerance_eV_per_A=effective.fmax,
+            )
+            if certificate["converged"]:
+                certificate["termination_reason"] = (
+                    "converged"
+                    if certificate["optimizer_reported_converged"]
+                    else "residual_satisfied_after_optimizer_stop"
+                )
+            elif certificate["n_steps"] >= effective.steps:
+                certificate["termination_reason"] = "maximum_steps_reached"
+            else:
+                certificate["termination_reason"] = "optimizer_stopped_without_convergence"
+            transition = validate_relaxed_structure_transition(
+                initial_positions=initial_positions,
+                final_positions=terminal.get_positions(),
+                initial_cell=initial_cell,
+                final_cell=terminal.get_cell(),
+                initial_numbers=initial_numbers,
+                final_numbers=terminal.get_atomic_numbers(),
+                initial_pbc=initial_pbc,
+                final_pbc=terminal.get_pbc(),
+                cell_mode="full" if effective.relax_cell else "fixed",
+            )
+            if bool(effective.relax_cell) is False and not np.array_equal(
+                terminal.cell.array, initial_cell.array
+            ):
+                raise ValueError("Fixed-cell bulk optimization changed the input cell.")
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            raise CalculatorExecutionError(f"Invalid terminal bulk optimization evidence: {exc}") from exc
+        with calculator_execution("Bulk optimizer stress evaluation failed"):
+            if effective.relax_cell:
+                atomic_stress = np.asarray(terminal.get_stress(voigt=False), dtype=np.float64)
+                if atomic_stress.shape != (3, 3) or not np.all(np.isfinite(atomic_stress)):
+                    raise CalculatorExecutionError("Bulk optimizer returned invalid stress diagnostics.")
+            stress = (
+                np.asarray(terminal.get_stress(voigt=False), dtype=np.float64)
+                if effective.relax_cell
+                else None
+            )
         retained = capture.finish(
             terminal, int(optimizer_step_count), final_energy,
             None if terminal.constraints else atomic_forces, stress,
@@ -315,21 +333,11 @@ def optimize_bulk(
     terminal = source_atoms.copy()
 
     with Capture(retention, trajectory) as capture:
-        try:
-            with resolve_calculator(potential=potential, calculator=calculator) as resolved:
+        with resolve_calculator(potential=potential, calculator=calculator) as resolved:
+            try:
                 calculator_evidence = perform(resolved)
+            finally:
                 terminal.calc = None
-        except (CalculatorError, OptionalDependencyError):
-            terminal.calc = None
-            raise
-        except CalculatorFingerprintError:
-            terminal.calc = None
-            raise
-        except Exception as exc:
-            terminal.calc = None
-            raise CalculatorExecutionError(
-                f"Bulk optimization failed during ASE execution: {type(exc).__name__}: {exc}"
-            ) from exc
 
         settings_record = effective.to_dict()
 

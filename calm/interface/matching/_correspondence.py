@@ -48,6 +48,10 @@ _CorrespondenceRecord = tuple[_TransformKey2D, tuple[float, float]]
 _ColumnPair = tuple[tuple[int, int], tuple[int, int]]
 
 
+class CorrespondenceRangeError(ValueError):
+    """The strain range cannot be represented for finite enumeration."""
+
+
 class CorrespondenceEnumerationLimitError(RuntimeError):
     """Raised when the proven complete integer search exceeds its safety limit."""
 
@@ -396,11 +400,11 @@ def _enumerate_cached(
     try:
         upper_factor = math.exp(2.0 * effective_eps)
     except OverflowError as exc:
-        raise ValueError(
+        raise CorrespondenceRangeError(
             "eps_principal_max is too large for finite enumeration"
         ) from exc
     if not math.isfinite(upper_factor):
-        raise ValueError("eps_principal_max is too large for finite enumeration")
+        raise CorrespondenceRangeError("eps_principal_max is too large for finite enumeration")
     lower_factor = 1.0 / upper_factor
 
     bounds_first, bounds_second = _entry_bounds(

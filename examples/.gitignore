@@ -15,6 +15,7 @@ work/
 # Sequential workflow state
 example_project.calm/
 outputs/
+/in_memory/outputs/
 
 # Test output directories
 workspace/

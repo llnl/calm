@@ -43,9 +43,7 @@ result = calm.optimize_bulk(
         relax_cell=True,
     ),
 )
-if not result.converged:
-    raise RuntimeError(result.termination_reason)
-optimized = result.material
+optimized = result.require_converged()
 
 with calm.open_project("material-study.calm", potential=potential) as project:
     project.save(material, name="cu-reference")

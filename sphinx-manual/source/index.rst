@@ -29,6 +29,7 @@ both bulk crystals with the same calculator before generating the slabs.
    :maxdepth: 1
    :caption: Tutorials
 
+   cu-ni
    first-interface
    compare
    adhesion
@@ -146,6 +147,9 @@ both bulk crystals with the same calculator before generating the slabs.
 
 Using CALM
 ----------
+
+:doc:`cu-ni`
+   Choose a signed correspondence, extend a saved search and follow the same model through relaxation.
 
 :doc:`getting-started`
    Choose surfaces, search, build and export one geometry.

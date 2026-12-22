@@ -19,6 +19,10 @@
   ],
   "Tutorials": [
     [
+      "cu-ni",
+      "Choose and follow a Cu/Ni interface"
+    ],
+    [
       "first-interface",
       "Save and recover an exact lattice match"
     ],

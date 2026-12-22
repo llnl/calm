@@ -6,7 +6,10 @@ from ase.build import bulk
 from ase.geometry import find_mic
 
 import calm
-from examples.with_project._support import parse_args, prepare_directory
+if __package__:
+    from ._support import parse_args, prepare_directory
+else:
+    from _support import parse_args, prepare_directory
 
 
 def run(work_dir: Path, *, reset: bool = False) -> None:

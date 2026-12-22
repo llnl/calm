@@ -1,5 +1,5 @@
 {
-  "source": "examples/with_project/03_refine_relax_evaluate.py",
+  "source": "examples/recipes/scan_partition.py",
   "calculator": "ASE EMT",
   "ase": "3.30.0",
   "seed": 20260801,

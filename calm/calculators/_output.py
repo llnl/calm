@@ -2,9 +2,35 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
+
+from calm.calculators.exceptions import CalculatorExecutionError
+from calm.exceptions import CALMError, WorkflowError
+
+
+@contextmanager
+def calculator_execution(
+    stage: str, error_type: type[CalculatorExecutionError] = CalculatorExecutionError,
+) -> Iterator[None]:
+    """Translate provider calls and numeric output conversion at the point of use."""
+    try:
+        yield
+    except CalculatorExecutionError as exc:
+        if isinstance(exc, error_type):
+            raise
+        # An isolated provider may already have translated its own error.
+        # Surface calculations must also retain their historical ValueError catch.
+        raise error_type(f"{stage}: {exc}") from exc
+    except (AssertionError, MemoryError, RecursionError, CALMError, WorkflowError):
+        # Never turn an internal defect, resource failure or persistence error
+        # into a rejected sample that a scan may skip.
+        raise
+    except Exception as exc:
+        raise error_type(f"{stage}: {type(exc).__name__}: {exc}") from exc
 
 
 def real_array(value: Any, shapes: tuple[tuple[int, ...], ...]) -> np.ndarray:

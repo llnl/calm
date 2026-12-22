@@ -10,7 +10,7 @@ Relaxation and energy evaluation
 **Evaluate an interfacial quantity**
    Choose compatible bulk or slab references. Use two contacts when normalizing the energy difference. :doc:`Energy reference calculations <references>`.
 
-Start with the Cu/Ni registry result from :doc:`building`. The examples use the same ASE EMT potential for the interface and reference slabs.
+Start with the selected Cu/Ni interface ``refined`` from :doc:`building`. The examples use the same ASE EMT potential for the interface and reference slabs.
 
 :download:`Download the Cu/Ni script <../examples/building.py>` to run the calculation from bulk optimization to adhesion.
 
@@ -27,12 +27,11 @@ Relax at fixed cell
 
    potential = calm.Potential("ase", "EMT")
    relaxation = calm.relax_interface(
-       registry.best_interface,
+       refined,
        potential=potential,
        settings=calm.RelaxSettings(fmax=0.03, steps=500, relax_cell=False),
    )
-   if not relaxation.converged:
-       raise RuntimeError(relaxation.termination_reason)
+   relaxed = relaxation.require_converged()
 
 When ``relaxation.status == "nonconverged"``, ``converged`` is false and ``interface`` is ``None``. Inspect ``terminal_interface`` for short contacts and read ``termination_reason``, ``n_steps`` and ``max_force_eV_per_A``. If the step budget ran out (``maximum_steps_reached``) with sensible geometry, try more steps at the same force threshold. A final force alone gives no trend. Otherwise check both gaps, constraints and calculator support before repeating. A calculator exception requires :doc:`separate diagnosis <energy-help>`.
 
@@ -54,7 +53,7 @@ Raw potential energy
 
 .. code-block:: python
 
-   raw = calm.evaluate_energy(relaxation.interface, potential=potential)
+   raw = calm.evaluate_energy(relaxed, potential=potential)
    print(raw.total_energy_eV, raw.calculator_evidence)
 
 This is a total potential energy for one exact structure and calculator specification. It is extensive and is not by itself an interface energy, separation work, or adhesion work. A calculator name alone may not capture external model-file identity, runtime version, or environment; retain the calculator's declared evidence and separately preserve external files needed for reproduction.

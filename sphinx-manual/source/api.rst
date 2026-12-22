@@ -172,5 +172,6 @@ Symbol index
 * :ref:`tutorial_structure <sec-exceptions-tutorial-structure>`
 * :ref:`UnsupportedOperationError <sec-exceptions-unsupportedoperationerror>`
 * :ref:`UnsupportedReferenceWorkflowError <sec-exceptions-unsupportedreferenceworkflowerror>`
+* :ref:`WorkflowError <sec-exceptions-workflowerror>`
 * :ref:`verbosity <sec-exceptions-verbosity>`
 * :ref:`verify_manifest <sec-exceptions-verify-manifest>`

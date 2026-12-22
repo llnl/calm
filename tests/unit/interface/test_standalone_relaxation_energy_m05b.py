@@ -296,6 +296,7 @@ def test_owned_potential_calculator_is_released(candidate, monkeypatch):
 
 
 def test_deliberate_nonconvergence_returns_terminal_only(candidate):
+    import calm
     from calm.interface.refinement.relaxation import relax_interface
 
     interface = _interface(candidate)
@@ -306,6 +307,8 @@ def test_deliberate_nonconvergence_returns_terminal_only(candidate):
         steps=1,
         relax_cell=False,
     )
+    with pytest.raises(calm.UnsupportedOperationError, match="maximum_steps_reached.*terminal_interface"):
+        result.require_converged()
     assert result.status == "nonconverged"
     assert result.converged is False
     assert result.interface is None
@@ -517,30 +520,31 @@ def test_malformed_energy_does_not_win_strain_scan_or_registry_search(candidate,
     assert registry_calculator.executions >= 3
 
 
-@pytest.mark.parametrize(("formula", "is_calculation_error"), [
+@pytest.mark.parametrize(("formula", "previously_calculation_error"), [
     ("interface_excess_strained_bulk", True),
     ("work_of_separation_unrelaxed_surfaces", False),
 ])
-def test_calculated_references_reject_malformed_ase_energy(candidate, formula, is_calculation_error):
+def test_calculated_references_reject_malformed_ase_energy(candidate, formula, previously_calculation_error):
     import calm
 
     calculator = _EnergyPayload(lambda atoms, count: "1.25")
     convention = calm.EnergyConvention(formula=formula, n_interfaces=2)
-    error = calm.CalculationError if is_calculation_error else ValueError
-    with pytest.raises(error, match="real numeric"):
+    error = calm.CalculationError if previously_calculation_error else ValueError
+    with pytest.raises(error, match="real numeric") as caught:
         calm.evaluate_reference_energies(
             _interface(candidate), convention=convention, calculator=calculator,
         )
+    assert isinstance(caught.value, calm.CalculationError)
     assert calculator.executions == 1
 
 
-@pytest.mark.parametrize(("formula", "is_calculation_error"), [
+@pytest.mark.parametrize(("formula", "previously_calculation_error"), [
     (None, True),
     ("interface_excess_strained_bulk", True),
     ("work_of_separation_unrelaxed_surfaces", False),
 ])
 def test_bad_array_adapter_stays_chained_at_public_energy_boundaries(
-    candidate, formula, is_calculation_error,
+    candidate, formula, previously_calculation_error,
 ):
     import calm
 
@@ -549,7 +553,7 @@ def test_bad_array_adapter_stays_chained_at_public_energy_boundaries(
             raise RuntimeError("adapter failed to expose energy")
 
     calculator = _EnergyPayload(lambda atoms, count: _BrokenArray())
-    error = calm.CalculationError if is_calculation_error else ValueError
+    error = calm.CalculationError if previously_calculation_error else ValueError
     with pytest.raises(error, match="adapter failed to expose energy") as exc:
         if formula is None:
             calm.evaluate_energy(_interface(candidate), calculator=calculator)
@@ -558,6 +562,7 @@ def test_bad_array_adapter_stays_chained_at_public_energy_boundaries(
             calm.evaluate_reference_energies(
                 _interface(candidate), convention=convention, calculator=calculator,
             )
+    assert isinstance(exc.value, calm.CalculationError)
     assert isinstance(exc.value.__cause__, RuntimeError)
     assert calculator.executions == 1
 
@@ -604,9 +609,29 @@ def test_relaxed_adhesion_rejects_masked_energy_from_side_b(candidate):
     convention = calm.EnergyConvention(
         formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2
     )
-    with pytest.raises(ValueError, match="Isolated surface relaxation failed.*masked"):
+    assert target.require_converged() is target.interface
+    with pytest.raises(ValueError, match="Isolated surface relaxation failed.*masked") as caught:
         calm.evaluate_reference_energies(
             target, convention=convention, calculator=calculator,
             surface_relaxation=settings,
         )
+    assert isinstance(caught.value, calm.CalculationError)
+    assert "side B" in str(caught.value)
     assert evaluated_masked_nickel
+
+
+def test_surface_execution_preserves_both_catches_for_already_typed_provider_errors(candidate):
+    import calm
+
+    failure = calm.CalculationError("provider could not evaluate the slab")
+
+    def fail(atoms, count):
+        raise failure
+
+    calculator = _EnergyPayload(fail)
+    convention = calm.EnergyConvention(formula="work_of_separation_unrelaxed_surfaces", n_interfaces=2)
+    with pytest.raises(calm.CalculationError, match="surface A") as caught:
+        calm.evaluate_reference_energies(_interface(candidate), convention=convention, calculator=calculator)
+    assert isinstance(caught.value, ValueError)
+    assert caught.value.__cause__ is failure
+    assert calculator.executions == 1

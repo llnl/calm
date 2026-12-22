@@ -15,7 +15,7 @@ PUBLIC_PROSE = (
     EXAMPLES / "research" / "README.md",
 )
 EXAMPLE_PATH_RE = re.compile(r"(?P<path>(?:\.\.?/)*examples/[A-Za-z0-9_.\-/]+\.py)")
-TUTORIAL_COMMAND_RE = re.compile(r"^python examples/with_project/([A-Za-z0-9_.-]+\.py)\b", re.MULTILINE)
+TUTORIAL_COMMAND_RE = re.compile(r"^python ([A-Za-z0-9_.-]+\.py)\b", re.MULTILINE)
 
 
 def _required_public_prose() -> tuple[Path, ...]:
@@ -50,14 +50,17 @@ def test_public_prose_example_script_references_exist() -> None:
 
 
 def test_examples_readme_inventory_matches_canonical_tutorials() -> None:
-    readme = EXAMPLES / "with_project" / "README.md"
-    text = readme.read_text(encoding="utf-8")
+    from engineering.qualification.run_numbered_examples import TRACKS
 
-    shipped = sorted(path.name for path in (EXAMPLES / "with_project").glob("*.py") if not path.name.startswith("_"))
-    documented = TUTORIAL_COMMAND_RE.findall(text)
-
-    assert shipped == ["01_first_interface.py", "02_compare_candidates.py", "03_refine_relax_evaluate.py"]
-    assert documented == shipped
+    for folder, scripts in TRACKS.items():
+        directory = EXAMPLES / folder
+        readme = (directory / "README.md").read_text(encoding="utf-8")
+        first_block = readme.split("```bash", 1)[1].split("```", 1)[0]
+        assert TUTORIAL_COMMAND_RE.findall(first_block) == [f"{name}.py" for name in scripts]
+        entries = {p.name for p in directory.iterdir() if not p.name.startswith(("_", "."))}
+        if folder == "in_memory" and (directory / "outputs").is_dir():
+            entries.discard("outputs")
+        assert entries == {"README.md", *(f"{name}.py" for name in scripts)}
 
 
 def test_example_index_routes_to_each_workflow():

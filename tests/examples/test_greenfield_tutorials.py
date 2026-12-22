@@ -17,12 +17,12 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-TUTORIAL_ROOT = ROOT / "examples" / "with_project"
+TUTORIAL_ROOT = ROOT / "examples" / "recipes"
 EXPECTED_ROOT = TUTORIAL_ROOT / "expected"
 SCRIPTS = {
-    "first-interface": TUTORIAL_ROOT / "01_first_interface.py",
-    "compare-candidates": TUTORIAL_ROOT / "02_compare_candidates.py",
-    "refine-relax-evaluate": TUTORIAL_ROOT / "03_refine_relax_evaluate.py",
+    "first-interface": TUTORIAL_ROOT / "ionic_interface.py",
+    "compare-candidates": TUTORIAL_ROOT / "compare_ionic_matches.py",
+    "refine-relax-evaluate": TUTORIAL_ROOT / "scan_partition.py",
 }
 RUN_CALCULATOR_TUTORIAL = (
     os.environ.get("CALM_RUN_CALCULATOR_TUTORIAL") == "1"
@@ -37,9 +37,6 @@ def _expectation(name: str) -> dict[str, object]:
 
 def _run(script: Path, work_dir: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join(
-        filter(None, (str(ROOT), env.get("PYTHONPATH")))
-    )
     env.setdefault("MPLBACKEND", "Agg")
     return subprocess.run(
         [
@@ -50,7 +47,7 @@ def _run(script: Path, work_dir: Path, *extra: str) -> subprocess.CompletedProce
             "--reset",
             *extra,
         ],
-        cwd=work_dir.parent,
+        cwd=script.parent,
         env=env,
         text=True,
         stdout=subprocess.PIPE,
@@ -65,8 +62,10 @@ def _assert_section_spacing(stderr: str, *headings: str) -> None:
     lines = stderr.splitlines()
     positions = [lines.index(heading) for heading in headings]
     assert positions == sorted(positions)
-    for index in positions:
-        assert index > 0 and lines[index - 1] == ""
+    assert positions[0] == 0
+    assert "\n\n\n" not in stderr
+    for index in positions[1:]:
+        assert lines[index - 1] == ""
 
 
 def _require_science_environment() -> None:
@@ -92,16 +91,7 @@ def _assert_summary(name: str, work_dir: Path) -> dict[str, object]:
 
 
 def test_greenfield_tutorial_inventory_and_expectations_are_exact() -> None:
-    scripts = {
-        path.name
-        for path in TUTORIAL_ROOT.glob("*.py")
-        if not path.name.startswith("_")
-    }
-    assert scripts == {
-        "01_first_interface.py",
-        "02_compare_candidates.py",
-        "03_refine_relax_evaluate.py",
-    }
+    assert all(script.is_file() for script in SCRIPTS.values())
     fixtures = {path.stem for path in EXPECTED_ROOT.glob("*.json")}
     assert fixtures == set(SCRIPTS)
     for name in SCRIPTS:
@@ -131,7 +121,7 @@ def test_tutorial_sources_use_only_the_top_level_calm_api() -> None:
         ), name
         assert "tutorial_structure" in text
         assert "examples/Structures" not in text
-        assert "examples/in_memory/Structures" not in text
+        assert "examples/recipes/Structures" not in text
         assert "EXAMPLES_DIR" not in text
         assert "Material.from_file" not in text
 

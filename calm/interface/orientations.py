@@ -11,7 +11,8 @@ from typing import TYPE_CHECKING, Any
 from ase import Atoms
 
 from calm.bulk.material import Material
-from calm.exceptions import CALMError
+from calm.exceptions import UnsupportedOperationError
+from calm.slab.oriented._thickness import SlabThicknessLimitError
 from calm.interface.model import CandidateCollection
 from calm.interface.results import InterfaceSearchResult
 from calm.interface.search import IncompleteSearchError, search_interfaces
@@ -77,10 +78,14 @@ def _prepare(
             surfaces = generate_surfaces(
                 bulk, miller=hkl, layers=layers, thickness=thickness
             )
+        except (SlabThicknessLimitError, UnsupportedOperationError) as exc:
+            prepared[hkl] = _Failure("failed", f"{type(exc).__name__}: {exc}")
+            continue
+        try:
             prepared[hkl] = surfaces.one(termination_shift=choices.get(hkl))
         except AmbiguousSelectionError as exc:
             prepared[hkl] = _Failure("ambiguous", str(exc))
-        except (LookupError, ValueError, RuntimeError, CALMError) as exc:
+        except LookupError as exc:
             prepared[hkl] = _Failure("failed", f"{type(exc).__name__}: {exc}")
     return prepared
 
@@ -154,29 +159,64 @@ class OrientationSweep:
             raise ValueError("Duplicate pair selector.")
         return tuple(selected)
 
+    def _partial(self, selected: tuple[Pair, ...]) -> dict[Pair, str]:
+        partial = {}
+        for pair in selected:
+            result = self._outcomes[pair]
+            if isinstance(result, _Failure):
+                partial[pair] = result.status
+            elif result.truncated:
+                partial[pair] = "truncated"
+        return partial
+
+    def require_complete(self) -> OrientationSweep:
+        """Return this sweep if all pairs finished with full retention. Empty pairs count."""
+        partial = self._partial(tuple(self._outcomes))
+        if partial:
+            raise self._partial_error(partial)
+        return self
+
     def _pool(self, pairs: Selector):
         selected = self._select(pairs)
         labels = []
         candidates = []
-        partial = []
         for pair in selected:
             result = self._outcomes[pair]
-            if isinstance(result, _Failure):
-                partial.append(result.status)
-                continue
-            if result.truncated:
-                partial.append("truncated")
-            labels.extend([pair] * result.n_retained)
-            candidates.extend(result)
-        return CandidateCollection(candidates), labels, partial, len(selected)
+            if isinstance(result, InterfaceSearchResult):
+                labels.extend([pair] * result.n_retained)
+                candidates.extend(result)
+        return CandidateCollection(candidates), labels, self._partial(selected), len(selected)
+
+    def _partial_error(self, partial: dict[Pair, str]) -> UnsupportedOperationError:
+        """Report the first affected pair in selector order and keep all details in to_rows()."""
+        pair, status = next(iter(partial.items()))
+        result = self._outcomes[pair]
+        if isinstance(result, InterfaceSearchResult):
+            required = max(
+                self._outcomes[key].n_admitted
+                for key, reason in partial.items() if reason == "truncated"
+            )
+            detail = (
+                f"Retained {result.n_retained} of {result.n_admitted} admitted matches. "
+                f"Set max_candidates to at least {required} to retain all admitted matches "
+                "in the selected searches."
+            )
+        elif status == "ambiguous":
+            detail = "Inspect the terminations and select a shift with shifts_a or shifts_b."
+        elif status == "incomplete":
+            detail = "Check the enumeration diagnostic in sweep.to_rows() before changing the bounds."
+        else:
+            detail = "Check the error for this pair in sweep.to_rows()."
+        message = f"Partial population. A {pair[0]} / B {pair[1]} is {status}. {detail}"
+        if len(partial) > 1:
+            message += f" See sweep.to_rows() for all {len(partial)} affected pairs."
+        return UnsupportedOperationError(message)
 
     def pareto(self, pairs: Selector = None) -> CandidateCollection:
         """Return exact nondominated occurrences. Refuse a partial selected population."""
         candidates, _, partial, _ = self._pool(pairs)
         if partial:
-            raise ValueError(
-                f"Partial population ({', '.join(dict.fromkeys(partial))}). Inspect to_rows()."
-            )
+            raise self._partial_error(partial)
         return candidates.pareto(scope="collection")
 
     def plot(
@@ -191,10 +231,11 @@ class OrientationSweep:
 
         candidates, labels, partial, count = self._pool(pairs)
         if not candidates:
-            reason = "Partial population" if partial else "Empty search"
-            raise ValueError(f"{reason}: no retained candidates. Inspect to_rows().")
+            if partial:
+                raise self._partial_error(partial)
+            raise ValueError("Empty search: no matches within the selected bounds. Inspect sweep.to_rows().")
         front = candidates.pareto(scope="collection")
-        return plot_sweep(candidates, front, labels, partial, count, ax=ax, style=style)
+        return plot_sweep(candidates, front, labels, list(partial.values()), count, ax=ax, style=style)
 
 
 def search_orientations(
@@ -247,6 +288,6 @@ def search_orientations(
             outcomes[pair] = search_interfaces(top, bottom, settings=settings)
         except IncompleteSearchError as exc:
             outcomes[pair] = _Failure("incomplete", f"{exc} ({exc.diagnostic})")
-        except (ValueError, RuntimeError, CALMError) as exc:
+        except UnsupportedOperationError as exc:
             outcomes[pair] = _Failure("failed", f"{type(exc).__name__}: {exc}")
     return OrientationSweep._from_outcomes(outcomes)

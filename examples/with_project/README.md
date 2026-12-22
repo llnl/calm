@@ -1,124 +1,101 @@
-# Build, compare and refine with a project
+# Follow one Cu/Ni occurrence across processes
 
-Use these lessons to preserve a calculation and return to an exact candidate.
-Each runs independently and creates its own project. Read them in numerical
-order to follow the scientific decisions. Lessons 01 and 02 use LiF/Li₂O.
-Lesson 03 starts a separate Cu/Ni calculation with ASE EMT.
-
-## Start
-
-From the checkout root in an activated environment, run
+From `examples/with_project/` with [CALM installed](../README.md#install-once), run
 
 ```bash
-python -m pip install -e .
-python examples/with_project/01_first_interface.py
+python 01_start_study.py
+python 02_reopen_and_select.py
+python 03_add_orientations.py
+python 04_compare_saved_searches.py
+# Optional EMT calculations on the original pick
+python 05_refine_registry.py
+python 06_relax_interface.py
+python 07_work_of_adhesion.py
 ```
 
-The numbered scripts moved here from the examples root. Keep their sibling
-`_support.py` with them. Each name below links to the complete script.
+Each command opens the same study at `../work/cu-ni-study/cu-ni.calm`.
+Keep `_study.py` beside the scripts. Start with 01 even if you ran the
+[in-memory lessons](../in_memory/README.md). The geometry question carries
+forward. The project uses its own prepared bulks and occurrence identities.
 
-## Choose a script
+## 01 · Start with two ordered searches
 
-| Script | Question | Inspect under `examples/work/` |
-| --- | --- | --- |
-| [01 Build](01_first_interface.py) | Which planes meet at each contact? | `first-interface/outputs/first-interface_0000.vasp` and companion |
-| [02 Compare](02_compare_candidates.py) | Which retained occurrence meets the strain budget? | `compare-candidates/outputs/candidates-shortlist.csv` and `selected.vasp` |
-| [03 Refine](03_refine_relax_evaluate.py) | How do registry and relaxation affect the model used for adhesion? | `refine-relax-evaluate/outputs/work-of-adhesion.csv` and reference energies |
+Use the supplied conventional Miller bases, four stacking repeats, shift
+zero and no added vacuum. The later registry calculation needs calculator
+provenance, so prepare Cu and Ni with ASE EMT at fixed bulk cell now.
+The settings in `_study.py` limit each supercell index to 6, the cell to
+48 atoms and the maximum absolute principal Hencky strain to 0.05.
+Check both admitted and retained counts. The default effective cap of
+25 covers these small populations.
 
-## Method order and interpretation
+Store Cu(100)/Ni(110) as `100-110` and Cu(100)/Ni(111) as `100-111`.
+The project stores individual searches. The sweep exists only in memory.
 
-Read `run()` in each script from top to bottom. It contains the scientific workflow.
-The shared helper handles command-line options, directories and file formatting.
+## 02 · Freeze the intended correspondence
 
-CALM starts quiet. Look at the bottom of 01 and 03 for
-`calm.set_verbosity("summary")`. Lesson 02 uses `calm.verbosity("progress")`
-just for the larger search. Lesson 03 uses `calm.verbosity("quiet")` during
-the saves. On the command line, blank lines separate the lesson stages.
-Stage headings and CALM updates go to standard error. The scripts print
-results and file locations to standard output. See [Follow a calculation](../../sphinx-manual/source/selection.rst#follow-a-calculation)
-to capture the two streams separately.
+Query buildable occurrences from `100-110` within 4% principal log strain.
+Inspect the integer maps of the shortlist. Require at most 32 atoms,
+Cu `[[1, 0], [0, 4]]` and Ni `[[-1, 0], [0, -3]]`. This selects the
+diagonal correspondence even when an equally sized alternative ranks first.
 
-The default working directories are under `examples/work/`. To repeat a
-lesson, pass a fresh `--work-dir` path. Only use `--reset` if you intend to delete **everything**
-in the selected directory.
+The fixed selection `pick` identifies the saved occurrence. The `built`
+model has 28 atoms, equal strain partition, fractional translation
+(0.2, 0.35) and initial separations 2.1 Å inside and 2.3 Å across the
+periodic boundary. Inspect `selected/POSCAR` and `selected/POSCAR.json`
+under `../work/cu-ni-study/`. Each POSCAR has a companion recording the
+occurrence, geometry, source periodicity and site permutation. VASP is not run.
 
-## 01 · Build your first interface
+## 03 · Add the second Cu orientation
 
-Follow `calm.generate_surfaces` from bulk LiF and Li₂O to the chosen contact faces.
-`calm.search_interfaces` finds 60 matches. Follow `search.best.build()` to
-the 88-atom bicrystal, then inspect the unrelaxed structure written by `calm.export()` in
-`examples/work/first-interface/outputs/first-interface_0000.vasp`.
-Both interfaces have a 1.5 Å gap. Look for one inside the cell and the other
-where the cell repeats. Check the atom count and area against `interfaces.csv`.
-The companion `.vasp.json` maps the VASP atom order to the saved structure.
+Run `python 03_add_orientations.py` again. It checks prior cuts and bounds,
+then searches only missing pairs. A fresh extension adds two, a partial
+extension adds one and a repeat adds zero. `110-110` has two matches.
+`110-111` is a completed empty search. Incomplete enumeration leaves
+coverage unknown. Truncation loses retained occurrences. Both stop a
+complete comparison.
 
-The geometry exists before the project opens. Try loading it again without
-rerunning the search.
+## 04 · Compare the saved populations
 
-```python
-import calm
+Open the three CSV and SVG pairs under `comparison/`. Compare
+`is_pareto` (original search), `pooled_pareto` (current population)
+and `chosen` (fixed selection). The scripts use the saved results directly.
 
-with calm.open_project("examples/work/first-interface/first-interface.calm", read_only=True) as project:
-    interface = project.load("first-interface_0000")
-    print(interface.stage, interface.n_atoms, interface.area_A2)
-```
+| File stem | Ordered pairs | Retained | On front | Pick on front |
+| --- | --- | ---: | ---: | --- |
+| `scope-1` | 100-110 | 2 | 2 | Yes |
+| `scope-2` | Both Ni cuts against Cu(100) | 3 | 3 | Yes |
+| `scope-4` | Both Cu cuts against both Ni cuts | 5 | 2 | No |
 
-[Walk through the build](../../sphinx-manual/source/first-interface.rst) or continue to
-[02_compare_candidates.py](02_compare_candidates.py).
+The expanded front contains 8- and 44-atom cells. Size and lattice
+distance describe geometry. The original orientation constraint still
+applies to the saved pick. Changing the comparison does not change it.
 
-## 02 · Compare candidates without a calculator
+## 05–07 · Follow that same pick with EMT
 
-```bash
-python examples/with_project/02_compare_candidates.py
-```
+1. Compare the initial row in `registry/samples.csv` with the lowest sampled
+   total energy per area among the initial state and 16 proposals.
+   `registry/POSCAR` contains the best sampled shift, which can differ from
+   the final proposal. Fractional shifts repeat modulo one. Sampling does
+   not establish a global minimum.
+2. Inspect the maximum force against 0.05 eV/Å. Only a converged fixed-cell
+   result produces `relaxed/POSCAR`. The atoms can move and the gaps can
+   change. Compare the three geometries by their IDs and common occurrence.
+3. Use `adhesion.csv` to reproduce the reported mean. Relax each separated
+   slab at fixed cell with 8 Å of extra vacuum per side. Subtract the joined
+   energy from the sum of the isolated slab energies, divide by twice the
+   contact area and multiply by 16.02176634 to convert eV/Å² to J/m².
+   The mean over the two periodic contacts is about 1.85 J/m² for this
+   demonstration. Quantitative use requires a validated potential and
+   thickness, vacuum and force convergence checks.
 
-Reopen the larger LiF/Li₂O search with `calm.open_project`. Follow
-`project.candidates(...).where(...)` from 429 matches to 52 with strain
-at most 0.08. Three also belong to the original Pareto front.
-`project.load(shortlist[0])` retrieves the exact match to build.
+## Restart and recovery
 
-Open `examples/work/compare-candidates/outputs/candidates-shortlist.csv`.
-Compare the 88-atom and 224-atom choices. Try `strain_limit = 0.01` in a
-fresh run and inspect `selected.vasp`. If no match qualifies, the script
-stops and leaves the saved search available.
+If step 04 reports a missing Cu(110) pair, run
+`python 03_add_orientations.py` and then `python 04_compare_saved_searches.py`.
+For a separate experiment, append the same fresh `--work-dir ../work/second-study`
+to each command, starting at 01. Preserve incomplete studies for inspection.
+Only the extension is designed for repeated execution in place.
 
-For a plot, add `--plot` to the command above.
-Choose a new `--work-dir` if you already ran this example.
-`search.plot("pareto")` highlights the full front in `outputs/candidate-pareto.png`.
-[Explore the selection rules](../../sphinx-manual/source/compare.rst)
-or continue to [03_refine_relax_evaluate.py](03_refine_relax_evaluate.py).
-
-## 03 · Refine, relax and evaluate with ASE EMT
-
-```bash
-python examples/with_project/03_refine_relax_evaluate.py
-```
-
-Follow the two `best_interface` results in `run()`. The strain scan picks
-how Cu and Ni share the strain. The registry search uses that cell to
-find an in-plane shift. The bicrystal starts with **2.4 Å at both contacts**.
-`calm.relax_interface` moves the atoms at fixed cell, so the gaps can change.
-
-Check the maximum force before interpreting the energy. In this ASE EMT
-demonstration the relaxed bicrystal and its two isolated slabs give
-about **2.02 J/m²**. Validate a potential for your system before drawing
-scientific conclusions.
-
-Only the surface reference calculation requests `reference_vacuum=8.0`.
-It adds 8 Å on each side of each separated slab. You can vary this padding
-without repeating the registry search or interface relaxation.
-
-In `examples/work/refine-relax-evaluate/outputs/`, check convergence in
-`relaxation-results.csv` first. Compare `raw-energies.csv` and
-`reference-energies.csv` with `work-of-adhesion.csv`. The latter reports
-energy per area averaged over two periodic contacts. To check the value in
-eV/Å², subtract the raw interface energy from the sum of both reference
-energies and divide by twice the contact area printed by the script.
-[Review the reference calculation](../../sphinx-manual/source/adhesion.rst).
-
-## Reference
-
-The [public API reference](../../sphinx-manual/source/api.rst) lists the supported operations.
-
-Each lesson writes `outputs/run-summary.json` beside its exports. The
-[expected results](expected/) describe the files and checks for each lesson.
+See [the manual and downloads](../../sphinx-manual/source/cu-ni.rst),
+[project queries](../../sphinx-manual/source/queries.rst) and
+[energy conventions](../../sphinx-manual/source/energies.rst).

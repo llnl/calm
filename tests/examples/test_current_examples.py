@@ -11,15 +11,16 @@ import pytest
 from ase.io import read
 
 import calm
-from engineering.qualification.run_numbered_examples import TUTORIALS
+from engineering.qualification.run_numbered_examples import TRACKS
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 
 
 def test_example_inventory_is_exact():
-    scripts = sorted(path.stem for path in (EXAMPLES / "with_project").glob("*.py") if not path.name.startswith("_"))
-    assert scripts == [f"{step:02}_{name}" for step, name in enumerate(TUTORIALS, start=1)]
+    for directory, scripts in TRACKS.items():
+        shipped = [p.stem for p in (EXAMPLES / directory).glob("[!_]*.py")]
+        assert sorted(shipped) == list(scripts)
 
 
 def _rows(path):
@@ -51,11 +52,12 @@ def _assert_initial_contacts(interface, gap, *, inside, across_boundary):
 @pytest.fixture(scope="module")
 def workflow(tmp_path_factory):
     root = tmp_path_factory.mktemp("canonical-examples")
-    result = subprocess.run([sys.executable, str(ROOT / "engineering/qualification/run_numbered_examples.py"),
-                             "--passes", "1", "--work-root", str(root)],
-                            cwd=ROOT, capture_output=True, text=True, timeout=300, check=False)
-    assert result.returncode == 0, result.stdout + result.stderr
-    return root / "pass-1"
+    for output, script in (("first_interface", "ionic_interface"), ("compare_candidates", "compare_ionic_matches"),
+                           ("refine_relax_evaluate", "scan_partition")):
+        result = subprocess.run([sys.executable, script + ".py", "--work-dir", str(root / output)],
+                                cwd=EXAMPLES / "recipes", capture_output=True, text=True, timeout=300)
+        assert result.returncode == 0, result.stdout + result.stderr
+    return root
 
 
 def test_first_interface_preserves_selected_geometry(workflow):

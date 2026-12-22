@@ -42,14 +42,14 @@ With the science extra, build a geometry and check for `first-interface.vasp`
 and its JSON companion under `examples/work/geometry/`.
 
 ```bash
-python examples/in_memory/build_without_project.py --work-dir examples/work/geometry
+python examples/recipes/build_without_project.py --work-dir examples/work/geometry
 ```
 
 With the science and project extras, run the [first tutorial](learn/first-interface.md)
 in a fresh work directory.
 
 ```bash
-python examples/with_project/01_first_interface.py --work-dir examples/work/first-interface
+python examples/recipes/ionic_interface.py --work-dir examples/work/first-interface
 ```
 
 Look for `outputs/first-interface_0000.vasp` in that directory. The script
@@ -74,7 +74,7 @@ The [Cu/Ni tutorial](learn/refine-relax-evaluate.md) uses EMT, included with ASE
 
 ```bash
 python environments/validate_environment.py --provider ase
-python examples/with_project/03_refine_relax_evaluate.py --work-dir examples/work/refine-relax-evaluate
+python examples/recipes/scan_partition.py --work-dir examples/work/refine-relax-evaluate
 ```
 
 To keep CALM in this environment and run a model in a separate local

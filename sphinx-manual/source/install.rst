@@ -24,11 +24,9 @@ received.
 Run ``python -c "import calm; print(calm.__file__)"`` outside the source tree.
 Check that the path points into the new environment.
 
-The wheel supplies the tutorial crystals. Download :doc:`interface.py <getting-started>`
-for an in-memory geometry or follow :doc:`first-interface`, :doc:`compare` and
-:doc:`adhesion` for saved studies. Each download runs independently in a fresh
-directory. The numbered scripts, their helper and additional CSV reports belong
-to the source checkout.
+The wheel supplies the tutorial crystals. Follow :doc:`cu-ni` for two
+numbered sequences. Each in-memory script runs on its own. The separate
+:doc:`LiF/Li₂O example <getting-started>` runs as a single file.
 
 .. _sec-install-with-conda:
 
@@ -74,17 +72,22 @@ with ``python interface.py`` in a fresh directory. It writes ``POSCAR``.
 Run the separate :doc:`first interface download <first-interface>` if you
 also want to save and reopen a project.
 
-If you installed from source, run either example from the checkout root:
+With the source checkout, run the geometry lesson from
+``examples/in_memory/``.
 
 .. code-block:: bash
 
-   python examples/in_memory/build_without_project.py --work-dir examples/work/geometry
-   python examples/with_project/01_first_interface.py --work-dir examples/work/first-interface
+   python 03_build_and_export.py
 
-The first writes ``first-interface.vasp`` and its JSON companion in the work
-directory. The second writes ``outputs/first-interface_0000.vasp`` beside its
-JSON companion and creates a project. Both run without an external calculator.
-To repeat a run, choose a different ``--work-dir``.
+Inspect ``outputs/selected/POSCAR`` and its JSON companion.
+Then switch to ``examples/with_project/`` to start the saved study.
+
+.. code-block:: bash
+
+   python 01_start_study.py
+
+The study command creates ``../work/cu-ni-study/cu-ni.calm``.
+Follow :doc:`cu-ni` to reopen and extend it.
 
 If imports fail, check the active interpreter and the installed dependencies:
 
@@ -108,7 +111,7 @@ source checkout:
 .. code-block:: bash
 
    python environments/validate_environment.py --provider ase
-   python examples/with_project/03_refine_relax_evaluate.py --work-dir examples/work/refine-relax-evaluate
+   python examples/recipes/scan_partition.py --work-dir examples/work/refine-relax-evaluate
 
 To keep CALM in this environment and run a model in a separate local worker, see :doc:`ML potentials on Apple Silicon <workers>` for tested checkpoints, installation and CPU or MPS checks.
 

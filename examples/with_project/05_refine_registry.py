@@ -1,0 +1,35 @@
+"""Sample relative shifts of the frozen occurrence using ASE EMT."""
+
+import calm
+from _study import SELECT, START, require, work_directory
+
+
+def main() -> None:
+    root = work_directory("registry")
+    require(root, START, SELECT)
+    with calm.open_project(root / "cu-ni.calm") as project:
+        row, = project.load("pick").page()
+        built = project.load("built")
+        if project.load(row).occurrence_id != built.candidate.occurrence_id:
+            raise SystemExit("The saved selection and initial geometry disagree.")
+
+        # Keep the cell and strain partition fixed. Fractional shifts wrap modulo one.
+        registry = calm.search_registry(built, potential=project.potential, steps=16,
+                                        translation_step=0.08, seed=20260801)
+        refined = registry.require_best_interface()
+        project.save(registry, name="registry")
+        project.save(refined, name="refined")
+        (root / "registry").mkdir()
+        registry.write_table(root / "registry/samples.csv")
+        calm.export(refined, root / "registry/POSCAR", metadata="json", track_in=project)
+
+    rows = registry.to_rows()
+    print("Unrelaxed total energy / area (eV/Å²)")
+    print(f"Initial        {rows[0]['objective_value']:.6f}")
+    print(f"Best sampled   {registry.best_point.objective_value:.6f}")
+    print(f"Shift   {refined.translation}")
+    print("Wrote registry/POSCAR and samples.csv")
+
+
+if __name__ == "__main__":
+    main()

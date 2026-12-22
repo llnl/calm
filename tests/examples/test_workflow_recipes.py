@@ -14,17 +14,20 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture
-def run_recipe(tmp_path):
+@pytest.fixture(params=["folder", "module"])
+def run_recipe(tmp_path, request):
     pytest.importorskip("ase")
     pytest.importorskip("spglib")
 
     def run(module):
-        command = [
-            sys.executable, "-m", f"examples.recipes.{module}",
-            "--work-dir", str(tmp_path / module),
-        ]
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
+        if request.param == "folder":
+            command = [sys.executable, f"{module}.py"]
+            cwd = ROOT / "examples/recipes"
+        else:
+            command = [sys.executable, "-m", f"examples.recipes.{module}"]
+            cwd = ROOT
+        command.extend(["--work-dir", str(tmp_path / module)])
+        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=90)
         assert result.returncode == 0, result.stderr
         return tmp_path / module, result.stdout
 

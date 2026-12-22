@@ -70,7 +70,9 @@ def check_site(root: Path) -> int:
     missing_symbols = expected_symbols - symbols
     if missing_symbols:
         errors.append(f"Missing from API index: {', '.join(sorted(missing_symbols))}")
-    expected_downloads = {path.name for path in SOURCE.with_name("examples").glob("*.py")}
+    expected_downloads = {path.name: path for path in SOURCE.with_name("examples").glob("*.py")}
+    for track in ("in_memory", "with_project"):
+        expected_downloads.update({path.name: path for path in (ROOT / "examples" / track).glob("*.py")})
     linked_downloads = set()
     checked = 0
     for page, soup in pages.items():
@@ -93,10 +95,13 @@ def check_site(root: Path) -> int:
                 errors.append(f"{page.relative_to(root)} → {target}")
             elif path.relative_to(root).parts[0] == "_downloads":
                 linked_downloads.add(path.name)
+                source = expected_downloads.get(path.name)
+                if source is not None and source.read_bytes() != path.read_bytes():
+                    errors.append(f"Stale example download: {path.name}")
             elif url.fragment and path in pages:
                 if not pages[path].find(id=unquote(url.fragment)):
                     errors.append(f"{page.relative_to(root)} → {target}")
-    missing_downloads = expected_downloads - linked_downloads
+    missing_downloads = expected_downloads.keys() - linked_downloads
     if missing_downloads:
         errors.append(f"Missing example download links: {', '.join(sorted(missing_downloads))}")
     if errors:

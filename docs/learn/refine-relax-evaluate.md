@@ -38,7 +38,7 @@ PY
 Run the example in a fresh directory.
 
 ```bash
-python examples/with_project/03_refine_relax_evaluate.py \
+python examples/recipes/scan_partition.py \
   --work-dir examples/work/refine-relax-evaluate
 ```
 
@@ -52,7 +52,7 @@ after importing CALM.
 
 ## Configure the calculator and prepare bulk structures
 
-Follow `run()` in `examples/with_project/03_refine_relax_evaluate.py`. To run the excerpts
+Follow `run()` in `examples/recipes/scan_partition.py`. To run the excerpts
 in a notebook, set up a fresh output directory first.
 
 ```python
@@ -65,7 +65,7 @@ output.mkdir(parents=True)
 ```
 
 ```python
---8<-- "examples/with_project/03_refine_relax_evaluate.py:refine-configure-materials"
+--8<-- "examples/recipes/scan_partition.py:refine-configure-materials"
 ```
 
 `calm.Potential` describes the calculator to use throughout the lesson.
@@ -80,7 +80,7 @@ The program prepares two-layer (100) slabs of Cu and Ni. By default CALM adds no
 ## Build a dense periodic bicrystal
 
 ```python
---8<-- "examples/with_project/03_refine_relax_evaluate.py:refine-build"
+--8<-- "examples/recipes/scan_partition.py:refine-build"
 ```
 
 The search limits the maximum absolute principal strain to 0.05, the supercell index to 2 and the atom count to 100. The script builds the top Pareto candidate with an initial in-plane translation of `(0.2, 0.35)`.
@@ -92,7 +92,7 @@ Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at bo
 The example selects the lowest sampled total energy per current area. If area varies, a constant offset in total energy can change which partition wins. This score alone cannot establish an equilibrium partition or an interfacial excess.
 
 ```python
---8<-- "examples/with_project/03_refine_relax_evaluate.py:refine-strain-registry"
+--8<-- "examples/recipes/scan_partition.py:refine-strain-registry"
 ```
 
 The initial build uses `alpha=0.4`. The scan compares three other ways of
@@ -119,7 +119,7 @@ Check `refinement-registry.csv`. Compare the row with the lowest
 ## Relax the registry-refined interface
 
 ```python
---8<-- "examples/with_project/03_refine_relax_evaluate.py:refine-relaxation"
+--8<-- "examples/recipes/scan_partition.py:refine-relaxation"
 ```
 
 The fixed-cell relaxation starts from `registry.best_interface`. The optimizer has up
@@ -134,7 +134,7 @@ it calculates adhesion.
 ## Evaluate raw and referenced energies
 
 ```python
---8<-- "examples/with_project/03_refine_relax_evaluate.py:refine-energies"
+--8<-- "examples/recipes/scan_partition.py:refine-energies"
 ```
 
 `calm.evaluate_energy` gives the total energy in eV of the relaxed
@@ -172,7 +172,7 @@ The calculations above run without an open project. Create the project
 with the same potential and save the results by name.
 
 ```python
---8<-- "examples/with_project/03_refine_relax_evaluate.py:refine-save"
+--8<-- "examples/recipes/scan_partition.py:refine-save"
 ```
 
 `calm.verbosity("quiet")` suppresses the five save summaries inside

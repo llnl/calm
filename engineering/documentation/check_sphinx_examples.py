@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,8 +48,9 @@ def check_comparison_restart(manual: Path, work: Path) -> None:
 root = Path(__file__).resolve().parents[2] / "sphinx-manual"
 for script in sorted((root / "examples").glob("*.py")):
     with tempfile.TemporaryDirectory() as work:
+        shutil.copyfile(script, Path(work) / script.name)
         output = subprocess.check_output(
-            [sys.executable, str(script)], cwd=work, text=True
+            [sys.executable, script.name], cwd=work, text=True
         )
         expected = script.with_suffix(".txt")
         if expected.exists():
@@ -75,3 +77,8 @@ for script in sorted((root / "examples").glob("*.py")):
         if script.stem == "compare":
             check_comparison_restart(root, Path(work))
         print(script.name, "passed")
+
+# The Cu/Ni downloads share a study across processes. Run them in teaching order.
+with tempfile.TemporaryDirectory() as work:
+    runner = root.parent / "engineering/qualification/run_numbered_examples.py"
+    subprocess.run([sys.executable, str(runner), "--passes", "1", "--work-root", work], check=True)

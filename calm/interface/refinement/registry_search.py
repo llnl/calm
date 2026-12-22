@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import csv
 from pathlib import Path
 from math import isfinite
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -27,6 +27,10 @@ _LEGACY_SEED_POLICY = "calm.registry.scientific_operation.v1"
 _SEED_POLICY = "calm.registry.scientific_operation.v2"
 _SHEAR_SEED_POLICY = "calm.registry.scientific_operation.v3"
 _POLICY_VERSIONS = {_LEGACY_SEED_POLICY: 1, _SEED_POLICY: 2, _SHEAR_SEED_POLICY: 3}
+
+
+if TYPE_CHECKING:
+    from calm.interface.model import Interface
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +122,23 @@ class RegistrySearchResult(Plottable):
     score_trace: tuple[tuple[int, float, float], ...]
     proposal_trace: tuple[RegistryTraceRecord, ...]
     protocol: str = "fractional_translation_torus_metropolis_v1"
+
+    def require_best_interface(self) -> Interface:
+        """Return the selected interface only after all requested evaluations succeeded."""
+        if self.status != "completed" or self.best_interface is None:
+            if self.status == "failed":
+                raise UnsupportedOperationError(
+                    "Registry search failed at the initial evaluation. No proposals attempted. "
+                    "Inspect samples[0].failure."
+                )
+            valid = sum(sample.status == "completed" for sample in self.samples)
+            first = next((i for i, sample in enumerate(self.samples) if sample.status == "failed"), None)
+            hint = f"Inspect samples[{first}].failure." if first is not None else "Inspect samples."
+            raise UnsupportedOperationError(
+                f"Registry search {self.status}. {valid} of {len(self.samples)} samples usable. "
+                f"{hint}"
+            )
+        return self.best_interface
 
     @property
     def best_interface(self) -> Any | None:
@@ -440,7 +461,8 @@ def search_registry(
     cuts, construction shear, build maps, strain partition, contact gaps, starting translation,
     search controls and calculator. Isolated slab vacuum is excluded.
     """
-    from calm.calculators._output import scalar_energy_eV
+    from calm.calculators._output import calculator_execution, scalar_energy_eV
+    from calm.calculators.exceptions import CalculatorExecutionError
     from calm.calculators.runtime import attach_calculator, clear_calculator_cache, resolve_calculator
     from calm.interface.pipeline import construct_candidate_interface
     from calm.interface.building._kernel import quantize_translation_frac
@@ -554,16 +576,18 @@ def search_registry(
             atoms = sample.to_ase()
             attach_calculator(atoms, resolved.calculator)
             try:
-                energy = scalar_energy_eV(
-                    atoms.get_potential_energy(),
-                    nonfinite_message="Registry energy density is non-finite.",
-                )
+                with calculator_execution("Registry energy evaluation failed"):
+                    energy = scalar_energy_eV(
+                        atoms.get_potential_energy(),
+                        nonfinite_message="Registry energy density is non-finite.",
+                    )
                 value = energy / sample_area
                 if not isfinite(value):
-                    raise ValueError("Registry energy density is non-finite.")
+                    raise CalculatorExecutionError("Registry energy density is non-finite.")
                 evaluated.append((key, sample, energy, value, None))
                 return value
-            except Exception as exc:
+            except CalculatorExecutionError as error:
+                exc = error.__cause__ if error.__cause__ is not None else error
                 clear_calculator_cache(resolved.calculator)
                 evaluated.append((key, sample, None, None, f"{type(exc).__name__}: {exc}"))
                 if report is not None:

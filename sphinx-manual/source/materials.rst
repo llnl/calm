@@ -116,9 +116,7 @@ Optimize explicitly when needed
            relax_cell=True,
        ),
    )
-   if not result.converged:
-       raise RuntimeError(result.termination_reason)
-   optimized = result.material
+   optimized = result.require_converged()
 
 The result records the input, optimizer settings, calculator evidence, terminal energy, steps, force diagnostics, and convergence. ``relax_cell=True`` allows the cell to change; set it to ``False`` when the model calls for a fixed cell. Convergence under that optimizer and threshold is not proof of a global minimum or scientific suitability. EMT is a workflow demonstration, not a general recommendation for physical materials studies.
 

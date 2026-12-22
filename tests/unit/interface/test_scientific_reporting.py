@@ -153,6 +153,8 @@ def test_strain_failure_stage_and_valid_count(potential_candidate, monkeypatch, 
     assert "private model detail" not in err + caplog.text
     assert len(err.splitlines()) == 3 and "Build" not in err
     assert caplog.text.count("stage=energy") == 1 and ".trial:" in caplog.text
+    with pytest.raises(calm.UnsupportedOperationError, match=f"{0 if all_failed else 2} of 3"):
+        scan.require_best_interface()
     if all_failed:
         assert scan.best_point is None and "0/3 valid" in err and "no best point" in err
         assert "3 energy failures" in err
@@ -171,7 +173,7 @@ def test_scan_distinguishes_reference_failure_from_raw_energy(potential_candidat
 
     def references(interface, **kwargs):
         if interface.settings.alpha == .5:
-            raise RuntimeError("midpoint reference failure")
+            raise calm.CalculationError("midpoint reference failure")
         return evaluate(interface, **kwargs)
 
     caplog.set_level(logging.DEBUG, logger="calm.diagnostics")
@@ -248,6 +250,7 @@ def test_modes_preserve_science_and_calculator_work(potential_candidate, monkeyp
             selected = result[-1]
             interface = selected.build(gap=2.4, alpha=.4)
             registry = calm.search_registry(interface, potential=potential, steps=5, seed=123)
+            assert registry.require_best_interface() is registry.best_interface
             relaxed = calm.relax_interface(registry.best_interface, potential=potential,
                                            fmax=1e-8, steps=1, relax_cell=False)
         controls.append((
@@ -380,3 +383,55 @@ def test_partial_reduction_failure_requires_a_possible_partner(surfaces, monkeyp
     excluded = calm.search_interfaces(a, b, cond_max=0.5, **bounds)
     assert excluded.complete and excluded.n_admitted == 0
     assert excluded.audit["surface_B"][0]["condition_rejected"] == 1
+
+
+def test_build_defect_is_never_a_partial_scan(potential_candidate, monkeypatch):
+    candidate, potential = potential_candidate
+    interface = candidate.build()
+
+    def defect(*args, **kwargs):
+        raise AssertionError("construction invariant")
+
+    monkeypatch.setattr(calm.InterfaceCandidate, "build", defect)
+    with pytest.raises(AssertionError, match="construction invariant"):
+        calm.scan_strain_partition(
+            interface, potential=potential, alphas=(0., 1.),
+            target_metric="potential_energy_density_eV_per_A2",
+        )
+
+
+@pytest.mark.parametrize("error", [
+    MemoryError("resources"), AssertionError("defect"), calm.ProjectPersistenceError("write failed"),
+])
+def test_fatal_errors_are_never_classified_as_bad_measurements(potential_candidate, monkeypatch, error):
+    candidate, potential = potential_candidate
+    interface = candidate.build()
+
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(EMT, "get_potential_energy", fail)
+    for operation, settings in (
+        (calm.evaluate_energy, {}),
+        (calm.search_registry, dict(steps=1, seed=5)),
+        (calm.scan_strain_partition, dict(alphas=(0., 1.), target_metric="potential_energy_density_eV_per_A2")),
+    ):
+        with pytest.raises(type(error)) as caught:
+            operation(interface, potential=potential, **settings)
+        assert caught.value is error
+
+
+def test_unexpected_reference_failure_stops_the_scan(potential_candidate, monkeypatch):
+    from calm.interface.energy import standalone
+
+    candidate, potential = potential_candidate
+
+    def invalid_evidence(*args, **kwargs):
+        raise RuntimeError("reference invariant")
+
+    monkeypatch.setattr(standalone, "evaluate_reference_energies", invalid_evidence)
+    with pytest.raises(RuntimeError, match="reference invariant"):
+        calm.scan_strain_partition(
+            candidate.build(), potential=potential, alphas=(0., 1.), target_metric="gamma_eV_per_A2",
+            convention=calm.EnergyConvention("interface_excess_strained_bulk", n_interfaces=2),
+        )

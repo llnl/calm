@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "calm" / "project" / "snapshot_project.py"
 REUSE = PROJECT.with_name("reuse.py")
-TUTORIAL = ROOT / "examples" / "with_project" / "03_refine_relax_evaluate.py"
+TUTORIAL = ROOT / "examples" / "recipes" / "scan_partition.py"
 
 
 def _arguments(node: ast.AST, action: str) -> list[list[str]]:
@@ -36,10 +36,16 @@ def test_project_and_tutorial_pass_typed_interfaces_to_standalone_operations() -
     } == {"relaxation.evaluate_energy", "relaxation.relax_interface"}
 
     tutorial = ast.parse(TUTORIAL.read_text(encoding="utf-8"))
+    assignments = {
+        ast.unparse(node.targets[0]): ast.unparse(node.value)
+        for node in ast.walk(tutorial) if isinstance(node, ast.Assign)
+    }
+    assert assignments["refined"] == "registry.require_best_interface()"
+    assert assignments["relaxed"] == "relaxation.require_converged()"
     for action, argument in (
         ("scan_strain_partition", "interface"),
-        ("search_registry", "strain.best_interface"),
-        ("relax_interface", "registry.best_interface"),
-        ("evaluate_energy", "relaxation.interface"),
+        ("search_registry", "strain.require_best_interface()"),
+        ("relax_interface", "refined"),
+        ("evaluate_energy", "relaxed"),
     ):
         assert _arguments(tutorial, f"calm.{action}") == [[argument]]

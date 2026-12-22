@@ -88,6 +88,7 @@ provides signatures and result attributes.
 | calm.EnergySettings | class | inputs | Control authoritative raw total-energy evaluation. |
 | calm.EnergyConvention | class | inputs | Declare the formula and normalization for a derived interfacial quantity. |
 | calm.ReferenceEnergySettings | class | inputs | Supply explicit thermodynamic reference energies with named units. |
+| calm.WorkflowError | class | errors | Catch documented CALM workflow failures at an application boundary. |
 | calm.AmbiguousSelectionError | class | errors | Raised when the requested surface selectors match multiple slabs. |
 | calm.IncompleteSearchError | class | errors | A finite matching domain could not be fully enumerated under the limits. |
 | calm.CalculationError | class | errors | Raised when a constructed calculator fails during scientific execution. |

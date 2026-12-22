@@ -13,9 +13,7 @@ surfaces = []
 for name in ("cu", "ni"):
     bulk = calm.tutorial_structure(name)
     result = calm.optimize_bulk(bulk, potential=potential, relax_cell=False, steps=100)
-    if not result.converged:
-        raise RuntimeError(f"Bulk optimization failed for {name}.")
-    surface = calm.generate_surfaces(result.material, miller=(1, 0, 0), layers=2).one()
+    surface = calm.generate_surfaces(result.require_converged(), miller=(1, 0, 0), layers=2).one()
     surfaces.append(surface)
 
 search = calm.search_interfaces(
@@ -37,29 +35,25 @@ scan = calm.scan_strain_partition(
         alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
     ),
 )
-if scan.status != "completed" or scan.best_interface is None:
-    raise RuntimeError(f"Strain scan did not complete: {scan.status}")
 
 registry = calm.search_registry(
-    scan.best_interface,
+    scan.require_best_interface(),
     potential=potential,
     settings=calm.RegistrySettings(steps=64, translation_step=0.08, seed=2026),
 )
-if registry.status != "completed" or registry.best_interface is None:
-    raise RuntimeError(f"Registry search did not complete: {registry.status}")
+refined = registry.require_best_interface()
 
 import calm  # noqa: E402 - follows the manual’s notebook sequence
 
 potential = calm.Potential("ase", "EMT")
 relaxation = calm.relax_interface(
-    registry.best_interface,
+    refined,
     potential=potential,
     settings=calm.RelaxSettings(fmax=0.03, steps=500, relax_cell=False),
 )
-if not relaxation.converged:
-    raise RuntimeError(relaxation.termination_reason)
+relaxed = relaxation.require_converged()
 
-raw = calm.evaluate_energy(relaxation.interface, potential=potential)
+raw = calm.evaluate_energy(relaxed, potential=potential)
 print(raw.total_energy_eV, raw.calculator_evidence)
 
 convention = calm.EnergyConvention(

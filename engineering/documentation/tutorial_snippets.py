@@ -25,12 +25,12 @@ SECTIONS = {
     "first-interface": {
         "first-interface-inputs": ("lif", "for bulk"),
         "first-interface-materials-surfaces": ("surface_a", "for slab"),
-        "first-interface-search": ("search", "if search.best is None"),
+        "first-interface-search": ("search", "print search.n_admitted"),
         "first-interface-build-export": ("match", "calm.export"),
         "first-interface-save": ("project_dir", "with calm.open_project"),
     },
     "compare-candidates": {
-        "compare-candidates-search": ("surface_a", "if search.best is None"),
+        "compare-candidates-search": ("surface_a", "with calm.verbosity"),
         "compare-candidates-select": ("project_dir", "interface"),
         "compare-candidates-export": ("calm.export", "if plot"),
     },
@@ -38,7 +38,7 @@ SECTIONS = {
         "refine-configure-materials": ("potential", "for name"),
         "refine-build": ("search", "interface"),
         "refine-strain-registry": ("strain", "registry.write_table"),
-        "refine-relaxation": ("fixed_cell", "if not relaxation.converged"),
+        "refine-relaxation": ("fixed_cell", "relaxed"),
         "refine-energies": ("raw", "adhesion"),
         "refine-save": ("project_dir", "with calm.open_project"),
     },
@@ -53,6 +53,8 @@ def _anchor(statement: ast.stmt) -> str | None:
             | ast.AnnAssign(target=ast.Name(id=name))
         ):
             return name
+        case ast.Expr(value=ast.Call(func=ast.Name(id="print"), args=[ast.Attribute() as first, *_])):
+            return f"print {ast.unparse(first)}"
         case ast.Expr(value=ast.Call(func=func)):
             return ast.unparse(func)
         case ast.If(test=test):

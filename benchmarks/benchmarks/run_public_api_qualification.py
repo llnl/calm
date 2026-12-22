@@ -342,7 +342,7 @@ def run_public_api_qualification(
 
 def _default_structure_path(name: str) -> Path:
     repository_root = Path(__file__).resolve().parents[2]
-    return repository_root / "examples" / "in_memory" / "Structures" / name
+    return repository_root / "examples" / "recipes" / "Structures" / name
 
 
 def build_parser() -> argparse.ArgumentParser:

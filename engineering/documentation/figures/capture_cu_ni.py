@@ -80,7 +80,7 @@ def capture(project_path: Path) -> dict:
         )
 
     return dict(
-        source="examples/with_project/03_refine_relax_evaluate.py",
+        source="examples/recipes/scan_partition.py",
         calculator="ASE EMT",
         ase=ase.__version__,
         seed=registry.settings.seed,

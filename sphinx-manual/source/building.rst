@@ -74,8 +74,6 @@ Both the strain scan and the registry search rebuild the selected correspondence
            alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
        ),
    )
-   if scan.status != "completed" or scan.best_interface is None:
-       raise RuntimeError(f"Strain scan did not complete: {scan.status}")
 
 An energy-density objective is raw calculator total energy divided by the interface area. To select by strained-bulk interface excess instead, provide an explicit :ref:`energy convention <sec-energies-choose-a-reference-state>`; that reference calculation is a different quantity and requires compatible calculator and structure evidence.
 
@@ -87,14 +85,15 @@ Refine in-plane registry
 .. code-block:: python
 
    registry = calm.search_registry(
-       scan.best_interface,
+       scan.require_best_interface(),
        potential=potential,
        settings=calm.RegistrySettings(steps=64, translation_step=0.08, seed=2026),
    )
-   if registry.status != "completed" or registry.best_interface is None:
-       raise RuntimeError(f"Registry search did not complete: {registry.status}")
+   refined = registry.require_best_interface()
 
-The search varies only periodic in-plane translation. It keeps the common cell, strain partition, terminations, and both contact gaps fixed. Its objective is raw total potential energy per area, not an interfacial excess energy.
+Both calls to ``require_best_interface()`` check that all evaluations succeeded.
+For a partial result, inspect the failed samples before using the best
+available geometry. The search varies only periodic in-plane translation. It keeps the common cell, strain partition, terminations, and both contact gaps fixed. Its objective is raw total potential energy per area, not an interfacial excess energy.
 
 With the same physical build, calculator and search settings, the sampling seed is independent of the vacuum on the standalone slabs. Changing the vacuum used later for surface energies requires only new references and a new derived energy.
 

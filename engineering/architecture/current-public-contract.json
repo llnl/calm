@@ -122,6 +122,7 @@
         "optimizer_reported_converged",
         "status",
         "retained",
+        "require_converged",
         "plot"
       ]
     },
@@ -213,6 +214,7 @@
         "searches",
         "to_rows",
         "pareto",
+        "require_complete",
         "plot"
       ]
     },
@@ -236,6 +238,8 @@
         "where",
         "to_rows",
         "write_table",
+        "require_complete",
+        "require_best",
         "plot"
       ]
     },
@@ -348,6 +352,7 @@
         "convention",
         "objective",
         "samples",
+        "require_best_interface",
         "plot"
       ]
     },
@@ -423,6 +428,7 @@
         "objective",
         "objective_units",
         "protocol",
+        "require_best_interface",
         "plot"
       ]
     },
@@ -458,6 +464,7 @@
         "status",
         "optimizer_protocol",
         "retained",
+        "require_converged",
         "plot"
       ]
     },
@@ -697,6 +704,15 @@
       ]
     },
     {
+      "name": "WorkflowError",
+      "import_path": "calm.WorkflowError",
+      "kind": "class",
+      "implementation": "calm.exceptions.WorkflowError",
+      "group": "errors",
+      "purpose": "Catch documented CALM workflow failures at an application boundary.",
+      "members": []
+    },
+    {
       "name": "AmbiguousSelectionError",
       "import_path": "calm.AmbiguousSelectionError",
       "kind": "class",
@@ -928,6 +944,7 @@
         "optimizer_reported_converged",
         "status",
         "retained",
+        "require_converged",
         "plot"
       ]
     },
@@ -965,6 +982,7 @@
         "searches",
         "to_rows",
         "pareto",
+        "require_complete",
         "plot"
       ]
     },
@@ -985,6 +1003,8 @@
         "where",
         "to_rows",
         "write_table",
+        "require_complete",
+        "require_best",
         "plot"
       ]
     },
@@ -1046,6 +1066,7 @@
         "convention",
         "objective",
         "samples",
+        "require_best_interface",
         "plot"
       ]
     },
@@ -1076,6 +1097,7 @@
         "objective",
         "objective_units",
         "protocol",
+        "require_best_interface",
         "plot"
       ]
     },
@@ -1099,6 +1121,7 @@
         "status",
         "optimizer_protocol",
         "retained",
+        "require_converged",
         "plot"
       ]
     },

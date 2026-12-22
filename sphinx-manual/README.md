@@ -1,6 +1,8 @@
 # CALM manual
 
-The source is in `source/`, with downloadable scripts in `examples/`.
+The source is in `source/`. Standalone downloads live in `examples/`.
+The Cu/Ni page links directly to the [in-memory](../examples/in_memory/)
+and [project](../examples/with_project/) lessons and the project helper.
 Run the following from the repository root in a Python 3.12 environment.
 The build requires LaTeX with the `preview` and `stix2` packages and
 `dvisvgm` on PATH.

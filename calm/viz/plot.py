@@ -149,7 +149,7 @@ class Plot(Interactive):
                 ax.text(
                     0.5,
                     0.5,
-                    "No supplied occurrences",
+                    data.note,
                     ha="center",
                     transform=ax.transAxes,
                 )

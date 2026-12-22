@@ -164,6 +164,7 @@ def test_scan_strain_partition_preserves_geometry_and_source(candidate):
     )
 
     assert result.status == "completed"
+    assert result.require_best_interface() is result.best_interface
     assert tuple(point.alpha for point in result.points) == (0.0, 0.5, 1.0)
     assert tuple(point.alpha for point in result.samples) == (0.0, 0.5, 1.0)
     assert result.best_point.alpha in {0.0, 0.5, 1.0}

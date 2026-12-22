@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -19,6 +19,10 @@ from calm.interface.refinement.contract import (
     select_strain_point,
 )
 from calm.interface.settings import BuildSettings, StrainPartitionSettings
+
+
+if TYPE_CHECKING:
+    from calm.interface.model import Interface
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +65,18 @@ class StrainPartitionScan(Plottable):
     def __post_init__(self) -> None:
         object.__setattr__(self, "points", tuple(self.points))
         object.__setattr__(self, "calculator", _freeze(self.calculator))
+
+    def require_best_interface(self) -> Interface:
+        """Return the selected interface only after all requested evaluations succeeded."""
+        if self.status != "completed" or self.best_interface is None:
+            valid = sum(sample.status == "completed" for sample in self.samples)
+            first = next((i for i, sample in enumerate(self.samples) if sample.status == "failed"), None)
+            hint = f"Inspect samples[{first}].failure." if first is not None else "Inspect samples."
+            raise UnsupportedOperationError(
+                f"Strain scan {self.status}. {valid} of {len(self.samples)} samples usable. "
+                f"{hint}"
+            )
+        return self.best_interface
 
     @property
     def best_interface(self) -> Any:
@@ -144,7 +160,8 @@ def scan_strain_partition(
     the same calculator used by the scan. Failed alpha points are retained with
     available terminal state and diagnostics; they are excluded from selection.
     """
-    from calm.calculators._output import scalar_energy_eV
+    from calm.calculators._output import calculator_execution, scalar_energy_eV
+    from calm.calculators.exceptions import CalculatorExecutionError
     from calm.calculators.runtime import attach_calculator, resolve_calculator
     from calm.interface.model import Interface
 
@@ -228,30 +245,28 @@ def scan_strain_partition(
             if report is not None:
                 report.checkpoint("Strain scan · {}/{} finished · sampling alpha={}",
                                   len(samples), len(alphas), alpha)
-            stage = "build"
-            sample = None
+            sample_settings = BuildSettings(
+                alpha=alpha,
+                gap=original_settings.gap,
+                periodic_gap=original_settings.periodic_gap,
+                translation=original_settings.translation,
+            )
+            sample = interface.candidate.build(settings=sample_settings)
+            stage = "energy"
+            atoms = sample.to_ase()
+            area = float(sample.area_A2)
+            if not isfinite(area) or area <= 0.0:
+                raise ValueError("Sample interface area must be finite and positive.")
+            attach_calculator(atoms, resolved.calculator)
             energy = None
-            area = None
             references = None
             interfacial_energy = None
             try:
-                sample_settings = BuildSettings(
-                    alpha=alpha,
-                    gap=original_settings.gap,
-                    periodic_gap=original_settings.periodic_gap,
-                    translation=original_settings.translation,
-                )
-                sample = interface.candidate.build(settings=sample_settings)
-                stage = "energy"
-                atoms = sample.to_ase()
-                area = float(sample.area_A2)
-                if not isfinite(area) or area <= 0.0:
-                    raise ValueError("Sample interface area must be finite and positive.")
-                attach_calculator(atoms, resolved.calculator)
-                energy = scalar_energy_eV(
-                    atoms.get_potential_energy(),
-                    nonfinite_message="Calculator returned non-finite interface energy.",
-                )
+                with calculator_execution("Strain sample energy evaluation failed"):
+                    energy = scalar_energy_eV(
+                        atoms.get_potential_energy(),
+                        nonfinite_message="Calculator returned non-finite interface energy.",
+                    )
                 if metric == "potential_energy_density_eV_per_A2":
                     objective = energy / area
                 else:
@@ -282,8 +297,10 @@ def scan_strain_partition(
                     )
                     objective = interfacial_energy.value_eV_per_A2
                 if not isfinite(objective):
-                    raise ValueError("Strain-partition objective is non-finite.")
-            except Exception as exc:
+                    raise CalculatorExecutionError("Strain-partition objective is non-finite.")
+            except CalculatorExecutionError as error:
+                # Keep the original provider diagnostic for per-sample evidence.
+                exc = error.__cause__ if stage == "energy" and error.__cause__ is not None else error
                 samples.append(
                     StrainPartitionSample(
                         alpha=float(alpha),
@@ -293,9 +310,7 @@ def scan_strain_partition(
                         area_A2=area,
                         objective_value=None,
                         objective_units=None,
-                            _scientific_state=(
-                            sample.strain_state if sample is not None else None
-                            ),
+                        _scientific_state=sample.strain_state,
                         failure=f"{type(exc).__name__}: {exc}",
                         references=references,
                         interfacial_energy=interfacial_energy,

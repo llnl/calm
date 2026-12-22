@@ -1,12 +1,12 @@
 Calculation and data errors
 ===========================
 
-Inspect the returned scientific result and its status before changing settings. A terminal structure is not necessarily converged.
+A relaxation retains its terminal structure even when it reaches the step
+limit. Request a converged interface before using it in the next calculation.
 
 .. code-block:: python
 
-   if not relaxation.converged:
-       raise RuntimeError(relaxation.termination_reason)
+   relaxed = relaxation.require_converged()
 
 .. list-table::
    :header-rows: 1

@@ -35,7 +35,8 @@ from calm.serialization.regression import fingerprint_json
 
 from calm.interface.config import PrototypeSearchConfig
 from calm.interface.model import InterfacePrototype
-from calm.interface.model import CandidateCollection
+from calm.interface.model import CandidateCollection, InterfaceCandidate
+from calm.exceptions import UnsupportedOperationError
 from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
@@ -964,6 +965,28 @@ class InterfaceSearchResult(Plottable):
             ):
                 return False
         return True
+
+    def require_complete(self) -> InterfaceSearchResult:
+        """Return this search if every admitted match was retained, including zero."""
+        if not self.complete:
+            raise UnsupportedOperationError("Enumeration incomplete. Inspect the search diagnostic.")
+        if self.truncated or self.n_retained != self.n_admitted:
+            raise UnsupportedOperationError(
+                f"A {self._surface_a.miller} / B {self._surface_b.miller} is truncated. "
+                f"Retained {self.n_retained} of {self.n_admitted} admitted matches. "
+                f"Set max_candidates to at least {self.n_admitted} and repeat the search."
+            )
+        return self
+
+    def require_best(self) -> InterfaceCandidate:
+        """Return the first ranked occurrence from a fully retained, nonempty search."""
+        self.require_complete()
+        if self.best is None:
+            raise UnsupportedOperationError(
+                f"No matches for A {self._surface_a.miller} / B {self._surface_b.miller}. "
+                "Review the strain and size limits in requested_settings."
+            )
+        return self.best
 
     @property
     def best(self):

@@ -177,15 +177,21 @@ def test_empty_and_retention_are_distinct(plt):
             row["status"] == "truncated"
             and row["n_admitted"] > row["n_retained"] == cap
         )
-        with pytest.raises(ValueError, match="truncated"):
+        with pytest.raises(ValueError, match="truncated") as caught:
             limited.pareto()
+        assert isinstance(caught.value, calm.UnsupportedOperationError)
+        message = str(caught.value)
+        assert f"A {X} / B {X}" in message
+        assert f"Retained {cap} of {row['n_admitted']}" in message
+        assert f"max_candidates to at least {row['n_admitted']}" in message
         if cap:
             view = limited.plot()
             assert "partial (truncated)" in view.data.title
             plt.close(view.figure)
         else:
-            with pytest.raises(ValueError, match="Partial"):
+            with pytest.raises(calm.UnsupportedOperationError, match="Partial") as stopped:
                 limited.plot()
+            assert str(stopped.value) == message
 
 
 def test_termination_and_failure():
@@ -195,11 +201,14 @@ def test_termination_and_failure():
     assert (X, X) not in sweep.searches
     assert second["status"] in {"empty", "complete"}
     sweep.pareto((X, Y))
-    with pytest.raises(ValueError, match="ambiguous"):
+    with pytest.raises(calm.UnsupportedOperationError, match="ambiguous.*shifts_b"):
         sweep.pareto()
     chosen = _small(b="li2o", shifts={X: 1})
     assert chosen.searches[X, X].surface_b.termination_shift == 1
-    assert _small(b="li2o", shifts={X: 999}).to_rows()[0]["status"] == "failed"
+    failed = _small(b="li2o", shifts={X: 999})
+    assert failed.to_rows()[0]["status"] == "failed"
+    with pytest.raises(calm.UnsupportedOperationError, match="failed.*to_rows"):
+        failed.pareto()
 
 
 def test_incomplete_is_local_to_selection(plt):
@@ -213,8 +222,9 @@ def test_incomplete_is_local_to_selection(plt):
         sweep = _small(millers=[X, Y])
     assert "index_pair" in sweep.to_rows()[1]["error"]
     assert sweep.pareto((X, X))
-    with pytest.raises(ValueError, match="incomplete"):
+    with pytest.raises(calm.UnsupportedOperationError, match="incomplete.*diagnostic") as caught:
         sweep.pareto()
+    assert f"A {X} / B {Y}" in str(caught.value)
     view = sweep.plot()
     assert "partial (incomplete)" in view.data.title
     plt.close(view.figure)
@@ -430,3 +440,42 @@ def test_collection_scope_and_tradeoff_axes(fluoride_oxide, plt):
     finally:
         for view in views:
             plt.close(view.figure)
+
+
+def test_require_complete_and_best_preserve_occurrences_and_explain_empty_plots(plt):
+    sweep = _small()
+    assert sweep.require_complete() is sweep
+    result = sweep.searches[X, X]
+    assert result.require_complete() is result
+    assert result.require_best() is result.best is result[0]
+    empty = _small(max_atoms=1).require_complete().searches[X, X].require_complete()
+    assert empty.best is None
+    with pytest.raises(calm.UnsupportedOperationError, match="No matches.*size limits"):
+        empty.require_best()
+    capped = _small(max_candidates=0)
+    with pytest.raises(calm.WorkflowError, match="truncated"):
+        capped.require_complete()
+    retained = capped.searches[X, X]
+    assert retained.best is None
+    for source, message in ((empty, "No matches"), (retained, "Retained 0 of")):
+        view = source.plot("pareto")
+        assert any(message in text.get_text() for text in view.axes.texts)
+        plt.close(view.figure)
+    for cap in (0, 1):
+        limited = _small(max_candidates=cap).searches[X, X]
+        assert len(limited) == cap
+        for operation in (limited.require_complete, limited.require_best):
+            with pytest.raises(calm.UnsupportedOperationError, match=f"at least {limited.n_admitted}"):
+                operation()
+
+
+@pytest.mark.parametrize("error", [
+    RuntimeError("missing enumeration audit"),
+    ValueError("too large for finite enumeration"),
+    calm.ProjectPersistenceError("failed write"),
+])
+def test_sweep_propagates_unexpected_errors_even_if_the_message_resembles_a_limit(error):
+    with patch("calm.interface.search.find_prototypes", side_effect=error):
+        with pytest.raises(type(error)) as caught:
+            _small()
+    assert caught.value is error

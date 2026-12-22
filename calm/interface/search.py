@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from calm.exceptions import WorkflowError
 from calm.operations.observation import observed
 from calm.operations.reporting import current
 
@@ -35,7 +36,7 @@ _CLASS_RANKING = "anchored_weighted_cell_size_score_v2"
 _LEGACY_RANKING = "baseline_weighted_cell_size_score_v1"
 
 
-class IncompleteSearchError(RuntimeError):
+class IncompleteSearchError(WorkflowError, RuntimeError):
     """A finite matching domain could not be fully enumerated under the limits."""
 
     def __init__(self, message: str, *, settings: SearchSettings, diagnostic: Any = None):
@@ -92,28 +93,25 @@ def search_interfaces(
 
     if report is not None:
         report.phase("Preparing surface supercells and symmetry")
+    from calm.interface.matching._correspondence import (
+        CorrespondenceEnumerationLimitError,
+        CorrespondenceRangeError,
+    )
+    from calm.interface.matching._orchestrator import SurfaceReductionError
+
     try:
         result = find_prototypes(slab_a, slab_b, config=config)
-    except Exception as exc:
-        from calm.interface.matching._correspondence import (
-            CorrespondenceEnumerationLimitError,
-        )
-
-        from calm.interface.matching._orchestrator import SurfaceReductionError
-
-        if isinstance(exc, SurfaceReductionError):
-            raise IncompleteSearchError(
-                str(exc),
-                settings=requested_settings,
-                diagnostic={
-                    "error": str(exc),
-                    "index_pair": exc.index_pair,
-                    "reduction_failed": exc.failed,
-                },
-            ) from exc
-        too_wide = isinstance(exc, ValueError) and "too large for finite enumeration" in str(exc)
-        if not isinstance(exc, CorrespondenceEnumerationLimitError) and not too_wide:
-            raise
+    except SurfaceReductionError as exc:
+        raise IncompleteSearchError(
+            str(exc),
+            settings=requested_settings,
+            diagnostic={
+                "error": str(exc),
+                "index_pair": exc.index_pair,
+                "reduction_failed": exc.failed,
+            },
+        ) from exc
+    except (CorrespondenceEnumerationLimitError, CorrespondenceRangeError) as exc:
         raise IncompleteSearchError(
             "The finite correspondence domain was not fully enumerated: "
             f"max_supercell_index={config.k_max}, "

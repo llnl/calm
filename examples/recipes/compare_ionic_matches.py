@@ -1,9 +1,9 @@
-"""Lesson 2. Query saved LiF/Li₂O matches, build one and optionally plot the tradeoff."""
+"""Query saved LiF/Li₂O matches, build one and optionally plot the tradeoff."""
 
 from pathlib import Path
 
 import calm
-from _support import parse_args, prepare_directory, show_stage, write_comparison_report
+from _support import parse_args, prepare_directory, show_output, show_stage, write_comparison_report
 
 
 def run(
@@ -12,8 +12,8 @@ def run(
     root = prepare_directory(work_dir, reset=reset)
     output = root / "outputs"
 
-    show_stage("Search surface matches", enabled=show_stages)
-    # Use the same faces as Lesson 1, but allow larger cells.
+    show_stage("Search surface matches", enabled=show_stages, first=True)
+    # Use the same faces as ionic_interface.py, but allow larger cells.
     surface_a = calm.generate_surfaces(calm.tutorial_structure("lif"), miller=(1, 0, 0), layers=4).one(
         termination_top="LiF", termination_shift=0,
     )
@@ -24,9 +24,7 @@ def run(
         search = calm.search_interfaces(
             surface_a, surface_b, max_supercell_index=20, max_principal_strain=0.15,
             max_atoms=1500, max_candidates=1000, mismatch_weight=0.5,
-        )
-    if search.best is None:
-        raise RuntimeError(search.summary())
+        ).require_complete()
 
     show_stage("Save and filter matches", enabled=show_stages)
     project_dir = root / "compare-candidates.calm"
@@ -60,7 +58,7 @@ def run(
     show_stage("Results", enabled=show_stages)
     print(f"Shortlisted {len(shortlist)} of {len(pareto)} Pareto matches.")
     print(f"Built {interface.n_atoms} atoms at maximum strain {selected.max_principal_strain:.5f}.")
-    print(f"Inspect {output / 'candidates-shortlist.csv'}")
+    show_output(output / "candidates-shortlist.csv")
     return write_comparison_report(project_dir, name, len(search), shortlist)
 
 

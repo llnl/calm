@@ -9,12 +9,12 @@ from textwrap import indent
 
 import pytest
 
-from engineering.documentation.tutorial_snippets import excerpts, render_page
+from engineering.documentation.tutorial_snippets import TUTORIALS, excerpts, render_page
 
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs" / "learn"
-EXPECTED = ROOT / "examples" / "with_project" / "expected"
+EXPECTED = ROOT / "examples" / "recipes" / "expected"
 CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 STUB_MARKER = "Greenfield reconstruction:"
 SNIPPET_RE = re.compile(r'--8<-- "(?P<path>[^"]+):(?P<section>[^"]+)"')
@@ -25,9 +25,9 @@ PAGES = {
     "refine-relax-evaluate": DOCS / "refine-relax-evaluate.md",
 }
 SOURCES = {
-    "first-interface": ROOT / "examples" / "with_project" / "01_first_interface.py",
-    "compare-candidates": ROOT / "examples" / "with_project" / "02_compare_candidates.py",
-    "refine-relax-evaluate": ROOT / "examples" / "with_project" / "03_refine_relax_evaluate.py",
+    "first-interface": ROOT / "examples" / "recipes" / "ionic_interface.py",
+    "compare-candidates": ROOT / "examples" / "recipes" / "compare_ionic_matches.py",
+    "refine-relax-evaluate": ROOT / "examples" / "recipes" / "scan_partition.py",
 }
 
 
@@ -35,11 +35,13 @@ SOURCES = {
 REQUIRED_OPERATIONS = {
     "first-interface-inputs": ('calm.tutorial_structure("lif")', 'calm.tutorial_structure("li2o")', "for bulk"),
     "first-interface-materials-surfaces": ("termination_top", "termination_bottom", "for slab"),
-    "first-interface-search": ("search_interfaces(", "search.summary()"),
-    "first-interface-build-export": ("match.k_a", "match.k_b", "search.best.build(", "calm.export("),
+    "first-interface-search": ("search_interfaces(", "search.n_admitted", "search.n_retained"),
+    "first-interface-build-export": (
+        "match = search.require_best()", "match.k_a", "match.k_b", "match.build(", "calm.export(",
+    ),
     "first-interface-save": ("calm.open_project(", "project.save(", "project.load("),
     "compare-candidates-search": (
-        "calm.generate_surfaces(", 'with calm.verbosity("progress"):', "calm.search_interfaces(",
+        "calm.generate_surfaces(", 'with calm.verbosity("progress"):', "calm.search_interfaces(", ".require_complete()",
     ),
     "compare-candidates-select": (
         "project.save(", "read_only=True", "project.candidates(", "matches.count()",
@@ -47,12 +49,15 @@ REQUIRED_OPERATIONS = {
         "project.load(shortlist[0])", "selected.build(",
     ),
     "compare-candidates-export": ("calm.export(", "candidates.write_table(", "search.plot(", "plt.close("),
-    "refine-configure-materials": ("Potential(", "optimize_bulk(", "surfaces.append("),
+    "refine-configure-materials": ("Potential(", "optimize_bulk(", "result.require_converged()", "surfaces.append("),
     "refine-build": ("search_interfaces(", "search.pareto.top(", "shortlist[0].build("),
-    "refine-strain-registry": ("scan_strain_partition(", "search_registry(", "registry.write_table("),
-    "refine-relaxation": ("RelaxSettings(", "relax_interface(", "relaxation.termination_reason"),
+    "refine-strain-registry": (
+        "scan_strain_partition(", "strain.require_best_interface()", "search_registry(",
+        "registry.require_best_interface()", "registry.write_table(",
+    ),
+    "refine-relaxation": ("RelaxSettings(", "relax_interface(", "relaxation.require_converged()"),
     "refine-energies": (
-        "calm.evaluate_energy(relaxation.interface", "calm.EnergyConvention(", "n_interfaces=2",
+        "calm.evaluate_energy(relaxed", "calm.EnergyConvention(", "n_interfaces=2",
         "calm.evaluate_reference_energies(", "reference_vacuum=8.0", "calm.derive_interfacial_energy(",
     ),
     "refine-save": (
@@ -78,13 +83,11 @@ def test_learn_pages_follow_one_predictable_anatomy() -> None:
 
 
 def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
-    config = (ROOT / "archive/documentation-notes/mkdocs.yml.txt").read_text(encoding="utf-8")
-    assert "engineering/documentation/tutorial_snippets.py" in config
     covered = set()
     for lesson, page in PAGES.items():
         path = SOURCES[lesson]
         relative = path.relative_to(ROOT).as_posix()
-        assert relative in config
+        assert relative == TUTORIALS["canonical_sources"][lesson]
         source = path.read_text(encoding="utf-8")
         assert "--8<--" not in source
         markdown = page.read_text(encoding="utf-8")
@@ -99,7 +102,7 @@ def test_learn_pages_use_only_canonical_tested_source_snippets() -> None:
             assert code in source or indent(code, "    ") in source
             assert f"```python\n{code}\n```" in rendered
     assert covered == REQUIRED_OPERATIONS.keys()
-    standalone = ROOT / "examples/in_memory/deformation_accounting.py"
+    standalone = ROOT / "examples/recipes/deformation_accounting.py"
     assert "--8<--" not in standalone.read_text(encoding="utf-8")
 
 
@@ -115,9 +118,7 @@ def test_excerpts_follow_source_edits_without_executing_the_script() -> None:
     assert snippet.startswith(
         "# Compare Å and strain.\nsearch = calm.search_interfaces(  # keep me\n    surface_a, surface_b,"
     )
-    assert snippet.endswith(
-        "if search.best is None:\n    raise RuntimeError(search.summary())"
-    )
+    assert snippet.endswith('print(search.n_admitted, "admitted,", search.n_retained, "retained")')
 
 
 @pytest.mark.parametrize(
@@ -160,15 +161,15 @@ def test_reversed_boundaries_stop_the_build() -> None:
     "replacement",
     [
         "",
-        '--8<-- "examples/with_project/02_compare_candidates.py:first-interface-inputs"',
-        '--8<-- "examples/with_project/01_first_interface.py:unknown"',
-        '--8<-- "examples/with_project/01_first_interface.py:first-interface-search"',
+        '--8<-- "examples/recipes/compare_ionic_matches.py:first-interface-inputs"',
+        '--8<-- "examples/recipes/ionic_interface.py:unknown"',
+        '--8<-- "examples/recipes/ionic_interface.py:first-interface-search"',
     ],
 )
 def test_missing_wrong_or_repeated_references_stop_the_build(replacement: str) -> None:
     text = PAGES["first-interface"].read_text(encoding="utf-8")
     changed = text.replace(
-        '--8<-- "examples/with_project/01_first_interface.py:first-interface-inputs"', replacement
+        '--8<-- "examples/recipes/ionic_interface.py:first-interface-inputs"', replacement
     )
     with pytest.raises(
         ValueError, match="first-interface.md: expected tutorial excerpts"
@@ -180,7 +181,7 @@ def test_documented_outcomes_and_artifacts_match_expected_output_fixtures() -> N
     for name, page in PAGES.items():
         expected = json.loads((EXPECTED / f"{name}.json").read_text(encoding="utf-8"))
         text = page.read_text(encoding="utf-8")
-        assert f"examples/with_project/{SOURCES[name].name}" in text
+        assert f"examples/recipes/{SOURCES[name].name}" in text
         for artifact in expected["required_artifacts"]:
             assert artifact in text
         if expected["calculator_required"]:

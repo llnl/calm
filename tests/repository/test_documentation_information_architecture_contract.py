@@ -228,12 +228,12 @@ def test_tutorial_platform_is_implemented_before_content_work() -> None:
     assert delivery["resource_names"] == ["lif", "li2o", "cu", "ni"]
     assert "repository-relative input paths" in delivery["forbidden"]
     assert tutorial["canonical_sources"] == {
-        "first-interface": "examples/with_project/01_first_interface.py",
-        "compare-candidates": "examples/with_project/02_compare_candidates.py",
-        "refine-relax-evaluate": "examples/with_project/03_refine_relax_evaluate.py",
+        "first-interface": "examples/recipes/ionic_interface.py",
+        "compare-candidates": "examples/recipes/compare_ionic_matches.py",
+        "refine-relax-evaluate": "examples/recipes/scan_partition.py",
     }
     assert tutorial["expected_output_fixtures"] == (
-        "examples/with_project/expected/*.json"
+        "examples/recipes/expected/*.json"
     )
     assert "ASE provider with EMT" in tutorial["calculator_tutorial"]["decision"]
     assert "not evidence" in tutorial["calculator_tutorial"]["interpretation_boundary"]

@@ -20,7 +20,8 @@ from calm.keys._canonical_v2 import (
     CanonicalIdentityDomain,
     canonical_identity_digest_v2,
 )
-from calm.calculators._output import scalar_energy_eV
+from calm.calculators._output import calculator_execution, scalar_energy_eV
+from calm.calculators.exceptions import SurfaceCalculationError
 from calm.calculators.identity import matching_resources
 from calm.calculators.runtime import attach_calculator, resolve_calculator
 from calm.interface.energy.contract import (
@@ -566,6 +567,7 @@ def _relax_isolated_surface(
     *,
     calculator: Any,
     settings: Any,
+    side: str | None = None,
 ) -> tuple[Any, float, dict[str, Any]]:
     """Independently relax one isolated slab at fixed cell and certify convergence."""
     from ase.optimize import BFGS
@@ -578,7 +580,10 @@ def _relax_isolated_surface(
     attach_calculator(work, calculator)
     optimizer = BFGS(work, logfile=None)
     follow_optimizer(optimizer, "Relaxing isolated surface")
-    try:
+    stage = "Isolated surface relaxation failed"
+    if side is not None:
+        stage += f" on side {side.upper()}"
+    with calculator_execution(stage, SurfaceCalculationError):
         reported = bool(optimizer.run(fmax=settings.fmax, steps=settings.steps))
         energy = scalar_energy_eV(work.get_potential_energy())
         forces = np.asarray(work.get_forces(), dtype=np.float64)
@@ -592,10 +597,6 @@ def _relax_isolated_surface(
             max_optimizer_residual=force,
             force_tolerance_eV_per_A=settings.fmax,
         )
-    except Exception as exc:
-        raise ValueError(
-            f"Isolated surface relaxation failed: {type(exc).__name__}: {exc}"
-        ) from exc
     if not certificate["converged"]:
         raise ValueError(
             "Work of adhesion requires converged fixed-cell relaxation of both isolated surfaces."
@@ -701,22 +702,19 @@ def _evaluate_surface_references(
                     atoms,
                     calculator=resolved.calculator,
                     settings=surface_relaxation,
+                    side=side,
                 )
                 settings_evidence = surface_relaxation.to_dict()
             else:
                 attach_calculator(atoms, resolved.calculator)
-                try:
-                    raw = atoms.get_potential_energy()
-                except Exception as exc:
-                    raise ValueError(
-                        f"Unrelaxed isolated surface {side.upper()} evaluation failed: {type(exc).__name__}: {exc}"
-                    ) from exc
-                try:
+                with calculator_execution(
+                    f"Unrelaxed isolated surface {side.upper()} evaluation failed",
+                    SurfaceCalculationError,
+                ):
                     total = scalar_energy_eV(
-                        raw, nonfinite_message=f"Surface reference {side.upper()} energy is non-finite.",
+                        atoms.get_potential_energy(),
+                        nonfinite_message=f"Surface reference {side.upper()} energy is non-finite.",
                     )
-                except Exception as exc:
-                    raise ValueError(str(exc)) from exc
             results.append(
                 SurfaceReference(
                     side=side,
@@ -1292,7 +1290,6 @@ def evaluate_reference_energies(
     """
     from calm.interface.model import Interface
     from calm.interface.refinement.relaxation import RelaxationResult
-    from calm.calculators.exceptions import CalculatorExecutionError
 
     surface_formulas = {
         "work_of_separation_unrelaxed_surfaces",
@@ -1438,18 +1435,11 @@ def evaluate_reference_energies(
                 report.diagnostic("bulk_reference", side=side)
             atoms = entry.atoms.copy()
             attach_calculator(atoms, resolved.calculator)
-            try:
-                raw = atoms.get_potential_energy()
-            except Exception as exc:
-                raise CalculatorExecutionError(
-                    f"Strained-bulk side {side.upper()} evaluation failed: {type(exc).__name__}: {exc}"
-                ) from exc
-            try:
+            with calculator_execution(f"Strained-bulk side {side.upper()} evaluation failed"):
                 total = scalar_energy_eV(
-                    raw, nonfinite_message=f"Strained-bulk side {side.upper()} energy is non-finite.",
+                    atoms.get_potential_energy(),
+                    nonfinite_message=f"Strained-bulk side {side.upper()} energy is non-finite.",
                 )
-            except Exception as exc:
-                raise CalculatorExecutionError(str(exc)) from exc
             evaluated.append(
                 StrainedBulkReference(
                     side=side,

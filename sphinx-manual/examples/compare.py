@@ -19,9 +19,7 @@ with calm.verbosity("progress"):
     search = calm.search_interfaces(
         surface_a, surface_b, max_supercell_index=20, max_principal_strain=0.15,
         max_atoms=1500, max_candidates=1000, mismatch_weight=0.5,
-    )
-if search.best is None:
-    raise RuntimeError(search.summary())
+    ).require_complete()
 
 project_dir = root / "compare-candidates.calm"
 name = "lif-li2o-candidate-comparison"

@@ -6,38 +6,33 @@ surface generation, candidate search, periodic bicrystal construction, strain
 partitioning, registry refinement, relaxation, and reference-based energetics.
 Snapshot projects are optional.
 
-Both routes use bundled LiF/Li₂O structures and run without a calculator.
-Install CALM once from the checkout root in a Python 3.11 or 3.12 environment:
+## Choose and follow a Cu/Ni interface
+
+Install once from the checkout root with Python 3.11 or 3.12 in an
+activated environment. Skip installation if the matching wheel is installed.
 
 ```bash
-python -m pip install -e .
+python -m pip install .
 ```
 
-Then choose how to run the calculation.
-
-**Build and export one geometry**
+From the checkout root, enter the first script folder.
 
 ```bash
-python examples/in_memory/build_without_project.py --work-dir examples/work/geometry
+cd examples/in_memory
+python 01_choose_surfaces.py
+python 02_choose_a_match.py
+python 03_build_and_export.py
+python 04_compare_orientations.py
 ```
 
-Choose the contact faces, search within explicit bounds, build a candidate and
-export `first-interface.vasp` with its JSON companion under `examples/work/geometry/`.
-Choose a fresh `--work-dir` to repeat the run.
-
-**Save and reopen a study**
-
-```bash
-python examples/with_project/01_first_interface.py \
-  --work-dir examples/work/first-interface
-```
-
-Save the search and build by name in `first-interface.calm/` under the work
-directory. Find the VASP export and its companion under `outputs/`.
-Follow the [numbered examples](examples/README.md) to reopen, compare and
-select an exact occurrence, then refine a model and calculate adhesion.
-See [installation](sphinx-manual/source/install.rst) for Conda setup and
-[optional snapshot workflows](sphinx-manual/source/projects.rst) for saved studies.
+Choose the signed diagonal correspondence among two tied matches.
+Inspect the 28-atom cell in `outputs/selected/POSCAR` from `examples/in_memory/`.
+Lesson 04 compares 189 matches under a 30-atom budget. Inspect
+`outputs/orientations/all.svg` and the tied choices in `front.csv`.
+The [project sequence](examples/with_project/README.md) follows the
+28-atom model across separate processes, from two saved searches to
+four ordered pairs and optional EMT refinement. See [optional snapshot workflows](sphinx-manual/source/projects.rst),
+[all examples](examples/README.md) and the [tutorial downloads](sphinx-manual/source/cu-ni.rst).
 
 ## Documentation
 

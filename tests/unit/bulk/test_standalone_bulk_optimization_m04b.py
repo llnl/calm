@@ -120,6 +120,7 @@ def test_emt_bulk_optimization_agrees_with_independent_ase(relax_cell, cu_materi
     assert reference["converged"]
     assert direct.status == typed.status == "converged"
     assert direct.material is not None and typed.material is not None
+    assert direct.require_converged() is direct.material
     assert direct.input_material is source_material
     assert typed.input_material.state == "unoptimized"
     assert source_material.to_ase().positions[0, 0] == pytest.approx(source_atoms.positions[0, 0])
@@ -193,6 +194,8 @@ def test_nonconvergence_retains_terminal_geometry_not_optimized_material():
     assert not np.array_equal(result.terminal_atoms.positions, initial_positions)
     np.testing.assert_array_equal(atoms.positions, initial_positions)
     assert result.termination_reason != "converged"
+    with pytest.raises(ValueError, match="terminal_atoms"):
+        result.require_converged()
 
 
 def test_optimizer_step_limit_preserves_unconverged_geometry():

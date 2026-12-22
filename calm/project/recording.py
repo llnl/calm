@@ -184,7 +184,13 @@ class Recorder:
                 try:
                     self._finish(attempt, operation, args, kwargs, error=error)
                 except ProjectPersistenceError as failure:
-                    raise error from failure
+                    if error.__cause__ is None:
+                        raise error from failure
+                    # Preserve the calculator traceback as the primary cause.
+                    error.recording_error = failure
+                    error.add_note(
+                        f"Recording unconfirmed. Check project history before retrying. {failure}"
+                    )
             raise
         else:
             report = current(operation.__name__) if len(self._stack) == 1 else None

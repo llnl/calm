@@ -13,15 +13,24 @@ refactor, exceptions are consolidated here.
 from __future__ import annotations
 
 
+class WorkflowError(Exception):
+    """Base for documented CALM workflow failures.
+
+    Catch a specific subclass to recover from one condition. This base also
+    covers persistence failures, so it does not imply that retrying is safe.
+    Ordinary argument, lookup and filesystem errors keep their Python types.
+    """
+
+
 class CALMError(Exception):
-    """Base class for all calm exceptions."""
+    """Internal scientific errors, including failures of invariants."""
 
 
-class UnsupportedOperationError(CALMError, ValueError):
+class UnsupportedOperationError(CALMError, WorkflowError, ValueError):
     """The operation does not support the requested scientific state or capability."""
 
 
-class IncompatibleReferenceError(CALMError, ValueError):
+class IncompatibleReferenceError(CALMError, WorkflowError, ValueError):
     """Thermodynamic reference evidence does not match the target or convention."""
 
 
@@ -63,7 +72,7 @@ class ProjectError(CALMError):
     """Raised when project/provenance operations fail."""
 
 
-class CalmPublicAPIError(Exception):
+class CalmPublicAPIError(WorkflowError):
     """Base class for documented API-level failures."""
 
 

@@ -4,14 +4,16 @@ from __future__ import annotations
 
 from dataclasses import InitVar, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from calm.exceptions import UnsupportedOperationError
 from calm.operations.plotting import Plottable
 from calm.operations.observation import ObservableInput, observed
 from calm.operations.retention import Capture, Retained, final_values
-from calm.calculators._output import scalar_energy_eV
+from calm.calculators._output import calculator_execution, scalar_energy_eV
+from calm.calculators.exceptions import CalculatorExecutionError
 from calm.calculators.runtime import attach_calculator, resolve_calculator
 from calm.interface.building._kernel import _embed_2x2_in_3x3
 from calm.bulk.relaxation_contract import (
@@ -25,6 +27,8 @@ from calm.slab.oriented.cell_contract import (
     validate_interface_deformation_provenance,
 )
 
+if TYPE_CHECKING:
+    from calm.interface.model import Interface
 
 
 def _freeze_evidence(value: Any) -> Any:
@@ -37,6 +41,7 @@ def _freeze_evidence(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return tuple(_freeze_evidence(item) for item in value)
     return value
+
 
 @dataclass(frozen=True, slots=True)
 class RelaxationResult(Plottable, ObservableInput):
@@ -68,6 +73,15 @@ class RelaxationResult(Plottable, ObservableInput):
         object.__setattr__(self, "calculator_evidence", _freeze_evidence(self.calculator_evidence))
         object.__setattr__(self, "constraints", _freeze_evidence(self.constraints))
         object.__setattr__(self, "optimizer_protocol", _freeze_evidence(self.optimizer_protocol))
+
+    def require_converged(self) -> Interface:
+        """Return the converged Interface or raise UnsupportedOperationError with the stopping reason."""
+        if not self.converged:
+            raise UnsupportedOperationError(
+                f"Interface relaxation did not converge after {self.n_steps} steps "
+                f"({self.termination_reason}). Inspect terminal_interface and the optimizer residual."
+            )
+        return self.interface
 
     def __repr__(self) -> str:
         return (
@@ -238,7 +252,6 @@ def relax_interface(
     """
     from ase.optimize import BFGS
 
-    from calm.calculators.exceptions import CalculatorExecutionError
     from calm.interface.model import Interface
 
     if not isinstance(interface, Interface) or interface.candidate is None:
@@ -307,7 +320,7 @@ def relax_interface(
             "input_interface_id": interface.scientific_id,
             "settings": effective.to_dict(),
         }
-        try:
+        with calculator_execution("Interface relaxation failed"):
             optimizer = BFGS(target, logfile=None)
             capture.attach(optimizer, atoms)
             reported = bool(optimizer.run(fmax=effective.fmax, steps=effective.steps))
@@ -319,10 +332,6 @@ def relax_interface(
                 target.get_forces() if effective.relax_cell else atomic_forces,
                 dtype=np.float64,
             )
-        except Exception as exc:
-            raise CalculatorExecutionError(
-                f"Interface relaxation failed: {type(exc).__name__}: {exc}"
-            ) from exc
         try:
             force = max_vector_norm("Relaxation atomic forces", atomic_forces, rows=len(atoms))
             residual = max_vector_norm("Relaxation optimizer residual", generalized_forces)
@@ -387,7 +396,7 @@ def relax_interface(
             ):
                 raise ValueError("Relaxation changed candidate deformation provenance.")
             terminal = _terminal_interface(interface, terminal_atoms)
-        except Exception as exc:
+        except (TypeError, ValueError, ArithmeticError) as exc:
             raise CalculatorExecutionError(
                 f"Invalid terminal interface relaxation evidence: {type(exc).__name__}: {exc}"
             ) from exc
@@ -436,7 +445,6 @@ def evaluate_energy(
     **controls: Any,
 ) -> EnergyResult:
     """Calculate one raw total potential energy without reference interpretation."""
-    from calm.calculators.exceptions import CalculatorExecutionError
     from calm.interface.model import Interface
 
     if not isinstance(interface, Interface) or interface.candidate is None:
@@ -455,18 +463,11 @@ def evaluate_energy(
     with resolve_calculator(calculator=calculator, potential=potential) as resolved:
         atoms = interface.to_ase()
         attach_calculator(atoms, resolved.calculator)
-        try:
-            raw = atoms.get_potential_energy()
-        except Exception as exc:
-            raise CalculatorExecutionError(
-                f"Raw interface energy evaluation failed: {type(exc).__name__}: {exc}"
-            ) from exc
-        try:
+        with calculator_execution("Raw interface energy evaluation failed"):
             energy = scalar_energy_eV(
-                raw, nonfinite_message="Calculator returned a non-finite raw energy.",
+                atoms.get_potential_energy(),
+                nonfinite_message="Calculator returned a non-finite raw energy.",
             )
-        except Exception as exc:
-            raise CalculatorExecutionError(str(exc)) from exc
         return EnergyResult(
             interface=interface,
             total_energy_eV=energy,

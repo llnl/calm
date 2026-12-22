@@ -459,6 +459,8 @@ def test_registry_retains_failed_proposals_and_initial_failure(candidate):
     assert partial.status == "partial"
     assert any(sample.status == "failed" for sample in partial.samples)
     assert partial.best_interface is not None
+    with pytest.raises(ValueError, match="partial.*usable"):
+        partial.require_best_interface()
     assert any(sample.status == "failed" and sample.interface is not None for sample in partial.samples)
     assert any(
         not record.accepted and record.proposed_score == float("inf")
@@ -483,6 +485,8 @@ def test_registry_retains_failed_proposals_and_initial_failure(candidate):
     )
     assert failed.status == "failed"
     assert failed.best_interface is None
+    with pytest.raises(ValueError, match="initial evaluation"):
+        failed.require_best_interface()
     assert failed.best_point is None
     assert failed.samples[0].failure is not None
     assert failed.samples[0].interface is not None

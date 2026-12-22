@@ -12,6 +12,7 @@ import numpy as np
 from ase import Atoms
 
 from calm.operations.plotting import Plottable
+from calm.exceptions import WorkflowError
 from calm.operations.observation import ObservableInput, observed
 from calm.operations.reporting import current
 from calm.bulk.bulk import Bulk
@@ -44,7 +45,7 @@ _SURFACE_SCHEMA = "calm.scientific_snapshot"
 _SURFACE_VERSION = 1
 
 
-class AmbiguousSelectionError(LookupError):
+class AmbiguousSelectionError(WorkflowError, LookupError):
     """Raised when the requested surface selectors match multiple slabs."""
 
 

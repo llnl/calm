@@ -774,7 +774,7 @@ def select_public_api_fixtures(
 
 
 def _default_structure_path(repository_root: Path, filename: str) -> Path:
-    return repository_root / "examples" / "in_memory" / "Structures" / filename
+    return repository_root / "examples" / "recipes" / "Structures" / filename
 
 
 def _inventory_from_direct(result: Any) -> dict[str, Any]:

@@ -3,7 +3,7 @@ Save and recover an exact lattice match
 
 Build a periodic LiF(100)/Li₂O(100) bicrystal, export it as a VASP POSCAR and inspect its two chemically distinct contacts.
 
-The :download:`standalone script <../examples/first-interface.py>` runs with the standard CALM installation. Run ``python first-interface.py`` in an empty directory. It writes to ``my-first-interface/``, with the project under ``first-interface.calm/`` and the POSCAR and its JSON companion under ``outputs/``. The tables shown below come from the checkout lesson. For the geometry-only route, see :doc:`getting-started`.
+The :download:`standalone script <../examples/first-interface.py>` runs with the standard CALM installation. Run ``python first-interface.py`` in an empty directory. It writes to ``my-first-interface/``, with the project under ``first-interface.calm/`` and the POSCAR and its JSON companion under ``outputs/``. The tables shown below come from the checkout recipe. For the geometry-only route, see :doc:`getting-started`.
 
 Each slab has two faces. Inside the cell, the top of LiF meets the bottom of Li₂O. Across the periodic boundary, the top of Li₂O meets the bottom of the next LiF slab. Choosing a cut fixes which atoms each face exposes, so the choice affects both contacts.
 
@@ -27,13 +27,13 @@ The script builds and exports the structure without a calculator, then saves the
 
    python -c "import calm, ase, spglib, sqlalchemy"
 
-CALM includes the input structures. The following command runs the longer checkout lesson from the repository root. If you ran the download, skip this command.
+CALM includes the input structures. The following command runs the longer checkout recipe from the repository root. If you ran the download, skip this command.
 
 Choose a fresh work directory for each run. The optional ``--reset`` flag removes the entire selected directory.
 
 .. code-block:: bash
 
-   python examples/with_project/01_first_interface.py \
+   python examples/recipes/ionic_interface.py \
      --work-dir examples/work/first-interface
 
 CALM starts quiet. At the bottom of the script, ``calm.set_verbosity("summary")`` turns on feedback for the run. Follow the steps from surface generation to the two project saves on standard error. Check both gaps on the ``Build`` line. Elapsed times vary.
@@ -47,7 +47,7 @@ CALM starts quiet. At the bottom of the script, ``calm.set_verbosity("summary")`
 Load the tutorial structures
 ----------------------------
 
-Read ``run()`` in ``examples/with_project/01_first_interface.py`` from top to bottom. The script uses ``import calm``. To try the excerpts in a notebook, start with an empty directory for your own files.
+Read ``run()`` in ``examples/recipes/ionic_interface.py`` from top to bottom. The script uses ``import calm``. To try the excerpts in a notebook, start with an empty directory for your own files.
 
 .. code-block:: python
 
@@ -138,8 +138,6 @@ Set the mismatch limit on the **unstrained** cells. A principal Hencky strain is
        max_atoms=1000, max_candidates=500, mismatch_weight=0.5,
    )
    print(search.n_admitted, "admitted,", search.n_retained, "retained")
-   if search.best is None:
-       raise RuntimeError(search.summary())
 
 A limit on the number of returned candidates does not shorten the enumeration.
 
@@ -160,7 +158,7 @@ A limit on the number of returned candidates does not shorten the enumeration.
    * - ``mismatch_weight=0.5``
      - Gives equal weight to the scaled mismatch and size terms.
 
-Look for ``Complete`` and ``60 admitted, 60 retained``. All 60 matches within the bounds remain available. If ``search.best`` is ``None``, the script stops before building. A search that stops before testing every requested pair raises ``calm.IncompleteSearchError``. :ref:`Diagnose an empty or incomplete search <sec-selection-diagnose-an-empty-or-incomplete-search>` before changing the strain limit.
+Look for ``Complete`` and ``60 admitted, 60 retained``. All 60 matches within the bounds remain available. The call to ``require_best()`` stops before building if the search is empty or retention was capped. A search that stops before testing every requested pair raises ``calm.IncompleteSearchError``. :ref:`Diagnose an empty or incomplete search <sec-selection-diagnose-an-empty-or-incomplete-search>` before changing the strain limit.
 
 .. _sec-first-interface-check-the-chosen-candidate:
 
@@ -182,11 +180,11 @@ The selected match tells us which repeats and vectors to pair, not how much each
 
 .. code-block:: python
 
-   match = search.best
+   match = search.require_best()
    print(match.k_a, match.k_b, "surface cells, mismatch", round(match.max_principal_strain, 5))
 
    # Build the first ranked match with 1.5 Å at both contacts.
-   interface = search.best.build(alpha=0.5, gap=1.5)
+   interface = match.build(alpha=0.5, gap=1.5)
    cell = interface.to_ase().cell
    print(interface.n_atoms, "atoms, cell lengths", cell.lengths().round(4), "Å")
    print("Angles", cell.angles().round(2), "degrees")
@@ -242,7 +240,7 @@ Open ``first-interface_0000.vasp`` in an atom viewer. Repeat the structure twice
        ├── interfaces.csv
        └── run-summary.json
 
-Reopen the saved build in a new Python session. For lesson 01, start at the
+Reopen the saved build in a new Python session. For the ionic interface recipe, start at the
 checkout root. For the download, start where you ran ``first-interface.py``
 and use ``root = Path("my-first-interface")`` below. Use the same directory
 for the project and the export. The two assertions check the saved
@@ -263,7 +261,7 @@ structure and the particular match used to construct it.
    assert saved.candidate.occurrence_id == record["occurrence_id"]
    print(saved.stage, saved.n_atoms, round(saved.area_A2, 2))
 
-For notebook runs, keep the original ``root``. In the checkout lesson,
+For notebook runs, keep the original ``root``. In the checkout recipe,
 compare the atom count and area with ``interfaces.csv``.
 
 .. code-block:: text
