@@ -78,7 +78,10 @@ _EXPECTED_OWNED_FILES = [
     "workers/chgnet-osx-arm64.yml",
     "workers/grace-osx-arm64.yml",
     "workers/mace-osx-arm64.yml",
+    "workers/matgl-linux-x86_64.yml",
+    "workers/mattersim-linux-x86_64.yml",
     "workers/nequip-osx-arm64.yml",
+    "workers/orb-linux-x86_64.yml",
     "workers/sevennet-osx-arm64.yml",
     "workers/uma-osx-arm64.yml",
 ]

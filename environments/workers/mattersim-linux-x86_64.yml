@@ -1,0 +1,13 @@
+name: calm-worker-mattersim
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - numpy==2.4.6
+      - scipy==1.18.0
+      - ase==3.29.0
+      - torch==2.13.0
+      - mattersim==1.2.5
