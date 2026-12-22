@@ -539,7 +539,7 @@ legacy value does not establish it as scientifically correct.
 | B10 | Explicit populations and learning evidence, group/split v2 boundary cases, campaign interrupted and failed stage fixtures | Exact source membership, quantities, grouping and split, stage transitions and checkpoints, export content | M07A–M07B |
 | B11 | Fixed representative small and realistic workloads drawn from existing correspondence, registry and performance qualification matrices | Time, peak memory, scaling with candidate count, shared snapshots, storage size, and evidence completeness | M02, M05A, M06, M09 |
 
-B05 is deliberately geometry-only; the existing `lif_li2o_low_index_pareto.py`
+B05 is deliberately geometry-only; the existing `01_search_lif_li2o.py`
 uses GRACE-optimized bulk states. Do not compare a raw-structure population
 with an optimized population and declare a regression. Capture a separate
 GRACE case only if the actual approved provider and resources are available,

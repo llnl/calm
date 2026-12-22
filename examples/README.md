@@ -27,8 +27,9 @@ and shared study in `examples/work/`.
    and calculate adhesion for the same frozen occurrence.
 3. [Recipes](recipes/README.md) · Explore alternative materials, a strain
    partition scan, slab closure, bulk optimization and evidence checks.
-4. [Research](research/README.md) · The LiF/Li₂O manuscript workflows
-   require the corresponding data or GRACE model access.
+4. [Research](research/README.md) · Run 01 to search nine LiF/Li₂O pairs.
+   Continue to 02 for refinement and relaxation. Four optional tools read
+   the saved study. New calculations require GRACE model access.
 
 The [Sphinx tutorial](../sphinx-manual/source/cu-ni.rst) includes both
 sequences and the project helper.

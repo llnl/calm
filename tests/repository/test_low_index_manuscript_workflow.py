@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import sqlite3
+from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,13 +16,14 @@ import calm
 from calm.calculators.exceptions import OptionalDependencyError
 from calm.calculators.providers import GRACEProvider
 from calm.project.snapshot_project import open_existing_snapshot_project
-from examples.research import lif_li2o_low_index_dedup_comparison as dedup
-from examples.research import lif_li2o_low_index_pareto as producer
-from examples.research import lif_li2o_low_index_redundancy_audit as audit
-from examples.research import lif_li2o_low_index_refine_relax as refine
-from examples.research import lif_li2o_low_index_strain_components as components
-from examples.research import lif_li2o_plot_partial_refine_relax as partial
+from examples.research import compare_deduplication_methods as dedup
+from examples.research import audit_search_redundancy as audit
+from examples.research import plot_strain_components as components
+from examples.research import plot_relaxation_progress as partial
 from examples.research._low_index_manuscript import stage_name, study_command
+
+producer = import_module("examples.research.01_search_lif_li2o")
+refine = import_module("examples.research.02_refine_and_relax")
 
 
 def rows(path):
@@ -86,6 +88,10 @@ def manuscript_project(tmp_path, monkeypatch):
 def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
     project_dir, output, potential, name = manuscript_project
 
+    # The strain plot needs only step 01, before any refinement snapshots exist.
+    with open_existing_snapshot_project(project_dir) as project:
+        components.run(project)
+
     with calm.open_project(project_dir) as project:
         search = project.load(name)
         assert search.verify_identity() and len(search.candidates) == search.n_admitted > 1
@@ -138,7 +144,6 @@ def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
         assert summary["relaxation_energy_eV_per_atom"] == pytest.approx(
             (energy.total_energy_eV - registry.best_point.total_energy_eV) / built.n_atoms, abs=1e-12)
         assert summary["terminal_energy_snapshot_uid"] == project.lineage(energy_name).root_content_id
-        components.run(project)
         partial.run(project, SimpleNamespace(candidate_table=output / "candidates-all.csv",
                     results_dir=refine.OUTPUT_DIR, output_dir=output / "partial", watch=None,
                     summary_only=True, show_legend=False))
@@ -372,7 +377,7 @@ def test_producer_guidance_is_specific_to_missing_study_inputs(tmp_path, monkeyp
     path = tmp_path / "study.calm"
     monkeypatch.setattr(components, "PROJECT_DIR", path)
     monkeypatch.setattr(partial, "CANDIDATE_TABLE", tmp_path / "candidates-all.csv")
-    command = "python lif_li2o_low_index_pareto.py"
+    command = "python 01_search_lif_li2o.py"
     with pytest.raises(SystemExit, match=command):
         study_command(components.main)
     assert not path.exists()
@@ -416,12 +421,12 @@ def test_unrelated_input_and_storage_errors_keep_their_diagnosis(tmp_path, monke
     with pytest.raises(SystemExit, match="--intermatch-elastic-energies") as error:
         study_command(lambda: dedup.main(args))
     assert str(error.value) == str(missing.value)
-    assert "lif_li2o_low_index_pareto.py" not in str(error.value)
+    assert "01_search_lif_li2o.py" not in str(error.value)
     with pytest.raises(FileNotFoundError):
         study_command(lambda: (tmp_path / "unrelated.txt").read_text())
 
 
-def test_missing_grace_is_catchable_and_selection_needs_no_calculator(manuscript_project, monkeypatch):
+def test_missing_grace_is_catchable_and_selection_needs_no_calculator(manuscript_project, monkeypatch, capsys):
     project_dir, output, _, _ = manuscript_project
     monkeypatch.setattr(GRACEProvider, "is_available", lambda self: False)
     monkeypatch.setattr(producer, "PROJECT_DIR", output / "unused.calm")
@@ -434,6 +439,9 @@ def test_missing_grace_is_catchable_and_selection_needs_no_calculator(manuscript
         assert refine.run(project, selection_only=True) is None
         plan = refine.OUTPUT_DIR / "selection-plan.csv"
         assert rows(plan)
+        preview = capsys.readouterr().out
+        assert str(plan) in preview
+        assert "python 02_refine_and_relax.py" in preview.splitlines()
         before = plan.read_bytes()
         with pytest.raises(OptionalDependencyError, match="tensorpotential"):
             refine.run(project)

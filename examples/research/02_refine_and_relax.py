@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Refine and relax the selected LiF/Li2O low-index interface candidates.
 
-Run ``lif_li2o_low_index_pareto.py`` first. This standalone follow-on program
-opens that persistent project, selects every admitted candidate by default,
-and then performs the following calculator-backed
-workflow for each selected candidate:
+Step 02 reopens the nine searches saved by ``01_search_lif_li2o.py``.
+Use ``--selection-only`` to preview the selection without a calculator.
+A full run selects every admitted candidate by default and performs the
+following operations for each selected candidate:
 
 1. build the coherent interface at an initial strain partition and registry;
 2. scan the strain-partition parameter ``alpha``;
@@ -1397,7 +1397,9 @@ def run(project, potential=None, *, selection_only=False):
     write_csv(OUTPUT_DIR / "selection-plan.csv", selection_plan)
     print(f"Selected {len(selected_rows)} candidates from {CANDIDATE_SCOPE!r}.")
     if selection_only:
-        print("Selection only; no interfaces or calculations were run.")
+        print(f"Selection preview saved to {OUTPUT_DIR / 'selection-plan.csv'}")
+        print("No interfaces were built or calculations run. To start refinement with GRACE, run")
+        print("python 02_refine_and_relax.py")
         return None
     if potential is None:
         potential = Potential.grace(POTENTIAL_MODEL, device=POTENTIAL_DEVICE, quiet=POTENTIAL_QUIET)
@@ -1417,5 +1419,5 @@ if __name__ == "__main__":
     except OptionalDependencyError as exc:
         raise SystemExit(
             f'{exc}\nInstall GRACE with python -m pip install "../..[grace]" or run '
-            'python lif_li2o_low_index_refine_relax.py --selection-only'
+            'python 02_refine_and_relax.py --selection-only'
         ) from None

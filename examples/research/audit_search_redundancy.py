@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Audit redundancy removal in completed low-index LiF/Li2O searches.
 
+Optional after ``01_search_lif_li2o.py``. Refinement is unnecessary.
+
 This read-only companion expects nine named low-index LiF/Li2O search
 snapshots. It does not rerun matching. Searches must use
 the v2 enumeration-audit schema, which records the global HNF-pair populations
@@ -8,7 +10,7 @@ and exact coupled-identity quotient introduced for this analysis.
 
 Run from this directory::
 
-    python lif_li2o_low_index_redundancy_audit.py
+    python audit_search_redundancy.py
 
 Use ``--project-dir``, ``--output-dir``, or repeated ``--search-name`` options
 when the generating workflow used different locations or names.
@@ -665,7 +667,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not (project_dir / "calm.sqlite").is_file():
         raise MissingInput(
             f"CALM snapshot database not found at {project_dir}. Pass --project-dir "
-            "with an existing snapshot project containing the named searches."
+            "with an existing snapshot project containing the named searches, "
+            "or run python 01_search_lif_li2o.py in a fresh copy with GRACE."
         )
 
     per_search_rows: list[dict[str, object]] = []

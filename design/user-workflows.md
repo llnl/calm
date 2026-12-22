@@ -196,7 +196,7 @@ exposes admitted and retained population counts, truncation and effective bounds
 **Question:** Across the low-index orientations of LiF and Li2O, what is the
 aggregate strain–size tradeoff within a declared finite search domain?
 
-The repository already contains `examples/research/lif_li2o_low_index_pareto.py`, which
+The repository already contains `examples/research/01_search_lif_li2o.py`, which
 selects explicit top/bottom terminations, enumerates nine ordered surface
 pairs, checks completeness, and compares local and aggregate fronts. The
 scientific requirement is retained, while storage and bookkeeping become
@@ -656,7 +656,7 @@ Do not implement the sketches until the corresponding contracts are reviewed.
 | --- | --- |
 | W01–W02 | `examples/01_first_interface.py`, `docs/learn/first-interface.md`, `docs/use/surfaces.md`, `calm/public/inputs/settings.py` |
 | W03 | `examples/02_compare_candidates.py`, `docs/understand/coherent-matching.md`, `calm/public/collections/candidates.py`, `calm/public/workflows/interface_build.py` |
-| W04 | `examples/research/lif_li2o_low_index_pareto.py`, `calm/analysis/pareto.py`, `calm/public/collections/candidates.py` |
+| W04 | `examples/research/01_search_lif_li2o.py`, `calm/analysis/pareto.py`, `calm/public/collections/candidates.py` |
 | W05–W06 | `examples/03_refine_relax_evaluate.py`, `docs/understand/strain-registry.md`, `docs/understand/energetics.md`, `docs/reference/supported-scope.md`, `calm/public/inputs/potentials.py`, `calm/public/inputs/settings.py`, `calm/interface/building/_kernel.py` |
 | W07–W08 | `public_api.md`, `docs/use/projects.md`, `docs/use/datasets-campaigns.md`, `calm/public/inputs/campaigns.py` |
 | All | `design/design-principles.md`, `docs/reference/units-conventions.md`, `AGENTS.md` |

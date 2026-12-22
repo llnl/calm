@@ -14,7 +14,7 @@ from benchmarks.benchmarks.claims.dedup_comparison import LedgerEntry
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = REPOSITORY_ROOT / "examples" / "research" / "lif_li2o_low_index_dedup_comparison.py"
+SCRIPT = REPOSITORY_ROOT / "examples" / "research" / "compare_deduplication_methods.py"
 README = SCRIPT.with_name("README.md")
 
 

@@ -1,90 +1,107 @@
-# Research workflow for low-index LiF/Li₂O interfaces
+# Low-index LiF/Li₂O interfaces
 
-For a first calculation, [start with Cu/Ni](../in_memory/README.md).
-These manuscript scripts use shared results and some internal CALM modules.
-Run them from this directory (`examples/research/`) with the
-[matching installation](../README.md#install-once). For production or
-refinement, install the optional provider with `python -m pip install "../..[grace]"`
-and arrange access to GRACE-1L-OMAT. See [calculator setup](../../sphinx-manual/source/calculators.rst).
-The scripts do not bundle the model or saved study.
-Figures are saved as 300 dpi PNGs. For manuscript assembly, set
-`SAVE_PDF = True` in `_low_index_manuscript.py` to also write PDFs.
-Previously generated PDFs stay in place and are only refreshed when
-that setting is enabled.
+**Run 01 for a geometric comparison. Continue to 02 for energies.**
+Both steps use one CALM project. If you already have the nine saved
+searches, start at 02 or choose an analysis below. The four unnumbered
+tools each read the study independently. None is a prerequisite for another.
 
-Keep the checkout's `benchmarks/` directory available. The method comparison
-imports its analysis code from there.
+Run the commands from `examples/research/` with the [matching CALM installation](../README.md#install-once).
+Keep `_low_index_manuscript.py` beside the scripts. It provides shared code
+and has no command to run. For a first calculation without a model,
+[start with Cu/Ni](../in_memory/README.md).
 
-The producer and refiner resolve `../work/lif-li2o-low-index-pareto/`
-from the script location. Changing the shell directory reuses that study.
-Keep `lif-li2o-low-index-grace.calm/` and `outputs-grace-eps020/` together.
-For an independent run, use a fresh checkout. CALM does not convert older databases.
+## 01 · Search nine ordered pairs and plot the Pareto front
 
-## Start
-
-Inspect refinement options before allocating compute time.
+A fresh search and a full refinement both require GRACE-1L-OMAT on CPU.
+Install the provider with `python -m pip install "../..[grace]"` and
+[configure model access](../../sphinx-manual/source/calculators.rst).
+The model and saved study are separate from the scripts.
 
 ```bash
-python lif_li2o_low_index_refine_relax.py --help
+python 01_search_lif_li2o.py
 ```
 
-If the database, a named search or `candidates-all.csv` is missing,
-restore the matching project and outputs together or run the producer
-in a fresh copy with GRACE. If an existing project fails verification,
-preserve it and check the reported error and the CALM version used to
-create it. The producer cannot repair an incompatible or damaged project.
+Step 01 optimizes both bulks, selects terminations and matches (100), (110)
+and (111) of LiF against the same three orientations of Li₂O. The search
+allows up to 1,000 atoms per interface and a maximum absolute principal
+log strain of 0.20. Inspect
+`search-summary.csv` for the nine searches and `pareto-strain-norm-vs-atoms.png`
+for the geometric trade-off. The project retains the exact search occurrences,
+including dominated candidates.
 
-The producer takes its scientific settings from the script. Selection
-preview needs the saved searches and can run without GRACE. For progress
-plots, run refinement to create checkpoints. A selection plan alone
-contains no completed relaxations.
+## 02 · Preview the selection, then refine and relax
 
-## Choose a script
+Preview the workload from the saved searches without starting a calculator.
 
-| Script | Question | Output |
+```bash
+python 02_refine_and_relax.py --selection-only
+```
+
+Inspect `refine-relax/selection-plan.csv`. The default `all_admitted` scope
+includes dominated matches within 500 atoms and a maximum absolute principal
+log strain of 0.20. Change the settings in the script and preview again if
+needed. The full run recomputes the selection from the saved searches and
+rewrites the plan. Editing the CSV has no effect on the selection.
+
+When ready to run GRACE, use the same command without the preview flag.
+
+```bash
+python 02_refine_and_relax.py
+```
+
+Check `refine-relax/relaxation-energy-summary.csv` for complete results and
+`refine-relax/incomplete-candidates.csv` for missing stages and reasons.
+
+## Optional analyses
+
+Choose any applicable command. These tools run without GRACE.
+
+| Run from this directory | Required inputs | Result |
 | --- | --- | --- |
-| `lif_li2o_low_index_pareto.py` | Which searches supply the comparison? | Named searches and Pareto plots |
-| `lif_li2o_low_index_refine_relax.py` | Which occurrences proceed to refinement? | Selection preview or saved calculations |
-| `lif_li2o_low_index_strain_components.py` | How is mismatch distributed? | Strain figures |
-| `lif_li2o_plot_partial_refine_relax.py` | Which results are available? | Progress summary or figures |
-| `lif_li2o_low_index_redundancy_audit.py` | Which enumerated records repeat? | Redundancy audit |
-| `lif_li2o_low_index_dedup_comparison.py` | How do grouping methods differ? | Comparison tables and ledger |
+| `python plot_strain_components.py` | Nine searches from 01 | `isotropic-vs-deviatoric-strain.png` and a table of strain components |
+| `python audit_search_redundancy.py` | Saved searches with enumeration audits from 01 | Counts in `redundancy-audit/` using saved records only |
+| `python compare_deduplication_methods.py` | Searches from 01 and the checkout’s `benchmarks/` directory | **Reruns matching** to compare methods in `dedup-comparison/` |
+| `python plot_relaxation_progress.py --summary-only` | `candidates-all.csv` from 01 and results from a full 02 run | Summary figures and `partial-status.csv` in `refine-relax/partial-plots/` |
 
-## Method order and interpretation
-
-1. Produce nine searches with the Pareto script. Bulk optimization uses GRACE on CPU.
-2. Run the refiner with `--selection-only`. Inspect `outputs-grace-eps020/refine-relax/selection-plan.csv`
-   before starting calculations. The default `all_admitted` scope includes dominated
-   matches within the 500-atom and 0.20 maximum absolute principal log strain limits.
-3. Refine and relax the selected matches. Plot strain components from the searches and inspect completed relaxations with `--summary-only`.
+To monitor a running calculation, use a second terminal in this directory.
+The plotter reads committed snapshots. A selection preview alone contains
+no relaxation results. Stop watching with Ctrl-C.
 
 ```bash
-python lif_li2o_low_index_pareto.py
-python lif_li2o_low_index_refine_relax.py --selection-only
-python lif_li2o_low_index_refine_relax.py
-python lif_li2o_low_index_strain_components.py
-python lif_li2o_plot_partial_refine_relax.py --summary-only
+python plot_relaxation_progress.py --summary-only --watch 120
 ```
 
-The producer saves the optimized bulks, distinct terminations, and complete
-ordered searches. Pair-local fronts use each search's saved Pareto membership;
-the global front is computed on the combined population using atom count and
-`d_cell`. Both strain figures preserve that membership, even when their axes
-show different strain diagnostics.
+## Files and recovery
 
-Refinement builds the exact selected occurrence, including dominated candidates
-in the default all-admitted scope. The canonical builder creates a periodic
-bicrystal with two **1.5 Å contact separations** and no external vacuum. The
-10 Å per-side vacuum setting still applies to the input surfaces, not the
-bicrystal.
+All six scripts default to `../work/lif-li2o-low-index-pareto/` relative to
+the scripts. Keep `lif-li2o-low-index-grace.calm/` and `outputs-grace-eps020/`
+together. The table and figure paths above are relative to `outputs-grace-eps020/`.
+Changing the shell directory still uses the same study.
 
-The registry objective is raw total potential energy divided by the in-plane
-area, not an interfacial excess energy or a work of adhesion. The relaxation
-plots show `(E_relaxed − E_unrelaxed) / N` in eV/atom for converged fixed-cell
-relaxations. `E_unrelaxed` is the selected registry energy density times area;
-`E_relaxed` is a single-point calculation on the exact terminal structure with
-the same potential. The partial plotter reads committed snapshots and does not
-run calculators.
+Restore a missing project or candidate table from the same run, or start
+01 in a fresh checkout with GRACE. If verification fails, preserve the
+project and check the reported error and the CALM version used to create it.
+Rerunning 01 repeats matching and cannot repair an incompatible database.
+
+Figures default to 300 dpi PNG. To also refresh PDFs, set `SAVE_PDF = True`
+in `_low_index_manuscript.py`. Existing PDFs stay in place when disabled.
+
+## Interpreting the results
+
+Each pair has its own saved Pareto membership. Step 01 computes the global
+front over all nine searches using atom count and `d_cell`. The strain plots
+retain that membership even when the axes show other strain components.
+The front provides a geometric comparison only.
+
+Step 02 builds the selected occurrence with two 1.5 Å contact separations
+and no external vacuum. The 10 Å per-side vacuum applies to the input surfaces.
+The registry objective is raw total potential energy divided by in-plane area.
+It cannot establish interfacial excess energy or work of adhesion.
+
+The relaxation plots show `(E_relaxed − E_unrelaxed) / N` in eV/atom for
+converged fixed-cell relaxations. `E_unrelaxed` is the selected registry
+energy density times area. `E_relaxed` is a single-point calculation on the
+exact terminal structure with the same potential.
 
 ## Low-index redundancy audit
 
@@ -92,7 +109,7 @@ Given named interface-search snapshots for the low-index LiF/Li2O pairs,
 audit their persisted enumeration records without rerunning matching:
 
 ```bash
-python lif_li2o_low_index_redundancy_audit.py
+python audit_search_redundancy.py
 ```
 
 The script writes separate tables for the finite HNF-pair filters, enumeration
@@ -109,7 +126,7 @@ low-index search snapshots while recording every correspondence admitted
 before CALM aggregates equivalent descriptions:
 
 ```bash
-python lif_li2o_low_index_dedup_comparison.py
+python compare_deduplication_methods.py
 ```
 
 Pass `--project-dir` when the completed low-index project is elsewhere. The
@@ -129,7 +146,7 @@ reported explicitly. InterMatch selection is not applicable unless an
 For an optional CSV named `energies.csv` in this directory, supply its actual units and normalization. The following command assumes the stated conventions.
 
 ```bash
-python lif_li2o_low_index_dedup_comparison.py \
+python compare_deduplication_methods.py \
   --intermatch-elastic-energies energies.csv \
   --intermatch-energy-units "eV" \
   --intermatch-energy-normalization "per source supercell" \

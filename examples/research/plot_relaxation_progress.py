@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Plot completed LiF/Li2O refinement/relaxation results during a live run.
 
-This helper is deliberately read-only with respect to the CALM project. It
+Optional during or after a full run of ``02_refine_and_relax.py``.
+The selection preview alone supplies no relaxation results. This script
 joins the candidate table to exact named refinement, relaxation and raw
 energy snapshots. It never launches a calculator
 or a workflow and writes its outputs to a separate ``partial-plots`` directory.
 
 Run once::
 
-    python lif_li2o_plot_partial_refine_relax.py
+    python plot_relaxation_progress.py
 
 Refresh every two minutes until interrupted with Ctrl-C::
 
-    python lif_li2o_plot_partial_refine_relax.py --watch 120
+    python plot_relaxation_progress.py --watch 120
 
 Use ``--summary-only`` to skip the larger strain-partition and Monte Carlo
 small-multiple figures. Use ``--show-legend`` for self-contained panels.
@@ -835,9 +836,9 @@ def main() -> None:
     if not args.results_dir.is_dir():
         raise MissingInput(
             f"Refine-relax output directory not found: {args.results_dir}\n"
-            "Check --results-dir or run python lif_li2o_low_index_refine_relax.py --selection-only "
+            "Check --results-dir or run python 02_refine_and_relax.py --selection-only "
             "to review the plan. "
-            "Run python lif_li2o_low_index_refine_relax.py to generate checkpoints."
+            "Run python 02_refine_and_relax.py with GRACE to generate relaxation results."
         )
     with open_study(args.project_dir) as project:
         run(project, args)

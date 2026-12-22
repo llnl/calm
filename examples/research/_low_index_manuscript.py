@@ -1,5 +1,6 @@
 """Candidate tables and population selection shared by the manuscript scripts."""
 
+import csv
 from math import sqrt
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -15,6 +16,19 @@ REGISTRY_ENERGY_UNITS = "eV_per_A2"
 
 # Set to True when vector files are also needed for manuscript assembly.
 SAVE_PDF = False
+
+
+def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
+    """Write homogeneous summary rows without adding a pandas dependency."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not rows:
+        path.write_text("", encoding="utf-8")
+        return
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys(key for row in rows for key in row)))
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def save_figure(fig, output_dir: Path, stem: str) -> None:
@@ -47,7 +61,7 @@ class MissingInput(FileNotFoundError):
 
 RESTORE_STUDY = (
     "Restore the matching study or, in a fresh copy with GRACE, run "
-    "python lif_li2o_low_index_pareto.py"
+    "python 01_search_lif_li2o.py"
 )
 
 

@@ -76,3 +76,18 @@ def test_example_index_routes_to_each_workflow():
         assert "python examples/" not in guide and "python -m examples." not in guide
         for script in scripts:
             assert f"python {script.name}" in guide
+
+
+def test_research_guide_separates_the_two_steps_from_optional_tools():
+    folder = EXAMPLES / "research"
+    guide = (folder / "README.md").read_text(encoding="utf-8")
+    steps, analyses = guide.split("## Optional analyses", 1)
+    numbered = sorted(path.name for path in folder.glob("[0-9]*.py"))
+    assert numbered == ["01_search_lif_li2o.py", "02_refine_and_relax.py"]
+    assert re.findall(r"^python .*", steps, re.MULTILINE) == [
+        f"python {numbered[0]}",
+        f"python {numbered[1]} --selection-only",
+        f"python {numbered[1]}",
+    ]
+    for script in folder.glob("[a-z]*.py"):
+        assert f"python {script.name}" in analyses

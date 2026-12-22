@@ -10,7 +10,7 @@ import pytest
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT_PATH = REPOSITORY_ROOT / "examples" / "research" / "lif_li2o_low_index_redundancy_audit.py"
+SCRIPT_PATH = REPOSITORY_ROOT / "examples" / "research" / "audit_search_redundancy.py"
 
 
 def _load_module():

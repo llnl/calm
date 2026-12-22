@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Enumerate low-index LiF/Li2O interfaces and plot their Pareto fronts.
 
-This standalone program creates one snapshot project. It
-optimizes the package-owned LiF and Li2O tutorial structures
+Step 01 creates the shared project. Run this script alone for the geometric
+comparison. To preview refinement afterwards, run
+``python 02_refine_and_relax.py --selection-only``.
+
+The script optimizes the package-owned LiF and Li2O tutorial structures
 with GRACE, generates their (100), (110), and (111) surfaces, runs all nine
 orientation-pair searches, exports the complete candidate population, and plots
 the global Pareto candidates and their discrete envelope in logarithmic-strain-
@@ -25,7 +28,6 @@ Generated artifacts are written below ``WORK_DIR / "outputs-grace-eps020"``.
 
 from __future__ import annotations
 
-import csv
 import json
 from itertools import product
 from pathlib import Path
@@ -48,9 +50,9 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure
+    from ._low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure, write_csv
 else:
-    from _low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure
+    from _low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure, write_csv
 
 # -----------------------------------------------------------------------------
 # Configuration
@@ -194,19 +196,6 @@ def configure_panel_layout(fig, ax) -> None:
         top=(BOTTOM_MARGIN_IN + axes_height) / figure_height,
     )
     ax.set_box_aspect(1.0 / AXES_WIDTH_TO_HEIGHT)
-
-
-def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
-    """Write homogeneous summary rows without adding a pandas dependency."""
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not rows:
-        path.write_text("", encoding="utf-8")
-        return
-    with path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys(key for row in rows for key in row)))
-        writer.writeheader()
-        writer.writerows(rows)
 
 
 def ensure_optimized_material(
@@ -513,6 +502,8 @@ def run(project, potential) -> None:
     print(f"Global Pareto candidates: {len(aggregate_pareto_rows)}")
     print(f"Project: {PROJECT_DIR}")
     print(f"Outputs: {OUTPUT_DIR}")
+    print("Optional refinement preview from examples/research/")
+    print("python 02_refine_and_relax.py --selection-only")
 
 
 if __name__ == "__main__":

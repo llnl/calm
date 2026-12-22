@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Compare identity handling on one shared LiF/Li2O match ledger.
 
+Optional after ``01_search_lif_li2o.py``. Refinement is unnecessary.
+
 The script reads nine completed low-index searches from an existing CALM
 project and reruns their exact scientific inputs under CALM's private admitted-
 description observer.  Every comparator therefore receives the same population
@@ -14,7 +16,7 @@ quantities are never presented as one funnel.
 
 Run from this directory::
 
-    python lif_li2o_low_index_dedup_comparison.py
+    python compare_deduplication_methods.py
 
 An InterMatch-style selector requires per-description elastic energies.  Supply
 them with ``--intermatch-elastic-energies`` as a CSV containing the columns
@@ -57,7 +59,7 @@ if __name__ == "__main__" and not __package__:
     package = REPOSITORY_ROOT / "benchmarks" / "__init__.py"
     if not package.is_file():
         raise SystemExit("Restore the checkout's benchmarks/ directory, then run "
-                         "python lif_li2o_low_index_dedup_comparison.py")
+                         "python compare_deduplication_methods.py")
     spec = spec_from_file_location("benchmarks", package)
     sys.modules["benchmarks"] = module_from_spec(spec)
     spec.loader.exec_module(sys.modules["benchmarks"])
@@ -1328,7 +1330,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not (project_dir / "calm.sqlite").is_file():
         raise MissingInput(
             f"CALM snapshot database not found at {project_dir}. Pass --project-dir "
-            "with an existing snapshot project containing the named searches."
+            "with an existing snapshot project containing the named searches, "
+            "or run python 01_search_lif_li2o.py in a fresh copy with GRACE."
         )
 
     energies, elastic_energy_provenance = _load_elastic_energy_input(

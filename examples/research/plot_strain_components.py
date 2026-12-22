@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Plot isotropic versus deviatoric strain for the nine LiF/Li2O searches.
 
-This plotting-only companion to ``lif_li2o_low_index_pareto.py`` reads the same
-persistent CALM project and plots every retained interface candidate in
+Optional after step 01. This script reads the saved searches directly,
+without refinement or a calculator. It plots every retained candidate in
 isotropic-logarithmic-strain-norm versus deviatoric-logarithmic-strain-norm
 space. Color identifies the LiF orientation and marker shape identifies the
 Li2O orientation.
@@ -12,7 +12,7 @@ Pareto front receive black outlines. No new Pareto relation is computed in the
 displayed component space. Set ``HIGHLIGHT_GLOBAL_PARETO = False`` to omit that
 cross-panel reference.
 
-Run ``lif_li2o_low_index_pareto.py`` first so the shared project contains all
+Run ``01_search_lif_li2o.py`` first so the shared project contains all
 nine completed searches. Generated files are written below
 ``WORK_DIR / "outputs-grace-eps020"``.
 """
@@ -21,17 +21,20 @@ from __future__ import annotations
 
 from itertools import product
 from pathlib import Path
+import sys
 
 from calm.viz.pareto import plot_pareto_2d
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, save_figure, study_command
-    from .lif_li2o_low_index_pareto import write_csv
+    from ._low_index_manuscript import (
+        candidate_rows, global_pareto, load_search, open_study, save_figure, study_command, write_csv,
+    )
 else:
-    from _low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, save_figure, study_command
-    from lif_li2o_low_index_pareto import write_csv
+    from _low_index_manuscript import (
+        candidate_rows, global_pareto, load_search, open_study, save_figure, study_command, write_csv,
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -234,7 +237,7 @@ def run(project) -> None:
     if not rows:
         raise RuntimeError(
             "No candidates were found for the nine low-index searches. Run "
-            "lif_li2o_low_index_pareto.py first."
+            "python 01_search_lif_li2o.py first."
         )
 
     present_names = {
@@ -248,7 +251,7 @@ def run(project) -> None:
         raise RuntimeError(
             "The shared project does not contain candidates from every "
             f"required search:\n  - {missing}\nRun "
-            "lif_li2o_low_index_pareto.py to complete the search set."
+            "python 01_search_lif_li2o.py to complete the search set."
         )
 
     required_metrics = (
@@ -415,4 +418,9 @@ def run(project) -> None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__)
+        raise SystemExit(0)
+    if sys.argv[1:]:
+        raise SystemExit("This script takes no arguments. Edit the configuration in the script.")
     raise SystemExit(study_command(main))
