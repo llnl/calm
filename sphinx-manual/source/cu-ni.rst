@@ -8,6 +8,27 @@ relaxation and energy calculations.
 After :doc:`installation <install>`, run each command from its script directory.
 The scripts write POSCAR and JSON files without running VASP.
 
+Example gallery
+---------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Task
+     - Lesson and output
+   * - Build the exact match
+     - In memory 01–03. Use both signed maps and check both periodic
+       contacts in the POSCAR companion.
+   * - Compare geometric fronts
+     - In memory 04. Inspect the :ref:`one-pair, subset and pooled fronts <cu-ni-budget-fronts>`.
+       Saved study 01–04 keeps a fixed pick while the comparison changes.
+   * - Refine the fixed pick
+     - Saved study 05–07. Inspect strain and registry CSVs, then check
+       fixed-cell convergence.
+   * - Choose energy references
+     - Saved study 08–09. Compare :ref:`adhesion and strained-bulk excess <sec-cu-ni-interfacial-energy>`
+       from the same relaxed interface.
+
 Four calculations in memory
 ----------------------------
 
@@ -39,6 +60,8 @@ Check ``selected/POSCAR`` and its :doc:`JSON companion <exports>` for
 16 Cu and 12 Ni atoms at equal partition. The gaps are 2.1 Å inside
 the cell and 2.3 Å across the boundary.
 
+.. _cu-ni-budget-fronts:
+
 Compare orientations under a 30-atom budget
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -59,6 +82,18 @@ Minimize ``d_cell`` on or left of the dashed 30-atom line.
 Each front has three distinct points. Compare occurrence IDs in the
 ``budget_choice`` rows of ``front.csv`` by ``scope``. Budgets of 33 and
 39 atoms lower the pooled distance to 0.057010 and 0.051411.
+
+.. list-table:: Lesson 04 plots from the same run
+
+   * - .. image:: _static/figures/tutorials/cu-ni-budget-one.png
+          :alt: One pair. The 27-atom point lies inside the 30-atom budget.
+          :target: _static/figures/tutorials/cu-ni-budget-one.png
+     - .. image:: _static/figures/tutorials/cu-ni-budget-two.png
+          :alt: Two pairs. Two 21-atom matches tie for best distance within budget.
+          :target: _static/figures/tutorials/cu-ni-budget-two.png
+     - .. image:: _static/figures/tutorials/cu-ni-budget-all.png
+          :alt: Nine pairs. The best distance within budget occurs at six atoms.
+          :target: _static/figures/tutorials/cu-ni-budget-all.png
 
 One study across nine processes
 ---------------------------------

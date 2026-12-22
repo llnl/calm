@@ -427,9 +427,25 @@ class ReferenceEnergySet(ObservableInput):
     ) -> ReferenceEnergySet:
         """Check a calculated pair against a completed joined relaxation and request.
 
-        Vacuum is in Å per side (default 10 for surfaces). Omit both surface
-        controls for strained bulk. Return self or raise ValueError on mismatch.
-        Provider verification and thermodynamic derivation remain separate.
+        Parameters
+        ----------
+        relaxation : RelaxationResult
+            The converged, fixed-cell joined state used to calculate the pair.
+        convention : EnergyConvention
+            Requested formula and contact multiplicity.
+        calculator_uid : str
+            Expected calculator identifier. Verify the provider and its
+            resources separately.
+        reference_vacuum : float, optional
+            Initial vacuum in Å per face for a surface reference. Default 10.
+        surface_relaxation : RelaxSettings, optional
+            Expected surface relaxation settings. Omit both surface controls
+            for strained-bulk references.
+
+        Returns
+        -------
+        ReferenceEnergySet
+            This reference set if compatible. Raises ValueError on mismatch.
         """
         from calm.interface.refinement.relaxation import RelaxationResult
         from calm.interface.settings import RelaxSettings

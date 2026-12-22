@@ -2,10 +2,11 @@ Moving from 1.0 to 2.0
 ======================
 
 These notes compare the 1.0.0 release with the 2.0 candidate. The candidate
-is unreleased. It requires Python 3.11–3.12. Linux qualification
-of the candidate is pending. Development wheels can still carry the 1.0.0
-version label. Record the source revision with the wheel and keep the
-tagged installation separate.
+is unreleased and requires Python 3.11–3.12. Current builds carry version 2.0.0.
+When reporting results, record the source revision and the artifact checksum
+alongside the version, calculator and input structures. Keep the tagged 1.0
+installation separate. See :doc:`install` for the target platforms and current
+qualification status.
 
 Preserve the original study
 ---------------------------

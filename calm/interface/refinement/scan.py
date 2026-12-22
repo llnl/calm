@@ -169,11 +169,9 @@ def scan_strain_partition(
     Each sample rebuilds the selected immutable candidate recipe, retaining the
     input gap, periodic gap, and fractional registry. The gamma objective is the
     strained-bulk excess from compatible per-alpha references under an explicit
-    two-contact convention; it is not inferred from raw energy. Unlike the
-    legacy managed gamma scan, this standalone path samples periodic bicrystal
-    geometry with both input gaps retained and divides the formula excess by
-    ``2 * actual_interface_area``; the legacy vacuum target and baseline gamma
-    normalization are not reproduced.
+    two-contact convention. Both objectives use eV/Å². Raw density divides the
+    total energy by the realized single-contact area. The excess divides the
+    reference-subtracted energy by twice that area.
     Both source bulks must carry converged, identified optimization evidence from
     the same calculator used by the scan. Failed alpha points are retained with
     available terminal state and diagnostics; they are excluded from selection.

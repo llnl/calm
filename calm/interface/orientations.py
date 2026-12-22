@@ -195,10 +195,27 @@ class OrientationSweep:
         return self
 
     def candidates(self, pairs: Selector = None) -> CandidateCollection:
-        """Pool fully retained pairs in selector order, including valid empty searches.
+        """Pool candidates from fully retained orientation searches.
 
-        Omit pairs for the entire sweep. Filter this collection before computing
-        its Pareto front. Unresolved or truncated selected pairs raise.
+        Parameters
+        ----------
+        pairs : tuple or list of tuple or None, optional
+            One ordered (A, B) pair of signed Miller triples, a nonempty list
+            of distinct pairs, or None to use the full sweep in its own order.
+
+        Returns
+        -------
+        CandidateCollection
+            Candidates in selector and original search order. Completed empty
+            searches contribute zero rows. Filter this collection before
+            computing a front with scope="collection".
+
+        Raises
+        ------
+        KeyError
+            A pair is absent from the sweep.
+        UnsupportedOperationError
+            A selected search failed, is incomplete, or has truncated results.
         """
         selected = self._select(pairs)
         partial = self._partial(selected)

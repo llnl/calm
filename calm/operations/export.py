@@ -105,11 +105,31 @@ def read_export_metadata(path: str | Path) -> dict[str, Any]:
 
 
 def verify_export(path: str | Path, *, source: Any) -> bool:
-    """Verify one POSCAR or an ordered batch directory against its exact sources.
+    """Verify POSCAR exports against their exact sources.
 
-    Check file bytes, identity, site order, cell and Cartesian coordinates
-    (absolute tolerance 1e-10 Å). Return True or raise on the first mismatch.
-    Check Selective Dynamics constraints separately.
+    Parameters
+    ----------
+    path : str or Path
+        POSCAR with an adjacent companion, or numbered batch directory with
+        shared or per-member companions in JSON or YAML.
+    source : structure or sequence of structures
+        Original structure for one POSCAR, or the original nonempty ordered
+        sequence for a batch. Include repeated occurrences at their positions.
+
+    Returns
+    -------
+    bool
+        True after checking file bytes, identity, atom permutation, cell and
+        Cartesian positions (absolute tolerance 1e-10 Å). Check Selective
+        Dynamics constraints separately.
+
+    Raises
+    ------
+    FileNotFoundError
+        The single POSCAR companion is missing.
+    ValueError
+        Verification found a mismatch. A batch mismatch reports the member
+        index and path.
     """
     path = Path(path)
     if path.is_dir():

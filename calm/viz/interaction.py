@@ -152,7 +152,22 @@ class Interactive:
         self._select(())
 
     def save_selection(self, project, name: str):
-        """Save this nonempty fixed selection from a project comparison, inventory or selection."""
+        """Save the selected positions as an ordered project selection.
+
+        Parameters
+        ----------
+        project : SnapshotProject
+            Open, writable project that owns the plotted comparison, inventory
+            or selection.
+        name : str
+            Name for the saved selection.
+
+        Returns
+        -------
+        Selection
+            Exact candidate positions in selection order, including repeated
+            search aliases. No matching calculations are run.
+        """
         if self._indices and self.data.origins:
             return project.create_selection(name, [self.data.origins[i] for i in self._indices])
         if not self._indices or not hasattr(self.data.sources[0], "exact_id"):

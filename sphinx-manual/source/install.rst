@@ -1,7 +1,8 @@
 Installation
 ============
 
-Use Python 3.11–3.12 on macOS arm64 or Linux x86-64. A standard installation
+The 2.0 candidate targets Python 3.11–3.12 on macOS arm64 and Linux x86-64.
+Final qualification of this platform and package matrix is pending. A standard installation
 includes NumPy, SciPy, ASE, spglib, SQLAlchemy, pandas and Matplotlib. It supports
 geometry, saved projects, tables and plots. You can run a calculation in memory
 without creating a project. Install a separate calculator provider only if

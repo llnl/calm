@@ -139,13 +139,20 @@ A provider alias does not identify model weights. For example, if a MACE
 checkpoint is named ``medium``, use ``./medium`` or its absolute path. Remapping
 a manifest checks the relocated file without changing the calculation.
 
-For LAMMPS, declare potential files in ``files``. The subprocess backend
-stages inputs in a private directory under ``tmp_dir`` or the system temporary
-directory. Use distinct basenames across ``files`` and ``parameters_file`` and
-keep those names free in ``tmp_dir``. Supply ``pair_style`` and ``pair_coeff``
-as run options. For ``pair_modify`` or ``special_bonds``, use explicit commands
-in ``lmpcmds`` with ``backend="lib"``. Library commands must point to the
-files directly. Construction alone does not test the executable or library.
+For LAMMPS, declare potential files in ``files`` with distinct basenames.
+Supply literal basenames or the declared paths in supported ``pair_coeff``
+and native ML-IAP ``pair_style`` file operands. CALM checks the private copies
+against the recorded digests and binds these operands to the copies. For the
+subprocess backend, keep the declared basenames free in ``tmp_dir``. For
+``pair_modify`` or ``special_bonds``, use explicit commands in ``lmpcmds``
+with ``backend="lib"``. Hybrid styles and opaque file-loading scripts fall
+outside the verified binding path.
+
+Local macOS arm64 checks with serial LAMMPS and ASE 3.30 covered LJ, EAM
+and one Cu neural ML-IAP single point, plus a fixed-cell Cu/Ni EAM adhesion
+study with both surfaces and fresh-process reopening. These checks establish
+interoperability for those fixtures. Construction checks alone cannot
+establish native execution, model accuracy or library-mode support.
 
 A live ASE calculator can be passed directly to one standalone operation. A ``Potential`` preserves its reconstructible provider specification. Neither necessarily captures external model files or the host environment.
 
