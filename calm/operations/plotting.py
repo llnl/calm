@@ -31,8 +31,9 @@ class Plottable:
         return plot(self, kind, x=x, y=y, ax=ax, style=style, full=full, scope=scope)
 
 
-def plot_sweep(candidates, front, labels, partial, count, *, ax, style, searches=None):
+def plot_sweep(candidates, front, labels, partial, count, *, ax, style, searches=None, origins=(), empty=(), excluded=()):
     """Load the common orientation plot renderer only when a view requests it."""
     from calm.viz.plot import plot_sweep as render
 
-    return render(candidates, front, labels, partial, count, ax=ax, style=style, searches=searches)
+    return render(candidates, front, labels, partial, count, ax=ax, style=style, searches=searches,
+                  origins=origins, empty=empty, excluded=excluded)

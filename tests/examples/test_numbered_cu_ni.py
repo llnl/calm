@@ -363,7 +363,9 @@ def fail_midpoint(self, atoms, *args, **kwargs):
         raise calm.CalculationError("midpoint failed")
     return original(self, atoms, *args, **kwargs)
 EMT.get_potential_energy = fail_midpoint""")
-    lesson(root, 5, edit=interrupt, fail="4 of 5 samples usable")
+    report = lesson(root, 5, edit=interrupt, fail="4 of 5 samples usable")
+    assert "strain-scan-attempt-1" in report and "4/5 usable" in report
+    assert "α = 0.5" in report and "midpoint failed" in report
     assert not (root / "partition").exists()
     lesson(root, 6, scanned=True, fail="python 05_scan_strain_partition.py")
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
@@ -413,6 +415,20 @@ def test_energy_handoffs_and_normalization(route):
                                  (relaxation.input_interface, refined), (relaxed, raw.interface),
                                  (refs.interface, relaxed), (adhesion.energy, raw)):
             assert project.lineage(actual).root_content_id == project.lineage(expected).root_content_id
+        bulk = project.load(prefix + "strained-bulks")
+    uid = raw.calculator_evidence["calculator_uid"]
+    fixed = calm.RelaxSettings(fmax=0.05, steps=200, relax_cell=False)
+    request = dict(convention=refs.convention, calculator_uid=uid, reference_vacuum=8.0, surface_relaxation=fixed)
+    assert refs.require_source(relaxation, **request) is refs
+    assert bulk.require_source(relaxation, convention=bulk.convention, calculator_uid=uid) is bulk
+    assert len(repr(refs)) < 200
+    for change in (dict(reference_vacuum=10), dict(convention=bulk.convention), dict(calculator_uid="other"),
+                   dict(surface_relaxation=calm.RelaxSettings(fmax=.04, steps=200, relax_cell=False)),
+                   dict(surface_relaxation=calm.RelaxSettings(fmax=.05, steps=201, relax_cell=False))):
+        with pytest.raises(ValueError):
+            refs.require_source(relaxation, **(request | change))
+    with pytest.raises(ValueError):
+        bulk.require_source(relaxation, convention=bulk.convention, calculator_uid=uid, reference_vacuum=8)
     assert registry.status == "completed" and registry.source_interface.scientific_id == built.scientific_id
     samples = rows(output / "registry/samples.csv")
     assert len(samples) == 17
@@ -439,6 +455,14 @@ def test_energy_handoffs_and_normalization(route):
     assert adhesion.value_J_per_m2 == pytest.approx(1.939364 if prefix else 1.846904, abs=1e-6)
     assert adhesion.n_interfaces == 2 and adhesion.value_eV_per_A2 == pytest.approx(expected, abs=1e-12)
     summary, = rows(output / "adhesion.csv")
+    excess, = rows(output / "interfacial-energy.csv")
+    for key in ("interface_id", "occurrence_id", "calculator_uid", "area_A2", "contacts", "joined_eV"):
+        assert summary[key] == excess[key]
+    assert summary["interface_id"] == relaxed.scientific_id
+    assert summary["occurrence_id"] == relaxed.candidate.occurrence_id
+    assert summary["formula"] == refs.convention.formula
+    assert float(summary["reference_vacuum_A"]) == 8
+    assert summary["surfaces_converged"] == summary["joined_converged"] == "True"
     assert float(summary["mean_J_per_m2"]) == pytest.approx(expected * 16.02176634, rel=1e-7)
 
 
@@ -824,3 +848,102 @@ def test_excess_rejects_incompatible_total(tmp_path, problem):
         assert project.history() == before
         assert {"strained-bulks", "interface-excess"}.isdisjoint(project.names())
     assert not (root / "interfacial-energy.csv").exists()
+
+
+NO_EMT = ("import calm", """import calm
+import sys
+from ase.calculators.emt import EMT
+def observe(frame, event, arg):
+    if event == "call" and frame.f_code is EMT.calculate.__code__:
+        raise AssertionError("unexpected EMT evaluation")
+sys.setprofile(observe)""")
+
+
+@pytest.mark.parametrize("scanned", [False, True])
+def test_restart_between_named_saves(tmp_path, scanned):
+    root = tmp_path / "outputs"
+    lesson(root, 1, calls=2)
+    lesson(root, 2, edit=("built = chosen.build", 'raise SystemExit("paused")\n        built = chosen.build'),
+           fail="paused")
+    lesson(root, 2)
+    if scanned:
+        lesson(root, 5)
+    lesson(root, 6, scanned=scanned, edit=("calm.export(refined,", 'raise SystemExit("paused")\n        calm.export(refined,'),
+           fail="paused")
+    folder = root / "scanned" if scanned else root
+    table = folder / "registry/samples.csv"
+    before = table.read_bytes()
+    lesson(root, 6, scanned=scanned, edit=NO_EMT)
+    assert table.read_bytes() == before
+    lesson(root, 7, scanned=scanned, edit=('project.save(relaxed, name=stage("relaxed"))',
+                                          'raise SystemExit("before alias")'), fail="before alias")
+    lesson(root, 8, scanned=scanned, fail="python 07_relax_interface.py")
+    pause = NO_EMT[1] + """
+def pause(*args, **kwargs):
+    raise SystemExit("after alias")
+calm.export = pause"""
+    lesson(root, 7, scanned=scanned, edit=("import calm", pause), fail="after alias")
+    lesson(root, 7, scanned=scanned, edit=NO_EMT)
+    target = folder / "relaxed/POSCAR"
+    original = target.read_bytes()
+    target.with_suffix(".json").rename(folder / "first.json")
+    lesson(root, 7, scanned=scanned, edit=NO_EMT)
+    assert target.read_bytes() == original
+    lesson(root, 8, scanned=scanned, edit=('project.save(refs, name=stage("refs"))',
+           'project.save(refs, name=stage("refs"))\n            raise SystemExit("paused")'), fail="paused")
+    lesson(root, 8, scanned=scanned, edit=NO_EMT)
+    prefix = "scanned-" if scanned else ""
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        model = project.load(prefix + "relaxed")
+        assert calm.verify_export(target.parent / "retry-1/POSCAR", source=model)
+        assert sum(e["operation"] == "relax_interface" for e in project.history()) == 1
+        assert sum(e["operation"] == "evaluate_reference_energies" for e in project.history()) == 1
+
+
+def test_retry_failed_first_preparation(tmp_path):
+    root = tmp_path / "outputs"
+    inject = ("import calm", """import calm
+from ase.calculators.emt import EMT
+def fail(*args, **kwargs):
+    raise RuntimeError("stopped copper")
+EMT.calculate = fail""")
+    lesson(root, 1, edit=inject, fail="stopped copper")
+    lesson(root, 1, calls=2)
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        assert project.history()[0]["status"] == "failed"
+        assert set(project.names()) == {"cu-prep", "ni-prep", "100-110", "100-111"}
+
+
+def test_retry_nonconverged_nickel_keeps_copper(tmp_path):
+    root = tmp_path / "outputs"
+    inject = ("import calm", """import calm
+from ase.optimize import BFGS
+original = BFGS.run
+def halt(self, **kwargs):
+    if self.atoms[0].symbol == "Ni":
+        self.atoms.positions[0, 0] += 0.1
+        return False
+    return original(self, **kwargs)
+BFGS.run = halt""")
+    lesson(root, 1, edit=inject, fail="did not converge")
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        copper, stopped = project.history()
+        assert not stopped["converged"]
+    lesson(root, 1, calls=2)
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        assert project.history()[:2] == (copper, stopped)
+        assert project.history()[2]["reuse"]["attempt_id"] == copper["attempt_id"]
+        assert stopped["saved_name"] in project.names()
+
+
+def test_refuse_unrelated_preparation(tmp_path):
+    root = tmp_path / "outputs"
+    with calm.open_project(root / "cu-ni.calm", potential=calm.Potential("ase", "EMT")) as project:
+        source = calm.Material.from_ase(calm.tutorial_structure("ni"))
+        settings = calm.BulkOptimizationSettings(relax_cell=False, steps=100)
+        project.calculate(source, operation="optimize_bulk", settings=settings, name="cu-prep", reuse=True)
+        before = project.history()
+    lesson(root, 1, fail="Preserving unrelated bulk preparation")
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        assert project.history() == before
+        assert set(project.names()) == {"cu-prep"}

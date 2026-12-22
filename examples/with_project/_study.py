@@ -13,6 +13,7 @@ PAIRS = {
     (CU110, NI110): "110-110", (CU110, NI111): "110-111",
 }
 LAYERS = 4
+JOINED_FMAX = 0.05  # eV/Å
 # Run 05 to inspect the grid. Set USE_SCAN to True to use its minimum in 06–09.
 USE_SCAN = False
 SCAN = calm.StrainPartitionSettings(
@@ -47,9 +48,9 @@ def stage(name: str) -> str:
     return f"scanned-{name}" if USE_SCAN else name
 
 
-def refinement_directory(title: str, artifact: str) -> tuple[Path, Path]:
+def refinement_directory(title: str, artifact: str | None) -> tuple[Path, Path]:
     folder = Path("scanned") if USE_SCAN else Path(".")
-    root = work_directory(title, str(folder / artifact))
+    root = work_directory(title) if artifact is None else work_directory(title, str(folder / artifact))
     print("Partition   " + ("scan minimum" if USE_SCAN else "fixed at the original build"))
     print(f"Output      {relpath(root / folder)}\n")
     return root, root / folder
@@ -80,10 +81,34 @@ def require(root: Path, *scripts: str) -> None:
         if missing:
             recovery = f"Run\npython {script}"
             output = root / "scanned" if USE_SCAN else root
-            recover_registry = missing == [stage("refined")] and not (output / "registry").exists()
-            if script not in (START, EXTEND) and len(missing) != len(expected) and not recover_registry:
+            recover_registry = missing == [stage("refined")] and not (output / "registry/POSCAR").exists()
+            can_resume = recover_registry or missing in ([stage("relaxed")], ["built"])
+            if script not in (START, EXTEND) and len(missing) != len(expected) and not can_resume:
                 recovery = FRESH
             raise SystemExit(f"Missing {', '.join(missing)}. {recovery}")
+
+
+def preparation_names(project, saved):
+    """Recognize only the tutorial inputs and controls, including stopped attempts."""
+    settings = calm.BulkOptimizationSettings(relax_cell=False, steps=100)
+    uid = project.potential.identity()["calculator_uid"]
+    attempts = set()
+    for event in project.history():
+        name = event.get("requested_name")
+        if (name not in ("cu-prep", "ni-prep") or event["operation"] != "optimize_bulk"
+                or event["requested"].get("settings") != settings.to_dict()
+                or event.get("calculator_evidence", event.get("calculator", {})).get("calculator_uid") != uid):
+            raise SystemExit(f"Preserving unrelated study history. {FRESH}")
+        source = calm.Material.from_ase(calm.tutorial_structure(name[:2]))
+        try:
+            expected = project.lineage(source).root_content_id
+        except KeyError:
+            raise SystemExit(f"Preserving unrelated bulk preparation. {FRESH}") from None
+        if event["inputs"] != ({"role": "material", "ordinal": 0, "content_id": expected},):
+            raise SystemExit(f"Preserving unrelated bulk preparation. {FRESH}")
+        if event.get("saved_name") and event["saved_name"] != name:
+            attempts.add(event["saved_name"])
+    return saved - attempts
 
 
 def partial_start(path: Path, potential: calm.Potential):
@@ -91,7 +116,8 @@ def partial_start(path: Path, potential: calm.Potential):
     try:
         with calm.open_project(path, potential=potential, read_only=True) as project:
             saved = set(project.names())
-            if not saved and not project.history():
+            saved = preparation_names(project, saved)
+            if not saved:
                 return None
             pairs = [pair for pair in PAIRS if pair[0] == CU100 and PAIRS[pair] in saved]
             preparation = {"cu-prep", "ni-prep"}

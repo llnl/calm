@@ -1,7 +1,7 @@
 Strain partitioning
 ===================
 
-For a runnable example, see :doc:`construction and partition scans <building>`. The API entry for :ref:`BuildSettings <sec-search-api-buildsettings>` lists the corresponding inputs or result fields.
+The :doc:`construction example <building>` specifies the partition in :ref:`BuildSettings <sec-search-api-buildsettings>`.
 
 A lattice correspondence determines the mismatch between two unstrained supercells. Choosing a common in-plane cell fixes the deformation of each crystal. The relative in-plane translation of the slabs, called the registry, remains an independent geometric degree of freedom.
 

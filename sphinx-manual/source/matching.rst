@@ -113,6 +113,19 @@ apply the budget to the pooled front. Four occurrences share the six-atom point.
    affordable = sweep.pareto().where(n_atoms=(None, 30))
    choices = affordable.top(1, by="d_cell", include_ties=True)
 
+A limit on the Ni repeat index can remove a dominating match. Apply it
+before computing the front. The 65 eligible occurrences yield six front
+members. Filtering the original front leaves only five.
+
+.. code-block:: python
+
+   eligible = sweep.candidates().where(k_b=(None, 5))
+   eligible_front = eligible.pareto(scope="collection")
+
+Pass an ordered pair or list of pairs to ``sweep.candidates(pairs)`` to
+limit the population. Completed empty searches contribute zero rows.
+Every selected search must have finished with full retention.
+
 To compare Cu(100)/Ni(110) with Cu(110)/Ni(100), keep the material order
 fixed and change the Miller indices. Each call recomputes membership
 within the selected population.

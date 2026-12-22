@@ -77,7 +77,7 @@ calm.read_export_metadata(path: str | Path) -> dict[str, Any]
 
 ## `verify_export` { #verify-export }
 
-Import: `calm.verify_export`. Verify a POSCAR and its companion against the exact source.
+Import: `calm.verify_export`. Verify a POSCAR or ordered batch and its metadata against the exact sources.
 
 ```text
 calm.verify_export(path: str | Path, *, source: Any) -> bool

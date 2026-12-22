@@ -37,6 +37,35 @@ Import: ``calm.ManualReferenceEvidence``. Provide typed target, actual reference
 
 .. calm-signature:: calm.ManualReferenceEvidence
 
+.. calm-signature:: ManualReferenceEvidence.from_ase
+
+For unrelaxed separation, supply both cleaved ASE structures in A/B order
+and the calculator UID recorded with the reference calculations. Here
+``raw`` is the joined CALM energy and the padding is 10 Å per face.
+
+.. code-block:: python
+
+   convention = calm.EnergyConvention("work_of_separation_unrelaxed_surfaces", 2)
+   evidence = calm.ManualReferenceEvidence.from_ase(
+       raw, convention=convention, reference_atoms=(a, b),
+       calculator_uid=reference_uid, vacuum_padding_A=(10., 10.),
+   )
+   settings = calm.ReferenceEnergySettings(
+       reference_evidence=evidence,
+       surface_a_total_energy_eV=energy_a, surface_b_total_energy_eV=energy_b,
+   )
+   refs = calm.manual_reference_energies(raw, convention=convention, settings=settings)
+
+The factory computes geometry fingerprints without evaluating a calculator.
+For strained bulk, supply both formula counts, reduced compositions and
+conventional deformation gradients. For adhesion, supply the initial slabs
+or their fingerprints and the terminal slabs. The joined and both surface
+records must identify the target and calculator and declare
+``converged=True`` with fixed-cell settings. The joined status must be
+``"completed"`` and each surface must declare ``cell_fixed=True``.
+See :doc:`evidence` for the fields. CALM cannot independently verify
+external energies or convergence. DFT totals alone lack this evidence.
+
 **Key attributes:** ``target_interface_id``, ``target_structure_fingerprint``, ``normal_contact_convention``, ``area_A2``, ``calculator_uid``, ``calculator_status``, ``reference_kind``, ``reference_atoms``, ``vacuum_padding_A``, ``interface_formula_units``, ``reference_formula_units``, ``deformation_gradients``, ``source_formula_counts``, ``interface_relaxation``, ``surface_relaxations``
 
 .. _sec-energy-api-evaluate-reference-energies:

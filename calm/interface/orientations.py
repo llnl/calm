@@ -13,6 +13,7 @@ from ase import Atoms
 from calm.bulk.material import Material
 from calm.exceptions import UnsupportedOperationError
 from calm.slab.oriented._thickness import SlabThicknessLimitError
+from calm.slab.oriented.termination_identity import StackingOrderExhausted
 from calm.interface.model import CandidateCollection
 from calm.interface.results import InterfaceSearchResult
 from calm.interface.search import IncompleteSearchError, search_interfaces
@@ -78,7 +79,7 @@ def _prepare(
             surfaces = generate_surfaces(
                 bulk, miller=hkl, layers=layers, thickness=thickness
             )
-        except (SlabThicknessLimitError, UnsupportedOperationError) as exc:
+        except (SlabThicknessLimitError, StackingOrderExhausted, UnsupportedOperationError) as exc:
             prepared[hkl] = _Failure("failed", f"{type(exc).__name__}: {exc}")
             continue
         try:
@@ -193,6 +194,22 @@ class OrientationSweep:
             raise self._partial_error(partial)
         return self
 
+    def candidates(self, pairs: Selector = None) -> CandidateCollection:
+        """Pool fully retained pairs in selector order, including valid empty searches.
+
+        Omit pairs for the entire sweep. Filter this collection before computing
+        its Pareto front. Unresolved or truncated selected pairs raise.
+        """
+        selected = self._select(pairs)
+        partial = self._partial(selected)
+        if partial:
+            raise self._partial_error(partial)
+        searches = self.searches
+        return CandidateCollection(candidate for pair in selected for candidate in searches[pair])
+
+    def __repr__(self) -> str:
+        return f"OrientationSweep({self.summary()})"
+
     def _pool(self, pairs: Selector):
         selected = self._select(pairs)
         labels = []
@@ -233,10 +250,7 @@ class OrientationSweep:
 
     def pareto(self, pairs: Selector = None) -> CandidateCollection:
         """Return exact nondominated occurrences. Refuse a partial selected population."""
-        candidates, _, partial, _ = self._pool(pairs)
-        if partial:
-            raise self._partial_error(partial)
-        return candidates.pareto(scope="collection")
+        return self.candidates(pairs).pareto(scope="collection")
 
     def plot(
         self, pairs: Selector = None, *, ax: Any = None, style: Any = None

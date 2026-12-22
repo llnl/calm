@@ -105,6 +105,9 @@ def test_typed_manual_fixed_cell_and_bad_padding(study):
         with pytest.raises(ValueError, match=key):
             calm.derive_interfacial_energy(raw, bad, convention=convention)
     recorded = manual(evidence)
+    with pytest.raises(ValueError, match="calculated"):
+        recorded.require_source(t, convention=convention, calculator_uid=raw.calculator_evidence["calculator_uid"],
+                                surface_relaxation=t.settings)
     assert (
         calm.derive_interfacial_energy(
             raw, recorded, convention=convention
@@ -134,3 +137,30 @@ def test_round_trip(tmp_path, study):
         project.save(value, name="adhesion")
     with calm.open_project(tmp_path, read_only=True) as reader:
         assert reader.load("adhesion").value_eV_per_A2 == value.value_eV_per_A2
+
+
+def test_reference_request_distinguishes_vacuum_geometry_and_occurrence(study):
+    joined, convention, ten, raw, potential = study
+    request = dict(convention=convention, calculator_uid=raw.calculator_evidence["calculator_uid"],
+                   surface_relaxation=joined.settings)
+    eight = calm.evaluate_reference_energies(joined, potential=potential, convention=convention,
+                                             reference_vacuum=8, surface_relaxation=joined.settings)
+    assert ten.require_source(joined, reference_vacuum=10, **request) is ten
+    assert eight.require_source(joined, reference_vacuum=8, **request) is eight
+    with pytest.raises(ValueError, match="vacuum"):
+        ten.require_source(joined, reference_vacuum=8, **request)
+    with pytest.raises(ValueError, match="vacuum"):
+        eight.require_source(joined, reference_vacuum=10, **request)
+    original = joined.input_interface.candidate
+    other = calm.search_interfaces(
+        original.surface_a, original.surface_b, max_principal_strain=.05, max_atoms=100,
+        max_supercell_index=2, max_candidates=2, surface_symmetry_mode="identity_only",
+    )[0]
+    assert other.scientific_id == original.scientific_id
+    assert other.occurrence_id != original.occurrence_id
+    for source in (other.build(gap=1.5), original.build(gap=1.7)):
+        different = calm.relax_interface(source, potential=potential, settings=joined.settings)
+        if source.candidate is other:
+            assert different.interface.scientific_id == joined.interface.scientific_id
+        with pytest.raises(ValueError, match="geometry or occurrence"):
+            ten.require_source(different, **request)

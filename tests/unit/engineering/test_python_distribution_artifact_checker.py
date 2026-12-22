@@ -28,8 +28,7 @@ _METADATA = (
     "Requires-Python: <3.13,>=3.11\n"
     "Classifier: Programming Language :: Python :: 3.11\n"
     "Classifier: Programming Language :: Python :: 3.12\n"
-    "Provides-Extra: science\n"
-    'Requires-Dist: spglib==2.8.0; extra == "science"\n'
+    "Requires-Dist: spglib==2.8.0\n"
     "License-Expression: MIT\n"
     "License-File: LICENSE\n"
     "License-File: NOTICE\n"
@@ -73,12 +72,10 @@ def _repository(tmp_path: Path) -> tuple[Path, Path]:
         'classifiers = ["Programming Language :: Python :: 3.11", '
         '"Programming Language :: Python :: 3.12"]\n'
         'license = "MIT"\n'
-        'license-files = ["LICENSE", "NOTICE"]\n\n'
+        'license-files = ["LICENSE", "NOTICE"]\n'
+        'dependencies = ["spglib==2.8.0"]\n\n'
         '[project.scripts]\n'
         'calm = "calm.project.cli:main"\n\n'
-        '[project.optional-dependencies]\n'
-        'science = ["spglib==2.8.0"]\n'
-        'project = ["sqlalchemy>=2.0,<3"]\n\n'
         "[tool.setuptools]\n"
         "include-package-data = false\n",
         encoding="utf-8",
@@ -270,8 +267,18 @@ def test_artifacts_reject_dependency_and_classifier_drift(tmp_path: Path) -> Non
         (b">=3.11", b">=3.10", "Requires-Python"),
         (b"Python :: 3.11", b"Python :: 3.10", "must classify"),
         (b"spglib==2.8.0", b"spglib>=2.8.0", "must require spglib"),
-        (b'; extra == "science"', b"", "must require spglib"),
-        (b'== "science"', b'== "project"', "must require spglib"),
+        (b"spglib==2.8.0", b'spglib==2.8.0; extra == "science"', "must require spglib"),
+        (b"Requires-Dist: spglib==2.8.0\n", b"", "must require spglib"),
+        (
+            b"spglib==2.8.0",
+            b"spglib==2.8.0\nRequires-Dist: spglib==2.8.0",
+            "must require spglib",
+        ),
+        (
+            b"spglib==2.8.0",
+            b"spglib==2.8.0\nProvides-Extra: science",
+            "must omit the retired",
+        ),
     ):
         metadata = _METADATA.replace(before, after)
         result = _validate(

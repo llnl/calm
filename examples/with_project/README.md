@@ -16,13 +16,11 @@ python 08_work_of_adhesion.py
 python 09_interfacial_energy.py
 ```
 
-Each command opens the same study at `outputs/cu-ni.calm`.
-Keep `_study.py` beside the scripts. It contains the shared output path,
-ordered pairs, layer count, bounds, scan and registry settings. Edit the build in 02
-and the relaxation in 07 before starting. If you change the force target,
-match it in 08 and 09. Start with 01 even if you ran the
-[in-memory lessons](../in_memory/README.md). The geometry question carries
-forward. The project uses its own prepared bulks and occurrence identities.
+Start at 01 even after the [in-memory lessons](../in_memory/README.md).
+The project prepares its own bulks and records exact occurrences in
+`outputs/cu-ni.calm`. Keep `_study.py` beside the scripts. It sets the path,
+ordered pairs, layer count, bounds, scan, registry and joined force target
+(`JOINED_FMAX`). Choose the build in 02 and relaxation budget in 07 before starting.
 
 ## Contents
 
@@ -93,6 +91,14 @@ before running it.
 The expanded front contains 8- and 44-atom cells. Size and lattice
 distance describe geometry. The original orientation constraint still
 applies to the saved pick. Changing the comparison does not change it.
+
+The black outline marks the fixed rank. Two maps share that point.
+To save a new shortlist in a writable handle to the same project, use
+`view = comparison.plot()`, select a rectangle, then call
+`view.save_selection(project, "ties")`. Clicking a Pareto marker includes
+the tied occurrences once each. `view.select_point(x, y)` compares exact
+coordinates and can miss a tied map because of roundoff. Inspect
+`view.table` for positions and `view.selected` for both signed maps.
 
 ## 05 · Scan the strain partition (optional)
 
@@ -189,21 +195,22 @@ on thickness, sampling, forces and, for isolated slabs, vacuum.
 
 ## Restart and recovery
 
-Lessons 01 and 03 save each fully retained search, including a completed
-empty result. If one pair fails, correct the input and rerun that lesson
-with the same bounds. Lesson 01 can reuse both preparations even when
-no search finished. If an earlier study has only one initial search and
-no named preparations, 01 checks and uses the bulks stored with that pair.
-Lesson 03 reuses all compatible searches. Lesson 04 requires all four.
-If a retention cap truncates a pair and you need different bounds, start
-a separate study so the comparison uses consistent settings.
+Lessons 01 and 03 keep fully retained searches, including empty ones.
+Correct the failed input and rerun with unchanged bounds. Lesson 01 can
+reuse verified preparations before any pair finishes, or check the bulks
+from a lone initial search without named preparations. Lesson 04 requires
+all four searches. Start a separate study if truncation requires new bounds.
 
-If 05 or 06 stops after saving a calculation and before creating its
-output folder, rerun that lesson with the same settings. It checks the
-named result before reuse. A failed scan point must be resolved before
-using the scanned route. If 09 stops after saving the strained references,
-rerun it with the same settings to finish the calculation. Existing output
-files are protected.
+After saving the pick, rerun 02 to verify the search and ordinal and finish
+the build. Rerun 05 or 06 with unchanged settings to recover a named
+calculation. Resolve failed scan points before using the scanned route.
+Lesson 06 checks any existing samples CSV against the saved registry.
+
+Rerun 07 to verify a saved relaxation and restore a missing alias or export.
+Incomplete files stay intact beside a new `retry-1/` pair. Lessons 08 and 09
+check saved references with `refs.require_source` before deriving energies.
+Lesson 08 checks the 8 Å vacuum and surface relaxation settings even when
+two adhesion values round identically. Existing files are protected.
 
 **Earlier studies.** Registry, relaxation and adhesion moved from 05–07
 to 06–08. Keep the same `OUTPUT` and leave `USE_SCAN = False`. Their saved

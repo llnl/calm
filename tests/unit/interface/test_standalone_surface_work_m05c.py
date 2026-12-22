@@ -327,3 +327,35 @@ def test_surface_references_reject_changed_target_and_unknown_calculator(interfa
 
     with pytest.raises(ValueError, match="identified calculator"):
         evaluate_reference_energies(interface, convention=convention, calculator=Opaque())
+
+
+@pytest.mark.parametrize("layers", [(1, 3), (3, 1), (1, 1), (2, 3)])
+def test_isolated_block_with_zero_span_and_finite_padding(layers):
+    import calm
+    from ase.build import bulk
+
+    slabs = [generate_surfaces(
+        bulk(symbol, "fcc", a=a, cubic=True), miller=(1, 0, 0), layers=count,
+    ).one() for (symbol, a), count in zip((("Al", 4.05), ("Ag", 4.09)), layers, strict=True)]
+    model = search_interfaces(*slabs, max_supercell_index=1)[0].build(gap=2.1, periodic_gap=2.5)
+    conv = EnergyConvention("work_of_separation_unrelaxed_surfaces", 2)
+    raw = evaluate_energy(model, calculator=EMT())
+    refs = calm.evaluate_reference_energies(model, calculator=EMT(), convention=conv)
+    total = 0.
+    joined = model.to_ase()
+    for side, indices, count in zip(
+        refs.references, (model.side_a_indices, model.side_b_indices), layers, strict=True,
+    ):
+        slab = joined[indices]
+        slab.center(vacuum=10., axis=2)
+        total += EMT().get_potential_energy(slab)
+        np.testing.assert_allclose(slab.cell, side.atoms.cell, atol=1e-12)
+        if count == 1:
+            assert side.cell_height_A == pytest.approx(20.)
+    work = calm.derive_interfacial_energy(raw, refs, convention=conv)
+    assert work.value_eV_per_A2 == pytest.approx((total - raw.total_energy_eV) / (2 * joined.cell.area(2)))
+    for invalid in (0., -1., float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            calm.evaluate_reference_energies(
+                model, calculator=EMT(), convention=conv, reference_vacuum=invalid,
+            )

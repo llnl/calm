@@ -1389,10 +1389,12 @@ def encode_energy_result(result: EnergyResult, *, interface_content_id: str) -> 
         raise ValueError("EnergyResult codec requires a completed raw-energy result.")
     if result.interface.candidate is None or result.interface.stage not in {"built", "relaxed"}:
         raise ValueError("EnergyResult requires an exact candidate-built or relaxed Interface.")
+    from calm.calculators._output import scalar_energy_eV
+
     return StoredSnapshot(
         kind="energy_result", codec_version=CODEC_VERSION, scientific_id=None,
         payload={
-            "total_energy_eV": float(result.total_energy_eV),
+            "total_energy_eV": scalar_energy_eV(result.total_energy_eV),
             "settings": _tree_encode(result.settings.to_dict()),
             "calculator_evidence": _identity_encode(result.calculator_evidence),
             "status": result.status,
@@ -1551,6 +1553,9 @@ def _manual_evidence_from_reference_set(
         original[0], ManualReferenceEvidence
     ):
         raise ValueError("Manual reference set lacks its original typed evidence.")
+    from calm.interface.energy.standalone import _validate_manual_declaration
+
+    _validate_manual_declaration(references)
     return {
         "typed_evidence": _encode_manual_evidence(original[0]),
         "declared_settings": _identity_encode(original[1]),

@@ -191,10 +191,10 @@ def _check_provenance(work_root: Path) -> dict[str, Any]:
     project_path = work_root / "ase-emt-provider.calm"
     optimized = _optimize(_perturbed_aluminum_cell())
     name = "Al_EMT_optimized"
-    with open_project(project_path) as project:
+    with open_project(project_path, potential=_potential()) as project:
         project.save(optimized, name=name)
         content_id = project.lineage(name).root_content_id
-    with open_project(project_path) as reopened:
+    with open_project(project_path, read_only=True) as reopened:
         persisted = reopened.load(name)
         lineage = reopened.lineage(persisted)
     if (lineage.root_content_id != content_id

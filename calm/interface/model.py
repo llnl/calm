@@ -1638,11 +1638,13 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
         destination = Path(path)
         if destination.suffix.lower() != ".csv":
             raise ValueError("Candidate table path must have a .csv extension.")
-        if destination.exists() and not overwrite:
-            raise FileExistsError(destination)
+        from calm.operations.files import staged_table
+
         rows = self.to_rows()
         fields = _candidate_view.csv_fields(rows)
-        with destination.open("w", encoding="utf-8", newline="") as stream:
+        with staged_table(destination, overwrite=overwrite) as staged, staged.open(
+            "w", encoding="utf-8", newline=""
+        ) as stream:
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
             for row in rows:
@@ -2743,6 +2745,14 @@ class Interface(Plottable, ObservableInput):
         if settings is not None and (type(settings) is not type(actual_settings) or
                                      canonical_json(settings.to_dict()) != canonical_json(actual_settings.to_dict())):
             raise UnsupportedOperationError("Saved calculation settings differ from the requested settings.")
+        spec = calculator.get("spec")
+        if spec and spec.get("family") == "ase":
+            from calm.calculators.registry import _validate_ase_spec
+
+            try:
+                _validate_ase_spec(spec)
+            except ValueError as exc:
+                raise UnsupportedOperationError(f"Unverifiable ASE calculator evidence. {exc}") from exc
         if calculator_uid is not None and calculator.get("calculator_uid") != calculator_uid:
             raise UnsupportedOperationError("Saved calculator identity differs from the requested calculator.")
 

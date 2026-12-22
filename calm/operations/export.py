@@ -7,6 +7,7 @@ from contextlib import contextmanager, ExitStack
 import csv
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -104,16 +105,15 @@ def read_export_metadata(path: str | Path) -> dict[str, Any]:
 
 
 def verify_export(path: str | Path, *, source: Any) -> bool:
-    """Verify one POSCAR and its adjacent companion against the exact source.
+    """Verify one POSCAR or an ordered batch directory against its exact sources.
 
     Check file bytes, identity, site order, cell and Cartesian coordinates
     (absolute tolerance 1e-10 Å). Return True or raise on the first mismatch.
+    Check Selective Dynamics constraints separately.
     """
-    import numpy as np
-    from ase.io import read
-    from calm.structure.io import _ordered_poscar
-
     path = Path(path)
+    if path.is_dir():
+        return _verify_batch(path, source)
     companions = [p for p in (Path(f"{path}.json"), Path(f"{path}.yaml")) if p.is_file()]
     if not companions:
         raise FileNotFoundError(f"Export {path} with metadata='json' or metadata='yaml' for verification.")
@@ -122,20 +122,80 @@ def verify_export(path: str | Path, *, source: Any) -> bool:
     members = read_export_metadata(companions[0])["members"]
     if len(members) != 1 or members[0].get("path") != path.name:
         raise ValueError("Expected a single POSCAR record with the matching file name.")
-    item = members[0]
+    try:
+        return _verify_poscar(path, source, members[0])
+    except ValueError as exc:
+        raise ValueError(f"POSCAR index 0 at {path}: {exc}") from exc
+
+
+def _verify_batch(directory, sources):
+    if not isinstance(sources, Sequence) or isinstance(sources, (str, bytes)) or not sources:
+        raise TypeError("A structure batch must be a nonempty ordered sequence.")
+    shared = [directory / f"metadata.{ext}" for ext in ("json", "yaml")
+              if (directory / f"metadata.{ext}").is_file()]
+    if len(shared) > 1:
+        raise ValueError(f"Ambiguous batch companions at index 0 in {directory}.")
+    try:
+        members = read_export_metadata(shared[0])["members"] if shared else None
+    except (ValueError, OSError) as exc:
+        raise ValueError(f"Invalid batch companion at {shared[0]}: {exc}") from exc
+    indexed = {p.name for p in directory.iterdir() if re.fullmatch(r"[0-9]+\.POSCAR(?:\.json|\.yaml)?", p.name)}
+    suffix = None
+    for index, source in enumerate(sources):
+        path = directory / f"{index:06d}.POSCAR"
+        try:
+            if path.name not in indexed:
+                raise FileNotFoundError("Missing POSCAR.")
+            indexed.remove(path.name)
+            adjacent = [ext for ext in ("json", "yaml") if f"{path.name}.{ext}" in indexed]
+            if members is None:
+                if len(adjacent) != 1 or suffix not in (None, adjacent[0]):
+                    raise ValueError("Missing, mixed or ambiguous member companions.")
+                suffix = adjacent[0]
+                companion = f"{path.name}.{suffix}"
+                indexed.remove(companion)
+                records = read_export_metadata(directory / companion)["members"]
+                if len(records) != 1:
+                    raise ValueError("Expected exactly one member record.")
+                item = records[0]
+            else:
+                if adjacent or index >= len(members):
+                    raise ValueError("Ambiguous companions or missing member record.")
+                item = members[index]
+            if type(item.get("index")) is not int or item["index"] != index or item.get("path") != path.name:
+                raise ValueError("Wrong member index or path.")
+            _verify_poscar(path, source, item)
+        except (ValueError, OSError) as exc:
+            raise ValueError(f"Batch index {index} at {path}: {exc}") from exc
+    if indexed:
+        extra = min(indexed)
+        raise ValueError(f"Extra batch index {int(extra.split('.')[0])} at {directory / extra}")
+    if members is not None and len(members) > len(sources):
+        raise ValueError(f"Extra batch index {len(sources)} in {shared[0]}")
+    return True
+
+
+def _verify_poscar(path, source, item):
+    import numpy as np
+    from ase.io import read
+    from calm.structure.io import _ordered_poscar
+
     if item.get("sha256") != checksum(path) or item.get("bytes") != path.stat().st_size:
         raise ValueError("POSCAR checksum or byte count differs from its companion.")
     atoms = source.to_ase()
     ordered, permutation = _ordered_poscar(atoms)
     expected = json_native(_poscar_metadata(source, atoms, ordered, permutation))
+    order = item.get("output_to_source")
+    if type(order) is not list or any(type(index) is not int for index in order):
+        raise ValueError("Expected output_to_source to be a list of integer site indices.")
     for field, value in expected.items():
         if field not in item or item[field] != value:
             if field in ("scientific_id", "occurrence_id"):
                 raise ValueError("The companion identifies a different geometry or search occurrence.")
             if field == "output_to_source":
-                raise ValueError("Coordinates disagree with the expected output_to_source permutation.")
+                raise ValueError("Companion output_to_source differs from the expected site permutation.")
             raise ValueError(f"POSCAR companion differs from source at {field}.")
-    actual = read(path, format="vasp", parallel=False)
+    actual = read(path, format="vasp", parallel=False, do_not_split_by_at_sign=True)
     if len(actual) != len(atoms) or actual.get_chemical_symbols() != expected["species"]:
         raise ValueError("POSCAR atom count or species order differs from source.")
     for field, observed, target in (("cell", actual.cell, ordered.cell),

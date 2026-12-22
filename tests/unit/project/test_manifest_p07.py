@@ -275,3 +275,91 @@ def test_no_partial_file(studies, tmp_path, monkeypatch):
     ):
         p.export_manifest(destination)
     assert not destination.exists()
+
+
+@pytest.mark.parametrize("family,alias", [
+    ("chgnet", "r2scan"), ("chgnet", "0.3.0"), ("mace", "medium-mpa-0"),
+    ("grace", "GRACE-1L-OMAT"),
+])
+def test_alias_is_not_a_model_file_even_in_old_manifests(family, alias, tmp_path, monkeypatch):
+    from calm.calculators import identity
+
+    monkeypatch.chdir(tmp_path)
+    namesake = tmp_path / alias
+    namesake.write_bytes(b"notes")
+    aux = tmp_path / "extra"
+    aux.write_bytes(b"settings")
+    potential = calm.Potential(family, alias)
+    assert "resource_sha256" not in potential.identity()
+    with monkeypatch.context() as old:
+        old.setattr(identity, "_model_is_file", lambda *args: True)
+        historic = potential.identity()
+        with calm.open_project("historical", potential=potential) as project:
+            manifest = project.export_manifest(tmp_path / "old.jsonl")
+    assert not identity.matching_resources(historic, historic)
+    extra = calm.Potential(family, alias, options={"weights_path": str(aux)})
+    assert set(extra.identity()["resource_sha256"]) == {str(aux)}
+    with calm.open_project("current", potential=extra) as project:
+        current = project.export_manifest(tmp_path / "new.jsonl")
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / alias).write_bytes(b"different notes")
+    for directory in (tmp_path, other):
+        monkeypatch.chdir(directory)
+        assert "resource_sha256" not in potential.identity()
+        assert calm.verify_manifest(manifest, potential=potential)["status"] == "unverifiable"
+        assert calm.verify_manifest(current, potential=extra)["status"] == "unverifiable"
+
+
+def test_lammps_remap_only_moves_declared_files(tmp_path):
+    old = tmp_path / "model"
+    moved = tmp_path / "new" / "model"
+    moved.parent.mkdir()
+    old.write_bytes(b"parameters")
+    moved.write_bytes(old.read_bytes())
+
+    def potential(style, path):
+        return calm.Potential("lammps", str(style), options={"files": [str(path)]})
+
+    with calm.open_project(tmp_path / "study", potential=potential(old, old)) as project:
+        manifest = project.export_manifest(tmp_path / "manifest.jsonl")
+    for style, expected in ((old, "match"), (moved, "mismatch")):
+        check = calm.verify_manifest(
+            manifest, potential=potential(style, moved), remap={old.parent: moved.parent},
+        )
+        assert check["status"] == expected
+
+
+@pytest.mark.parametrize("filename", ["medium", "small", "medium-mpa-0", "weights.model"])
+def test_mace_remap_requires_actual_file_loading(tmp_path, monkeypatch, filename):
+    original = tmp_path / "old"
+    moved = tmp_path / "new"
+    original.mkdir()
+    path = original / filename
+    path.write_bytes(b"original")
+    saved = calm.Potential.mace(str(path))
+    with calm.open_project(tmp_path / "study", potential=saved) as project:
+        manifest = project.export_manifest(tmp_path / "saved.jsonl")
+    original.rename(moved)
+    target = moved / filename
+    remap = {original: moved}
+
+    def status(model):
+        return calm.verify_manifest(manifest, potential=calm.Potential.mace(model), remap=remap)["status"]
+
+    monkeypatch.chdir(moved)
+    assert status(str(target)) == status("./" + filename) == status(str(path)) == "match"
+    if filename == "weights.model":
+        assert status(filename) == "match"
+    else:
+        assert status(filename) == "mismatch"
+    original.mkdir()
+    path.write_bytes(b"reused location")
+    assert status(str(path)) == "match"
+    monkeypatch.chdir(original)
+    assert status("./" + filename) == "mismatch"
+    assert status(str(target)) == "match"
+    target.write_bytes(b"altered")
+    assert status(str(target)) == "mismatch"
+    target.unlink()
+    assert status(str(target)) == "unverifiable"

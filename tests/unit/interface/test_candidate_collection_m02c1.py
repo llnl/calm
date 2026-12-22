@@ -199,3 +199,70 @@ def test_exact_atom_count_and_legacy_keys(result, tmp_path):
     with path.open() as stream:
         header = next(csv.reader(stream))
     assert "n_atoms_estimate" in header and "n_atoms" not in header
+
+
+def _publish_population(path, index, gate):
+    surface = generate_surfaces(tutorial_structure("cu"), miller=(1, 0, 0), layers=3).one()
+    search = search_interfaces(surface, surface, max_supercell_index=5)
+    population = CandidateCollection([search[index]] * (120 - 30 * index))
+    control = path.with_name(f"control-{index}.csv")
+    population.write_table(control)
+    gate.wait(timeout=30)
+    try:
+        population.write_table(path)
+    except FileExistsError:
+        return
+    path.with_name(f"winner-{index}").touch()
+
+
+@pytest.mark.parametrize("process", [False, True])
+def test_default_csv_publication_is_exclusive(tmp_path, process):
+    import multiprocessing
+    import threading
+
+    path = tmp_path / "race.csv"
+    context = multiprocessing.get_context("spawn")
+    gate = context.Barrier(2) if process else threading.Barrier(2)
+    worker = context.Process if process else threading.Thread
+    jobs = [worker(target=_publish_population, args=(path, index, gate)) for index in range(2)]
+    for job in jobs:
+        job.start()
+    for job in jobs:
+        job.join(timeout=60)
+        assert not job.is_alive()
+        if process:
+            assert job.exitcode == 0
+    results = [(tmp_path / f"winner-{i}").exists() for i in range(2)]
+    assert sum(results) == 1
+    assert path.read_bytes() == (tmp_path / f"control-{results.index(True)}.csv").read_bytes()
+
+
+def test_tables_refuse_nonboolean_overwrite_and_project_paths(tmp_path, result, monkeypatch):
+    import calm
+    from calm.interface import _candidate_view
+
+    root = tmp_path / "study"
+    path = tmp_path / "prior.csv"
+    path.write_bytes(b"previous")
+    alias = tmp_path / "alias"
+    with calm.open_project(root) as project:
+        alias.symlink_to(root, target_is_directory=True)
+        for obj in (result, result.top(2)):
+            with pytest.raises(TypeError, match="overwrite"):
+                obj.write_table(path, overwrite="False")
+            for directory in (root, root / "nested", alias):
+                for overwrite in (False, True):
+                    with pytest.raises(ValueError, match="outside"):
+                        obj.write_table(directory / "table.csv", overwrite=overwrite)
+        assert not (root / "nested").exists()
+        assert project.names() == ()
+    with calm.open_project(root, create=False):
+        pass
+
+    def fail(row):
+        raise RuntimeError("serialization interrupted")
+
+    monkeypatch.setattr(_candidate_view, "csv_row", fail)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        result.write_table(path, overwrite=True)
+    assert path.read_bytes() == b"previous"

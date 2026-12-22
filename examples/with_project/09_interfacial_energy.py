@@ -3,7 +3,7 @@
 from math import isclose
 
 import calm
-from _study import SELECT, START, check_alias, joined_energy, refinement_directory, require, stage
+from _study import JOINED_FMAX, SELECT, START, check_alias, joined_energy, refinement_directory, require, stage
 
 
 def main() -> None:
@@ -14,7 +14,7 @@ def main() -> None:
 
     with calm.open_project(root / "cu-ni.calm", potential=potential, create=False) as project:
         # Lesson 08 is optional. Both energy comparisons use the same joined state.
-        relaxation, raw = joined_energy(project, fmax=0.05)
+        relaxation, raw = joined_energy(project, fmax=JOINED_FMAX)
         relaxed = relaxation.require_converged()
 
         # CALM deforms each periodic parent bulk to the strain of its side in
@@ -29,6 +29,7 @@ def main() -> None:
                 refs = calm.evaluate_reference_energies(relaxation, potential=potential, convention=convention)
             project.save(refs, name=stage("strained-bulks"))
 
+        refs.require_source(relaxation, convention=convention, calculator_uid=raw.calculator_evidence["calculator_uid"])
         check_alias(project, stage("relaxed"), refs.interface)
         if stage("interface-excess") in saved:
             result = calm.derive_interfacial_energy(raw, refs, convention=convention)

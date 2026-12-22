@@ -564,3 +564,11 @@ with patch('subprocess.Popen', side_effect=AssertionError('unexpected launch')):
         check=True,
         timeout=20,
     )
+
+
+def test_isolated_emt_manifest_keeps_registered_settings(tmp_path, potential):
+    manifest = tmp_path / "study.jsonl"
+    with calm.open_project(tmp_path / "study", potential=potential) as project:
+        project.save(calm.Material.from_ase(crystal()), name="sample")
+        project.export_manifest(manifest)
+    assert calm.verify_manifest(manifest, potential=potential)["status"] == "match"

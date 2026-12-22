@@ -9,6 +9,8 @@ can be queried even when optional backends are not installed.
 from __future__ import annotations
 
 import importlib.util
+from collections.abc import Mapping
+from math import isfinite
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,7 +21,7 @@ from .exceptions import (
     CalculatorSpecError,
     OptionalDependencyError,
 )
-from .spec import CalculatorSpec
+from .spec import CalculatorSpec, _MORSE_NEIGHBORS
 from .quiet import request_quiet
 
 
@@ -150,6 +152,55 @@ class CalculatorRegistry:
             ) from e
 
 
+def validate_ase_options(model: str, options: Mapping) -> None:
+    """Accept only self-contained built-in settings, including on offline replay."""
+    allowed = {
+        "EMT": ("asap_cutoff",),
+        "LJ": ("epsilon", "sigma", "rc", "ro", "smooth"),
+        "Morse": ("epsilon", "rho0", "r0", "rcut1", "rcut2"),
+    }
+    if model not in allowed:
+        raise CalculatorSpecError(f"Unknown ASE calculator model {model!r}.")
+    if model == "EMT" and set(options) == {"worker"}:
+        # Isolated EMT uses a registered runtime and no model parameters.
+        worker = options["worker"]
+        if (isinstance(worker, Mapping) and worker.get("format") == "builtin"
+                and worker.get("task") == "EMT" and worker.get("dtype") == "float64"
+                and isinstance(worker.get("runtime"), Mapping)):
+            return
+        raise CalculatorSpecError("Invalid ASE worker settings. Use Potential.isolated().")
+    for key, value in options.items():
+        if key not in allowed[model]:
+            raise CalculatorSpecError(
+                f"Unsupported ASE {model} option {key!r}. Use inline settings: "
+                + ", ".join(allowed[model]) + "."
+            )
+        if key in ("smooth", "asap_cutoff"):
+            if type(value) is not bool:
+                raise CalculatorSpecError(f"ASE {model} {key} must be Boolean.")
+        elif value is None and key in ("rc", "ro"):
+            continue
+        elif isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0 or (
+            value == 0 and key not in ("epsilon", "ro", "rcut1")
+        ):
+            raise CalculatorSpecError(f"Invalid numeric ASE {model} option {key!r}.")
+    if model == "LJ" and options.get("smooth"):
+        rc = options.get("rc") or 3 * options.get("sigma", 1.)
+        if options.get("ro") is not None and options["ro"] >= rc:
+            raise CalculatorSpecError("Smooth LJ requires ro < rc.")
+    if model == "Morse" and options.get("rcut1", 1.9) >= options.get("rcut2", 2.7):
+        raise CalculatorSpecError("Morse requires rcut1 < rcut2.")
+
+
+def _validate_ase_spec(spec: Mapping) -> None:
+    """Require evidence of the live neighbor policy omitted by ASE parameters."""
+    validate_ase_options(spec["model"], spec["options"])
+    if spec["model"] == "Morse" and spec.get("source") != _MORSE_NEIGHBORS:
+        raise CalculatorSpecError(
+            "Unverified Morse neighbor_list. Recalculate with the standard ASE neighbor list."
+        )
+
+
 class ASEProvider(CalculatorProvider):
     """Provider for lightweight ASE built-in calculators (e.g. EMT)."""
 
@@ -186,6 +237,7 @@ class ASEProvider(CalculatorProvider):
             )
 
         options = spec.options_dict()
+        validate_ase_options(model, options)
         if model == "EMT":
             from ase.calculators.emt import EMT
 

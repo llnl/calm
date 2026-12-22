@@ -44,5 +44,5 @@ def prepare_bulks(project):
 if __name__ == "__main__":
     try:
         main()
-    except (calm.ProjectPersistenceError, calm.UnsupportedOperationError, ValueError) as error:
+    except (calm.CalculationError, calm.ProjectPersistenceError, calm.UnsupportedOperationError, ValueError) as error:
         raise SystemExit(f"{error} Check the original study settings.") from None

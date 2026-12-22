@@ -1,24 +1,16 @@
 Snapshot projects
 =================
 
-**Choose geometry or energy scope**
-   Declare the potential at project creation when you plan to save calculator-backed results. :ref:`open_project <sec-project-api-open-project>`.
-
-**Recover a build**
-   Load the named structure and use its candidate occurrence to recover the selected match. :ref:`Project load <sec-methods-project-load>`.
-
-A local project stores named snapshots of inputs, searches and results. Standalone calculations and ASE export do not require a project.
-
-The :download:`standalone script <../examples/projects.py>` creates both copper projects used in the following sections. After installing CALM, run it in an empty directory.
+A project stores named snapshots of inputs, searches and results.
+Run :download:`projects.py <../examples/projects.py>` in an empty directory
+to create two copper studies, one for geometry and one for ASE EMT.
 
 .. _sec-projects-choose-the-project-scope:
 
 Choose the project scope
 ------------------------
 
-Decide at creation whether the study will include calculator results. Opening a project is passive. It does not start recording or change how standalone calculations run.
-
-For a structure-only study, omit the potential. This example builds a copper interface from an exact search member and saves both objects.
+Omit the potential to save a search and build in a geometry-only project.
 
 .. code-block:: python
 
@@ -35,9 +27,9 @@ For a structure-only study, omit the potential. This example builds a copper int
        project.save(interface, name="cu-interface")
        print(project.names())
 
-A geometry-only project stays geometry-only. You can generate, save and export structures without a calculator. You cannot attach a potential later or save an object that depends on a calculation, including a surface made from an optimized bulk.
-
-To keep energy results, supply the study's potential when creating the project. The same project can hold the original geometry.
+The :ref:`scope <sec-project-api-open-project>` is permanent. A geometry-only
+project rejects calculator-dependent objects, even slabs cut from optimized
+bulks. To store both geometry and energies, supply the potential at creation.
 
 .. code-block:: python
 
@@ -48,9 +40,14 @@ To keep energy results, supply the study's potential when creating the project. 
        project.save(energy, name="cu-total")
        print(project.load("cu-total").total_energy_eV)
 
-Reopen by path to recover the original scope. ``project.potential`` returns the saved declaration or ``None``. Supplying a potential on reopen checks it against that declaration. A different potential requires a separate project. CALM checks the model, effective settings and checksums of explicitly supplied local weight or parameter files. Preserve those files separately. A provider model name identifies the declared model only. For a local file-backed model use ``potential=`` so CALM can check the files used for the calculation. A borrowed calculator without sufficient evidence cannot prove which weights it loaded.
+Reopen by path to recover ``project.potential`` (or ``None``).
+Passing ``potential=`` also checks the model, effective settings and
+checksums of explicit local files. Keep those files separately. A model
+name or a borrowed calculator alone cannot verify the loaded weights.
 
-The scope applies to individual calculations, explicit saves and their dependencies. A conflicting or unidentified result is rejected without publishing a partial snapshot. You can still use a standalone calculator outside the project.
+Use a separate project for a different potential. Conflicting or
+unidentified results and their dependencies fail together. Standalone
+calculations remain independent.
 
 .. _sec-projects-find-a-saved-result:
 
@@ -62,7 +59,9 @@ Find a saved result
 Recover the match used in a build
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-In the :ref:`first lesson <sec-first-interface-save-the-match-and-the-structure>`, saving the search keeps the other retained choices. Saving the build also keeps its strain sharing, registry and gaps. From the checkout root, reopen the script’s project and locate the selected occurrence in that search. The check works even if several matches have the same size.
+The :ref:`LiF/Li₂O recipe <sec-first-interface-save-the-match-and-the-structure>` saves the retained alternatives
+and the build’s partition, registry and gaps. From the checkout root,
+recover the chosen occurrence even when several matches share a size.
 
 .. code-block:: python
 
@@ -77,16 +76,19 @@ In the :ref:`first lesson <sec-first-interface-save-the-match-and-the-structure>
    chosen, = [c for c in matches if c.occurrence_id == saved.candidate.occurrence_id]
    print(chosen.k_a, chosen.k_b, saved.n_atoms)
 
-Expect ``5 4 88``. To change one parameter, :ref:`rebuild this candidate <sec-building-construct-one-candidate>` with ``candidate = chosen``. Compare identifiers within the saved study. Independently regenerated floating-point inputs can yield different identifiers.
+Expect ``5 4 88``. To :ref:`rebuild <sec-building-construct-one-candidate>`,
+use ``candidate = chosen``. Regenerating floating-point inputs can change IDs.
 
 .. _sec-projects-browse-by-material-and-surface:
 
 Browse by material and surface
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Start with ``project.summary()`` to see the scientific inventories and recorded outcomes. Counts include unnamed dependencies. Multiple names for one search increase the name count only. A candidate shared by two searches contributes one candidate identity and two occurrences. Results without a scientific identity count once per distinct saved snapshot. Attempts are counted by status.
+``project.summary()`` includes unnamed dependencies. It counts aliases
+separately and groups attempts by status. A candidate shared by two searches has one identity
+and two occurrences. Results without scientific IDs count by snapshot.
 
-Reopen the geometry example above. The material and surface were retained automatically with the search. Follow them to the exact match without knowing a saved name.
+Follow the copper search from its automatically retained material and surface.
 
 .. code-block:: python
 
@@ -105,7 +107,9 @@ Reopen the geometry example above. The material and surface were retained automa
 
    rebuilt = selected.build()
 
-The single-item assignments above check that the example has just one matching surface and search. For a larger study, inspect the page before choosing. Surface rows show both termination labels and the shift. Search rows show A's top face and B's bottom face in order. A selected search preserves its original order, ordinal and rank.
+The single-item assignments require unique matches. Otherwise inspect the
+page for both termination labels, shift and ordered A-top/B-bottom faces.
+The selected search retains its order, ordinals and ranks.
 
 .. list-table::
    :header-rows: 1
@@ -131,7 +135,8 @@ The single-item assignments above check that the example has just one matching s
 Compare geometry and composition
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Use the same :ref:`characterization <sec-materials-characterize-a-material-or-slab>` fields on objects and inventory rows. Scalar descriptors support filtering and sorting. Read compositions and ordered contact pairs from each row.
+Filter or sort by scalar :ref:`descriptors <sec-materials-characterize-a-material-or-slab>`.
+Read compositions and ordered contacts from each row.
 
 .. code-block:: python
 
@@ -159,7 +164,9 @@ Use the same :ref:`characterization <sec-materials-characterize-a-material-or-sl
    * - Structures
      - ``area_A2`` (Å²), ``cell_height_A``, ``gap_A``, ``periodic_gap_A`` (Å), ``alpha``, ``registry_u``, ``registry_v``, ``strain_a_rms``, ``strain_b_rms`` (dimensionless)
 
-The ordered contacts are A top with B bottom, then B top with A bottom across the periodic boundary. Area and height describe the current cell. Both gaps, fractional registry and per-side RMS principal Hencky strains describe construction even after relaxation. The default build uses equal gaps. Set ``periodic_gap`` explicitly for unequal spacing. At ``alpha=0``, A is unstretched. At ``alpha=1``, B is unstretched. Strain filters also accept ``%``.
+Area and height describe the current cell. Gaps, fractional registry and
+RMS principal Hencky strains per side describe the :doc:`initial build <building>`
+even after relaxation. Contacts run A-top/B-bottom, then B-top/A-bottom.
 
 To find a named energy result in the EMT project, use its inventory.
 
@@ -177,7 +184,9 @@ To find a named energy result in the EMT project, use its inventory.
 Choose how much optimization detail to keep
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-``calm.optimize_bulk()`` and ``calm.relax_interface()`` accept a ``retention`` level. Inspect ``result.retained`` for the actual evidence, including when the optimizer reaches its step limit. ``calm.evaluate_energy()`` keeps final values only. A manually supplied energy can lack a retained measurement.
+Choose retention before bulk optimization or interface relaxation.
+Inspect ``result.retained`` even after a step limit. Energy evaluation
+keeps final values only. Manual energies may lack a measurement.
 
 .. list-table::
    :header-rows: 1
@@ -192,7 +201,9 @@ Choose how much optimization detail to keep
    * - ``"trajectory"``
      - History and an external ASE trajectory including initial and terminal frames
 
-Stress uses ASE Voigt order xx, yy, zz, yz, xz, xy. Raw forces precede constraint adjustments and can differ from the optimizer residual. Missing properties are ``None``. Retention never asks the provider for another property. Choose the detail before running. Saving a result later preserves the evidence it already has.
+Stress follows ASE Voigt order xx, yy, zz, yz, xz, xy. Raw forces precede
+constraints and can differ from the optimizer residual. Missing properties
+remain ``None``. Retention and saving request no additional properties.
 
 .. code-block:: python
 
@@ -214,18 +225,30 @@ Stress uses ASE Voigt order xx, yy, zz, yz, xz, xy. Raw forces precede constrain
        with reference.open() as frames:
            print(len(frames), frames[-1].cell)
 
-Filter result inventories by ``retention``, ``history_steps`` (including step zero), ``has_forces`` and ``has_stress``. For managed relaxation, set the default for the current handle with ``calm.open_project(path, retention="history")``. Override it with ``project.calculate(interface, operation="relax_interface", retention="final")``. An explicit calculation choice takes precedence. Opening a project leaves standalone calculations unaffected.
+Filter on ``retention``, ``history_steps`` (including step zero), ``has_forces``
+and ``has_stress``. A calculation’s ``retention="final"`` overrides the
+current handle’s ``retention="history"``.
 
-Choose a new trajectory path outside the project. Existing files are protected. The project stores an absolute external reference, owner, frame count and SHA-256 checksum. You can move the project and inspect final results without the file. If you moved the file too, pass the same ``remap={old_directory: new_directory}`` to ``verify()`` and ``open()``. The old directory must match exactly. ``verify()`` reports ``"missing"``, ``"changed"``, ``"unverified"`` or ``"match"``. Use ``check=False`` for an existence check only. ``open()`` verifies the checksum, ownership and frame order before use. Keep or remove external files independently of project cleanup.
+Write trajectories to new external files. Final results remain available
+without them. For moved files, pass ``remap={old_directory: new_directory}``
+to ``verify()`` and ``open()`` with an exact directory match. Verification
+reports ``missing``, ``changed``, ``unverified`` or ``match``. Use ``check=False``
+for existence alone. Opening checks SHA-256, ownership and frame order.
+Project cleanup leaves external files in place.
 
 .. _sec-projects-browse-larger-studies:
 
 Browse larger studies
 ^^^^^^^^^^^^^^^^^^^^^
 
-* Use ``visibility="all"`` (the default), ``"named"`` or ``"unnamed"`` to control which saved snapshots appear. Naming an input leaves its dependencies intact.
-* Request ``inventory.page(offset=0, limit=20)`` while the project is open. Offsets start at zero. Limits range from 1 to 200. If ``page.has_more`` is true, the next offset is ``page.offset + len(page)``. Inspect ``page.to_rows()`` or use ``page.to_dataframe()`` with pandas installed. Pages remain usable after closing. Request a fresh inventory if a concurrent write makes the view stale.
-* An entry with ``variants > 1`` groups distinct saved evidence. Use ``inventory.expand(entry).page()`` to see the exact alternatives before calling ``reader.load(choice)``. A saved dependency can have no name. Pass its row directly to ``reader.candidates(search=match)``. Loading a candidate from this page reads the selected occurrence without rebuilding the search.
+Choose ``visibility="all"`` (default), ``"named"`` or ``"unnamed"``.
+While open, request ``inventory.page(offset=0, limit=20)`` with a limit
+of 1–200. If ``page.has_more``, advance by ``len(page)``. Pages support
+``to_rows()`` and ``to_dataframe()`` after closing. Refresh stale inventories.
+
+For ``variants > 1``, choose an exact row from ``inventory.expand(entry).page()``
+before loading. Pass even an unnamed search row to ``reader.candidates(search=match)``
+to :doc:`query its occurrences <queries>` without rematching.
 
 Function reference
 ------------------

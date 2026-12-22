@@ -1,9 +1,8 @@
 # Which Cu/Ni match should I keep when I allow more orientations?
 
-Build a specific Cu(100)/Ni(110) model from two tied matches. For a
-broader comparison, run [lesson 04](in_memory/04_compare_orientations.py)
-on its own. Which planes give the lowest lattice distance within 30 atoms
-when you can choose among 189 matches?
+Choose between two tied Cu(100)/Ni(110) matches, or run
+[lesson 04](in_memory/04_compare_orientations.py) independently to find
+the lowest lattice distance among 189 matches within a 30-atom budget.
 
 ## Install once
 

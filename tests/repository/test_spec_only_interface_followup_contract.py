@@ -25,15 +25,25 @@ def test_project_and_tutorial_pass_typed_interfaces_to_standalone_operations() -
     methods = {node.name: node for node in project.body if isinstance(node, ast.FunctionDef)}
     assert _arguments(methods["load"], "codecs.decode_stored_record")
     assert _arguments(methods["calculate"], "calculate") == [
-        ["self", "interface", "operation", "settings", "reuse", "retention"]
+        ["self", "interface", "operation", "settings", "reuse", "retention", "name", "accept_unverified"]
     ]
     reuse = ast.parse(REUSE.read_text(encoding="utf-8"))
     calculate = next(node for node in reuse.body if isinstance(node, ast.FunctionDef) and node.name == "calculate")
     assert _arguments(calculate, "function") == [["interface"]]
+    assert _arguments(calculate, "_request") == [["project", "interface", "operation", "settings", "level"]]
+    request = next(node for node in reuse.body if isinstance(node, ast.FunctionDef) and node.name == "_request")
+    operations = next(node.value for node in request.body if isinstance(node, ast.Assign)
+                      and ast.unparse(node.targets[0]) == "operations")
     assert {
-        ast.unparse(node.value) for node in ast.walk(calculate)
-        if isinstance(node, ast.Assign) and any(ast.unparse(target) == "function" for target in node.targets)
-    } == {"relaxation.evaluate_energy", "relaxation.relax_interface"}
+        key.value: ast.unparse(value.elts[0])
+        for key, value in zip(operations.keys, operations.values, strict=True)
+    } == {
+        "evaluate_energy": "relaxation.evaluate_energy",
+        "relax_interface": "relaxation.relax_interface",
+        "scan_strain_partition": "scan.scan_strain_partition",
+        "search_registry": "registry_search.search_registry",
+        "optimize_bulk": "optimization.optimize_bulk",
+    }
 
     tutorial = ast.parse(TUTORIAL.read_text(encoding="utf-8"))
     assignments = {

@@ -66,3 +66,24 @@ def staged_files(directory: Path):
                 except FileNotFoundError:
                     pass
             raise
+
+
+@contextmanager
+def staged_table(destination: Path, *, overwrite: bool):
+    """Publish one complete CSV, replacing an existing file only by explicit request."""
+    if type(overwrite) is not bool:
+        raise TypeError("overwrite must be a Boolean.")
+    directory = destination.parent
+    if overwrite:
+        external_directory(directory)
+        external_directory(destination.resolve().parent)
+        directory.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=directory, prefix=".calm-") as temporary:
+            source = Path(temporary) / destination.name
+            yield source
+            os.replace(source, destination)
+    else:
+        with staged_files(directory) as (stage, publish, confirm):
+            yield stage(destination.name)
+            publish()
+            confirm()

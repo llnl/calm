@@ -180,6 +180,7 @@ def scan_strain_partition(
     """
     from calm.calculators._output import calculator_execution, scalar_energy_eV
     from calm.calculators.exceptions import CalculatorExecutionError
+    from calm.calculators.identity import require_consistent_resources
     from calm.calculators.runtime import attach_calculator, resolve_calculator
     from calm.interface.model import Interface
 
@@ -230,7 +231,7 @@ def scan_strain_partition(
 
     original_settings = interface.settings
     input_materials = (interface.surface_a.material, interface.surface_b.material)
-    source_calculator_ids: set[str] = set()
+    sources = {}
     for side, material in zip(("A", "B"), input_materials, strict=True):
         optimization = material.optimization
         if material.state != "optimized_bulk" or optimization is None:
@@ -245,18 +246,19 @@ def scan_strain_partition(
             raise ValueError(
                 f"Source bulk {side} lacks identified calculator optimization evidence."
             )
-        source_calculator_ids.add(calculator_uid)
+        sources[f"Source bulk {side}"] = evidence
     samples: list[StrainPartitionSample] = []
     with resolve_calculator(calculator=calculator, potential=potential) as resolved:
         scan_calculator_uid = resolved.evidence.get("calculator_uid")
         if (
             resolved.evidence.get("status") != "identified"
-            or source_calculator_ids != {scan_calculator_uid}
+            or any(source["calculator_uid"] != scan_calculator_uid for source in sources.values())
         ):
             raise ValueError(
                 "Strain-partition scan calculator must match the identified "
                 "calculator used to optimize both source bulks."
             )
+        require_consistent_resources(resolved.evidence, sources)
         report = current("scan_strain_partition")
         alphas = settings.resolve_alphas()
         for alpha in alphas:

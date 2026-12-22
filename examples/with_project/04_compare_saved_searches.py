@@ -30,8 +30,19 @@ def main() -> None:
         calm.export(table, output.with_suffix(".csv"))
         if make_plots:
             view = comparison.plot()
+            selected = next(row for row in table if row["chosen"])
+            point = (chosen.n_atoms, chosen.d_cell)
+            if size == 1:
+                # Both maps share a Pareto key. Avoid magnifying roundoff.
+                view.axes.set_ylim(0, 1.15 * chosen.d_cell)
+                view.axes.set_xticks([chosen.n_atoms])
+            view.axes.plot(*point, marker="o", markersize=14, fillstyle="none",
+                           markeredgecolor="black", markeredgewidth=1.5, zorder=8)
+            view.axes.annotate(f"Fixed pick · {selected['search']} rank {chosen.rank}", point,
+                               xytext=(65 if size == 2 else 12, -24), textcoords="offset points", fontsize=9,
+                               arrowprops={"arrowstyle": "-", "color": "black"})
             with plt.rc_context({"savefig.dpi": 300}):
-                view.export(output.with_suffix(".png"))
+                view.export(output.with_suffix(".png"), full=False)
             plt.close(view.figure)
     print("\nThe fixed pick has not changed.")
     print("The fronts compare atom count and lattice distance.")

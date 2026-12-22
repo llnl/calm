@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from math import isfinite
-from numbers import Integral
+from numbers import Integral, Real
 from typing import Any, Mapping
 
 from calm.structure.standardization import (
@@ -630,7 +630,14 @@ class ReferenceEnergySettings:
 
     @staticmethod
     def _finite(value: Any, *, name: str) -> float:
-        number = float(value)
+        import numpy as np
+
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+            raise ValueError(f"{name} must be a finite real scalar in eV.")
+        try:
+            number = float(value)
+        except (OverflowError, TypeError) as exc:
+            raise ValueError(f"{name} must be a finite real scalar in eV.") from exc
         if not isfinite(number):
             raise ValueError(f"{name} must be finite.")
         return number

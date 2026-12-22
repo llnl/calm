@@ -1,7 +1,7 @@
 Periodic contacts and registry
 ==============================
 
-For a runnable example, see :doc:`construction and registry refinement <building>`. The API entry for :ref:`RegistrySettings <sec-search-api-registrysettings>` lists the corresponding inputs or result fields.
+The :doc:`refinement example <building>` sets the translation step in :ref:`RegistrySettings <sec-search-api-registrysettings>`.
 
 The :doc:`common cell <partition>` fixes the in-plane strain. Two normal spacings and a lateral translation specify the positions of the slabs.
 

@@ -1,14 +1,12 @@
 # Low-index LiF/Li₂O interfaces
 
-**Run 01 for a geometric comparison. Continue to 02 for energies.**
-Both steps use one CALM project. If you already have the nine saved
-searches, start at 02 or choose an analysis below. The four unnumbered
-tools each read the study independently. None is a prerequisite for another.
+Run 01 for geometry and 02 for energies in the same CALM project.
+With all nine searches saved, proceed directly to 02 or any of the
+four independent analysis tools.
 
-Run the commands from `examples/research/` with the [matching CALM installation](../README.md#install-once).
-Keep `_low_index_manuscript.py` beside the scripts. It provides shared code
-and has no command to run. For a first calculation without a model,
-[start with Cu/Ni](../in_memory/README.md).
+Run commands from `examples/research/` with the [matching CALM installation](../README.md#install-once).
+Keep the shared helper `_low_index_manuscript.py` beside the scripts.
+For a first calculation without a model, [start with Cu/Ni](../in_memory/README.md).
 
 ## 01 · Search nine ordered pairs and plot the Pareto front
 

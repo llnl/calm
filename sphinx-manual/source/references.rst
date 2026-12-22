@@ -19,7 +19,7 @@ Calculating compatible references
 
 The standalone ``evaluate_reference_energies()`` and ``derive_interfacial_energy()`` operations support strained-bulk excess, work of separation, and work of adhesion. Strained-bulk references use the target deformation and unrelaxed scaled positions. Surface references use the exact target A/B atom blocks and preserve their in-plane cells and intrablock geometry at cleavage. Adhesion also requires converged fixed-cell relaxation of the target interface and each isolated slab.
 
-Each isolated reference cell starts with height :math:`h + 2v`, where :math:`h` is the atomic span projected onto the interface normal and :math:`v` is ``reference_vacuum`` in Å. The default is 10 Å per side, independent of the original surface padding and the interface gaps. For manually supplied surface references, declare the actual padding for A and B in that order in ``ManualReferenceEvidence.vacuum_padding_A``.
+Each isolated reference cell starts with height :math:`h + 2v`, where :math:`h` is the atomic span projected onto the interface normal and :math:`v` is ``reference_vacuum`` in Å. A single atomic plane has zero span and a finite cell height of :math:`2v`. The default is 10 Å per side, independent of the original surface padding and the interface gaps. For manually supplied surface references, declare the actual padding for A and B in that order in ``ManualReferenceEvidence.vacuum_padding_A``.
 
 A positive work of separation means the cleaved slabs have a higher combined energy than the joined cell. For the strained-bulk excess the subtraction runs in the other direction. Keep the same calculator, composition and cell constraints throughout each comparison.
 
@@ -48,6 +48,12 @@ Limits of the comparison
 ------------------------
 
 The standalone surface workflows require a fixed cell. If a calculation fails, a required relaxation does not converge or a reference is incompatible, report the derived result as unavailable. For manual inputs, supply the target, actual reference geometries and calculator details with ``ManualReferenceEvidence``.
+
+Supply finite real numbers for each manual energy, in eV per formula unit
+for bulk or eV per isolated slab for surfaces. CALM rejects Boolean flags,
+including those retained in older declarations. If a parser already converted
+a flag to numeric zero or one, check the original output. The stored number
+alone cannot reveal that conversion.
 
 Geometric rank predicts neither adhesion nor the equilibrium termination. Convergence of one local relaxation does not prove global stability. Check slab thickness, lateral size, vacuum and interactions between the two contacts. The strained-bulk subtraction requires integer formula-unit counts. The formulas omit chemical-potential reservoirs and finite-temperature free-energy contributions.
 

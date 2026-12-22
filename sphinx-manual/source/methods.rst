@@ -93,14 +93,18 @@ compare_searches
 
 .. calm-signature:: project.compare_searches
 
-Supply an ordered sequence of names for searches with compatible materials,
-slab sizes and bounds. Missing, incomplete or truncated inputs prevent a
-complete comparison. Repeating a name repeats its rows. The detached
-comparison exposes ``names``, ``candidates``, ``pareto()``, ``is_pareto(chosen)``,
-``to_rows()``, ``write_table(path)`` and ``plot(ax=None, style=None)``.
-Rows retain rank and local ``is_pareto`` alongside ``search`` and
-``pooled_pareto``. An absent occurrence raises ``LookupError``.
-A complete empty comparison has no points to plot or rows to export.
+Supply search names in order. Repeated names repeat their rows. Each search must be complete and fully retained, with compatible materials, slab sizes and bounds.
+
+The detached comparison exposes ``names`` and ``candidates``. Use
+``comparison.where(k_b=(None, 5))`` to restrict the population before ranking.
+The returned comparison retains the original search names and ordinals and
+recomputes ``pareto()`` over eligible candidates. Filtering the original front
+can miss candidates previously dominated by an excluded match.
+
+``is_pareto(chosen)`` raises ``LookupError`` for an absent occurrence.
+Both ``to_rows()`` and ``write_table(path)`` preserve ``search``, rank, local
+``is_pareto`` and ``pooled_pareto``. Use ``plot(ax=None, style=None)`` to
+:doc:`select occurrences <plotting>`. An empty comparison has no points or rows to export.
 
 .. _sec-methods-project-plan-refinement:
 

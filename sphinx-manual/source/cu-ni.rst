@@ -1,24 +1,18 @@
 Choose and follow a Cu/Ni interface
 ===================================
 
-Choose and build a Cu(100)/Ni(110) cell whose repeats follow the surface
-bases. In a separate comparison, vary both orientations and choose a
-cell under an atom budget. The project lessons follow the original build
-through strain partitioning, registry sampling, relaxation and two energy
-calculations with ASE EMT.
+Choose a Cu(100)/Ni(110) match by its signed maps. Compare orientations
+under an atom budget, then follow the original match through ASE EMT
+relaxation and energy calculations.
 
-Use the :doc:`standard installation <install>`. Run each command from the
-folder containing its script. The scripts write POSCAR geometries and
-JSON metadata.
-They do not run VASP.
+After :doc:`installation <install>`, run each command from its script directory.
+The scripts write POSCAR and JSON files without running VASP.
 
 Four calculations in memory
 ----------------------------
 
-Download any one script or save all four together in ``in_memory/``.
-For the Pareto comparison alone, run lesson 04. The inputs and output path
-are set at the start of each script's ``main()``. To repeat a calculation,
-copy the script to a fresh directory or edit its ``output`` path.
+Each script runs independently in ``in_memory/``. For a rerun, change
+``output`` in ``main()`` or start in a fresh directory.
 
 * :download:`01_choose_surfaces.py <../../examples/in_memory/01_choose_surfaces.py>`
 * :download:`02_choose_a_match.py <../../examples/in_memory/02_choose_a_match.py>`
@@ -32,37 +26,28 @@ copy the script to a fresh directory or edit its ``output`` path.
    python 03_build_and_export.py
    python 04_compare_orientations.py
 
-Each script recreates its inputs independently. Inspect the results in
-``outputs/`` beside the scripts. The Cu(100) top meets the Ni(110) bottom. Use
-the supplied conventional cells, four stacking repeats on each side and
-termination shift zero. Only the inspection slabs receive 8 Å of extra
-vacuum per side.
+Inspect the Cu(100) top and Ni(110) bottom at shift zero in ``outputs/``.
+Each slab has four stacking repeats. Only the inspection copies have
+8 Å of vacuum per side.
 
-Lessons 02 and 03 limit each supercell index to 6, the cell to 48 atoms and the
-largest absolute principal Hencky strain to 0.05. Both matches have 28
-atoms and the same lattice distance at the :doc:`comparison precision <ranking>`.
-Read both signed maps in the terminal. Select the diagonal maps
-``[[1, 0], [0, 4]]`` for Cu and ``[[-1, 0], [0, -3]]`` for Ni.
-Rank is a property of the search. It does not specify this correspondence.
+Limit each index to 6, the cell to 48 atoms and the maximum absolute
+principal Hencky strain to 0.05. Two 28-atom matches tie at the
+:doc:`comparison precision <ranking>`.
+Choose by both signed maps, Cu ``[[1, 0], [0, 4]]`` and Ni ``[[-1, 0], [0, -3]]``.
 
-Inspect ``selected/POSCAR`` and ``selected/POSCAR.json``. At equal strain
-partition the cell contains 16 Cu and 12 Ni atoms. The initial separations
-are 2.1 Å inside and 2.3 Å across the periodic boundary.
-For an example where species grouping changes the POSCAR site order,
-see the :ref:`LiF/Li₂O readback recipe <sec-first-interface-inspect-the-result>`.
+Check ``selected/POSCAR`` and its :doc:`JSON companion <exports>` for
+16 Cu and 12 Ni atoms at equal partition. The gaps are 2.1 Å inside
+the cell and 2.3 Å across the boundary.
 
 Compare orientations under a 30-atom budget
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Lesson 04 uses the :ref:`nine-pair sweep <orientation-comparison>` with
-three stacking repeats per side. This changes the atom cost relative to
-the four-repeat build. The limits of index 8 and maximum absolute
-principal Hencky strain 0.15 allow a wider range of correspondences.
-The search admits cells up to 1,000 atoms and retains up to 250 matches
-per pair. Check ``outputs/orientations/pairs.csv`` for complete retention.
+Lesson 04 uses :ref:`nine pairs <orientation-comparison>` and three
+stacking repeats per side, changing the atom cost. The limits are index
+8, strain 0.15, 1,000 atoms and 250 retained matches per pair. Check
+``outputs/orientations/pairs.csv`` for complete retention.
 
-In each plot, find the point with the lowest ``d_cell`` on or to the left
-of the dashed 30-atom line.
+Minimize ``d_cell`` on or left of the dashed 30-atom line.
 
 * ``one.png`` shows eight Cu(100)/Ni(111) matches. The 27-atom choice
   has distance 0.207462. The 33-atom alternative exceeds the budget.
@@ -71,19 +56,15 @@ of the dashed 30-atom line.
 * ``all.png`` allows (100), (110) and (111) on both sides. Among 189
   matches, four six-atom occurrences tie at 0.071409.
 
-Each front has three distinct points. In ``front.csv``, inspect the
-``budget_choice`` rows for each ``scope``. The occurrence IDs distinguish
-coincident matches. Increasing the budget to 33 or 39 atoms lowers the
-pooled distance to 0.057010 or 0.051411. These are geometric trade-offs.
+Each front has three distinct points. Compare occurrence IDs in the
+``budget_choice`` rows of ``front.csv`` by ``scope``. Budgets of 33 and
+39 atoms lower the pooled distance to 0.057010 and 0.051411.
 
 One study across nine processes
 ---------------------------------
 
-Return to the four-repeat model from lesson 03. Save these files together
-in ``with_project/``, including the helper. Run each command from that folder.
-The layers, search bounds and output path are shared in ``_study.py``.
-For a new study, set ``OUTPUT`` there to a fresh directory before starting
-at 01. Keep it unchanged throughout the sequence.
+Keep these files together in ``with_project/``. Use one fresh ``OUTPUT``
+directory per study throughout the sequence.
 
 * :download:`_study.py <../../examples/with_project/_study.py>` defines the bounds and checks saved inputs.
 * :download:`01_start_study.py <../../examples/with_project/01_start_study.py>`
@@ -103,20 +84,12 @@ at 01. Keep it unchanged throughout the sequence.
    python 03_add_orientations.py
    python 04_compare_saved_searches.py
 
-The first process prepares both bulks at fixed cell with EMT so that
-subsequent calculations have calculator provenance. It saves ``cu-prep`` and
-``ni-prep`` before matching. If interrupted, rerun 01 with unchanged settings
-to reuse verified calculations and search the missing pairs. The project at
-``outputs/cu-ni.calm`` stores each named search separately.
-The second process freezes the signed diagonal occurrence as ``pick``.
-The third adds only missing Cu(110) pairs. A repeat adds zero searches.
-If a pair fails in 01 or 03, the project keeps each completed search
-with full retention. Correct the failed input and repeat that lesson
-with the same bounds. Lesson 04 waits for all four searches.
+In ``outputs/cu-ni.calm``, lesson 01 saves the fixed-cell EMT preparations
+``cu-prep`` and ``ni-prep``. Lesson 02 saves the diagonal occurrence as
+``pick``. Lesson 03 adds missing Cu(110) pairs. Restart 01 or 03 with
+unchanged bounds to reuse verified preparations and complete searches.
 
-To check the fourth lesson from the same directory, reopen the original
-selection and declare all four pairs. This reads the saved searches without
-running the matcher.
+Reopen all four searches for lesson 04 without rematching.
 
 .. code-block:: python
 
@@ -130,68 +103,51 @@ running the matcher.
        )
    print(len(comparison.pareto()), comparison.is_pareto(chosen))
 
-Both versions of lesson 04 write PNGs by default. Set ``make_plots = False``
-in the script before running it to write only the same CSV tables.
+Set ``make_plots = False`` in either lesson 04 for CSV alone. In
+``outputs/comparison/scope-4.csv`` compare ``is_pareto`` with ``pooled_pareto``
+and inspect ``scope-4.png``. Pool only complete, fully retained searches.
+The counts are 2, 1, 2 and 0. Cu(110)/Ni(111) completed with no match.
 
-The four ordered pairs retain 2, 1, 2 and 0 matches. Cu(110)/Ni(111)
-completed with no match. An incomplete or truncated population cannot
-support this comparison. Under ``outputs/``, open ``comparison/scope-4.png`` to see the pooled
-front. In ``comparison/scope-4.csv``, compare the
-original ``is_pareto`` column to ``pooled_pareto``. The one-, two- and
-four-pair fronts contain 2, 3 and 2 occurrences. The 8-atom Cu(110)/Ni(110)
-cell dominates the diagonal pick on size and distance. It does not meet the
-original orientation constraint. The saved pick remains unchanged.
-These objectives cannot establish thermodynamic stability.
+The one-, two- and four-pair fronts contain 2, 3 and 2 occurrences.
+The 8-atom Cu(110)/Ni(110) cell improves both objectives but changes the
+orientation. The saved ``pick`` remains fixed.
 
 Choose a strain partition
 -------------------------
 
-After 02 you can skip the comparison in 03–04. The default route also
-skips 05. To inspect five partitions of the 28-atom model, run
+After 02, skip 03–05 for the fixed route or sample five partitions with
 
 .. code-block:: bash
 
    python 05_scan_strain_partition.py
 
-Both slabs share a coherent in-plane cell. At α = 0 Cu is unstretched in
-plane. At α = 1 Ni is unstretched. At α = 0.5 the magnitudes of their
-principal log strains are equal. The :doc:`partition scan <partition>`
-holds the correspondence, translation and initial gaps fixed.
-
-Inspect ``partition/samples.csv`` under ``outputs/``. The smallest unrelaxed
-total energy per area on this grid is 0.20193843 eV/Å² at α = 0. The area
-changes with α, so even adding a constant to all five total energies can
-change their ordering after division by area. This comparison includes
-bulk energy, samples one translation and omits relaxation. It cannot
-establish an equilibrium strain partition.
+The :doc:`partition scan <partition>` fixes correspondence, shift and gaps.
+In ``outputs/partition/samples.csv`` the lowest unrelaxed density is
+0.20193843 eV/Å² at α = 0 (Cu unstretched). At α = 1 Ni is unstretched.
+The area varies, so a constant energy offset can change the ranking.
+One unrelaxed shift including bulk energy cannot determine equilibrium.
 
 Refine the registry and relax
 -----------------------------
 
-Leave ``USE_SCAN = False`` in ``_study.py`` to start from ``built`` at α = 0.5,
-even after running 05. To use the lowest sampled density instead, run 05
-and set ``USE_SCAN = True`` for 06–09. That route prefixes names with
-``scanned-`` and writes to ``outputs/scanned/``. Both routes preserve the
-original pick and geometry in the same project.
+With ``USE_SCAN = False`` in ``_study.py``, lesson 06 starts from ``built``
+at α = 0.5. To use the best complete scan sample, set ``USE_SCAN = True``
+for 06–09 after running 05. Results use ``scanned-`` names and
+``outputs/scanned/``, preserving the original build.
 
 .. code-block:: bash
 
    python 06_refine_registry.py
    python 07_relax_interface.py
 
-Lesson 06 takes either the initial build or the complete scan's
-``scan.require_best_interface()``. It saves a named registry search.
 Compare the 17 rows in ``registry/samples.csv`` with ``registry/POSCAR``.
-Lesson 07 takes ``registry.require_best_interface()`` and relaxes the atoms
-at fixed cell. If it stops before convergence, inspect the saved
-``relaxation-attempt-1``, increase ``steps`` and rerun 07. The script saves
-``relaxed/POSCAR`` only after meeting the 0.05 eV/Å force target.
+Lesson 07 relaxes ``registry.require_best_interface()`` at fixed cell.
+If unconverged, inspect ``relaxation-attempt-1``, increase ``steps``
+and rerun 07. Only convergence at 0.05 eV/Å permits ``relaxed/POSCAR``.
 
-For each handoff, ``require_source()`` checks geometry and occurrence.
-Pass ``settings`` and ``calculator_uid`` to check those values too.
-A mismatch raises ``calm.UnsupportedOperationError``. To check the exact stored
-evidence, compare ``project.lineage(obj).root_content_id`` with the saved
-name's content ID.
+Use ``require_source()`` with ``settings`` and ``calculator_uid`` to check
+the calculation, geometry and occurrence. For exact stored evidence compare
+``project.lineage(obj).root_content_id`` with the saved name’s content ID.
 
 .. _sec-cu-ni-interfacial-energy:
 
@@ -207,22 +163,16 @@ and default fixed route to use their saved results directly in 09.
    python 08_work_of_adhesion.py
    python 09_interfacial_energy.py
 
-Both use the same converged joined state and identified ASE EMT calculator.
-The first energy lesson saves ``raw``. The other reuses it only after
-``project.check_reuse()`` verifies the exact calculation.
+Both lessons use the same converged EMT state. The first saves ``raw``.
+The second verifies it with ``project.check_reuse()``.
 
-* In ``adhesion.csv``, subtract the joined energy from the sum of the two
-  relaxed slab energies. The isolated slabs have 8 Å of extra vacuum per
-  face. Positive work means joining lowers the energy.
-* In ``interfacial-energy.csv``, subtract the strained bulk energy from the
-  joined energy. Positive excess puts the joined cell above its
-  :ref:`coherently strained bulks <sec-energies-strained-bulk-interface-excess-energy>`.
-  Each periodic parent cell has four formula units. Use the energy per
-  formula unit μ and the counts in the joined cell, 16 Cu and 12 Ni.
-  These references have no free surfaces or vacuum.
+* For ``adhesion.csv`` subtract the joined energy from the relaxed slab
+  totals (8 Å vacuum per face). Positive work favors joining.
+* For ``interfacial-energy.csv`` subtract the :ref:`strained bulk energies <sec-energies-strained-bulk-interface-excess-energy>`
+  from the joined total. Each periodic parent contains four formula units
+  and no vacuum. Scale the energies per formula unit by the joined counts.
 
-For example, to reproduce the fixed-route excess after either energy
-lesson, reopen the calculation from the script directory.
+Reproduce the fixed-route excess from the script directory after either lesson.
 
 .. code-block:: python
 

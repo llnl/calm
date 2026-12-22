@@ -98,3 +98,26 @@ def test_nested_ase_cache_is_invalidated():
     assert a.single_point(calculator=calc)["properties"]["energy"] == 6
     assert b.single_point(calculator=calc)["properties"]["energy"] == 31
     assert child.calls == 2
+
+
+def test_logging_calculator_refreshes_child_and_keeps_log(interface):
+    from ase.calculators.loggingcalc import LoggingCalculator
+    from ase.calculators.mixing import SumCalculator
+
+    def raw(calc):
+        return calm.evaluate_energy(interface, calculator=calc).total_energy_eV
+
+    child = LennardJones(sigma=2.)
+    wrapped = LoggingCalculator(child)
+    first = raw(wrapped)
+    assert first != 0 and raw(wrapped) == pytest.approx(first)
+    child.set(epsilon=2.)
+    assert raw(wrapped) == pytest.approx(2 * first)
+    assert raw(wrapped) == pytest.approx(raw(LennardJones(sigma=2., epsilon=2.)))
+    assert sum(wrapped.energy_evals.values()) == 4
+    assert wrapped.calculator is child
+    frozen = SinglePointCalculator(interface.to_ase(), energy=666.)
+    for bad in (LoggingCalculator(frozen), SumCalculator([LoggingCalculator(frozen)])):
+        with pytest.raises(CalculatorExecutionError, match="SinglePointCalculator"):
+            raw(bad)
+    assert frozen.results["energy"] == 666.

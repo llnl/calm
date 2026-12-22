@@ -17,7 +17,7 @@ def _coordinates(values, size):
 
 def _identity(source, row):
     if hasattr(source, "exact_id"):
-        return (source._scope[0], source.exact_id(), source._search_id, source.ordinal)
+        return (source._scope[0], source.exact_id(), source._search_id, source.search, source.ordinal)
     return row["search"], row["occurrence_id"]
 
 
@@ -108,9 +108,9 @@ class Interactive:
             if view.population != self.population or any(
                 _identity(a, r) != _identity(b, s)
                 for a, r, b, s in zip(
-                    self.data.sources,
+                    self.data.origins or self.data.sources,
                     self.rows,
-                    view.data.sources,
+                    view.data.origins or view.data.sources,
                     view.rows,
                     strict=True,
                 )
@@ -152,7 +152,9 @@ class Interactive:
         self._select(())
 
     def save_selection(self, project, name: str):
-        """Save this nonempty fixed selection from a project inventory or selection."""
+        """Save this nonempty fixed selection from a project comparison, inventory or selection."""
+        if self._indices and self.data.origins:
+            return project.create_selection(name, [self.data.origins[i] for i in self._indices])
         if not self._indices or not hasattr(self.data.sources[0], "exact_id"):
             raise ValueError("Select points in a project candidate view first.")
         return project.create_selection(name, self.selected)

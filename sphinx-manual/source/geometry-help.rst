@@ -1,7 +1,7 @@
 Geometry and project errors
 ===========================
 
-Start with the smallest standalone reproduction. Preserve any project directory that CALM rejects; legacy databases are unsupported and are not migrated.
+Reproduce the problem with the smallest standalone calculation. Keep any rejected project directory intact. CALM leaves unsupported legacy databases unchanged.
 
 .. list-table::
    :header-rows: 1
@@ -26,4 +26,4 @@ Start with the smallest standalone reproduction. Preserve any project directory 
      - Inspect selected faces, ``gap``, ``periodic_gap``, and registry. Both contact separations are normal cell gaps; input surface vacuum is not part of the bicrystal.
      - :doc:`Build and refine <building>`
 
-A geometric match or Pareto result is not a prediction of stable chemistry or experimental preference. Legacy project databases are unsupported; rejection does not migrate or change them.
+Geometric feasibility and Pareto membership alone cannot establish chemical stability or experimental preference.

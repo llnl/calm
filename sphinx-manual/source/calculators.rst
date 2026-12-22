@@ -128,7 +128,24 @@ A ``Potential`` specification should preserve all choices required to reconstruc
        options={"default_dtype": "float64"},
    )
 
-The exact accepted options belong to the provider and installed upstream version. CALM rejects unsupported or ambiguous option ownership rather than silently dropping requested settings.
+Built-in ASE potentials accept inline model settings. EMT takes the Boolean
+``asap_cutoff``. LJ accepts ``epsilon``, ``sigma``, ``rc``, ``ro`` and the Boolean
+``smooth``. Morse accepts ``epsilon``, ``rho0``, ``r0``, ``rcut1`` and ``rcut2``.
+Verified Morse calculations require ASE's standard neighbor list. A custom
+callback permits raw energy evaluation only. Older Morse records lack this
+evidence. Parameter files and restarts are unsupported for built-in ASE models.
+
+A provider alias does not identify model weights. For example, if a MACE
+checkpoint is named ``medium``, use ``./medium`` or its absolute path. Remapping
+a manifest checks the relocated file without changing the calculation.
+
+For LAMMPS, declare potential files in ``files``. The subprocess backend
+stages inputs in a private directory under ``tmp_dir`` or the system temporary
+directory. Use distinct basenames across ``files`` and ``parameters_file`` and
+keep those names free in ``tmp_dir``. Supply ``pair_style`` and ``pair_coeff``
+as run options. For ``pair_modify`` or ``special_bonds``, use explicit commands
+in ``lmpcmds`` with ``backend="lib"``. Library commands must point to the
+files directly. Construction alone does not test the executable or library.
 
 A live ASE calculator can be passed directly to one standalone operation. A ``Potential`` preserves its reconstructible provider specification. Neither necessarily captures external model files or the host environment.
 
@@ -167,6 +184,12 @@ Calculator-backed workflow requirements
      - Energy support
    * - Calculated references
      - The same reconstructible calculator identity required by the selected reference process
+
+Strain scans, registry searches and interface relaxations check recorded
+file digests against the optimized bulks before the first evaluation. A
+changed model or auxiliary file can invalidate a calculation even when the
+calculator UID is unchanged. For borrowed calculators without file digests,
+verify the files independently.
 
 .. _sec-calculators-scientific-compatibility-checklist:
 

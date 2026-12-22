@@ -16,6 +16,14 @@ def main() -> None:
         scan = project.calculate(built, operation="scan_strain_partition", settings=SCAN,
                                  name="strain-scan", reuse=True)
         scan.require_source(built, settings=SCAN)
+        if scan.status != "completed":
+            attempt = next(event["saved_name"] for event in reversed(project.history(scan))
+                           if event.get("requested_name") == "strain-scan")
+            failed = [row for row in scan.to_rows() if row["status"] != "completed"]
+            print(f"Saved {attempt} · {len(scan.points) - len(failed)}/{len(scan.points)} usable")
+            for row in failed:
+                print(f"α = {row['alpha']:g}   {row['failure']}")
+            print("Retry with python 05_scan_strain_partition.py")
         best = scan.require_best_interface()
         rows = scan.to_rows()
         calm.export(rows, root / "partition/samples.csv")
