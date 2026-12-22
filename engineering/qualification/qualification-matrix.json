@@ -126,15 +126,7 @@
             "engineering/qualification/check_public_api_consistency.py"
           ],
           "requires_modules": [
-            "sqlalchemy"
-          ],
-          "timeout_seconds": 60
-        },
-        {
-          "id": "public-table-view-architecture",
-          "command": [
-            "{python}",
-            "engineering/qualification/check_public_table_views.py"
+            "numpy"
           ],
           "timeout_seconds": 60
         },
@@ -149,12 +141,10 @@
             "tests/repository",
             "tests/test_public_api_contract.py",
             "tests/examples/test_public_api_workaround_contract.py",
-            "tests/unit/public/test_material_optimization_workflow_service.py",
             "tests/architecture/test_current_slab_provenance_contract.py",
             "tests/unit/slab/test_oriented_slab_transform_json_conformance.py",
             "tests/unit/slab/test_oriented_slab_transforms_sidecar_contract.py",
-            "tests/unit/interface/test_principal_strain_direction_invariants.py",
-            "tests/unit/project/test_workspace_principal_direction_frames.py"
+            "tests/unit/interface/test_principal_strain_direction_invariants.py"
           ],
           "requires_modules": [
             "pytest"
@@ -164,7 +154,7 @@
       ]
     },
     "persistence": {
-      "description": "Migration, reopen, resume, joined-dataset, campaign, and manifest contracts.",
+      "description": "Schema, reopen, scientific selections, calculation reuse and snapshot storage contracts.",
       "checks": [
         {
           "id": "persistence-reopen-resume-contracts",
@@ -173,19 +163,18 @@
             "-m",
             "pytest",
             "-q",
-            "tests/test_schema_versioning.py",
             "tests/architecture/test_reporting_sidecar_retirement.py",
-            "tests/public/test_project_reproducibility_manifest.py",
-            "tests/public/test_dataset_model_expansion.py",
-            "tests/unit/public/test_campaign_workflow_service.py",
-            "tests/integration/project/test_reference_energy_provenance_roundtrip.py",
-            "tests/architecture/test_dataset_workflow_ownership.py",
-            "tests/unit/public/test_dataset_workflow_service.py",
-            "tests/architecture/test_project_read_model_ownership.py",
-            "tests/unit/public/test_lineage_query_service.py",
-            "tests/unit/public/test_project_health_service.py",
-            "tests/unit/public/test_structure_query_service.py",
-            "tests/integration/project/test_public_lineage_query.py"
+            "tests/unit/project/test_snapshot_storage_m06a.py",
+            "tests/unit/project/test_release_scope.py",
+            "tests/unit/project/test_reuse_p08.py",
+            "tests/unit/project/test_snapshot_project_m06c2.py",
+            "tests/unit/project/test_snapshot_codecs_m06b3b.py",
+            "tests/unit/project/test_snapshot_content_vectors.py",
+            "tests/unit/project/test_named_queries_p04.py",
+            "tests/unit/project/test_selections_p04.py",
+            "tests/unit/project/test_cleanup_p04.py",
+            "tests/unit/project/test_manifest_p07.py",
+            "tests/architecture/test_snapshot_public_api_m08a.py"
           ],
           "requires_modules": [
             "pytest",
@@ -200,6 +189,9 @@
       "checks": [
         {
           "id": "full-dependency-enabled-suite",
+          "env": {
+            "CALM_RUN_CALCULATOR_TUTORIAL": "1"
+          },
           "command": [
             "{python}",
             "-m",
@@ -229,15 +221,15 @@
             "{python}",
             "engineering/qualification/check_pytest_junit.py",
             "{report_dir}/science-junit.xml",
-            "--allow-skipped",
-            "tests/examples/test_current_examples.py::test_numbered_examples_execute_in_order"
+            "--minimum-tests",
+            "2583"
           ],
           "timeout_seconds": 60
         }
       ]
     },
     "examples": {
-      "description": "Two-pass Examples 01-10 execution with process boundaries and manifest verification.",
+      "description": "Two independent passes of the four in-memory and seven project lessons.",
       "checks": [
         {
           "id": "numbered-examples-two-pass",
@@ -252,7 +244,7 @@
           "requires_modules": [
             "ase",
             "spglib",
-            "tensorpotential"
+            "sqlalchemy"
           ],
           "timeout_seconds": 7200
         }
@@ -262,20 +254,66 @@
       "description": "Strict documentation build.",
       "checks": [
         {
-          "id": "mkdocs-strict",
+          "id": "sphinx-strict",
           "command": [
             "{python}",
             "-m",
-            "mkdocs",
-            "build",
-            "--strict",
-            "--site-dir",
+            "sphinx",
+            "-j",
+            "1",
+            "-n",
+            "-W",
+            "--keep-going",
+            "-b",
+            "html",
+            "-d",
+            "{report_dir}/doctrees",
+            "sphinx-manual/source",
             "{report_dir}/site"
           ],
           "requires_modules": [
-            "mkdocs"
+            "sphinx",
+            "pydata_sphinx_theme",
+            "bs4",
+            "ase",
+            "spglib",
+            "scipy"
+          ],
+          "timeout_seconds": 1800
+        },
+        {
+          "id": "add-sphinx-redirects",
+          "command": [
+            "{python}",
+            "engineering/documentation/add_sphinx_redirects.py",
+            "{report_dir}/site"
           ],
           "timeout_seconds": 900
+        },
+        {
+          "id": "check-sphinx-links",
+          "command": [
+            "{python}",
+            "engineering/documentation/check_sphinx_links.py",
+            "{report_dir}/site"
+          ],
+          "timeout_seconds": 900
+        },
+        {
+          "id": "check-sphinx-examples",
+          "command": [
+            "{python}",
+            "engineering/documentation/check_sphinx_examples.py"
+          ],
+          "timeout_seconds": 900,
+          "env": {
+            "MPLBACKEND": "Agg"
+          },
+          "requires_modules": [
+            "sqlalchemy",
+            "pandas",
+            "matplotlib"
+          ]
         }
       ]
     },
@@ -319,22 +357,6 @@
   },
   "cells": [
     {
-      "id": "macos-arm64-py310-core",
-      "platform": "macos",
-      "architecture": "arm64",
-      "python": "3.10",
-      "profiles": [
-        "contracts",
-        "persistence",
-        "science",
-        "examples",
-        "docs",
-        "packaging"
-      ],
-      "required": true,
-      "tier": "primary"
-    },
-    {
       "id": "macos-arm64-py311-core",
       "platform": "macos",
       "architecture": "arm64",
@@ -365,22 +387,6 @@
       ],
       "required": true,
       "tier": "primary"
-    },
-    {
-      "id": "linux-x86_64-py310-core",
-      "platform": "linux",
-      "architecture": "x86_64",
-      "python": "3.10",
-      "profiles": [
-        "contracts",
-        "persistence",
-        "science",
-        "examples",
-        "docs",
-        "packaging"
-      ],
-      "required": true,
-      "tier": "secondary"
     },
     {
       "id": "linux-x86_64-py311-core",
@@ -476,7 +482,6 @@
   ],
   "qualification_contract": {
     "python_minors": [
-      "3.10",
       "3.11",
       "3.12"
     ],
@@ -495,19 +500,11 @@
       "docs",
       "packaging"
     ],
-    "package_version": "1.0.0",
-    "requires_python": ">=3.10,<3.13",
-    "base_install": "numpy + SQLAlchemy; all 34 top-level exports, project create/reopen, and manifest verification",
-    "install_qualified_extras": [
-      "science",
-      "dataframe",
-      "plot",
-      "viz"
-    ],
-    "maintainer_extras": [
-      "dev",
-      "docs"
-    ],
+    "package_version": "2.0.0",
+    "requires_python": ">=3.11,<3.13",
+    "base_install": "One install for in-memory modeling, saved projects, pandas tables, and Matplotlib plots",
+    "install_qualified_extras": [],
+    "maintainer_extras": ["dev"],
     "dependency_tracks": [
       "current",
       "minimum-direct"
@@ -526,7 +523,6 @@
   "evidence_distributions": [
     "calm",
     "numpy",
-    "sqlalchemy",
     "scipy",
     "ase",
     "spglib",
@@ -535,7 +531,7 @@
     "pytest",
     "pytest-timeout",
     "ruff",
-    "mkdocs",
+    "sphinx",
     "build",
     "twine",
     "tomli",

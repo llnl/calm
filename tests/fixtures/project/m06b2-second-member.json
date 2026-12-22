@@ -1,0 +1,160 @@
+{
+  "second_member_source": "bf1ce1f3b872abd441a1c60f2c5d779ce74d9a9b M06B2 search_result[1] on macOS arm64, same surface edges as member 0. Member 0 and collection exactly reproduced both historical vectors.",
+  "second_member_payload": {
+    "recipe": {
+      "supercell_a": {
+        "k": 1,
+        "N_tot": [[1,0],[0,1]],
+        "R_sup": [[1.0,-2.6904117691557342e-17],[2.6904117691557342e-17,1.0]],
+        "hnf_key_pg": [1,0,0,1],
+        "cond": 1.0,
+        "S_red": [[2.88741902660545,-1.5536692263326992e-16],[0.0,2.88741902660545]],
+        "G_red": [[8.337188635203164,-4.486094085164405e-16],[-4.486094085164405e-16,8.337188635203164]],
+        "gauge_orientation": "proper"
+      },
+      "supercell_b": {
+        "k": 1,
+        "N_tot": [[-1,0],[0,-1]],
+        "R_sup": [[-1.0,1.8053659788614902e-17],[-1.8053659788614902e-17,-1.0]],
+        "hnf_key_pg": [1,0,0,1],
+        "cond": 1.0,
+        "S_red": [[3.29066902457575,-1.188172380932477e-16],[0.0,3.29066902457575]],
+        "G_red": [[10.828502629302319,-3.9098820497909203e-16],[-3.9098820497909203e-16,10.828502629302319]],
+        "gauge_orientation": "proper"
+      },
+      "rotation_a": {
+        "dtype": "<f8",
+        "shape": [2,2],
+        "values": [1.0,-2.6904117691557342e-17,2.6904117691557342e-17,1.0]
+      },
+      "rotation_b": {
+        "dtype": "<f8",
+        "shape": [2,2],
+        "values": [-1.0,1.8053659788614902e-17,-1.8053659788614902e-17,-1.0]
+      },
+      "pair_identity": {
+        "key_version": 1,
+        "primitive_pair_key": [-1,0,0,-1,1,0,0,1],
+        "pair_symmetry_policy": "full",
+        "correspondence_orientation": "proper",
+        "material_exchange_identified": false
+      },
+      "source_provenance": {
+        "source_count": 508,
+        "minimum_source_indices": [1,1],
+        "source_index_pairs": [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11],[12,12]],
+        "repeat_indices": [1,2,3,4,5,6,7,8,9,10,11,12],
+        "representative_source_H_A": [[1,0],[0,1]],
+        "representative_source_H_B": [[1,0],[0,1]],
+        "representative_source_N_A": [[1,0],[0,1]],
+        "representative_source_N_B": [[1,0],[0,1]],
+        "representative_correspondence_U_B": [[-1,0],[0,-1]],
+        "representative_source_pair_matrix": [[1,0],[0,1],[-1,0],[0,-1]],
+        "representative_source_right_factor": [[1,0],[0,1]]
+      },
+      "identity_recipe": {
+        "surface_a_scientific_id": "science:surface:v1:d60c9f9c08ef7a76e0d910be3949ca39426377affbaff2bda47dfa317030845e",
+        "surface_b_scientific_id": "science:surface:v1:1d61c5e4c77e6a69389cab9606e057496c429dbc3d1a7489a442d664821d091e",
+        "material_a_scientific_id": "science:material:v1:37a6ec6bbbe10eb4bbbe4b3688272f19dc2cc79ea95cc776da312f116bf21dab",
+        "material_b_scientific_id": "science:material:v1:26f6ae18a848535fcad67ba2c62fd743228520c4926f34694fe36067e2b529ad",
+        "contact_roles": [{"version":2,"scheme":"decorated_periodic_halfspace_v2","orientation":"plus_surface_normal","digest":"sha256:24cbbd95e317ccfbae9fe86dd129c1f41c487403029581471370997acffe7c62"},{"version":2,"scheme":"decorated_periodic_halfspace_v2","orientation":"minus_surface_normal","digest":"sha256:6f34889b373c9fff619d1383075f9d4319b26ae620c3fa260fc3000a2cf9221a"}],
+        "surface_a_miller": [1,0,0],
+        "surface_b_miller": [1,0,0],
+        "surface_a_transforms": {"version":1,"hkl":[1,0,0],"U":[[0.0,0.7071067811865476,0.7071067811865476],[0.0,-0.7071067811865476,0.7071067811865476],[1.0,0.0,0.0]],"layers":4,"S_conv_to_surface_col":[[0,0,4],[1,0,0],[0,1,0]],"U_inplane_col":[[1,0,0],[0,1,0],[0,0,1]],"P_supercell_row":[[1,0,0],[0,1,-1],[0,0,4]],"R_conv_to_slab":[[0.0,0.7071067811865476,0.7071067811865476],[0.0,-0.7071067811865476,0.7071067811865476],[1.0,0.0,0.0]],"R_slab_to_conv":[[0.0,0.0,1.0],[0.7071067811865476,-0.7071067811865476,0.0],[0.7071067811865476,0.7071067811865476,0.0]],"R_align":[[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,0.0,1.0]],"M_conv_to_slab_cart":[[0.0,0.7071067811865476,0.7071067811865476],[0.0,-0.7071067811865476,0.7071067811865476],[1.0,0.0,0.0]],"M_slab_to_conv_cart":[[0.0,0.0,1.0],[0.7071067811865476,-0.7071067811865476,0.0],[0.7071067811865476,0.7071067811865476,0.0]],"supercell_reference":"primitive","miller_primitive":[0,1,1],"construction_controls":{"policy":"bounded_surface_gauges","policy_version":1,"construction_path":"primitive_bulk","primitive_max_denominator":12,"primitive_reduction_max_iter":100,"stacking_search_radius":2,"stacking_boundary_policy":"fail_if_best_candidate_is_on_boundary","c_tilt_enabled":true,"c_tilt_search":6,"c_tilt_singular_tolerance":1e-12,"c_tilt_boundary_policy":"fail_if_best_candidate_is_on_boundary"},"L_c_tilt_row":[[1,0,0],[0,1,0],[-2,2,1]],"c_tilt_mn":[-2,2],"vacuum_info":{"vacuum_per_side":15.0,"center":true,"unwrap_first":false,"unwrap_boundary_shift_z":0.0,"Lz_old":8.166854295359094,"Lz_new":36.12514072151932,"slab_thickness_z":6.125140721519321,"translation_applied_z":13.979143213080114,"c_inplane_before":[0.0,0.0],"c_inplane_after":[0.0,0.0],"c_xy_norm_before":0.0,"c_xy_norm_after":0.0,"c_xy_norm":0.0,"orthogonal_vacuum_axis":true,"cell_policy":"interface_ready_slab_cell","cell_policy_version":1,"canonicalization_mode":"already_orthogonal","canonicalization_applies_physical_strain":false,"interface_ready":true}},
+        "surface_b_transforms": {"version":1,"hkl":[1,0,0],"U":[[0.0,0.7071067811865476,0.7071067811865476],[0.0,-0.7071067811865476,0.7071067811865476],[1.0,0.0,0.0]],"layers":4,"S_conv_to_surface_col":[[0,0,4],[1,0,0],[0,1,0]],"U_inplane_col":[[1,0,0],[0,1,0],[0,0,1]],"P_supercell_row":[[1,0,0],[0,1,-1],[0,0,4]],"R_conv_to_slab":[[0.0,0.7071067811865476,0.7071067811865476],[0.0,-0.7071067811865476,0.7071067811865476],[1.0,0.0,0.0]],"R_slab_to_conv":[[0.0,0.0,1.0],[0.7071067811865476,-0.7071067811865476,0.0],[0.7071067811865476,0.7071067811865476,0.0]],"R_align":[[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,0.0,1.0]],"M_conv_to_slab_cart":[[0.0,0.7071067811865476,0.7071067811865476],[0.0,-0.7071067811865476,0.7071067811865476],[1.0,0.0,0.0]],"M_slab_to_conv_cart":[[0.0,0.0,1.0],[0.7071067811865476,-0.7071067811865476,0.0],[0.7071067811865476,0.7071067811865476,0.0]],"supercell_reference":"primitive","miller_primitive":[0,1,1],"construction_controls":{"policy":"bounded_surface_gauges","policy_version":1,"construction_path":"primitive_bulk","primitive_max_denominator":12,"primitive_reduction_max_iter":100,"stacking_search_radius":2,"stacking_boundary_policy":"fail_if_best_candidate_is_on_boundary","c_tilt_enabled":true,"c_tilt_search":6,"c_tilt_singular_tolerance":1e-12,"c_tilt_boundary_policy":"fail_if_best_candidate_is_on_boundary"},"L_c_tilt_row":[[1,0,0],[0,1,0],[-2,2,1]],"c_tilt_mn":[-2,2],"vacuum_info":{"vacuum_per_side":15.0,"center":true,"unwrap_first":false,"unwrap_boundary_shift_z":0.0,"Lz_old":9.307417527672138,"Lz_new":38.143990336713124,"slab_thickness_z":8.143990336713122,"translation_applied_z":14.418286404520492,"c_inplane_before":[0.0,0.0],"c_inplane_after":[0.0,0.0],"c_xy_norm_before":0.0,"c_xy_norm_after":0.0,"c_xy_norm":0.0,"orthogonal_vacuum_axis":true,"cell_policy":"interface_ready_slab_cell","cell_policy_version":1,"canonicalization_mode":"already_orthogonal","canonicalization_applies_physical_strain":false,"interface_ready":true}},
+        "supercell_a": {"N_tot":{"__calm_array_v1__":{"dtype":"<i8","shape":[2,2],"values":[1,0,0,1]}},"R_sup":{"__calm_array_v1__":{"dtype":"<f8","shape":[2,2],"values":[1.0,-2.6904117691557342e-17,2.6904117691557342e-17,1.0]}}},
+        "supercell_b": {"N_tot":{"__calm_array_v1__":{"dtype":"<i8","shape":[2,2],"values":[-1,0,0,-1]}},"R_sup":{"__calm_array_v1__":{"dtype":"<f8","shape":[2,2],"values":[-1.0,1.8053659788614902e-17,-1.8053659788614902e-17,-1.0]}}},
+        "pair_identity": {"key_version":1,"primitive_pair_key":[-1,0,0,-1,1,0,0,1],"pair_symmetry_policy":"full","correspondence_orientation":"proper","material_exchange_identified":false},
+        "identity_algorithm": "primitive_coupled_pair_v2"
+      },
+      "metrics": {
+        "d_cell": 0.36975423174172034,
+        "d_area": 0.36975423174172034,
+        "d_shape": 0.0,
+        "d_size": 0.0,
+        "rel_da": 0.13054200413773714,
+        "rel_db": 0.13054200413773714,
+        "d_gamma_deg": 0.0
+      },
+      "prototype_group_key": "proto:v3:48821055c149afc6a6aaabd5fc6932d8264f8453d83384cc7e0aab992e27c70a",
+      "n_atoms_estimate": 20,
+      "principal_strains": {
+        "dtype": "<f8",
+        "shape": [2],
+        "values": [0.13072786231849623,0.13072786231849623]
+      },
+      "miller_a": [1,0,0],
+      "miller_b": [1,0,0],
+      "k_a": 1,
+      "k_b": 1,
+      "buildable": true,
+      "buildability_reason": null,
+      "pareto_policy": "strain_size_pareto",
+      "pareto_policy_version": 1,
+      "pareto_population_scope": "full_admitted_canonical_pre_rank_pre_truncation",
+      "pareto_population_size": 60
+    },
+    "origin": {
+      "search_id": "science:search:v1:3891292bf22f6ba699d3e31c43661b3605d4cc9bc08c02ffaa8934bee267a28f",
+      "settings": {
+        "max_principal_strain": 0.15,
+        "max_atoms": 1000,
+        "max_supercell_index": 12,
+        "max_candidates": 8,
+        "mismatch_weight": 0.5,
+        "cond_max": 1000000.0,
+        "surface_symmetry_mode": "discover",
+        "surface_symprec": 1e-05,
+        "surface_angle_tolerance": 1e-08,
+        "surface_metric_tolerance": 1e-05
+      },
+      "source_provenance": {
+        "source_count": 508,
+        "minimum_source_indices": [1,1],
+        "source_index_pairs": [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11],[12,12]],
+        "repeat_indices": [1,2,3,4,5,6,7,8,9,10,11,12],
+        "representative_source_H_A": [[1,0],[0,1]],
+        "representative_source_H_B": [[1,0],[0,1]],
+        "representative_source_N_A": [[1,0],[0,1]],
+        "representative_source_N_B": [[1,0],[0,1]],
+        "representative_correspondence_U_B": [[-1,0],[0,-1]],
+        "representative_source_pair_matrix": [[1,0],[0,1],[-1,0],[0,-1]],
+        "representative_source_right_factor": [[1,0],[0,1]]
+      },
+      "rank": 1,
+      "ordinal": 1,
+      "score": 0.4357595410616544,
+      "is_pareto": true,
+      "pareto_rank": 0,
+      "pareto_d_cell_key": 369754231742,
+      "population_size": 60,
+      "accepted_correspondences": 1392,
+      "retained_count": 8,
+      "population_digest": "c5cbdb7deb3ba5026a8ae22035de8213097fbe6129c365e4327d22deafe6d09e"
+    },
+    "occurrence": {
+      "search_request_id": "science:search_request:v1:98b750de4df3cfe6f935853cc099a09c4f2bcf2979ca823dd44322429e8493cc",
+      "candidate_id": "science:candidate:v1:d460248c15bfb38391728561489a1e764f1aecee785d03d4c5812f93dda27b39",
+      "ordinal": 1,
+      "origin_rank": 1,
+      "source_witness": {
+        "source_count": 508,
+        "minimum_source_indices": [1,1],
+        "source_index_pairs": [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11],[12,12]],
+        "repeat_indices": [1,2,3,4,5,6,7,8,9,10,11,12],
+        "representative_source_H_A": [[1,0],[0,1]],
+        "representative_source_H_B": [[1,0],[0,1]],
+        "representative_source_N_A": [[1,0],[0,1]],
+        "representative_source_N_B": [[1,0],[0,1]],
+        "representative_correspondence_U_B": [[-1,0],[0,-1]],
+        "representative_source_pair_matrix": [[1,0],[0,1],[-1,0],[0,-1]],
+        "representative_source_right_factor": [[1,0],[0,1]]
+      },
+      "search_id": "science:search:v1:3891292bf22f6ba699d3e31c43661b3605d4cc9bc08c02ffaa8934bee267a28f"
+    },
+    "rank": 1,
+    "scientific_id": "science:candidate:v1:d460248c15bfb38391728561489a1e764f1aecee785d03d4c5812f93dda27b39",
+    "occurrence_id": "science:occurrence:v1:e70a7e079a114bab8542aecf31538490f82bc43b432fa4e093fb91c4a84f8755",
+    "search_request_id": "science:search_request:v1:98b750de4df3cfe6f935853cc099a09c4f2bcf2979ca823dd44322429e8493cc"
+  }
+}

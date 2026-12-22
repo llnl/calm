@@ -1,0 +1,9280 @@
+{
+  "case": {
+    "id": "B01-W01-LiF100-Li2O100",
+    "ordered_surfaces": {
+      "A": {
+        "contact_face": "top",
+        "material": "LiF",
+        "miller": [
+          1,
+          0,
+          0
+        ],
+        "shift": 0,
+        "termination": "LiF"
+      },
+      "B": {
+        "contact_face": "bottom",
+        "material": "Li2O",
+        "miller": [
+          1,
+          0,
+          0
+        ],
+        "shift": 1,
+        "termination": "O"
+      }
+    },
+    "population_scope": "one ordered tutorial interface search; not the nine B05 pairs"
+  },
+  "comparison_policy": {
+    "discrete": "Exact under coupled-v2/full pair symmetry, proper correspondence orientation, no material exchange; compare integer maps, keys, policy, source/repeat witnesses, counts, order and Pareto flags exactly. Legacy v2 persisted prototype UIDs are historical storage IDs, not target scientific identities.",
+    "identities": "Do not compare legacy database prototype UIDs or display candidate IDs. The v3 coupled prototype keys and pair identities are retained as grouping evidence; exact pair map and source witnesses are the stable assertions.",
+    "numerical": "Existing well-conditioned SPD/Hencky invariant assertions justify absolute 2e-12 for those named dimensionless assertions only. Candidate metrics remain full precision captured values; no blanket matching-metric tolerance is assigned without a directly applicable independent oracle. Pareto d_cell quantization is the exact existing 12-decimal policy, not a comparison tolerance."
+  },
+  "complete_population": {
+    "admitted_descriptions": 1392,
+    "enumeration_vs_retention_distinction": "audit final classes are the complete admitted canonical search population; candidate rows are post-ranking retained rows. Candidate population is complete for this case only because admitted count equals retained count; max_candidates is 500.",
+    "final_admitted_coupled_classes": 60,
+    "is_truncated": false,
+    "retained_candidates": 60
+  },
+  "enumeration_audit": {
+    "identity_reduction": {
+      "admitted_descriptions": 1392,
+      "unique_admitted_common_right_classes": 792,
+      "unique_admitted_primitive_pairs": 1024,
+      "unique_admitted_source_pairs": 1392,
+      "unique_final_pair_classes": 60
+    },
+    "implementation": "primitive_coupled_pair_v2",
+    "k_max": 12,
+    "pairs": [
+      {
+        "area_bound_rejected": 0,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 4,
+        "correspondence_column_pairs_tested": 16,
+        "correspondence_domains": 1,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 1,
+        "k": 1,
+        "member_pairs_expanded": 1,
+        "nonprimitive_repetitions": 0,
+        "orbit_pairs_considered": 1,
+        "orbit_prefilter_admitted": 1,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 0,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 1,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 3,
+        "strain_admissible_correspondences": 4,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 4,
+        "unique_source_pairs_primitiveized": 4
+      },
+      {
+        "area_bound_rejected": 2,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 12,
+        "correspondence_column_pairs_tested": 48,
+        "correspondence_domains": 5,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 1,
+        "k": 2,
+        "member_pairs_expanded": 5,
+        "nonprimitive_repetitions": 12,
+        "orbit_pairs_considered": 4,
+        "orbit_prefilter_admitted": 2,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 2,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 0,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 12,
+        "strain_admissible_correspondences": 12,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 12,
+        "unique_source_pairs_primitiveized": 12
+      },
+      {
+        "area_bound_rejected": 3,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 16,
+        "correspondence_column_pairs_tested": 64,
+        "correspondence_domains": 8,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 2,
+        "k": 3,
+        "member_pairs_expanded": 8,
+        "nonprimitive_repetitions": 16,
+        "orbit_pairs_considered": 8,
+        "orbit_prefilter_admitted": 2,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 6,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 0,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 16,
+        "strain_admissible_correspondences": 16,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 24,
+        "unique_source_pairs_primitiveized": 16
+      },
+      {
+        "area_bound_rejected": 5,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 28,
+        "correspondence_column_pairs_tested": 128,
+        "correspondence_domains": 13,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 2,
+        "k": 4,
+        "member_pairs_expanded": 13,
+        "nonprimitive_repetitions": 28,
+        "orbit_pairs_considered": 24,
+        "orbit_prefilter_admitted": 4,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 20,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 0,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 28,
+        "strain_admissible_correspondences": 28,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 36,
+        "unique_source_pairs_primitiveized": 28
+      },
+      {
+        "area_bound_rejected": 6,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 48,
+        "correspondence_column_pairs_tested": 336,
+        "correspondence_domains": 18,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 3,
+        "k": 5,
+        "member_pairs_expanded": 18,
+        "nonprimitive_repetitions": 24,
+        "orbit_pairs_considered": 27,
+        "orbit_prefilter_admitted": 5,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 22,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 3,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 45,
+        "strain_admissible_correspondences": 48,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 104,
+        "unique_source_pairs_primitiveized": 48
+      },
+      {
+        "area_bound_rejected": 8,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 56,
+        "correspondence_column_pairs_tested": 432,
+        "correspondence_domains": 36,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 3,
+        "k": 6,
+        "member_pairs_expanded": 36,
+        "nonprimitive_repetitions": 48,
+        "orbit_pairs_considered": 60,
+        "orbit_prefilter_admitted": 6,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 54,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 1,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 55,
+        "strain_admissible_correspondences": 56,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 144,
+        "unique_source_pairs_primitiveized": 56
+      },
+      {
+        "area_bound_rejected": 9,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 56,
+        "correspondence_column_pairs_tested": 368,
+        "correspondence_domains": 36,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 4,
+        "k": 7,
+        "member_pairs_expanded": 36,
+        "nonprimitive_repetitions": 32,
+        "orbit_pairs_considered": 45,
+        "orbit_prefilter_admitted": 5,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 40,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 2,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 54,
+        "strain_admissible_correspondences": 56,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 144,
+        "unique_source_pairs_primitiveized": 56
+      },
+      {
+        "area_bound_rejected": 11,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 140,
+        "correspondence_column_pairs_tested": 944,
+        "correspondence_domains": 83,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 4,
+        "k": 8,
+        "member_pairs_expanded": 83,
+        "nonprimitive_repetitions": 60,
+        "orbit_pairs_considered": 126,
+        "orbit_prefilter_admitted": 13,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 113,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 6,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 134,
+        "strain_admissible_correspondences": 140,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 380,
+        "unique_source_pairs_primitiveized": 140
+      },
+      {
+        "area_bound_rejected": 13,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 128,
+        "correspondence_column_pairs_tested": 1184,
+        "correspondence_domains": 78,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 4,
+        "k": 9,
+        "member_pairs_expanded": 78,
+        "nonprimitive_repetitions": 52,
+        "orbit_pairs_considered": 100,
+        "orbit_prefilter_admitted": 11,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 89,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 7,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 121,
+        "strain_admissible_correspondences": 128,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 448,
+        "unique_source_pairs_primitiveized": 128
+      },
+      {
+        "area_bound_rejected": 14,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 280,
+        "correspondence_column_pairs_tested": 2016,
+        "correspondence_domains": 140,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 5,
+        "k": 10,
+        "member_pairs_expanded": 140,
+        "nonprimitive_repetitions": 144,
+        "orbit_pairs_considered": 189,
+        "orbit_prefilter_admitted": 19,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 170,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 10,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 270,
+        "strain_admissible_correspondences": 280,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 712,
+        "unique_source_pairs_primitiveized": 280
+      },
+      {
+        "area_bound_rejected": 16,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 200,
+        "correspondence_column_pairs_tested": 2176,
+        "correspondence_domains": 108,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 5,
+        "k": 11,
+        "member_pairs_expanded": 108,
+        "nonprimitive_repetitions": 48,
+        "orbit_pairs_considered": 104,
+        "orbit_prefilter_admitted": 12,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 92,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 11,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 189,
+        "strain_admissible_correspondences": 200,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 760,
+        "unique_source_pairs_primitiveized": 200
+      },
+      {
+        "area_bound_rejected": 17,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 424,
+        "correspondence_column_pairs_tested": 3472,
+        "correspondence_domains": 252,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 6,
+        "k": 12,
+        "member_pairs_expanded": 252,
+        "nonprimitive_repetitions": 136,
+        "orbit_pairs_considered": 407,
+        "orbit_prefilter_admitted": 30,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 377,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 19,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 405,
+        "strain_admissible_correspondences": 424,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 1288,
+        "unique_source_pairs_primitiveized": 424
+      }
+    ],
+    "schema": "calm.coupled_match_enumeration_audit/v2",
+    "search_space": {
+      "area_admissible_hnf_pairs": 6632,
+      "atom_lower_bound_admissible_hnf_pairs": 6632,
+      "orbit_prefilter_surviving_hnf_pairs": 778,
+      "raw_hnf_pairs": 16129,
+      "searchable_hnf_pairs": 16129
+    },
+    "surface_A": [
+      {
+        "admitted_members": 1,
+        "comparison_orbits": 1,
+        "comparison_symmetry_reduction": 0,
+        "condition_rejected": 0,
+        "hnf_generated": 1,
+        "k": 1,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 3,
+        "comparison_orbits": 2,
+        "comparison_symmetry_reduction": 1,
+        "condition_rejected": 0,
+        "hnf_generated": 3,
+        "k": 2,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 4,
+        "comparison_orbits": 2,
+        "comparison_symmetry_reduction": 2,
+        "condition_rejected": 0,
+        "hnf_generated": 4,
+        "k": 3,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 7,
+        "comparison_orbits": 4,
+        "comparison_symmetry_reduction": 3,
+        "condition_rejected": 0,
+        "hnf_generated": 7,
+        "k": 4,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 6,
+        "comparison_orbits": 3,
+        "comparison_symmetry_reduction": 3,
+        "condition_rejected": 0,
+        "hnf_generated": 6,
+        "k": 5,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 12,
+        "comparison_orbits": 5,
+        "comparison_symmetry_reduction": 7,
+        "condition_rejected": 0,
+        "hnf_generated": 12,
+        "k": 6,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 8,
+        "comparison_orbits": 3,
+        "comparison_symmetry_reduction": 5,
+        "condition_rejected": 0,
+        "hnf_generated": 8,
+        "k": 7,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 15,
+        "comparison_orbits": 7,
+        "comparison_symmetry_reduction": 8,
+        "condition_rejected": 0,
+        "hnf_generated": 15,
+        "k": 8,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 13,
+        "comparison_orbits": 5,
+        "comparison_symmetry_reduction": 8,
+        "condition_rejected": 0,
+        "hnf_generated": 13,
+        "k": 9,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 18,
+        "comparison_orbits": 7,
+        "comparison_symmetry_reduction": 11,
+        "condition_rejected": 0,
+        "hnf_generated": 18,
+        "k": 10,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 12,
+        "comparison_orbits": 4,
+        "comparison_symmetry_reduction": 8,
+        "condition_rejected": 0,
+        "hnf_generated": 12,
+        "k": 11,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 28,
+        "comparison_orbits": 11,
+        "comparison_symmetry_reduction": 17,
+        "condition_rejected": 0,
+        "hnf_generated": 28,
+        "k": 12,
+        "reduction_failed": 0
+      }
+    ],
+    "surface_B": [
+      {
+        "admitted_members": 1,
+        "comparison_orbits": 1,
+        "comparison_symmetry_reduction": 0,
+        "condition_rejected": 0,
+        "hnf_generated": 1,
+        "k": 1,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 3,
+        "comparison_orbits": 2,
+        "comparison_symmetry_reduction": 1,
+        "condition_rejected": 0,
+        "hnf_generated": 3,
+        "k": 2,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 4,
+        "comparison_orbits": 2,
+        "comparison_symmetry_reduction": 2,
+        "condition_rejected": 0,
+        "hnf_generated": 4,
+        "k": 3,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 7,
+        "comparison_orbits": 4,
+        "comparison_symmetry_reduction": 3,
+        "condition_rejected": 0,
+        "hnf_generated": 7,
+        "k": 4,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 6,
+        "comparison_orbits": 3,
+        "comparison_symmetry_reduction": 3,
+        "condition_rejected": 0,
+        "hnf_generated": 6,
+        "k": 5,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 12,
+        "comparison_orbits": 5,
+        "comparison_symmetry_reduction": 7,
+        "condition_rejected": 0,
+        "hnf_generated": 12,
+        "k": 6,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 8,
+        "comparison_orbits": 3,
+        "comparison_symmetry_reduction": 5,
+        "condition_rejected": 0,
+        "hnf_generated": 8,
+        "k": 7,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 15,
+        "comparison_orbits": 7,
+        "comparison_symmetry_reduction": 8,
+        "condition_rejected": 0,
+        "hnf_generated": 15,
+        "k": 8,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 13,
+        "comparison_orbits": 5,
+        "comparison_symmetry_reduction": 8,
+        "condition_rejected": 0,
+        "hnf_generated": 13,
+        "k": 9,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 18,
+        "comparison_orbits": 7,
+        "comparison_symmetry_reduction": 11,
+        "condition_rejected": 0,
+        "hnf_generated": 18,
+        "k": 10,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 12,
+        "comparison_orbits": 4,
+        "comparison_symmetry_reduction": 8,
+        "condition_rejected": 0,
+        "hnf_generated": 12,
+        "k": 11,
+        "reduction_failed": 0
+      },
+      {
+        "admitted_members": 28,
+        "comparison_orbits": 11,
+        "comparison_symmetry_reduction": 17,
+        "condition_rejected": 0,
+        "hnf_generated": 28,
+        "k": 12,
+        "reduction_failed": 0
+      }
+    ],
+    "surface_symmetry_A": {
+      "angle_tolerance": 1e-08,
+      "backend": "spglib",
+      "backend_version": "2.8.0",
+      "failure_message": null,
+      "failure_type": null,
+      "max_metric_residual": 1.0761647076622935e-16,
+      "metric_tolerance": 1e-05,
+      "mode": "discover",
+      "operation_count": 8,
+      "policy": "validated_surface_pointgroup",
+      "policy_version": 1,
+      "status": "discovered",
+      "symprec": 1e-05
+    },
+    "surface_symmetry_B": {
+      "angle_tolerance": 1e-08,
+      "backend": "spglib",
+      "backend_version": "2.8.0",
+      "failure_message": null,
+      "failure_type": null,
+      "max_metric_residual": 7.221463915445961e-17,
+      "metric_tolerance": 1e-05,
+      "mode": "discover",
+      "operation_count": 8,
+      "policy": "validated_surface_pointgroup",
+      "policy_version": 1,
+      "status": "discovered",
+      "symprec": 1e-05
+    },
+    "totals": {
+      "pairs": {
+        "area_bound_rejected": 104,
+        "atom_lower_bound_rejected": 0,
+        "candidates_admitted": 1392,
+        "correspondence_column_pairs_tested": 11184,
+        "correspondence_domains": 778,
+        "correspondence_limit_failures": 0,
+        "index_pairs_scheduled": 40,
+        "member_pairs_expanded": 778,
+        "nonprimitive_repetitions": 600,
+        "orbit_pairs_considered": 1095,
+        "orbit_prefilter_admitted": 110,
+        "orbit_prefilter_inconclusive": 0,
+        "orbit_prefilter_rejected": 985,
+        "primitive_atom_rejected": 0,
+        "primitive_classes_created": 60,
+        "primitiveization_cache_hits": 0,
+        "sources_aggregated_by_pair_key": 1332,
+        "strain_admissible_correspondences": 1392,
+        "strict_strain_rejected": 0,
+        "unimodular_correspondences_tested": 4056,
+        "unique_source_pairs_primitiveized": 1392
+      },
+      "surface_A": {
+        "admitted_members": 127,
+        "comparison_orbits": 54,
+        "comparison_symmetry_reduction": 73,
+        "condition_rejected": 0,
+        "hnf_generated": 127,
+        "reduction_failed": 0
+      },
+      "surface_B": {
+        "admitted_members": 127,
+        "comparison_orbits": 54,
+        "comparison_symmetry_reduction": 73,
+        "condition_rejected": 0,
+        "hnf_generated": 127,
+        "reduction_failed": 0
+      }
+    }
+  },
+  "environment": {
+    "SQLAlchemy": "2.1.10",
+    "ase": "3.30.0",
+    "calm_distribution": "1.0.0 editable from tagged source",
+    "fft_backend": null,
+    "mpi_backend": null,
+    "name": "calm-v1-baseline",
+    "numpy": "2.5.5",
+    "python": "3.12.16",
+    "scipy": "1.18.1",
+    "spglib": "2.8.0"
+  },
+  "fixture_sha256": "8cc12fe127ed55a37d4b23a8f650812b800d7205b146edb9f373da572b9f70bc",
+  "schema": "calm.matching_b01_m02a_fixture.v1",
+  "search": {
+    "effective_settings": {
+      "cond_max": 1000000.0,
+      "max_atoms": 1000,
+      "max_candidates": 500,
+      "max_principal_strain": 0.15,
+      "max_supercell_index": 12,
+      "mismatch_weight": 0.5,
+      "surface_angle_tolerance": 1e-08,
+      "surface_metric_tolerance": 1e-05,
+      "surface_symmetry_mode": "discover",
+      "surface_symprec": 1e-05
+    },
+    "retained_candidates": [
+      {
+        "d_area": 0.054181595117068625,
+        "d_cell": 0.054181595117068625,
+        "d_shape": 0.0,
+        "d_size": 1.4816045409242156,
+        "is_pareto": true,
+        "match_score": 0.2532191421502535,
+        "n_atoms_estimate": 88,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -2,
+            -5,
+            1,
+            0,
+            -2,
+            -4,
+            0,
+            2
+          ]
+        },
+        "pareto_d_cell_key": 54181595117,
+        "pareto_rank": 1,
+        "rank": 0,
+        "source_provenance": {
+          "minimum_source_indices": [
+            5,
+            4
+          ],
+          "repeat_indices": [
+            1,
+            2
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              0,
+              -2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 32,
+          "source_index_pairs": [
+            [
+              5,
+              4
+            ],
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            0
+          ],
+          [
+            0,
+            -2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.36975423174172034,
+        "d_cell": 0.36975423174172034,
+        "d_shape": 0.0,
+        "d_size": 0.0,
+        "is_pareto": true,
+        "match_score": 0.4357595410616544,
+        "n_atoms_estimate": 20,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -1,
+            0,
+            0,
+            -1,
+            1,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 369754231742,
+        "pareto_rank": 0,
+        "rank": 1,
+        "source_provenance": {
+          "minimum_source_indices": [
+            1,
+            1
+          ],
+          "repeat_indices": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 508,
+          "source_index_pairs": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              8,
+              8
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              11,
+              11
+            ],
+            [
+              12,
+              12
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -1
+          ]
+        ]
+      },
+      {
+        "d_area": 0.037089656771187605,
+        "d_cell": 0.14099606303756546,
+        "d_shape": 0.13603031703516918,
+        "d_size": 2.322387720290225,
+        "is_pareto": false,
+        "match_score": 0.4629924046201326,
+        "n_atoms_estimate": 204,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -8,
+            -6,
+            -6,
+            -3,
+            9,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 140996063038,
+        "pareto_rank": null,
+        "rank": 2,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              4,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              3,
+              3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              -3,
+              -1
+            ],
+            [
+              0,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -3,
+            -1
+          ],
+          [
+            0,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08060735379442585,
+        "d_cell": 0.17088981457114483,
+        "d_shape": 0.15068438286173033,
+        "d_size": 2.2192034840549946,
+        "is_pareto": false,
+        "match_score": 0.48503443696364457,
+        "n_atoms_estimate": 184,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -5,
+            -4,
+            -1,
+            8,
+            4,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 170889814571,
+        "pareto_rank": null,
+        "rank": 3,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              -1,
+              -4
+            ],
+            [
+              2,
+              -3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              -1,
+              -4
+            ],
+            [
+              2,
+              -3
+            ],
+            [
+              -2,
+              1
+            ],
+            [
+              0,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            -1,
+            -4
+          ],
+          [
+            2,
+            -3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            1
+          ],
+          [
+            0,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08596301264830508,
+        "d_cell": 0.16605624813122163,
+        "d_shape": 0.1420740581522369,
+        "d_size": 2.2823823856765264,
+        "is_pareto": false,
+        "match_score": 0.48741298978705516,
+        "n_atoms_estimate": 196,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -7,
+            -3,
+            -1,
+            9,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 166056248131,
+        "pareto_rank": null,
+        "rank": 4,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              7
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              3
+            ],
+            [
+              -3,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              3,
+              -1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              3
+            ],
+            [
+              -3,
+              2
+            ],
+            [
+              -3,
+              1
+            ],
+            [
+              0,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            3
+          ],
+          [
+            -3,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -3,
+            1
+          ],
+          [
+            0,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.03708965677118727,
+        "d_cell": 0.2072924784250262,
+        "d_shape": 0.20394736814233594,
+        "d_size": 1.916922612182061,
+        "is_pareto": false,
+        "match_score": 0.4893005341779436,
+        "n_atoms_estimate": 136,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -3,
+            -4,
+            2,
+            0,
+            -3,
+            -3,
+            0,
+            2
+          ]
+        },
+        "pareto_d_cell_key": 207292478425,
+        "pareto_rank": null,
+        "rank": 5,
+        "source_provenance": {
+          "minimum_source_indices": [
+            8,
+            6
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              8,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              0,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              8,
+              6
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -2
+          ],
+          [
+            1,
+            3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            0
+          ],
+          [
+            0,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073357,
+        "d_cell": 0.17082019340785587,
+        "d_shape": 0.12905466064996252,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.5054459596128946,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -5,
+            -6,
+            2,
+            0,
+            -5,
+            -5,
+            0,
+            2
+          ]
+        },
+        "pareto_d_cell_key": 170820193408,
+        "pareto_rank": null,
+        "rank": 6,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              6,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              5
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -5
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              5
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -5
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              0,
+              -5
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -5
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            0
+          ],
+          [
+            0,
+            -5
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073316,
+        "d_cell": 0.1708201934078559,
+        "d_shape": 0.1290546606499629,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.5054459596128947,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -8,
+            -4,
+            -7,
+            -5,
+            10,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 170820193408,
+        "pareto_rank": null,
+        "rank": 7,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              3,
+              -1
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              3,
+              -1
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              -2,
+              3
+            ],
+            [
+              -2,
+              -2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            3,
+            -1
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            -2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.20318386529898907,
+        "d_cell": 0.20318386529898905,
+        "d_shape": 0.0,
+        "d_size": 2.128231705849268,
+        "is_pareto": false,
+        "match_score": 0.5114661368439717,
+        "n_atoms_estimate": 168,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -3,
+            -3,
+            -3,
+            0,
+            4,
+            2,
+            0,
+            2
+          ]
+        },
+        "pareto_d_cell_key": 203183865299,
+        "pareto_rank": null,
+        "rank": 8,
+        "source_provenance": {
+          "minimum_source_indices": [
+            9,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              4,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -2
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              -2,
+              2
+            ],
+            [
+              -2,
+              -2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 4,
+          "source_index_pairs": [
+            [
+              9,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            3,
+            0
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            2
+          ],
+          [
+            -2,
+            -2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.13466031133509776,
+        "d_cell": 0.21603443950977108,
+        "d_shape": 0.1689303987014637,
+        "d_size": 2.1041341542702074,
+        "is_pareto": false,
+        "match_score": 0.5235307489891206,
+        "n_atoms_estimate": 164,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -8,
+            -6,
+            -3,
+            -1,
+            7,
+            5,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 216034439510,
+        "pareto_rank": null,
+        "rank": 9,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            7
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              7,
+              4
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -1,
+              3
+            ],
+            [
+              -2,
+              -1
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              1,
+              -3
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              10,
+              7
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -3
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            1,
+            -3
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "d_area": 0.22075196155979934,
+        "d_cell": 0.22075196155979934,
+        "d_shape": 0.0,
+        "d_size": 2.2407096892759584,
+        "is_pareto": false,
+        "match_score": 0.546546272677146,
+        "n_atoms_estimate": 188,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -3,
+            -10,
+            1,
+            0,
+            -3,
+            -9,
+            0,
+            3
+          ]
+        },
+        "pareto_d_cell_key": 220751961560,
+        "pareto_rank": null,
+        "rank": 10,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              10,
+              7
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              -3,
+              -1
+            ],
+            [
+              1,
+              -3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              -3,
+              -1
+            ],
+            [
+              1,
+              -3
+            ],
+            [
+              -3,
+              0
+            ],
+            [
+              0,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              10,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            -3,
+            -1
+          ],
+          [
+            1,
+            -3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -3,
+            0
+          ],
+          [
+            0,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073347,
+        "d_cell": 0.2810813639926395,
+        "d_shape": 0.2578416183309872,
+        "d_size": 1.6863989535702288,
+        "is_pareto": false,
+        "match_score": 0.546798085248561,
+        "n_atoms_estimate": 108,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -6,
+            0,
+            0,
+            -1,
+            5,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 281081363993,
+        "pareto_rank": null,
+        "rank": 11,
+        "source_provenance": {
+          "minimum_source_indices": [
+            6,
+            5
+          ],
+          "repeat_indices": [
+            1,
+            2
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              6
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              5
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              6
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              5
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -5
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 32,
+          "source_index_pairs": [
+            [
+              6,
+              5
+            ],
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            6
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -5
+          ]
+        ]
+      },
+      {
+        "d_area": 0.15175224968097917,
+        "d_cell": 0.26561929422700065,
+        "d_shape": 0.21800198206074117,
+        "d_size": 1.8562979903656263,
+        "is_pareto": false,
+        "match_score": 0.5502908456426124,
+        "n_atoms_estimate": 128,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -3,
+            -7,
+            1,
+            0,
+            -3,
+            -6,
+            0,
+            2
+          ]
+        },
+        "pareto_d_cell_key": 265619294227,
+        "pareto_rank": null,
+        "rank": 12,
+        "source_provenance": {
+          "minimum_source_indices": [
+            7,
+            6
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              7,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              0,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              7,
+              6
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -1
+          ],
+          [
+            1,
+            3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            0
+          ],
+          [
+            0,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.15175224968097903,
+        "d_cell": 0.2656192942270007,
+        "d_shape": 0.21800198206074134,
+        "d_size": 1.8562979903656263,
+        "is_pareto": false,
+        "match_score": 0.5502908456426125,
+        "n_atoms_estimate": 128,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -7,
+            0,
+            0,
+            -1,
+            6,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 265619294227,
+        "pareto_rank": null,
+        "rank": 13,
+        "source_provenance": {
+          "minimum_source_indices": [
+            7,
+            6
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              6
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              6
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -6
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              7,
+              6
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            7
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -6
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073296,
+        "d_cell": 0.21403638168161115,
+        "d_shape": 0.18244763534487418,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.5563767259219062,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -6,
+            -5,
+            -2,
+            10,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 214036381682,
+        "pareto_rank": null,
+        "rank": 14,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              4,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              -2,
+              3
+            ],
+            [
+              -2,
+              -2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            3,
+            0
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            -2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073337,
+        "d_cell": 0.21403638168161146,
+        "d_shape": 0.18244763534487424,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.5563767259219066,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -5,
+            -6,
+            -2,
+            10,
+            5,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 214036381682,
+        "pareto_rank": null,
+        "rank": 15,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              6,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              10,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -5
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              0,
+              -5
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -5
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              -2,
+              1
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -5
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            0,
+            5
+          ],
+          [
+            -2,
+            1
+          ]
+        ]
+      },
+      {
+        "d_area": 0.1809123252895539,
+        "d_cell": 0.26151584096219116,
+        "d_shape": 0.18884190645216622,
+        "d_size": 2.0014800002101243,
+        "is_pareto": false,
+        "match_score": 0.5640107533240912,
+        "n_atoms_estimate": 148,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -6,
+            -5,
+            -4,
+            -2,
+            7,
+            5,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 261515840962,
+        "pareto_rank": null,
+        "rank": 16,
+        "source_provenance": {
+          "minimum_source_indices": [
+            8,
+            7
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              8,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              7,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -2,
+              -1
+            ],
+            [
+              1,
+              -3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              -1,
+              3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              8,
+              7
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -2
+          ],
+          [
+            1,
+            3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            2,
+            1
+          ],
+          [
+            -1,
+            3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.18091232528955384,
+        "d_cell": 0.2615158409621913,
+        "d_shape": 0.1888419064521665,
+        "d_size": 2.0014800002101243,
+        "is_pareto": false,
+        "match_score": 0.5640107533240915,
+        "n_atoms_estimate": 148,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -8,
+            0,
+            0,
+            -1,
+            7,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 261515840962,
+        "pareto_rank": null,
+        "rank": 17,
+        "source_provenance": {
+          "minimum_source_indices": [
+            8,
+            7
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              8
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -7
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              8,
+              7
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            8
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -7
+          ]
+        ]
+      },
+      {
+        "d_area": 0.05418159511706825,
+        "d_cell": 0.3201901532459493,
+        "d_shape": 0.31557263662465185,
+        "d_size": 1.4816045409242156,
+        "is_pareto": false,
+        "match_score": 0.5667132343278992,
+        "n_atoms_estimate": 88,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -5,
+            0,
+            0,
+            -1,
+            4,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 320190153246,
+        "pareto_rank": null,
+        "rank": 18,
+        "source_provenance": {
+          "minimum_source_indices": [
+            5,
+            4
+          ],
+          "repeat_indices": [
+            1,
+            2
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              5
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              5
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 32,
+          "source_index_pairs": [
+            [
+              5,
+              4
+            ],
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            5
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.2949312751021742,
+        "d_cell": 0.2949312751021742,
+        "d_shape": 1.962615573354719e-16,
+        "d_size": 1.824549292051046,
+        "is_pareto": false,
+        "match_score": 0.5807775100363768,
+        "n_atoms_estimate": 124,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -6,
+            -4,
+            -2,
+            0,
+            5,
+            3,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 294931275102,
+        "pareto_rank": null,
+        "rank": 19,
+        "source_provenance": {
+          "minimum_source_indices": [
+            8,
+            5
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              4,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              1
+            ],
+            [
+              -1,
+              -2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              8,
+              5
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -2
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            -2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.20318386529898902,
+        "d_cell": 0.26273440980332863,
+        "d_shape": 0.16657036644273113,
+        "d_size": 2.128231705849268,
+        "is_pareto": false,
+        "match_score": 0.5816471265812546,
+        "n_atoms_estimate": 168,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            0,
+            0,
+            -1,
+            8,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 262734409803,
+        "pareto_rank": null,
+        "rank": 20,
+        "source_provenance": {
+          "minimum_source_indices": [
+            9,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -8
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              9,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            9
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -8
+          ]
+        ]
+      },
+      {
+        "d_area": 0.20318386529898938,
+        "d_cell": 0.26273440980332896,
+        "d_shape": 0.1665703664427312,
+        "d_size": 2.128231705849268,
+        "is_pareto": false,
+        "match_score": 0.5816471265812551,
+        "n_atoms_estimate": 168,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -7,
+            -4,
+            -4,
+            -1,
+            8,
+            4,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 262734409803,
+        "pareto_rank": null,
+        "rank": 21,
+        "source_provenance": {
+          "minimum_source_indices": [
+            9,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              9,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              -2,
+              -1
+            ],
+            [
+              0,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              9,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -1
+          ],
+          [
+            1,
+            4
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            -1
+          ],
+          [
+            0,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.0370896567711871,
+        "d_cell": 0.29055330138497765,
+        "d_shape": 0.28817629726663013,
+        "d_size": 1.916922612182061,
+        "is_pareto": false,
+        "match_score": 0.5874243550482008,
+        "n_atoms_estimate": 136,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -7,
+            -5,
+            -3,
+            -1,
+            6,
+            4,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 290553301385,
+        "pareto_rank": null,
+        "rank": 22,
+        "source_provenance": {
+          "minimum_source_indices": [
+            8,
+            6
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              8,
+              3
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              -2,
+              -3
+            ],
+            [
+              2,
+              -1
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -1,
+              -2
+            ],
+            [
+              2,
+              -2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              -2,
+              -3
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              -2,
+              0
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              8,
+              6
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            -2,
+            -1
+          ],
+          [
+            2,
+            -3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            1,
+            2
+          ],
+          [
+            -2,
+            2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.03708965677118739,
+        "d_cell": 0.2905533013849779,
+        "d_shape": 0.2881762972666304,
+        "d_size": 1.916922612182061,
+        "is_pareto": false,
+        "match_score": 0.587424355048201,
+        "n_atoms_estimate": 136,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -7,
+            -4,
+            -2,
+            0,
+            6,
+            3,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 290553301385,
+        "pareto_rank": null,
+        "rank": 23,
+        "source_provenance": {
+          "minimum_source_indices": [
+            8,
+            6
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              4,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -3
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -3
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              -1
+            ],
+            [
+              0,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              8,
+              6
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -3
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            -1
+          ],
+          [
+            0,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.22075196155979962,
+        "d_cell": 0.26633269617503846,
+        "d_shape": 0.14900227018192075,
+        "d_size": 2.2407096892759584,
+        "is_pareto": false,
+        "match_score": 0.6002636835736459,
+        "n_atoms_estimate": 188,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            0,
+            0,
+            -1,
+            9,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 266332696175,
+        "pareto_rank": null,
+        "rank": 24,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -9
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              10,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            10
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -9
+          ]
+        ]
+      },
+      {
+        "d_area": 0.23496528283022616,
+        "d_cell": 0.27088142218349626,
+        "d_shape": 0.1347889489114942,
+        "d_size": 2.341805806147327,
+        "is_pareto": false,
+        "match_score": 0.6185456154292508,
+        "n_atoms_estimate": 208,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -11,
+            0,
+            0,
+            -1,
+            10,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 270881422183,
+        "pareto_rank": null,
+        "rank": 25,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -10
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              11,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            11
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -10
+          ]
+        ]
+      },
+      {
+        "d_area": 0.03708965677118694,
+        "d_cell": 0.2742666865617954,
+        "d_shape": 0.2717472588972733,
+        "d_size": 2.322387720290225,
+        "is_pareto": false,
+        "match_score": 0.6200533406650366,
+        "n_atoms_estimate": 204,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -8,
+            -4,
+            -2,
+            9,
+            7,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 274266686562,
+        "pareto_rank": null,
+        "rank": 26,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              6,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              9,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              2,
+              4
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -1,
+              4
+            ],
+            [
+              -2,
+              -1
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              1,
+              -3
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "d_area": 0.03708965677118727,
+        "d_cell": 0.2742666865617955,
+        "d_shape": 0.27174725889727336,
+        "d_size": 2.322387720290225,
+        "is_pareto": false,
+        "match_score": 0.6200533406650367,
+        "n_atoms_estimate": 204,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -11,
+            -7,
+            -3,
+            -3,
+            9,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 274266686562,
+        "pareto_rank": null,
+        "rank": 27,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              4,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              3,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              3,
+              -1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              -3,
+              1
+            ],
+            [
+              0,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            3,
+            0
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -3,
+            1
+          ],
+          [
+            0,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.20366002321391824,
+        "d_cell": 0.2882220221074014,
+        "d_shape": 0.20394736814233633,
+        "d_size": 2.2617630984737906,
+        "is_pareto": false,
+        "match_score": 0.6287513611621003,
+        "n_atoms_estimate": 192,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -7,
+            -3,
+            -1,
+            8,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 288222022107,
+        "pareto_rank": null,
+        "rank": 28,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              12,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              4,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              -2,
+              -3
+            ],
+            [
+              2,
+              -3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              -3
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              -2,
+              -3
+            ],
+            [
+              2,
+              -3
+            ],
+            [
+              -1,
+              3
+            ],
+            [
+              -2,
+              -2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            -2,
+            -3
+          ],
+          [
+            2,
+            -3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            3
+          ],
+          [
+            -2,
+            -2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.20366002321391904,
+        "d_cell": 0.2882220221074016,
+        "d_shape": 0.20394736814233588,
+        "d_size": 2.2617630984737906,
+        "is_pareto": false,
+        "match_score": 0.6287513611621005,
+        "n_atoms_estimate": 192,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -6,
+            -3,
+            -3,
+            8,
+            5,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 288222022107,
+        "pareto_rank": null,
+        "rank": 29,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              4,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              8,
+              3
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              3,
+              3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -2,
+              -3
+            ],
+            [
+              2,
+              -1
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              -2,
+              1
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            2,
+            3
+          ],
+          [
+            -2,
+            1
+          ]
+        ]
+      },
+      {
+        "d_area": 0.1119126134107341,
+        "d_cell": 0.2810813639926397,
+        "d_shape": 0.25784161833098707,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.6353899953163402,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -11,
+            -12,
+            1,
+            0,
+            -10,
+            -11,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 281081363993,
+        "pareto_rank": null,
+        "rank": 30,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              12,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              10,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -6
+            ],
+            [
+              1,
+              6
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              -5
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -6
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              -1,
+              5
+            ],
+            [
+              -1,
+              -5
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -6
+          ],
+          [
+            1,
+            6
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            5
+          ],
+          [
+            -1,
+            -5
+          ]
+        ]
+      },
+      {
+        "d_area": 0.24670156232222792,
+        "d_cell": 0.27568754107411353,
+        "d_shape": 0.12305266941949268,
+        "d_size": 2.4336133554004498,
+        "is_pareto": false,
+        "match_score": 0.635943705574269,
+        "n_atoms_estimate": 228,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -12,
+            0,
+            0,
+            -1,
+            11,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 275687541074,
+        "pareto_rank": null,
+        "rank": 31,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            11
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -11
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              12,
+              11
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            12
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -11
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08596301264830507,
+        "d_cell": 0.2965250336448836,
+        "d_shape": 0.28379121909341504,
+        "d_size": 2.2823823856765264,
+        "is_pareto": false,
+        "match_score": 0.6411719280701944,
+        "n_atoms_estimate": 196,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -11,
+            0,
+            0,
+            -1,
+            9,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 296525033645,
+        "pareto_rank": null,
+        "rank": 32,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -9
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              11,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            11
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -9
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08596301264830536,
+        "d_cell": 0.29652503364488364,
+        "d_shape": 0.283791219093415,
+        "d_size": 2.2823823856765264,
+        "is_pareto": false,
+        "match_score": 0.6411719280701945,
+        "n_atoms_estimate": 196,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -8,
+            -7,
+            -5,
+            -3,
+            9,
+            7,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 296525033645,
+        "pareto_rank": null,
+        "rank": 33,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              9
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              9,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              -2,
+              -3
+            ],
+            [
+              1,
+              -4
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              -2,
+              -3
+            ],
+            [
+              1,
+              -4
+            ],
+            [
+              -2,
+              1
+            ],
+            [
+              -1,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            -2,
+            -3
+          ],
+          [
+            1,
+            -4
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08596301264830558,
+        "d_cell": 0.2965250336448837,
+        "d_shape": 0.28379121909341504,
+        "d_size": 2.2823823856765264,
+        "is_pareto": false,
+        "match_score": 0.6411719280701946,
+        "n_atoms_estimate": 196,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -7,
+            -4,
+            -6,
+            -5,
+            9,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 296525033645,
+        "pareto_rank": null,
+        "rank": 34,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              0,
+              -1
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              7
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              3
+            ],
+            [
+              -3,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              3
+            ],
+            [
+              -3,
+              2
+            ],
+            [
+              1,
+              -3
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            3
+          ],
+          [
+            -3,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            1,
+            -3
+          ],
+          [
+            3,
+            0
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08596301264830558,
+        "d_cell": 0.29652503364488425,
+        "d_shape": 0.2837912190934156,
+        "d_size": 2.2823823856765264,
+        "is_pareto": false,
+        "match_score": 0.6411719280701953,
+        "n_atoms_estimate": 196,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -11,
+            1,
+            0,
+            -9,
+            -10,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 296525033645,
+        "pareto_rank": null,
+        "rank": 35,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              9,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -5
+            ],
+            [
+              1,
+              6
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              -4
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              -1,
+              4
+            ],
+            [
+              -1,
+              -5
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              11,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -5
+          ],
+          [
+            1,
+            6
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            -5
+          ]
+        ]
+      },
+      {
+        "d_area": 0.3697542317417207,
+        "d_cell": 0.3697542317417206,
+        "d_shape": 2.7476618026966064e-16,
+        "d_size": 1.6094379124341003,
+        "is_pareto": false,
+        "match_score": 0.6414635860277652,
+        "n_atoms_estimate": 100,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -4,
+            -3,
+            -3,
+            -1,
+            5,
+            3,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 369754231742,
+        "pareto_rank": null,
+        "rank": 36,
+        "source_provenance": {
+          "minimum_source_indices": [
+            5,
+            5
+          ],
+          "repeat_indices": [
+            1,
+            2
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              5,
+              3
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -2,
+              -1
+            ],
+            [
+              1,
+              -2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              -1,
+              2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 32,
+          "source_index_pairs": [
+            [
+              5,
+              5
+            ],
+            [
+              10,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            2,
+            1
+          ],
+          [
+            -1,
+            2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08060735379442571,
+        "d_cell": 0.31155152966984456,
+        "d_shape": 0.3009432008766444,
+        "d_size": 2.2192034840549946,
+        "is_pareto": false,
+        "match_score": 0.6508058579630125,
+        "n_atoms_estimate": 184,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -5,
+            -5,
+            -4,
+            8,
+            5,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 311551529670,
+        "pareto_rank": null,
+        "rank": 37,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              3
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              8,
+              5
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              3,
+              -2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -2,
+              1
+            ],
+            [
+              -2,
+              -3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              3,
+              -2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            3,
+            -2
+          ],
+          [
+            1,
+            3
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            2,
+            -3
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08060735379442584,
+        "d_cell": 0.31155152966984495,
+        "d_shape": 0.3009432008766447,
+        "d_size": 2.2192034840549946,
+        "is_pareto": false,
+        "match_score": 0.6508058579630129,
+        "n_atoms_estimate": 184,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -4,
+            -5,
+            3,
+            1,
+            -4,
+            -4,
+            0,
+            2
+          ]
+        },
+        "pareto_d_cell_key": 311551529670,
+        "pareto_rank": null,
+        "rank": 38,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -3
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              0,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -3
+          ],
+          [
+            1,
+            4
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            0
+          ],
+          [
+            0,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.05418159511706858,
+        "d_cell": 0.32019015324594946,
+        "d_shape": 0.315572636624652,
+        "d_size": 2.174751721484161,
+        "is_pareto": false,
+        "match_score": 0.6553051443956783,
+        "n_atoms_estimate": 176,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -10,
+            1,
+            0,
+            -8,
+            -9,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 320190153246,
+        "pareto_rank": null,
+        "rank": 39,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              10,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              8,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -5
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              -4
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -5
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              -1,
+              4
+            ],
+            [
+              -1,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -5
+          ],
+          [
+            1,
+            5
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.24670156232222787,
+        "d_cell": 0.30187167283699756,
+        "d_shape": 0.17396794534965118,
+        "d_size": 2.4336133554004498,
+        "is_pareto": false,
+        "match_score": 0.6668020007892981,
+        "n_atoms_estimate": 228,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -12,
+            -12,
+            1,
+            0,
+            -11,
+            -11,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 301871672837,
+        "pareto_rank": null,
+        "rank": 40,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            11
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ],
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -11
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              11
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -1
+          ],
+          [
+            0,
+            12
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -11
+          ]
+        ]
+      },
+      {
+        "d_area": 0.24670156232222784,
+        "d_cell": 0.3018716728369977,
+        "d_shape": 0.17396794534965146,
+        "d_size": 2.4336133554004498,
+        "is_pareto": false,
+        "match_score": 0.6668020007892981,
+        "n_atoms_estimate": 228,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -6,
+            -7,
+            -3,
+            11,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 301871672837,
+        "pareto_rank": null,
+        "rank": 41,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            11
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              6,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              11,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -5
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -3
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -5
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              3
+            ],
+            [
+              -1,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              11
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -5
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            3
+          ],
+          [
+            -1,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.24670156232222856,
+        "d_cell": 0.301871672836998,
+        "d_shape": 0.173967945349651,
+        "d_size": 2.4336133554004498,
+        "is_pareto": false,
+        "match_score": 0.6668020007892985,
+        "n_atoms_estimate": 228,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -7,
+            -6,
+            -3,
+            11,
+            7,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 301871672837,
+        "pareto_rank": null,
+        "rank": 42,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            11
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              4,
+              1
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              11,
+              3
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              3,
+              -2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              -3,
+              2
+            ],
+            [
+              -1,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              11
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            3,
+            0
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -3,
+            2
+          ],
+          [
+            -1,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.2467015623222284,
+        "d_cell": 0.3018716728369981,
+        "d_shape": 0.17396794534965138,
+        "d_size": 2.4336133554004498,
+        "is_pareto": false,
+        "match_score": 0.6668020007892986,
+        "n_atoms_estimate": 228,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -12,
+            -11,
+            0,
+            -1,
+            11,
+            10,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 301871672837,
+        "pareto_rank": null,
+        "rank": 43,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            11
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              12,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              11,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -6
+            ],
+            [
+              1,
+              6
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              -5
+            ],
+            [
+              1,
+              6
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -6
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              -1,
+              5
+            ],
+            [
+              -1,
+              -6
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              11
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -6
+          ],
+          [
+            1,
+            6
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            5
+          ],
+          [
+            -1,
+            -6
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073334,
+        "d_cell": 0.30914399775303,
+        "d_shape": 0.2881762972666301,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.6684621263662178,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -12,
+            -12,
+            1,
+            0,
+            -10,
+            -10,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 309143997753,
+        "pareto_rank": null,
+        "rank": 44,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              10,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              0,
+              -10
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              12
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              -1,
+              1
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              -1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            1
+          ],
+          [
+            0,
+            12
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            0,
+            10
+          ],
+          [
+            -1,
+            0
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073357,
+        "d_cell": 0.3091439977530301,
+        "d_shape": 0.28817629726663013,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.6684621263662178,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -12,
+            1,
+            0,
+            -10,
+            -12,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 309143997753,
+        "pareto_rank": null,
+        "rank": 45,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              12,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              10,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              -2,
+              2
+            ],
+            [
+              -1,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -2
+          ],
+          [
+            1,
+            5
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            2
+          ],
+          [
+            -1,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.11191261341073357,
+        "d_cell": 0.3091439977530301,
+        "d_shape": 0.28817629726663013,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.6684621263662178,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -8,
+            -6,
+            -4,
+            10,
+            8,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 309143997753,
+        "pareto_rank": null,
+        "rank": 46,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              12,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              10,
+              8
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -2,
+              -2
+            ],
+            [
+              1,
+              -4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -1,
+              4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -2
+          ],
+          [
+            1,
+            5
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            2,
+            2
+          ],
+          [
+            -1,
+            4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.1119126134107331,
+        "d_cell": 0.30914399775303014,
+        "d_shape": 0.28817629726663035,
+        "d_size": 2.379546134130174,
+        "is_pareto": false,
+        "match_score": 0.6684621263662179,
+        "n_atoms_estimate": 216,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -6,
+            -8,
+            -4,
+            10,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 309143997753,
+        "pareto_rank": null,
+        "rank": 47,
+        "source_provenance": {
+          "minimum_source_indices": [
+            12,
+            10
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              -2,
+              3
+            ],
+            [
+              -2,
+              -2
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              12,
+              10
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            3,
+            0
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            -2
+          ]
+        ]
+      },
+      {
+        "d_area": 0.08596301264830544,
+        "d_cell": 0.32859922952055004,
+        "d_shape": 0.3171558199023414,
+        "d_size": 2.2823823856765264,
+        "is_pareto": false,
+        "match_score": 0.67897173041151,
+        "n_atoms_estimate": 196,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -11,
+            -6,
+            0,
+            -1,
+            9,
+            5,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 328599229521,
+        "pareto_rank": null,
+        "rank": 48,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              11,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              9,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -3
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              -2,
+              3
+            ],
+            [
+              -1,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              -1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -1
+          ],
+          [
+            1,
+            5
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.0859630126483052,
+        "d_cell": 0.32859922952055065,
+        "d_shape": 0.3171558199023421,
+        "d_size": 2.2823823856765264,
+        "is_pareto": false,
+        "match_score": 0.6789717304115108,
+        "n_atoms_estimate": 196,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -11,
+            -11,
+            1,
+            0,
+            -9,
+            -9,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 328599229521,
+        "pareto_rank": null,
+        "rank": 49,
+        "source_provenance": {
+          "minimum_source_indices": [
+            11,
+            9
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              11
+            ],
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -9
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              11,
+              9
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -1
+          ],
+          [
+            0,
+            11
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -9
+          ]
+        ]
+      },
+      {
+        "d_area": 0.014341958846822715,
+        "d_cell": 0.3557015258722981,
+        "d_shape": 0.35541227289489763,
+        "d_size": 2.0541237336955462,
+        "is_pareto": false,
+        "match_score": 0.6817381014505468,
+        "n_atoms_estimate": 156,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            0,
+            0,
+            -1,
+            7,
+            0,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 355701525872,
+        "pareto_rank": null,
+        "rank": 50,
+        "source_provenance": {
+          "minimum_source_indices": [
+            9,
+            7
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -7
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              9,
+              7
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            9
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -7
+          ]
+        ]
+      },
+      {
+        "d_area": 0.014341958846822694,
+        "d_cell": 0.35570152587229886,
+        "d_shape": 0.3554122728948984,
+        "d_size": 2.0541237336955462,
+        "is_pareto": false,
+        "match_score": 0.6817381014505477,
+        "n_atoms_estimate": 156,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -8,
+            -9,
+            1,
+            0,
+            -7,
+            -8,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 355701525872,
+        "pareto_rank": null,
+        "rank": 51,
+        "source_provenance": {
+          "minimum_source_indices": [
+            9,
+            7
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              9,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              7,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              -3
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              -1,
+              3
+            ],
+            [
+              -1,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 8,
+          "source_index_pairs": [
+            [
+              9,
+              7
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            1,
+            5
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            3
+          ],
+          [
+            -1,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.054181595117068625,
+        "d_cell": 0.3567772064366468,
+        "d_shape": 0.35263909281772454,
+        "d_size": 2.174751721484161,
+        "is_pareto": false,
+        "match_score": 0.69842340008697,
+        "n_atoms_estimate": 176,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -7,
+            -4,
+            -2,
+            8,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 356777206437,
+        "pareto_rank": null,
+        "rank": 52,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              8,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              2,
+              -3
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              2
+            ],
+            [
+              -1,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            2,
+            -3
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            2
+          ],
+          [
+            -1,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.054181595117068326,
+        "d_cell": 0.3567772064366468,
+        "d_shape": 0.3526390928177246,
+        "d_size": 2.174751721484161,
+        "is_pareto": false,
+        "match_score": 0.69842340008697,
+        "n_atoms_estimate": 176,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -8,
+            -10,
+            1,
+            0,
+            -8,
+            -10,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 356777206437,
+        "pareto_rank": null,
+        "rank": 53,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              8,
+              6
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              -2,
+              -2
+            ],
+            [
+              1,
+              -3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -1,
+              3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            2,
+            2
+          ],
+          [
+            -1,
+            3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.054181595117068326,
+        "d_cell": 0.3567772064366468,
+        "d_shape": 0.3526390928177246,
+        "d_size": 2.174751721484161,
+        "is_pareto": false,
+        "match_score": 0.69842340008697,
+        "n_atoms_estimate": 176,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -7,
+            -6,
+            -4,
+            -2,
+            8,
+            6,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 356777206437,
+        "pareto_rank": null,
+        "rank": 54,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              8,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              2
+            ],
+            [
+              -1,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            2
+          ],
+          [
+            -1,
+            -3
+          ]
+        ]
+      },
+      {
+        "d_area": 0.05418159511706874,
+        "d_cell": 0.3567772064366469,
+        "d_shape": 0.3526390928177246,
+        "d_size": 2.174751721484161,
+        "is_pareto": false,
+        "match_score": 0.6984234000869701,
+        "n_atoms_estimate": 176,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -5,
+            -2,
+            0,
+            8,
+            4,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 356777206437,
+        "pareto_rank": null,
+        "rank": 55,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              -1
+            ],
+            [
+              0,
+              -4
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            -1
+          ],
+          [
+            0,
+            -4
+          ]
+        ]
+      },
+      {
+        "d_area": 0.05418159511706874,
+        "d_cell": 0.3567772064366469,
+        "d_shape": 0.3526390928177246,
+        "d_size": 2.174751721484161,
+        "is_pareto": false,
+        "match_score": 0.6984234000869701,
+        "n_atoms_estimate": 176,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -7,
+            -4,
+            -6,
+            -2,
+            8,
+            4,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 356777206437,
+        "pareto_rank": null,
+        "rank": 56,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              5,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              8,
+              4
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              0,
+              -4
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              -4
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              -2,
+              1
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -4
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            0,
+            4
+          ],
+          [
+            -2,
+            1
+          ]
+        ]
+      },
+      {
+        "d_area": 0.054181595117068444,
+        "d_cell": 0.35677720643664695,
+        "d_shape": 0.3526390928177247,
+        "d_size": 2.174751721484161,
+        "is_pareto": false,
+        "match_score": 0.6984234000869702,
+        "n_atoms_estimate": 176,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -10,
+            -10,
+            1,
+            0,
+            -8,
+            -8,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 356777206437,
+        "pareto_rank": null,
+        "rank": 57,
+        "source_provenance": {
+          "minimum_source_indices": [
+            10,
+            8
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              8
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -8
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              10,
+              8
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            -1
+          ],
+          [
+            0,
+            10
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -8
+          ]
+        ]
+      },
+      {
+        "d_area": 0.01434195884682291,
+        "d_cell": 0.39736257646157036,
+        "d_shape": 0.3971036708324583,
+        "d_size": 2.0541237336955462,
+        "is_pareto": false,
+        "match_score": 0.7308361204222638,
+        "n_atoms_estimate": 156,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -9,
+            1,
+            0,
+            -7,
+            -7,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 397362576462,
+        "pareto_rank": null,
+        "rank": 58,
+        "source_provenance": {
+          "minimum_source_indices": [
+            9,
+            7
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              7
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              9
+            ],
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              -7
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              -1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              9,
+              7
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            1,
+            1
+          ],
+          [
+            0,
+            9
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -7
+          ]
+        ]
+      },
+      {
+        "d_area": 0.014341958846822793,
+        "d_cell": 0.39736257646157047,
+        "d_shape": 0.3971036708324584,
+        "d_size": 2.0541237336955462,
+        "is_pareto": false,
+        "match_score": 0.730836120422264,
+        "n_atoms_estimate": 156,
+        "pair_identity": {
+          "correspondence_orientation": "proper",
+          "key_version": 1,
+          "material_exchange_identified": false,
+          "pair_symmetry_policy": "full",
+          "primitive_pair_key": [
+            -9,
+            -5,
+            0,
+            -1,
+            7,
+            4,
+            0,
+            1
+          ]
+        },
+        "pareto_d_cell_key": 397362576462,
+        "pareto_rank": null,
+        "rank": 59,
+        "source_provenance": {
+          "minimum_source_indices": [
+            9,
+            7
+          ],
+          "repeat_indices": [
+            1
+          ],
+          "representative_correspondence_U_B": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              -1
+            ]
+          ],
+          "representative_source_H_A": [
+            [
+              9,
+              4
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_H_B": [
+            [
+              7,
+              2
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "representative_source_N_A": [
+            [
+              -1,
+              -4
+            ],
+            [
+              2,
+              -1
+            ]
+          ],
+          "representative_source_N_B": [
+            [
+              2,
+              -1
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "representative_source_pair_matrix": [
+            [
+              -1,
+              -4
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              -2,
+              1
+            ],
+            [
+              -1,
+              -3
+            ]
+          ],
+          "representative_source_right_factor": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "source_count": 16,
+          "source_index_pairs": [
+            [
+              9,
+              7
+            ]
+          ]
+        },
+        "supercell_a_N_tot": [
+          [
+            -1,
+            -4
+          ],
+          [
+            2,
+            -1
+          ]
+        ],
+        "supercell_b_N_tot": [
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            -3
+          ]
+        ]
+      }
+    ],
+    "retained_count": 60,
+    "retention_is_complete_for_case": true,
+    "search_identity": "interface_search:46c08e3c25d2b38f387a016d19ed119062acbf30bd6b8b5f635e588d5a7f4158",
+    "status": "done"
+  },
+  "source": {
+    "commit_sha": "682e09641b7085423a8186930d61368992214501",
+    "m00a_evidence_path": "~/Codes/calm-regression/v1.0.0/M00a/m00a-env-Rr8oAz",
+    "m00a_tutorial_exit_status": 0,
+    "project": "copied M00a first-interface tutorial project",
+    "project_run_uid": "run:v2:73f344536a59b7fd4355abc4576eeab9b0ff99680618ae3c520feee30f5301dc",
+    "tag": "v1.0.0",
+    "worktree_clean_at_capture": true
+  }
+}

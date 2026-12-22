@@ -20,6 +20,7 @@ from .exceptions import (
     OptionalDependencyError,
 )
 from .spec import CalculatorSpec
+from .quiet import request_quiet
 
 
 class CalculatorProvider:
@@ -118,11 +119,15 @@ class CalculatorRegistry:
             )
         return tuple(out)
 
-    def create(self, spec: CalculatorSpec) -> Any:
+    def create(self, spec: CalculatorSpec, *, quiet: bool = False) -> Any:
         if not isinstance(spec, CalculatorSpec):
             raise TypeError(
                 "CalculatorRegistry.create requires a CalculatorSpec instance."
             )
+        if "worker" in spec.options:
+            from .isolated import create
+
+            return create(spec)
         provider = self.provider(spec.family)
         try:
             normalized = provider.normalize_spec(spec)
@@ -130,7 +135,12 @@ class CalculatorRegistry:
                 raise CalculatorRegistryError(
                     f"Provider {provider.family!r} returned an invalid normalized specification."
                 )
-            return provider.create(normalized)
+            controls: dict[str, Any] = {}
+            if quiet:
+                # Adapters opt in by explicitly accepting quiet=False. Keep
+                # existing create(spec) providers on their original call path.
+                request_quiet(provider.create, controls, adapter=True)
+            return provider.create(normalized, **controls)
         except CalculatorError:
             raise
         except Exception as e:
@@ -179,17 +189,20 @@ class ASEProvider(CalculatorProvider):
         if model == "EMT":
             from ase.calculators.emt import EMT
 
-            return EMT(**options)
+            runtime = EMT(**options)
+            return runtime
 
         if model == "LJ":
             from ase.calculators.lj import LennardJones
 
-            return LennardJones(**options)
+            runtime = LennardJones(**options)
+            return runtime
 
         if model == "Morse":
             from ase.calculators.morse import MorsePotential
 
-            return MorsePotential(**options)
+            runtime = MorsePotential(**options)
+            return runtime
 
         raise AssertionError("Validated ASE model was not dispatched.")
 

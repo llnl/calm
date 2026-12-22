@@ -28,11 +28,16 @@ def test_conda_recipe_contract_is_exact_and_current() -> None:
     assert result["license_expression"] == "MIT"
     assert result["license_files"] == ["LICENSE", "NOTICE"]
     assert result["run_requirements"] == [
-        "python >=3.10,<3.13",
+        "python >=3.11,<3.13",
         "numpy >=1.26,<3",
+        "scipy >=1.11.2,<2",
+        "ase >=3.25,<4",
+        "spglib ==2.8.0",
         "sqlalchemy >=2.0,<3",
+        "matplotlib >=3.8,<4",
+        "pandas >=2.1.4,<3",
     ]
-    assert payload["dependency_policy"]["science"] == "not_bundled"
+    assert payload["dependency_policy"]["science"] == "included"
     assert payload["publication"] == {
         "release_recipe_required": True,
         "source_digest_required": True,
@@ -53,9 +58,9 @@ def test_conda_recipe_has_one_build_authority_and_exact_files() -> None:
     assert metadata.count("script:") == 1
     assert "  number: 0\n" in metadata
     assert "--no-deps --no-build-isolation" in metadata
-    assert "\n    - scipy " not in metadata
-    assert "\n    - ase " not in metadata
-    assert "\n    - spglib " not in metadata
+    assert "\n    - scipy " in metadata
+    assert "\n    - ase " in metadata
+    assert "\n    - spglib " in metadata
     assert "pytest" not in metadata
     assert "mkdocs" not in metadata
     assert "  license: MIT\n" in metadata
@@ -70,8 +75,9 @@ def test_conda_package_smoke_is_recipe_owned_and_dependency_light() -> None:
     assert "from __future__ import" not in source
     assert "EXPECTED_DEPENDENCIES" in source
     assert "EXPECTED_BUILD_NUMBER = 0" in source
-    assert "callable(calm.open_project)" in source
-    assert "project.path is not None" in source
+    assert "callable(calm.SearchSettings)" in source
+    assert "callable(calm.open_project)" not in source
+    assert "TemporaryDirectory" not in source
     assert "pytest" not in source
 
 
@@ -81,7 +87,7 @@ def test_conda_readme_marks_local_and_publication_boundaries() -> None:
     ).lower()
 
     assert "internal local-source qualification recipe" in text
-    assert "science dependencies are not bundled" in text
+    assert "default runtime dependencies" in text
     assert "clean commit" in text
     assert "immutable source archive" in text
     assert "sha-256" in text
@@ -91,7 +97,7 @@ def test_conda_readme_marks_local_and_publication_boundaries() -> None:
 
 def test_greenfield_contract_keeps_conda_maintenance_out_of_user_installation() -> None:
     documentation = json.loads(
-        (ROOT / "engineering" / "architecture" / "current-documentation-site.json").read_text(
+        (ROOT / "engineering" / "architecture" / "historical-markdown-site.json").read_text(
             encoding="utf-8"
         )
     )

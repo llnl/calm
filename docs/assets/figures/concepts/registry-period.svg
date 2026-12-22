@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 773 258" role="img" aria-labelledby="title desc">
+  <title id="title">Registry changes at fixed cell shape and repeats after one translation</title>
+  <desc id="desc">Teal dots stay fixed. Rust rings shift right by one quarter of a cell. The lower ring crosses the right boundary and reappears at left. Translating the rings by one more whole cell restores the quarter-shifted configuration. All three rectangles are identical.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#203840"/></marker>
+  </defs>
+  <rect width="773" height="258" rx="8" fill="#fcfaf5"/>
+  <g id="start">
+    <text x="110.5" y="36" fill="#203840" text-anchor="middle" font-family="Georgia, serif" font-size="18">Initial registry</text>
+    <rect x="35" y="92" width="151" height="102" fill="none" stroke="#203840" stroke-width="2.3"/>
+    <circle cx="71.24000000000001" cy="123.62" r="5" fill="#08786f" class="fixed"/>
+    <circle cx="161.83999999999997" cy="162.38" r="5" fill="#08786f" class="fixed"/>
+    <circle cx="71.24000000000001" cy="123.62" r="9" fill="none" class="moving" stroke="#b65336" stroke-width="2.6"/>
+    <circle cx="161.83999999999997" cy="162.38" r="9" fill="none" class="moving" stroke="#b65336" stroke-width="2.6"/>
+    <path d="M35 212L186 212" fill="none" stroke="#657676" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="110.5" y="235" fill="#203840" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15">1 cell</text>
+  </g>
+  <g id="quarter">
+    <text x="386.5" y="36" fill="#203840" text-anchor="middle" font-family="Georgia, serif" font-size="18">After a quarter step</text>
+    <rect x="311" y="92" width="151" height="102" fill="none" stroke="#203840" stroke-width="2.3"/>
+    <circle cx="347.24" cy="123.62" r="5" fill="#08786f" class="fixed"/>
+    <circle cx="437.84" cy="162.38" r="5" fill="#08786f" class="fixed"/>
+    <circle cx="384.99" cy="123.62" r="9" fill="none" class="moving" stroke="#b65336" stroke-width="2.6"/>
+    <circle cx="324.59" cy="162.38" r="9" fill="none" class="moving" stroke="#b65336" stroke-width="2.6"/>
+    <path d="M311 212L462 212" fill="none" stroke="#657676" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="386.5" y="235" fill="#203840" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15">1 cell</text>
+  </g>
+  <g id="full">
+    <text x="662.5" y="36" fill="#203840" text-anchor="middle" font-family="Georgia, serif" font-size="18">One period later</text>
+    <rect x="587" y="92" width="151" height="102" fill="none" stroke="#203840" stroke-width="2.3"/>
+    <circle cx="623.24" cy="123.62" r="5" fill="#08786f" class="fixed"/>
+    <circle cx="713.84" cy="162.38" r="5" fill="#08786f" class="fixed"/>
+    <circle cx="660.99" cy="123.62" r="9" fill="none" class="moving" stroke="#b65336" stroke-width="2.6"/>
+    <circle cx="600.59" cy="162.38" r="9" fill="none" class="moving" stroke="#b65336" stroke-width="2.6"/>
+    <path d="M587 212L738 212" fill="none" stroke="#657676" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="662.5" y="235" fill="#203840" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15">1 cell</text>
+  </g>
+    <path d="M204 142L292 142" fill="none" stroke="#203840" stroke-width="1.7" marker-end="url(#arrow)"/>
+    <text x="248" y="128" fill="#203840" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16">+¼ cell</text>
+    <path d="M480 142L568 142" fill="none" stroke="#203840" stroke-width="1.7" marker-end="url(#arrow)"/>
+    <text x="524" y="128" fill="#203840" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16">+1 cell</text>
+</svg>

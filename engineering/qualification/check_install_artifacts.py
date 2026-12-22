@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import venv
 from importlib import metadata
 from pathlib import Path
 
@@ -28,10 +27,8 @@ MINIMUM_CONSTRAINTS = (
     / "engineering"
     / "qualification"
     / "constraints"
-    / "minimum-py310-py312.txt"
+    / "minimum-py311-py312.txt"
 )
-CURRENT_TARGETS = ("base", "science", "dataframe", "plot", "viz")
-MINIMUM_TARGETS = ("base", "science")
 
 
 def _run(
@@ -64,6 +61,17 @@ def _run(
 
 def _venv_python(root: Path) -> Path:
     return root / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+
+
+def _create_smoke_environment(environment: Path) -> Path:
+    # In a symlinked macOS Python venv, _base_executable can still
+    # name the venv launcher. Resolve the symlink before creating a sibling.
+    base_executable = Path(getattr(sys, "_base_executable", sys.executable)).resolve()
+    _run(
+        [str(base_executable), "-I", "-m", "venv", "--clear", str(environment)],
+        cwd=environment.parent,
+    )
+    return _venv_python(environment)
 
 
 def _sha256(path: Path) -> str:
@@ -149,35 +157,31 @@ def _work_root_policy_error(
     return "unable to verify the repository-local --work-root ignore policy"
 
 
-def _artifact_requirement(artifact: Path, target: str) -> str:
-    uri = artifact.resolve().as_uri()
-    if target == "base":
-        return f"calm @ {uri}"
-    return f"calm[{target}] @ {uri}"
+def _artifact_requirement(artifact: Path) -> str:
+    return f"calm @ {artifact.resolve().as_uri()}"
 
 
 def _install_smoke(
     *,
     artifact: Path,
-    target: str,
     environment: Path,
     work_root: Path,
     expected_version: str,
     constraints: Path | None,
     pip_arguments: tuple[str, ...],
 ) -> dict[str, object]:
-    venv.EnvBuilder(with_pip=True, clear=True).create(environment)
-    python = _venv_python(environment)
+    python = _create_smoke_environment(environment)
     install = [str(python), "-m", "pip", "install", "--disable-pip-version-check"]
     if constraints is not None:
         install.extend(("--constraint", str(constraints)))
     install.extend(pip_arguments)
-    install.append(_artifact_requirement(artifact, target))
+    install.append(_artifact_requirement(artifact))
     clean_env = {
         **os.environ,
         "PYTHONPATH": "",
         "PYTHONNOUSERSITE": "1",
         "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+        "MPLCONFIGDIR": str(work_root / "mpl-cache"),
     }
     _run(install, cwd=work_root, env=clean_env)
     _run(
@@ -186,13 +190,12 @@ def _install_smoke(
         env=clean_env,
     )
 
-    result_path = work_root / "smoke-results" / f"{artifact.name}-{target}.json"
+    result_path = work_root / "smoke-results" / f"{artifact.name}.json"
     _run(
         [
             str(python),
+            "-I",
             str(SMOKE),
-            "--mode",
-            target,
             "--expected-version",
             expected_version,
             "--forbidden-source-root",
@@ -210,7 +213,7 @@ def _install_smoke(
     ).stdout.splitlines()
     return {
         "artifact": artifact.name,
-        "target": target,
+        "target": "default",
         "environment": environment.name,
         "smoke_result": str(result_path.relative_to(work_root)),
         "smoke": json.loads(result_path.read_text(encoding="utf-8")),
@@ -274,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     dist.mkdir(parents=True)
 
     report: dict[str, object] = {
-        "schema": "calm.install_artifact_qualification.v3",
+        "schema": "calm.install_artifact_qualification.v4",
         "status": "running",
         "dependency_track": args.dependency_track,
         "constraints": (
@@ -295,12 +298,12 @@ def main(argv: list[str] | None = None) -> int:
         "distribution_artifacts": None,
         "installations": [],
     }
-    if not (sys.version_info >= (3, 10) and sys.version_info < (3, 13)):
+    if not (sys.version_info >= (3, 11) and sys.version_info < (3, 13)):
         report.update(
             status="failed",
             error_type="PythonVersionError",
             error=(
-                "artifact qualification requires Python 3.10, 3.11, or 3.12"
+                "artifact qualification requires Python 3.11 or 3.12"
             ),
         )
         _write_report(work_root, report)
@@ -365,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
             distribution_report.read_text(encoding="utf-8")
         )
         _run(
-            [sys.executable, "-m", "twine", "check", *map(str, artifacts)],
+            [sys.executable, "-m", "twine", "check", "--strict", *map(str, artifacts)],
             cwd=REPO_ROOT,
         )
 
@@ -382,27 +385,21 @@ def main(argv: list[str] | None = None) -> int:
             if args.dependency_track == "minimum"
             else None
         )
-        targets = MINIMUM_TARGETS if constraints is not None else CURRENT_TARGETS
         expected_version = _artifact_version()
         results: list[dict[str, object]] = []
         report["installations"] = results
         for artifact in artifacts:
-            artifact_targets = targets
-            if artifact in sdists and args.dependency_track == "current":
-                artifact_targets = ("base", "science")
-            for target in artifact_targets:
-                env_name = f"{artifact.name.replace('.', '_')}-{target}-venv"
-                results.append(
-                    _install_smoke(
-                        artifact=artifact,
-                        target=target,
-                        environment=work_root / env_name,
-                        work_root=work_root,
-                        expected_version=expected_version,
-                        constraints=constraints,
-                        pip_arguments=tuple(args.pip_argument),
-                    )
+            env_name = f"{artifact.name.replace('.', '_')}-venv"
+            results.append(
+                _install_smoke(
+                    artifact=artifact,
+                    environment=work_root / env_name,
+                    work_root=work_root,
+                    expected_version=expected_version,
+                    constraints=constraints,
+                    pip_arguments=tuple(args.pip_argument),
                 )
+            )
         final_source = _source_identity()
         report["source_after"] = final_source
         if (

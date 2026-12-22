@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_KERNEL = ROOT / "calm" / "interface" / "building" / "_kernel.py"
-INTERFACE_ENERGY = ROOT / "calm" / "project" / "application" / "followups" / "interface_energy.py"
-REGISTRY_SEARCH = ROOT / "calm" / "project" / "application" / "followups" / "registry_search.py"
+REGISTRY_SEARCH = ROOT / "calm" / "interface" / "refinement" / "registry_search.py"
 
 
 def test_prepared_interface_owns_translation_independent_geometry() -> None:
@@ -22,17 +22,34 @@ def test_prepared_interface_owns_translation_independent_geometry() -> None:
     assert "array.setflags(write=False)" in source
 
 
-def test_registry_prepares_persistence_calculator_and_area_before_monte_carlo() -> None:
-    interface_source = INTERFACE_ENERGY.read_text(encoding="utf-8")
-    registry_source = REGISTRY_SEARCH.read_text(encoding="utf-8")
-
-    assert "def prepare_interface_from_prototype_with_strain(" in interface_source
-    assert "class _PreparedRegistryEvaluator" in registry_source
-    assert "def _prepare_registry_energy_evaluator(" in registry_source
-    assert "evaluator = _prepare_registry_energy_evaluator(" in registry_source
-    assert "return _registry_energy_density(evaluator, translation)" in registry_source
-    energy_body = registry_source.split("def _registry_energy_density(", 1)[1].split(
-        "class RegistrySearchOrchestrator", 1
-    )[0]
-    assert "with uow_context" not in energy_body
-    assert "build_prepared_interface_atoms" in energy_body
+def test_registry_resolves_calculator_once_and_uses_sample_area_without_storage() -> None:
+    tree = ast.parse(REGISTRY_SEARCH.read_text(encoding="utf-8"))
+    search = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                  and node.name == "search_registry")
+    context = next(node for node in search.body if isinstance(node, ast.With)
+                   and any(isinstance(item.context_expr, ast.Call)
+                           and ast.unparse(item.context_expr.func) == "resolve_calculator"
+                           for item in node.items))
+    objective = next(node for node in context.body if isinstance(node, ast.FunctionDef)
+                     and node.name == "objective")
+    kernel = next(node for node in ast.walk(context) if isinstance(node, ast.Call)
+                  and ast.unparse(node.func) == "monte_carlo_registry_search")
+    assert objective.lineno < kernel.lineno
+    assert ast.unparse(kernel.args[0]) == "objective"
+    calls = [ast.unparse(node.func) for node in ast.walk(search) if isinstance(node, ast.Call)]
+    assert calls.count("resolve_calculator") == 1
+    objective_source = ast.unparse(objective)
+    assert "sample_area = float(sample.area_A2)" in objective_source
+    assert "atoms.calc =" not in objective_source
+    attachments = [node for node in ast.walk(objective) if isinstance(node, ast.Call)
+                   and ast.unparse(node.func) == "attach_calculator"]
+    assert [ast.unparse(node) for node in attachments] == ["attach_calculator(atoms, resolved.calculator)"]
+    assert any(isinstance(node, ast.Expr) and node.value is attachments[0] for node in objective.body)
+    evaluation = next(node for node in objective.body if isinstance(node, ast.Try)
+                      and "atoms.get_potential_energy()" in ast.unparse(node.body))
+    assert attachments[0].lineno < evaluation.lineno
+    assert any(ast.unparse(handler.body[0]) == "clear_calculator_cache(resolved.calculator)"
+               for handler in evaluation.handlers if handler.type and ast.unparse(handler.type) == "Exception")
+    assert "value = energy / sample_area" in objective_source
+    imports = [ast.unparse(node) for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
+    assert not any("calm.project" in statement for statement in imports)

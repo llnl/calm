@@ -270,8 +270,8 @@ def _pareto_subset(
 _AXIS_LABELS: dict[str, str] = {
     # Atom counts
     "n_atoms_interface": r"Interface cell atoms, $N_\mathrm{interface}$",
-    "n_atoms_estimate": r"Estimated atoms, $N_\mathrm{atoms}$",
-    "n_atoms": r"Atoms, $N_\mathrm{atoms}$",
+    "n_atoms_estimate": "Atom count",
+    "n_atoms": "Atom count",
     # Cell/shape metrics
     "d_cell": r"Cell similarity metric, $d_\mathrm{cell}$",
     "d_size": r"Size penalty, $d_\mathrm{size}$",

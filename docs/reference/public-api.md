@@ -1,138 +1,65 @@
 # Public API
 
-<p class="calm-lede">
-Use one supported Python namespace, one project entry point, and four exact-reference pages to look up CALM inputs, operations, results, exceptions, and utilities.
-</p>
+The supported API is imported from top-level `calm`. Scientific operations work with immutable objects; a snapshot project is optional.
+For a first calculation, use the [guided tutorial](../learn/first-interface.md).
+This page is a map from a task to its public entry point and return type.
 
-## Purpose
+## Build a structure without a project
 
-CALM's public Python interface is available from the top-level `calm` namespace. A normal workflow has three parts:
-
-1. create user-authored inputs and settings;
-2. call an operation on a project; and
-3. inspect the typed object or collection returned by that operation.
+[Recover the crystal directions](../understand/index.md#recover-crystal-directions) using the [surface](api/returned-objects.md#surface) transforms and [candidate](api/returned-objects.md#interfacecandidate) rotations for the chosen [interface](api/returned-objects.md#interface).
 
 ```python
 import calm
 
-project = calm.open_project("study.calm")
-settings = calm.SearchSettings(max_principal_strain=0.06)
-```
-
-Use only names documented as `calm.<name>`. Package submodules are implementation details and are not supported import paths for user code.
-
-## Canonical import or convention
-
-### Open a project
-
-```python
-project = calm.open_project("study.calm")
-```
-
-A `calm.Project` is the normal entry point for saved materials, surfaces, searches, interfaces, calculations, datasets, campaigns, exports, and lineage. Obtain it through `calm.open_project()` rather than constructing it directly.
-
-### Create inputs and settings
-
-```python
-material = calm.Material.from_file("POSCAR", name="Cu")
-search_settings = calm.SearchSettings(
-    max_principal_strain=0.06,
-    max_supercell_index=12,
-    max_atoms=800,
+lif = calm.Material.from_ase(calm.tutorial_structure("lif"))
+li2o = calm.Material.from_ase(calm.tutorial_structure("li2o"))
+surface_a = calm.generate_surfaces(lif, miller=(1, 0, 0), layers=4).one(
+    termination_top="LiF", termination_shift=0,
 )
-```
-
-Inputs describe structures or calculators. Settings make workflow choices explicit and reusable. Their exact constructors and defaults are listed in [Inputs and settings](api/inputs-settings.md).
-
-### Continue through returned objects
-
-```python
-search = project.search_interfaces(
-    "Cu-100",
-    "Ni-100",
-    name="cu-ni-100",
-    settings=search_settings,
+surface_b = calm.generate_surfaces(li2o, miller=(1, 0, 0), layers=4).one(
+    termination_bottom="O", termination_shift=1,
 )
-
-pareto = search.candidates().select(pareto=True)
-pareto.to_table(title="Pareto candidates").display()
+search = calm.search_interfaces(surface_a, surface_b)
+candidate = search.best
+if candidate is None:
+    raise RuntimeError(search.summary())
+interface = candidate.build(alpha=0.5, gap=1.5)
+atoms = interface.to_ase()
 ```
 
-Collections and workflow results are returned by project operations. Users normally inspect, filter, select, export, or continue workflows from these objects rather than constructing them directly.
+The result is an unrelaxed, periodic ASE structure. With these inputs
+and default search settings it has 88 atoms. `search.best` selects
+by geometric ranking, not by energy. If a computational limit stops the
+enumeration early, CALM raises `calm.IncompleteSearchError`. A completed
+search can still return no retained candidate.
 
-## Exact behavior
+To [follow a long calculation](../use/searches.md#follow-a-calculation),
+use `calm.set_verbosity("progress")` in a script or
+`with calm.verbosity("progress"):` around a single operation.
 
-### Exact-reference pages
+The reference lists [settings and their defaults](api/inputs-settings.md#searchsettings).
+For a call that accepts `settings` and `**controls`, pass either a
+settings object or its fields as keywords. Mixing them raises `TypeError`.
+For example, `max_atoms=200` and `settings=calm.SearchSettings(max_atoms=200)`
+set the same search limit.
 
-| Page | Use it to look up |
-| --- | --- |
-| [Project operations](api/project.md) | Every supported `Project` operation, grouped by workflow stage, with its exact signature, return information, and public exceptions. |
-| [Inputs and settings](api/inputs-settings.md) | Supported structure and calculator inputs, settings constructors, field meanings, defaults, and convenience operations. |
-| [Returned objects and tables](api/returned-objects.md) | Curated attributes and operations on collections and results, plus the fields published by named table views. |
-| [Exceptions and utilities](api/exceptions-utilities.md) | Public exception classes, tutorial structures, structure I/O, JSON output, and the installed version string. |
+- [Inputs and settings](api/inputs-settings.md)
+- [Optional project operations](api/project.md)
+- [Returned scientific objects](api/returned-objects.md)
+- [Exceptions and utilities](api/exceptions-utilities.md)
 
-The generated pages are lookup material. Use the [Use CALM](../use/projects.md) chapters for normal operation sequences and the [Understand](../understand/surface-models.md) chapters for scientific interpretation.
+Use [workflow guidance](../use/materials.md) for executable sequences and
+[scientific interpretation](../understand/coherent-matching.md) for model
+assumptions. Package implementation paths are not supported user import APIs.
 
-### How to read exact signatures
+## Find the operation you need
 
-Generated signatures are taken from the installed CALM source. They define accepted parameter names, keyword-only boundaries, annotations, and defaults.
-
-A signature answers questions such as:
-
-- Which arguments are required?
-- Which settings have defaults?
-- What object is returned?
-- Which public exception may be raised?
-
-A signature does **not** decide whether a value is scientifically appropriate. For example, `max_principal_strain` accepts a numerical limit, but the suitable limit depends on the material system and modeling purpose. The workflow and scientific chapters own that interpretation.
-
-### Returned collections and table views
-
-Many returned objects support a common inspection vocabulary:
-
-- `where(...)` filters a collection;
-- `get(...)` requires exactly one match;
-- `one_or_none(...)` permits no match;
-- `latest(...)` selects the most recently created matching result;
-- `available_views()` lists named table views;
-- `to_rows()`, `to_table()`, `to_dataframe()`, and `write_table()` expose the selected view.
-
-```python
-candidates = project.search("cu-ni-100").candidates()
-print(candidates.available_views())
-rows = candidates.to_rows(view="summary")
-```
-
-The [Returned objects and tables](api/returned-objects.md) page lists stable public fields for each named view. Implementation metadata is intentionally omitted.
-
-### Exceptions and recovery
-
-Catch the narrowest public exception that corresponds to an action your program can take:
-
-```python
-try:
-    material = project.material("Cu")
-except calm.AmbiguousProjectQueryError as exc:
-    print(exc)
-```
-
-The exception reference links each class to the workflow or troubleshooting page that explains the appropriate recovery. Do not catch broad exceptions merely to suppress an unexplained scientific or project-state failure.
-
-### Supported boundary
-
-The public API consists of:
-
-- top-level names deliberately exported by `calm`;
-- documented operations on `calm.Project`;
-- curated operations and attributes on objects returned by those workflows; and
-- documented table views and utility functions.
-
-Names absent from this reference may change without notice. File layouts inside a project, implementation classes, and package submodules are not user interfaces.
-
-## Related workflow
-
-- [Projects](../use/projects.md) explains the project lifecycle, names, identifiers, lineage, and compatibility boundary.
-- [Materials](../use/materials.md) explains structure and calculator inputs.
-- [Searches and candidates](../use/searches.md) explains search settings and candidate collections.
-- [Relax and evaluate](../use/relax-evaluate.md) explains relaxation, energies, references, and result objects.
-- [Datasets and campaigns](../use/datasets-campaigns.md) explains advanced declarations and returned results.
+| Task | Public entry point | What to inspect |
+| --- | --- | --- |
+| Import and inspect a bulk structure | [`calm.Material.from_ase`](api/inputs-settings.md#material) | [Material guide](../use/materials.md) for cell conventions, optimizations and detached ASE copies |
+| Choose an orientation, thickness or cut | [`calm.preview_thickness`](api/inputs-settings.md#preview-thickness) and [`calm.generate_surfaces`](api/inputs-settings.md#generate-surfaces) | [`SurfaceCollection.one`](api/returned-objects.md#surfacecollection) for explicit termination selection; [molecular-cut diagnostics](../understand/molecular-cuts.md#a-carbonate-cut-in-python) for declared bonds |
+| Compare lattice matches | [`calm.search_interfaces`](api/inputs-settings.md#search-interfaces) and [`calm.SearchSettings`](api/inputs-settings.md#searchsettings) | [`InterfaceSearchResult`](api/returned-objects.md#interfacesearchresult) for counts, candidates, and the retained Pareto front |
+| Build a match or vary the registry | [`InterfaceCandidate.build`](api/returned-objects.md#interfacecandidate), [`calm.BuildSettings`](api/inputs-settings.md#buildsettings), and [`calm.search_registry`](api/inputs-settings.md#search-registry) | [Build and refine](../use/build-refine.md) for partition, translation and the two contact gaps |
+| Relax atoms or evaluate energy | [`calm.relax_interface`](api/inputs-settings.md#relax-interface) and [`calm.evaluate_energy`](api/inputs-settings.md#evaluate-energy) | [`RelaxationResult`](api/returned-objects.md#relaxationresult) for convergence and [`EnergyResult`](api/returned-objects.md#energyresult) for raw calculator output |
+| Compute an excess energy or work of adhesion | [`calm.evaluate_reference_energies`](api/inputs-settings.md#evaluate-reference-energies) and [`calm.derive_interfacial_energy`](api/inputs-settings.md#derive-interfacial-energy) | [Energy theory](../understand/energetics.md#choose-a-reference-state) for compatible reference states, signs, and normalization |
+| Export files or save scientific lineage | [`calm.export`](api/exceptions-utilities.md#export) and [`calm.open_project`](api/project.md#open-project) | [Projects](../use/projects.md) for export, reproducibility, and optional snapshot persistence |

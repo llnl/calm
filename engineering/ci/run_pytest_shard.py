@@ -86,6 +86,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if pytest_args[:1] == ["--"]:
         pytest_args = pytest_args[1:]
 
+    # Several persistence modules use importorskip for standalone users.
+    # CI promises project coverage, so check the actual import up front.
+    try:
+        import sqlalchemy
+    except ImportError as exc:
+        parser.error(f"CI shards require the project extra with SQLAlchemy ({exc}).")
+    print(f"SQLAlchemy {sqlalchemy.__version__}", flush=True)
+
     try:
         files = select_shard(
             discover_test_files(),
@@ -110,7 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"Running pytest shard {args.index}/{args.count}: "
-        f"{len(files)} files; manifest={manifest.relative_to(REPO_ROOT)}"
+        f"{len(files)} files; manifest={manifest}"
     )
     command = [
         sys.executable,

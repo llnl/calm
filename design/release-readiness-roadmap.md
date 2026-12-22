@@ -1,0 +1,93 @@
+# CALM next-release checklist
+
+Status: release on hold. The maintainer approved 2.0.0 as the release version. Native Linux qualification is required and in progress. Integration branch: `develop/v1.1`. See [promotion PR #7](https://github.com/llnl/calm/pull/7), [implementation roadmap](implementation-roadmap.md), [completed documentation revision](documentation-revision-roadmap.md), and [qualification matrix](../engineering/qualification/qualification-matrix.json). This plan neither reopens completed work nor authorizes implementation or publication.
+
+## Release promise and boundary
+
+A computational materials scientist can prepare two supported crystal surfaces, compare coherent matches within stated bounds, and build, inspect, and export the exact model they chose. They can use that workflow without a project or calculator. Document and qualify existing optional paths only where they are claimed. This is a library release, not a graphical workbench.
+
+The approved **2.0.0** version reflects breaking public workflow and project-format changes. The [v1.0.0 tutorial](https://github.com/llnl/calm/blob/v1.0.0/examples/tutorials/first_interface.py) uses `Project.add_material`, `generate_surfaces`, and `build_interfaces`, which the new snapshot project lacks. Campaign and dataset settings exports are also gone, and legacy projects are not migrated. The version decision leaves promotion, publication and documentation deployment subject to RC-06b.
+
+### P0: freeze the supported scope
+
+- [ ] **RC-01a · Compatibility ledger** (lead; API/docs reviewer). Compare v1.0.0 with the candidate. List breaks in calls, defaults, CLI and saved projects. Contrast the tagged tutorial with [the new example](../examples/recipes/ionic_interface.py): porting guide, not a parity test (vacuum-bearing versus periodic two-contact geometry). Verify an authentic disposable legacy project is rejected unchanged. Preserve originals; export using the old environment if needed and rebuild in a fresh project.
+- [ ] **RC-01b · Environment decision** (maintainer). Confirm the supported platforms, dependency floors, backends and exclusions from the candidate's [package metadata](../pyproject.toml) and the qualification results. The candidate requires Python 3.11–3.12 and pins `spglib==2.8.0` for science workflows. Qualification targets macOS arm64 and Linux x86-64. [PR #11](https://github.com/llnl/calm/pull/11) closed unmerged. Its proposed floors and evidence are historical.
+- [x] **RC-01c · Restore the public exception contract**. Commit `8eae839` consolidates the shared exception base in [calm/exceptions.py](../calm/exceptions.py). The [public catch regression](../tests/unit/test_exceptions.py) covers representative subclasses.
+
+### P1: prove the scientific and user contracts
+
+Inspect existing coverage first; add missing cases only. Use analytic, Cartesian, or independent expectations rather than CALM goldens alone. Record the tested SHA and get one independent reviewer for consequential changes.
+
+- [ ] **RC-02a · Frame and cut** (crystallography reviewer). One skew or centered crystal with an independently known Cartesian plane normal. Under a valid basis change, transform signed Miller indices consistently and compare physical invariants: normal direction, right-handed frame, retained species/sites and periodic motif. Include normal reversal and a seam case. Distinguish an arbitrary drawing orientation from physical rotation or a reversed cut. Reuse the existing finite-cut oracle and its public refusal controls; do not expand classifiable cuts.
+- [ ] **RC-02b · Mismatch and partition** (lattice-math reviewer). One non-square pair with independent principal stretches. Verify the unstrained mismatch, each applied principal log strain, area, the two maps to one common cell, and the documented unstrained side at each alpha endpoint. Use stated physical tolerances and distinguish raw basis coordinates from invariant observables.
+- [ ] **RC-03 · Match identity and search status** (search reviewer). Hand-classify one small fixture: equivalent basis, common repetition, and a distinct correspondence with equal area or metric. Check which records collapse and which remain selectable, plus the distinction between admitted and retained. Verify completed/no match, retention cap including zero, and incomplete with diagnostic. Keep the bounded Bravais oracle; it does not certify deduplication or unrestricted completeness.
+- [ ] **RC-04a · Two-contact geometry and energetics** (interface reviewer). Build an ordered asymmetric bicrystal with unequal gaps and fractional registry shift. Independently check both contacts, including across the boundary, species and periodic distances, area, and shift convention. Use known energies for a check of sign, reference state and eV/Å²-to-J/m² conversion. A `2A` normalization yields a mean, not an individual contact energy. Include a control that fails if A and B are silently swapped.
+- [ ] **RC-04b · Exact candidate and protective failures** (persistence reviewer). Save, fresh-process reopen, and export the chosen occurrence; check lineage, cell, positions, species/order, and replay under the declared contract. Reuse corruption and incompatible-project checks. Retain the public refusal for unsupported oblique classification and the diagnostic-only handling of declared severed molecular bonds; do not add topology inference or automatic repair.
+- [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). Add one short result-reading page, anchored to the asymmetric example, and link to it from the relevant tutorial and API entries. Explain frames, both contacts, strain versus mismatch, what was searched or deduplicated, and what geometry cannot say about stability. Distinguish geometry invariants, numerical tolerances, and provenance-bearing IDs. Ask a willing computational materials scientist unfamiliar with CALM to shortlist a non-LiF/Li₂O case, explain the decision, and export that candidate. Record the confusion they encounter; repair blocking instructions, not the entire manual. If a representative reader is unavailable, report that evidence gap and get a maintainer disposition; don't count an author-run tutorial as reader validation.
+
+- [ ] **RC-05a · Runnable examples**. From each script directory in a disposable copy, use the installed candidate wheel without checkout imports. Verify the Cu/Ni shortlist, both contacts, exact export and fresh-process recovery, ordered orientation scopes, remaining scripts and missing or partial input guidance. Record absent research prerequisites separately. Require a first-time scientist’s walkthrough as in RC-05.
+- [ ] **RC-05b · Console readability**. Capture real example stdout and stderr separately before and after at normal and narrow terminal widths, redirected and in notebook-style streams. Review section spacing, continuation alignment, bounded detail and the distinctions among empty, incomplete, invalid and failed operations. Check quiet, summary, progress, nested calls, diagnostics and machine-readable output.
+
+### P2: qualify and decide
+
+- [ ] **RC-06a · Candidate evidence** (release lead). Pin actual base and candidate SHAs, not the older SHA in PR #7's title. Run the declared contracts, science, persistence, examples, documentation, and packaging profiles on supported environments, with clean-install wheel/sdist checks. Confirm platform-specific claims, or narrow those claims explicitly. Separate fixed-input codec checks, scientific invariants, and dependency-sensitive results. Record command, environment, exact revision, checks, permitted skips with reasons, and artifacts. No unexplained failures or regenerating expected results merely to pass. Any changed candidate reruns affected evidence before approval.
+- [ ] **RC-06b · Go/no-go** (maintainer and independent scientific reviewer). Confirm the compatibility ledger, scope, evidence, known limitations, release notes, and approved package version. Promotion, package publication/tagging, and public docs deployment are three separate decisions. Keep the public site unchanged until its URL and deployment are authorized. An open draft PR or green docs build does not imply release readiness.
+
+## Current qualification
+
+The 2.0 scope now includes a serial, in-memory search of ordered Miller
+pairs and pooled size–distance plots for one pair, subsets or all pairs.
+Only individual completed searches use the existing snapshot format.
+No campaign, scheduler, matcher or ranking change is included.
+
+Evidence and built artifacts for `64c29de652557aa7bad8124a25d412773bbb8c43`
+predate this addition and are historical. Before RC-06b, record the new
+candidate SHA and repeat RC-06a on that exact revision, including both
+supported platforms, the public sweep tests, strict manual, rebuilt wheel
+and sdist, and clean installed checks. Run the Cu/Ni example from the
+installed package and compare all nine ordered searches and their occurrence
+identities. Expect 189 retained matches, 24 individual memberships and six
+pooled memberships. Include partial scopes, coincident selections and exact
+build/export checks. Source checks alone do not qualify the artifacts.
+
+## Historical evidence
+
+The pushed baseline for this teaching pass is `2ba2923f541c4f79842e919c7cc4e43483a2308e`.
+It includes the anchored representative policy (`dfe05f2`), portable scientific
+checks for live snapshots (`c7083b4`) and deterministic SVG painter order
+(`2ba2923`). macOS arm64 evidence at that revision includes 3,257 passing
+tests and current and minimum wheel and sdist installs on Python 3.10–3.12.
+The Linux qualification workstream supplies its own exact-revision results.
+The independent reader exercise in RC-05 is open.
+
+> **Historical RC-01b handoff (Dec 19).** Then-draft PR #11 at `e3214f1` proposes Python 3.11–3.12, ASE ≥3.30.0 and spglib ≥2.8.0. Its local session reported 124 affected tests on each Python version, passing Sphinx and MkDocs checks, and passing current-dependency packaging. The follow-up on the same PR SHA passed on macOS 27.3 arm64 (Python 3.11.18 and 3.12.16): per interpreter, 2/2 wheel and sdist build/metadata checks, 4/4 minimum base/science install smokes and 2/2 supplemental installed project CLI smokes, with all 12 installs clean under `pip check`. Verified NumPy 1.26.0, SciPy 1.11.2, ASE 3.30.0 and spglib 2.8.0; project CLI smokes used SQLAlchemy 2.1.10 and do not qualify its minimum. Local scratch evidence: `/private/tmp/calm-min.pGRNvb` (commands and two install reports). This qualifies neither `develop/v1.1` nor other OSes. The PR #7 note is ready but not posted; maintainer floor approval, integration, and exact-candidate qualification remain open.
+
+### Candidate checkout when this plan was added
+
+The integration branch was at `2a4ebf0` when this plan was added. The RC-01c fix is independently reviewed in an isolated, **uncommitted** patch on that base; the primary branch is unchanged. On Mac the new regression changed from 2 failures and 1 pass to 3 passes; 20 API/caller tests, 140 matching/codec/figure checks and 11 historical fixed-input vectors passed. The historical SVG, match-score and live-ID failures did not reproduce on that Mac candidate. Linux on the exact patched candidate remains unverified. Integrate deliberately and qualify before checking off the gate.
+
+### Earlier Linux qualification
+
+At `25fc1ab` Linux/Python 3.12 passed 120 focused scientific/codec checks, strict MkDocs, two runs of the numbered tutorials, and wheel/sdist qualification (8 current-track and 4 minimum-track installs). A fresh-process asymmetric-interface reopen and a direct corruption refusal passed. The full Linux/Python 3.12 suite had 3,193 passes and ten failures: one exact match-score check, seven exact live IDs, and two figure regeneration checks. The installed release is **not qualified**: four generated SVGs have a different circle draw order despite identical coordinates, and two persistence tests disagree on exact live EMT snapshot IDs. Keep fixed-input vectors separate from live portability. The separate PR #11 direct-floor Python 3.11 check passed 129 targeted tests; it is not an integrated release pass: a separate check of figure regeneration and live snapshot tests at those floors had 40 passes and four failures. Keep evidence tied to the SHA, address remaining failures without changing fixtures just to pass, and review the actual local state before promotion.
+
+### Linux follow-up on the review branch (Dec 19)
+
+At `bf1ce1f` on Linux x86-64/Python 3.12.16 (NumPy 2.3.5, SciPy 1.17.0, ASE 3.30.0, spglib 2.8.0), the focused matching, snapshot, exception and agent-settings suite was **99 passed, 8 failed**. The exception and agent tests passed. The same eight selectors also failed against the published parent `e4a6e2f` in the same environment, with identical compared values: one last-digit match-score difference and seven content-ID differences for live candidate, energy, strain and registry results. This distinguishes those failures from regressions introduced by this review branch; it does not prove all scientific results are portable or qualify the final integration branch.
+
+**Next:** preserve exact fixed-input codec vectors and integrity checks. For the live checks, compare canonical payloads before the hash to identify the first differing fields; verify that only numerically insignificant changes are present before changing any assertion. Move corruption coverage to controlled data if it is currently blocked by a live-ID assertion. Separately check figure regeneration. Do not refresh goldens or change scientific tolerances just to pass. The broader Linux run was interrupted before a result was recoverable.
+
+### Earlier representative-selection experiments (Dec 19)
+
+**Hold promotion of the tie-break prototype.** With matching scientific dependency versions, the original Mac and Linux runs select mirror-related, not properly rotation-equivalent, structures for two LiF(100)/Li₂O(100) candidates. The first prototype matches the ordered candidate keys, build matrices, and Pareto results across the two platforms for 60 LiF(100)/Li₂O(100) and 148 LiF(110)/Li₂O(100) candidates. Both discrepant interfaces now agree at both periodic contacts under a single proper alignment. That is evidence for the tested cases, not a general portability claim. The subsequent rank/geometry split is rejected: ranking by one representative and reporting another's score changes the meaning of score-based queries.
+
+Compared with the unmodified Mac run, the first prototype changes 22 build recipes (10 proper-equivalent and 12 reflection-only under each of two tested registries), 16 rank positions, and 11 top-K memberships. All 11 membership swaps introduce physically distinct alternatives, although the raw score spread at each affected cutoff is at most 7.78e-16. Linux passed the 13 new tests; the existing exact build-map and live candidate snapshot checks remain red. The full review-branch Linux rerun was interrupted before a result was recoverable. No goldens or acceptance limits were changed.
+
+- **Historical review question · scientific contract.** Keep admission (strain, atom count, and other search limits) independent of numerical representative selection. If cross-platform reproducibility is required for supported releases, keep this gate open until it is demonstrated. Prefer one documented representative for geometry, score, rank, and provenance; do not treat reflections as identical physical interfaces or guarantee stable rank across numerical ties without a tested policy. If deferring a fix, explicitly narrow the claim and document how to reproduce a result from a persisted occurrence rather than a rank or top-K position.
+- **Historical review question · qualification.** Freeze expected invariants independently of generated fixtures. Recheck both LiF/Li₂O orientations plus an asymmetric independently verified interface (both periodic contacts, species, side, termination, registry, and positive/negative alignment controls); exercise source visit order, cutoff ties and candidates separated by more than roundoff. Reconcile any intentional recipe and cutoff changes and review them before updating exact fixtures. Run full release qualification on a single integrated revision per supported platform.
+- **Historical review question · saved and live evidence.** Keep exact fixed-input and corruption checks; verify save/reopen preserves the recorded occurrence and does not silently substitute today's geometry. Diagnose raw live payload differences separately from the matching policy and state what may differ across environments. Do not promise identical live snapshot IDs on the strength of matrix agreement alone.
+
+Mac local evidence: `/private/tmp/calm-impact.bUNLoZ/REPORT.md` (public-build comparison and controls). Treat scratch evidence as temporary; preserve the necessary checked-in fixture and commands when a policy is selected.
+
+## Cutoff
+
+After RC-01b only an incorrect scientific result, broken supported workflow, misleading documented convention, or failed required gate may reopen scope. Fix the smallest cause, explicitly remove the unqualified claim/capability where appropriate, or hold. Improvements that are merely useful move to the [future releases backlog](future-release-roadmap.md). Work one item at a time: implement, independently check correctness/efficiency as appropriate, fix, verify, commit, then proceed. A commit is not a stopping point. This document is a plan, not a record of completed gates.

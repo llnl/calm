@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,7 +10,7 @@ import pytest
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT_PATH = REPOSITORY_ROOT / "examples" / "lif_li2o_low_index_redundancy_audit.py"
+SCRIPT_PATH = REPOSITORY_ROOT / "examples" / "research" / "audit_search_redundancy.py"
 
 
 def _load_module():
@@ -23,34 +24,31 @@ def _load_module():
     return module
 
 
-class _Candidates:
-    def to_rows(self, *, view: str):
-        assert view == "all"
-        return [
-            {
-                "candidate_id": "candidate:1",
-                "pair_identity": {
-                    "primitive_pair_key": [1, 0, 0, 1, 1, 0, 0, 1]
-                },
-                "source_provenance": {
-                    "source_count": 4,
-                    "source_index_pairs": [[1, 1], [2, 2]],
-                    "repeat_indices": [1, 2],
-                },
+def _candidate_rows():
+    return [
+        {
+            "candidate_id": "candidate:1",
+            "pair_identity": {
+                "primitive_pair_key": [1, 0, 0, 1, 1, 0, 0, 1]
             },
-            {
-                "candidate_id": "candidate:2",
-                "pair_identity": {
-                    "primitive_pair_key": [1, 0, 0, 1, 1, 0, 1, 1]
-                },
-                "source_provenance": {
-                    "source_count": 2,
-                    "source_index_pairs": [[3, 3]],
-                    "repeat_indices": [1],
-                },
+            "source_provenance": {
+                "source_count": 4,
+                "source_index_pairs": [[1, 1], [2, 2]],
+                "repeat_indices": [1, 2],
             },
-        ]
-
+        },
+        {
+            "candidate_id": "candidate:2",
+            "pair_identity": {
+                "primitive_pair_key": [1, 0, 0, 1, 1, 0, 1, 1]
+            },
+            "source_provenance": {
+                "source_count": 2,
+                "source_index_pairs": [[3, 3]],
+                "repeat_indices": [1],
+            },
+        },
+    ]
 
 def _search(module, *, schema: str | None = None, include_global: bool = True):
     search_space = (
@@ -114,18 +112,28 @@ def _search(module, *, schema: str | None = None, include_global: bool = True):
         },
     )
     return SimpleNamespace(
-        uid_full="search:uid",
-        record=SimpleNamespace(
-            search_identity="search:identity",
-            settings={"max_supercell_index": 5},
+        scientific_id="search:identity",
+        settings=SimpleNamespace(to_dict=lambda: {"max_supercell_index": 5}),
+        complete=True,
+        audit=vars(audit),
+        enumeration_summary=lambda: identity_reduction,
+        candidates=tuple(
+            SimpleNamespace(scientific_id=row.pop("candidate_id"), **row)
+            for row in _candidate_rows()
         ),
-        has_enumeration_audit=True,
-        enumeration_audit=lambda: audit,
-        candidates=lambda: _Candidates(),
     )
 
 
-def test_example_imports_only_the_public_calm_root() -> None:
+def _project(module, monkeypatch, search=None):
+    monkeypatch.setattr(module, "InterfaceSearchResult", SimpleNamespace)
+    return SimpleNamespace(
+        names=lambda: ("search-a", "legacy-search"),
+        load=lambda name: search if search is not None else _search(module),
+        lineage=lambda name: SimpleNamespace(root_content_id="snapshot:search"),
+    )
+
+
+def test_example_imports_canonical_snapshot_and_search_apis() -> None:
     tree = ast.parse(SCRIPT_PATH.read_text(encoding="utf-8"))
     calm_imports = [
         node
@@ -140,14 +148,15 @@ def test_example_imports_only_the_public_calm_root() -> None:
         )
     ]
 
-    assert len(calm_imports) == 1
-    assert isinstance(calm_imports[0], ast.ImportFrom)
-    assert calm_imports[0].module == "calm"
+    assert {(node.module, tuple(alias.name for alias in node.names)) for node in calm_imports} == {
+        ("calm", ("InterfaceSearchResult",)),
+        ("calm", ("open_project",)),
+    }
 
 
-def test_example_builds_exact_accounting_and_identity_funnel() -> None:
+def test_example_builds_exact_accounting_and_identity_funnel(monkeypatch) -> None:
     module = _load_module()
-    project = SimpleNamespace(search=lambda name: _search(module))
+    project = _project(module, monkeypatch)
 
     row, multiplicities = module.collect_search(project, "search-a")
     stages, funnel, summary = module.build_outputs([row], multiplicities)
@@ -176,25 +185,25 @@ def test_example_builds_exact_accounting_and_identity_funnel() -> None:
     assert summary["checks"]["admitted_descriptions_equal_candidate_source_count"]
 
 
-def test_example_rejects_duplicate_search_aggregation() -> None:
+def test_example_rejects_duplicate_search_aggregation(monkeypatch) -> None:
     module = _load_module()
-    project = SimpleNamespace(search=lambda name: _search(module))
+    project = _project(module, monkeypatch)
     row, multiplicities = module.collect_search(project, "search-a")
 
     with pytest.raises(RuntimeError, match="unique"):
         module.build_outputs([row, row], multiplicities + multiplicities)
 
 
-def test_example_rejects_legacy_audit_without_global_counts() -> None:
+def test_example_rejects_legacy_audit_without_global_counts(monkeypatch) -> None:
     module = _load_module()
     legacy = _search(
         module,
         schema="calm.coupled_match_enumeration_audit/v1",
         include_global=False,
     )
-    project = SimpleNamespace(search=lambda name: legacy)
+    project = _project(module, monkeypatch, legacy)
 
-    with pytest.raises(RuntimeError, match="resume=False"):
+    with pytest.raises(RuntimeError, match="requires"):
         module.collect_search(project, "legacy-search")
 
 
@@ -211,9 +220,10 @@ def test_example_main_writes_all_five_outputs(tmp_path, monkeypatch) -> None:
     module = _load_module()
     project_dir = tmp_path / "project.calm"
     project_dir.mkdir()
+    (project_dir / "calm.sqlite").touch()
     output_dir = tmp_path / "audit"
-    project = SimpleNamespace(search=lambda name: _search(module))
-    monkeypatch.setattr(module, "open_project", lambda path: project)
+    project = _project(module, monkeypatch)
+    monkeypatch.setattr(module, "open_project", lambda path, *, read_only: nullcontext(project))
 
     result = module.main(
         [

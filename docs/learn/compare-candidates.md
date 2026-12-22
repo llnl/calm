@@ -1,192 +1,195 @@
 # Compare interface candidates
 
-<p class="calm-lede">
-Inspect the complete LiF/Li₂O candidate population, identify the strain–size Pareto front, and create a shortlist for an explicit modeling objective.
-</p>
+<p class="calm-lede">This example compares LiF/Li₂O interface candidates by estimated atom count and lattice mismatch. It applies a strain limit before selecting a candidate to build.</p>
 
-<div class="calm-page-facts" markdown>
-- **Outcome:** a Pareto-filtered candidate shortlist
-- **Calculator:** not required
-- **Inputs:** package-owned LiF and Li₂O tutorial structures
-- **Canonical program:** `examples/tutorials/compare_candidates.py`
-</div>
+Each point on the plot represents one or more ways to pair the LiF and
+Li₂O surface lattices. Moving right adds atoms to the periodic cell. Moving
+down reduces the mismatch between the two **unstrained** in-plane
+supercells. The example runs without a calculator.
 
-## Outcome
+The vertical axis, `d_cell`, measures how much one supercell must
+deform to match the other. Map the two LiF supercell vectors onto
+their paired Li₂O vectors. Among all in-plane directions, the largest
+and smallest ratios of final to initial length are the principal
+stretches \(\lambda_1\) and \(\lambda_2\). CALM combines their
+[logarithmic strains](../understand/coherent-matching.md#principal-logarithmic-strains)
+into one dimensionless distance
 
-The first tutorial selected one candidate to demonstrate construction. This tutorial slows down at the scientifically important decision: **which coherent candidate should be modeled?**
+\[
+\varepsilon_i = \ln\lambda_i, \qquad
+d_{\mathrm{cell}} = 2\sqrt{\varepsilon_1^2+\varepsilon_2^2}.
+\]
 
-You will:
+Compression and extension both increase the distance. Zero means the
+cells fit after a rigid rotation. The **0.08 strain limit** applies to
+the larger of \(|\varepsilon_1|\) and \(|\varepsilon_2|\). It therefore
+cannot be read as a horizontal line on this plot.
 
-1. run a broader search;
-2. export the complete candidate table;
-3. retain candidates on the saved strain–size Pareto front;
-4. apply a principal-strain threshold;
-5. rank the remaining candidates by the search score; and
-6. record the selected candidate identifier.
+Look for matches near the lower left. A candidate belongs to the
+**size–mismatch Pareto front** if no other match improves either
+atom count or `d_cell` without making the other worse.
 
-The tutorial creates its own project and does not depend on the first tutorial.
+<figure class="calm-figure" markdown>
 
-<figure class="calm-figure calm-figure--wide" markdown>
-
-[![Illustrative candidate scatter plot with estimated atom count on the horizontal axis and cell mismatch on the vertical axis. Dominated candidates are filtered to four Pareto candidates, three of which satisfy the tutorial strain threshold and form a shortlist.](../assets/figures/tutorials/candidate-selection.svg)](../assets/figures/tutorials/candidate-selection.svg)
-  <figcaption>Pareto filtering removes candidates that are no better in either cell size or mismatch. The remaining front is a set of tradeoffs, not a unique scientific answer.</figcaption>
+[![Four Pareto matches among 429 LiF and lithium oxide candidates. The 20-atom match exceeds the strain cutoff. The 88-atom and both 224-atom matches pass.](../assets/figures/tutorials/candidate-selection.svg)](../assets/figures/tutorials/candidate-selection.svg)
+  <figcaption>The four Pareto matches occupy three positions. The 20-atom cell fails the strain limit. The diamonds mark the shortlisted matches, including two distinct correspondences at 224 atoms.</figcaption>
 </figure>
 
-## Prerequisites
+## Why a larger repeat can help
 
-Use the same geometry-capable CALM environment required by the first tutorial:
+The three sizes on this front all pair square supercells. Compare the
+edge lengths in each column before the two slabs share the strain.
+
+<figure class="calm-figure" markdown>
+
+[![Unstrained LiF and Li₂O squares. Increasing the cell size from 20 to 88 to 224 atoms reduces d_cell from 0.36975 to 0.05418 to 0.00128.](../assets/figures/tutorials/candidate-repeats.svg)](../assets/figures/tutorials/candidate-repeats.svg)
+  <figcaption>Each number inside a square counts primitive surface cells. All six squares use the same scale. The last column shows one of the two 224-atom correspondences. The 13∶10 column shows one of two tied matches. Compare their ordered integer maps to distinguish them.</figcaption>
+</figure>
+
+For the **88-atom match**, five LiF surface cells give an edge of
+6.4565 Å and four Li₂O cells give 6.5813 Å. The same stretch applies
+in both directions. Taking the natural logarithm of the ratio of the
+unrounded lengths gives **0.01916** for each principal strain.
+Combining both strains gives **`d_cell = 0.05418`**. Each strain is
+below 0.08, so the match passes the limit.
+
+## Run the example
+
+Run from the checkout root with the `science` and `project` extras installed.
 
 ```bash
-python -c "import calm, ase, spglib"
+python -c "import calm, ase, spglib, sqlalchemy"
 ```
 
-Run the canonical program:
+To repeat the checkout recipe, set `OUTPUT` in `examples/recipes/_support.py` to a fresh directory.
 
 ```bash
-python examples/tutorials/compare_candidates.py \
-  --work-dir examples/work/compare-candidates \
-  --reset
+python examples/recipes/compare_ionic_matches.py
 ```
 
-Add `--plot` to write a PNG Pareto plot when CALM's plotting dependencies are installed:
 
-```bash
-python examples/tutorials/compare_candidates.py \
-  --work-dir examples/work/compare-candidates \
-  --reset \
-  --plot
-```
+## Search a larger candidate space
 
-## Workflow
-
-### 1. Search a larger candidate space
-
-The program recreates the two materials and selected (100) surfaces, then uses broader supercell and atom-count limits than the first tutorial:
+Read `run()` in `examples/recipes/compare_ionic_matches.py`. To follow the excerpts
+in a notebook, start in a fresh directory. Set `plot = True` to include the PNG.
 
 ```python
---8<-- "examples/tutorials/compare_candidates.py:compare-candidates-search"
+from pathlib import Path
+import calm
+
+root = Path("my-candidate-comparison")
+output = root
+output.mkdir(parents=True)
+plot = True
 ```
 
-The search result is a saved object whose candidate collection supports filtering, tabulation, plotting, and selection without rerunning the matching calculation.
-
-### 2. Separate Pareto filtering from model selection
+Keep the same LiF and Li₂O faces as in [Lesson 1](first-interface.md).
+Raising the supercell index limit from 12 to 20 and the atom limit from
+1,000 to 1,500 allows larger cells to compete.
 
 ```python
---8<-- "examples/tutorials/compare_candidates.py:compare-candidates-select"
+--8<-- "examples/recipes/compare_ionic_matches.py:compare-candidates-search"
 ```
 
-This sequence contains three distinct decisions:
+The `with calm.verbosity("progress")` block reports the chosen faces and
+index limit when the search starts. At completion, check for **429 of 429
+matches retained** and **4 retained on front**. Longer searches also report
+completed index pairs. Leaving the block restores the previous setting,
+so the rest of the script runs with CALM's quiet default.
 
-1. `select(pareto=True)` keeps candidates on the full search population's saved strain–size Pareto front.
-2. `where(max_principal_strain=(None, 0.08))` applies the tutorial's additional 8% principal-strain limit.
-3. `select_top(5, by="score")` orders the eligible set using the search score and keeps at most five candidates.
+## Query the saved search and build one match
 
-If the 8% threshold removes every Pareto candidate, the tutorial falls back to the top five Pareto candidates rather than silently returning an empty shortlist.
+The search score is not a thermodynamic quantity. Here the aim is to
+build the highest-ranked member of the original Pareto front that
+meets the tighter strain limit.
 
-The saved Pareto front uses two objectives:
-
-- interface atom count, represented in tables by `n_atoms_estimate`; and
-- the dimensionless cell mismatch measure `d_cell`.
-
-A candidate is dominated when another candidate is no larger and no more mismatched, with a strict improvement in at least one objective. Pareto filtering removes clearly inferior size–mismatch choices. It does not determine the correct termination, registry, energy, or experimental structure.
-
-### 3. Export views for different questions
+Save once. Use the reopening example below in a
+later [project session](../use/projects.md#query-a-study).
 
 ```python
---8<-- "examples/tutorials/compare_candidates.py:compare-candidates-export"
+--8<-- "examples/recipes/compare_ionic_matches.py:compare-candidates-select"
 ```
 
-The tutorial writes three CSV files:
+1. `.where("strain", "<=", strain_limit)` limits the largest absolute principal Hencky strain to 0.08. Of 429 matches, 52 pass.
+2. `is_pareto` tests membership in the **original** front. Three of its four members pass the limit.
+3. `.order_by("rank").limit(5).page()` retrieves up to five entries in saved rank order.
+   `project.load(shortlist[0])` turns the first entry into the exact candidate to build.
+   An empty shortlist stops the example. The project remains available to query.
 
-| File | Contents | Use |
-|---|---|---|
-| `candidates-all.csv` | Every admitted candidate | Audit the full search population. |
-| `candidates-pareto.csv` | Saved Pareto candidates | Inspect nondominated size–mismatch tradeoffs. |
-| `candidates-shortlist.csv` | Pareto candidates after the tutorial's strain and score rules | Choose models to build or compare. |
+### Reopen a saved comparison
 
-The default candidate table contains the most useful comparison fields:
+The script reports 0.01916 for the unstrained 88-atom match. At equal partition
+the applied logarithmic strains are +0.00958 and −0.00958. The query filters
+the unstrained mismatch. From the repository root, reopen the script’s saved project as follows.
+For the notebook use `my-candidate-comparison/compare-candidates.calm`
+from its original directory. After reopening, set `output` to a writable `Path` directory and run
+only the `calm.export` line below. The table and plot commands require the original search session.
 
-| Field | Interpretation |
-|---|---|
-| `candidate_id` | Short identifier used to select or trace a candidate. |
-| `n_atoms_estimate` | Estimated atom count of the constructed interface. |
-| `d_cell` | Dimensionless cell mismatch measure; smaller is a closer cell match. |
-| `d_area` | Area-change contribution to `d_cell`. |
-| `d_shape` | Shape-change contribution to `d_cell`. |
-| `max_principal_strain` | Largest absolute principal strain required by the coherent mapping. |
-| `score` | Search ranking that combines configured objectives; it is not an energy. |
-| `is_pareto` | Whether the candidate belongs to the saved full-population front. |
+```python
+import calm
+
+project_dir = "examples/recipes/outputs/compare-candidates/compare-candidates.calm"
+name = "lif-li2o-candidate-comparison"
+strain_limit = 0.08
+with calm.open_project(project_dir, read_only=True) as project:
+    rows = (project.candidates(search=name)
+            .where("strain", "<=", strain_limit)
+            .where("is_pareto", "==", True).order_by("rank").page())
+    choices = [project.load(row) for row in rows]
+    for pair in choices:
+        print(pair.occurrence_id, pair.supercell_a, pair.supercell_b)
+if not choices:
+    raise RuntimeError("No qualifying match. Reconsider the strain limit.")
+selected = choices[0]
+interface = selected.build(alpha=0.5, gap=1.5)
+assert interface.candidate.occurrence_id == selected.occurrence_id
+```
+
+## Export the model and plot the tradeoff
+
+```python
+--8<-- "examples/recipes/compare_ionic_matches.py:compare-candidates-export"
+```
+
+`calm.export` writes the built structure and a JSON record of its identity
+and atom order. By default, `search.plot("pareto")` shows all retained
+matches and highlights the full front, including the 20-atom match that
+exceeds the strain limit. `view.export` saves the plot as a PNG.
 
 ## Inspect the result
 
-The program creates:
+Search progress goes to standard error. The script prints the query results
+and the size of the selected model to standard output.
 
 ```text
-examples/work/compare-candidates/
-├── compare-candidates.calm/
-└── outputs/
-    ├── candidates-all.csv
-    ├── candidates-pareto.csv
-    ├── candidates-shortlist.csv
-    ├── run-summary.json
-    └── candidate-pareto.png       # only with --plot
+52 saved matches meet the strain limit.
+Shortlisted 3 of 4 Pareto matches.
+Built 88 atoms at maximum strain 0.01916.
 ```
 
-Inspect the shortlist directly:
+In `examples/recipes/outputs/compare-candidates/`, follow the `occurrence_id`
+from `selected.vasp.json` through the tables from the same search.
 
-```bash
-python - <<'PY'
-import csv
-from pathlib import Path
+| Output | What to check |
+|---|---|
+| `candidates-all.csv` | All 429 matches, with atom count, strain and mismatch. |
+| `candidates-pareto.csv` | The four original size–mismatch tradeoffs. |
+| `candidates-shortlist.csv` | The script copies the qualifying rows in query order. |
+| `selected.vasp` and `selected.vasp.json` | The built bicrystal and the mapping from VASP order to CALM sites. |
+| `run-summary.json` | The chosen occurrence under `selected_candidate`. |
+| `candidate-pareto.png` | The full search front at 300 dpi. |
 
-path = Path("examples/work/compare-candidates/outputs/candidates-shortlist.csv")
-with path.open(newline="", encoding="utf-8") as handle:
-    for row in csv.DictReader(handle):
-        print(
-            row["candidate_id"],
-            row["n_atoms_estimate"],
-            row["d_cell"],
-            row["max_principal_strain"],
-        )
-PY
-```
+## Effect of the strain limit { #which-model-would-you-build }
 
-## Expected output
+Compare the plot coordinates with `max_principal_strain` in the shortlist.
 
-A verified run with the current tutorial resources produced:
+| Saved rank | Estimated size | `d_cell` | Maximum absolute principal strain |
+|---|---|---|---|
+| 0 | 88 atoms | 0.05418 | 0.01916 |
+| 1 | 224 atoms | 0.00128 | 0.00045 |
+| 2 | 224 atoms | 0.00128 | 0.00045 |
 
-```text
-[tutorial] outcome: a Pareto-filtered LiF/Li2O candidate shortlist
-[tutorial] candidates: 429
-[tutorial] Pareto candidates: 4
-[tutorial] shortlist: 3
-```
+Rerun the reopening example at 0.01. Both remaining rows have 224 atoms. Compare `supercell_a` and `supercell_b` in order. The first Li₂O columns are (3,−1) and (−3,−1). Inspect both contacts at the same partition and translation. If neither relationship is independently preferred, keep both. Record each `occurrence_id` and verify it against `interface.candidate.occurrence_id` after building. At zero the shortlist is empty. Stop before building, since a notebook may retain a previous selection. See [how different pairings affect the contacts](../use/searches.md#compare-search-limits-on-mg-and-zno) and [record the chosen occurrence](../use/searches.md#inspect-exact-candidate-occurrences).
 
-These counts describe one verified run, not a fixed expected outcome. The stable expectations are:
-
-- at least one candidate is found;
-- at least one Pareto candidate exists;
-- the shortlist is nonempty;
-- all three CSV views and `run-summary.json` are written.
-
-## Interpretation
-
-Different modeling objectives can justify different choices on the same Pareto front:
-
-- choose a smaller interface when downstream calculations are expensive;
-- choose a lower-mismatch interface when coherent strain is the dominant concern;
-- retain several candidates when registry, relaxation, or energy may reverse the geometric ranking;
-- reject the complete front when every candidate violates a scientific limit not represented by the two Pareto objectives.
-
-The tutorial records one `selected_candidate` in `run-summary.json`, but it does not claim that this candidate is universally best.
-
-## Limitations
-
-!!! note "The search score is not a thermodynamic quantity"
-    `score` is a configured geometric ranking. It cannot replace structural relaxation, energy evaluation, comparison with experiment, or system-specific scientific judgment.
-
-The atom count is an estimate at search time. Construction settings and later workflow stages determine the realized atomistic model.
-
-## Next step
-
-Continue with [Refine, relax, and evaluate](refine-relax-evaluate.md) to see how strain allocation, registry, calculator-backed relaxation, and explicit energy references add information that is absent from geometric candidate ranking.
+The [Cu/Ni example](refine-relax-evaluate.md) uses energy to compare
+strain partitions and registries after geometric matching.

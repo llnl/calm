@@ -1,0 +1,240 @@
+{
+  "Introduction": [
+    [
+      "index",
+      "CALM"
+    ],
+    [
+      "install",
+      "Installation"
+    ],
+    [
+      "getting-started",
+      "Getting started"
+    ],
+    [
+      "migration",
+      "Moving from 1.0 to 2.0"
+    ]
+  ],
+  "Tutorials": [
+    [
+      "cu-ni",
+      "Choose and follow a Cu/Ni interface"
+    ],
+    [
+      "first-interface",
+      "Save and recover an exact lattice match"
+    ],
+    [
+      "compare",
+      "Comparing interface candidates"
+    ],
+    [
+      "adhesion",
+      "Work of adhesion of Cu and Ni"
+    ]
+  ],
+  "Bulk and surfaces": [
+    [
+      "materials",
+      "Bulk crystals"
+    ],
+    [
+      "surfaces",
+      "Surfaces and terminations"
+    ],
+    [
+      "thickness",
+      "Slab thickness and surface export"
+    ]
+  ],
+  "Matching and selection": [
+    [
+      "matching",
+      "Lattice matching"
+    ],
+    [
+      "selection",
+      "Candidate selection and search limits"
+    ],
+    [
+      "plotting",
+      "Plotting and linked selection"
+    ]
+  ],
+  "Construction and refinement": [
+    [
+      "building",
+      "Interface construction and refinement"
+    ]
+  ],
+  "Relaxation and energies": [
+    [
+      "relaxation",
+      "Relaxation and energy evaluation"
+    ],
+    [
+      "references",
+      "Energy reference calculations"
+    ]
+  ],
+  "Calculators": [
+    [
+      "calculators",
+      "ASE calculators and potentials"
+    ],
+    [
+      "workers",
+      "ML potentials on Apple Silicon"
+    ]
+  ],
+  "Projects and files": [
+    [
+      "projects",
+      "Snapshot projects"
+    ],
+    [
+      "queries",
+      "Queries and saved selections"
+    ],
+    [
+      "exports",
+      "Export and reproducibility"
+    ],
+    [
+      "maintenance",
+      "Project inspection and cleanup"
+    ],
+    [
+      "batch",
+      "Shell and batch jobs"
+    ]
+  ],
+  "Definitions and conventions": [
+    [
+      "conventions",
+      "Definitions and conventions"
+    ],
+    [
+      "units",
+      "Units and conventions reference"
+    ],
+    [
+      "terms",
+      "Glossary"
+    ],
+    [
+      "scope",
+      "Model assumptions and limits"
+    ]
+  ],
+  "Algorithms": [
+    [
+      "overview",
+      "Coherent interfaces"
+    ],
+    [
+      "planes",
+      "Surface lattices and stacking"
+    ],
+    [
+      "molecular",
+      "Molecular groups at a cut"
+    ],
+    [
+      "supercells",
+      "Surface supercells and basis reduction"
+    ],
+    [
+      "strain",
+      "Correspondence and lattice strain"
+    ],
+    [
+      "enumeration",
+      "Enumeration and equivalence"
+    ],
+    [
+      "ranking",
+      "Pareto selection and ranking"
+    ],
+    [
+      "partition",
+      "Strain partitioning"
+    ],
+    [
+      "registry",
+      "Periodic contacts and registry"
+    ],
+    [
+      "sampling",
+      "Strain scans and registry searches"
+    ],
+    [
+      "energies",
+      "Interfacial energy and adhesion"
+    ],
+    [
+      "landscapes",
+      "Registry energy landscapes"
+    ]
+  ],
+  "Worked examples": [
+    [
+      "derivation",
+      "LiF and Li₂O worked derivation"
+    ],
+    [
+      "oblique",
+      "Shear in an oblique cell"
+    ]
+  ],
+  "Python API": [
+    [
+      "api",
+      "Python API"
+    ],
+    [
+      "inputs",
+      "Materials and surface functions"
+    ],
+    [
+      "search-api",
+      "Matching and construction functions"
+    ],
+    [
+      "energy-api",
+      "Relaxation and energy functions"
+    ],
+    [
+      "results",
+      "Structures and calculation results"
+    ],
+    [
+      "evidence",
+      "Evidence and supporting types"
+    ],
+    [
+      "project-api",
+      "Project API"
+    ],
+    [
+      "methods",
+      "Project methods"
+    ],
+    [
+      "exceptions",
+      "Exceptions and utilities"
+    ]
+  ],
+  "Troubleshooting": [
+    [
+      "geometry-help",
+      "Geometry and project errors"
+    ],
+    [
+      "energy-help",
+      "Calculation and data errors"
+    ]
+  ]
+}

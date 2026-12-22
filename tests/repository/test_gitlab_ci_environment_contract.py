@@ -54,9 +54,7 @@ def test_every_python_job_uses_the_fresh_environment_bootstrap() -> None:
         "pytest:py311",
         "coverage:py311",
         "qualification:linux-py311-contract",
-        "docs:mkdocs",
         "build:dist",
-        "pages",
         "dist:release",
     )
 
@@ -98,7 +96,7 @@ def test_python_tools_run_through_the_verified_interpreter() -> None:
     )
     assert "$CALM_CI_PYTHON engineering/ci/run_pytest_shard.py" in text
     assert "$CALM_CI_PYTHON -m ruff" in text
-    assert "$CALM_CI_PYTHON -m mkdocs" in text
+    assert "pages: true" not in text
     assert "$CALM_CI_PYTHON -m build" in text
     assert (
         "$CALM_CI_PYTHON engineering/qualification/"
@@ -189,8 +187,6 @@ def test_ci_jobs_install_only_their_dependency_domain() -> None:
         "pytest:py311": "requirements-test-py311.txt",
         "coverage:py311": "requirements-coverage-py311.txt",
         "qualification:linux-py311-contract": "requirements-test-py311.txt",
-        "docs:mkdocs": "requirements-docs-py311.txt",
-        "pages": "requirements-docs-py311.txt",
         "build:dist": "requirements-build-py311.txt",
         "dist:release": "requirements-build-py311.txt",
     }
@@ -212,10 +208,10 @@ def test_test_requirements_exclude_unrelated_interactive_and_docs_tools() -> Non
         if line.strip() and not line.lstrip().startswith("#")
     ]
 
-    assert "-e .[science,dataframe,plot]" in requirements
+    assert "-e ." in requirements
     assert any(line.startswith("pytest>=") for line in requirements)
     assert "ruff==0.15.22" in requirements
-    for excluded in ("jupyter", "notebook", "mkdocs", "twine", "build>="):
+    for excluded in ("jupyter", "notebook", "sphinx", "mkdocs", "twine", "build>="):
         assert not any(excluded in line for line in requirements)
 
 
@@ -229,6 +225,7 @@ def test_pytest_is_sharded_and_coverage_is_combined() -> None:
     assert "CI_NODE_TOTAL" in pytest_job
     assert "run_pytest_shard.py" in pytest_job
     assert '-m "not real_backend"' in pytest_job
+    assert 'CALM_RUN_CALCULATOR_TUTORIAL: "1"' in pytest_job
     assert "--cov-report=" in pytest_job
     assert ".coverage.*" in pytest_job
 

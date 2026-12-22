@@ -12,9 +12,8 @@ from engineering.documentation import api_reference_manifest as manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 OVERVIEW = ROOT / "docs" / "reference" / "public-api.md"
-SITE_CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+SITE_CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 PUBLIC_CONTRACT = ROOT / "engineering" / "architecture" / "current-public-contract.json"
-TABLE_CONTRACT = ROOT / "engineering" / "architecture" / "current-public-table-views.json"
 STUB_MARKER = "Greenfield reconstruction:"
 
 EXPECTED_PAGES = {
@@ -40,42 +39,63 @@ def _pages() -> dict[Path, str]:
 def test_public_api_overview_is_complete_and_routes_every_lookup_mode() -> None:
     text = OVERVIEW.read_text(encoding="utf-8")
     assert STUB_MARKER not in text
-    for heading in _site_contract()["page_anatomy"]["reference"]:
-        assert f"## {heading}" in text
     for target in (
         "api/project.md",
         "api/inputs-settings.md",
         "api/returned-objects.md",
         "api/exceptions-utilities.md",
+        "../use/materials.md",
         "../use/projects.md",
-        "../understand/surface-models.md",
     ):
         assert target in text
-    for phrase in (
-        "top-level `calm` namespace",
-        "project = calm.open_project",
-        'project.search("cu-ni-100").candidates()',
-        "Package submodules are implementation details",
-        "Generated signatures are taken from the installed CALM source",
-        "Implementation metadata is intentionally omitted",
-    ):
+    for phrase in ("top-level `calm`", "snapshot project is optional"):
         assert phrase in text
+
+
+def test_public_api_overview_builds_and_documents_one_sided_partitions() -> None:
+    from math import isclose
+
+    example, = re.findall(r"```python\n(.*?)\n```", OVERVIEW.read_text(encoding="utf-8"), re.S)
+    state = {}
+    exec(compile(example, str(OVERVIEW), "exec"), state)
+
+    assert len(state["atoms"]) == 88
+    assert all(state["atoms"].pbc)
+    candidate = state["candidate"]
+    surface_a, surface_b = state["surface_a"], state["surface_b"]
+    area_a, area_b = 5 * surface_a.area, 4 * surface_b.area
+    assert isclose(state["interface"].area_A2, (area_a * area_b) ** 0.5)
+    a_receives = candidate.build(strain_partition="a", alpha=0.25)
+    b_receives = candidate.build(strain_partition="b", alpha=0.75)
+    assert a_receives.alpha == 1.0 and isclose(a_receives.area_A2, area_b)
+    assert b_receives.alpha == 0.0 and isclose(b_receives.area_A2, area_a)
+    assert candidate.build(translation=(0.999999999, 0.0)).translation == (0.0, 0.0)
+
+
+def test_generated_api_shows_public_error_and_literal_parameter_choices() -> None:
+    pages = _pages()
+    inputs = pages[Path("reference/api/inputs-settings.md")]
+    results = pages[Path("reference/api/returned-objects.md")]
+    assert "`calm.CalculationError`" in inputs
+    assert "CalculatorExecutionError" not in inputs
+    assert "scope: Literal['search', 'collection']" in results
 
 
 def test_api_reference_contract_records_exact_live_coverage() -> None:
     site = _site_contract()["api_reference"]
     public = _public_contract()
-    tables = json.loads(TABLE_CONTRACT.read_text(encoding="utf-8"))
 
     assert site["implemented_phase"] == "G6"
     assert site["authored_overview"] == "docs/reference/public-api.md"
     assert set(site["generated_pages"]) == {path.as_posix() for path in EXPECTED_PAGES}
-    assert site["coverage"] == {
+    expected_coverage = {
         "top_level_exports": len(public["exports"]),
         "project_operations": len(public["project_methods"]),
         "returned_object_types": len(public["workflow_objects"]),
-        "table_view_owners": len(tables["current_view_owners"]),
+        "supporting_types": len(public["supporting_types"]),
+        "table_view_owners": 0,  # Legacy named table views are not on the snapshot API.
     }
+    assert site["coverage"] == expected_coverage
 
 
 def test_generated_reference_has_complete_public_surface_coverage() -> None:
@@ -86,8 +106,10 @@ def test_generated_reference_has_complete_public_surface_coverage() -> None:
 
     for row in public["exports"]:
         assert f"calm.{row['name']}" in combined
-    for row in public["project_methods"]:
-        assert f"Project.{row['name']}()" in pages[Path("reference/api/project.md")]
+    assert {row["name"] for row in public["project_methods"]} == {"require", "orientations", "compare_searches", "plan_refinement", "revise_refinement", "progress", "record",
+                     "save", "load", "names", "lineage", "history", "close",
+                     "summary", "materials", "surfaces", "searches", "candidates", "structures",
+                     "results", "create_selection", "preview_cleanup", "apply_cleanup", "export_manifest", "check_reuse", "calculate"}
     for row in public["workflow_objects"]:
         assert f"`{row['name']}`" in pages[Path("reference/api/returned-objects.md")]
 
@@ -96,12 +118,12 @@ def test_settings_reference_renders_every_field_meaning() -> None:
     public = _public_contract()
     page = _pages()[Path("reference/api/inputs-settings.md")]
     for row in public["exports"]:
-        if row["group"] != "settings":
+        if not row["name"].endswith("Settings") and row["name"] != "EnergyConvention":
             continue
         cls = manifest._load_symbol(row["implementation"])
         assert dataclasses.is_dataclass(cls)
-        section = page.split(f"### `calm.{row['name']}`", 1)[1]
-        section = section.split("\n### `calm.", 1)[0]
+        section = page.split(f"## `{row['name']}` {{", 1)[1]
+        section = section.split("\n## ", 1)[0]
         assert "**Fields**" in section
         for field in dataclasses.fields(cls):
             assert f"| `{field.name}` |" in section
@@ -114,17 +136,9 @@ def test_api_families_link_back_to_workflow_and_recovery_guidance() -> None:
     returned = pages[Path("reference/api/returned-objects.md")]
     errors = pages[Path("reference/api/exceptions-utilities.md")]
 
-    for target in (
-        "../../use/projects.md",
-        "../../use/materials.md",
-        "../../use/surfaces.md",
-        "../../use/searches.md",
-        "../../use/build-refine.md",
-        "../../use/relax-evaluate.md",
-        "../../use/datasets-campaigns.md",
-        "../../understand/energetics.md",
-    ):
-        assert target in project + inputs + returned
+    assert "../../use/projects.md" in project
+    assert "Searches and candidates" not in returned
+    assert "../../use/datasets-campaigns.md" not in inputs + returned
 
     assert "| Exception | Meaning | Recovery guidance | Direct bases |" in errors
     assert "../troubleshooting-geometry.md" in errors

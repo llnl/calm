@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 514" data-calm-figure-version="2">
+<title id="title">Four stacking steps of Li₂O(111)</title>
+<desc id="desc">All three cuts exceed the seven ångström target. The Li-terminated slab on both faces spans 9.404 Å. The other two span 10.076 Å.</desc>
+<style>
+  .canvas { fill: #fcfdff; }
+  .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-white { fill: #ffffff; stroke: #cbd3e1; stroke-width: 1.6; }
+  .panel-a { fill: #e0f2f0; stroke: #007c78; stroke-width: 2; }
+  .panel-b { fill: #e8eefb; stroke: #3563c4; stroke-width: 2; }
+  .panel-violet { fill: #efeafb; stroke: #6c4ccf; stroke-width: 2; }
+  .panel-amber { fill: #faead8; stroke: #c97619; stroke-width: 2; }
+  .panel-red { fill: #f8e6e4; stroke: #b34e45; stroke-width: 2; }
+  .ink { stroke: #172033; stroke-width: 2.2; fill: none; }
+  .line { stroke: #536078; stroke-width: 1.8; fill: none; }
+  .line-heavy { stroke: #172033; stroke-width: 3; fill: none; }
+  .line-a { stroke: #007c78; stroke-width: 3; fill: none; }
+  .line-b { stroke: #3563c4; stroke-width: 3; fill: none; }
+  .line-violet { stroke: #6c4ccf; stroke-width: 3; fill: none; }
+  .line-amber { stroke: #c97619; stroke-width: 3; fill: none; }
+  .line-red { stroke: #b34e45; stroke-width: 3; fill: none; }
+  .line-muted { stroke: #aab4c4; stroke-width: 1.3; fill: none; }
+  .dash { stroke-dasharray: 9 7; }
+  .dot { stroke-dasharray: 3 6; }
+  .grid { stroke: #dce2ec; stroke-width: 1; }
+  .grid-strong { stroke: #bdc7d7; stroke-width: 1.4; }
+  .atom-a { fill: #ffffff; stroke: #007c78; stroke-width: 2.2; }
+  .atom-b { fill: #ffffff; stroke: #3563c4; stroke-width: 2.2; }
+  .atom-neutral { fill: #ffffff; stroke: #637087; stroke-width: 1.8; }
+  .point-front { fill: #ffffff; stroke: #007c78; stroke-width: 3; }
+  .point-dominated { fill: #ffffff; stroke: #b34e45; stroke-width: 3; }
+  .point-selected { fill: #6c4ccf; stroke: #ffffff; stroke-width: 2; }
+  .fill-a { fill: #62b9b4; fill-opacity: 0.34; stroke: #007c78; stroke-width: 2.4; }
+  .fill-b { fill: #7f9ddd; fill-opacity: 0.28; stroke: #3563c4; stroke-width: 2.4; }
+  .fill-violet { fill: #9e86df; fill-opacity: 0.25; stroke: #6c4ccf; stroke-width: 2.4; }
+  .fill-amber { fill: #e5a153; fill-opacity: 0.28; stroke: #c97619; stroke-width: 2.4; }
+  .fill-red { fill: #d88881; fill-opacity: 0.22; stroke: #b34e45; stroke-width: 2.4; }
+  .surface-plane { fill: #e5a153; fill-opacity: 0.34; stroke: #c97619; stroke-width: 2.2; }
+  .vacuum { fill: url(#vacuum-hatch); stroke: #aab4c4; stroke-width: 1.4; }
+  .badge { fill: #ffffff; stroke: #bdc7d7; stroke-width: 1.4; }
+  .title { font: 700 28px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; letter-spacing: -0.25px; }
+  .panel-title { font: 700 19px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .label { font: 650 16px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #172033; }
+  .body { font: 15.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #38445a; }
+  .small { font: 13.5px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #5c677b; }
+  .tiny { font: 12px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #68748a; }
+  .math { font: italic 17px Cambria, Georgia, 'Times New Roman', serif; fill: #172033; }
+  .math-small { font: italic 14px Cambria, Georgia, 'Times New Roman', serif; fill: #38445a; }
+  .step { font: 700 14px Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; }
+  .white { fill: #ffffff; }
+  .a-text { fill: #006e6a; }
+  .b-text { fill: #2d55aa; }
+  .violet-text { fill: #5f40b8; }
+  .amber-text { fill: #a95d10; }
+  .red-text { fill: #963d36; }
+</style>
+<defs>
+
+  <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#172033"/></marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#536078"/></marker>
+  <marker id="arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#007c78"/></marker>
+  <marker id="arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#3563c4"/></marker>
+  <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#6c4ccf"/></marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#c97619"/></marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#b34e45"/></marker>
+  <pattern id="vacuum-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f8fafc"/><line x1="0" y1="0" x2="0" y2="12" stroke="#dce2ec" stroke-width="3"/></pattern>
+  <pattern id="dominated-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f8e6e4" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="10" stroke="#d88881" stroke-width="2"/></pattern>
+
+<radialGradient id="atom-Li" cx="34%" cy="27%" r="73%"><stop stop-color="#fff"/><stop offset=".46" stop-color="#36bcb2"/><stop offset="1" stop-color="#086561"/></radialGradient>
+<radialGradient id="atom-O" cx="34%" cy="27%" r="73%"><stop stop-color="#fff"/><stop offset=".46" stop-color="#f68248"/><stop offset="1" stop-color="#ad3619"/></radialGradient>
+</defs>
+<rect class="canvas" width="600" height="514" rx="24"/>
+<rect x="0" y="0" width="600" height="514" rx="0" class="" fill="white"/>
+<style>
+      text {font: 19px system-ui, sans-serif;fill:#345267;font-variant-numeric:tabular-nums}
+      .head {font-weight:680;font-size:22px;fill:#15384e}
+      .index {paint-order:stroke;stroke:white;stroke-width:5px}
+      .copper {fill:#924117}
+      .nickel {fill:#245160}
+    </style>
+<text x="300" y="31" class="head" text-anchor="middle">Li₂O (111)  ·  Four steps per cut</text>
+<line x1="17" y1="385" x2="583" y2="385" class="line-muted"/>
+<line x1="13" y1="203" x2="583" y2="203" class="line-violet dash"/>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Shift 0" >
+<text x="100" y="66" class="head" text-anchor="middle">Shift 0</text>
+<text x="100" y="102.035" class="note" text-anchor="middle">Top O</text>
+<line x1="17" y1="123.035" x2="184" y2="123.035" class="line-muted"/>
+<line x1="184" y1="123.035" x2="184" y2="385" class="line"/>
+<line x1="178" y1="123.035" x2="190" y2="123.035" class="line"/>
+<line x1="178" y1="385" x2="190" y2="385" class="line"/>
+<circle cx="133.047" cy="262.75" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="133.047" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="58.9526" cy="262.75" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="58.9526" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="157.746" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="157.746" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="108.349" cy="123.035" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="108.349" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="108.349" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="108.349" cy="332.607" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="108.349" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="157.746" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="157.746" cy="192.892" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="83.6509" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="83.6509" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="34.2543" cy="123.035" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="34.2543" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="34.2543" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="34.2543" cy="332.607" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="34.2543" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="83.6509" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="83.6509" cy="192.892" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="133.047" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="58.9526" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<text x="100" y="418" class="note" text-anchor="middle">Bottom Li</text>
+<text x="100" y="450" class="head" text-anchor="middle">10.076 Å</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Shift 1" >
+<text x="300" y="66" class="head" text-anchor="middle">Shift 1</text>
+<text x="300" y="119.499" class="note" text-anchor="middle">Top Li</text>
+<line x1="217" y1="140.499" x2="384" y2="140.499" class="line-muted"/>
+<line x1="384" y1="140.499" x2="384" y2="385" class="line"/>
+<line x1="378" y1="140.499" x2="390" y2="140.499" class="line"/>
+<line x1="378" y1="385" x2="390" y2="385" class="line"/>
+<circle cx="283.651" cy="297.678" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="283.651" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="357.746" cy="297.678" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="357.746" cy="350.071" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="308.349" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="308.349" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="258.953" cy="157.964" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="258.953" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="258.953" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="258.953" cy="367.536" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="308.349" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="308.349" cy="227.821" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="234.254" cy="280.214" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="234.254" cy="385" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="333.047" cy="157.964" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="333.047" cy="210.357" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="333.047" cy="315.143" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="333.047" cy="367.536" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="234.254" cy="175.428" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="234.254" cy="227.821" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="283.651" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="283.651" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="357.746" cy="140.499" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="357.746" cy="245.285" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<text x="300" y="418" class="note" text-anchor="middle">Bottom Li</text>
+<text x="300" y="450" class="head" text-anchor="middle">9.404 Å</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Shift 2" >
+<text x="500" y="66" class="head" text-anchor="middle">Shift 2</text>
+<text x="500" y="102.035" class="note" text-anchor="middle">Top Li</text>
+<line x1="417" y1="123.035" x2="584" y2="123.035" class="line-muted"/>
+<line x1="584" y1="123.035" x2="584" y2="385" class="line"/>
+<line x1="578" y1="123.035" x2="590" y2="123.035" class="line"/>
+<line x1="578" y1="385" x2="590" y2="385" class="line"/>
+<circle cx="533.047" cy="315.143" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="533.047" cy="367.536" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="458.953" cy="315.143" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="458.953" cy="367.536" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="557.746" cy="297.678" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="508.349" cy="175.428" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="508.349" cy="227.821" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="508.349" cy="332.607" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="508.349" cy="385" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="557.746" cy="192.892" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="557.746" cy="245.285" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="483.651" cy="297.678" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="434.254" cy="175.428" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="434.254" cy="227.821" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="434.254" cy="332.607" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="434.254" cy="385" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="483.651" cy="192.892" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="483.651" cy="245.285" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<circle cx="434.254" cy="123.035" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="533.047" cy="157.964" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="533.047" cy="262.75" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="508.349" cy="123.035" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="458.953" cy="157.964" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<circle cx="458.953" cy="262.75" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<text x="500" y="418" class="note" text-anchor="middle">Bottom O</text>
+<text x="500" y="450" class="head" text-anchor="middle">10.076 Å</text>
+</g>
+<circle cx="64" cy="487" r="8.19" class="" data-element="Li" fill="url(#atom-Li)" stroke="#086561" stroke-width="0.8"/>
+<text x="84" y="494" class="head">Li</text>
+<circle cx="154" cy="487" r="11.778" class="" data-element="O" fill="url(#atom-O)" stroke="#ad3619" stroke-width="0.8"/>
+<text x="174" y="494" class="head">O</text>
+<line x1="258" y1="487" x2="309" y2="487" class="line-violet dash"/>
+<text x="323" y="494" class="note">7 Å minimum span</text>
+</svg>

@@ -54,7 +54,7 @@ _ABOUT_KEYS = frozenset(
     {"description_lines", "dev_url", "doc_url", "home", "summary"}
 )
 _BUILD_KEYS = frozenset(
-    {"authority", "noarch", "number", "script", "subdir"}
+    {"authority", "entry_points", "noarch", "number", "script", "subdir"}
 )
 _DEPENDENCY_POLICY_KEYS = frozenset({"host", "run", "science"})
 _PUBLICATION_KEYS = frozenset(
@@ -64,7 +64,7 @@ _SOURCE_KEYS = frozenset({"kind", "path", "working_tree_policy"})
 _TEST_KEYS = frozenset({"imports", "run_test", "test_requirements"})
 _REQUIRED_README_FRAGMENTS = (
     "internal local-source qualification recipe",
-    "science dependencies are not bundled",
+    "default runtime dependencies",
     "git status --short",
     "engineering/qualification/check_conda_recipe.py",
     "--no-anaconda-upload",
@@ -309,6 +309,8 @@ def _render_recipe(
         f"  number: {build['number']}",
         f"  noarch: {build['noarch']}",
         f"  script: {build['script']}",
+        "  entry_points:",
+        *[f"    - {entry}" for entry in build["entry_points"]],
         "",
         "requirements:",
         "  host:",
@@ -403,6 +405,7 @@ def validate(
         errors.append("license_policy_authority must name the distribution contract")
     if build != {
         "authority": "meta_yaml_script",
+        "entry_points": ["calm = calm.project.cli:main"],
         "number": 0,
         "noarch": "python",
         "script": (
@@ -415,7 +418,7 @@ def validate(
     if dependency_policy != {
         "host": "python + pip + pyproject.build-system.requires",
         "run": "python + pyproject.project.dependencies",
-        "science": "not_bundled",
+        "science": "included",
     }:
         errors.append("dependency_policy must mirror the Python base distribution")
     if publication != {
@@ -549,11 +552,10 @@ def validate(
     except ValueError as exc:
         errors.append(str(exc))
     run_names = {_requirement_name(item) for item in dependencies}
-    if run_names != {"numpy", "sqlalchemy"}:
-        errors.append(
-            "conda run dependencies must be derived from the import-light "
-            "base package only"
-        )
+    scripts = project.get("scripts", {})
+    entries = [f"{name} = {target}" for name, target in scripts.items()] if isinstance(scripts, dict) else []
+    if build.get("entry_points") != entries:
+        errors.append("conda entry points must match pyproject project.scripts")
 
     recipe_path = root / recipe_relative if recipe_relative else root / "missing"
     recipe_directory = recipe_path.parent

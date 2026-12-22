@@ -41,7 +41,7 @@ def _environment() -> dict[str, Any]:
         "python_executable": sys.executable,
         "packages": {
             name: _package_version(name)
-            for name in ("calm", "ase", "numpy", "sqlalchemy")
+            for name in ("calm", "ase", "numpy")
         },
     }
 
@@ -56,10 +56,10 @@ def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
     temporary.replace(path)
 
 
-def _calculator_spec():
-    from calm.calculators import CalculatorSpec
+def _potential():
+    from calm import Potential
 
-    return CalculatorSpec(
+    return Potential(
         family="ase",
         model="EMT",
         device="cpu",
@@ -110,10 +110,8 @@ def _identity_paths(
 
 
 def _check_construction(_work_root: Path) -> dict[str, Any]:
-    from calm.calculators import make_calculator
-
-    spec = _calculator_spec()
-    calculator = make_calculator(spec)
+    potential = _potential()
+    calculator = potential.calculator()
     calculator_type = type(calculator)
     if calculator_type.__name__ != "EMT":
         raise AssertionError(
@@ -121,8 +119,7 @@ def _check_construction(_work_root: Path) -> dict[str, Any]:
             f"{calculator_type.__module__}.{calculator_type.__name__}"
         )
     return {
-        "spec": spec.to_dict(),
-        "spec_fingerprint": spec.fingerprint(),
+        "spec": potential.to_spec(),
         "calculator_class": (
             f"{calculator_type.__module__}.{calculator_type.__name__}"
         ),
@@ -130,10 +127,8 @@ def _check_construction(_work_root: Path) -> dict[str, Any]:
 
 
 def _check_energy(_work_root: Path) -> dict[str, Any]:
-    from calm.calculators import make_calculator
-
     atoms = _perturbed_aluminum_cell()
-    atoms.calc = make_calculator(_calculator_spec())
+    atoms.calc = _potential().calculator()
     energy = float(atoms.get_potential_energy())
     max_force = _maximum_force(atoms.get_forces())
     _assert_finite("potential energy", energy)
@@ -146,26 +141,30 @@ def _check_energy(_work_root: Path) -> dict[str, Any]:
     }
 
 
-def _check_relaxation(_work_root: Path) -> dict[str, Any]:
-    import numpy as np
+def _optimize(atoms):
+    from calm import Material, optimize_bulk
 
-    from calm import Material, Potential
-
-    atoms = _perturbed_aluminum_cell()
-    initial_positions = np.asarray(atoms.positions, dtype=float).copy()
-    material = Material.from_ase(atoms, name="Al_perturbed")
-    optimized = material.optimize(
-        potential=Potential(family="ase", model="EMT", device="cpu"),
+    result = optimize_bulk(Material.from_ase(atoms), potential=_potential(),
         fmax=0.05,
         steps=100,
         relax_cell=False,
-        name="Al_relaxed",
     )
-    final_atoms = optimized.to_ase()
+    if not result.converged or result.material is None:
+        raise AssertionError(f"ASE EMT bulk optimization did not converge: {result.termination_reason}")
+    return result
+
+
+def _check_relaxation(_work_root: Path) -> dict[str, Any]:
+    import numpy as np
+
+    atoms = _perturbed_aluminum_cell()
+    optimized = _optimize(atoms)
+    final_atoms = optimized.material.to_ase()
+    final_atoms.calc = _potential().calculator()
     final_energy = float(final_atoms.get_potential_energy())
     max_force = _maximum_force(final_atoms.get_forces())
     displacement = float(
-        np.linalg.norm(np.asarray(final_atoms.positions) - initial_positions)
+        np.linalg.norm(final_atoms.positions - atoms.positions)
     )
     _assert_finite("relaxed total energy", final_energy)
     _assert_finite("relaxed maximum force", max_force)
@@ -177,7 +176,7 @@ def _check_relaxation(_work_root: Path) -> dict[str, Any]:
     if displacement <= 1.0e-10:
         raise AssertionError("ASE EMT relaxation did not update atomic positions")
     return {
-        "optimizer": "ASE BFGS through Material.optimize",
+        "optimizer": "ASE BFGS through optimize_bulk",
         "fmax_eV_per_A": 0.05,
         "step_limit": 100,
         "final_total_energy_eV": final_energy,
@@ -187,61 +186,32 @@ def _check_relaxation(_work_root: Path) -> dict[str, Any]:
 
 
 def _check_provenance(work_root: Path) -> dict[str, Any]:
-    from calm import Material, Potential, open_project
+    from calm import open_project
 
     project_path = work_root / "ase-emt-provider.calm"
-    project = open_project(project_path)
-    material = Material.from_ase(
-        _perturbed_aluminum_cell(),
-        name="Al_provider_input",
-    )
-    optimized = project.optimize_material(
-        material,
-        potential=Potential(family="ase", model="EMT", device="cpu"),
-        fmax=0.05,
-        steps=100,
-        relax_cell=False,
-        name="Al_EMT_optimized",
-    )
-    if optimized.uid_full is None:
-        raise AssertionError("optimized material was not assigned a persistent UID")
-
-    reopened = open_project(project_path)
-    persisted = reopened.material("Al_EMT_optimized")
-    if persisted.uid_full != optimized.uid_full:
-        raise AssertionError(
-            "reopened optimized material identity does not match the saved record"
-        )
-
-    manifest = reopened.write_reproducibility_manifest(overwrite=True)
-    verification = reopened.verify_reproducibility_manifest()
-    if not verification.ok:
-        verification.raise_for_errors()
-    payload = manifest.to_dict()
-    configuration_matches = _identity_paths(
-        payload.get("configuration"),
-        path="manifest.configuration",
-    )
-    backend_matches = _identity_paths(
-        payload.get("backends"),
-        path="manifest.backends",
-    )
-    if not configuration_matches:
-        raise AssertionError(
-            "reproducibility manifest configuration does not retain ase/EMT/cpu"
-        )
-    if not backend_matches:
-        raise AssertionError(
-            "reproducibility manifest backend inventory does not retain ase/EMT/cpu"
-        )
+    optimized = _optimize(_perturbed_aluminum_cell())
+    name = "Al_EMT_optimized"
+    with open_project(project_path) as project:
+        project.save(optimized, name=name)
+        content_id = project.lineage(name).root_content_id
+    with open_project(project_path) as reopened:
+        persisted = reopened.load(name)
+        lineage = reopened.lineage(persisted)
+    if (lineage.root_content_id != content_id
+            or persisted.material.scientific_id != optimized.material.scientific_id
+            or persisted.input_material.scientific_id != optimized.input_material.scientific_id):
+        raise AssertionError("reopened optimized material and input identities differ")
+    calculator = persisted.calculator
+    if (calculator != optimized.calculator or calculator.get("status") != "identified"
+            or calculator.get("spec") != _potential().to_spec()):
+        raise AssertionError("reopened optimization does not retain exact ase/EMT/cpu evidence")
     return {
         "project_path": str(project_path.resolve()),
-        "optimized_material_uid": persisted.uid_full,
-        "optimized_material_id": persisted.id_short,
-        "manifest_snapshot_id": manifest.snapshot_id,
-        "manifest_verified": verification.ok,
-        "configuration_identity_paths": configuration_matches,
-        "backend_identity_paths": backend_matches,
+        "optimized_material_id": persisted.material.scientific_id,
+        "input_material_id": persisted.input_material.scientific_id,
+        "snapshot_content_id": content_id,
+        "calculator": calculator,
+        "identity_paths": _identity_paths(calculator, path="optimization.calculator"),
     }
 
 

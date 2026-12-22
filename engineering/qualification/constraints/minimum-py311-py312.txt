@@ -1,0 +1,8 @@
+# Minimum direct dependencies for Python 3.11-3.12 qualification.
+numpy==1.26.0
+scipy==1.11.2
+ase==3.25.0
+spglib==2.8.0
+sqlalchemy==2.0.0
+matplotlib==3.8.0
+pandas==2.1.4

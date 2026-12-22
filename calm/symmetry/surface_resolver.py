@@ -61,12 +61,16 @@ def _failed_provenance(
 def resolve_surface_pointgroup_2d(
     subject: Any,
     *,
+    finite_slab: bool = False,
     mode: str = "discover",
     symprec: float = 1e-5,
     angle_tolerance: float = 1e-8,
     metric_tolerance: float = 1e-5,
 ) -> SurfaceSymmetryResolution:
     """Resolve one validated 2D surface point group.
+
+    Interface matching requires operations preserving the finite cut.
+    Termination enumeration uses the periodic bulk stacking block.
 
     ``mode="discover"`` invokes spglib and fails closed when discovery or group
     validation fails.  ``mode="identity_only"`` is an explicit scientific
@@ -114,6 +118,7 @@ def resolve_surface_pointgroup_2d(
         metric = surface_metric_from_cell_rows(atoms.cell.array)
         discovered = spglib_adapter.get_surface_pointgroup_ops(
             atoms,
+            finite_slab=finite_slab,
             symprec=symmetry_tolerance,
             angle_tol=angle_tol,
             metric_tol=metric_tol,

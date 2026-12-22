@@ -1,5 +1,5 @@
 {% set name = "calm" %}
-{% set version = "1.0.0" %}
+{% set version = "2.0.0" %}
 
 package:
   name: {{ name|lower }}
@@ -12,17 +12,24 @@ build:
   number: 0
   noarch: python
   script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  entry_points:
+    - calm = calm.project.cli:main
 
 requirements:
   host:
-    - python >=3.10,<3.13
+    - python >=3.11,<3.13
     - pip
-    - setuptools >=77
+    - setuptools >=84.1.0
     - wheel
   run:
-    - python >=3.10,<3.13
+    - python >=3.11,<3.13
     - numpy >=1.26,<3
+    - scipy >=1.11.2,<2
+    - ase >=3.25,<4
+    - spglib ==2.8.0
     - sqlalchemy >=2.0,<3
+    - matplotlib >=3.8,<4
+    - pandas >=2.1.4,<3
 
 test:
   imports:
@@ -37,12 +44,10 @@ about:
     - NOTICE
   summary: Canonicalized Affine-invariant Lattice Matching for Interface Models
   description: |
-    CALM is a stable Python library for deterministic interface enumeration,
-    systematic prototype search, and follow-up analysis for crystalline
-    solid-solid interfaces. The conda package mirrors the import-light base
-    Python distribution; atomistic and crystallographic workflows require
-    the separately managed science dependencies.
-  doc_url: https://czgitlab.llnl.gov/weitzner/calm/-/tree/main/docs
+    CALM constructs periodic coherent interfaces from explicit bulk structures.
+    The default package supports modeling, saved projects, tables, and plots.
+    Install calculator-provider environments separately.
+  doc_url: https://llnl.github.io/calm/
   dev_url: https://czgitlab.llnl.gov/weitzner/calm
 
 extra:

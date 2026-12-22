@@ -1,0 +1,45 @@
+{
+  "schema": "calm.m02a_evidence_manifest.v1",
+  "tag": "v1.0.0",
+  "tag_commit": "682e09641b7085423a8186930d61368992214501",
+  "fixture": "m00a_b01_matching.json",
+  "fixture_scope": "one ordered B01 LiF(100)/Li2O(100) tutorial search; not B03 oracle output, B04 cap variants, or the nine B05 pairs",
+  "capture_source": "successful M00a project reused from ~/Codes/calm-regression/v1.0.0/M00a/m00a-env-Rr8oAz/tutorial-work/first-interface.calm; tutorial was not rerun",
+  "environment": {
+    "conda_environment": "calm-v1-baseline",
+    "python": "3.12.16",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "ase": "3.30.0",
+    "spglib": "2.8.0",
+    "SQLAlchemy": "2.1.10",
+    "pytest": "9.2.0",
+    "calm": "1.0.0",
+    "mpi_backend": null,
+    "fft_backend": null
+  },
+  "baseline_tests": {
+    "command": "SPGLIB_OLD_ERROR_HANDLING=False conda run -n calm-v1-baseline python -m pytest -q tests/interface/ tests/unit/math2d/ tests/unit/keys/ tests/unit/analysis/test_strain_size_pareto_policy.py tests/test_analysis_pareto.py tests/test_interface_enumeration_audit.py tests/unit/interface/test_equivalence_deduplication_invariants.py tests/interface/test_search_entry_point_unification.py tests/public/test_authoritative_pareto_projection.py tests/public/test_candidate_collection.py",
+    "log": "~/Codes/calm-regression/v1.0.0/M02a/baseline-tests.log",
+    "exit_status": 0,
+    "result": "223 passed, 0 failed, 0 skipped",
+    "spglib_note": "Used the documented SPGLIB_OLD_ERROR_HANDLING=False compatibility mode because the repository treats warnings as errors. No warning filters or test expectations changed."
+  },
+  "develop_fixture_test": {
+    "path": "tests/unit/interface/test_m00a_matching_fixture.py",
+    "result": "3 passed",
+    "purpose": "Validate fixture structure, exact retained maps/keys and pair counts, and distinguish admitted from retained populations. Does not rerun target matching."
+  },
+  "tolerances": {
+    "discrete": "Exact integer coupled maps, pair keys/policies, rank order, counts and full-population Pareto membership under fixed baseline policy.",
+    "pareto": "Exact baseline 12-decimal half-even d_cell key; this is the policy quantization, not a general floating tolerance.",
+    "continuous": "No blanket tolerance is assigned to candidate score/mismatch metrics in this capture. Existing 2e-12 absolute SPD/Hencky checks apply only to their named, well-conditioned dimensionless analytic assertions; no blanket transfer to every captured match value."
+  },
+  "known_limits": [
+    "Search audit provides complete admitted class/descriptive counts, while retained rows are post-ranking candidates. In this B01 capture all 60 final classes are retained because the cap is 500.",
+    "B04 cap 0/1/None/empty/deterministic tie captures are not included; M00a project did not persist alternate cap runs.",
+    "Independent B03 square oracle and skew/anisotropic match comparisons are covered by existing tests, not serialized as these material-pair population results.",
+    "B05 nine ordered cases are explicitly deferred to M02d.",
+    "Legacy database candidate UIDs are recorded as source provenance but are not target scientific-ID expectations."
+  ]
+}

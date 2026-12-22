@@ -16,7 +16,7 @@ try:
 except ModuleNotFoundError as exc:  # pragma: no cover - environment dependent
     raise SystemExit(
         "Lattice figure generation requires Matplotlib. Install CALM's existing "
-        "plot environment with: python -m pip install -e '.[plot]'"
+        "checkout with: python -m pip install -e ."
     ) from exc
 
 from lattice_figure_recipes import (
@@ -37,9 +37,20 @@ def _svg_tag(name: str) -> str:
 
 
 def render_svg(recipe: FigureRecipe) -> str:
-    """Render one recipe as an accessible, vector-only SVG document."""
+    """Render one recipe as an accessible, vector-only SVG document.
 
-    with mpl.rc_context({"svg.hashsalt": "calm-lattice-figures-v1"}):
+    The checked drawings use Matplotlib 3.11.2, FreeType 2.15.0 and
+    bundled DejaVu Sans. SVG glyph identifiers and constrained layout
+    vary by renderer version even for identical lattice coordinates.
+    """
+    with mpl.rc_context():
+        mpl.rcdefaults()
+        mpl.rcParams.update({
+            "font.sans-serif": ["DejaVu Sans"],
+            "mathtext.fontset": "dejavusans",
+            "svg.fonttype": "path",
+            "svg.hashsalt": "calm-lattice-figures-v1",
+        })
         figure = recipe.build()
         try:
             stream = BytesIO()
@@ -154,7 +165,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--output-dir",
         type=Path,
         default=DEFAULT_OUTPUT,
-        help="SVG output directory (defaults to the MkDocs figure tree)",
+        help="SVG output directory (defaults to the shared figure tree)",
     )
     parser.add_argument(
         "--check",
@@ -174,7 +185,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if engineering_only and output_dir == PUBLIC_OUTPUT.resolve():
         print(
             "engineering-only lattice recipes require --output-dir outside "
-            "the public MkDocs asset tree: " + ", ".join(engineering_only),
+            "the public shared asset tree: " + ", ".join(engineering_only),
             file=sys.stderr,
         )
         return 2

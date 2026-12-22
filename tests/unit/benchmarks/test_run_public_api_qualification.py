@@ -6,8 +6,6 @@ from types import SimpleNamespace
 
 import pytest
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-
 from benchmarks.benchmarks.run_public_api_qualification import (
     PUBLIC_API_QUALIFICATION_SCHEMA,
     PUBLIC_MATCH_IMPLEMENTATION,
@@ -17,6 +15,8 @@ from benchmarks.benchmarks.run_public_api_qualification import (
     build_parser,
     pair_identity_digest,
 )
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _identity(*, version: int = 1) -> dict[str, object]:
@@ -168,8 +168,7 @@ def test_public_workflow_imports_calm_only_through_supported_top_level_api() -> 
             )
 
     assert calm_imports == [
-        ("calm", ()),
-        ("calm", ("Material", "SearchSettings", "open_project")),
+        ("calm", ("Material", "SearchSettings", "generate_surfaces", "open_project", "search_interfaces")),
     ]
 
 

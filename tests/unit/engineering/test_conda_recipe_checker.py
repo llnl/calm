@@ -69,15 +69,22 @@ def _record() -> dict[str, object]:
         "subdir": "noarch",
         "depends": [
             "numpy >=1.26,<3",
-            "python >=3.10,<3.13",
+            "python >=3.11,<3.13",
+            "ase >=3.25,<4",
+            "scipy >=1.11.2,<2",
+            "spglib ==2.8.0",
             "sqlalchemy >=2.0,<3",
+            "matplotlib >=3.8,<4",
+            "pandas >=2.1.4,<3",
         ],
         "files": [
             "site-packages/calm/__init__.py",
             "site-packages/calm/__pycache__/__init__.cpython-312.pyc",
-            "site-packages/calm/public/project.py",
-            "site-packages/calm/public/__pycache__/project.cpython-312.pyc",
             "site-packages/calm-1.0.0.dist-info/METADATA",
+            "site-packages/calm/data/tutorials/cu.json",
+            "site-packages/calm/data/tutorials/lif.json",
+            "site-packages/calm/data/tutorials/li2o.json",
+            "site-packages/calm/data/tutorials/ni.json",
         ],
     }
 
@@ -111,24 +118,24 @@ def test_conda_checker_rejects_build_script_drift(tmp_path: Path) -> None:
     assert any("canonical" in error for error in result["errors"])
 
 
-def test_conda_checker_rejects_science_in_the_base_run_set(
-    tmp_path: Path,
-) -> None:
+def test_conda_checker_rejects_runtime_requirement_drift(tmp_path: Path) -> None:
     root = _repository(tmp_path)
-    pyproject = root / "pyproject.toml"
-    text = pyproject.read_text(encoding="utf-8")
-    pyproject.write_text(
-        text.replace(
-            '    "sqlalchemy>=2.0,<3",\n]',
-            '    "sqlalchemy>=2.0,<3",\n    "scipy>=1.11.2,<2",\n]',
-            1,
-        ),
+    recipe = root / "conda-recipe" / "meta.yaml"
+    recipe.write_text(
+        recipe.read_text(encoding="utf-8").replace("    - spglib ==2.8.0\n", ""),
         encoding="utf-8",
     )
+    assert any("canonical" in error for error in _validate(root)["errors"])
 
-    result = _validate(root)
 
-    assert any("import-light base package" in error for error in result["errors"])
+def test_conda_checker_rejects_entry_point_drift(tmp_path: Path) -> None:
+    root = _repository(tmp_path)
+    path = root / "pyproject.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("calm.project.cli:main", "calm.project.cli:other"),
+        encoding="utf-8",
+    )
+    assert any("entry points" in error for error in _validate(root)["errors"])
 
 
 def test_conda_checker_rejects_license_expression_drift(
@@ -187,8 +194,8 @@ def test_conda_checker_rejects_run_test_contract_drift(tmp_path: Path) -> None:
     run_test = root / "conda-recipe" / "run_test.py"
     run_test.write_text(
         run_test.read_text(encoding="utf-8").replace(
-            '{"numpy", "python", "sqlalchemy"}',
-            '{"numpy", "python"}',
+            '"pandas", "python", "scipy"',
+            '"pandas", "python", "torch"',
             1,
         ),
         encoding="utf-8",
@@ -204,14 +211,16 @@ def test_conda_run_test_accepts_the_reviewed_package_record() -> None:
 
     projection = module._record_projection(_record())
 
-    assert projection["dependency_names"] == ["numpy", "python", "sqlalchemy"]
+    assert projection["dependency_names"] == sorted(
+        {"ase", "matplotlib", "numpy", "pandas", "python", "scipy", "spglib", "sqlalchemy"}
+    )
     assert "calm/__init__.py" in projection["installed_site_package_files"]
 
 
-def test_conda_run_test_rejects_science_dependency_bundling() -> None:
+def test_conda_run_test_rejects_provider_dependency_bundling() -> None:
     module = _run_test_module()
     record = _record()
-    record["depends"] = [*record["depends"], "scipy >=1.11.2,<2"]
+    record["depends"] = [*record["depends"], "mace-torch"]
 
     with pytest.raises(AssertionError):
         module._record_projection(record)
@@ -226,4 +235,20 @@ def test_conda_run_test_rejects_foreign_site_package_content() -> None:
     ]
 
     with pytest.raises(AssertionError):
+        module._record_projection(record)
+
+@pytest.mark.parametrize("missing", ["cu.json", "li2o.json"])
+def test_conda_run_test_requires_all_tutorial_data(missing: str) -> None:
+    module = _run_test_module()
+    record = _record()
+    record["files"].remove(f"site-packages/calm/data/tutorials/{missing}")
+    with pytest.raises(AssertionError, match=missing):
+        module._record_projection(record)
+
+
+def test_conda_run_test_rejects_unowned_package_data() -> None:
+    module = _run_test_module()
+    record = _record()
+    record["files"].append("site-packages/calm/data/tutorials/extra.json")
+    with pytest.raises(AssertionError, match="extra.json"):
         module._record_projection(record)

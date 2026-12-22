@@ -1,10 +1,12 @@
 # Calculator support
 
 <p class="calm-lede">
-Distinguish a registered CALM provider from an installed dependency, a constructible calculator, a compatible model, and a scientifically suitable potential.
+Calculator registration does not verify installation, model compatibility or scientific suitability for a given system.
 </p>
 
 ## Purpose
+
+For separate Conda workers, tested checkpoints and CPU or MPS benchmarks, see [ML potentials on Apple Silicon](mlip-workers.md).
 
 Calculator-backed workflows include material optimization, energy-based refinement, structural relaxation, raw total-energy evaluation, and calculated thermodynamic references. This page defines the current provider families and the checks required before interpreting their results.
 
@@ -13,16 +15,13 @@ Calculator-backed workflows include material optimization, energy-based refineme
 Users describe calculators with the top-level `Potential` input:
 
 ```python
-from calm import Potential, open_project
+from calm import Potential, optimize_bulk
 
-project = open_project("study.calm")
-project.configure(
-    mlip="ase",
-    calculator=Potential(family="ase", model="EMT"),
-)
+potential = Potential(family="ase", model="EMT")
+result = optimize_bulk(material, potential=potential)
 ```
 
-Use the exact lowercase provider family and one model accepted by that provider. Do not import calculator providers from internal CALM modules.
+Use the exact lowercase provider family and one model accepted by that provider. Calculator specifications are lazy; provider construction occurs when an operation needs a calculator.
 
 ## Exact behavior
 
@@ -44,9 +43,9 @@ The current registry contains five families.
 | Family | CALM boundary | Installation route | Important limitations |
 | --- | --- | --- | --- |
 | `ase` | ASE built-in `EMT`, `LJ`, and `Morse` calculators | Baseline science environment | Intended for demonstrations, tests, and simple baselines; model element coverage and physical validity are limited |
-| `chgnet` | CHGNet pretrained models | `calm-chgnet.yml` or the `chgnet` extra | Requires a supported CHGNet model and its runtime stack |
-| `grace` | GRACE foundation models through `tensorpotential` | `calm-grace.yml` or the `grace` extra | Provider/model availability does not establish interface accuracy |
-| `mace` | MACE foundation models through `mace_mp` | `calm-mace.yml` or the `mace` extra | Device, model download, precision, and stress support must match the workflow |
+| `chgnet` | CHGNet pretrained models | `calm.yml` plus the `chgnet` extra | Requires a supported CHGNet model and its runtime stack |
+| `grace` | GRACE foundation models through `tensorpotential` | `calm.yml` plus the `grace` extra | Provider/model availability does not establish interface accuracy |
+| `mace` | MACE foundation models through `mace_mp` | `calm.yml` plus the `mace` extra | Device, model download, precision, and stress support must match the workflow |
 | `lammps` | ASE `lammpsrun` or `lammpslib` adapter | Baseline science environment plus an external LAMMPS runtime and potential files | CALM cannot validate external executables, libraries, commands, licensed files, or parameterization |
 
 The source-checkout environment guide at `environments/README.md` gives installation and validation commands for each family.
@@ -84,19 +83,20 @@ potential = Potential(
 
 The exact accepted options belong to the provider and installed upstream version. CALM rejects unsupported or ambiguous option ownership rather than silently dropping requested settings.
 
-A live calculator object by itself is not a portable calculator specification for a saved workflow. Use a reconstructible `Potential` or the calculator identity already saved with a compatible result.
+A live ASE calculator can be passed directly to one standalone operation. A `Potential` preserves its reconstructible provider specification. Neither necessarily captures external model files or the host environment.
 
 ### Calculator-backed workflow requirements
 
 | Workflow | Calculator requirement |
 | --- | --- |
-| Project creation, queries, lineage, and manifests | None |
+| Standalone structures, surfaces, matching, and geometry | None |
+| Snapshot persistence and saved queries | Optional project extra (`SQLAlchemy`) |
 | Material import | None |
 | Material optimization | Energy, forces, and any requested stress/cell behavior |
 | Surface generation | None |
 | Coherent search and interface construction | None |
-| Geometric strain-partition scan | None |
-| Energy-based strain or registry refinement | Energy support for every sampled structure |
+| Choosing `alpha` and `translation` during construction | None |
+| Strain scan or registry search | Energy for every sample, an unrelaxed candidate-built interface and [both source bulks optimized with the same identified calculator used for the scan](../use/build-refine.md#compare-strain-partitions) |
 | Fixed-cell atomic relaxation | Energy and force support |
 | Variable-cell relaxation | Energy, force, and reliable stress support |
 | Raw energy | Energy support |
@@ -119,7 +119,7 @@ A model that runs without raising an exception can still give scientifically mis
 
 ### Reference-calculation support
 
-All current public energy formulas expose a first-class calculated-reference workflow:
+CALM can calculate references for the following public energy formulas:
 
 | Formula | Calculated reference kinds | Required scientific consistency |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ When a required reference is missing, failed, unconverged, or incompatible, the 
 
 - [Install CALM](../install.md) provides the supported base, science, and calculator-provider installation paths.
 - [Materials](../use/materials.md) explains calculator-backed bulk preparation.
-- [Build and refine interfaces](../use/build-refine.md) explains calculator-free and calculator-backed refinement metrics.
+- [Build and refine interfaces](../use/build-refine.md) covers direct construction and calculator-backed scans.
 - [Relax and evaluate](../use/relax-evaluate.md) gives the operational calculator workflow.
 - [Supported scientific scope](supported-scope.md) states what calculator completion does and does not establish.
 - [Calculation and data troubleshooting](troubleshooting-calculations.md) routes common failure symptoms.

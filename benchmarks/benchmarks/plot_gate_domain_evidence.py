@@ -312,9 +312,9 @@ def render_gate_domain_evidence(
         import matplotlib.pyplot as plt
         from matplotlib.colors import LogNorm
         from matplotlib.patches import Rectangle
-    except ImportError as exc:  # pragma: no cover - depends on optional extra
+    except ImportError as exc:  # pragma: no cover - missing required dependency
         raise RuntimeError(
-            "Plotting requires the CALM plot extra: pip install -e '.[plot]'"
+            "Plotting requires Matplotlib. From the source checkout, run: python -m pip install -e ."
         ) from exc
 
     root = Path(output_root).expanduser().resolve()

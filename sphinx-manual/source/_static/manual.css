@@ -1,0 +1,12 @@
+html[data-theme="light"] { --pst-color-primary:#006d68; --pst-color-secondary:#205e85; }
+html[data-theme="dark"] { --pst-color-primary:#65d8c6; --pst-color-secondary:#91ccf2; }
+.navbar-brand .logo__title { font-size:1.5rem; font-weight:700; letter-spacing:.025em; }
+.bd-article h1 { font-size:2.05rem; font-weight:600; }
+.bd-article h2 { font-size:1.45rem; margin-top:1.8rem; }
+.bd-article h3 { font-size:1.16rem; }
+.bd-article pre { font-size:.9rem; line-height:1.5; }
+.bd-article figure img { max-width:100%; height:auto; background:white; border-radius:4px; }
+.bd-article figcaption p { font-size:.92rem; text-align:left; }
+.bd-article .math img { max-width:100%; }
+html[data-theme="dark"] img.math { filter:invert(1); }
+@media (min-width: 960px) { .bd-header .navbar-header-items { margin-left:auto; } }

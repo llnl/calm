@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import chain
 import math
+from struct import Struct
 
 import numpy as np
 
 from calm.math2d._core import sym2
 from calm.math2d.spd2x2 import check_spd2, invsqrt_spd
-from calm.math2d.sym2x2 import eigvals2_spd
+from calm.math2d.sym2x2 import _symmetric_eigenvalues
 
 from calm.interface.config import CorrespondenceOrientation
 from calm.interface.matching._types import BasisCorrespondence2D
@@ -31,10 +33,23 @@ _VECTOR_DETERMINANT_PAIR_THRESHOLD = 4096
 _VECTOR_DETERMINANT_TARGET_BYTES = 4 * 1024 * 1024
 _VECTOR_DETERMINANT_BYTES_PER_PAIR = 32
 _INT64_DETERMINANT_SAFE_COMPONENT = math.isqrt(int(np.iinfo(np.int64).max) // 2)
+_ROUND_OFF = 64.0 * np.finfo(float).eps
+_FLOAT_TINY = np.finfo(float).tiny
+_METRIC_KEY = Struct("3d")
+# Keep enough complete domains for repeated searches. Many domains share
+# a much smaller set of integer transforms and normalized inverse roots.
+_ENUMERATION_CACHE_SIZE = 4096
+_TRANSFORM_CACHE_SIZE = 64
+_WHITENING_CACHE_SIZE = 1024
 
 _SymmetricMetric2D = tuple[float, float, float]
 _TransformKey2D = tuple[int, int, int, int]
 _CorrespondenceRecord = tuple[_TransformKey2D, tuple[float, float]]
+_ColumnPair = tuple[tuple[int, int], tuple[int, int]]
+
+
+class CorrespondenceRangeError(ValueError):
+    """The strain range cannot be represented for finite enumeration."""
 
 
 class CorrespondenceEnumerationLimitError(RuntimeError):
@@ -50,7 +65,7 @@ class CorrespondenceEnumerationLimitError(RuntimeError):
         )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class _PreparedCorrespondenceMetric2D:
     """One validated symmetric metric reusable within a coupled search."""
 
@@ -58,7 +73,17 @@ class _PreparedCorrespondenceMetric2D:
     scale: float
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
+class _CorrespondenceProbe:
+    """A witness or an empty domain, without full enumeration statistics."""
+
+    records: tuple[_CorrespondenceRecord, ...]
+
+
+_EMPTY_PROBE = _CorrespondenceProbe(())
+
+
+@dataclass(frozen=True, slots=True)
 class _CachedCorrespondenceEnumeration:
     records: tuple[_CorrespondenceRecord, ...]
     required_entry_bound: int
@@ -84,13 +109,14 @@ def _metric(
     matrix = np.asarray(value, dtype=float)
     if matrix.shape != (2, 2):
         raise ValueError(f"{name} must have shape (2, 2)")
-    if not np.all(np.isfinite(matrix)):
+    a, b, c, d = matrix.ravel().tolist()
+    if not (math.isfinite(a) and math.isfinite(b) and math.isfinite(c) and math.isfinite(d)):
         raise ValueError(f"{name} must contain only finite values")
 
-    scale = float(np.max(np.abs(matrix)))
+    scale = max(abs(a), abs(b), abs(c), abs(d))
     if scale <= 0.0:
         raise ValueError(f"{name} must be positive definite")
-    asymmetry = float(np.max(np.abs(matrix - matrix.T)))
+    asymmetry = abs(b - c)
     if asymmetry > tolerance * scale:
         raise ValueError(f"{name} must be symmetric within metric_tolerance")
 
@@ -125,17 +151,14 @@ def _prepare_correspondence_metric_2d(
     )
 
 
-def _metric_hex(
+def _metric_key(
     metric: _PreparedCorrespondenceMetric2D,
     *,
     common_scale: float,
-) -> tuple[str, str, str]:
-    normalized = tuple((value / common_scale).hex() for value in metric.values)
-    return normalized  # type: ignore[return-value]
-
-
-def _metric_from_hex(values: tuple[str, str, str]) -> _SymmetricMetric2D:
-    return tuple(float.fromhex(value) for value in values)  # type: ignore[return-value]
+) -> bytes:
+    # Keep all normalized float64 bits, including the sign of zero.
+    a, b, d = metric.values
+    return _METRIC_KEY.pack(a / common_scale, b / common_scale, d / common_scale)
 
 
 def _inverse_diagonal(metric: _SymmetricMetric2D) -> tuple[float, float]:
@@ -166,7 +189,7 @@ def _entry_bounds(
             squared_bound = q_max * inverse_diagonal
             if not math.isfinite(squared_bound) or squared_bound < 0.0:
                 raise ValueError("failed to derive a finite correspondence-entry bound")
-            roundoff = 64.0 * np.finfo(float).eps * max(1.0, squared_bound)
+            roundoff = _ROUND_OFF * max(1.0, squared_bound)
             conservative = math.nextafter(squared_bound + roundoff, math.inf)
             component_bounds.append(int(math.floor(math.sqrt(conservative))))
         columns.append((component_bounds[0], component_bounds[1]))
@@ -192,16 +215,17 @@ def _column_vectors(
 ) -> tuple[tuple[int, int], ...]:
     bound_x, bound_y = component_bounds
     vectors: list[tuple[int, int]] = []
-    scale = max(np.finfo(float).tiny, abs(q_min), abs(q_max))
-    absolute_tolerance = tolerance * scale + 64.0 * np.finfo(float).eps * scale
-    for x in range(-bound_x, bound_x + 1):
-        for y in range(-bound_y, bound_y + 1):
-            if x == 0 and y == 0:
-                continue
+    scale = max(_FLOAT_TINY, abs(q_min), abs(q_max))
+    absolute_tolerance = tolerance * scale + _ROUND_OFF * scale
+    lower, upper = q_min - absolute_tolerance, q_max + absolute_tolerance
+    # The quadratic form is even. Generate one half-plane and restore its
+    # opposite in lexicographic order, excluding the zero vector.
+    for x in range(bound_x + 1):
+        for y in range(1 if x == 0 else -bound_y, bound_y + 1):
             value = _quadratic_form(metric_b, (x, y))
-            if q_min - absolute_tolerance <= value <= q_max + absolute_tolerance:
+            if lower <= value <= upper:
                 vectors.append((x, y))
-    return tuple(vectors)
+    return tuple((-x, -y) for x, y in reversed(vectors)) + tuple(vectors)
 
 
 def _determinant_columns(
@@ -220,19 +244,34 @@ def _principal_strains(
     metric_a_inverse_sqrt: np.ndarray,
     transformed_metric_b: np.ndarray,
 ) -> tuple[float, float] | None:
-    relative_metric = sym2(
-        metric_a_inverse_sqrt @ transformed_metric_b @ metric_a_inverse_sqrt
+    relative = metric_a_inverse_sqrt @ transformed_metric_b @ metric_a_inverse_sqrt
+    # Only the symmetric part enters the spectrum. Average the off-diagonal
+    # entries in the same order as sym2 without allocating a second matrix.
+    eigenvalues = _symmetric_eigenvalues(
+        float(relative[0, 0]),
+        0.5 * (float(relative[0, 1]) + float(relative[1, 0])),
+        float(relative[1, 1]),
     )
-    eigenvalues = eigvals2_spd(relative_metric)
-    if np.any(eigenvalues <= 0.0) or not np.all(np.isfinite(eigenvalues)):
+    # Both eigenvalues must be positive and finite. Their logarithms are then
+    # finite as well, including for subnormal float64 inputs.
+    if not (0.0 < eigenvalues[0] < math.inf and 0.0 < eigenvalues[1] < math.inf):
         return None
     values = 0.5 * np.log(eigenvalues)
-    if not np.all(np.isfinite(values)):
-        return None
     return float(values[0]), float(values[1])
 
 
-def _admissible_record(
+@lru_cache(maxsize=_TRANSFORM_CACHE_SIZE)
+def _signed_transform_keys(
+    first: tuple[int, int], second: tuple[int, int],
+) -> tuple[_TransformKey2D, _TransformKey2D]:
+    """Share immutable U and -U across domains, keeping strains per metric pair."""
+    a, c = first
+    b, d = second
+    return (a, b, c, d), (-a, -b, -c, -d)
+
+
+def _append_admissible_pair(
+    output: list[_CorrespondenceRecord],
     metric_b: np.ndarray,
     metric_a_inverse_sqrt: np.ndarray,
     first: tuple[int, int],
@@ -240,21 +279,28 @@ def _admissible_record(
     *,
     effective_eps: float,
     strain_slack: float,
-) -> _CorrespondenceRecord | None:
-    transform = np.asarray(
-        [
-            [first[0], second[0]],
-            [first[1], second[1]],
-        ],
-        dtype=int,
-    )
-    transformed_metric = sym2(transform.T @ metric_b @ transform)
+) -> None:
+    # Both column domains are sign-symmetric. U and -U have the same 2D
+    # determinant and transformed metric. Count both determinant tests, but
+    # solve the strain problem once and retain both distinct source witnesses.
+    if first < (0, 0):
+        return
+    if first == (1, 0) and second == (0, 1):
+        # The normalized B metric is already symmetric in the identity basis.
+        transformed_metric = metric_b
+    else:
+        transform = np.asarray(
+            [[first[0], second[0]], [first[1], second[1]]], dtype=int,
+        )
+        transformed_metric = sym2(transform.T @ metric_b @ transform)
     strains = _principal_strains(metric_a_inverse_sqrt, transformed_metric)
     if strains is None:
-        return None
+        return
     if max(abs(strains[0]), abs(strains[1])) > effective_eps + strain_slack:
-        return None
-    return (first[0], second[0], first[1], second[1]), strains
+        return
+    transform_key, opposite_key = _signed_transform_keys(first, second)
+    output.append((transform_key, strains))
+    output.append((opposite_key, strains))
 
 
 def _use_vectorized_determinants(
@@ -288,13 +334,7 @@ def _enumerate_scalar_pairs(
     candidates_second: tuple[tuple[int, int], ...],
     *,
     orientation: CorrespondenceOrientation,
-    metric_b: np.ndarray,
-    metric_a_inverse_sqrt: np.ndarray,
-    effective_eps: float,
-    strain_slack: float,
-) -> tuple[list[_CorrespondenceRecord], int]:
-    output: list[_CorrespondenceRecord] = []
-    unimodular_states_tested = 0
+) -> Iterator[_ColumnPair]:
     for first in candidates_first:
         for second in candidates_second:
             determinant = _determinant_columns(first, second)
@@ -303,18 +343,7 @@ def _enumerate_scalar_pairs(
                     continue
             elif abs(determinant) != 1:
                 continue
-            unimodular_states_tested += 1
-            record = _admissible_record(
-                metric_b,
-                metric_a_inverse_sqrt,
-                first,
-                second,
-                effective_eps=effective_eps,
-                strain_slack=strain_slack,
-            )
-            if record is not None:
-                output.append(record)
-    return output, unimodular_states_tested
+            yield first, second
 
 
 def _enumerate_vectorized_determinants(
@@ -322,20 +351,13 @@ def _enumerate_vectorized_determinants(
     candidates_second: tuple[tuple[int, int], ...],
     *,
     orientation: CorrespondenceOrientation,
-    metric_b: np.ndarray,
-    metric_a_inverse_sqrt: np.ndarray,
-    effective_eps: float,
-    strain_slack: float,
-) -> tuple[list[_CorrespondenceRecord], int, int]:
-    """Screen determinant states in bounded arrays, then evaluate strains scalar."""
+    chunk_size: int,
+) -> Iterator[_ColumnPair]:
+    """Yield unimodular pairs in scalar order using bounded determinant arrays."""
 
-    output: list[_CorrespondenceRecord] = []
-    unimodular_states_tested = 0
-    determinant_chunks = 0
     second_array = np.asarray(candidates_second, dtype=np.int64)
     second_x = second_array[:, 0]
     second_y = second_array[:, 1]
-    chunk_size = _determinant_chunk_size(len(candidates_second))
 
     for start in range(0, len(candidates_first), chunk_size):
         first_chunk = candidates_first[start : start + chunk_size]
@@ -349,49 +371,40 @@ def _enumerate_vectorized_determinants(
         else:
             admitted = np.abs(determinants) == 1
         rows, columns = np.nonzero(admitted)
-        determinant_chunks += 1
-        unimodular_states_tested += len(rows)
-
         for row, column in zip(rows.tolist(), columns.tolist(), strict=True):
-            first = first_chunk[row]
-            second = candidates_second[column]
-            record = _admissible_record(
-                metric_b,
-                metric_a_inverse_sqrt,
-                first,
-                second,
-                effective_eps=effective_eps,
-                strain_slack=strain_slack,
-            )
-            if record is not None:
-                output.append(record)
-
-    return output, unimodular_states_tested, determinant_chunks
+            yield first_chunk[row], candidates_second[column]
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=_WHITENING_CACHE_SIZE)
+def _whiten_metric(metric_key: bytes) -> np.ndarray:
+    """Reuse only computed inverse roots, keyed by exact normalized entries."""
+    inverse = invsqrt_spd(_metric_array(_METRIC_KEY.unpack(metric_key)))
+    inverse.flags.writeable = False
+    return inverse
+
+
+@lru_cache(maxsize=_ENUMERATION_CACHE_SIZE)
 def _enumerate_cached(
-    metric_a_hex: tuple[str, str, str],
-    metric_b_hex: tuple[str, str, str],
-    eps_hex: str,
+    metric_a_key: bytes,
+    metric_b_key: bytes,
+    eps: float,
     orientation: CorrespondenceOrientation,
-    tolerance_hex: str,
+    tolerance: float,
     entry_limit: int | None,
-) -> _CachedCorrespondenceEnumeration:
-    metric_a = _metric_from_hex(metric_a_hex)
-    metric_b = _metric_from_hex(metric_b_hex)
-    eps = float.fromhex(eps_hex)
-    tolerance = float.fromhex(tolerance_hex)
+    existence_only: bool,
+) -> _CachedCorrespondenceEnumeration | _CorrespondenceProbe:
+    metric_a = _METRIC_KEY.unpack(metric_a_key)
+    metric_b = _METRIC_KEY.unpack(metric_b_key)
     effective_eps = eps + tolerance
 
     try:
         upper_factor = math.exp(2.0 * effective_eps)
     except OverflowError as exc:
-        raise ValueError(
+        raise CorrespondenceRangeError(
             "eps_principal_max is too large for finite enumeration"
         ) from exc
     if not math.isfinite(upper_factor):
-        raise ValueError("eps_principal_max is too large for finite enumeration")
+        raise CorrespondenceRangeError("eps_principal_max is too large for finite enumeration")
     lower_factor = 1.0 / upper_factor
 
     bounds_first, bounds_second = _entry_bounds(
@@ -413,40 +426,59 @@ def _enumerate_cached(
         q_max=upper_factor * metric_a[0],
         tolerance=tolerance,
     )
-    candidates_second = _column_vectors(
-        metric_b,
-        component_bounds=bounds_second,
-        q_min=lower_factor * metric_a[2],
-        q_max=upper_factor * metric_a[2],
-        tolerance=tolerance,
-    )
+    if existence_only and not candidates_first:
+        return _EMPTY_PROBE
+    if metric_a[0] == metric_a[2]:
+        candidates_second = candidates_first
+    else:
+        candidates_second = _column_vectors(
+            metric_b,
+            component_bounds=bounds_second,
+            q_min=lower_factor * metric_a[2],
+            q_max=upper_factor * metric_a[2],
+            tolerance=tolerance,
+        )
 
-    metric_b_array = _metric_array(metric_b)
-    metric_a_inverse_sqrt = invsqrt_spd(_metric_array(metric_a))
-    strain_slack = 64.0 * np.finfo(float).eps * max(1.0, effective_eps)
+    if existence_only:
+        # U and -U have identical determinant and strain. Only the complete
+        # enumeration needs to count both halves of the determinant domain.
+        candidates_first = candidates_first[len(candidates_first) // 2 :]
     determinant_chunks = 0
     if _use_vectorized_determinants(candidates_first, candidates_second):
-        output, unimodular_states_tested, determinant_chunks = (
-            _enumerate_vectorized_determinants(
-                candidates_first,
-                candidates_second,
-                orientation=orientation,
-                metric_b=metric_b_array,
-                metric_a_inverse_sqrt=metric_a_inverse_sqrt,
-                effective_eps=effective_eps,
-                strain_slack=strain_slack,
-            )
+        chunk_size = _determinant_chunk_size(len(candidates_second))
+        determinant_chunks = len(range(0, len(candidates_first), chunk_size))
+        pairs = _enumerate_vectorized_determinants(
+            candidates_first, candidates_second,
+            orientation=orientation, chunk_size=chunk_size,
         )
     else:
-        output, unimodular_states_tested = _enumerate_scalar_pairs(
-            candidates_first,
-            candidates_second,
-            orientation=orientation,
-            metric_b=metric_b_array,
-            metric_a_inverse_sqrt=metric_a_inverse_sqrt,
+        pairs = _enumerate_scalar_pairs(
+            candidates_first, candidates_second, orientation=orientation,
+        )
+
+    if existence_only:
+        # A representative with no unimodular pair needs no whitening.
+        first_pair = next(pairs, None)
+        if first_pair is None:
+            return _EMPTY_PROBE
+        pairs = chain((first_pair,), pairs)
+
+    metric_b_array = _metric_array(metric_b)
+    metric_a_inverse_sqrt = _whiten_metric(metric_a_key)
+    strain_slack = _ROUND_OFF * max(1.0, effective_eps)
+    output: list[_CorrespondenceRecord] = []
+    unimodular_states_tested = 0
+    for first, second in pairs:
+        unimodular_states_tested += 1
+        _append_admissible_pair(
+            output, metric_b_array, metric_a_inverse_sqrt, first, second,
             effective_eps=effective_eps,
             strain_slack=strain_slack,
         )
+        if existence_only and output:
+            return _CorrespondenceProbe(tuple(output))
+    if existence_only:
+        return _EMPTY_PROBE
 
     output.sort(key=lambda item: item[0])
     return _CachedCorrespondenceEnumeration(
@@ -458,6 +490,13 @@ def _enumerate_cached(
         unimodular_states_tested=unimodular_states_tested,
         determinant_chunks=determinant_chunks,
     )
+
+
+def _clear_correspondence_caches() -> None:
+    """Reset all memoized values for cold correspondence measurements."""
+    _enumerate_cached.cache_clear()
+    _whiten_metric.cache_clear()
+    _signed_transform_keys.cache_clear()
 
 
 def _update_enumeration_stats(
@@ -488,19 +527,24 @@ def _enumerate_basis_correspondence_records_prepared_2d(
     metric_tolerance: float,
     entry_limit: int | None,
     stats: dict[str, int] | None = None,
-) -> _CachedCorrespondenceEnumeration:
-    """Enumerate immutable records from metrics validated by the caller."""
+    existence_only: bool = False,
+) -> _CachedCorrespondenceEnumeration | _CorrespondenceProbe:
+    """Enumerate complete records, or just find a witness for the orbit prefilter."""
 
+    if existence_only and stats is not None:
+        raise ValueError("correspondence statistics require complete enumeration")
     common_scale = max(metric_a.scale, metric_b.scale)
     cached = _enumerate_cached(
-        _metric_hex(metric_a, common_scale=common_scale),
-        _metric_hex(metric_b, common_scale=common_scale),
-        float(eps_principal_max).hex(),
+        _metric_key(metric_a, common_scale=common_scale),
+        _metric_key(metric_b, common_scale=common_scale),
+        float(eps_principal_max),
         orientation,
-        float(metric_tolerance).hex(),
+        float(metric_tolerance),
         entry_limit,
+        existence_only,
     )
-    _update_enumeration_stats(stats, cached)
+    if isinstance(cached, _CachedCorrespondenceEnumeration):
+        _update_enumeration_stats(stats, cached)
     return cached
 
 

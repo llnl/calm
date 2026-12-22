@@ -20,6 +20,10 @@ TEXT_SUFFIXES = {".md", ".py", ".toml", ".yml", ".yaml", ".rst", ".txt"}
 PUBLIC_TEXT_ROOTS = (
     REPO_ROOT / "README.md",
     REPO_ROOT / "examples" / "README.md",
+    REPO_ROOT / "examples" / "in_memory" / "README.md",
+    REPO_ROOT / "examples" / "with_project" / "README.md",
+    REPO_ROOT / "examples" / "recipes" / "README.md",
+    REPO_ROOT / "examples" / "research" / "README.md",
     REPO_ROOT / "environments",
     REPO_ROOT / "calm",
 )
@@ -135,7 +139,7 @@ def test_environment_guide_does_not_teach_unregistered_spec_values() -> None:
 
 def test_greenfield_contract_requires_calculator_reference_to_track_registry() -> None:
     documentation = json.loads(
-        (REPO_ROOT / "engineering" / "architecture" / "current-documentation-site.json").read_text(
+        (REPO_ROOT / "engineering" / "architecture" / "historical-markdown-site.json").read_text(
             encoding="utf-8"
         )
     )

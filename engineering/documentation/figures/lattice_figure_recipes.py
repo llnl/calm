@@ -82,7 +82,7 @@ def _draw_basis_arrows(
     color: str,
 ) -> None:
     labels = (r"$\mathbf{a}_1$", r"$\mathbf{a}_2$")
-    offsets = ((0.04, -0.08), (-0.09, 0.04))
+    offsets = ((0.16, -0.20), (-0.20, 0.16))
     for vector, label, offset in zip(
         basis.T,
         labels,
@@ -497,7 +497,9 @@ def build_coupled_common_cell() -> Figure:
                     label="B net",
                 ),
             ),
-            loc="upper right",
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.09),
+            ncol=2,
             fontsize=7,
         )
         figure.suptitle(
@@ -666,6 +668,6 @@ def recipe_map() -> dict[str, FigureRecipe]:
 
 
 def published_recipe_map() -> dict[str, FigureRecipe]:
-    """Return the recipes committed to the public MkDocs asset tree."""
+    """Return the recipes committed to the public shared asset tree."""
 
     return {recipe.name: recipe for recipe in RECIPES if recipe.published}

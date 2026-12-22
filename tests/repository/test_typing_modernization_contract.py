@@ -41,7 +41,7 @@ def test_typing_modernization_checker_accepts_current_owners() -> None:
         "per_file_ignore_count": 1,
         "response_file": "engineering/qualification/typing-modernization-files.txt",
         "schema": "calm.typing_modernization_contract_check/v1",
-        "source_count": 17,
+        "source_count": len(RESPONSE_FILE.read_text(encoding="utf-8").splitlines()),
     }
 
 

@@ -56,9 +56,6 @@ def test_current_python_sources_do_not_import_retired_util_paths() -> None:
 def test_exact_atom_payload_serialization_has_one_structure_owner() -> None:
     owner = (PACKAGE / "structure" / "payloads.py").read_text(encoding="utf-8")
     bulk = (PACKAGE / "bulk" / "fingerprinting.py").read_text(encoding="utf-8")
-    service = (
-        PACKAGE / "project" / "application" / "bulk_fingerprinting.py"
-    ).read_text(encoding="utf-8")
 
     for name in (
         "canonical_atoms_payload",
@@ -68,7 +65,6 @@ def test_exact_atom_payload_serialization_has_one_structure_owner() -> None:
     ):
         assert f"def {name}(" in owner
         assert f"def {name}(" not in bulk
-    assert "from calm.structure.payloads import atoms_to_dict" in service
 
 
 def test_bulk_and_regression_helpers_have_explicit_domain_owners() -> None:

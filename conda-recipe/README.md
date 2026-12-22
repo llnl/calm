@@ -1,22 +1,16 @@
 # CALM conda recipe
 
 This is CALM's **internal local-source qualification recipe** for stable version
-`1.0.0`. It is not a public conda-forge recipe and it is not a release-source
+`2.0.0`. It is not a public conda-forge recipe and it is not a release-source
 recipe.
 
 ## Package policy
 
-The conda artifact mirrors the import-light Python base package:
-
-```text
-python >=3.10,<3.13
-numpy >=1.26,<3
-sqlalchemy >=2.0,<3
-```
-
-Science dependencies are not bundled. Install ASE, SciPy, and spglib separately
-for atomistic and crystallographic workflows, using a qualified CALM environment
-or an equivalent reviewed environment.
+The recipe mirrors the default runtime dependencies from `pyproject.toml`:
+NumPy, SciPy, ASE, spglib 2.8.0, SQLAlchemy, pandas, and Matplotlib on
+Python 3.11 or 3.12. It does not install documentation or calculator
+provider environments. The single package supports both in-memory workflows and
+saved projects without pip extras.
 
 `meta.yaml` is the sole build authority. It installs with:
 
@@ -35,7 +29,7 @@ python engineering/qualification/check_conda_recipe.py --show-current
 ```
 
 The checker derives the package version, Python range, build requirements, and
-base runtime dependencies from `pyproject.toml`; verifies the MIT expression
+NumPy-only base runtime dependencies from `pyproject.toml`; verifies the MIT expression
 and the exact `LICENSE` and `NOTICE` files; and rejects additional or competing
 recipe files.
 
@@ -62,9 +56,9 @@ conda build conda-recipe \
 ```
 
 Conda-build automatically executes `conda-recipe/run_test.py` in a fresh test
-environment after the build. The test verifies the package version, public
-`calm.open_project` entrypoint, noarch package record, base dependency closure,
-and installed package-file boundary.
+environment after the build. The test verifies package version, standalone
+top-level API import, noarch package record, the default direct dependencies, all four tutorial structures, and the
+installed CLI. Fresh-install release tests also exercise modeling and persistence.
 
 Inspect the expected artifact path with:
 
@@ -87,5 +81,5 @@ separate immutable-source and digest policy described above.
 ## Related documentation
 
 - [Repository README](../README.md)
-- [Installation guide](../docs/install.md)
+- [Installation guide](../sphinx-manual/source/install.rst)
 - [Environment overview](../environments/README.md)

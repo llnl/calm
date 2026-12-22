@@ -23,8 +23,8 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Compare direct production-kernel, Project search, completed-search "
-            "resume, and reopened-project candidate inventories."
+            "Compare direct kernel, standalone search, immediate snapshot retrieval, "
+            "and reopened snapshot candidate inventories."
         )
     )
     parser.add_argument(

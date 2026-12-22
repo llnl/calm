@@ -7,6 +7,7 @@ from math import gcd
 import numpy as np
 import pytest
 
+from calm.math2d import paired_lattice
 from calm.math2d._core import det2
 from calm.math2d.normal_forms import hnf2_col_with_transform
 from calm.math2d.paired_lattice import (
@@ -16,6 +17,10 @@ from calm.math2d.paired_lattice import (
     exact_right_divide_rank2,
     maximal_minors_rank2,
     primitiveize_pair_matrix_2d,
+)
+from reference.coupled_match_reference import (
+    matrix4x2,
+    primitiveize_pair_matrix_2d as reference_factorization,
 )
 
 IDENTITY_2D = np.eye(2, dtype=int)
@@ -134,6 +139,43 @@ def test_cross_sigma5_pair_is_already_primitive() -> None:
     np.testing.assert_array_equal(result.source_right_factor, IDENTITY_2D)
     np.testing.assert_array_equal(result.primitive_matrix, source)
     assert result.maximal_minors == (5, 4, 3, -3, 4, 5)
+
+
+def test_direct_row_hnf_matches_exhaustive_witnesses() -> None:
+    # No individual nonzero second coordinate generates the projection.
+    # The gcd only reaches one after combining all three nonzero rows.
+    primitive = np.array([[1, 0], [1, -6], [0, 10], [0, 15]], dtype=int)
+    for index in range(1, 13):
+        for factor in enumerate_row_hnf_2d_by_index(index):
+            source = primitive @ factor
+            expected = reference_factorization(matrix4x2(source.tolist()))
+            actual = primitiveize_pair_matrix_2d(source)
+            assert actual.repeat_index == expected.repeat_index == index
+            assert actual.maximal_minors == expected.maximal_minors
+            assert tuple(actual.source_right_factor.flat) == expected.source_right_factor
+            assert tuple(actual.primitive_matrix.flat) == expected.primitive_matrix
+            np.testing.assert_array_equal(actual.primitive_matrix, primitive)
+
+
+def test_large_repeat_recovers_exact_factor_without_enumeration(monkeypatch) -> None:
+    def unexpected_enumeration(*args):
+        pytest.fail("factorization should compute the row HNF directly")
+
+    monkeypatch.setattr(paired_lattice, "enumerate_row_hnf_2d_by_index", unexpected_enumeration)
+    factor = np.array([[1_000_003, 0], [1_000_002, 1]], dtype=int)
+    primitive = _stack(SIGMA5_CELL_C4, SIGMA5_CELL_C5)
+    source = primitive @ factor
+    result = primitiveize_pair_matrix_2d(source)
+    assert result.repeat_index == 1_000_003
+    np.testing.assert_array_equal(result.source_right_factor, factor)
+    np.testing.assert_array_equal(result.primitive_matrix, primitive)
+
+
+def test_factorization_rejects_unrepresentable_repeat_index() -> None:
+    large = int(np.iinfo(np.int_).max) // 2 + 1
+    source = _stack(np.diag([large, 2]), np.zeros((2, 2), dtype=int))
+    with pytest.raises(OverflowError, match="index"):
+        primitiveize_pair_matrix_2d(source)
 
 
 @pytest.mark.parametrize(

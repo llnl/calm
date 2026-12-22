@@ -1,227 +1,105 @@
 # Install CALM
 
-<p class="calm-lede">
-Install CALM from a tagged source checkout in a Python 3.10–3.12 environment, choose only the dependency layer required by your workflow, and validate that exact environment before beginning a study.
-</p>
+<p class="calm-lede">Use Python 3.10–3.12 and run the commands below from the root of a CALM source checkout, where you can see <code>pyproject.toml</code>.</p>
 
-<div class="calm-page-facts" markdown>
-- **Supported Python:** 3.10, 3.11, or 3.12
-- **Current distribution:** source checkout
-- **Recommended first environment:** baseline science
-- **Calculator providers:** installed and validated separately
-</div>
-
-## Choose an environment
-
-CALM separates installation into three layers.
-
-| Layer | Use it for | Included capabilities |
-| --- | --- | --- |
-| **Base** | Create, reopen, inspect, query, and export project metadata | NumPy, SQLAlchemy, the project API, manifests, and lightweight utilities |
-| **Science** | Run the geometry tutorials and normal interface-construction workflows | Base plus SciPy, ASE, and spglib |
-| **Calculator provider** | Optimize, refine with energies, relax structures, or evaluate energies | Science capabilities plus one registered provider stack and any external runtime or model files it needs |
-
-Most new users should begin with the **science** environment. It supports material and surface handling, coherent matching, candidate inspection, and interface construction without installing a machine-learned potential.
-
-## Install from a source checkout
-
-Obtain a tagged CALM source checkout and run the commands from its repository root.
-
-### Recommended: baseline science environment
-
-The maintained Conda recipe installs the compiled scientific stack from `conda-forge`:
+## With Conda
 
 ```bash
-conda env create -f environments/calm-science.yml
-conda activate calm-science
-python -m pip install -e . --no-deps
-```
-
-Validate the environment:
-
-```bash
+conda env create -f environments/calm.yml
+conda activate calm
+python -m pip install -e ".[project]"
 python environments/validate_environment.py --profile science
 ```
 
-This is the supported environment for the two calculator-free tutorials and the ASE baseline provider.
+The environment includes NumPy, SciPy, ASE, spglib and the MkDocs tools.
+The editable installation picks up changes in your checkout. The `project`
+extra adds SQLAlchemy so the tutorials can save and reopen their results.
 
-### Alternative: install the science extra with pip
+For geometry alone, use `python -m pip install -e . --no-deps` in the new
+Conda environment. You can run the [LiF/Li₂O example](understand/strain-registry.md#follow-an-oxygen-across-the-boundary)
+without creating any files.
 
-In an existing compatible Python environment:
+## With pip
+
+In an existing Python environment, install the extras you need.
+
+| Task | Command |
+| --- | --- |
+| **Base** — use the NumPy API | `python -m pip install -e .` |
+| **Science extra** — build atomistic models | `python -m pip install -e ".[science]"` |
+| **Project extra** with science — run the numbered tutorials | `python -m pip install -e ".[science,project]"` |
+| Plot candidates or work with data frames | `python -m pip install -e ".[plot,dataframe]"` |
+| Build this manual | `python -m pip install -e ".[docs,science]"` |
+
+The documentation build imports scientific API objects to generate the
+reference. Install the science extra alongside the documentation tools.
+
+Use the checkout for these commands. `pip install calm` is not yet a supported installation instruction.
+
+## Check the installation
+
+With the standard installation, build a geometry and check for `first-interface.vasp`
+and its JSON companion under `examples/recipes/outputs/cu-ni/`.
 
 ```bash
-python -m pip install -e ".[science]"
+python examples/recipes/build_without_project.py
+```
+
+With the science and project extras, run the [first tutorial](learn/first-interface.md)
+in a fresh work directory.
+
+```bash
+python examples/recipes/ionic_interface.py
+```
+
+Look for `examples/recipes/outputs/first-interface/first-interface_0000.vasp`. The script
+builds the structure without a calculator and saves it alongside a CSV table
+and a project. To repeat a run, set `OUTPUT` in `examples/recipes/_support.py` to a fresh directory.
+
+If imports fail, check which interpreter and checkout Python is using.
+
+```bash
+python -c "import sys, calm; print(sys.executable, calm.__file__)"
 python environments/validate_environment.py --profile science
 ```
 
-This route asks pip to resolve SciPy, ASE, and spglib. The maintained Conda science recipe is generally more predictable when compiled dependencies must be solved together.
+Missing `ase` or `spglib` usually means the base package was installed alone.
+For a missing `sqlalchemy`, add the project extra. If spglib prompts you to
+change its error handling, set `SPGLIB_OLD_ERROR_HANDLING=False` before
+starting Python to use exceptions on versions that support the setting.
 
-### Import-light base installation
+## Add a calculator
 
-Use the base package only when you need project creation, reopening, queries, manifests, or lightweight inspection without atomistic geometry operations:
-
-```bash
-python -m pip install -e .
-python environments/validate_environment.py --profile base
-```
-
-The base installation does not provide ASE, SciPy, spglib, plotting, notebooks, documentation tools, or calculator runtimes.
-
-## Validate the environment
-
-The environment validator checks:
-
-- the supported Python range;
-- required package and import availability;
-- CALM version identity;
-- whether `calm` is imported from the active checkout;
-- provider registration and dependency visibility when requested; and
-- a disposable project create/reopen smoke test.
-
-It does **not** run model inference or certify that a calculator is scientifically suitable.
-
-A successful science validation should be followed by a direct import check:
-
-```bash
-python -c "import calm, ase, scipy, spglib; print(calm.__version__)"
-```
-
-When multiple CALM checkouts or environments exist, inspect the imported path:
-
-```bash
-python -c "import calm; print(calm.__file__)"
-```
-
-The path should point into the checkout you intended to install.
-
-## Run the first workflow
-
-Keep generated tutorial projects under `examples/work/`:
-
-```bash
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface \
-  --reset
-```
-
-Then inspect the run summary:
-
-```bash
-python -m json.tool \
-  examples/work/first-interface/outputs/run-summary.json
-```
-
-The first tutorial requires no calculator. It should produce one saved, constructed, and unrelaxed interface. See [Build your first interface](learn/first-interface.md) for the full interpretation.
-
-## Add a calculator provider
-
-Use one primary provider stack per environment. Provider registration, dependency availability, technical compatibility, and scientific suitability are separate questions.
-
-### ASE baseline calculators
-
-The `ase` family is available in the science environment. Validate that provider boundary explicitly:
+The [Cu/Ni tutorial](learn/refine-relax-evaluate.md) uses EMT, included with ASE.
+Inspect `examples/recipes/outputs/refine-relax-evaluate/` after the run.
 
 ```bash
 python environments/validate_environment.py --provider ase
+python examples/recipes/scan_partition.py
 ```
 
-The calculator-backed tutorial uses ASE EMT with package-owned Cu and Ni structures:
+To keep CALM in this environment and run a model in a separate local
+worker, see [ML potentials on Apple Silicon](reference/mlip-workers.md)
+for tested checkpoints, installation and CPU or MPS checks.
+
+To install a framework directly, use a separate environment for each provider. Reuse
+the same file and give the environment a distinct name.
 
 ```bash
-python examples/tutorials/refine_relax_evaluate.py \
-  --work-dir examples/work/refine-relax-evaluate \
-  --reset
-```
-
-EMT demonstrates the CALM workflow and reference bookkeeping. It is not a general interface potential.
-
-### Maintained ML-provider environments
-
-CALM maintains separate source-checkout recipes for the three pip-managed ML provider families:
-
-| Family | Environment recipe | Validation command |
-| --- | --- | --- |
-| `chgnet` | `environments/calm-chgnet.yml` | `python environments/validate_environment.py --provider chgnet` |
-| `grace` | `environments/calm-grace.yml` | `python environments/validate_environment.py --provider grace` |
-| `mace` | `environments/calm-mace.yml` | `python environments/validate_environment.py --provider mace` |
-
-For example:
-
-```bash
-conda env create -f environments/calm-grace.yml
+conda env create -n calm-grace -f environments/calm.yml
 conda activate calm-grace
-python -m pip install -e . --no-deps
+python -m pip install -e ".[grace]"
 python environments/validate_environment.py --provider grace
 ```
 
-The recipe installs a provider package; it does not select a scientifically appropriate model or prove accuracy for a material system.
+| Calculator provider | Install after creating the environment | Check with `python environments/validate_environment.py` |
+| --- | --- | --- |
+| `ase` | Included in the science dependencies | `--provider ase` |
+| `chgnet` | `python -m pip install -e ".[chgnet]"` | `--provider chgnet` |
+| `grace` | `python -m pip install -e ".[grace]"` | `--provider grace` |
+| `mace` | `python -m pip install -e ".[mace]"` | `--provider mace` |
+| `lammps` | External LAMMPS executable or library and potential files | `--provider lammps` |
 
-### LAMMPS
-
-The `lammps` provider begins with the science environment and additionally requires a compatible external LAMMPS executable or library plus the required potential files. Validate the CALM adapter boundary with:
-
-```bash
-python environments/validate_environment.py --provider lammps
-```
-
-That command cannot verify external executables, shared libraries, licensed files, parameter files, accelerator drivers, or scientific parameterization.
-
-### Accelerator-specific stacks
-
-CALM does not publish one universal GPU environment. CUDA, ROCm, Apple MPS, TensorFlow, PyTorch, and provider-specific accelerator requirements must follow the selected provider’s upstream instructions.
-
-After installing that stack in a dedicated environment, install the checkout without resolving dependencies again:
-
-```bash
-python -m pip install -e . --no-deps
-python environments/validate_environment.py --provider <family>
-```
-
-## Installation boundaries
-
-The current documented user distribution is a tagged source checkout. A package-registry command such as `pip install calm` is not yet a supported installation instruction.
-
-Installation establishes only that the software and selected dependencies are available. It does not establish that:
-
-- a model covers the required elements or configurations;
-- stress is reliable enough for variable-cell work;
-- surface, strained-cell, or short-contact environments are in domain;
-- energy references are mutually compatible; or
-- a result is scientifically converged or validated.
-
-Use [Calculator support](reference/calculator-support.md) before beginning a calculator-backed study.
-
-## Troubleshooting
-
-### Python version is rejected
-
-Create an environment using Python 3.10, 3.11, or 3.12. CALM currently declares `>=3.10,<3.13`.
-
-### `ase` or `spglib` is missing
-
-The base package is installed, but the science dependencies are not. Activate the science environment or install the `science` extra.
-
-### `calm` imports from the wrong checkout
-
-Activate the intended environment and reinstall from the correct repository root:
-
-```bash
-python -m pip install -e . --no-deps
-python -c "import calm; print(calm.__file__)"
-```
-
-### A provider is registered but unavailable
-
-Install the provider-specific environment or dependency extra, then run the corresponding `--provider` validation. Registration alone does not install the upstream package.
-
-### Validation passes but a calculation fails
-
-The remaining issue may be model configuration, element coverage, device selection, external files, structure compatibility, memory, or scientific suitability. Continue with [Calculation and data troubleshooting](reference/troubleshooting-calculations.md).
-
-## Related documentation
-
-- [Build your first interface](learn/first-interface.md)
-- [Calculator support](reference/calculator-support.md)
-- [Supported scientific scope](reference/supported-scope.md)
-- [Materials](use/materials.md)
-- [Relax and evaluate](use/relax-evaluate.md)
+Validation checks imports and registration. It cannot test a particular
+potential, accelerator, external LAMMPS installation or model accuracy.
+See [calculator support](reference/calculator-support.md) for those checks.

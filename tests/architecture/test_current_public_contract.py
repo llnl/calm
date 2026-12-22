@@ -44,6 +44,7 @@ def test_contract_schema_is_complete_unique_and_tier_free() -> None:
         "exports",
         "project_methods",
         "workflow_objects",
+        "supporting_types",
         "retired_top_level_exports",
         "internal_namespaces",
         "retired_duplicate_methods",
@@ -52,8 +53,8 @@ def test_contract_schema_is_complete_unique_and_tier_free() -> None:
 
     assert data["release_stage"] == "stable"
     assert data["persistence"] == {
-        "database_schema_version": "v2.0.0",
-        "compatibility_policy": "exact_current_regeneration_only",
+        "database_schema_version": "calm.snapshot_project.v3",
+        "compatibility_policy": "exact_snapshot_only",
         "automatic_migration": False,
         "in_place_repair": False,
     }

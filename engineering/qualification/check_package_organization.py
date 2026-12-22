@@ -469,7 +469,6 @@ def verify() -> None:
     _verify_active_imports(contract)
     _verify_top_level_dependencies(contract)
     _verify_internal_layers(package="project", layers=contract["project_layers"])
-    _verify_internal_layers(package="public", layers=contract["public_layers"])
     _verify_retired_attributes(retirement)
 
 

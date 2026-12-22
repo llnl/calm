@@ -57,7 +57,7 @@ def test_prototype_search_config_correspondence_limit_is_optional_and_validated(
 
 
 def test_public_search_settings_use_fixed_complete_coupled_policy() -> None:
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
 
     config = SearchSettings().to_internal_config()
     assert config.pair_symmetry_policy == "full"
@@ -102,7 +102,7 @@ def test_exact_pair_deduplication_controls_are_not_active_config_fields() -> Non
     import pytest
 
     from calm.interface.config import PrototypeSearchConfig
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
 
     assert "deduplicate" not in {field.name for field in fields(SearchSettings)}
     assert "dedupe_by_key" not in {
@@ -118,7 +118,7 @@ def test_exact_pair_deduplication_controls_are_not_active_config_fields() -> Non
 
 
 def test_retired_search_deduplication_value_is_rejected() -> None:
-    from calm.public.inputs.settings import SearchSettings
+    from calm.interface.settings import SearchSettings
 
     serialized = {
         **SearchSettings(max_candidates=7).to_dict(),

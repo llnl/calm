@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1440 780" data-calm-figure-version="2">
-<title id="title">Relative metric and principal coherent strains</title>
-<desc id="desc">A square cell A and slightly wider, shorter cell B are compared on a common origin. The relative metric yields orthogonal principal stretches of 1.02 and 0.98, corresponding to tensile and compressive Hencky strains while the area ratio remains nearly one.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 320" data-calm-figure-version="2">
+<title id="title">Three correspondences with area 6 Å²</title>
+<desc id="desc">The same rectangle can be paired directly, sheared, or paired with the edges exchanged. The last case needs logarithmic strains of plus and minus 0.4055.</desc>
 <style>
   .canvas { fill: #fcfdff; }
   .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
@@ -67,42 +67,86 @@
 
 
 </defs>
-<rect class="canvas" width="1440" height="780" rx="24"/>
-<text x="56" y="52" class="title">The relative metric converts cell-shape mismatch into principal coherent strains</text>
-<rect x="44" y="92" width="620" height="610" rx="16" class="panel" />
-<text x="72" y="132" class="panel-title">1 · Compare the two metric cells</text>
-<text x="72" y="160" class="small">same origin and orientation; different lengths</text>
-<polygon points="170,575 515,575 515,230 170,230" class="fill-a" />
-<polygon points="170,575 521.9,575 521.9,236.9 170,236.9" class="fill-b" />
-<line x1="170" y1="600" x2="521.9" y2="600" class="line" marker-end="url(#arrow-muted)" marker-start="url(#arrow-muted)"/>
-<text x="345.95" y="627" class="small b-text" text-anchor="middle">3.06 Å</text>
-<line x1="145" y1="575" x2="145" y2="230" class="line" marker-end="url(#arrow-muted)" marker-start="url(#arrow-muted)"/>
-<text x="122" y="402.5" class="small a-text" text-anchor="middle" transform="rotate(-90 122 402.5)">3.00 Å</text>
-<rect x="78" y="625" width="254" height="46" rx="23" class="panel-a" />
-<text x="205" y="655" class="label a-text" text-anchor="middle">A: 3.00 × 3.00 Å</text>
-<rect x="350" y="625" width="254" height="46" rx="23" class="panel-b" />
-<text x="477" y="655" class="label b-text" text-anchor="middle">B: 3.06 × 2.94 Å</text>
-<line x1="678" y1="392" x2="756" y2="392" class="line-violet" marker-end="url(#arrow-violet)"/>
-<text x="717" y="340" class="small violet-text" text-anchor="middle">basis-independent</text>
-<text x="717" y="366" class="label violet-text" text-anchor="middle">relative metric</text>
-<text x="717" y="430" class="math-small" text-anchor="middle">M = G<tspan baseline-shift="sub" font-size="70%">A</tspan><tspan baseline-shift="super" font-size="70%">−1/2</tspan> · G<tspan baseline-shift="sub" font-size="70%">B</tspan> · G<tspan baseline-shift="sub" font-size="70%">A</tspan><tspan baseline-shift="super" font-size="70%">−1/2</tspan></text>
-<rect x="772" y="92" width="624" height="610" rx="16" class="panel" />
-<text x="800" y="132" class="panel-title">2 · Diagonalize M to obtain principal stretches</text>
-<text x="800" y="160" class="small">orthogonal directions separate extension from compression</text>
-<rect x="895" y="275" width="330" height="310" rx="12" class="panel-white" />
-<polygon points="945,520 1195,520 1195,300 945,300" class="fill-violet" />
-<line x1="1045" y1="430" x2="1235" y2="430" class="line-a" marker-end="url(#arrow-a)"/>
-<line x1="1045" y1="430" x2="1045" y2="260" class="line-b" marker-end="url(#arrow-b)"/>
-<text x="1150" y="414" class="label a-text" text-anchor="middle">stretch 1.02</text>
-<text x="1063" y="335" class="label b-text" text-anchor="middle" transform="rotate(-90 1063 335)">stretch 0.98</text>
-<circle cx="1045" cy="430" r="5" class="point-selected" />
-<rect x="820" y="607" width="260" height="62" rx="12" class="panel-a" />
-<text x="950" y="635" class="math" text-anchor="middle">ε₁ = ln(1.02)</text>
-<text x="950" y="659" class="label a-text" text-anchor="middle">+1.98% tensile</text>
-<rect x="1092" y="607" width="260" height="62" rx="12" class="panel-b" />
-<text x="1222" y="635" class="math" text-anchor="middle">ε₂ = ln(0.98)</text>
-<text x="1222" y="659" class="label b-text" text-anchor="middle">−2.02% compressive</text>
-<rect x="902" y="198" width="374" height="48" rx="24" class="panel-white" />
-<text x="1089" y="229" class="label" text-anchor="middle">area ratio = 1.02 × 0.98 = 0.9996</text>
-<text x="1089" y="258" class="small" text-anchor="middle">shape changes while area is almost preserved</text>
+<rect class="canvas" width="600" height="320" rx="24"/>
+<rect width="600" height="320" fill="white"/>
+<style>
+      text {font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+      .heading {font-weight:680;font-size:21px;fill:#15384e}
+      .note {font-size:18px;fill:#365368}
+      .tick {font-size:16px;fill:#365368}
+      .green {fill:#006f70}
+      .rust {fill:#b5421f}
+      .on-grid {paint-order:stroke;stroke:white;stroke-width:5px;stroke-linejoin:round}
+      .rule {stroke:#b8cbd4;stroke-width:1.4;fill:none}
+      .guide {stroke:#496477;stroke-width:1.8;stroke-dasharray:5 5;fill:none}
+    </style>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Aligned" data-frame="Aligned" data-summary="Principal strains +0.0000 and +0.0000. Area 6 square ångströms." display="none">
+<text x="149" y="35" class="heading" text-anchor="middle">Aligned</text>
+<text x="428" y="35" class="heading" text-anchor="middle">Principal log strains</text>
+<polygon points="93,238 205,238 205,70 93,70" class="fill-a" />
+<rect x="93" y="70" width="112" height="168" rx="0" class="guide" />
+<line x1="93" y1="238" x2="205" y2="238" class="line-a" marker-end="url(#arrow-a)"/>
+<line x1="93" y1="238" x2="93" y2="70" class="line-a" marker-end="url(#arrow-a)"/>
+<circle cx="93" cy="238" r="5" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
+<text x="149" y="285" class="note" text-anchor="middle">Area    6 Å²</text>
+<line x1="338" y1="63" x2="338" y2="222" class="guide"/>
+<text x="338" y="247" class="tick" text-anchor="middle">−0.3</text>
+<line x1="428" y1="63" x2="428" y2="222" class="rule"/>
+<text x="428" y="247" class="tick" text-anchor="middle">0</text>
+<line x1="518" y1="63" x2="518" y2="222" class="guide"/>
+<text x="518" y="247" class="tick" text-anchor="middle">0.3</text>
+<rect x="428" y="105" width="0" height="12" rx="0" class="" fill="#b5421f"/>
+<circle cx="428" cy="111" r="8" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="428" y="92" class="heading on-grid" text-anchor="middle">0</text>
+<rect x="428" y="179" width="0" height="12" rx="0" class="" fill="#006f70"/>
+<circle cx="428" cy="185" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="428" y="166" class="heading on-grid" text-anchor="middle">0</text>
+<text x="428" y="285" class="heading green" text-anchor="middle">Within 0.30 limit</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Sheared" data-frame="Sheared" data-summary="Principal strains -0.3275 and +0.3275. Area 6 square ångströms." display="none">
+<text x="149" y="35" class="heading" text-anchor="middle">Sheared</text>
+<text x="428" y="35" class="heading" text-anchor="middle">Principal log strains</text>
+<polygon points="37,238 149,238 261,70 149,70" class="fill-a" />
+<rect x="93" y="70" width="112" height="168" rx="0" class="guide" />
+<line x1="37" y1="238" x2="149" y2="238" class="line-a" marker-end="url(#arrow-a)"/>
+<line x1="37" y1="238" x2="149" y2="70" class="line-a" marker-end="url(#arrow-a)"/>
+<circle cx="37" cy="238" r="5" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
+<text x="149" y="285" class="note" text-anchor="middle">Area    6 Å²</text>
+<line x1="338" y1="63" x2="338" y2="222" class="guide"/>
+<text x="338" y="247" class="tick" text-anchor="middle">−0.3</text>
+<line x1="428" y1="63" x2="428" y2="222" class="rule"/>
+<text x="428" y="247" class="tick" text-anchor="middle">0</text>
+<line x1="518" y1="63" x2="518" y2="222" class="guide"/>
+<text x="518" y="247" class="tick" text-anchor="middle">0.3</text>
+<rect x="329.765" y="105" width="98.235" height="12" rx="0" class="" fill="#b5421f"/>
+<circle cx="329.765" cy="111" r="8" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="378.882" y="92" class="heading on-grid" text-anchor="middle">−0.3275</text>
+<rect x="428" y="179" width="98.235" height="12" rx="0" class="" fill="#006f70"/>
+<circle cx="526.235" cy="185" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="477.118" y="166" class="heading on-grid" text-anchor="middle">+0.3275</text>
+<text x="428" y="285" class="heading rust" text-anchor="middle">Exceeds 0.30 limit</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Edges exchanged" data-frame="Edges exchanged" data-summary="Principal strains -0.4055 and +0.4055. Area 6 square ångströms." display="inline">
+<text x="149" y="35" class="heading" text-anchor="middle">Edges exchanged</text>
+<text x="428" y="35" class="heading" text-anchor="middle">Principal log strains</text>
+<polygon points="65,210 233,210 233,98 65,98" class="fill-a" />
+<rect x="93" y="70" width="112" height="168" rx="0" class="guide" />
+<line x1="65" y1="210" x2="233" y2="210" class="line-a" marker-end="url(#arrow-a)"/>
+<line x1="65" y1="210" x2="65" y2="98" class="line-a" marker-end="url(#arrow-a)"/>
+<circle cx="65" cy="210" r="5" class="" fill="#15384e" stroke="white" stroke-width="1.8"/>
+<text x="149" y="285" class="note" text-anchor="middle">Area    6 Å²</text>
+<line x1="338" y1="63" x2="338" y2="222" class="guide"/>
+<text x="338" y="247" class="tick" text-anchor="middle">−0.3</text>
+<line x1="428" y1="63" x2="428" y2="222" class="rule"/>
+<text x="428" y="247" class="tick" text-anchor="middle">0</text>
+<line x1="518" y1="63" x2="518" y2="222" class="guide"/>
+<text x="518" y="247" class="tick" text-anchor="middle">0.3</text>
+<rect x="306.36" y="105" width="121.64" height="12" rx="0" class="" fill="#b5421f"/>
+<circle cx="306.36" cy="111" r="8" class="" fill="#b5421f" stroke="white" stroke-width="1.8"/>
+<text x="367.18" y="92" class="heading on-grid" text-anchor="middle">−0.4055</text>
+<rect x="428" y="179" width="121.64" height="12" rx="0" class="" fill="#006f70"/>
+<circle cx="549.64" cy="185" r="8" class="" fill="#006f70" stroke="white" stroke-width="1.8"/>
+<text x="488.82" y="166" class="heading on-grid" text-anchor="middle">+0.4055</text>
+<text x="428" y="285" class="heading rust" text-anchor="middle">Exceeds 0.30 limit</text>
+</g>
 </svg>

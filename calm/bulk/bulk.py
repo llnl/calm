@@ -8,6 +8,7 @@ import numpy as np
 from ase import Atoms as ase_atoms_type
 from ase.formula import Formula
 
+from calm.structure.input_properties import validate_occupancy
 from calm.structure.standardization import exact_bool, positive_finite_float
 from calm.symmetry.spglib_adapter import (
     get_spacegroup,
@@ -68,6 +69,7 @@ class Bulk:
         if not isinstance(atoms, ase_atoms_type):
             raise TypeError("Bulk: atoms must be an ASE Atoms object.")
 
+        validate_occupancy(atoms)
         symprec_f = positive_finite_float("symprec", symprec)
         no_idealize_b = exact_bool("no_idealize", no_idealize)
 

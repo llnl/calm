@@ -45,17 +45,6 @@
   },
   "cells": [
     {
-      "id": "macos-arm64-py310-ase-emt",
-      "platform": "macos",
-      "architecture": "arm64",
-      "python": "3.10",
-      "profiles": [
-        "ase-emt-cpu-baseline"
-      ],
-      "required": true,
-      "tier": "primary"
-    },
-    {
       "id": "macos-arm64-py311-ase-emt",
       "platform": "macos",
       "architecture": "arm64",
@@ -76,17 +65,6 @@
       ],
       "required": true,
       "tier": "primary"
-    },
-    {
-      "id": "linux-x86_64-py310-ase-emt",
-      "platform": "linux",
-      "architecture": "x86_64",
-      "python": "3.10",
-      "profiles": [
-        "ase-emt-cpu-baseline"
-      ],
-      "required": true,
-      "tier": "secondary"
     },
     {
       "id": "linux-x86_64-py311-ase-emt",

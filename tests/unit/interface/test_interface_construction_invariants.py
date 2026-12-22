@@ -304,7 +304,7 @@ def test_prepared_interface_materialization_revalidates_template_cell() -> None:
         )
 
 
-def test_reflected_gauge_may_pair_with_signed_supercell(
+def test_reflected_gauge_may_pair_with_signed_supercell_for_shape_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _install_fake_ase_adapter(monkeypatch)
@@ -314,20 +314,15 @@ def test_reflected_gauge_may_pair_with_signed_supercell(
     signed = np.diag([1, -1, 1])
     reflected = np.diag([1.0, -1.0, 1.0])
 
-    built = build_interface_atoms(
-        lower,
-        upper,
-        N_A3=signed,
-        N_B3=signed,
-        R_A3=reflected,
-        R_B3=reflected,
-        F_A=np.eye(3),
-        F_B=np.eye(3),
-        translation_frac=(0.0, 0.0),
-        z_padding=1.0,
-    )
-
-    assert np.linalg.det(np.vstack([built.c1, built.c2])[:, :2]) > 0.0
+    # The combined lattice is right-handed, but the Cartesian mapping
+    # still mirrors the motif. Only the shape comparison is admissible.
+    assert np.linalg.det(reflected @ cell.T @ signed) > 0
+    with pytest.raises(ValueError, match="Physical atom placement must be a proper rotation"):
+        build_interface_atoms(
+            lower, upper, N_A3=signed, N_B3=signed,
+            R_A3=reflected, R_B3=reflected, F_A=np.eye(3), F_B=np.eye(3),
+            translation_frac=(0.0, 0.0), z_padding=1.0,
+        )
     assert np.array_equal(
         _validate_inplane_orthogonal_gauge("R", reflected),
         reflected,
@@ -354,7 +349,7 @@ def test_interface_construction_rejects_invalid_discrete_and_cartesian_maps(
 
     reflected = dict(inputs)
     reflected["R_A3"] = np.diag([-1.0, 1.0, 1.0])
-    with pytest.raises(ValueError, match="right-handed and nonsingular"):
+    with pytest.raises(ValueError, match="Physical atom placement must be a proper rotation"):
         build_interface_atoms(
             atoms,
             atoms,

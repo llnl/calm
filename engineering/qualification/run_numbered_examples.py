@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the ten numbered examples in isolated processes for one or more passes."""
+"""Run canonical tutorials in isolated processes."""
 
 from __future__ import annotations
 
@@ -13,39 +13,18 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_EXAMPLES = REPO_ROOT / "examples"
-SCRIPTS = tuple(f"{index:02d}_{name}.py" for index, name in (
-    (1, "optimize_materials"),
-    (2, "generate_surfaces"),
-    (3, "search_interfaces"),
-    (4, "compare_interface_searches"),
-    (5, "build_interfaces"),
-    (6, "refine_interfaces"),
-    (7, "relax_interfaces"),
-    (8, "evaluate_interface_energetics"),
-    (9, "build_interface_dataset"),
-    (10, "run_interface_campaign"),
-))
-
-
-def _stage(work_root: Path) -> Path:
-    if work_root.exists():
-        shutil.rmtree(work_root)
-    staged = work_root / "examples"
-    staged.mkdir(parents=True)
-    for name in SCRIPTS:
-        shutil.copy2(SOURCE_EXAMPLES / name, staged / name)
-    shutil.copytree(SOURCE_EXAMPLES / "Structures", staged / "Structures")
-    return staged
+TRACKS = {
+    "in_memory": ("01_choose_surfaces", "02_choose_a_match", "03_build_and_export", "04_compare_orientations"),
+    "with_project": ("01_start_study", "02_reopen_and_select", "03_add_orientations", "04_compare_saved_searches",
+                     "05_refine_registry", "06_relax_interface", "07_work_of_adhesion"),
+}
 
 
 def _run(script: Path, *, cwd: Path, timeout: int) -> None:
     environment = os.environ.copy()
-    environment["PYTHONPATH"] = os.pathsep.join(
-        part for part in (str(REPO_ROOT), environment.get("PYTHONPATH", "")) if part
-    )
     environment.setdefault("MPLBACKEND", "Agg")
     completed = subprocess.run(
-        [sys.executable, str(script)],
+        [sys.executable, script.name],
         cwd=cwd,
         env=environment,
         text=True,
@@ -63,38 +42,6 @@ def _run(script: Path, *, cwd: Path, timeout: int) -> None:
         raise RuntimeError(f"numbered example failed: {script.name}")
 
 
-def _verify(staged: Path) -> None:
-    project = staged / "example_project.calm"
-    manifest = project / "calm-reproducibility-manifest.json"
-    if not project.is_dir():
-        raise RuntimeError("numbered examples did not create the shared project")
-    if not (staged / "outputs").is_dir():
-        raise RuntimeError(
-            "numbered examples did not create the shared outputs directory"
-        )
-    if not manifest.is_file():
-        raise RuntimeError("Example 10 did not write the reproducibility manifest")
-    code = (
-        "import calm; "
-        f"project=calm.open_project({str(project)!r}); "
-        "report=project.verify_reproducibility_manifest(); "
-        "report.raise_for_errors(); print(report.summary())"
-    )
-    completed = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=staged.parent,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
-    if completed.stdout:
-        print(completed.stdout)
-    if completed.returncode != 0:
-        print(completed.stderr, file=sys.stderr)
-        raise RuntimeError("reproducibility manifest verification failed")
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--passes", type=int, default=2)
@@ -104,12 +51,27 @@ def main(argv: list[str] | None = None) -> int:
     if args.passes < 1:
         parser.error("--passes must be at least 1")
 
-    staged = _stage(args.work_root.resolve())
+    work = args.work_root.resolve()
+    work.mkdir(parents=True, exist_ok=True)
     for pass_number in range(1, args.passes + 1):
-        print(f"=== numbered example pass {pass_number}/{args.passes} ===")
-        for name in SCRIPTS:
-            _run(staged / name, cwd=staged.parent, timeout=args.timeout)
-        _verify(staged)
+        root = work / f"pass-{pass_number}"
+        root.mkdir()
+        for folder, scripts in TRACKS.items():
+            if folder == "with_project":
+                study = root / folder
+                study.mkdir()
+                shutil.copyfile(SOURCE_EXAMPLES / folder / "_study.py", study / "_study.py")
+            for name in scripts:
+                script = SOURCE_EXAMPLES / folder / f"{name}.py"
+                if folder == "in_memory":
+                    # A single download must run without sibling files from the checkout.
+                    isolated = root / "downloads" / name
+                    isolated.mkdir(parents=True)
+                    shutil.copyfile(script, isolated / script.name)
+                    _run(script, cwd=isolated, timeout=args.timeout)
+                else:
+                    shutil.copyfile(script, study / script.name)
+                    _run(study / script.name, cwd=study, timeout=args.timeout)
     return 0
 
 

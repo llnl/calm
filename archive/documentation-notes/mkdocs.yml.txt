@@ -1,0 +1,94 @@
+site_name: CALM
+site_description: Lattice matching and coherent solid–solid interfaces in Python
+site_url: !ENV CALM_SITE_URL
+repo_url: !ENV CALM_REPO_URL
+repo_name: !ENV CALM_REPO_NAME
+edit_uri: !ENV CALM_EDIT_URI
+
+docs_dir: docs
+
+hooks:
+  - engineering/documentation/tutorial_snippets.py
+watch:
+  - examples/with_project/01_first_interface.py
+  - examples/with_project/02_compare_candidates.py
+  - examples/with_project/03_refine_relax_evaluate.py
+
+extra_css:
+  - stylesheets/extra.css
+
+theme:
+  name: material
+  font: false
+  icon:
+    logo: material/hexagon-multiple-outline
+  palette:
+    primary: custom
+    accent: custom
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.path
+    - toc.follow
+    - content.code.copy
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: install.md
+      - Build your first interface: learn/first-interface.md
+      - Compare candidates: learn/compare-candidates.md
+      - Refine, relax, and evaluate: learn/refine-relax-evaluate.md
+  - User guide:
+      - Materials: use/materials.md
+      - Surfaces and terminations: use/surfaces.md
+      - Searches and candidates: use/searches.md
+      - Build and refine interfaces: use/build-refine.md
+      - Relax and evaluate: use/relax-evaluate.md
+      - Projects: use/projects.md
+  - Theory:
+      - Overview: understand/overview.md
+      - Surfaces and terminations: understand/surface-models.md
+      - Molecular cuts: understand/molecular-cuts.md
+      - Surface supercells: understand/surface-supercells.md
+      - Lattice matching: understand/coherent-matching.md
+      - Strain and registry: understand/strain-registry.md
+      - Shear in an oblique cell: understand/oblique-matching.md
+      - Interfacial energies: understand/energetics.md
+      - Worked derivation — LiF(100)/Li₂O(100): understand/index.md
+  - Reference:
+      - Public API: reference/public-api.md
+      - Inputs and settings: reference/api/inputs-settings.md
+      - Returned objects and tables: reference/api/returned-objects.md
+      - Project operations: reference/api/project.md
+      - Exceptions and utilities: reference/api/exceptions-utilities.md
+      - Units and conventions: reference/units-conventions.md
+      - Terminology: reference/terminology.md
+      - Supported scope: reference/supported-scope.md
+      - Calculator support: reference/calculator-support.md
+      - ML potentials on Apple Silicon: reference/mlip-workers.md
+      - Geometry and project troubleshooting: reference/troubleshooting-geometry.md
+      - Calculation and data troubleshooting: reference/troubleshooting-calculations.md
+plugins:
+  - search
+  - gen-files:
+      scripts:
+        - engineering/documentation/generate_api_reference.py
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+
+extra_javascript:
+  - javascripts/figures.js
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js

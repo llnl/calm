@@ -36,6 +36,8 @@ CONTRACT = (
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 _SCHEMA_VERSION = "calm.python_distribution.v2"
 _RESULT_SCHEMA = "calm.python_distribution_artifacts.v2"
+_CLI_TARGET = "calm.project.cli:main"
+_ENTRY_POINTS = f"[console_scripts]\ncalm = {_CLI_TARGET}\n".encode()
 _CONTRACT_KEYS = frozenset({"schema_version", "license_policy", "sdist", "wheel"})
 _LICENSE_KEYS = frozenset(
     {
@@ -345,12 +347,29 @@ def _metadata(
         for item in str(message.get("Requires-Python", "")).split(",")
         if item.strip()
     }
-    if observed_python != expected_python:
+    if len(message.get_all("Requires-Python", [])) != 1 or observed_python != expected_python:
         errors.append(
             f"{label} Requires-Python must be equivalent to "
             f"{project.get('requires-python')!r}, observed "
             f"{message.get('Requires-Python')!r}"
         )
+    minors = [
+        value.rsplit(" ", 1)[-1]
+        for value in message.get_all("Classifier", [])
+        if value.startswith("Programming Language :: Python :: 3.")
+    ]
+    if sorted(minors) != ["3.11", "3.12"]:
+        errors.append(f"{label} must classify only Python 3.11 and 3.12")
+    science = message.get_all("Provides-Extra", []).count("science")
+    spglib = [
+        value for value in message.get_all("Requires-Dist", [])
+        if re.match(r"spglib\b", value, re.IGNORECASE)
+    ]
+    if science != 1 or len(spglib) != 1 or not re.fullmatch(
+        r"""spglib\s*==\s*2\.8\.0\s*;\s*extra\s*==\s*(['"])science\1""",
+        spglib[0], re.IGNORECASE,
+    ):
+        errors.append(f"{label} must require spglib==2.8.0 only for the science extra")
     if message.get_all("License"):
         errors.append(f"{label} must omit the deprecated License header")
     expected_expression = license_policy.get("expression")
@@ -406,6 +425,7 @@ def _urlsafe_sha256(content: bytes) -> str:
 def _validate_wheel(
     path: Path,
     *,
+    repo_root: Path,
     project: Mapping[str, Any],
     contract: Mapping[str, Any],
     source_license_files: Mapping[str, bytes],
@@ -458,6 +478,11 @@ def _validate_wheel(
                 for name in observed_files
                 if name in expected_files
             }
+            if content.get(f"{dist_info}/entry_points.txt") != _ENTRY_POINTS:
+                errors.append(f"wheel entry_points.txt must define only calm = {_CLI_TARGET}")
+            for relative in sorted(tracked_package_files & content.keys()):
+                if content[relative] != (repo_root / relative).read_bytes():
+                    errors.append(f"wheel source bytes differ from repository: {relative}")
             if metadata_path in content:
                 _metadata(
                     content[metadata_path],
@@ -494,7 +519,7 @@ def _validate_wheel(
                         if digest or size:
                             errors.append("wheel RECORD self-entry must omit hash and size")
                         continue
-                    payload = archive.read(member)
+                    payload = content[member] if member in content else archive.read(member)
                     expected_digest = f"sha256={_urlsafe_sha256(payload)}"
                     if digest != expected_digest:
                         errors.append(f"wheel RECORD hash mismatch for {member}")
@@ -657,16 +682,14 @@ def _validate_sdist(
                         "'calm\\n'"
                     )
 
+            entry = relative_members.get("calm.egg-info/entry_points.txt")
+            if entry is None or not entry.isfile() or _tar_file_bytes(archive, entry) != _ENTRY_POINTS:
+                errors.append(f"sdist entry_points.txt must define only calm = {_CLI_TARGET}")
+
             sources = relative_members.get("calm.egg-info/SOURCES.txt")
             if sources is not None and sources.isfile():
                 try:
-                    source_lines = {
-                        line
-                        for line in _tar_file_bytes(archive, sources)
-                        .decode("utf-8")
-                        .splitlines()
-                        if line
-                    }
+                    source_lines = _tar_file_bytes(archive, sources).decode("utf-8").splitlines()
                 except UnicodeDecodeError as exc:
                     errors.append(f"sdist SOURCES.txt is invalid UTF-8: {exc}")
                 else:
@@ -678,7 +701,7 @@ def _validate_sdist(
                             for filename in egg_info_files
                         }
                     )
-                    if source_lines != expected_sources:
+                    if len(source_lines) != len(expected_sources) or set(source_lines) != expected_sources:
                         errors.append(
                             "sdist SOURCES.txt must exactly describe source and "
                             "egg-info members"
@@ -750,6 +773,8 @@ def validate(
     contract = _load_contract(contract_path, errors)
     pyproject = _load_project(pyproject_path, errors)
     project = pyproject.get("project", {}) if isinstance(pyproject, dict) else {}
+    if project.get("scripts") != {"calm": _CLI_TARGET}:
+        errors.append(f"project.scripts must define only calm = {_CLI_TARGET}")
     license_policy = (
         contract.get("license_policy", {}) if isinstance(contract, dict) else {}
     )
@@ -806,6 +831,7 @@ def validate(
     if wheel_path is not None and wheel_path.is_file():
         wheel_result = _validate_wheel(
             wheel_path,
+            repo_root=repo_root,
             project=project,
             contract=contract,
             source_license_files=source_license_files,

@@ -8,6 +8,7 @@ from calm.symmetry.surface_group import (
     SurfaceSymmetryProvenance,
     SurfaceSymmetryResolution,
 )
+from calm.slab.oriented import _finite_cut
 from calm.slab.oriented import terminations as enumeration
 from calm.slab.oriented.termination_identity import TERMINATION_IDENTITY_VERSION
 from calm.slab.oriented.transforms import ORIENTED_SLAB_TRANSFORMS_INFO_KEY
@@ -62,8 +63,9 @@ class _ScaledBlock:
     def set_scaled_positions(self, scaled_positions):
         self._scaled_positions = np.asarray(scaled_positions, dtype=float)
 
-    def wrap(self, *, eps):
+    def wrap(self, *, eps, pbc):
         del eps
+        assert pbc == (True, True, True)
         self.wrap_calls += 1
 
 
@@ -107,7 +109,7 @@ def test_surface_frame_aligns_normal_with_stacking_vector():
 def test_periodic_cut_is_scaled_by_finite_repeat_count():
     block = _ScaledBlock([[0.0, 0.0, 0.0], [0.0, 0.0, 0.125]])
 
-    shifted = enumeration._shift_periodic_cut(
+    shifted = _finite_cut._shift_periodic_cut(
         block,
         0.75,
         repeat_count=4,
@@ -136,7 +138,7 @@ def test_vacuum_insertion_preserves_selected_cleavage_boundary(monkeypatch):
     )
     block = object()
 
-    result = enumeration._add_boundary_vacuum(
+    result = _finite_cut._add_boundary_vacuum(
         block,
         vacuum=8.0,
         center_slab=True,
@@ -166,7 +168,7 @@ def test_boundary_vacuum_persists_representation_provenance(monkeypatch):
         lambda *args, **kwargs: (slab, provenance),
     )
 
-    result = enumeration._add_boundary_vacuum(
+    result = _finite_cut._add_boundary_vacuum(
         object(),
         vacuum=8.0,
         center_slab=True,
@@ -175,6 +177,12 @@ def test_boundary_vacuum_persists_representation_provenance(monkeypatch):
     assert result is slab
     payload = result.info[ORIENTED_SLAB_TRANSFORMS_INFO_KEY]
     assert payload["vacuum_info"] == provenance
+
+
+def _orthogonal_001_result(block):
+    return SimpleNamespace(
+        block=block, transforms=SimpleNamespace(miller_primitive=(0, 0, 1)),
+    )
 
 
 def test_identify_terminations_uses_decorated_motif_not_stoichiometry(
@@ -192,7 +200,7 @@ def test_identify_terminations_uses_decorated_motif_not_stoichiometry(
     )
     monkeypatch.setattr(
         "calm.slab.oriented.model.build_oriented_slab",
-        lambda *args, **kwargs: SimpleNamespace(block=block),
+        lambda *args, **kwargs: _orthogonal_001_result(block),
     )
     monkeypatch.setattr(
         enumeration,
@@ -201,7 +209,7 @@ def test_identify_terminations_uses_decorated_motif_not_stoichiometry(
     )
 
     candidates = enumeration.identify_unique_terminations(
-        SimpleNamespace(symprec=1e-5),
+        SimpleNamespace(symprec=1e-5, prim_cell=block.get_cell()),
         (0, 0, 1),
         layers=4,
         tolerance=1e-5,
@@ -233,14 +241,14 @@ def test_atom_reordering_does_not_change_identified_classes(monkeypatch):
     current = {"block": first}
     monkeypatch.setattr(
         "calm.slab.oriented.model.build_oriented_slab",
-        lambda *args, **kwargs: SimpleNamespace(block=current["block"]),
+        lambda *args, **kwargs: _orthogonal_001_result(current["block"]),
     )
     monkeypatch.setattr(
         enumeration,
         "_surface_symmetry_operations",
         lambda *args, **kwargs: _identity_symmetry_resolution(),
     )
-    bulk = SimpleNamespace(symprec=1e-5)
+    bulk = SimpleNamespace(symprec=1e-5, prim_cell=cell)
 
     ids_first = [
         item["termination_identity"]

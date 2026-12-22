@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1440 780" data-calm-figure-version="2">
-<title id="title">Search-wide strain-size Pareto selection</title>
-<desc id="desc">A chart of interface atom count versus cell mismatch shows candidates A, B, and D on the nondominated Pareto front. Candidate C is dominated by B because B is both smaller and lower mismatch. A lower-left dominance region and the ranking-after-membership sequence are shown.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 600 394" data-calm-figure-version="2">
+<title id="title">Which LiF and Li₂O matches improve on a smaller model?</title>
+<desc id="desc">At 88 atoms the square improves on the 20-atom match. The rectangle costs the same as the square but has greater mismatch. No larger model improves the distance.</desc>
 <style>
   .canvas { fill: #fcfdff; }
   .panel { fill: #f5f7fb; stroke: #cbd3e1; stroke-width: 1.6; }
@@ -67,70 +67,380 @@
 
 
 </defs>
-<rect class="canvas" width="1440" height="780" rx="24"/>
-<text x="56" y="52" class="title">Pareto membership preserves every nondominated size–mismatch compromise</text>
-<rect x="44" y="92" width="980" height="620" rx="16" class="panel" />
-<rect x="1052" y="92" width="344" height="620" rx="16" class="panel-white" />
-<line x1="130" y1="625" x2="130" y2="195" class="grid"/>
-<line x1="294" y1="625" x2="294" y2="195" class="grid"/>
-<line x1="458" y1="625" x2="458" y2="195" class="grid"/>
-<line x1="622" y1="625" x2="622" y2="195" class="grid"/>
-<line x1="786" y1="625" x2="786" y2="195" class="grid"/>
-<line x1="950" y1="625" x2="950" y2="195" class="grid"/>
-<line x1="130" y1="625" x2="950" y2="625" class="grid"/>
-<line x1="130" y1="539" x2="950" y2="539" class="grid"/>
-<line x1="130" y1="453" x2="950" y2="453" class="grid"/>
-<line x1="130" y1="367" x2="950" y2="367" class="grid"/>
-<line x1="130" y1="281" x2="950" y2="281" class="grid"/>
-<line x1="130" y1="195" x2="950" y2="195" class="grid"/>
-<line x1="130" y1="625" x2="970" y2="625" class="line-heavy" marker-end="url(#arrow-ink)"/>
-<line x1="130" y1="625" x2="130" y2="175" class="line-heavy" marker-end="url(#arrow-ink)"/>
-<text x="540" y="682" class="label" text-anchor="middle">interface atom count → larger model</text>
-<text x="75" y="410" class="label" text-anchor="middle" transform="rotate(-90 75 410.0)">cell mismatch d_cell</text>
-<text x="118" y="186" class="small" text-anchor="end">lower</text>
-<text x="118" y="205" class="small" text-anchor="end">is better</text>
-<text x="208" y="660" class="small" text-anchor="middle">80</text>
-<text x="402" y="660" class="small" text-anchor="middle">100</text>
-<text x="596" y="660" class="small" text-anchor="middle">120</text>
-<text x="790" y="660" class="small" text-anchor="middle">140</text>
-<text x="118" y="200" class="small" text-anchor="end">0.060</text>
-<text x="118" y="307" class="small" text-anchor="end">0.045</text>
-<text x="118" y="415" class="small" text-anchor="end">0.030</text>
-<text x="118" y="522" class="small" text-anchor="end">0.015</text>
-<text x="118" y="630" class="small" text-anchor="end">0.000</text>
-<path d="M 435 430 H 950 V 195 H 435 Z" fill="url(#dominated-hatch)" opacity="0.42"/>
-<text x="760" y="235" class="small red-text" text-anchor="middle">region dominated by B</text>
-<path d="M 260 260 Q 340 350 435 430 Q 640 515 865 555" class="line-a" />
-<line x1="435" y1="430" x2="610" y2="430" class="line-red dash" marker-end="url(#arrow-red)"/>
-<line x1="610" y1="430" x2="610" y2="360" class="line-red dash" marker-end="url(#arrow-red)"/>
-<text x="525" y="458" class="small red-text" text-anchor="middle">larger</text>
-<text x="628" y="398" class="small red-text" text-anchor="middle" transform="rotate(-90 628 398)">higher mismatch</text>
-<circle cx="260" cy="260" r="10" class="point-front" />
-<text x="260" y="240" class="label a-text" text-anchor="middle">A</text>
-<circle cx="435" cy="430" r="10" class="point-front" />
-<text x="435" y="410" class="label a-text" text-anchor="middle">B</text>
-<circle cx="865" cy="555" r="10" class="point-front" />
-<text x="865" y="535" class="label a-text" text-anchor="middle">D</text>
-<circle cx="610" cy="360" r="10" class="point-dominated" />
-<text x="610" y="340" class="label red-text" text-anchor="middle">C</text>
-<text x="650" y="585" class="label a-text" text-anchor="middle">search-wide Pareto front</text>
-<text x="1080" y="136" class="panel-title">Selection order</text>
-<circle cx="1090" cy="190" r="18" class="" fill="#3563c4" stroke="none"/>
-<text x="1090" y="195" class="step" text-anchor="middle">1</text>
-<text x="1125" y="188" class="label">finite candidate set</text>
-<text x="1125" y="212" class="small">exact search bounds</text>
-<line x1="1090" y1="214" x2="1090" y2="280" class="line-muted" marker-end="url(#arrow-muted)"/>
-<circle cx="1090" cy="315" r="18" class="" fill="#007c78" stroke="none"/>
-<text x="1090" y="320" class="step" text-anchor="middle">2</text>
-<text x="1125" y="313" class="label">Pareto membership</text>
-<text x="1125" y="337" class="small">remove dominated C</text>
-<line x1="1090" y1="339" x2="1090" y2="405" class="line-muted" marker-end="url(#arrow-muted)"/>
-<circle cx="1090" cy="440" r="18" class="" fill="#6c4ccf" stroke="none"/>
-<text x="1090" y="445" class="step" text-anchor="middle">3</text>
-<text x="1125" y="438" class="label">ranking / truncation</text>
-<text x="1125" y="462" class="small">applied only afterward</text>
-<rect x="1078" y="565" width="292" height="110" rx="14" class="panel-amber" />
-<text x="1098" y="594" class="label amber-text">What the front does not rank</text>
-<text x="1098" y="622" class="small">elastic energy · interface energy</text>
-<text x="1098" y="646" class="small">chemistry · registry · termination</text>
+<rect class="canvas" width="600" height="394" rx="24"/>
+<rect width="600" height="394" fill="white"/>
+<style>
+      text {font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+      .heading {font-weight:680;font-size:21px;fill:#15384e}
+      .note {font-size:18px;fill:#365368}
+      .tick {font-size:16px;fill:#365368}
+      .green {fill:#006f70}
+      .rust {fill:#b5421f}
+      .on-grid {paint-order:stroke;stroke:white;stroke-width:5px;stroke-linejoin:round}
+      .rule {stroke:#b8cbd4;stroke-width:1.4;fill:none}
+      .guide {stroke:#496477;stroke-width:1.8;stroke-dasharray:5 5;fill:none}
+    </style>
+<text x="64" y="32" class="heading">Cell distance</text>
+<path d="M396 18l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<text x="412" y="32" class="note">Pareto match</text>
+<line x1="64" y1="284" x2="556" y2="284" class="rule"/>
+<text x="51" y="290" class="tick" text-anchor="end">0.0</text>
+<line x1="64" y1="229" x2="556" y2="229" class="rule"/>
+<text x="51" y="235" class="tick" text-anchor="end">0.1</text>
+<line x1="64" y1="174" x2="556" y2="174" class="rule"/>
+<text x="51" y="180" class="tick" text-anchor="end">0.2</text>
+<line x1="64" y1="119" x2="556" y2="119" class="rule"/>
+<text x="51" y="125" class="tick" text-anchor="end">0.3</text>
+<line x1="64" y1="64" x2="556" y2="64" class="rule"/>
+<text x="51" y="70" class="tick" text-anchor="end">0.4</text>
+<line x1="64" y1="64" x2="64" y2="284" class="grid"/>
+<text x="64" y="310" class="tick" text-anchor="middle">0</text>
+<line x1="146" y1="64" x2="146" y2="284" class="grid"/>
+<text x="146" y="310" class="tick" text-anchor="middle">40</text>
+<line x1="228" y1="64" x2="228" y2="284" class="grid"/>
+<text x="228" y="310" class="tick" text-anchor="middle">80</text>
+<line x1="310" y1="64" x2="310" y2="284" class="grid"/>
+<text x="310" y="310" class="tick" text-anchor="middle">120</text>
+<line x1="392" y1="64" x2="392" y2="284" class="grid"/>
+<text x="392" y="310" class="tick" text-anchor="middle">160</text>
+<line x1="474" y1="64" x2="474" y2="284" class="grid"/>
+<text x="474" y="310" class="tick" text-anchor="middle">200</text>
+<line x1="556" y1="64" x2="556" y2="284" class="grid"/>
+<text x="556" y="310" class="tick" text-anchor="middle">240</text>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="All matches" >
+<circle cx="244.4" cy="254.2" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="105" cy="80.6352" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="482.2" cy="206.452" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="441.2" cy="190.011" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="465.8" cy="192.669" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="342.8" cy="169.989" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="190.049" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="190.049" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="408.4" cy="172.249" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="400.2" cy="165.181" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="449.4" cy="162.586" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="285.4" cy="129.405" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="326.4" cy="137.909" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="326.4" cy="137.909" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="166.28" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="166.28" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="367.4" cy="140.166" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="367.4" cy="140.166" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="244.4" cy="107.895" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="318.2" cy="121.788" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="408.4" cy="139.496" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="408.4" cy="139.496" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="342.8" cy="124.196" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="342.8" cy="124.196" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="449.4" cy="137.517" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="490.4" cy="135.015" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="482.2" cy="133.153" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="482.2" cy="133.153" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="457.6" cy="125.478" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="457.6" cy="125.478" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="129.405" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="531.4" cy="132.372" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="465.8" cy="120.911" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="465.8" cy="120.911" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="465.8" cy="120.911" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="465.8" cy="120.911" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="269" cy="80.6352" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="441.2" cy="112.647" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="441.2" cy="112.647" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="424.8" cy="107.895" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="531.4" cy="117.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="531.4" cy="117.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="531.4" cy="117.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="531.4" cy="117.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="113.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="113.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="113.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="506.8" cy="113.971" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="465.8" cy="103.27" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="465.8" cy="103.27" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="383.8" cy="88.3642" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="383.8" cy="88.3642" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="424.8" cy="87.7725" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="424.8" cy="87.7725" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="424.8" cy="87.7725" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="424.8" cy="87.7725" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="424.8" cy="87.7725" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="424.8" cy="87.7725" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="383.8" cy="65.4506" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+<circle cx="383.8" cy="65.4506" r="4" class="" fill="#46677e" opacity=".68" data-match="true"/>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 20 atoms" data-frame="Up to 20 atoms" data-summary="1 of 60 matches shown, 1 on the front." display="none">
+<rect x="110" y="52" width="463" height="240" rx="0" class="" fill="white"/>
+<line x1="114" y1="80.6352" x2="556" y2="80.6352" class="guide"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">1 match</text>
+<text x="564" y="359" class="heading green" text-anchor="end">1 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 88 atoms" data-frame="Up to 88 atoms" data-summary="3 of 60 matches shown, 2 on the front." display="none">
+<rect x="249.4" y="52" width="323.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">3 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 100 atoms" data-frame="Up to 100 atoms" data-summary="4 of 60 matches shown, 2 on the front." display="none">
+<rect x="274" y="52" width="299" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">4 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 108 atoms" data-frame="Up to 108 atoms" data-summary="5 of 60 matches shown, 2 on the front." display="none">
+<rect x="290.4" y="52" width="282.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">5 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 124 atoms" data-frame="Up to 124 atoms" data-summary="6 of 60 matches shown, 2 on the front." display="none">
+<rect x="323.2" y="52" width="249.8" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">6 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 128 atoms" data-frame="Up to 128 atoms" data-summary="8 of 60 matches shown, 2 on the front." display="none">
+<rect x="331.4" y="52" width="241.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">8 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 136 atoms" data-frame="Up to 136 atoms" data-summary="11 of 60 matches shown, 2 on the front." display="none">
+<rect x="347.8" y="52" width="225.2" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">11 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 148 atoms" data-frame="Up to 148 atoms" data-summary="13 of 60 matches shown, 2 on the front." display="none">
+<rect x="372.4" y="52" width="200.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">13 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 156 atoms" data-frame="Up to 156 atoms" data-summary="17 of 60 matches shown, 2 on the front." display="none">
+<rect x="388.8" y="52" width="184.2" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">17 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 164 atoms" data-frame="Up to 164 atoms" data-summary="18 of 60 matches shown, 2 on the front." display="none">
+<rect x="405.2" y="52" width="167.8" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">18 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 168 atoms" data-frame="Up to 168 atoms" data-summary="21 of 60 matches shown, 2 on the front." display="none">
+<rect x="413.4" y="52" width="159.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">21 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 176 atoms" data-frame="Up to 176 atoms" data-summary="28 of 60 matches shown, 2 on the front." display="none">
+<rect x="429.8" y="52" width="143.2" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">28 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 184 atoms" data-frame="Up to 184 atoms" data-summary="31 of 60 matches shown, 2 on the front." display="none">
+<rect x="446.2" y="52" width="126.8" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">31 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 188 atoms" data-frame="Up to 188 atoms" data-summary="33 of 60 matches shown, 2 on the front." display="none">
+<rect x="454.4" y="52" width="118.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">33 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 192 atoms" data-frame="Up to 192 atoms" data-summary="35 of 60 matches shown, 2 on the front." display="none">
+<rect x="462.6" y="52" width="110.4" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">35 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 196 atoms" data-frame="Up to 196 atoms" data-summary="42 of 60 matches shown, 2 on the front." display="none">
+<rect x="470.8" y="52" width="102.2" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">42 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 204 atoms" data-frame="Up to 204 atoms" data-summary="45 of 60 matches shown, 2 on the front." display="none">
+<rect x="487.2" y="52" width="85.8" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">45 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 208 atoms" data-frame="Up to 208 atoms" data-summary="46 of 60 matches shown, 2 on the front." display="none">
+<rect x="495.4" y="52" width="77.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">46 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 216 atoms" data-frame="Up to 216 atoms" data-summary="55 of 60 matches shown, 2 on the front." display="none">
+<rect x="511.8" y="52" width="61.2" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">55 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
+<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Up to 228 atoms" data-frame="Up to 228 atoms" data-summary="60 of 60 matches shown, 2 on the front." display="inline">
+<rect x="536.4" y="52" width="36.6" height="240" rx="0" class="" fill="white"/>
+<line x1="253.4" y1="254.2" x2="556" y2="254.2" class="guide"/>
+<path d="M244.4 246.2l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<path d="M105 72.6352l8 8 -8 8 -8 -8Z" class="" fill="#006f70" stroke="white" stroke-width="1.5"/>
+<line x1="188.4" y1="254.2" x2="232.4" y2="254.2" class="ink"/>
+<text x="182.4" y="260.2" class="note on-grid" text-anchor="end">Square</text>
+<circle cx="244.4" cy="107.895" r="8" class="" fill="none" stroke="#b5421f" stroke-width="2"/>
+<line x1="188.4" y1="107.895" x2="232.4" y2="107.895" class="ink"/>
+<text x="182.4" y="113.895" class="note on-grid" text-anchor="end">Rectangle</text>
+<text x="64" y="359" class="heading">Atom count</text>
+<text x="312" y="359" class="note" text-anchor="middle">60 matches</text>
+<text x="564" y="359" class="heading green" text-anchor="end">2 on front</text>
+</g>
 </svg>

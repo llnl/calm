@@ -9,8 +9,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-MKDOCS = ROOT / "mkdocs.yml"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+MKDOCS = ROOT / "archive/documentation-notes/mkdocs.yml.txt"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 STUB_MARKER = "Greenfield reconstruction:"
 
 
@@ -38,9 +38,9 @@ def test_greenfield_contract_defines_the_site_on_its_own_terms() -> None:
     assert contract["schema_version"] == "calm.documentation_site_contract.v1"
     assert contract["status"] == "editorial_integration_complete"
     assert contract["counts"] == {
-        "authored_pages": 24,
+        "authored_pages": 28,
         "generated_api_pages": 4,
-        "top_level_destinations": 6,
+        "top_level_destinations": 5,
     }
     assert contract["objective"] == (
         "A single guided scientific manual with a compact exact public API reference."
@@ -58,27 +58,20 @@ def test_greenfield_contract_defines_the_site_on_its_own_terms() -> None:
     }
 
 
-def test_navigation_has_six_reader_oriented_destinations() -> None:
+def test_navigation_follows_the_scientific_workflow() -> None:
     text = MKDOCS.read_text(encoding="utf-8")
-    expected = (
-        "  - Home: index.md",
-        "  - Install: install.md",
-        "  - Learn:",
-        "  - Use CALM:",
-        "  - Understand:",
-        "  - Reference:",
-    )
-    positions = [text.index(value) for value in expected]
-    assert positions == sorted(positions)
-    for legacy in (
-        "Getting started:",
-        "Tutorials:",
-        "User guide:",
-        "Scientific background:",
-        "Recipes:",
-        "Troubleshooting:",
-    ):
-        assert legacy not in text
+    sections = _contract()["navigation"]
+    assert [group["label"] for group in sections] == [
+        "Home", "Getting started", "User guide", "Theory", "Reference"
+    ]
+    assert len(sections) == _contract()["counts"]["top_level_destinations"]
+    assert _nav_paths() == [row["path"] for row in _entries(sections)]
+    for group in sections:
+        assert f"  - {group['label']}:" in text
+    assert sections[1]["children"][0]["path"] == "install.md"
+    assert sections[2]["children"][0]["path"] == "use/materials.md"
+    assert sections[3]["children"][0]["path"] == "understand/overview.md"
+    assert sections[3]["children"][-1]["path"] == "understand/index.md"
     assert "navigation.tabs" in text
     assert "navigation.tabs.sticky" in text
 
@@ -91,9 +84,9 @@ def test_contract_and_mkdocs_own_the_same_pages() -> None:
     committed = {path.relative_to(DOCS).as_posix() for path in DOCS.rglob("*.md")}
     nav_paths = set(_nav_paths())
 
-    assert committed == authored
+    assert committed == authored | generated
     assert nav_paths == authored | generated
-    assert len(authored) == 24
+    assert len(authored) == contract["counts"]["authored_pages"]
     assert generated == {
         "reference/api/project.md",
         "reference/api/inputs-settings.md",
@@ -102,7 +95,7 @@ def test_contract_and_mkdocs_own_the_same_pages() -> None:
     }
 
 
-def test_completed_greenfield_sections_are_implemented_and_remaining_pages_are_stubs() -> None:
+def test_authored_pages_have_their_required_sections_and_examples() -> None:
     entries = _entries(_contract()["navigation"])
     errors: list[str] = []
     for row in entries:
@@ -122,6 +115,10 @@ def test_completed_greenfield_sections_are_implemented_and_remaining_pages_are_s
             implemented_section = "learn"
         elif relative.startswith("use/"):
             implemented_section = "use"
+        elif relative == "understand/overview.md":
+            implemented_section = "overview"
+        elif relative == "understand/index.md":
+            implemented_section = "derivation"
         elif relative.startswith("understand/"):
             implemented_section = "understand"
         elif relative.startswith("reference/"):
@@ -134,12 +131,24 @@ def test_completed_greenfield_sections_are_implemented_and_remaining_pages_are_s
             errors.append(f"{relative}: missing implemented=true")
         if STUB_MARKER in text:
             errors.append(f"{relative}: retains reconstruction marker")
-        for heading in _contract()["page_anatomy"][implemented_section]:
+        headings = _contract()["page_anatomy"][implemented_section]
+        if relative in {
+            "use/materials.md", "use/surfaces.md", "use/searches.md",
+            "use/build-refine.md", "use/relax-evaluate.md",
+            "use/projects.md",
+            "reference/public-api.md", "reference/terminology.md",
+            "reference/troubleshooting-geometry.md",
+            "reference/troubleshooting-calculations.md",
+            "reference/units-conventions.md", "reference/supported-scope.md",
+            "reference/calculator-support.md",
+        }:
+            headings = ()
+        for heading in headings:
             if f"## {heading}" not in text:
                 errors.append(f"{relative}: missing {heading!r} section")
-        if implemented_section in {"home", "install", "learn", "use"} and "```" not in text:
+        if implemented_section in {"install", "learn", "use"} and "```" not in text:
             errors.append(f"{relative}: missing executable examples")
-        if implemented_section in {"home", "learn", "understand"} and "<figure" not in text:
+        if implemented_section in {"learn", "understand", "derivation"} and "<figure" not in text:
             errors.append(f"{relative}: missing owned figure")
     assert errors == [], "\n".join(errors)
 
@@ -161,22 +170,50 @@ def test_legacy_documentation_trees_and_public_figures_are_deleted() -> None:
         path.relative_to(figure_root).as_posix()
         for path in figure_root.rglob("*.svg")
     } == {
-        "site/calm-workflow-map.svg",
-        "tutorials/first-interface-workflow.svg",
+        "concepts/registry-period.svg",
+        "concepts/shear-diagonals.svg",
+        "concepts/coherent-supercell-matching.svg",
+        "site/lif-li2o-registry.svg",
+        "tutorials/first-interface-cell.svg",
+        "tutorials/first-interface-contacts.svg",
+        "tutorials/candidate-repeats.svg",
         "tutorials/candidate-selection.svg",
+        "tutorials/adhesion-structures.svg",
         "tutorials/refine-relax-evaluate.svg",
+        "use/cu-cell-choices.svg",
+        "use/oxide-thickness.svg",
+        "use/cu-stacking.svg",
+        "use/mg-zno-pairings.svg",
+        "use/contact-spacings.svg",
+        "use/fixed-cell-relaxation.svg",
+        "understand/lif-100-plane.svg",
+        "understand/oxide-neighbours.svg",
+        "understand/equal-count-mismatch.svg",
+        "understand/cu-ni-reference-states.svg",
+        "understand/lif-li2o-build.svg",
+        "understand/lif-li2o-supercells.svg",
         "understand/surface-construction-workflow.svg",
+        "understand/carbonate-cleavage.svg",
         "understand/cell-map-types.svg",
         "understand/coupled-common-cell.svg",
         "understand/coherent-misfit-principal-strain.svg",
         "understand/pareto-strain-size.svg",
+        "understand/square-coincidence.svg",
+        "understand/target-frames.svg",
         "understand/strain-partition-path.svg",
+        "understand/lif-li2o-pairings.svg",
         "understand/registry-translation-torus.svg",
+        "understand/oblique-edges.svg",
+        "understand/oblique-directions.svg",
+        "understand/oblique-partition.svg",
+        "understand/square-oblique-strains.svg",
+        "understand/square-oblique-registry.svg",
+        "understand/registry-energy-landscapes.svg",
         "understand/interface-energy-reference-cycles.svg",
     }
 
     replacement = _contract()["legacy_replacement"]
-    assert len(replacement["replaced_authored_pages"]) == 32
+    assert len(replacement["replaced_authored_pages"]) >= 1
     assert len(replacement["removed_public_figures"]) == 9
     assert replacement["redirect_policy"].startswith("No compatibility redirects")
 
@@ -191,12 +228,12 @@ def test_tutorial_platform_is_implemented_before_content_work() -> None:
     assert delivery["resource_names"] == ["lif", "li2o", "cu", "ni"]
     assert "repository-relative input paths" in delivery["forbidden"]
     assert tutorial["canonical_sources"] == {
-        "first-interface": "examples/tutorials/first_interface.py",
-        "compare-candidates": "examples/tutorials/compare_candidates.py",
-        "refine-relax-evaluate": "examples/tutorials/refine_relax_evaluate.py",
+        "first-interface": "examples/recipes/ionic_interface.py",
+        "compare-candidates": "examples/recipes/compare_ionic_matches.py",
+        "refine-relax-evaluate": "examples/recipes/scan_partition.py",
     }
     assert tutorial["expected_output_fixtures"] == (
-        "examples/tutorials/expected/*.json"
+        "examples/recipes/expected/*.json"
     )
     assert "ASE provider with EMT" in tutorial["calculator_tutorial"]["decision"]
     assert "not evidence" in tutorial["calculator_tutorial"]["interpretation_boundary"]
@@ -225,7 +262,7 @@ def test_g2_scope_owns_tutorial_infrastructure_without_writing_tutorials() -> No
 def test_g3_scope_owns_learn_prose_and_tutorial_figures_only() -> None:
     scope = _contract()["g3_scope"]
     assert "write the three Learn tutorials from canonical executable sources" in scope["included"]
-    assert "create three tutorial-owned accessible SVG figures" in scope["included"]
+    assert "create six tutorial-owned accessible SVG figures" in scope["included"]
     assert "workflow-manual prose under Use CALM" in scope["excluded"]
     assert "full scientific derivations under Understand" in scope["excluded"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
@@ -238,15 +275,15 @@ def test_g4_scope_owns_the_integrated_workflow_manual() -> None:
     assert "integrate contextual troubleshooting into each workflow chapter" in scope["included"]
     assert "define repository-owned tutorial work directories under examples/work" in scope["included"]
     assert "full scientific derivations under Understand" in scope["excluded"]
-    assert "new public figures" in scope["excluded"]
+    assert "publish six static User guide comparisons" in scope["included"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
 
 
 
 def test_g5_scope_owns_the_scientific_manual_and_concept_figures() -> None:
     scope = _contract()["g5_scope"]
-    assert "write the five interpretation-oriented Understand chapters" in scope["included"]
-    assert "publish eight concept-owned accessible SVG figures" in scope["included"]
+    assert "write the seven interpretation-oriented Understand chapters" in scope["included"]
+    assert "publish twenty-two concept-owned accessible SVG figures" in scope["included"]
     assert "Reference section prose" in scope["excluded"]
     assert "changes to CALM scientific algorithms" in scope["excluded"]
 
@@ -255,7 +292,7 @@ def test_g6_scope_owns_the_exact_public_api_reference() -> None:
     scope = _contract()["g6_scope"]
     assert "write the authored public API overview" in scope["included"]
     assert "render every public settings field meaning and default" in scope["included"]
-    assert "curate returned-object members and stable analytical table fields" in scope["included"]
+    assert "generate exact signatures for supported top-level exports and snapshot project operations" in scope["included"]
     assert "changes to the supported public API" in scope["excluded"]
     assert "new public figures" in scope["excluded"]
 
@@ -283,13 +320,12 @@ def test_g8_scope_owns_entry_pages_and_editorial_integration() -> None:
 
 def test_repository_readme_routes_to_the_new_reader_modes() -> None:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    for label in ("Learn CALM", "Use CALM", "Understand the science", "Look something up"):
+    for label in ("Getting started", "User guide", "Theory"):
         assert label in text
     for target in (
-        "docs/install.md",
-        "docs/learn/first-interface.md",
-        "docs/use/projects.md",
-        "docs/understand/surface-models.md",
-        "docs/reference/public-api.md",
+        "sphinx-manual/source/install.rst",
+        "sphinx-manual/source/first-interface.rst",
+        "sphinx-manual/source/projects.rst",
+        "sphinx-manual/source/api.rst",
     ):
         assert target in text

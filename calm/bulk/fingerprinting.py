@@ -139,8 +139,11 @@ def _optional_spacegroup_metadata(
     except ImportError:
         return None
 
+    from calm.symmetry._spglib_errors import call_or_none
+
     cell_tuple = structure_to_spglib_cell(atoms)
-    dataset = spglib.get_symmetry_dataset(
+    dataset = call_or_none(
+        spglib.get_symmetry_dataset,
         cell_tuple,
         symprec=symprec,
         angle_tolerance=DEFAULT_SPGLIB_ANGLE_TOLERANCE,

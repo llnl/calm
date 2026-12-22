@@ -17,7 +17,7 @@ This module intentionally:
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
 
 # Ensure these names exist for the optional-dependency fallbacks so linters
 # do not report undefined-name when the except: blocks are analyzed statically.
@@ -41,7 +41,11 @@ from calm.calculators.exceptions import (  # noqa: E402
     CalculatorError,
     CalculatorExecutionError,
 )
-from calm.calculators.identity import get_calculator_uid  # noqa: E402
+from calm.calculators.runtime import (  # noqa: E402
+    attach_calculator,
+    operation_calculator_identity,
+    resolve_calculator,
+)
 
 from calm.keys.uid import (  # noqa: E402
     build_uid,
@@ -53,6 +57,10 @@ from calm.keys.uid import (  # noqa: E402
     slab_uid as slab_uid_fn,
     strain_model_uid,
     strained_uid as strained_uid_fn,
+)
+from calm.keys._canonical_v2 import (  # noqa: E402
+    CanonicalIdentityDomain,
+    canonical_identity_digest_v2,
 )
 
 try:  # keep this module importable in lightweight/no-ASE environments
@@ -84,13 +92,22 @@ except ModuleNotFoundError as _missing_matching:  # pragma: no cover
 from calm.interface.matching._types import PrimitiveMatchClass2D  # noqa: E402
 from calm.interface.model import (  # noqa: E402
     Interface,
+    InterfaceCandidate,
     InterfacePrototype,
     MatchSourceProvenance2D,
     PairIdentity2D,
     SupercellRecipe2D,
+    _interface_identity_envelope,
 )
 
 from calm.interface.results import EnergyResult, PrototypeSearchResult, StrainState  # noqa: E402
+from calm.math2d._exact_rank2 import (  # noqa: E402
+    det2_tuple,
+    exact_matrix2_tuple,
+    inverse_unimodular2_tuple,
+    multiply2_tuple,
+    tuple_to_int_array,
+)
 
 try:
     from calm.interface.refinement.strain import compute_strain_2d
@@ -107,6 +124,9 @@ from calm.interface.building._kernel import (  # noqa: E402
     build_interface_atoms,
     quantize_translation_frac,
 )
+from calm.interface.refinement.strain import compute_strain_2d  # noqa: E402
+if TYPE_CHECKING:
+    from calm.interface.settings import BuildSettings
 
 
 def _slab_miller(slab: Any) -> tuple[int, int, int]:
@@ -205,6 +225,44 @@ def find_prototypes(
         ranked,
         max_results=config.max_results,
     )
+    # Freeze a deterministic witness for the full admitted population before
+    # retention. Rank/score/front evidence are search-origin state, not intrinsic
+    # candidate identity.
+    population_witness = []
+    for index, prototype in enumerate(ranked):
+        population_witness.append(
+            {
+                "primitive_pair_key": [
+                    int(value) for value in prototype.pair_identity.primitive_pair_key
+                ],
+                "build_N_A": np.asarray(
+                    prototype.supercell_a.N_tot, dtype=np.int64
+                ).tolist(),
+                "build_N_B": np.asarray(
+                    prototype.supercell_b.N_tot, dtype=np.int64
+                ).tolist(),
+                "source_provenance": prototype.source_provenance.to_dict(),
+                "rank": index,
+                "score": float(prototype.match_score),
+                "d_cell": float(prototype.d_cell),
+                "d_area": float(prototype.d_area),
+                "d_shape": float(prototype.d_shape),
+                "d_size": float(prototype.d_size),
+                "n_atoms_interface": int(prototype.n_atoms_interface),
+                "is_pareto": bool(prototype.is_pareto),
+                "pareto_rank": prototype.pareto_rank,
+                "pareto_d_cell_key": prototype.pareto_d_cell_key,
+            }
+        )
+    witness_envelope = {
+        "schema": "calm.matching_population_witness",
+        "version": 1,
+        "entries": population_witness,
+    }
+    population_digest = canonical_identity_digest_v2(
+        witness_envelope,
+        domain=CanonicalIdentityDomain.REGRESSION_SIGNATURE,
+    )
 
     return PrototypeSearchResult(
         slab_a_uid=slab_a_uid,
@@ -219,6 +277,13 @@ def find_prototypes(
         pareto_population_scope=STRAIN_SIZE_PARETO_POPULATION_SCOPE,
         pareto_population_size=len(admitted_prototypes),
         pareto_front_uids=pareto_front_uids,
+        admitted_population_digest=population_digest,
+        retained_ranks=tuple(
+            int(authoritative_rank[tuple(item.pair_identity.primitive_pair_key)])
+            for item in retained
+        ),
+        n_admitted=len(admitted_prototypes),
+        admitted_population_witness=tuple(population_witness),
     )
 
 
@@ -287,23 +352,17 @@ def _retain_ranked_prototypes(
     return [item for item in records if item.prototype_uid in selected_uids]
 
 
-def _determinant_2d_exact(matrix: np.ndarray) -> int:
-    array = np.asarray(matrix)
-    return int(array[0, 0]) * int(array[1, 1]) - int(array[0, 1]) * int(array[1, 0])
-
-
-def _inverse_unimodular_2d(matrix: np.ndarray) -> np.ndarray:
-    array = np.asarray(matrix, dtype=int)
-    determinant = _determinant_2d_exact(array)
-    if abs(determinant) != 1:
-        raise ValueError("Expected a unimodular 2x2 matrix")
-    inverse = determinant * np.array(
-        [[array[1, 1], -array[0, 1]], [-array[1, 0], array[0, 0]]],
-        dtype=int,
-    )
-    if not np.array_equal(array @ inverse, np.eye(2, dtype=int)):
-        raise RuntimeError("Exact unimodular inversion failed")
-    return inverse
+def _build_to_source_right_factor(
+    build_transform: np.ndarray,
+    source_right_factor: np.ndarray,
+) -> np.ndarray:
+    """Compose the exact witness, narrowing only the final stored matrix."""
+    build = exact_matrix2_tuple(build_transform, name="build common right transform")
+    source = exact_matrix2_tuple(source_right_factor, name="source right factor")
+    # The inverse is transient; it can exceed np.int_ even when the verified
+    # composition fits. Narrow only the witness written into provenance.
+    witness = multiply2_tuple(inverse_unimodular2_tuple(build), source)
+    return tuple_to_int_array(witness, shape=(2, 2), name="build-to-source right factor")
 
 
 def _primitive_recipe_from_match_class(
@@ -330,7 +389,9 @@ def _primitive_recipe_from_match_class(
     physical_3d = rotation_3d @ cell_columns @ integer_3d
     physical_2d = np.asarray(physical_3d[:2, :2], dtype=float)
     gram = physical_2d.T @ physical_2d
-    determinant = abs(_determinant_2d_exact(integer_map))
+    determinant = abs(
+        det2_tuple(exact_matrix2_tuple(integer_map, name="build supercell map"))
+    )
     return SupercellRecipe2D(
         k=determinant,
         N_tot=np.asarray(integer_map, dtype=int),
@@ -359,8 +420,9 @@ def _prototype_from_primitive_match_class(
     candidate = match_class.representative
     policy = candidate.pair_identity_policy
     internal_provenance = candidate.source_provenance
-    build_inverse = _inverse_unimodular_2d(candidate.build_common_right_transform)
-    build_to_source = build_inverse @ internal_provenance.source_right_factor
+    build_to_source = _build_to_source_right_factor(
+        candidate.build_common_right_transform, internal_provenance.source_right_factor,
+    )
     source_pairs = tuple(sorted(match_class.source_index_pairs))
     minimum_pair = min(source_pairs, key=lambda pair: (max(pair), pair))
     pair_identity = PairIdentity2D(
@@ -537,14 +599,14 @@ def build_interface(
     t1, t2 = quantize_translation_frac(
         build.translation_frac, int(build.translation_round_decimals)
     )
+    build = replace(build, translation_frac=(t1, t2))
 
     b_uid = build_uid(
         strained_uid=strained,
         translation_frac=(t1, t2),
         z_padding=float(build.z_padding),
-        vacuum_padding=(
-            None if build.vacuum_padding is None else float(build.vacuum_padding)
-        ),
+        vacuum_padding=(None if build.vacuum_padding is None else float(build.vacuum_padding)),
+        periodic_gap=(None if build.periodic_gap is None else float(build.periodic_gap)),
         round_decimals=int(build.translation_round_decimals),
     )
 
@@ -560,6 +622,17 @@ def build_interface(
     R_A3 = _embed_2x2_in_3x3(prototype.supercell_a.R_sup, dtype="float")
     R_B3 = _embed_2x2_in_3x3(prototype.supercell_b.R_sup, dtype="float")
 
+    contact_controls = (
+        {"vacuum_padding": float(build.vacuum_padding)}
+        if build.periodic_gap is None and build.vacuum_padding is not None
+        else {
+            "periodic_gap": (
+                float(build.periodic_gap)
+                if build.periodic_gap is not None
+                else float(build.z_padding)
+            )
+        }
+    )
     built_structure = build_interface_atoms(
         slab_A_atoms=slab_A.atoms,
         slab_B_atoms=slab_B.atoms,
@@ -571,9 +644,7 @@ def build_interface(
         F_B=np.asarray(strain.F_B, dtype=float),
         translation_frac=(t1, t2),
         z_padding=float(build.z_padding),
-        vacuum_padding=(
-            None if build.vacuum_padding is None else float(build.vacuum_padding)
-        ),
+        **contact_controls,
     )
 
     atoms = built_structure.atoms
@@ -588,7 +659,13 @@ def build_interface(
         "calm:build_uid": b_uid,
         "calm:translation_frac": (float(t1), float(t2)),
         "calm:z_padding": float(build.z_padding),
-        "calm:vacuum_padding": (
+        "calm:normal_contact_convention": (
+            "legacy_external_vacuum"
+            if built_structure.legacy_external_vacuum
+            else "periodic_bicrystal_two_contacts"
+        ),
+        "calm:periodic_gap": float(built_structure.periodic_gap),
+        "calm:legacy_vacuum_padding": (
             None if build.vacuum_padding is None else float(build.vacuum_padding)
         ),
     }
@@ -632,23 +709,182 @@ def build_interface(
         )
     atoms.info.update(build_metadata)
 
-    return Interface(
+    return Interface._from_legacy_build(
+        prototype=prototype,
         prototype_uid=prototype.prototype_uid,
         strained_uid=strained,
-        build_uid=b_uid,
+        strain_state=strain,
+        build_config=build,
         atoms=atoms,
         lower_indices=lower_idx,
         upper_indices=upper_idx,
-        prototype=prototype,
-        strain_state=strain,
-        build_config=build,
+    )
+
+
+def _effective_candidate_build_settings(settings: "BuildSettings") -> "BuildSettings":
+    """Resolve construction controls exactly as the standalone builder does."""
+    from calm.interface.settings import BuildSettings
+
+    if not isinstance(settings, BuildSettings):
+        raise TypeError("settings must be a BuildSettings instance.")
+    settings.validate()
+    # Legacy partition names are explicit aliases for the two approved alpha
+    # endpoints. The effective scientific representation has one control only.
+    effective_alpha = float(settings.alpha)
+    if settings.strain_partition in {"a", "A", "side_a"}:
+        effective_alpha = 1.0
+    elif settings.strain_partition in {"b", "B", "side_b"}:
+        effective_alpha = 0.0
+    return BuildSettings(
+        alpha=effective_alpha,
+        gap=float(settings.gap),
+        periodic_gap=float(settings.periodic_gap),
+        translation=quantize_translation_frac(settings.translation, 8),
+    )
+
+
+def construct_candidate_interface(
+    candidate: InterfaceCandidate,
+    settings: "BuildSettings",
+) -> Interface:
+    """Construct exactly one selected standalone candidate using its stored maps."""
+    if not isinstance(candidate, InterfaceCandidate):
+        raise TypeError("candidate must be an InterfaceCandidate.")
+    effective_settings = _effective_candidate_build_settings(settings)
+    model, build = effective_settings.to_internal()
+    from types import SimpleNamespace
+
+    recipe_a = SimpleNamespace(N_tot=candidate._map_a, R_sup=candidate._rotation_a)
+    recipe_b = SimpleNamespace(N_tot=candidate._map_b, R_sup=candidate._rotation_b)
+    # Keep one owned matching input per side. The kernel copies before
+    # modifying geometry, and Interface owns its retained slab snapshots.
+    matching_slab_a = SimpleNamespace(atoms=candidate._matching_slab_a_atoms)
+    matching_slab_b = SimpleNamespace(atoms=candidate._matching_slab_b_atoms)
+    basis_a = _rotated_supercell_basis_3d(matching_slab_a, recipe_a)
+    basis_b = _rotated_supercell_basis_3d(matching_slab_b, recipe_b)
+    strain = compute_strain_2d(
+        basis_a,
+        basis_b,
+        alpha=float(model.alpha),
+        eps_spd=float(model.eps_spd),
+        check_common=bool(model.check_common),
+        common_tol=float(model.common_tol),
+    )
+    if model.partition == "both":
+        f_a, f_b = np.asarray(strain.F_A), np.asarray(strain.F_B)
+    elif model.partition == "A_only":
+        f_a, f_b = np.asarray(strain.F_tot), np.eye(3)
+    elif model.partition == "B_only":
+        f_a, f_b = np.eye(3), np.linalg.inv(np.asarray(strain.F_tot))
+    else:
+        raise ValueError(f"Unsupported strain partition {model.partition!r}.")
+    from calm.interface.building._kernel import build_interface_atoms
+
+    built = build_interface_atoms(
+        matching_slab_a.atoms,
+        matching_slab_b.atoms,
+        N_A3=_embed_2x2_in_3x3(candidate._map_a, dtype="int"),
+        N_B3=_embed_2x2_in_3x3(candidate._map_b, dtype="int"),
+        R_A3=_embed_2x2_in_3x3(candidate._rotation_a, dtype="float"),
+        R_B3=_embed_2x2_in_3x3(candidate._rotation_b, dtype="float"),
+        F_A=f_a,
+        F_B=f_b,
+        translation_frac=build.translation_frac,
+        z_padding=build.z_padding,
+        periodic_gap=build.periodic_gap,
+        vacuum_padding=build.vacuum_padding,
+    )
+    strain_evidence = {
+        "alpha": float(model.alpha),
+        "partition": str(model.partition),
+        "strain_model_uid": strain_model_uid(model),
+        "F_tot": np.asarray(strain.F_tot, dtype=np.float64),
+        "F_A": np.asarray(f_a, dtype=np.float64),
+        "F_B": np.asarray(f_b, dtype=np.float64),
+        "E_A_rms": float(strain.E_A_rms if model.partition == "both" else _hencky_rms_2d(f_a)),
+        "E_B_rms": float(strain.E_B_rms if model.partition == "both" else _hencky_rms_2d(f_b)),
+    }
+    metadata = {
+        "schema": "calm.interface_construction.v2",
+        "normal_contact_convention": (
+            "legacy_external_vacuum"
+            if built.legacy_external_vacuum
+            else "periodic_bicrystal_two_contacts"
+        ),
+        "candidate_id": candidate.scientific_id,
+        "occurrence_id": candidate.occurrence_id,
+        "settings": effective_settings.to_dict(),
+        "coupled_pair_key": candidate.pair_identity["primitive_pair_key"],
+        "supercell_a_N_tot": candidate._map_a,
+        "supercell_b_N_tot": candidate._map_b,
+        "rotation_a": candidate._rotation_a,
+        "rotation_b": candidate._rotation_b,
+        "strain": strain_evidence,
+        "deformation_accounting": (
+            None
+            if built.deformation_accounting is None
+            else {
+                "policy": built.deformation_accounting.policy,
+                "version": int(built.deformation_accounting.version),
+                "lower": {
+                    "F_construction_slab": built.deformation_accounting.lower.F_construction,
+                    "F_interface_slab": built.deformation_accounting.lower.F_interface,
+                    "F_total_slab": built.deformation_accounting.lower.F_total,
+                },
+                "upper": {
+                    "F_construction_slab": built.deformation_accounting.upper.F_construction,
+                    "F_interface_slab": built.deformation_accounting.upper.F_interface,
+                    "F_total_slab": built.deformation_accounting.upper.F_total,
+                },
+            }
+        ),
+    }
+    from calm.keys._canonical_v2 import (
+        CanonicalIdentityDomain,
+        canonical_identity_digest_v2,
+    )
+
+    atoms = built.atoms.copy()
+    metadata["settings"] = effective_settings.to_dict()
+    atoms.info["calm:interface_construction"] = metadata
+    identity_envelope = _interface_identity_envelope(
+        candidate_id=candidate.scientific_id,
+        surface_a_id=candidate.surface_a.scientific_id,
+        surface_b_id=candidate.surface_b.scientific_id,
+        settings=effective_settings.to_dict(),
+        supercell_a=candidate._map_a,
+        supercell_b=candidate._map_b,
+        rotation_a=_embed_2x2_in_3x3(candidate._rotation_a, dtype="float"),
+        rotation_b=_embed_2x2_in_3x3(candidate._rotation_b, dtype="float"),
+        atoms=atoms,
+        side_a_indices=built.lower_indices,
+        side_b_indices=built.upper_indices,
+        strain=strain_evidence,
+        deformation_accounting=metadata["deformation_accounting"],
+    )
+    interface_uid = "science:interface:v1:" + canonical_identity_digest_v2(
+        identity_envelope, domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY
+    )
+    return Interface._from_built(
+        candidate=candidate,
+        atoms=atoms,
+        settings=effective_settings,
+        side_a_indices=built.lower_indices,
+        side_b_indices=built.upper_indices,
+        strain_state={**strain_evidence, "prototype_uid": candidate.prototype_group_key},
+        scientific_id=interface_uid,
+        slab_a=matching_slab_a,
+        slab_b=matching_slab_b,
     )
 
 
 def compute_interfacial_energy(
     interface: Interface,
-    calc: Any,
+    calc: Any = None,
     config: EnergyConfig | None = None,
+    *,
+    calculator: Any = None,
+    potential: Any = None,
 ) -> EnergyResult:
     """Compute strained-bulk interface excess energy per interface area.
 
@@ -665,6 +901,10 @@ def compute_interfacial_energy(
     ASE calculator) and reduces brittleness from side effects.
     """
 
+    if calc is not None:
+        if calculator is not None or potential is not None:
+            raise TypeError("Use exactly one calculator or potential argument.")
+        calculator = calc
     if config is None:
         config = EnergyConfig()
 
@@ -673,9 +913,15 @@ def compute_interfacial_energy(
             "Interface has no atoms (build_interface must be called first)."
         )
 
+    if (potential is None) == (calculator is None):
+        raise ValueError("Provide exactly one calculator or potential.")
+    calculator_evidence = operation_calculator_identity(
+        calculator=calculator, potential=potential
+    )
+    calc_uid = calculator_evidence["calculator_uid"]
+
     # UIDs
     econf_uid = energy_config_uid(config)
-    calc_uid = get_calculator_uid(calc)
     e_uid = energy_uid(
         build_uid=interface.build_uid,
         calc_uid=calc_uid,
@@ -690,37 +936,62 @@ def compute_interfacial_energy(
 
     geom = prepare_interfacial_energy_geometry(interface, config)
 
-    def _potential_energy_eV(atoms: Any) -> float:
-        """Evaluate potential energy in eV for an ASE Atoms-like object.
+    def evaluate_with(calc: Any) -> tuple[float, float, float]:
+        def _potential_energy_eV(atoms: Any) -> float:
+            """Evaluate potential energy in eV for an ASE Atoms-like object.
 
-        Back-compat: ``calc`` is typically an ASE calculator. For improved
-        unit-testability, we also accept a callable ``calc(atoms) -> float`` as a
-        lightweight energy function, provided it does not look like an ASE calculator
-        (i.e., no ``calculate`` attribute) and exposes an explicit CALM UID or
-        mapping-valued settings for deterministic provenance.
-        """
-        try:
-            if callable(calc) and not hasattr(calc, "calculate"):
-                energy = float(calc(atoms))  # type: ignore[misc]
-            else:
-                atoms.calc = calc  # type: ignore[assignment]
-                energy = float(atoms.get_potential_energy())
-        except CalculatorError:
-            raise
-        except Exception as exc:
-            raise CalculatorExecutionError(
-                "Calculator failed during interfacial-energy evaluation: "
-                f"{type(exc).__name__}: {exc}"
-            ) from exc
-        if not np.isfinite(energy):
-            raise CalculatorExecutionError(
-                "Calculator returned a non-finite interfacial energy."
-            )
-        return energy
+            Back-compat: ``calc`` is typically an ASE calculator. Callable
+            calculators remain supported by the legacy interface runner.
+            """
+            try:
+                if callable(calc) and not hasattr(calc, "calculate"):
+                    energy = float(calc(atoms))  # type: ignore[misc]
+                else:
+                    working_atoms = atoms.copy()
+                    attach_calculator(working_atoms, calc)
+                    energy = float(working_atoms.get_potential_energy())
+            except CalculatorError:
+                raise
+            except Exception as exc:
+                raise CalculatorExecutionError(
+                    "Calculator failed during interfacial-energy evaluation: "
+                    f"{type(exc).__name__}: {exc}"
+                ) from exc
+            if not np.isfinite(energy):
+                raise CalculatorExecutionError(
+                    "Calculator returned a non-finite interfacial energy."
+                )
+            return energy
 
-    bulk_A_reference_total_energy_eV = _potential_energy_eV(geom.bulk_A_strained)
-    bulk_B_reference_total_energy_eV = _potential_energy_eV(geom.bulk_B_strained)
-    interface_total_energy_eV = _potential_energy_eV(interface.atoms)
+        return (
+            _potential_energy_eV(geom.bulk_A_strained),
+            _potential_energy_eV(geom.bulk_B_strained),
+            _potential_energy_eV(interface.to_ase()),
+        )
+
+    if potential is not None:
+        with resolve_calculator(potential=potential) as scoped:
+            try:
+                (
+                    bulk_A_reference_total_energy_eV,
+                    bulk_B_reference_total_energy_eV,
+                    interface_total_energy_eV,
+                ) = evaluate_with(scoped.calculator)
+            finally:
+                geom.bulk_A_strained.calc = None
+                geom.bulk_B_strained.calc = None
+    else:
+        (
+            bulk_A_reference_total_energy_eV,
+            bulk_B_reference_total_energy_eV,
+            interface_total_energy_eV,
+        ) = evaluate_with(calculator)
+
+    e_uid = energy_uid(
+        build_uid=interface.build_uid,
+        calc_uid=calc_uid,
+        econf_uid=econf_uid,
+    )
 
     vals = compute_interfacial_energy_from_energies(
         E_int_eV=interface_total_energy_eV,

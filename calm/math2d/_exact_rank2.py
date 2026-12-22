@@ -18,7 +18,8 @@ Matrix2Tuple: TypeAlias = tuple[int, int, int, int]
 Matrix4x2Tuple: TypeAlias = tuple[int, int, int, int, int, int, int, int]
 Rank2RowsTuple: TypeAlias = Matrix2Tuple | Matrix4x2Tuple
 
-_NP_INT_INFO = np.iinfo(np.int_)
+_NP_INT_MIN = np.iinfo(np.int_).min
+_NP_INT_MAX = np.iinfo(np.int_).max
 # Small bounded working set: repeated pivots have strong local reuse within one search.
 _HNF_CACHE_SIZE = 512
 
@@ -26,10 +27,10 @@ _HNF_CACHE_SIZE = 512
 def _check_np_int_value(value: int, *, name: str) -> int:
     """Return ``value`` after enforcing CALM's supported ``np.int_`` range."""
     integer = int(value)
-    if integer < _NP_INT_INFO.min or integer > _NP_INT_INFO.max:
+    if integer < _NP_INT_MIN or integer > _NP_INT_MAX:
         raise OverflowError(
             f"{name}: value {integer} out of range for np.int_ "
-            f"[{_NP_INT_INFO.min}, {_NP_INT_INFO.max}]"
+            f"[{_NP_INT_MIN}, {_NP_INT_MAX}]"
         )
     return integer
 
@@ -46,13 +47,17 @@ def ensure_np_int_tuple(
 
 
 def exact_integer_tuple(
-    matrix: np.ndarray,
+    matrix: object,
     *,
     shape: tuple[int, int],
     name: str,
 ) -> tuple[int, ...]:
     """Validate one exact integer matrix and return its row-major tuple."""
-    array = np.asarray(matrix)
+    # A raw Python container may mix bools and ints. Preserve its element
+    # types until validation; keep the existing ndarray path allocation-free.
+    array = np.asarray(matrix) if isinstance(matrix, np.ndarray) else np.asarray(
+        matrix, dtype=object
+    )
     if array.shape != shape:
         raise ValueError(f"{name}: expected shape {shape}, got {array.shape}")
     if array.dtype.kind == "b":
@@ -70,7 +75,7 @@ def exact_integer_tuple(
     return tuple(values)
 
 
-def exact_matrix2_tuple(matrix: np.ndarray, *, name: str) -> Matrix2Tuple:
+def exact_matrix2_tuple(matrix: object, *, name: str) -> Matrix2Tuple:
     """Validate and flatten one exact ``2 x 2`` integer matrix."""
     return cast(
         Matrix2Tuple,
@@ -78,7 +83,7 @@ def exact_matrix2_tuple(matrix: np.ndarray, *, name: str) -> Matrix2Tuple:
     )
 
 
-def exact_matrix4x2_tuple(matrix: np.ndarray, *, name: str) -> Matrix4x2Tuple:
+def exact_matrix4x2_tuple(matrix: object, *, name: str) -> Matrix4x2Tuple:
     """Validate and flatten one exact ``4 x 2`` integer matrix."""
     return cast(
         Matrix4x2Tuple,
@@ -118,6 +123,23 @@ def multiply2_tuple(
     )
 
 
+def inverse_unimodular2_tuple(matrix: Matrix2Tuple) -> Matrix2Tuple:
+    """Invert an exact det ±1 map without narrowing the intermediate."""
+    determinant = det2_tuple(matrix)
+    if abs(determinant) != 1:
+        raise ValueError("Expected a unimodular 2x2 matrix")
+    a, b, c, d = matrix
+    inverse = (
+        determinant * d,
+        -determinant * b,
+        -determinant * c,
+        determinant * a,
+    )
+    if multiply2_tuple(matrix, inverse) != (1, 0, 0, 1):
+        raise RuntimeError("Exact unimodular inversion failed")
+    return inverse
+
+
 def left_multiply2_tuple(
     left: Matrix2Tuple,
     right: Matrix2Tuple,
@@ -131,13 +153,9 @@ def right_multiply_rows_tuple(
     right: Matrix2Tuple,
 ) -> Rank2RowsTuple:
     """Return exact ``matrix @ right`` for a two-column row-major matrix."""
-    a, b, c, d = right
-    output: list[int] = []
-    for offset in range(0, len(matrix), 2):
-        x = matrix[offset]
-        y = matrix[offset + 1]
-        output.extend((x * a + y * c, x * b + y * d))
-    return cast(Rank2RowsTuple, tuple(output))
+    if len(matrix) == 4:
+        return multiply2_tuple(matrix, right)
+    return multiply2_tuple(matrix[:4], right) + multiply2_tuple(matrix[4:], right)
 
 
 def _extended_gcd(a: int, b: int) -> tuple[int, int, int]:
@@ -226,6 +244,7 @@ __all__ = [
     "exact_matrix2_tuple",
     "exact_matrix4x2_tuple",
     "hnf2_col_with_transform_tuple",
+    "inverse_unimodular2_tuple",
     "left_multiply2_tuple",
     "multiply2_tuple",
     "right_multiply_rows_tuple",

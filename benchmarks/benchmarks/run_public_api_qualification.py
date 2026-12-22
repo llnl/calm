@@ -1,7 +1,7 @@
-"""End-to-end qualification of the current project-centered CALM public API.
+"""End-to-end qualification of the standalone search and snapshot public API.
 
 Unlike the synthetic geometry runners, this command creates a fresh project,
-generates atomistic surfaces, invokes ``Project.search_interfaces`` through the
+generates atomistic surfaces, invokes ``calm.search_interfaces`` through the
 supported top-level ``calm`` imports, and verifies that the persisted candidate
 population carries complete, unique, versioned coupled-pair identities.
 
@@ -256,15 +256,8 @@ def run_public_api_qualification(
 ) -> dict[str, Any]:
     """Run a fresh public workflow and return its qualification summary."""
 
-    # These are intentionally the only CALM imports in the benchmark workflow.
-    import calm
-    from calm import Material, SearchSettings, open_project
-
-    for retired_name in ("Surface", "search_interfaces"):
-        if hasattr(calm, retired_name):
-            raise RuntimeError(
-                f"retired top-level public entry point calm.{retired_name} is present"
-            )
+    from ase.io import read
+    from calm import Material, SearchSettings, generate_surfaces, open_project, search_interfaces
 
     project_dir = Path(project_path)
     if reset and project_dir.exists():
@@ -281,34 +274,10 @@ def run_public_api_qualification(
             f"qualification structures not found: {path_a}, {path_b}"
         )
 
-    project = open_project(project_dir)
-    project.add_material(
-        Material.from_file(path_a, name=material_a),
-        name=material_a,
-    )
-    project.add_material(
-        Material.from_file(path_b, name=material_b),
-        name=material_b,
-    )
-    project.generate_surfaces(
-        [material_a, material_b],
-        millers=[(1, 0, 0)],
-        layers=4,
-        vacuum=15.0,
-    )
-
-    surface_a = project.surface(
-        material=material_a,
-        miller=(1, 0, 0),
-        termination=termination_a,
-        termination_shift=int(termination_shift_a),
-    )
-    surface_b = project.surface(
-        material=material_b,
-        miller=(1, 0, 0),
-        termination=termination_b,
-        termination_shift=int(termination_shift_b),
-    )
+    surface_a = generate_surfaces(Material.from_ase(read(path_a)), miller=(1, 0, 0), layers=4, vacuum=15).one(
+        termination_top=termination_a, termination_shift=termination_shift_a)
+    surface_b = generate_surfaces(Material.from_ase(read(path_b)), miller=(1, 0, 0), layers=4, vacuum=15).one(
+        termination_bottom=termination_b, termination_shift=termination_shift_b)
     settings = SearchSettings(
         max_principal_strain=float(max_principal_strain),
         max_supercell_index=int(max_supercell_index),
@@ -317,44 +286,29 @@ def run_public_api_qualification(
         mismatch_weight=float(mismatch_weight),
         surface_symmetry_mode="discover",
     )
-    search = project.search_interfaces(
-        surface_a,
-        surface_b,
-        settings=settings,
-        name="public_api_lattice_match_qualification",
-        resume=False,
-    )
-    if search.empty:
-        raise RuntimeError(search.explain())
-
-    run_uid = getattr(search.record, "run_uid_full", None)
-    if not run_uid:
-        raise RuntimeError("persisted search is missing its authoritative run UID")
-    run = project.run(str(run_uid))
-    candidate_records = search.candidates().records()
-    _, identities, pareto_population_size = _validate_candidate_population(
-        candidate_records,
-        run_uid=str(run_uid),
-    )
-    search_identity = str(getattr(search.record, "search_identity", None) or "")
-    if not search_identity:
-        raise RuntimeError("persisted search is missing its scientific identity")
-    expected_surface_uids = {
-        "surface_a": str(getattr(surface_a, "project_slab_uid_full", None) or ""),
-        "surface_b": str(getattr(surface_b, "project_slab_uid_full", None) or ""),
-    }
-    if not all(expected_surface_uids.values()):
-        raise RuntimeError(
-            "project-selected qualification surfaces are missing authoritative UIDs"
-        )
-    run_spec, progress = _validate_persisted_run(
-        run,
-        expected_search_identity=search_identity,
-        expected_settings=settings.to_dict(),
-        expected_surface_uids=expected_surface_uids,
-        candidate_count=len(candidate_records),
-    )
-    implementation = str(run_spec["implementation"])
+    search = search_interfaces(surface_a, surface_b, settings=settings)
+    name = "public_api_lattice_match_qualification"
+    with open_project(project_dir) as project:
+        project.save(search, name=name)
+        content_id = project.lineage(name).root_content_id
+    with open_project(project_dir) as project:
+        reopened = project.load(name)
+        if project.lineage(reopened).root_content_id != content_id:
+            raise RuntimeError("Reopened search snapshot content identity changed")
+    if not reopened.complete or not reopened.verify_identity() or not reopened.candidates:
+        raise RuntimeError("Reopened search lacks a complete validated candidate population")
+    if (reopened.scientific_id != search.scientific_id or reopened.requested_settings != settings
+            or reopened.surface_a.scientific_id != surface_a.scientific_id
+            or reopened.surface_b.scientific_id != surface_b.scientific_id):
+        raise RuntimeError("Reopened search inputs or scientific identity changed")
+    candidate_records = reopened.candidates
+    identities = [_validate_pair_identity(candidate.pair_identity) for candidate in candidate_records]
+    if len({tuple(item["primitive_pair_key"]) for item in identities}) != len(identities):
+        raise RuntimeError("Duplicate exact pair identities")
+    if any(candidate.pareto_population_size != reopened.n_admitted for candidate in candidate_records):
+        raise RuntimeError("Inconsistent Pareto population evidence")
+    if reopened.audit["implementation"] != PUBLIC_MATCH_IMPLEMENTATION:
+        raise RuntimeError("Unexpected matching implementation")
 
     key_versions = sorted({identity["key_version"] for identity in identities})
     policies = sorted(
@@ -368,41 +322,32 @@ def run_public_api_qualification(
         }
     )
     return {
-        "schema": PUBLIC_API_QUALIFICATION_SCHEMA,
-        "implementation": implementation,
+        "schema": "calm.public_api_match_qualification/v3",
+        "implementation": reopened.audit["implementation"],
         "project_path": str(project_dir),
-        "public_entry_point": "Project.search_interfaces",
-        "retired_top_level_entry_points_absent": True,
+        "public_entry_point": "calm.search_interfaces",
         "settings": settings.to_dict(),
-        "search_name": search.name,
-        "search_identity": search_identity,
-        "search_run_uid": str(run_uid),
-        "search_status": run.status,
-        "run_spec_schema_version": int(run_spec["schema_version"]),
-        "run_progress_phase": str(progress["phase"]),
-        "run_progress_candidate_count": int(progress["n_candidates"]),
+        "search_name": name,
+        "search_identity": reopened.scientific_id,
+        "snapshot_content_id": content_id,
         "candidate_count": len(candidate_records),
-        "candidate_identity_algorithm": PUBLIC_MATCH_IMPLEMENTATION,
         "pair_key_versions": key_versions,
         "pair_identity_policies": [list(policy) for policy in policies],
         "pair_identity_sha256": pair_identity_digest(identities),
-        "surface_symmetry_mode": run_spec["settings"]["surface_symmetry_mode"],
-        "resolved_surface_symmetry_status": (
-            "qualified_by_coupled_kernel_not_duplicated_in_public_run_progress"
-        ),
-        "pareto_population_size": pareto_population_size,
+        "surface_symmetry_mode": reopened.settings.surface_symmetry_mode,
+        "pareto_population_size": reopened.n_admitted,
         "retained_count": len(candidate_records),
     }
 
 
 def _default_structure_path(name: str) -> Path:
     repository_root = Path(__file__).resolve().parents[2]
-    return repository_root / "examples" / "Structures" / name
+    return repository_root / "examples" / "recipes" / "Structures" / name
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Qualify the current project-centered CALM public search API."
+        description="Qualify the standalone search and snapshot public API."
     )
     parser.add_argument("--project", default="public_api_qualification.calm")
     parser.add_argument("--out", default="public_api_qualification.json")

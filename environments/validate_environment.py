@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import argparse
-from importlib import metadata, util
+from importlib import import_module, metadata, util
 import json
 import os
 from pathlib import Path
@@ -73,6 +73,18 @@ def _check_distribution_imports(
                 name=f"distribution:{distribution}",
                 passed=False,
                 detail="distribution metadata is not installed",
+            )
+            continue
+        if distribution == "spglib":
+            try:
+                runtime = getattr(import_module(import_name), "__version__", None)
+            except (ImportError, OSError) as exc:
+                runtime = str(exc)
+            _check(
+                checks,
+                name="distribution:spglib",
+                passed=version == runtime == "2.8.0",
+                detail=f"installed {version}, imported {runtime}; required spglib==2.8.0",
             )
             continue
         available = _module_available(import_name)
@@ -198,11 +210,14 @@ def _check_calm_installation(
     try:
         with tempfile.TemporaryDirectory(prefix="calm-environment-") as tmp:
             project_path = Path(tmp) / "environment-check.calm"
-            created = calm.open_project(project_path)
-            created.summary()
-            reopened = calm.open_project(project_path)
-            reopened.summary()
-            passed = created.path == project_path and reopened.path == project_path
+            with calm.open_project(project_path) as created:
+                initial = created.summary()
+            with calm.open_project(project_path, read_only=True) as reopened:
+                passed = (
+                    reopened.path == project_path.resolve()
+                    and initial == reopened.summary()
+                    and initial["names"] == reopened.materials().count() == 0
+                )
     except Exception as exc:  # pragma: no cover - exercised in real environments.
         _check(
             checks,
@@ -215,7 +230,7 @@ def _check_calm_installation(
             checks,
             name="calm:project-smoke",
             passed=passed,
-            detail="disposable project created and reopened",
+            detail="disposable project summary and read-only inventory checked",
         )
 
 
@@ -294,10 +309,6 @@ def validate_environment(
     _check_distribution_imports(
         checks, dependency_profiles["base"]["imports"]
     )
-    if selected_profile in {"science", "provider"}:
-        _check_distribution_imports(
-            checks, dependency_profiles["science"]["imports"]
-        )
 
     expected_environment: str | None = None
     if provider is not None:
@@ -311,9 +322,13 @@ def validate_environment(
         )
         _check_any_import(checks, provider_profile["import_any"])
 
+    project_smoke = (
+        bool(validation["project_smoke"])
+        and _module_available("sqlalchemy")
+    )
     _check_calm_installation(
         checks,
-        project_smoke=bool(validation["project_smoke"]),
+        project_smoke=project_smoke,
     )
     if provider is not None:
         _check_provider_registry(checks, provider)

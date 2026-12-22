@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
+from calm.math2d import paired_lattice
 from calm.math2d._exact_rank2 import (
     clear_exact_rank2_caches,
     exact_matrix2_tuple,
@@ -63,6 +65,47 @@ def test_scalar_common_right_matches_reference_for_random_rank_two_pairs() -> No
         assert production.pivot_rows == reference.pivot_rows
         assert production.key == reference.key
         checked += 1
+
+
+def test_common_right_reduces_every_tied_minimum_and_no_larger_prefix(monkeypatch) -> None:
+    source = (1, 0, 0, 1, -1, 1, 1, 1)
+    reduced = []
+
+    def record(pivot):
+        reduced.append(pivot)
+        return hnf2_col_with_transform_tuple(pivot)
+
+    _clear_paired_lattice_caches()
+    monkeypatch.setattr(paired_lattice, "hnf2_col_with_transform_tuple", record)
+    actual = _canonicalize_common_right_rank2_tuple(source)
+    expected = reference_common_right(source)
+    # Only pivots (1, 3) and (2, 3) yield a negative leading entry.
+    assert reduced == [(0, 1, 1, 1), (-1, 1, 1, 1)]
+    assert actual.key == expected.key
+    assert actual.right_transform == expected.right_transform
+    assert actual.pivot_rows == expected.pivot_rows
+
+
+def test_common_right_zero_rows_and_range_boundary_match_exhaustive_reference() -> None:
+    limit = paired_lattice._SAFE_PIVOT_ENTRY
+    for source in (
+        (0, 0, 0, 0, 3, -6, 1, 1),
+        (3, -6, 0, 0, 1, 1, 0, 0),
+        (limit, 1, 0, 1, -1, 0, 1, 1),
+        (limit + 1, 1, 0, 1, -1, 0, 1, 1),
+    ):
+        actual = _canonicalize_common_right_rank2_tuple(source)
+        expected = reference_common_right(source)
+        assert actual.key == expected.key
+        assert actual.right_transform == expected.right_transform
+        assert actual.pivot_rows == expected.pivot_rows
+
+
+def test_common_right_checks_overflow_even_on_a_losing_pivot() -> None:
+    n = 2 * paired_lattice._SAFE_PIVOT_ENTRY + 2
+    # Pivot (2, 3) loses on its leading entry but has HNF diagonal n² - 1.
+    with pytest.raises(OverflowError, match="hnf2_col_with_transform"):
+        _canonicalize_common_right_rank2_tuple((1, 0, 0, 1, n, 1, 1, n))
 
 
 def test_public_array_results_are_fresh_when_scalar_results_are_cached() -> None:

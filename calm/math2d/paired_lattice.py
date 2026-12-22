@@ -20,6 +20,7 @@ import numpy as np
 from ._exact_rank2 import (
     Matrix2Tuple,
     Matrix4x2Tuple,
+    _extended_gcd,
     det2_tuple,
     ensure_np_int_tuple,
     exact_matrix2_tuple,
@@ -30,7 +31,12 @@ from ._exact_rank2 import (
 )
 from .normal_forms import hnf2_col_with_transform
 
-_IDENTITY_2D = np.eye(2, dtype=np.int_)
+_IDENTITY_2D: Matrix2Tuple = (1, 0, 0, 1)
+_PIVOT_ROWS = tuple(combinations(range(4), 2))
+# For a pivot P with entries bounded by m, its column HNF H has entries
+# at most |det(P)| <= 2m². Thus U = P^-1 H has entries at most 2m and
+# every entry of the full pair M @ U is bounded by 4m².
+_SAFE_PIVOT_ENTRY = isqrt(np.iinfo(np.int_).max // 4)
 # Small bounded working set: common-right candidates have strong local reuse.
 _COMMON_RIGHT_CACHE_SIZE = 512
 
@@ -41,6 +47,16 @@ class PrimitivePairFactorization2D:
 
     primitive_matrix: np.ndarray
     source_right_factor: np.ndarray
+    repeat_index: int
+    maximal_minors: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _PrimitivePairFactorizationTuple:
+    """Exact immutable factors for use inside the coupled search."""
+
+    primitive_matrix: Matrix4x2Tuple
+    source_right_factor: Matrix2Tuple
     repeat_index: int
     maximal_minors: tuple[int, ...]
 
@@ -66,25 +82,23 @@ class _CommonRightCanonicalizationTuple:
 
 
 def _maximal_minors_tuple(matrix: Matrix4x2Tuple) -> tuple[int, ...]:
-    minors: list[int] = []
-    for first, second in combinations(range(4), 2):
-        first_offset = 2 * first
-        second_offset = 2 * second
-        minor = (
-            matrix[first_offset] * matrix[second_offset + 1]
-            - matrix[first_offset + 1] * matrix[second_offset]
-        )
-        minors.append(minor)
-    return tuple(minors)
+    # Preserve lexicographic row-pair order, including the signs.
+    a, b, c, d, e, f, g, h = matrix
+    return (
+        a * d - b * c, a * f - b * e, a * h - b * g,
+        c * f - d * e, c * h - d * g, e * h - f * g,
+    )
 
 
-def _determinantal_divisor_tuple(matrix: Matrix4x2Tuple) -> int:
-    divisor = 0
-    for minor in _maximal_minors_tuple(matrix):
-        divisor = gcd(divisor, abs(minor))
+def _divisor_from_minors(minors: tuple[int, ...]) -> int:
+    divisor = gcd(*minors)
     if divisor == 0:
         raise ValueError("matrix must have rank two")
     return divisor
+
+
+def _determinantal_divisor_tuple(matrix: Matrix4x2Tuple) -> int:
+    return _divisor_from_minors(_maximal_minors_tuple(matrix))
 
 
 def _exact_right_divide_tuple(
@@ -112,25 +126,42 @@ def _exact_right_divide_tuple(
 def _canonicalize_common_right_rank2_tuple(
     source: Matrix4x2Tuple,
 ) -> _CommonRightCanonicalizationTuple:
-    ensure_np_int_tuple(
-        source,
-        name="canonicalize_common_right_rank2(matrix)",
+    bounded = max(map(abs, source)) <= _SAFE_PIVOT_ENTRY
+    if not bounded:
+        ensure_np_int_tuple(source, name="canonicalize_common_right_rank2(matrix)")
+
+    rows = source[:2], source[2:4], source[4:6], source[6:8]
+    # For a nonsingular pivot P ending in (c, d), the first column of U
+    # must be sign(det(P)) * (d, -c) / gcd(c, d). Compare the first entry
+    # of M @ U exactly before computing any remaining entries. A zero row
+    # cannot participate in a nonsingular pivot.
+    x, y = rows[0]
+    projections = tuple(
+        (x * d - y * c) // gcd(c, d) if c or d else 0 for c, d in rows
     )
+    pivots = []
+    minimum = None
+    for first, second in _PIVOT_ROWS:
+        pivot = rows[first] + rows[second]
+        determinant = det2_tuple(pivot)
+        if determinant == 0:
+            continue
+        # Outside the proven bound, evaluate even losing pivots so their
+        # original HNF and witness overflow checks still run.
+        if bounded:
+            leading = projections[second] if determinant > 0 else -projections[second]
+            if minimum is None or leading < minimum:
+                minimum = leading
+                pivots.clear()
+            elif leading > minimum:
+                continue
+        pivots.append((first, second, pivot))
+
     best_key: Matrix4x2Tuple | None = None
     best_transform: Matrix2Tuple | None = None
     best_pivot: tuple[int, int] | None = None
 
-    for first, second in combinations(range(4), 2):
-        first_offset = 2 * first
-        second_offset = 2 * second
-        pivot: Matrix2Tuple = (
-            source[first_offset],
-            source[first_offset + 1],
-            source[second_offset],
-            source[second_offset + 1],
-        )
-        if det2_tuple(pivot) == 0:
-            continue
+    for first, second, pivot in pivots:
         _pivot_hnf, right_transform = hnf2_col_with_transform_tuple(pivot)
         transformed = right_multiply_rows_tuple(source, right_transform)
         if best_key is None or transformed < best_key:
@@ -145,14 +176,15 @@ def _canonicalize_common_right_rank2_tuple(
         raise RuntimeError("common-right witness is not unimodular")
     if right_multiply_rows_tuple(source, best_transform) != best_key:
         raise RuntimeError("common-right witness reconstruction failed")
-    ensure_np_int_tuple(
-        best_key,
-        name="canonicalize_common_right_rank2(canonical_matrix)",
-    )
-    ensure_np_int_tuple(
-        best_transform,
-        name="canonicalize_common_right_rank2(right_transform)",
-    )
+    if not bounded:
+        ensure_np_int_tuple(
+            best_key,
+            name="canonicalize_common_right_rank2(canonical_matrix)",
+        )
+        ensure_np_int_tuple(
+            best_transform,
+            name="canonicalize_common_right_rank2(right_transform)",
+        )
 
     return _CommonRightCanonicalizationTuple(
         canonical_matrix=best_key,
@@ -253,6 +285,54 @@ def canonicalize_common_right_rank2(
     )
 
 
+def _row_hnf_factor(source: Matrix4x2Tuple, repeat_index: int) -> Matrix2Tuple:
+    """Recover the row lattice basis ((a, 0), (b, d)) directly.
+
+    The second coordinates generate dZ. Track a Bézout combination giving
+    (b, d) while finding their gcd. The row lattice has index a*d equal
+    to the gcd of the maximal minors, so reducing b modulo a fixes the
+    unique row HNF used by the source-to-primitive factorization.
+    """
+
+    if repeat_index > np.iinfo(np.int_).max:
+        raise OverflowError("index is outside the supported np.int_ range")
+    b = d = 0
+    for offset in range(0, 8, 2):
+        x, y = source[offset], source[offset + 1]
+        if y == 0:
+            continue
+        d, left, right = _extended_gcd(d, y)
+        b = left * b + right * x
+        if d == 1:
+            break
+    a = repeat_index // d
+    return a, 0, b % a, d
+
+
+def _primitiveize_pair_tuple_2d(
+    source: Matrix4x2Tuple,
+) -> _PrimitivePairFactorizationTuple:
+    """Factor a validated integer pair without materializing array witnesses."""
+
+    source_minors = _maximal_minors_tuple(source)
+    repeat_index = _divisor_from_minors(source_minors)
+    if repeat_index == 1:
+        return _PrimitivePairFactorizationTuple(
+            source, _IDENTITY_2D, 1, source_minors
+        )
+
+    factor = _row_hnf_factor(source, repeat_index)
+    if det2_tuple(factor) != repeat_index:
+        raise RuntimeError("primitive right-factor determinant mismatch")
+    # Exact division also checks representability and reconstruction.
+    primitive = _exact_right_divide_tuple(source, factor)
+    if primitive is None or _determinantal_divisor_tuple(primitive) != 1:
+        raise RuntimeError("no exact primitive factorization was found")
+    return _PrimitivePairFactorizationTuple(
+        primitive, factor, repeat_index, source_minors
+    )
+
+
 def primitiveize_pair_matrix_2d(
     matrix: np.ndarray,
 ) -> PrimitivePairFactorization2D:
@@ -261,48 +341,13 @@ def primitiveize_pair_matrix_2d(
         matrix,
         name="primitiveize_pair_matrix_2d(matrix)",
     )
-    source_minors = _maximal_minors_tuple(source)
-    repeat_index = _determinantal_divisor_tuple(source)
-
-    if repeat_index == 1:
-        return PrimitivePairFactorization2D(
-            primitive_matrix=tuple_to_int_array(
-                source,
-                shape=(4, 2),
-                name="primitiveize_pair_matrix_2d(primitive_matrix)",
-            ),
-            source_right_factor=_IDENTITY_2D.copy(),
-            repeat_index=1,
-            maximal_minors=source_minors,
-        )
-
-    for factor_array in enumerate_row_hnf_2d_by_index(repeat_index):
-        factor = exact_matrix2_tuple(
-            factor_array,
-            name="primitiveize_pair_matrix_2d(source_right_factor)",
-        )
-        primitive = _exact_right_divide_tuple(source, factor)
-        if primitive is None:
-            continue
-        if _determinantal_divisor_tuple(primitive) != 1:
-            continue
-        if right_multiply_rows_tuple(primitive, factor) != source:
-            raise RuntimeError("primitive factorization reconstruction failed")
-        if abs(det2_tuple(factor)) != repeat_index:
-            raise RuntimeError("primitive right-factor determinant mismatch")
-
-        return PrimitivePairFactorization2D(
-            primitive_matrix=tuple_to_int_array(
-                primitive,
-                shape=(4, 2),
-                name="primitiveize_pair_matrix_2d(primitive_matrix)",
-            ),
-            source_right_factor=np.asarray(factor, dtype=np.int_).reshape(2, 2),
-            repeat_index=repeat_index,
-            maximal_minors=source_minors,
-        )
-
-    raise RuntimeError("no exact primitive factorization was found")
+    result = _primitiveize_pair_tuple_2d(source)
+    return PrimitivePairFactorization2D(
+        primitive_matrix=np.asarray(result.primitive_matrix, dtype=np.int_).reshape(4, 2),
+        source_right_factor=np.asarray(result.source_right_factor, dtype=np.int_).reshape(2, 2),
+        repeat_index=result.repeat_index,
+        maximal_minors=result.maximal_minors,
+    )
 
 
 def _clear_paired_lattice_caches() -> None:

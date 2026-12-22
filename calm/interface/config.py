@@ -212,6 +212,7 @@ class InterfaceBuildConfig:
 
     z_padding: float = 1.5
     vacuum_padding: float | None = None
+    periodic_gap: float | None = None
     translation_frac: tuple[float, float] = (0.0, 0.0)
     translation_round_decimals: int = 8
 
@@ -228,6 +229,17 @@ class InterfaceBuildConfig:
                 self.vacuum_padding,
             )
             object.__setattr__(self, "vacuum_padding", vacuum)
+        if self.periodic_gap is not None:
+            periodic_gap = _finite_nonnegative_build_float(
+                "InterfaceBuildConfig.periodic_gap",
+                self.periodic_gap,
+            )
+            object.__setattr__(self, "periodic_gap", periodic_gap)
+        if self.vacuum_padding is not None and self.periodic_gap is not None:
+            raise ValueError(
+                "InterfaceBuildConfig cannot combine legacy vacuum_padding "
+                "with periodic_gap."
+            )
 
         translation = _finite_build_translation(self.translation_frac)
         object.__setattr__(self, "translation_frac", translation)

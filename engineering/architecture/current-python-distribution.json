@@ -15,6 +15,7 @@
       "PKG-INFO",
       "SOURCES.txt",
       "dependency_links.txt",
+      "entry_points.txt",
       "not-zip-safe",
       "requires.txt",
       "top_level.txt"
@@ -59,6 +60,7 @@
       "METADATA",
       "RECORD",
       "WHEEL",
+      "entry_points.txt",
       "licenses/LICENSE",
       "licenses/NOTICE",
       "top_level.txt"

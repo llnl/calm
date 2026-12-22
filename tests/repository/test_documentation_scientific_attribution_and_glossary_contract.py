@@ -8,19 +8,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-CONTRACT = ROOT / "engineering" / "architecture" / "current-documentation-site.json"
+CONTRACT = ROOT / "engineering" / "architecture" / "historical-markdown-site.json"
 
 
 def _contract() -> dict[str, object]:
     return json.loads(CONTRACT.read_text(encoding="utf-8"))
 
 
-def test_understand_section_has_five_canonical_scientific_chapters() -> None:
+def test_theory_has_overview_seven_scientific_chapters_and_derivation() -> None:
     expected = {
+        "overview.md",
+        "index.md",
         "surface-models.md",
+        "molecular-cuts.md",
         "surface-supercells.md",
         "coherent-matching.md",
         "strain-registry.md",
+        "oblique-matching.md",
         "energetics.md",
     }
     assert {path.name for path in (DOCS / "understand").glob("*.md")} == expected
@@ -44,7 +48,7 @@ def test_terminology_and_conventions_have_separate_compact_owners() -> None:
     assert (DOCS / "reference" / "units-conventions.md").is_file()
 
 
-def test_scientific_pages_are_implemented_in_g5() -> None:
+def test_scientific_chapters_cite_sources() -> None:
     entries: list[dict[str, object]] = []
 
     def collect(rows: list[dict[str, object]]) -> None:
@@ -56,7 +60,10 @@ def test_scientific_pages_are_implemented_in_g5() -> None:
 
     collect(_contract()["navigation"])
     scientific = [row for row in entries if str(row["path"]).startswith("understand/")]
-    assert len(scientific) == 5
+    overview, *scientific, derivation = scientific
+    assert overview["path"] == "understand/overview.md"
+    assert derivation["path"] == "understand/index.md"
+    assert len(scientific) == 7
     assert {row["phase"] for row in scientific} == {"G5"}
     for row in scientific:
         text = (DOCS / row["path"]).read_text(encoding="utf-8")

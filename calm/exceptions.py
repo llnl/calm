@@ -13,8 +13,25 @@ refactor, exceptions are consolidated here.
 from __future__ import annotations
 
 
+class WorkflowError(Exception):
+    """Base for documented CALM workflow failures.
+
+    Catch a specific subclass to recover from one condition. This base also
+    covers persistence failures, so it does not imply that retrying is safe.
+    Ordinary argument, lookup and filesystem errors keep their Python types.
+    """
+
+
 class CALMError(Exception):
-    """Base class for all calm exceptions."""
+    """Internal scientific errors, including failures of invariants."""
+
+
+class UnsupportedOperationError(CALMError, WorkflowError, ValueError):
+    """The operation does not support the requested scientific state or capability."""
+
+
+class IncompatibleReferenceError(CALMError, WorkflowError, ValueError):
+    """Thermodynamic reference evidence does not match the target or convention."""
 
 
 class SymmetryError(CALMError):
@@ -53,6 +70,31 @@ class EnergyError(CALMError):
 
 class ProjectError(CALMError):
     """Raised when project/provenance operations fail."""
+
+
+class CalmPublicAPIError(WorkflowError):
+    """Base class for documented API-level failures."""
+
+
+class CalmDependencyError(ImportError, CalmPublicAPIError):
+    """Raised when an optional dependency is required for a requested operation."""
+
+
+class CalmNoCandidatesError(CalmPublicAPIError):
+    """Raised when a workflow explicitly requires at least one candidate."""
+
+
+class AmbiguousProjectQueryError(CalmPublicAPIError):
+    """Retained for documented query ambiguity typing."""
+
+
+class SearchIdentityConflictError(CalmPublicAPIError, ValueError):
+    """A saved search name conflicts with a different search declaration."""
+
+
+class SearchEnumerationAuditUnavailableError(CalmPublicAPIError, LookupError):
+    """A requested search audit is unavailable in the stored snapshot."""
+
 
 
 class OptionalDependencyError(CALMError, ImportError):
@@ -137,7 +179,7 @@ def optional_dependency_error(
     extra: str | None = None,
     symbol: str | None = None,
 ) -> OptionalDependencyError:
-    """Create a standardized error for missing optional dependencies."""
+    """Create a standardized error for missing dependencies."""
 
     missing_values = [missing] if isinstance(missing, str) else list(missing)
     modules: list[str] = []
@@ -146,17 +188,24 @@ def optional_dependency_error(
         if module and module not in modules:
             modules.append(module)
 
-    if (extra or "").strip().lower() == "science":
+    science_runtime = (extra or "").strip().lower() == "science"
+    if science_runtime:
         for module in ("ase", "spglib"):
             if module not in modules:
                 modules.append(module)
 
     missing_pretty = ", ".join(f"`{module}`" for module in modules) or "(unknown)"
     symbol_note = f" for {symbol}" if symbol else ""
-    if extra:
+    if science_runtime:
+        message = (
+            f"Required dependencies are unavailable{symbol_note}: {missing_pretty}. "
+            "Check the active Python environment and reinstall CALM from the "
+            "checkout or wheel."
+        )
+    elif extra:
         message = (
             f"Optional dependencies are missing{symbol_note}. "
-            f"Install CALM with `pip install calm[{extra}]`, or install "
+            f'From the CALM checkout, run `python -m pip install ".[{extra}]"`, or install '
             f"{missing_pretty} directly."
         )
     else:
@@ -167,3 +216,7 @@ def optional_dependency_error(
             "and retry."
         )
     return OptionalDependencyError(message)
+
+
+class ProjectPersistenceError(CalmPublicAPIError):
+    """Raised when a directory-backed project cannot be opened safely."""

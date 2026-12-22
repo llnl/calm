@@ -1,197 +1,112 @@
-# CALM: Canonicalized Affine-invariant Lattice Matching for Interface Modeling
+# CALM
 
-**CALM builds deterministic, symmetry-aware coherent solid-solid interface
-models and preserves the scientific workflow that produced them.**
+**This branch contains unreleased CALM 2.0 development.** For the stable
+version, use the [v1.0.0 tag on GitHub](https://github.com/llnl/calm/tree/v1.0.0).
+Read the [migration guide](sphinx-manual/source/migration.rst) before moving
+a 1.0 study to 2.0.
 
-Starting from bulk crystal structures and explicit surface choices, CALM can
-search symmetry-distinct commensurate surface cells, partition coherent strain,
-construct atomistic interfaces, connect optional relaxation and energetic
-analysis, and persist settings, identities, outputs, failures, and lineage in a
-reopenable project.
+CALM searches coherent solid–solid interfaces from explicit bulk structures
+and surface terminations. Standalone operations cover bulk optimization,
+surface generation, candidate search, periodic bicrystal construction, strain
+partitioning, registry refinement, relaxation, and reference-based energetics.
+Snapshot projects are optional.
 
-This README is the repository entry point. CALM has a **single public API**
-centered on `calm.open_project` and the typed `Project` object; detailed methods,
-scientific assumptions, and support boundaries are documented separately.
+## Choose and follow a Cu/Ni interface
 
-| | |
-| --- | --- |
-| **Status** | Stable release |
-| **Version** | `1.0.0` |
-| **Python** | 3.10-3.12 |
-| **Installation** | Source checkout |
-| **Project compatibility** | Current format only; preserve and regenerate older incompatible projects |
-| **License** | MIT |
-
-## Try CALM
-
-The recommended first experience uses the baseline science environment and does
-not require a calculator:
+Install once from the checkout root with Python 3.11 or 3.12 in an
+activated environment. Skip installation if the matching wheel is installed.
 
 ```bash
-conda env create -f environments/calm-science.yml
-conda activate calm-science
-python -m pip install -e . --no-deps
-python environments/validate_environment.py --profile science
-python examples/tutorials/first_interface.py \
-  --work-dir examples/work/first-interface --reset
+python -m pip install .
 ```
 
-The tutorial loads package-owned LiF and Li2O structures through
-`calm.tutorial_structure`, selects explicit `(100)` terminations, searches for
-commensurate surface cells, and writes:
-
-```text
-examples/work/first-interface/first-interface.calm/  # reopenable scientific project
-examples/work/first-interface/outputs/               # interface, table, and run summary
-```
-
-The resulting interface is **constructed and unrelaxed**. It is a geometric
-starting structure, not an energetic or thermodynamic prediction.
-
-Continue with [Build your first interface](docs/learn/first-interface.md) for
-the public API, interpretation, and limits of each step. CALM never silently
-chooses among multiple saved surface terminations.
-
-## Workflow at a glance
-
-```text
-bulk structures and explicit surface terminations
-  -> symmetry-distinct commensurate interface candidates
-  -> coherent strain partitioning and interface construction
-  -> registry refinement, relaxation, and energetic references
-  -> datasets, campaigns, and reproducibility records
-```
-
-The first tutorial stops after interface construction. Three independent,
-canonical programs under `examples/tutorials/` provide the intended learning
-path: construct one interface, compare candidates on the Pareto front, then add
-ASE-EMT refinement, relaxation, and explicit energy references. The ten
-numbered scripts under [`examples/`](examples/README.md) remain the complete
-sequential demonstration workflow.
-
-## Find the right documentation
-
-- **Install CALM:** choose the base, science, or calculator-provider environment in [Install CALM](docs/install.md).
-- **Learn CALM:** follow the three-part sequence beginning with [Build your first interface](docs/learn/first-interface.md).
-- **Use CALM:** open the workflow chapter for [projects](docs/use/projects.md), [surfaces](docs/use/surfaces.md), [searches](docs/use/searches.md), [construction and refinement](docs/use/build-refine.md), or [datasets and campaigns](docs/use/datasets-campaigns.md).
-- **Understand the science:** begin with [Surface models](docs/understand/surface-models.md) and continue through coherent matching, strain, registry, relaxation, and energetics.
-- **Look something up:** use the [public API](docs/reference/public-api.md), [supported scope](docs/reference/supported-scope.md), [calculator support](docs/reference/calculator-support.md), or troubleshooting pages.
-- **Run the complete demonstration:** use the numbered [examples](examples/README.md).
-
-The [documentation home](docs/index.md) is the entry point for the user manual.
-Its Learn, Use CALM, Understand, and Reference paths separate guided learning,
-task execution, scientific interpretation, and exact lookup. The remaining
-publication gate is the final strict build and clean-environment verification.
-
-## Installation alternatives
-
-### Import-light base package
-
-For project creation, reopening, queries, and reproducibility manifests without
-atomistic construction dependencies:
+From the checkout root, enter the first script folder.
 
 ```bash
-python -m pip install -e .
-python environments/validate_environment.py --profile base
+cd examples/in_memory
+python 01_choose_surfaces.py
+python 02_choose_a_match.py
+python 03_build_and_export.py
+python 04_compare_orientations.py
 ```
 
-The base package requires only NumPy and SQLAlchemy. Atomistic geometry,
-crystallography, and matching require the science environment used by the
-geometry tutorials.
+Choose the signed diagonal correspondence among two tied matches.
+Inspect the 28-atom cell in `outputs/selected/POSCAR` from `examples/in_memory/`.
+Lesson 04 compares 189 matches under a 30-atom budget. Inspect
+`outputs/orientations/all.png` and the tied choices in `front.csv`.
+The [project sequence](examples/with_project/README.md) follows the
+28-atom model across separate processes, from two saved searches to
+four ordered pairs and optional EMT refinement. See [optional snapshot workflows](sphinx-manual/source/projects.rst),
+[all examples](examples/README.md) and the [tutorial downloads](sphinx-manual/source/cu-ni.rst).
 
-### Calculator-provider environments
+## Documentation
 
-Registered calculator families are `ase`, `chgnet`, `grace`, `mace`, and
-`lammps`. Registration, dependency availability, qualification evidence, and
-scientific suitability are separate concerns.
+The [Sphinx manual](sphinx-manual/README.md) is the sole documentation
+source. Use its instructions to build, preview, and check documentation
+changes.
 
-The baseline `ase` and `lammps` boundaries start from `calm-science.yml`;
-LAMMPS additionally requires an external runtime and compatible potential
-files. CALM maintains one source-checkout recipe for each registered pip-managed
-ML provider. For example:
+## Installation and calculator providers
 
-```bash
-conda env create -f environments/calm-grace.yml
-conda activate calm-grace
-python -m pip install -e . --no-deps
-python environments/validate_environment.py --provider grace
+A standard install provides NumPy, SciPy, ASE, spglib, SQLAlchemy, pandas,
+and Matplotlib. The same installation supports in-memory calculations,
+saved projects, tables, and plots. Creating a project is optional.
+
+See [installation](sphinx-manual/source/install.rst) for a local wheel or
+a Conda environment for the source checkout. The source environment
+file is not a published Conda package.
+
+The `grace`, `mace`, and `chgnet` extras remain available for their
+respective calculator providers. ASE provides EMT in the standard install.
+LAMMPS also requires an external runtime and parameter files. The `dev`
+extra adds development, test, and documentation tooling.
+
+## Find documentation
+
+- Getting started with [first interface](sphinx-manual/source/first-interface.rst), [compare candidates](sphinx-manual/source/compare.rst), [refine, relax, evaluate](sphinx-manual/source/adhesion.rst).
+- User guide for [materials](sphinx-manual/source/materials.rst), [surfaces](sphinx-manual/source/surfaces.rst), [searches](sphinx-manual/source/matching.rst), [build/refine](sphinx-manual/source/building.rst), [relax/evaluate](sphinx-manual/source/energies.rst), [projects](sphinx-manual/source/projects.rst).
+- [Theory and algorithms](sphinx-manual/source/overview.rst) including [coherent matching](sphinx-manual/source/matching.rst), [strain and registry](sphinx-manual/source/strain.rst), [energetics](sphinx-manual/source/energies.rst) and a [worked LiF/Li₂O derivation](sphinx-manual/source/derivation.rst).
+
+Use ASE structures directly:
+
+```python
+import calm
+
+material = calm.Material.from_ase(calm.tutorial_structure("lif"))
+surfaces = calm.generate_surfaces(material, miller=(1, 0, 0), layers=4)
+surface = surfaces.one(termination_top="LiF", termination_shift=0)
 ```
 
-The maintained ML-provider recipes are `calm-chgnet.yml`, `calm-grace.yml`, and
-`calm-mace.yml`. They are maintained environment definitions derived from
-`pyproject.toml`, not lock files or evidence that a model is scientifically
-appropriate. See the
-[source-environment guide](environments/README.md), [calculator provider support
-matrix](docs/reference/calculator-support.md), and [conda package
-notes](conda-recipe/README.md).
+CALM constructs a periodic bicrystal with two specified contact separations
+and no external vacuum. Isolated reference slabs use vacuum separately. Raw
+total energy, interface excess energy, work of separation, and work of adhesion
+are different quantities with distinct reference states and normalization.
+They require a suitable identified calculator and compatible converged
+structures; availability or convergence is not scientific validation.
 
-A package-registry installation command is not documented yet. The tagged Git
-source is currently the supported repository distribution; wheel, source-
-distribution, and conda-package workflows are not yet the documented user
-installation path.
+Legacy project databases are unsupported. CALM rejects incompatible databases
+without migrating or modifying them. Create a new snapshot project and rerun
+from retained scientific inputs.
 
-## Scientific and execution boundaries
+See [installation](sphinx-manual/source/install.rst), [the user guide](sphinx-manual/source/index.rst), and the
+[generated API reference](sphinx-manual/source/api.rst). The source checkout
+targets Python 3.11–3.12 on macOS arm64 and Linux x86-64.
+CALM is licensed under the MIT license.
 
-Geometric suitability does not establish thermodynamic, mechanical, or kinetic
-stability. CALM does not silently choose surface terminations, calculators,
-reference states, or thermodynamic conventions. Real relaxation and energy
-workflows require a user-supplied calculator appropriate for the material
-system.
+CALM requires `spglib==2.8.0`. Projects saved
+with a different spglib version may fail to reopen. CALM does not migrate them.
 
-Calculated thermodynamic references require fixed-cell relaxed interfaces. The
-supported workflow includes strained-bulk references, unrelaxed isolated-surface
-references, and independently relaxed fixed-cell surface references for work of
-adhesion. CALM does not fabricate missing reference energies.
+## Unreleased
 
-Surface characterization does not infer polarity, oxidation states, dipoles,
-surface energies, or scientific termination rankings. Broader
-scientific-analysis workflows such as bonding, reconstruction, defects, and
-charge-transfer analysis remain outside the current scope.
+The default installation includes dependencies for interface construction,
+saved projects, pandas tables, and Matplotlib plots. Development tools and
+machine-learning calculator providers remain separate.
 
-CALM executes **synchronously** in the calling process; it does not contain a
-task queue or background worker. The complete capability and limitation
-inventory is maintained on the [supported scope](docs/reference/supported-scope.md) page
-rather than repeated here.
+[Moving from 1.0 to 2.0](sphinx-manual/source/migration.rst) describes the
+standalone scientific API, optional snapshot projects and the change from
+boundary vacuum to a second periodic contact. Preserve 1.0 projects with
+their original environment.
 
-## Development and support
-
-Install the development and science dependencies from the repository root:
-
-```bash
-python -m pip install -e ".[dev,science]"
-```
-
-Run the primary local gates with:
-
-```bash
-git diff --check
-python -m ruff check .
-pytest -q
-python -m pytest -q
-python -m mkdocs build --strict
-```
-
-The public API consistency checks and other qualification reports under
-`engineering/qualification/` are maintainer-controlled evidence. Documentation
-changes do not by themselves broaden the reviewed workflow scope. Report
-concrete defects through the project [issue tracker](https://czgitlab.llnl.gov/weitzner/calm/-/issues).
-
-## Contributing
-
-Contributing to CALM is straightforward. Fork the repository, make your updates, and submit a pull request.
-
-Note, your PR must:
-
-1. Make develop the destination branch
-2. Pass CALM's unit tests, documentation tests, and package build tests
-3. Be PEP 8 compliant
-
-## License
-
-CALM is distributed under the terms of the [MIT License](LICENSE). See [MIT License](LICENSE) and [NOTICE](NOTICE) for details.
-
-All new contributions must be made under the MIT license.
-
-SPDX-License-Identifier: MIT
-
-LLNL-CODE-2024998
+The [minimum-based tie-break](sphinx-manual/source/ranking.rst#choosing-a-representative)
+can change the selected supercell maps, contact geometry and shortlist.
+Recover the recorded occurrence from a compatible snapshot when the
+exact choice matters.

@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from calm.project.domain.contracts.slab_record import (
+from calm.slab.record_contract import (
     SLAB_RECORD_SCHEMA,
     SLAB_RECORD_VERSION,
     canonical_miller,

@@ -25,7 +25,7 @@ def test_legacy_root_packaging_and_flake8_shims_are_absent() -> None:
 def test_pyproject_is_the_only_python_build_configuration() -> None:
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
     assert data["build-system"] == {
-        "requires": ["setuptools>=77", "wheel"],
+        "requires": ["setuptools>=84.1.0", "wheel"],
         "build-backend": "setuptools.build_meta",
     }
 

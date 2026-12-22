@@ -1,26 +1,28 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=84.1.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "calm"
-version = "1.0.0"
+version = "2.0.0"
 description = "CALM (Canonicalized Affine-invariant Lattice Matching for Interface Models)"
 readme = "README.md"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.11,<3.13"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 authors = [
   { name = "Stephen Weitzner", email = "weitzner1@llnl.gov" },
 ]
 
-# Dependencies required for the import-light Project and typed-input API.
-# Atomistic construction, symmetry, tables, plotting, and calculators remain
-# explicit extras so a base installation can open and inspect projects without
-# silently installing scientific or provider runtimes.
+# Default installation supports geometric modeling, saved projects, tables, and plots.
 dependencies = [
-    "numpy>=1.26,<3",
-    "sqlalchemy>=2.0,<3",
+  "numpy>=1.26,<3",
+  "scipy>=1.11.2,<2",
+  "ase>=3.25,<4",
+  "spglib==2.8.0",
+  "sqlalchemy>=2.0,<3",
+  "matplotlib>=3.8,<4",
+  "pandas>=2.1.4,<3",
 ]
 
 keywords = [
@@ -36,41 +38,16 @@ classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
-  "Operating System :: OS Independent",
+  "Operating System :: MacOS :: MacOS X",
+  "Operating System :: POSIX :: Linux",
   "Intended Audience :: Science/Research",
   "Topic :: Scientific/Engineering :: Physics",
   "Topic :: Scientific/Engineering :: Chemistry",
 ]
 
 [project.optional-dependencies]
-# Atomistic and crystallographic workflows.
-science = [
-  "scipy>=1.11.2,<2",
-  "ase>=3.25,<4",
-  "spglib>=2.6,<3",
-]
-
-# Optional tabular and visualization helpers.
-dataframe = ["pandas>=2.1,<3"]
-plot = ["matplotlib>=3.8,<4"]
-viz = [
-  "matplotlib>=3.8,<4",
-  "seaborn",
-  "plotly",
-]
-
-# Docs toolchain (optional): enables `mkdocs build`.
-docs = [
-  "mkdocs>=1.5",
-  "mkdocs-material>=9.5",
-  "mkdocs-gen-files>=0.5",
-  "pymdown-extensions>=10.7",
-]
-
-
 # Developer / test tooling.
 dev = [
   "pytest>=7",
@@ -79,14 +56,12 @@ dev = [
   "ruff==0.15.22",
   "build>=1.2",
   "twine>=5",
-  "tomli>=2; python_version < '3.11'",
   "ipython>=8.0",
   "jupyter",
   "notebook",
-  "mkdocs>=1.5",
-  "mkdocs-material>=9.5",
-  "mkdocs-gen-files>=0.5",
-  "pymdown-extensions>=10.7",
+  "Sphinx>=8.1.3,<9",
+  "pydata-sphinx-theme==0.16.1",
+  "beautifulsoup4>=4.12,<5",
 ]
 
 # ML potential calculators. Provider environments are qualified separately;
@@ -96,11 +71,14 @@ grace = ["tensorpotential"]
 mace = ["mace-torch"]
 chgnet = ["chgnet"]
 
+[project.scripts]
+calm = "calm.project.cli:main"
+
 [project.urls]
 Homepage = "https://czgitlab.llnl.gov/weitzner/calm"
 Repository = "https://czgitlab.llnl.gov/weitzner/calm"
 Issues = "https://czgitlab.llnl.gov/weitzner/calm/-/issues"
-Documentation = "https://czgitlab.llnl.gov/weitzner/calm/-/tree/main/docs"
+Documentation = "https://llnl.github.io/calm/"
 
 [tool.setuptools]
 include-package-data = false
