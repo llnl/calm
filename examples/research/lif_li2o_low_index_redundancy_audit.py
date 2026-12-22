@@ -6,9 +6,9 @@ snapshots. It does not rerun matching. Searches must use
 the v2 enumeration-audit schema, which records the global HNF-pair populations
 and exact coupled-identity quotient introduced for this analysis.
 
-Run from the repository root::
+Run from this directory::
 
-    python examples/research/lif_li2o_low_index_redundancy_audit.py
+    python lif_li2o_low_index_redundancy_audit.py
 
 Use ``--project-dir``, ``--output-dir``, or repeated ``--search-name`` options
 when the generating workflow used different locations or names.
@@ -27,6 +27,11 @@ from typing import Any
 from calm import InterfaceSearchResult
 from calm.project.snapshot_project import open_existing_snapshot_project
 
+
+if __name__ == "__main__" and not __package__:
+    from _low_index_manuscript import MissingInput, study_command
+else:
+    from examples.research._low_index_manuscript import MissingInput, study_command
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 WORK_DIR = SCRIPT_DIR.parent / "work" / "lif-li2o-low-index-pareto"
@@ -263,7 +268,7 @@ def collect_search(
     if search_name not in project.names():
         raise RuntimeError(
             f"Named search snapshot {search_name!r} is missing. Save a complete "
-            "canonical search under that name before auditing it."
+            "canonical search under that name or pass an existing name with --search-name."
         )
     search = project.load(search_name)
 
@@ -658,7 +663,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
 
     if not (project_dir / "calm.sqlite").is_file():
-        raise FileNotFoundError(
+        raise MissingInput(
             f"CALM snapshot database not found at {project_dir}. Pass --project-dir "
             "with an existing snapshot project containing the named searches."
         )
@@ -696,4 +701,4 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(study_command(main))

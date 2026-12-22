@@ -8,11 +8,11 @@ or a workflow and writes its outputs to a separate ``partial-plots`` directory.
 
 Run once::
 
-    python examples/research/lif_li2o_plot_partial_refine_relax.py
+    python lif_li2o_plot_partial_refine_relax.py
 
 Refresh every two minutes until interrupted with Ctrl-C::
 
-    python examples/research/lif_li2o_plot_partial_refine_relax.py --watch 120
+    python lif_li2o_plot_partial_refine_relax.py --watch 120
 
 Use ``--summary-only`` to skip the larger strain-partition and Monte Carlo
 small-multiple figures. Use ``--show-legend`` for self-contained panels.
@@ -38,15 +38,16 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 from calm import EnergyResult, RegistrySearchResult, RelaxationResult, StrainPartitionScan
-from calm.project.snapshot_project import open_existing_snapshot_project
 
 if __package__:
     from ._low_index_manuscript import (
-        energy_summary, load_search, registry_tables, relaxation_table, stage_name, strain_table,
+        MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
+        stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
-        energy_summary, load_search, registry_tables, relaxation_table, stage_name, strain_table,
+        MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
+        stage_name, strain_table, study_command,
     )
 
 
@@ -287,7 +288,11 @@ def candidate_metadata(
 def candidate_index(path: Path) -> dict[str, dict[str, str]]:
     rows = read_csv_snapshot(path)
     if not rows:
-        raise RuntimeError(f"Candidate table is missing or empty: {path}")
+        if not path.exists():
+            if path == CANDIDATE_TABLE:
+                raise MissingStudy(f"Candidate table is missing: {path}")
+            raise MissingInput(f"Candidate table is missing: {path}. Check --candidate-table.")
+        raise RuntimeError(f"Candidate table is empty or unreadable: {path}. Check --candidate-table.")
     result = {}
     for row in rows:
         occurrence_id = row.get("occurrence_id")
@@ -840,8 +845,13 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
 def main() -> None:
     args = parse_args()
     if not args.results_dir.is_dir():
-        raise FileNotFoundError(f"Refine-relax output directory not found: {args.results_dir}")
-    with open_existing_snapshot_project(args.project_dir) as project:
+        raise MissingInput(
+            f"Refine-relax output directory not found: {args.results_dir}\n"
+            "Check --results-dir or run python lif_li2o_low_index_refine_relax.py --selection-only "
+            "to review the plan. "
+            "Run python lif_li2o_low_index_refine_relax.py to generate checkpoints."
+        )
+    with open_study(args.project_dir) as project:
         run(project, args)
 
 
@@ -869,4 +879,4 @@ def run(project, args):
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(study_command(main))

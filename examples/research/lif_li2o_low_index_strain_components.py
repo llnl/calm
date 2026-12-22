@@ -22,16 +22,15 @@ from __future__ import annotations
 from itertools import product
 from pathlib import Path
 
-from calm.project.snapshot_project import open_existing_snapshot_project
 from calm.viz.pareto import plot_pareto_2d
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import candidate_rows, global_pareto, load_search
+    from ._low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, study_command
     from .lif_li2o_low_index_pareto import write_csv
 else:
-    from _low_index_manuscript import candidate_rows, global_pareto, load_search
+    from _low_index_manuscript import candidate_rows, global_pareto, load_search, open_study, study_command
     from lif_li2o_low_index_pareto import write_csv
 
 
@@ -223,7 +222,7 @@ def print_global_pareto_table(
 
 
 def main() -> None:
-    with open_existing_snapshot_project(PROJECT_DIR) as project:
+    with open_study(PROJECT_DIR) as project:
         run(project)
 
 
@@ -421,4 +420,4 @@ def run(project) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(study_command(main))

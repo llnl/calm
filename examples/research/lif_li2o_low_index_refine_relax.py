@@ -78,18 +78,19 @@ from calm import (
     search_registry,
 )
 
+from calm.calculators.exceptions import OptionalDependencyError
 from calm.calculators.runtime import operation_calculator_identity
 from calm.serialization.json import canonical_json
 
 if __package__:
     from ._low_index_manuscript import (
-        candidate_rows, energy_summary, global_pareto, load_search, registry_tables,
-        relaxation_table, stage_name, strain_table,
+        candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        relaxation_table, stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
-        candidate_rows, energy_summary, global_pareto, load_search, registry_tables,
-        relaxation_table, stage_name, strain_table,
+        candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        relaxation_table, stage_name, strain_table, study_command,
     )
 
 
@@ -1396,19 +1397,15 @@ def main() -> None:
     )
     args = parser.parse_args()
     INCLUDE_DETAIL_FIGURES = INCLUDE_DETAIL_FIGURES or args.detail_figures
-    from calm.project.snapshot_project import open_existing_snapshot_project
-
     selection_only = SELECTION_ONLY or args.selection_only
-    opener = open_existing_snapshot_project if selection_only else open_project_for_refinement
+    opener = open_study if selection_only else open_project_for_refinement
     with opener(PROJECT_DIR) as project:
         run(project, selection_only=selection_only)
 
 
 def open_project_for_refinement(path):
     # Validate that an initialized project exists before opening the writer.
-    from calm.project.snapshot_project import open_existing_snapshot_project
-
-    with open_existing_snapshot_project(path):
+    with open_study(path):
         pass
     return open_project(path)
 
@@ -1437,4 +1434,10 @@ def run(project, potential=None, *, selection_only=False):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        study_command(main)
+    except OptionalDependencyError as exc:
+        raise SystemExit(
+            f'{exc}\nInstall GRACE with python -m pip install "../..[grace]" or run '
+            'python lif_li2o_low_index_refine_relax.py --selection-only'
+        ) from None

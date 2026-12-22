@@ -73,5 +73,6 @@ def test_example_index_routes_to_each_workflow():
         guide = (directory / "README.md").read_text(encoding="utf-8")
         scripts = [path for path in directory.glob("*.py") if not path.name.startswith("_")]
         assert scripts
+        assert "python examples/" not in guide and "python -m examples." not in guide
         for script in scripts:
-            assert script.name in guide or f"examples.{group}.{script.stem}" in guide
+            assert f"python {script.name}" in guide

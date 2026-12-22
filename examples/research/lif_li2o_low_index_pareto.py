@@ -18,7 +18,7 @@ optimizations and reruns matching to regenerate the enumeration audits. Existing
 
 Required installation extras::
 
-    python -m pip install -e ".[grace]"
+    python -m pip install "../..[grace]"
 
 Generated artifacts are written below ``WORK_DIR / "outputs-grace-eps020"``.
 """
@@ -29,6 +29,7 @@ import csv
 import json
 from itertools import product
 from pathlib import Path
+import sys
 
 from calm import (
     Material,
@@ -40,6 +41,7 @@ from calm import (
     search_interfaces,
     tutorial_structure,
 )
+from calm.calculators.exceptions import OptionalDependencyError
 from calm.calculators.runtime import operation_calculator_identity
 from calm.viz.pareto import plot_pareto_2d
 from matplotlib.lines import Line2D
@@ -519,4 +521,14 @@ def run(project, potential) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__)
+        raise SystemExit(0)
+    if sys.argv[1:]:
+        raise SystemExit("This script takes no arguments. Edit the configuration in the script.")
+    try:
+        main()
+    except OptionalDependencyError as exc:
+        raise SystemExit(
+            f'{exc}\nRun python -m pip install "../..[grace]" and arrange access to GRACE-1L-OMAT.'
+        ) from None

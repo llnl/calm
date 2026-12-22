@@ -1,24 +1,38 @@
 # Research workflow for low-index LiF/Li₂O interfaces
 
-For a first CALM calculation, [start with the numbered lessons](../with_project/README.md).
+For a first calculation, [start with Cu/Ni](../in_memory/README.md).
 These manuscript scripts use shared results and some internal CALM modules.
-Run them from the checkout root with compatible scientific, project, plotting
-and GRACE dependencies and access to the study's GRACE-1L-OMAT model.
+Run them from this directory (`examples/research/`) with the
+[matching installation](../README.md#install-once). For production or
+refinement, install the optional provider with `python -m pip install "../..[grace]"`
+and arrange access to GRACE-1L-OMAT. See [calculator setup](../../sphinx-manual/source/calculators.rst).
+The scripts do not bundle the model or saved study.
 Keep the checkout's `benchmarks/` directory available. The method comparison
 imports its analysis code from there.
 
-The producer and refiner resolve `examples/work/lif-li2o-low-index-pareto/`
+The producer and refiner resolve `../work/lif-li2o-low-index-pareto/`
 from the script location. Changing the shell directory reuses that study.
 Keep `lif-li2o-low-index-grace.calm/` and `outputs-grace-eps020/` together.
 For an independent run, use a fresh checkout. CALM does not convert older databases.
 
 ## Start
 
-From the checkout root, inspect refinement options before allocating compute time.
+Inspect refinement options before allocating compute time.
 
 ```bash
-python examples/research/lif_li2o_low_index_refine_relax.py --help
+python lif_li2o_low_index_refine_relax.py --help
 ```
+
+If the database, a named search or `candidates-all.csv` is missing,
+restore the matching project and outputs together or run the producer
+in a fresh copy with GRACE. If an existing project fails verification,
+preserve it and check the reported error and the CALM version used to
+create it. The producer cannot repair an incompatible or damaged project.
+
+The producer takes its scientific settings from the script. Selection
+preview needs the saved searches and can run without GRACE. For progress
+plots, run refinement to create checkpoints. A selection plan alone
+contains no completed relaxations.
 
 ## Choose a script
 
@@ -40,11 +54,11 @@ python examples/research/lif_li2o_low_index_refine_relax.py --help
 3. Refine and relax the selected matches. Plot strain components from the searches and inspect completed relaxations with `--summary-only`.
 
 ```bash
-python examples/research/lif_li2o_low_index_pareto.py
-python examples/research/lif_li2o_low_index_refine_relax.py --selection-only
-python examples/research/lif_li2o_low_index_refine_relax.py
-python examples/research/lif_li2o_low_index_strain_components.py
-python examples/research/lif_li2o_plot_partial_refine_relax.py --summary-only
+python lif_li2o_low_index_pareto.py
+python lif_li2o_low_index_refine_relax.py --selection-only
+python lif_li2o_low_index_refine_relax.py
+python lif_li2o_low_index_strain_components.py
+python lif_li2o_plot_partial_refine_relax.py --summary-only
 ```
 
 The producer saves the optimized bulks, distinct terminations, and complete
@@ -73,7 +87,7 @@ Given named interface-search snapshots for the low-index LiF/Li2O pairs,
 audit their persisted enumeration records without rerunning matching:
 
 ```bash
-python examples/research/lif_li2o_low_index_redundancy_audit.py
+python lif_li2o_low_index_redundancy_audit.py
 ```
 
 The script writes separate tables for the finite HNF-pair filters, enumeration
@@ -90,7 +104,7 @@ low-index search snapshots while recording every correspondence admitted
 before CALM aggregates equivalent descriptions:
 
 ```bash
-python examples/research/lif_li2o_low_index_dedup_comparison.py
+python lif_li2o_low_index_dedup_comparison.py
 ```
 
 Pass `--project-dir` when the completed low-index project is elsewhere. The
@@ -107,11 +121,11 @@ does not contain native JARVIS traversal ranks; a separate paper-text proxy is
 reported explicitly. InterMatch selection is not applicable unless an
 `entry_id,elastic_energy` CSV is supplied.
 
-When that CSV is supplied, its semantics must be explicit:
+For an optional CSV named `energies.csv` in this directory, supply its actual units and normalization. The following command assumes the stated conventions.
 
 ```bash
-python examples/research/lif_li2o_low_index_dedup_comparison.py \
-  --intermatch-elastic-energies path/to/energies.csv \
+python lif_li2o_low_index_dedup_comparison.py \
+  --intermatch-elastic-energies energies.csv \
   --intermatch-energy-units "eV" \
   --intermatch-energy-normalization "per source supercell" \
   --intermatch-strained-side A \

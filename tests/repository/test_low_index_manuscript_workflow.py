@@ -11,6 +11,8 @@ import numpy as np
 import pytest
 
 import calm
+from calm.calculators.exceptions import OptionalDependencyError
+from calm.calculators.providers import GRACEProvider
 from calm.project.snapshot_project import open_existing_snapshot_project
 from examples.research import lif_li2o_low_index_dedup_comparison as dedup
 from examples.research import lif_li2o_low_index_pareto as producer
@@ -18,7 +20,7 @@ from examples.research import lif_li2o_low_index_redundancy_audit as audit
 from examples.research import lif_li2o_low_index_refine_relax as refine
 from examples.research import lif_li2o_low_index_strain_components as components
 from examples.research import lif_li2o_plot_partial_refine_relax as partial
-from examples.research._low_index_manuscript import stage_name
+from examples.research._low_index_manuscript import stage_name, study_command
 
 
 def rows(path):
@@ -354,3 +356,76 @@ def test_all_readers_refuse_uninitialized_or_incompatible_projects(tmp_path, mon
             run()
         assert {p.relative_to(tmp_path): p.read_bytes() if p.is_file() else None
                 for p in tmp_path.rglob("*")} == before
+
+
+def test_producer_guidance_is_specific_to_missing_study_inputs(tmp_path, monkeypatch):
+    path = tmp_path / "study.calm"
+    monkeypatch.setattr(components, "PROJECT_DIR", path)
+    monkeypatch.setattr(partial, "CANDIDATE_TABLE", tmp_path / "candidates-all.csv")
+    command = "python lif_li2o_low_index_pareto.py"
+    with pytest.raises(SystemExit, match=command):
+        study_command(components.main)
+    assert not path.exists()
+    with calm.open_project(path):
+        pass
+    with pytest.raises(SystemExit, match=command) as missing:
+        study_command(components.main)
+    assert "Named search snapshot" in str(missing.value)
+    with pytest.raises(SystemExit, match=command):
+        study_command(lambda: partial.candidate_index(partial.CANDIDATE_TABLE))
+
+    with pytest.raises(SystemExit, match="--candidate-table"):
+        study_command(lambda: partial.candidate_index(tmp_path / "other.csv"))
+    partial.CANDIDATE_TABLE.touch()
+    with pytest.raises(RuntimeError, match="empty"):
+        study_command(lambda: partial.candidate_index(partial.CANDIDATE_TABLE))
+
+
+def test_unrelated_input_and_storage_errors_keep_their_diagnosis(tmp_path, monkeypatch):
+    path = tmp_path / "study.calm"
+    path.mkdir()
+    database = path / "calm.sqlite"
+    with sqlite3.connect(database) as conn:
+        conn.execute("CREATE TABLE schema_version (version TEXT)")
+    before = database.read_bytes()
+    monkeypatch.setattr(components, "PROJECT_DIR", path)
+    with pytest.raises(calm.ProjectPersistenceError):
+        study_command(components.main)
+    assert database.read_bytes() == before
+
+    args = [
+        "--project-dir", str(path),
+        "--intermatch-elastic-energies", str(tmp_path / "missing.csv"),
+        "--intermatch-energy-units", "eV",
+        "--intermatch-energy-normalization", "per source supercell",
+        "--intermatch-strained-side", "A",
+        "--intermatch-thickness-convention", "full slab",
+    ]
+    with pytest.raises(FileNotFoundError, match="missing.csv") as missing:
+        dedup.main(args)
+    with pytest.raises(SystemExit, match="--intermatch-elastic-energies") as error:
+        study_command(lambda: dedup.main(args))
+    assert str(error.value) == str(missing.value)
+    assert "lif_li2o_low_index_pareto.py" not in str(error.value)
+    with pytest.raises(FileNotFoundError):
+        study_command(lambda: (tmp_path / "unrelated.txt").read_text())
+
+
+def test_missing_grace_is_catchable_and_selection_needs_no_calculator(manuscript_project, monkeypatch):
+    project_dir, output, _, _ = manuscript_project
+    monkeypatch.setattr(GRACEProvider, "is_available", lambda self: False)
+    monkeypatch.setattr(producer, "PROJECT_DIR", output / "unused.calm")
+    with pytest.raises(OptionalDependencyError, match="tensorpotential"):
+        producer.main()
+    assert not producer.PROJECT_DIR.exists()
+
+    with open_existing_snapshot_project(project_dir) as project:
+        names = project.names()
+        assert refine.run(project, selection_only=True) is None
+        plan = refine.OUTPUT_DIR / "selection-plan.csv"
+        assert rows(plan)
+        before = plan.read_bytes()
+        with pytest.raises(OptionalDependencyError, match="tensorpotential"):
+            refine.run(project)
+        assert plan.read_bytes() == before
+        assert project.names() == names

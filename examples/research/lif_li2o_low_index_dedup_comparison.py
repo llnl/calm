@@ -12,9 +12,9 @@ not import or execute the external packages.  Their outputs are deliberately
 typed as exact quotients, heuristic clusters, filters, or selectors; unlike
 quantities are never presented as one funnel.
 
-Run from the repository root::
+Run from this directory::
 
-    python examples/research/lif_li2o_low_index_dedup_comparison.py
+    python lif_li2o_low_index_dedup_comparison.py
 
 An InterMatch-style selector requires per-description elastic energies.  Supply
 them with ``--intermatch-elastic-energies`` as a CSV containing the columns
@@ -43,10 +43,24 @@ from pathlib import Path
 from typing import Any
 
 
+if __name__ == "__main__" and not __package__:
+    from _low_index_manuscript import MissingInput, study_command
+else:
+    from examples.research._low_index_manuscript import MissingInput, study_command
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPOSITORY_ROOT = SCRIPT_DIR.parents[1]
-if str(REPOSITORY_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPOSITORY_ROOT))
+if __name__ == "__main__" and not __package__:
+    # Load only the bundled benchmark package. CALM must come from the installation.
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    package = REPOSITORY_ROOT / "benchmarks" / "__init__.py"
+    if not package.is_file():
+        raise SystemExit("Restore the checkout's benchmarks/ directory, then run "
+                         "python lif_li2o_low_index_dedup_comparison.py")
+    spec = spec_from_file_location("benchmarks", package)
+    sys.modules["benchmarks"] = module_from_spec(spec)
+    spec.loader.exec_module(sys.modules["benchmarks"])
 
 WORK_DIR = SCRIPT_DIR.parent / "work" / "lif-li2o-low-index-pareto"
 DEFAULT_PROJECT_DIR = WORK_DIR / "lif-li2o-low-index-grace.calm"
@@ -1181,7 +1195,9 @@ def _load_elastic_energy_input(
         )
     resolved = path.expanduser().resolve()
     if not resolved.is_file():
-        raise FileNotFoundError(f"elastic-energy CSV not found: {resolved}")
+        raise MissingInput(
+            f"Elastic-energy CSV not found: {resolved}. Check --intermatch-elastic-energies."
+        )
     energies = _read_elastic_energies(resolved)
     assert energies is not None
     provenance = {
@@ -1310,7 +1326,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if len(names) != len(set(names)) or any(not str(name).strip() for name in names):
         raise ValueError("search names must be nonempty and unique")
     if not (project_dir / "calm.sqlite").is_file():
-        raise FileNotFoundError(
+        raise MissingInput(
             f"CALM snapshot database not found at {project_dir}. Pass --project-dir "
             "with an existing snapshot project containing the named searches."
         )
@@ -1502,4 +1518,4 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(study_command(main))

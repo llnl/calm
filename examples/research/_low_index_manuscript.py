@@ -1,13 +1,49 @@
 """Candidate tables and population selection shared by the manuscript scripts."""
 
 from math import sqrt
+from pathlib import Path
 
 from calm import InterfaceSearchResult
 from calm.analysis.pareto import strain_size_pareto
+from calm.project.snapshot_project import open_existing_snapshot_project
 
 WORKFLOW_PREFIX = "lif-li2o-refine-relax-eps020-all-periodic-v2"
 REGISTRY_ENERGY_OBJECTIVE = "unrelaxed_total_energy_density_eV_per_A2"
 REGISTRY_ENERGY_UNITS = "eV_per_A2"
+
+
+class MissingStudy(RuntimeError):
+    """A required output of the low-index search is absent."""
+
+
+class MissingInput(FileNotFoundError):
+    """A missing script input with its own recovery instructions."""
+
+
+RESTORE_STUDY = (
+    "Restore the matching study or, in a fresh copy with GRACE, run "
+    "python lif_li2o_low_index_pareto.py"
+)
+
+
+def open_study(path):
+    """Only a missing database at open time calls for the producer."""
+    try:
+        return open_existing_snapshot_project(path)
+    except FileNotFoundError as exc:
+        if (Path(path).expanduser() / "calm.sqlite").exists():
+            raise
+        raise MissingInput(f"{exc}\n{RESTORE_STUDY}") from exc
+
+
+def study_command(main):
+    """Give command-line readers a recovery path without creating a project."""
+    try:
+        return main()
+    except MissingStudy as exc:
+        raise SystemExit(f"{exc}\n{RESTORE_STUDY}") from None
+    except MissingInput as exc:
+        raise SystemExit(str(exc)) from None
 
 
 def stage_name(key, stage):
@@ -16,7 +52,7 @@ def stage_name(key, stage):
 
 def load_search(project, name, *, names=None):
     if name not in (project.names() if names is None else names):
-        raise RuntimeError(f"Named search snapshot {name!r} is missing.")
+        raise MissingStudy(f"Named search snapshot {name!r} is missing.")
     search = project.load(name)
     require_full_population(search, name)
     return search
