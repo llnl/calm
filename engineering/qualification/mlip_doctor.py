@@ -79,6 +79,34 @@ def direct(args):
             device=args.device,
             head=args.head or "Default",
         )
+    if args.family == "mattersim":
+        from mattersim.forcefield import MatterSimCalculator
+        from mattersim.forcefield.potential import Potential as MatterSimPotential
+
+        potential = MatterSimPotential.from_checkpoint(
+            load_path=str(args.checkpoint),
+            device=args.device,
+            load_training_state=False,
+        )
+        return MatterSimCalculator(
+            potential=potential, device=args.device, dtype=args.dtype
+        )
+    if args.family == "orb":
+        from orb_models.forcefield import pretrained
+        from orb_models.forcefield.inference.calculator import ORBCalculator
+
+        factory = getattr(pretrained, args.head or "", None)
+        if factory is None:
+            raise ValueError(f"Unknown Orb architecture {args.head!r}")
+        model, adapter = factory(
+            weights_path=str(args.checkpoint), device=args.device, compile=False
+        )
+        return ORBCalculator(model, adapter, device=args.device)
+    if args.family == "matgl":
+        import matgl
+        from matgl.ext.ase import PESCalculator
+
+        return PESCalculator(matgl.load_model(args.checkpoint), stress_unit="eV/A3")
     raise ValueError(args.family)
 
 
@@ -173,6 +201,8 @@ def main():
     if args.family == "grace":
         env["TF_USE_LEGACY_KERAS"] = "1"
     elif args.family == "uma":
+        env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
+    elif args.family in ("mattersim", "orb", "matgl"):
         env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
     oracle = subprocess.run(
         [
