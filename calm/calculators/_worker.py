@@ -44,6 +44,10 @@ def runtime() -> dict:
             "tf_keras",
             "keras",
             "tensorpotential",
+            "mattersim",
+            "orb-models",
+            "orb_models",
+            "matgl",
         }
     }
     if not {"numpy", "ase"} <= packages.keys():
@@ -143,6 +147,36 @@ def torch_calculator(spec: dict, path: str):
 
         calc = SevenNetCalculator(model=path, file_type="checkpoint", device=device)
         model = calc.model
+    elif spec["family"] == "mattersim":
+        from mattersim.forcefield import MatterSimCalculator
+        from mattersim.forcefield.potential import Potential as MatterSimPotential
+
+        # Inference only: the optimizer state in a training checkpoint is not
+        # loaded, so a resumed-training file cannot alter the evaluated model.
+        potential = MatterSimPotential.from_checkpoint(
+            load_path=path, device=device, load_training_state=False
+        )
+        calc = MatterSimCalculator(potential=potential, device=device, dtype=dtype)
+        model = potential.model
+    elif spec["family"] == "orb":
+        from orb_models.forcefield import pretrained
+        from orb_models.forcefield.inference.calculator import ORBCalculator
+
+        # Every orb_v3 factory defaults weights_path to a public S3 URL. Pass the
+        # verified local checkpoint explicitly so no factory can reach the network,
+        # and name the architecture through the registered head.
+        factory = getattr(pretrained, settings["head"], None)
+        if factory is None:
+            raise ValueError(f"Unknown Orb architecture {settings['head']!r}")
+        model, adapter = factory(weights_path=path, device=device, compile=False)
+        calc = ORBCalculator(model, adapter, device=device)
+    elif spec["family"] == "matgl":
+        import matgl
+        from matgl.ext.ase import PESCalculator
+
+        model = matgl.load_model(path)
+        # CALM reports stress in eV/angstrom^3; matgl's calculator defaults to GPa.
+        calc = PESCalculator(model, stress_unit="eV/A3")
     elif spec["family"] == "chgnet":
         from chgnet.model import CHGNet
         from chgnet.model.dynamics import CHGNetCalculator

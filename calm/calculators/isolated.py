@@ -43,6 +43,11 @@ class _Channel:
             env["TF_USE_LEGACY_KERAS"] = "1"
         elif family == "uma":
             env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
+        elif family in ("mattersim", "orb", "matgl"):
+            # Loading is path-only, so no download should occur. Enforce that.
+            # Cache locations are inherited from the host environment and are
+            # documented in the worker guide, as for the FAIRChem worker.
+            env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
         self.socket, child = socket.socketpair()
         with child:
             try:
@@ -220,6 +225,48 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 head = "Default"
             if not isinstance(head, str) or not head.strip():
                 raise CalculatorSpecError("Provide a nonempty head name.")
+    elif family in ("mattersim", "orb", "matgl"):
+        # cpu and cuda only. ROCm presents AMD GPUs through torch.cuda, so one
+        # device string covers both vendors. MPS is unqualified for these three.
+        if device not in ("cpu", "cuda"):
+            raise CalculatorSpecError(
+                f"{family} requires cpu or cuda. MPS is not qualified for this "
+                "family. ROCm builds use the cuda device type."
+            )
+        if checkpoint is None:
+            raise CalculatorSpecError("Supply a trusted local checkpoint.")
+        source = Path(checkpoint).expanduser()
+        if family == "matgl":
+            # matgl.load_model reads a model directory, not a single file.
+            if not source.is_dir():
+                raise CalculatorSpecError(
+                    "Supply a local MatGL model directory, not a file."
+                )
+        elif not source.is_file():
+            raise CalculatorSpecError(
+                "Supply an existing trusted local checkpoint file."
+            )
+        path = source.resolve(strict=True)
+        model = _worker.digest(path)
+        if family == "mattersim":
+            if dtype not in ("float32", "float64") or head is not None:
+                raise CalculatorSpecError(
+                    "MatterSim requires float32 or float64 and no head."
+                )
+            serialization, task = "mattersim-checkpoint", "m3gnet"
+        elif family == "orb":
+            if dtype != "float32":
+                raise CalculatorSpecError("Orb inference requires float32.")
+            if not isinstance(head, str) or not head.startswith("orb_"):
+                raise CalculatorSpecError(
+                    "Name the Orb architecture through head, for example "
+                    "'orb_v3_conservative_inf_omat'."
+                )
+            serialization, task = "orb-checkpoint", head
+        else:
+            if dtype != "float32" or head is not None:
+                raise CalculatorSpecError("MatGL requires float32 and no head.")
+            serialization, task = "matgl-model", "pes"
     else:
         raise CalculatorSpecError(f"Unsupported worker family {family!r}")
     binding = _Binding(
@@ -238,6 +285,9 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         "grace": "tensorpotential",
         "uma": "fairchem-core",
         "ase": "ase",
+        "mattersim": "mattersim",
+        "orb": "orb-models",
+        "matgl": "matgl",
     }[family]
     if package not in runtime["packages"]:
         raise CalculatorBuildError(f"Missing {package} in worker prefix")

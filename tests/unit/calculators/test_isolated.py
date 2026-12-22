@@ -564,3 +564,70 @@ with patch('subprocess.Popen', side_effect=AssertionError('unexpected launch')):
         check=True,
         timeout=20,
     )
+
+def test_linux_worker_families_fail_closed(tmp_path, monkeypatch):
+    """MatterSim, Orb and MatGL register from a verified local path only."""
+    checkpoint = tmp_path / "model.ckpt"
+    checkpoint.write_bytes(b"fixture only")
+    directory = tmp_path / "matgl-model"
+    directory.mkdir()
+    (directory / "model.pt").write_bytes(b"fixture only")
+
+    monkeypatch.setattr(isolated, "_bindings", {})
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        response = probe(channel, **request)
+        if not request:
+            response["packages"].update(
+                {"mattersim": "test", "orb-models": "test", "matgl": "test"}
+            )
+        return response
+
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+
+    def register(family, source, **kwargs):
+        return calm.Potential.isolated(
+            family, prefix=sys.prefix, checkpoint=source, **kwargs
+        )
+
+    # Apple MPS is not qualified for these three; cpu and cuda only.
+    for family, source in (
+        ("mattersim", checkpoint),
+        ("orb", checkpoint),
+        ("matgl", directory),
+    ):
+        with pytest.raises(ValueError, match="cpu or cuda"):
+            register(family, source, device="mps", dtype="float32")
+
+    # Orb inference is float32 and names its architecture through head.
+    with pytest.raises(ValueError, match="float32"):
+        register(
+            "orb", checkpoint, dtype="float64", head="orb_v3_conservative_inf_omat"
+        )
+    with pytest.raises(ValueError, match="architecture"):
+        register("orb", checkpoint, dtype="float32", head="not_an_orb_model")
+
+    # MatGL reads a model directory; MatterSim and Orb read a single file.
+    with pytest.raises(ValueError, match="directory"):
+        register("matgl", checkpoint, dtype="float32")
+    with pytest.raises(ValueError, match="file"):
+        register("mattersim", directory, dtype="float32")
+
+    # Identity is the content hash, not the path: a copy registers identically.
+    head = "orb_v3_conservative_inf_omat"
+    orb = register("orb", checkpoint, dtype="float32", head=head)
+    copy = tmp_path / "copy.ckpt"
+    copy.write_bytes(checkpoint.read_bytes())
+    assert register("orb", copy, dtype="float32", head=head).fingerprint() == (
+        orb.fingerprint()
+    )
+    # A different architecture over identical weights is a different potential.
+    assert register(
+        "orb", checkpoint, dtype="float32", head="orb_v3_direct_inf_omat"
+    ).fingerprint() != orb.fingerprint()
+    # Editing the bytes changes the identity.
+    checkpoint.write_bytes(b"changed")
+    assert register(
+        "orb", checkpoint, dtype="float32", head=head
+    ).fingerprint() != orb.fingerprint()
