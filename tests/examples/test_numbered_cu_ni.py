@@ -26,6 +26,11 @@ NAMES = ("100-110", "100-111", "110-110", "110-111")
 # Guard against a repeated search even when its result would be identical.
 OBSERVE = """
 import importlib, runpy, sys
+import calm
+def forbid_registry(*args, **kwargs):
+    raise AssertionError("Unexpected registry refinement")
+if not sys.argv[1].startswith("05_"):
+    calm.search_registry = forbid_registry
 search = importlib.import_module("calm.interface.search")
 original = search.find_prototypes
 def count(*args, **kwargs):
@@ -37,11 +42,16 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 """
 
 
-def lesson(root, step, *, track=PROJECT, calls=0, fail=None):
+def lesson(root, step, *, track=PROJECT, calls=0, fail=None, edit=None):
     script = TRACKS[track][step - 1] + ".py"
     directory = root if track == MEMORY else root.parent
     directory.mkdir(exist_ok=True)
-    copyfile(ROOT / track / script, directory / script)
+    source = (ROOT / track / script).read_text()
+    if edit:
+        old, new = edit
+        assert source.count(old) == 1
+        source = source.replace(old, new)
+    (directory / script).write_text(source)
     if track == PROJECT:
         assert root.name == "outputs"
         copyfile(ROOT / track / "_study.py", directory / "_study.py")
@@ -112,7 +122,9 @@ def test_memory_default_outputs_beside_scripts(tmp_path):
     for name in names:
         result = run(name)
         assert result.returncode == 0, result.stdout + result.stderr
-        assert not result.stderr
+        # Matplotlib can report one slow cache build on a fresh installation.
+        allowed = "Matplotlib is building the font cache; this may take a moment.\n"
+        assert result.stderr in ("", allowed), result.stderr
         assert result.stdout.startswith(name[:2] + "  ")
         assert result.stdout.endswith("\n\n")
         assert "\x1b" not in result.stdout
@@ -243,6 +255,7 @@ def test_energy_handoffs_and_normalization(completed):
                and ref.vacuum_padding_A == 8 for ref in refs.references)
     area = np.linalg.norm(np.cross(*relaxed.to_ase().cell[:2]))
     expected = (sum(ref.total_energy_eV for ref in refs.references) - raw.total_energy_eV) / (2 * area)
+    assert adhesion.value_J_per_m2 == pytest.approx(1.846904, abs=1e-6)
     assert adhesion.n_interfaces == 2 and adhesion.value_eV_per_A2 == pytest.approx(expected, abs=1e-12)
     summary, = rows(completed / "adhesion.csv")
     assert float(summary["mean_J_per_m2"]) == pytest.approx(expected * 16.02176634, rel=1e-7)
@@ -320,3 +333,83 @@ def test_study_setting_follows_scripts_from_another_directory(tmp_path):
     assert (scripts / "second-run/selected/POSCAR").is_file()
     assert not (scripts / "outputs").exists()
     assert set(tmp_path.iterdir()) == {scripts}
+
+
+def test_retry_relaxation_retains_terminal_evidence(tmp_path):
+    root = tmp_path / "outputs"
+    lesson(root, 1, calls=2)
+    lesson(root, 2)
+    lesson(root, 5)
+    short = ("steps=200", "steps=1")
+    lesson(root, 6, edit=short, fail="python 06_relax_interface.py")
+    assert not (root / "relaxed").exists()
+    lesson(root, 7, fail="python 06_relax_interface.py")
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        assert {"relaxed", "relaxation", "adhesion"}.isdisjoint(project.names())
+        before = {name: project.lineage(name).root_content_id
+                  for name in (*NAMES[:2], "registry", "refined", "relaxation-attempt-1")}
+        first = project.load("relaxation-attempt-1")
+        assert not first.converged and first.n_steps == 1 and first.max_force_eV_per_A > 0.05
+    lesson(root, 6, edit=short, fail="Saved relaxation-attempt-2")
+    lesson(root, 6)
+    lesson(root, 7)
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        for name, identity in before.items():
+            assert project.lineage(name).root_content_id == identity
+        for name in ("relaxation-attempt-1", "relaxation-attempt-2"):
+            attempt = project.load(name)
+            assert not attempt.converged and attempt.interface is None
+            assert attempt.terminal_interface.scientific_id == first.terminal_interface.scientific_id
+        accepted = project.load("relaxation")
+        assert accepted.input_interface.scientific_id == first.input_interface.scientific_id
+        assert accepted.settings.steps == 200 and accepted.max_force_eV_per_A <= 0.05
+        assert accepted.require_converged().scientific_id == project.load("relaxed").scientific_id
+        assert project.load("adhesion").value_J_per_m2 == pytest.approx(1.846904, abs=1e-6)
+
+
+def test_mixed_sweeps_reuse_complete_pairs_and_refuse_partial_front(tmp_path):
+    root = tmp_path / "outputs"
+    # An unavailable shift fails only Ni(110). The second search must survive.
+    bad_shift = ("millers_b=missing,", "millers_b=missing, shifts_b={NI110: 999},")
+    lesson(root, 1, edit=bad_shift, calls=1, fail="python 01_start_study.py")
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        assert project.names() == ("100-111",)
+        saved = project.lineage("100-111").root_content_id
+    lesson(root, 2, fail="python 01_start_study.py")
+    assert "Reusing 100-111" in lesson(root, 1, calls=1)
+    assert initial_state(root)[1][0] == saved
+    lesson(root, 2)
+    lesson(root, 3, edit=bad_shift, calls=1, fail="python 03_add_orientations.py")
+    lesson(root, 4, fail="python 03_add_orientations.py")
+    assert not (root / "comparison").exists()
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        assert "110-110" not in project.names()
+        assert project.load("110-111").require_complete().n_admitted == 0
+        empty = project.lineage("110-111").root_content_id
+    assert "Added 1 search" in lesson(root, 3, calls=1)
+    assert "Added 0 searches" in lesson(root, 3)
+    lesson(root, 4)
+    with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
+        assert project.lineage("110-111").root_content_id == empty
+
+
+def test_comparisons_without_plots_keep_identical_tables(completed, tmp_path):
+    no_plots = ("make_plots = True", "make_plots = False")
+    for track, folder, calls in ((MEMORY, "orientations", 9), (PROJECT, "comparison", 0)):
+        if track == MEMORY:
+            reference = tmp_path / "plotted"
+            lesson(reference, 4, track=MEMORY, calls=calls)
+            baseline = reference / "outputs" / folder
+            destination = tmp_path / "tables"
+            output = destination / "outputs" / folder
+        else:
+            baseline = completed / folder
+            destination = tmp_path / "outputs"
+            output = destination / folder
+            lesson(destination, 1, calls=2)
+            lesson(destination, 2)
+            lesson(destination, 3, calls=2)
+        report = lesson(destination, 4, track=track, calls=calls, edit=no_plots)
+        assert ".png" not in report
+        expected = {p.name: p.read_bytes() for p in baseline.glob("*.csv")}
+        assert expected and {p.name: p.read_bytes() for p in output.iterdir()} == expected

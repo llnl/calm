@@ -61,6 +61,8 @@ complete comparison.
 Open the three CSV and PNG pairs under `outputs/comparison/`. Compare
 `is_pareto` (original search), `pooled_pareto` (current population)
 and `chosen` (fixed selection). The scripts use the saved results directly.
+For the same CSVs without figures, set `make_plots = False` in lesson 04
+before running it.
 
 | File stem | Ordered pairs | Retained | On front | Pick on front |
 | --- | --- | ---: | ---: | --- |
@@ -92,10 +94,28 @@ applies to the saved pick. Changing the comparison does not change it.
 
 ## Restart and recovery
 
-If step 04 reports a missing Cu(110) pair, run
-`python 03_add_orientations.py` and then `python 04_compare_saved_searches.py`.
-Only 03 is designed for repeated execution in place. To start a separate
-study, change `OUTPUT` in `_study.py` to `Path(__file__).resolve().parent / "outputs-2"`
+Lessons 01 and 03 save each fully retained search, including a completed
+empty result. If one pair fails, correct the input and rerun that lesson
+with the same bounds. Lesson 01 can resume from either initial search.
+Lesson 03 reuses all compatible searches. Lesson 04 requires all four.
+If a retention cap truncates a pair and you need different bounds, start
+a separate study so the comparison uses consistent settings.
+
+If lesson 06 stops short of convergence, inspect `relaxation-attempt-1`
+in the project. Each unsuccessful run keeps its own terminal geometry and
+force evidence. Increase `steps` in `06_relax_interface.py` (the default is
+200) and run the following commands from this folder.
+
+```bash
+python 06_relax_interface.py
+python 07_work_of_adhesion.py
+```
+
+The retry starts from the saved `refined` geometry. Matching and registry
+sampling are already complete. Only a converged fixed-cell result receives
+the names `relaxation` and `relaxed`. Run 07 only after 06 converges.
+
+To start a separate study, change `OUTPUT` in `_study.py` to `Path(__file__).resolve().parent / "outputs-2"`
 and run 01 again. Keep the same setting throughout the sequence.
 The commands leave previous output directories intact. Earlier studies
 under `../work/cu-ni-study/` remain there. To inspect one with 04, point

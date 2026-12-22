@@ -1,12 +1,14 @@
 """Recompute three fronts from saved occurrences without repeating matching."""
 
-from matplotlib import pyplot as plt
-
 import calm
 from _study import EXTEND, PAIRS, SELECT, START, checked_searches, require, work_directory
 
 
 def main() -> None:
+    make_plots = True
+    if make_plots:
+        from matplotlib import pyplot as plt
+
     root = work_directory("04  Compare the saved Cu/Ni Pareto fronts", "comparison")
     require(root, START, SELECT, EXTEND)
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
@@ -30,13 +32,14 @@ def main() -> None:
                       chosen=r["occurrence_id"] == chosen.occurrence_id) for r in pool.to_rows()]
         output = root / "comparison" / f"scope-{size}"
         calm.export(table, output.with_suffix(".csv"))
-        view = pool.plot("pareto", scope="collection")
-        with plt.rc_context({"savefig.dpi": 300}):
-            view.export(output.with_suffix(".png"))
-        plt.close(view.figure)
+        if make_plots:
+            view = pool.plot("pareto", scope="collection")
+            with plt.rc_context({"savefig.dpi": 300}):
+                view.export(output.with_suffix(".png"))
+            plt.close(view.figure)
     print("\nThe fixed pick has not changed.")
     print("The fronts compare atom count and lattice distance.")
-    print("Open comparison/scope-4.png and scope-4.csv\n")
+    print("Open comparison/scope-4.png and scope-4.csv\n" if make_plots else "Open comparison/scope-4.csv\n")
 
 
 if __name__ == "__main__":

@@ -4,12 +4,14 @@ from os.path import relpath
 from pathlib import Path
 from textwrap import fill
 
-from matplotlib import pyplot as plt
-
 import calm
 
 
 def main() -> None:
+    make_plots = True
+    if make_plots:
+        from matplotlib import pyplot as plt
+
     output = Path(__file__).resolve().parent / "outputs" / "orientations"
     hkl = [(1, 0, 0), (1, 1, 0), (1, 1, 1)]
     layers = 3
@@ -74,21 +76,23 @@ def main() -> None:
                 "rank": m.rank, "occurrence_id": m.occurrence_id,
             })
 
-        view = sweep.plot(pairs)
-        view.axes.axvline(budget, color="0.35", linestyle="--", linewidth=1)
-        view.axes.set_xlabel(f"Atom count (dashed line at {budget})")
-        # Keep the budget line and custom axis label in the exported view.
-        with plt.rc_context({"savefig.dpi": 300}):
-            view.export(output / f"{name}.png", full=False)
-        plots.append(f"{name}.png")
-        plt.close(view.figure)
+        if make_plots:
+            view = sweep.plot(pairs)
+            view.axes.axvline(budget, color="0.35", linestyle="--", linewidth=1)
+            view.axes.set_xlabel(f"Atom count (dashed line at {budget})")
+            # Keep the budget line and custom axis label in the exported view.
+            with plt.rc_context({"savefig.dpi": 300}):
+                view.export(output / f"{name}.png", full=False)
+            plots.append(f"{name}.png")
+            plt.close(view.figure)
 
     calm.export(records, output / "front.csv")
     points = {(m.n_atoms, m.pareto_d_cell_key) for m in pooled}
     print(f"\nPooled front   {len(pooled)} matches at {len(points)} distinct points")
     print("Count includes all matches at the chosen point.")
     print(f"\nResults   {relpath(output)}")
-    print(f"  {', '.join(plots)}   in table order")
+    if plots:
+        print(f"  {', '.join(plots)}   in table order")
     print("  front.csv   exact matches and budget choices")
     print("  pairs.csv   search counts by orientation\n")
 

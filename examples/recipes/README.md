@@ -82,6 +82,24 @@ view = sweep.plot(swapped)
 
 These two pairs contribute 21 matches and three front occurrences.
 
+### Verify a POSCAR after species grouping
+
+Run the first command once. If the ionic interface already exists, run
+only the second command.
+
+```bash
+python ionic_interface.py
+python validate_poscar.py
+```
+
+The second script opens `outputs/first-interface/first-interface.calm`
+read-only and reads the exported POSCAR with ASE. It checks the SHA-256
+checksum and the geometry and occurrence IDs in the JSON companion.
+The POSCAR groups the 88 atoms by species. Its first five rows correspond
+to source sites 1, 3, 5, 7 and 9 (zero-based). Apply `output_to_source`
+to the original symbols and coordinates before comparing them with the
+file. The cell vectors remain in their original order. VASP is not run.
+
 ### Recover a choice made under two budgets
 
 ```bash

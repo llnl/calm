@@ -47,6 +47,8 @@ Rank is a property of the search. It does not specify this correspondence.
 Inspect ``selected/POSCAR`` and ``selected/POSCAR.json``. At equal strain
 partition the cell contains 16 Cu and 12 Ni atoms. The initial separations
 are 2.1 Å inside and 2.3 Å across the periodic boundary.
+For an example where species grouping changes the POSCAR site order,
+see the :ref:`LiF/Li₂O readback recipe <sec-first-interface-inspect-the-result>`.
 
 Compare orientations under a 30-atom budget
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -103,6 +105,12 @@ subsequent calculations have calculator provenance. The project at
 ``outputs/cu-ni.calm`` stores each named search separately.
 The second process freezes the signed diagonal occurrence as ``pick``.
 The third adds only missing Cu(110) pairs. A repeat adds zero searches.
+If a pair fails in 01 or 03, the project keeps each completed search
+with full retention. Correct the failed input and repeat that lesson
+with the same bounds. Lesson 04 waits for all four searches.
+
+Both versions of lesson 04 write PNGs by default. Set ``make_plots = False``
+in the script before running it to write only the same CSV tables.
 
 The four ordered pairs retain 2, 1, 2 and 0 matches. Cu(110)/Ni(111)
 completed with no match. An incomplete or truncated population cannot
@@ -125,7 +133,13 @@ Optional registry, relaxation and adhesion
 
 Compare the initial geometry with ``registry/POSCAR``, the best sampled
 fractional shift, and ``relaxed/POSCAR``, the converged fixed-cell result.
-Inspect the residual against 0.05 eV/Å. In ``adhesion.csv``, subtract the
+Inspect the maximum force against 0.05 eV/Å. If 06 stops before convergence,
+it saves the terminal evidence as ``relaxation-attempt-1``, then uses a new
+number for each further unsuccessful attempt. Increase ``steps`` and rerun
+``python 06_relax_interface.py`` from the saved registry. Continue to 07
+once the fixed-cell relaxation converges.
+
+In ``adhesion.csv``, subtract the
 joined energy from the sum of the two relaxed slab energies and divide
 by twice the contact area. Multiplying eV/Å² by 16.02176634 gives J/m².
 The mean over the two contacts is about 1.85 J/m² in this demonstration.

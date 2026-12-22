@@ -23,7 +23,7 @@ FRESH = f"Set OUTPUT in _study.py to a fresh directory and run\npython {START}"
 
 
 def work_directory(title: str, *outputs: str) -> Path:
-    """All seven scripts use the same directory. Only 03 extends an existing search set."""
+    """All seven scripts use the same directory. Keep completed outputs intact."""
     if sys.argv[1:]:
         raise SystemExit("Set OUTPUT in _study.py and run each lesson without arguments.")
     if OUTPUT.exists() and not OUTPUT.is_dir():
@@ -60,31 +60,72 @@ def require(root: Path, *scripts: str) -> None:
         missing = [name for name in expected if name not in saved]
         if missing:
             recovery = f"Run\npython {script}"
-            if script == START or (script != EXTEND and len(missing) != len(expected)):
+            if script not in (START, EXTEND) and len(missing) != len(expected):
                 recovery = FRESH
             raise SystemExit(f"Missing {', '.join(missing)}. {recovery}")
 
 
-def check_sweep(sweep: calm.OrientationSweep) -> None:
-    """An empty completed pair is evidence. An unresolved or capped pair is not."""
+def partial_start(path: Path, potential: calm.Potential):
+    """Resume only a compatible first lesson with exactly one saved pair."""
+    try:
+        with calm.open_project(path, potential=potential, read_only=True) as project:
+            saved = set(project.names())
+            pairs = [pair for pair in PAIRS if pair[0] == CU100 and PAIRS[pair] in saved]
+            if len(saved) != 1 or len(pairs) != 1:
+                raise SystemExit(f"Preserving {path}. {FRESH}")
+            seed = checked_searches(project, pairs)[pairs[0]]
+    except (FileNotFoundError, calm.ProjectPersistenceError) as error:
+        raise SystemExit(f"Preserving {path}. {error}\n{FRESH}") from None
+    for side, surface in (("cu", seed.surface_a), ("ni", seed.surface_b)):
+        bulk = surface.material
+        source = calm.Material.from_ase(calm.tutorial_structure(side))
+        if (bulk.input_material is None or bulk.input_material.scientific_id != source.scientific_id
+                or not bulk.optimization or bulk.optimization["settings"]["relax_cell"]):
+            raise SystemExit(f"Preserving {path}. Expected the fixed-cell tutorial bulks. {FRESH}")
+    return pairs[0], seed
+
+
+def save_sweep(path: Path, sweep: calm.OrientationSweep, retry: str, *, potential=None) -> None:
+    """Save each fully retained pair, including empty pairs, before reporting gaps."""
+    complete = {pair: search for pair, search in sweep.searches.items()
+                if search.complete and not search.truncated and search.n_retained == search.n_admitted}
+    if complete:
+        with calm.open_project(path, potential=potential) as project:
+            for pair, search in complete.items():
+                project.save(search, name=PAIRS[pair])
+
     print("Pair       Status      Admitted   Kept")
-    for row in sweep.to_rows():
-        print(f"{PAIRS[row['pair']]:10} {row['status']:11} {str(row['n_admitted']):>8} {str(row['n_retained']):>6}")
-    sweep.require_complete()
+    rows = sweep.to_rows()
+    for row in rows:
+        admitted = "?" if row["n_admitted"] is None else row["n_admitted"]
+        kept = "?" if row["n_retained"] is None else row["n_retained"]
+        print(f"{PAIRS[row['pair']]:10} {row['status']:11} {admitted:>8} {kept:>6}")
+        if row["error"]:
+            print(f"  {row['error']}")
+    try:
+        sweep.require_complete()
+    except calm.UnsupportedOperationError as error:
+        if any(row["status"] == "truncated" for row in rows):
+            recovery = f"Choose a sufficient retention cap for the whole study. {FRESH}"
+        else:
+            recovery = f"Correct the unresolved inputs and retry with unchanged bounds.\npython {retry}"
+        raise SystemExit(f"{error}\nComplete searches saved in this run: {len(complete)}.\n{recovery}") from None
 
 
 def checked_searches(project, pairs):
     """Check saved cuts, bulk identity and bounds before extending or pooling."""
     searches = {}
-    seed = project.load("100-110")
+    # Either initial pair may be the only one saved after an interruption.
+    seed_name = PAIRS[next(iter(pairs))]
+    seed = project.load(seed_name)
     if not isinstance(seed, calm.InterfaceSearchResult):
-        raise SystemExit("Expected a Cu(100)/Ni(110) search under 100-110.")
+        raise SystemExit(f"Expected a Cu/Ni search under {seed_name}.")
     cu, ni = seed.surface_a.material, seed.surface_b.material
     if (cu.formula, ni.formula) != ("Cu", "Ni"):
         raise SystemExit("Expected Cu on side A and Ni on side B.")
     for pair in pairs:
         name = PAIRS[pair]
-        search = seed if name == "100-110" else project.load(name)
+        search = seed if name == seed_name else project.load(name)
         if not isinstance(search, calm.InterfaceSearchResult):
             raise SystemExit(f"{name} is not an interface search.")
         try:
@@ -92,7 +133,7 @@ def checked_searches(project, pairs):
         except calm.UnsupportedOperationError as error:
             raise SystemExit(f"Saved search {name} is incomplete or truncated. {error}") from None
         if search.requested_settings != BOUNDS or search.settings != seed.settings:
-            raise SystemExit(f"Incompatible search bounds for {name}. Check the study directory.")
+            raise SystemExit(f"Incompatible search bounds for {name}. Restore the saved settings or start a new study.\n{FRESH}")
         for bulk, hkl, surface in zip((cu, ni), pair, (search.surface_a, search.surface_b)):
             expected = calm.generate_surfaces(bulk, miller=hkl, layers=LAYERS).one(termination_shift=0)
             if surface.scientific_id != expected.scientific_id:

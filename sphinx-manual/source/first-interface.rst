@@ -238,6 +238,12 @@ Open ``first-interface_0000.vasp`` in an atom viewer. Repeat the structure twice
    ├── interfaces.csv
    └── run-summary.json
 
+After running ``python ionic_interface.py`` in ``examples/recipes/``, run
+``python validate_poscar.py`` there to check the file against the saved
+build with ASE. The recipe verifies the checksum and both identifiers,
+then uses ``output_to_source`` to compare the species and coordinates of
+all 88 atoms in file order. It also compares the cell vectors.
+
 Reopen the saved build in a new Python session. For the ionic interface recipe, start at the
 checkout root. For the download, start where you ran ``first-interface.py``
 and set ``root = Path("my-first-interface")`` and

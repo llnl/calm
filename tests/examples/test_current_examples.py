@@ -179,3 +179,47 @@ def test_energetics_tables_match_exact_relaxation_and_references(workflow):
         (ref.side, ref.total_energy_eV) for ref in refs]
     derived, = _rows(out / "work-of-adhesion.csv")
     assert float(derived["value_J_per_m2"]) == adhesion.value_J_per_m2
+
+
+def test_poscar_readback_checks_site_mapping_and_identity(workflow, tmp_path):
+    from shutil import copytree
+
+    for name in ("_support.py", "validate_poscar.py"):
+        copyfile(EXAMPLES / "recipes" / name, tmp_path / name)
+
+    def verify(error=None):
+        result = subprocess.run([sys.executable, "validate_poscar.py"], cwd=tmp_path,
+                                capture_output=True, text=True, timeout=90)
+        if error is None:
+            assert result.returncode == 0, result.stderr
+            assert "positions for 88 atoms" in result.stdout
+        else:
+            assert result.returncode != 0 and error in result.stderr, result.stderr
+            assert "Traceback" not in result.stderr
+
+    verify("python ionic_interface.py")
+    root = copytree(workflow / "first-interface", tmp_path / "outputs/first-interface")
+    poscar = root / "first-interface_0000.vasp"
+    companion = root / "first-interface_0000.vasp.json"
+    original = companion.read_bytes()
+    member, = json.loads(original)["members"]
+    order = member["output_to_source"]
+    assert sorted(order) == list(range(88)) and order != sorted(order)
+    verify()
+    assert companion.read_bytes() == original
+    for key in ("scientific_id", "occurrence_id"):
+        data = json.loads(original)
+        data["members"][0][key] = "another-id"
+        companion.write_text(json.dumps(data))
+        verify("different geometry or search occurrence")
+
+    # Exchanging two atoms of the same element passes the species check alone.
+    data = json.loads(original)
+    order = data["members"][0]["output_to_source"]
+    assert member["species"][0] == member["species"][1]
+    order[0], order[1] = order[1], order[0]
+    companion.write_text(json.dumps(data))
+    verify("Coordinates disagree")
+    companion.write_bytes(original)
+    poscar.write_bytes(poscar.read_bytes() + b"\n")
+    verify("checksum")

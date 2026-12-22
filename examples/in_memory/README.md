@@ -53,11 +53,14 @@ Ni top to the next Cu bottom. These are initial separations.
 
 The companion `selected/POSCAR.json` records the exact occurrence and the
 zero-based `output_to_source` site permutation. CALM writes geometry only.
-It does not run VASP.
+It does not run VASP. The [POSCAR readback recipe](../recipes/README.md#verify-a-poscar-after-species-grouping)
+demonstrates the mapping on a LiF/Li₂O model where the site order changes.
 
 ## 04 · Which planes give the lowest lattice distance within 30 atoms?
 
-Open `outputs/orientations/`. Each plot shows all retained matches in
+Open `outputs/orientations/`. For identical CSV tables without figures,
+set `make_plots = False` in lesson 04 before running it.
+Each plot shows all retained matches in
 its scope. Read the front from left to right to see how much lattice
 distance `d_cell` falls as the atom count rises. The dashed line marks
 the 30-atom budget. Choose the lowest point on or left of that line.
