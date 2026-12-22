@@ -15,6 +15,7 @@ import struct
 from typing import Any, Iterator
 import zlib
 
+from calm.interface._candidate_view import strain_norm
 from calm.serialization.json import canonical_json
 
 SEARCH = "interface_search_result"
@@ -82,9 +83,7 @@ def recipe_value(projection, key):
     if key in ("supercell_a", "supercell_b"):
         return json.dumps(recipe[key]["N_tot"], separators=(",", ":"))
     if key == "strain_norm":
-        import numpy as np
-
-        return float(np.linalg.norm(_NUMBERS.unpack(packed)[-2:]))
+        return strain_norm(_NUMBERS.unpack(packed)[-2:])
     return recipe[key] if key in recipe else recipe["metrics"][key]
 
 

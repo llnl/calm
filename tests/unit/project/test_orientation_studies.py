@@ -347,3 +347,42 @@ def test_padded_ionic_study(tmp_path):
             different = calm.generate_surfaces(a, miller=X, layers=3, vacuum=9).one()
             with pytest.raises(ValueError, match="Incompatible"):
                 study.extend(surface_pairs=[(different,right[0])])
+
+
+def test_strain_norm_round_trip_across_nine_pairs(tmp_path):
+    settings = calm.SearchSettings(
+        max_supercell_index=8, max_candidates=250, max_principal_strain=0.15
+    )
+    pairs = list(product((X, Y, Z), repeat=2))
+    with calm.open_project(tmp_path) as project:
+        study = project.orientations("cu-ni", *bulks(), layers=3, settings=settings)
+        study.extend(pairs)
+        names = [study.search_name(pair) for pair in pairs]
+        entries = [
+            entry for name in names
+            for entry in project.candidates(search=name, occurrences=True).order_by("rank").page(limit=200)
+        ]
+        assert len(entries) == 189
+        project.create_selection("repeats", entries + entries[:15])
+
+    with calm.open_project(tmp_path, create=False) as project:
+        front = project.compare_searches(names).pareto()
+        assert len(front) == 6
+        choices = front.where(n_atoms=(None, 30)).top(1, by="d_cell", include_ties=True)
+        assert len(choices) == 4 and all(c.n_atoms == 6 for c in choices)
+        columns = ["occurrence_id", "strain_norm"]
+        frozen = project.load("repeats").to_rows(columns=columns)
+        assert len(frozen) == 204 and frozen[189:] == frozen[:15]
+        offset = 0
+        for name in names:
+            q = project.candidates(search=name, occurrences=True).order_by("rank")
+            rows = q.to_rows(columns=columns)
+            assert frozen[offset:offset + len(rows)] == rows
+            offset += len(rows)
+            for row in rows:
+                exact = q.where("occurrence_id", "==", row["occurrence_id"])
+                value = row["strain_norm"]
+                assert project.load(exact.one()).strain_norm == value
+                assert exact.where("strain_norm", "==", value).count() == 1
+                assert exact.where("strain_norm", "<=", value).count() == 1
+        assert offset == 189

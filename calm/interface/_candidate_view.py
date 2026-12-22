@@ -7,6 +7,8 @@ from collections.abc import Mapping, Sequence
 from numbers import Integral, Real
 from typing import Any, TypeVar
 
+import numpy as np
+
 _Candidate = TypeVar("_Candidate")
 
 _CANDIDATE_NUMERIC_FILTERS = {
@@ -39,6 +41,11 @@ _STRING_FILTERS = {
 _ALLOWED_FILTERS = (
     _CANDIDATE_NUMERIC_FILTERS | _MILLER_FILTERS | _BOOLEAN_FILTERS | _STRING_FILTERS | _MAPS
 )
+
+
+def strain_norm(principal_strains: Sequence[float] | np.ndarray) -> float:
+    """Return the dimensionless Euclidean norm with identical rounding in all views."""
+    return float(np.linalg.norm(principal_strains))
 
 
 def select_candidates(

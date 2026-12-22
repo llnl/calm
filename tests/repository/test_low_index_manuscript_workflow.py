@@ -548,7 +548,8 @@ def test_fixed_plan_before_registry_and_duplicate_positions(manuscript_project, 
             picks = [(name, match.occurrence_id)]
             settings = dict(build=calm.BuildSettings(translation=(1.123456789, -.25), strain_partition="a"),
                             scan=refine.STRAIN_PARTITION_SETTINGS,
-                            registry=calm.RegistrySettings(steps=2, seed=14), relaxation=refine.RELAX_SETTINGS)
+                            registry=calm.RegistrySettings(steps=2, seed=14),
+                            relaxation=calm.RelaxSettings(fmax=1e-8, steps=1, relax_cell=False))
             plan = project.plan_refinement(picks, **settings)
             repeated = project.plan_refinement(picks * 2, **settings)
             assert [row["position"] for row in repeated.to_rows()] == [0, 1]
@@ -561,6 +562,10 @@ def test_fixed_plan_before_registry_and_duplicate_positions(manuscript_project, 
             scan = calm.scan_strain_partition(built, settings=settings["scan"], potential=potential)
         project.save(scan, name="item-0-strain")
         project.save(search, name="later")
+        selected = calm.search_registry(scan.require_best_interface(), settings=settings["registry"],
+                                        potential=potential).require_best_interface()
+        assert not project.calculate(selected, operation="relax_interface", name="item-0-relaxation",
+                                     settings=settings["relaxation"]).converged
     with calm.open_project(path, read_only=True) as project:
         progress = project.progress("plan")
         assert progress["planned"] == progress["outstanding"] == 1
@@ -568,6 +573,9 @@ def test_fixed_plan_before_registry_and_duplicate_positions(manuscript_project, 
         assert row["occurrence_id"] == match.occurrence_id
         assert row["next_stage"] == "registry" and isinstance(row["effective_seed"], int)
         assert project.progress("repeats")["outstanding"] == 2
+        for include in (False, True):
+            missing, = project.progress("plan", include_results=include)["rows"]
+            assert missing["stages"]["relaxation"]["last_attempt"] is None
         registry = calm.search_registry(scan.require_best_interface(), settings=settings["registry"], potential=potential)
         assert row["effective_seed"] == registry.effective_seed
         with pytest.raises(calm.UnsupportedOperationError):
@@ -721,7 +729,17 @@ def test_stopped_positions_and_successor(manuscript_project, monkeypatch):
         with pytest.raises(calm.ProjectPersistenceError):
             project.save(successor, name="original")
         project.save(successor, name="retry")
+        position = project.progress("retry", include_results=True)["rows"][1]
+        stages = position["stages"]
+        source = stages["registry"]["result"].require_best_interface()
+        assert not project.calculate(source, operation="relax_interface", settings=settings,
+                                     name=stages["relaxation"]["name"]).converged
+        history = project.history()
     with calm.open_project(path, create=False) as project:
+        for include in (False, True):
+            first, second = project.progress("retry", include_results=include)["rows"]
+            assert first["stages"]["relaxation"]["last_attempt"] == attempts[0]
+            assert second["stages"]["relaxation"]["last_attempt"] is None
         result = refine.run(project, potential, plan_name="retry")
         assert len(result["summary"]) == len(result["failures"]) == 1
         assert project.progress("original") == stopped
@@ -807,3 +825,70 @@ def test_failed_relaxation_has_named_history_without_a_result(manuscript_project
         assert last["termination_reason"] == before[-1]["failure"]["message"]
         assert not refine.run(project, potential)["summary"]
         assert project.history() == before
+
+
+@pytest.mark.parametrize("wrong", ["shift", "settings"])
+@pytest.mark.parametrize("exception", [True, False])
+def test_unrelated_stop_does_not_suppress_relaxation(manuscript_project, monkeypatch, wrong, exception):
+    from dataclasses import replace
+
+    from ase.calculators.emt import EMT
+
+    path, _, potential, _ = manuscript_project
+    monkeypatch.setattr(refine, "make_summary_figures", lambda *a, **kw: None)
+    settings = calm.RelaxSettings(fmax=1e-8, steps=1, relax_cell=False)
+    monkeypatch.setattr(refine, "RELAX_SETTINGS", settings)
+    calculate = calm.Project.calculate
+
+    def unrelated(self, source, **kwargs):
+        if kwargs["operation"] != "relax_interface":
+            return calculate(self, source, **kwargs)
+        if wrong == "shift":
+            u, v = source.settings.translation
+            source = source.candidate.build(settings=replace(source.settings, translation=((u + .25) % 1, v)))
+        else:
+            kwargs["settings"] = replace(settings, steps=2)
+        if exception:
+            def fail(*args, **kw):
+                raise RuntimeError("unrelated optimizer")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(EMT, "calculate", fail)
+                with pytest.raises(calm.CalculationError):
+                    calculate(self, source, **kwargs)
+        else:
+            assert not calculate(self, source, **kwargs).converged
+        raise calm.CalculationError("pause before approved work")
+
+    with calm.open_project(path, create=False) as project, monkeypatch.context() as patch:
+        patch.setattr(calm.Project, "calculate", unrelated)
+        refine.run(project, potential)
+        before = project.history()
+        assert before[-1]["status"] == ("failed" if exception else "completed")
+    with calm.open_project(path, create=False) as project:
+        for include in (False, True):
+            row, = project.progress(refine.PLAN_NAME, include_results=include)["rows"]
+            assert row["next_stage"] == "relaxation"
+            assert row["stages"]["relaxation"]["last_attempt"] is None
+        refine.run(project, potential)
+        genuine = project.history()[-1]
+        assert genuine["attempt_id"] != before[-1]["attempt_id"]
+        assert genuine["result_status"] == "nonconverged"
+        row, = project.progress(refine.PLAN_NAME, include_results=True)["rows"]
+        source = row["stages"]["registry"]["result"].require_best_interface()
+        with pytest.raises(calm.CalculationError, match="pause"):
+            unrelated(project, source, operation="relax_interface", name=genuine["requested_name"], settings=settings)
+        # An identical anonymous calculation does not own the named stop.
+        with project.record():
+            repeat = calm.relax_interface(source, potential=potential, settings=settings)
+        assert project.lineage(repeat).root_content_id == project.lineage(genuine["saved_name"]).root_content_id
+        history = project.history()
+    with calm.open_project(path, create=False) as project:
+        for include in (False, True):
+            row, = project.progress(refine.PLAN_NAME, include_results=include)["rows"]
+            last = row["stages"]["relaxation"]["last_attempt"]
+            for key in ("attempt_id", "saved_name", "termination_reason"):
+                assert last[key] == genuine[key]
+            assert "terminal_eV" not in row
+        refine.run(project, potential)
+        assert project.history() == history

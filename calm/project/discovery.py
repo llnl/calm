@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
-from math import hypot, sqrt
+from math import sqrt
 import json
 from types import MappingProxyType
 from typing import Any
 
 from calm.exceptions import ProjectPersistenceError
+from calm.interface._candidate_view import strain_norm
 from calm.operations.plotting import Plottable
 from calm.project.storage import discovery, filters
 from calm.project.storage.store import SnapshotStore, StoredSnapshot
@@ -230,7 +231,7 @@ def _project_rows(conn, pages, *, columns=None):
                     selection_population_id=origin["search_id"], selection_population_size=origin["population_size"],
                     supercell_a=recipe["supercell_a"]["N_tot"], supercell_b=recipe["supercell_b"]["N_tot"],
                     n_atoms_estimate=recipe["n_atoms_estimate"], principal_strains=[e1, e2],
-                    max_principal_strain=max(abs(e1), abs(e2)), strain_norm=hypot(e1, e2),
+                    max_principal_strain=max(abs(e1), abs(e2)), strain_norm=strain_norm((e1, e2)),
                     isotropic_strain_norm=abs(e1 + e2) / sqrt(2), deviatoric_strain_norm=abs(e1 - e2) / sqrt(2),
                 )
             rows.append(row if fields is None else {key: row[key] for key in fields})

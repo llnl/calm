@@ -19,6 +19,7 @@ from calm.interface.refinement.registry_search import (
 from calm.interface.refinement.relaxation import RelaxationResult, EnergyResult
 from calm.interface.settings import (
     BuildSettings,
+    EnergySettings,
     StrainPartitionSettings,
     RegistrySettings,
     RelaxSettings,
@@ -229,54 +230,105 @@ def revise(project, plan, positions, relaxation):
 
 
 def _attempts(conn, names):
-    """Index by requested name, never by occurrence or scientific identity."""
-    latest, anonymous = {}, {}
-    for event in history.attempts(conn, None, "both"):
-        name = event.get("requested_name")
-        if name:
-            latest[name] = event
-        else:
-            for output in event["outputs"]:
-                if output["role"] == "result":
-                    anonymous[output["content_id"]] = event
-
-    # Older managed calls did not record the destination in the attempt.
-    legacy = {}
+    """Keep every candidate event in commit order until its predecessor is known."""
+    events = history.attempts(conn, None, "both")
+    # An anonymous repeat can produce identical bytes without owning the binding.
+    bound = {event.get("saved_name") for event in events if event.get("requested_name")}
+    by_name, aliases = {}, {}
     for saved, cid in names.items():
-        if cid not in anonymous:
+        if saved in bound:
             continue
         prefix, sep, index = saved.rpartition("-attempt-")
-        if sep and index.isdecimal() and prefix not in names:
-            if int(index) <= legacy.get(prefix, (0, None))[0]:
-                continue
-            legacy[prefix] = (int(index), saved)
+        name = prefix if sep and index.isdecimal() and prefix not in names else saved
+        aliases.setdefault(cid, []).append((name, saved))
+    for event in events:
+        name = event.get("requested_name")
+        if name:
+            by_name.setdefault(name, []).append(event)
         else:
-            latest.setdefault(saved, dict(anonymous[cid], saved_name=saved))
-    for prefix, (_, saved) in legacy.items():
-        latest.setdefault(prefix, dict(anonymous[names[saved]], saved_name=saved))
-    return latest
+            # Older managed calls recorded only the result binding.
+            for output in event["outputs"]:
+                if output["role"] == "result":
+                    for name, saved in aliases.get(output["content_id"], ()):
+                        by_name.setdefault(name, []).append(dict(event, saved_name=saved))
+    return by_name
 
 
-def _stage(row, stage, names, attempts):
+def _stage(row, stage, names):
     label = row["label"]
     if "revision" in row and stage in ("relaxation", "terminal-energy"):
         label += "-revision-" + row["revision"]
     name = f"{label}-{stage}"
     cid = names.get(name)
-    event = attempts.get(name)
-    last = None
-    if event:
-        saved = event.get("saved_name")
+    return dict(name=name, content_id=cid, last_attempt=None, status="completed" if cid else "not_started")
+
+
+_OPERATIONS = {
+    "built": ("InterfaceCandidate.build", BuildSettings),
+    "strain": ("scan_strain_partition", StrainPartitionSettings),
+    "registry": ("search_registry", RegistrySettings),
+    "relaxation": ("relax_interface", RelaxSettings),
+    "terminal-energy": ("evaluate_energy", EnergySettings),
+}
+
+
+def _requested_settings(event, settings_type):
+    """Recover effective controls even when the operation raised before returning."""
+    request = dict(event["requested"])
+    for key in ("calculator", "potential", "retention", "trajectory", "convention"):
+        request.pop(key, None)
+    settings = request.pop("settings", None)
+    if settings is not None and request:
+        return None
+    try:
+        return settings_type(**(request if settings is None else settings)).to_dict()
+    except (TypeError, ValueError):
+        return None
+
+
+def _last_attempt(project, conn, row, stage, ref, names, events, previous, expected, kind):
+    if not events:
+        return None
+    operation, settings_type = _OPERATIONS[stage]
+    build = stage == "built"
+    source_id = row["candidate_id"] if build else project._inspection_id(previous)
+    inputs = (dict(role="candidate" if build else "interface", ordinal=0, content_id=source_id),)
+    for event in reversed(events):
+        if event["operation"] != operation or event["inputs"] != inputs:
+            continue
         output = next((o["content_id"] for o in event["outputs"] if o["role"] == "result"), None)
-        if saved and saved in names and names[saved] != output:
-            raise ProjectPersistenceError(f"Attempt output differs from {saved}.")
-        last = dict(
+        saved = event.get("saved_name")
+        if output is None:
+            if event["status"] != "failed" or expected is None:
+                continue
+            settings = _requested_settings(event, settings_type)
+        else:
+            settings = event.get("settings")
+        if expected is not None and canonical_json(settings) != canonical_json(expected):
+            continue
+        if not build:
+            evidence = event.get("calculator_evidence") or event.get("calculator")
+            if not evidence or evidence.get("calculator_uid") != row["calculator_uid"]:
+                continue
+            project._store.scope.check_evidence(evidence)
+        if output:
+            if not saved or saved not in names:
+                continue
+            if names[saved] != output:
+                raise ProjectPersistenceError(f"Attempt output differs from {saved}.")
+            # The bound checkpoint is validated in the main stage walk.
+            if output != ref["content_id"]:
+                result = codecs.decode_stored_record(project._store._read_graph(conn, output))
+                if not isinstance(result, kind) or canonical_json(result.settings.to_dict()) != canonical_json(settings):
+                    continue
+                if not build:
+                    _validate_source(project, row, stage, result, previous, saved)
+        return dict(
             attempt_id=event["attempt_id"], saved_name=saved, content_id=output,
             status=event.get("result_status", event["status"]),
             termination_reason=event.get("termination_reason") or event.get("failure", {}).get("message"),
         )
-    status = "completed" if cid else last["status"] if last else "not_started"
-    return dict(name=name, content_id=cid, last_attempt=last, status=status)
+    return None
 
 
 def _candidate(store, conn, row):
@@ -319,12 +371,23 @@ def _unplanned(store, conn, names):
     return rows
 
 
+def _validate_source(project, row, stage, result, previous, name):
+    result.require_source(previous, calculator_uid=row["calculator_uid"])
+    sampled = stage in ("strain", "registry")
+    project._store.scope.check_evidence(result.calculator if sampled else result.calculator_evidence)
+    source = (result.source_interface if sampled else result.input_interface
+              if stage == "relaxation" else result.interface)
+    if project._inspection_id(source) != project._inspection_id(previous):
+        raise ValueError(f"Wrong input evidence for {name}.")
+
+
 def _inspect(project, conn, row, controls, names, attempts, include_results):
     store = project._store
-    stages = row["stages"] = {stage: _stage(row, stage, names, attempts) for stage in _STAGES}
+    stages = row["stages"] = {stage: _stage(row, stage, names) for stage in _STAGES}
     if include_results:
         row["candidate"] = _candidate(store, conn, row)
     expected = {} if controls is None else {
+        "terminal-energy": EnergySettings().to_dict(),
         "built": controls["build"], "strain": controls["scan"], "registry": row["registry"],
         "relaxation": row.get("relaxation", controls["relaxation"]),
     }
@@ -334,7 +397,12 @@ def _inspect(project, conn, row, controls, names, attempts, include_results):
         ref = stages[stage]
         name = ref["name"]
         cid = ref["content_id"]
+        last = ref["last_attempt"] = _last_attempt(
+            project, conn, row, stage, ref, names, attempts.get(name), previous, expected.get(stage), kind
+        )
         if cid is None:
+            if last:
+                ref["status"] = last["status"]
             if any(stages[later]["content_id"] for later in _STAGES[index + 1:]):
                 raise ValueError(f"Missing predecessor checkpoint {name}.")
             row.update(next_stage=stage, status=ref["status"])
@@ -352,13 +420,8 @@ def _inspect(project, conn, row, controls, names, attempts, include_results):
                 raise ValueError(f"Incompatible build for {name}.")
             previous = result
             continue
-        result.require_source(previous, calculator_uid=row["calculator_uid"])
+        _validate_source(project, row, stage, result, previous, name)
         sampled = stage in ("strain", "registry")
-        store.scope.check_evidence(result.calculator if sampled else result.calculator_evidence)
-        source = (result.source_interface if sampled else result.input_interface
-                  if stage == "relaxation" else result.interface)
-        if project._inspection_id(source) != project._inspection_id(previous):
-            raise ValueError(f"Wrong input evidence for {name}.")
         if result.status != "completed" or (stage == "relaxation" and not result.converged):
             ref["status"] = result.status
             row.update(next_stage=stage, status=result.status)

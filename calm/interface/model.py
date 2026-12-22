@@ -1182,7 +1182,7 @@ class InterfaceCandidate(Plottable, ObservableInput):
     def max_principal_strain(self) -> float:
         return float(np.max(np.abs(self._principal_strains)))
     @property
-    def strain_norm(self) -> float: return float(np.linalg.norm(self._principal_strains))
+    def strain_norm(self) -> float: return _candidate_view.strain_norm(self._principal_strains)
     @property
     def d_cell(self) -> float: return self._d_cell
     @property
