@@ -7,7 +7,10 @@ candidate geometries, refine and relax a selected interface, or evaluate
 adhesion and interfacial excess energy with a compatible ASE calculator.
 
 **[Documentation](https://software.llnl.gov/calm/)** ·
-[Python API](public_api.md) · [Examples](examples/README.md)
+[Getting started](sphinx-manual/source/first-interface.rst) ·
+[User guide](sphinx-manual/source/index.rst) ·
+[Theory](sphinx-manual/source/overview.rst) ·
+[Python API](sphinx-manual/source/api.rst) · [Examples](examples/README.md)
 
 ## Install from source
 
@@ -17,8 +20,9 @@ From this checkout, use Python 3.11 or 3.12 in an active environment.
 python -m pip install .
 ```
 
-See the [manual](https://software.llnl.gov/calm/) for wheel, Conda environment
-and calculator setup. Geometry workflows require no energy calculator.
+See [installation](sphinx-manual/source/install.rst) for wheel and Conda setup.
+Geometry workflows require no calculator. For energies, use ASE calculators
+or configure an optional CHGNet, GRACE, LAMMPS, or MACE provider.
 
 ## Try a Cu/Ni interface
 
@@ -36,6 +40,8 @@ compare orientation pairs under an atom budget.
 reopen the study to freeze a specific match. The
 [project lessons](examples/with_project/README.md) continue through strain
 partitioning, registry, relaxation and compatible energy references.
+Snapshot projects are optional. See
+[optional snapshot workflows](sphinx-manual/source/projects.rst).
 
 ```sh
 (cd examples/with_project && python 01_start_study.py && python 02_reopen_and_select.py)
