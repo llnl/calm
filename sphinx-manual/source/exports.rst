@@ -44,19 +44,15 @@ Using ``root``, ``saved`` and ``chosen`` from :ref:`the reopened lesson <sec-pro
 
 .. code-block:: python
 
-   from hashlib import sha256
-   import json
-
-   # For the standalone download, use root / "outputs/first-interface_0000.vasp".
    path = root / "first-interface_0000.vasp"
-   member, = json.loads(path.with_suffix(".vasp.json").read_text())["members"]
-   assert member["path"] == path.name
-   assert sha256(path.read_bytes()).hexdigest() == member["sha256"]
-   assert member["scientific_id"] == saved.scientific_id
+   calm.verify_export(path, source=saved)
+   member, = calm.read_export_metadata(path.with_suffix(".vasp.json"))["members"]
    assert member["occurrence_id"] == chosen.occurrence_id
-   assert sorted(member["output_to_source"]) == list(range(saved.n_atoms))
 
-These checks detect missing, changed or mismatched files when the companion is trusted. See :ref:`export formats and options <sec-exceptions-export>`.
+Verification checks the checksum, scientific and occurrence IDs, site permutation,
+species order, cell and Cartesian positions against the original structure.
+The absolute coordinate tolerance is 10⁻¹⁰ Å. Use a single JSON or YAML
+companion beside the POSCAR. See :ref:`export formats and options <sec-exceptions-export>`.
 
 .. _sec-exports-export-multiple-results:
 

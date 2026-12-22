@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import sqlite3
+import subprocess
+import sys
 from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,7 +22,7 @@ from examples.research import compare_deduplication_methods as dedup
 from examples.research import audit_search_redundancy as audit
 from examples.research import plot_strain_components as components
 from examples.research import plot_relaxation_progress as partial
-from examples.research._low_index_manuscript import stage_name, study_command
+from examples.research._low_index_manuscript import MissingStudy, stage_name, study_command
 
 producer = import_module("examples.research.01_search_lif_li2o")
 refine = import_module("examples.research.02_refine_and_relax")
@@ -95,6 +97,9 @@ def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
     with calm.open_project(project_dir) as project:
         search = project.load(name)
         assert search.verify_identity() and len(search.candidates) == search.n_admitted > 1
+        assert list(search.enumeration_summary().values()) == [48, 48, 36, 20, 20]
+        assert {(float(r["vacuum_per_side_A"]), float(r["vacuum_total_A"]))
+                for r in rows(output / "surface-catalog.csv")} == {(10., 20.)}
         assert (search.surface_a.termination_top, search.surface_b.termination_bottom) == ("Cu", "Ni")
         assert search.surface_a.scientific_id == project.load("LiF_opt-100-shift-0").scientific_id
         assert search.surface_b.scientific_id == project.load("Li2O_opt-100-shift-0").scientific_id
@@ -144,7 +149,40 @@ def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
         assert summary["relaxation_energy_eV_per_atom"] == pytest.approx(
             (energy.total_energy_eV - registry.best_point.total_energy_eV) / built.n_atoms, abs=1e-12)
         assert summary["terminal_energy_snapshot_uid"] == project.lineage(energy_name).root_content_id
-        partial.run(project, SimpleNamespace(candidate_table=output / "candidates-all.csv",
+        progress = project.progress(refine.PLAN_NAME)
+        assert progress["planned"] == progress["completed"] == 1 and progress["outstanding"] == 0
+        assert progress["rows"][0]["effective_seed"] == registry.effective_seed
+        for label, source in (("built", built), ("registry", registry.best_interface),
+                              ("slab", built.candidate.surface_a), ("relaxed", relaxation.require_converged())):
+            path = output / f"{label}.vasp"
+            calm.export(source, path, metadata="yaml" if label == "slab" else "json")
+            assert calm.verify_export(path, source=source)
+        for label, result in (("registry", registry_name), ("energy", energy_name), ("full", None)):
+            path = output / f"{label}.jsonl"
+            project.export_manifest(path, result=result)
+            assert calm.verify_manifest(path, potential=potential)["status"] == "match"
+        subprocess.run([sys.executable, "-c", """
+import sys
+from pathlib import Path
+import calm
+with calm.open_project(sys.argv[1], read_only=True) as project:
+    assert project.progress(sys.argv[2])["completed"] == 1
+    for label in ("registry", "energy", "full"):
+        manifest = Path(sys.argv[3]) / (label + ".jsonl")
+        assert calm.verify_manifest(manifest, potential=project.potential)["status"] == "match"
+""", str(project_dir), refine.PLAN_NAME, str(output)], cwd=output, check=True)
+        with pytest.raises(calm.UnsupportedOperationError):
+            energy.require_source(built)
+        with pytest.raises(calm.UnsupportedOperationError):
+            energy.require_source(relaxation.interface, calculator_uid="other")
+        table = output / "candidates-all.csv"
+        table.write_text("occurrence_id,strain_norm,n_atoms_estimate,search_name\n"
+                         f"{chosen['occurrence_id']},0.98765,999,wrong-cut\n")
+        recovered, = partial.collect_snapshots(project)[3]
+        assert recovered["strain_norm"] == summary["strain_norm"]
+        assert recovered["n_atoms"] == built.n_atoms and recovered["search_name"] == name
+        table.unlink()
+        partial.run(project, SimpleNamespace(candidate_table=None,
                     results_dir=refine.OUTPUT_DIR, output_dir=output / "partial", watch=None,
                     summary_only=True, show_legend=False))
 
@@ -174,7 +212,8 @@ def test_bounded_manuscript_workflow(manuscript_project, monkeypatch):
     def must_not_run(*args, **kwargs):
         pytest.fail("An exact completed calculation was rerun")
 
-    for operation in ("scan_strain_partition", "search_registry", "relax_interface", "evaluate_energy"):
+    monkeypatch.setattr(calm.Project, "calculate", must_not_run)
+    for operation in ("scan_strain_partition", "search_registry"):
         monkeypatch.setattr(refine, operation, must_not_run)
     with calm.open_project(project_dir) as project:
         assert refine.run(project, potential)["summary"] == results["summary"]
@@ -189,13 +228,18 @@ def test_terminal_failure_keeps_saved_relaxation_and_retries_only_energy(
     monkeypatch.setattr(refine, "make_summary_figures", lambda *args, **kwargs: None)
     attempted = []
 
-    def fail_first(interface, **kwargs):
+    calculate = calm.Project.calculate
+
+    def fail_first(self, interface, **kwargs):
+        if kwargs.get("operation") == "relax_interface":
+            assert len(attempted) < 2
+            return calculate(self, interface, **kwargs)
         attempted.append(project.lineage(interface).root_content_id)
         if len(attempted) == 1:
             raise calm.CalculationError("terminal evaluation failed")
-        return calm.evaluate_energy(interface, **kwargs)
+        return calculate(self, interface, **kwargs)
 
-    monkeypatch.setattr(refine, "evaluate_energy", fail_first)
+    monkeypatch.setattr(calm.Project, "calculate", fail_first)
     with calm.open_project(project_dir) as project:
         result = refine.run(project, potential)
     first, second = result["selected_candidates"]
@@ -226,8 +270,7 @@ def test_terminal_failure_keeps_saved_relaxation_and_retries_only_energy(
             assert row["n_steps"] == saved.n_steps and row["termination_reason"] == saved.termination_reason
             assert row["terminal_energy_status"] == "failed" and row["final_energy_eV"] is None
             assert row["terminal_energy_snapshot_name"] is row["terminal_energy_snapshot_uid"] is None
-        candidates = partial.candidate_index(output / "candidates-all.csv")
-        _, _, selected, complete, warnings = partial.collect_snapshots(project, candidates)
+        _, _, selected, complete, warnings = partial.collect_snapshots(project)
         assert len(selected) == 2 and not warnings
         assert [row["candidate_uid"] for row in complete] == [second["occurrence_id"]]
 
@@ -245,7 +288,7 @@ def test_terminal_failure_keeps_saved_relaxation_and_retries_only_energy(
     def unexpected(*args, **kwargs):
         pytest.fail("Retry reran an already saved calculation")
 
-    for operation in ("scan_strain_partition", "search_registry", "relax_interface"):
+    for operation in ("scan_strain_partition", "search_registry"):
         monkeypatch.setattr(refine, operation, unexpected)
     with calm.open_project(project_dir) as project:
         retried = refine.run(project, potential)
@@ -263,15 +306,18 @@ def test_unsuccessful_relaxation_skips_energy(manuscript_project, monkeypatch, o
         def fail(*args, **kwargs):
             raise calm.CalculationError("optimizer failed")
 
-        monkeypatch.setattr(refine, "relax_interface", fail)
+        monkeypatch.setattr(calm.Project, "calculate", fail)
     else:
         settings = calm.RelaxSettings(fmax=1e-8, steps=1, relax_cell=False)
         monkeypatch.setattr(refine, "RELAX_SETTINGS", settings)
 
-    def unexpected(*args, **kwargs):
-        pytest.fail("Energy requested without a converged relaxation")
+    calculate = calm.Project.calculate
 
-    monkeypatch.setattr(refine, "evaluate_energy", unexpected)
+    def only_relax(self, *args, **kwargs):
+        assert kwargs.get("operation") == "relax_interface"
+        return calculate(self, *args, **kwargs)
+
+    monkeypatch.setattr(calm.Project, "calculate", only_relax)
     with calm.open_project(project_dir) as project:
         result = refine.run(project, potential)
         failure, = result["failures"]
@@ -285,7 +331,7 @@ def test_unsuccessful_relaxation_skips_energy(manuscript_project, monkeypatch, o
             assert failure["relaxation_converged"] is None
             assert stage_name(key, "relaxation") not in project.names()
         else:
-            saved = project.load(stage_name(key, "relaxation"))
+            saved = project.load(stage_name(key, "relaxation-attempt-1"))
             assert failure["relaxation_converged"] is saved.converged is False
             assert failure["failure"] == saved.termination_reason
 
@@ -447,6 +493,19 @@ def test_missing_grace_is_catchable_and_selection_needs_no_calculator(manuscript
             refine.run(project)
         assert plan.read_bytes() == before
         assert project.names() == names
+    with calm.open_project(project_dir, create=False) as project:
+        plan.write_bytes(before + b"changed")
+        with pytest.raises(SystemExit, match="--selection-only"):
+            refine.run(project, save_plan=True)
+        assert project.names() == names
+        plan.write_bytes(before)
+        refine.run(project, save_plan=True)
+    with calm.open_project(project_dir, read_only=True) as project:
+        assert project.progress(refine.PLAN_NAME)["outstanding"] == 1
+        partial.run(project, SimpleNamespace(results_dir=refine.OUTPUT_DIR, output_dir=output / "partial",
+                                            summary_only=True, show_legend=False, watch=None))
+        status, = rows(output / "partial" / "partial-status.csv")
+        assert status["planned"] == status["pending_or_incomplete"] == "1"
 
 
 def test_optional_manuscript_pdf_and_failed_refresh(tmp_path, monkeypatch):
@@ -468,3 +527,112 @@ def test_optional_manuscript_pdf_and_failed_refresh(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="interrupted"):
         manuscript.save_figure(fig, tmp_path, "panel")
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_fixed_plan_before_registry_and_duplicate_positions(manuscript_project, monkeypatch):
+    path, output, potential, name = manuscript_project
+    with calm.open_project(path, create=False) as project:
+        assert project.progress()["planned"] is None
+        search = project.load(name)
+        match = next(c for c in search if not c.is_pareto)
+        before = project.names()
+
+        def forbidden(*args, **kwargs):
+            pytest.fail("Planning performed a calculation or build")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(calm.InterfaceCandidate, "build", forbidden)
+            patch.setattr(calm.Potential, "calculator", forbidden)
+            patch.setattr(calm.Potential, "validate", forbidden)
+            picks = [(name, match.occurrence_id)]
+            settings = dict(build=calm.BuildSettings(translation=(1.123456789, -.25), strain_partition="a"),
+                            scan=refine.STRAIN_PARTITION_SETTINGS,
+                            registry=calm.RegistrySettings(steps=2, seed=14), relaxation=refine.RELAX_SETTINGS)
+            plan = project.plan_refinement(picks, **settings)
+            repeated = project.plan_refinement(picks * 2, **settings)
+            assert [row["position"] for row in repeated.to_rows()] == [0, 1]
+            assert project.names() == before
+            project.save(plan, name="plan")
+            project.save(repeated, name="repeats")
+        built = match.build(settings=settings["build"])
+        project.save(built, name="item-0-built")
+        with project.record():
+            scan = calm.scan_strain_partition(built, settings=settings["scan"], potential=potential)
+        project.save(scan, name="item-0-strain")
+        project.save(search, name="later")
+    with calm.open_project(path, read_only=True) as project:
+        progress = project.progress("plan")
+        assert progress["planned"] == progress["outstanding"] == 1
+        row, = progress["rows"]
+        assert row["occurrence_id"] == match.occurrence_id
+        assert row["next_stage"] == "registry" and isinstance(row["effective_seed"], int)
+        assert project.progress("repeats")["outstanding"] == 2
+        registry = calm.search_registry(scan.require_best_interface(), settings=settings["registry"], potential=potential)
+        assert row["effective_seed"] == registry.effective_seed
+        with pytest.raises(calm.UnsupportedOperationError):
+            scan.require_source(match.build(gap=3.0))
+        with pytest.raises(calm.UnsupportedOperationError):
+            scan.require_source(built, calculator_uid="other")
+    with calm.open_project(path, create=False) as project:
+        project.save(match.build(gap=3.0), name="item-1-built")
+        with pytest.raises(ValueError, match="Incompatible build"):
+            project.progress("repeats")
+
+
+def test_duplicate_search_roots_and_substituted_pair_key(manuscript_project, monkeypatch):
+    path, output, _, name = manuscript_project
+    with calm.open_project(path, create=False) as project:
+        project.save(project.load(name), name="alias")
+        original = dedup._persisted_pair_keys
+
+        def replace_one(*args, **kwargs):
+            keys = list(original(*args, **kwargs))
+            keys[0] = (999,) * 8
+            return tuple(keys)
+
+        monkeypatch.setattr(dedup, "_persisted_pair_keys", replace_one)
+        with pytest.raises(RuntimeError, match="pair-key sets differ"):
+            dedup.capture_search_ledger(project, name)
+    monkeypatch.setattr(dedup, "capture_search_ledger", lambda *_: pytest.fail("replayed an alias"))
+    for command in (audit, dedup):
+        with pytest.raises(ValueError, match="Duplicate search content"):
+            command.main(["--project-dir", str(path), "--output-dir", str(output),
+                          "--search-name", name, "--search-name", "alias"])
+
+
+def test_strain_report_counts_pairs_before_candidates(tmp_path, monkeypatch, capsys):
+    from itertools import product
+
+    output = tmp_path / "reports"
+    monkeypatch.setattr(components, "OUTPUT_DIR", output)
+    left = [calm.generate_surfaces(calm.tutorial_structure("lif"), miller=h, layers=3, vacuum=10)
+            .one(termination_top=t) for h, t in zip(components.MILLERS, ("LiF", "LiF", "Li"), strict=True)]
+    right = [calm.generate_surfaces(calm.tutorial_structure("li2o"), miller=h, layers=3, vacuum=10)
+             .one(termination_bottom=t) for h, t in zip(components.MILLERS, ("O", "Li₂O", "O"), strict=True)]
+    pairs = list(product(left, right))
+    names = {pair: components.search_name(*pair) for pair in product(components.MILLERS, repeat=2)}
+    with calm.open_project(tmp_path / "ionic.calm") as project:
+        settings = calm.SearchSettings(max_supercell_index=2, max_principal_strain=.20, max_candidates=250)
+        study = project.orientations("study", settings=settings, search_names=names)
+        study.extend(surface_pairs=pairs[:-1])
+        with pytest.raises(MissingStudy, match="missing"):
+            components.run(project)
+        study.extend(surface_pairs=pairs)
+        components.run(project)
+        report = capsys.readouterr().out
+        assert "9 complete pairs, 6 observations" in report and "rerun" not in report.lower()
+        assert len(rows(output / "candidates-strain-components.csv")) == 6
+    with calm.open_project(tmp_path / "empty.calm") as project:
+        empty_settings = calm.SearchSettings(max_supercell_index=2, max_atoms=1, max_principal_strain=.2)
+        project.orientations("empty", settings=empty_settings, search_names=names).extend(surface_pairs=pairs)
+        components.run(project)
+        assert "9 complete pairs, 0 observations" in capsys.readouterr().out
+    with calm.open_project(tmp_path / "truncated.calm") as project:
+        project.orientations("study", settings=settings, search_names=names).extend(surface_pairs=pairs[:-1])
+        name = list(names.values())[-1]
+        limited = calm.search_interfaces(*pairs[-1], max_supercell_index=2, max_principal_strain=.2,
+                                         max_candidates=1)
+        assert limited.truncated
+        project.save(limited, name=name)
+        with pytest.raises(RuntimeError, match="retained 1 of 2"):
+            components.run(project)

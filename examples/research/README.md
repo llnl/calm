@@ -27,7 +27,9 @@ allows up to 1,000 atoms per interface and a maximum absolute principal
 log strain of 0.20. Inspect
 `search-summary.csv` for the nine searches and `pareto-strain-norm-vs-atoms.png`
 for the geometric trade-off. The project retains the exact search occurrences,
-including dominated candidates.
+including dominated candidates. Each fully retained search is saved before
+the next starts, even when no match is found. Check `coverage.csv` before
+pooling. The catalog distinguishes the vacuum on each side from the total.
 
 ## 02 · Preview the selection, then refine and relax
 
@@ -40,14 +42,19 @@ python 02_refine_and_relax.py --selection-only
 Inspect `refine-relax/selection-plan.csv`. The default `all_admitted` scope
 includes dominated matches within 500 atoms and a maximum absolute principal
 log strain of 0.20. Change the settings in the script and preview again if
-needed. The full run recomputes the selection from the saved searches and
-rewrites the plan. Editing the CSV has no effect on the selection.
-
-When ready to run GRACE, use the same command without the preview flag.
+needed. Each position includes the effective registry seed for every possible
+strain partition. Save the reviewed plan, then start GRACE.
 
 ```bash
+python 02_refine_and_relax.py --save-plan
 python 02_refine_and_relax.py
 ```
+
+Saving checks the preview against the saved searches and current settings.
+Once approved, the project fixes the order, occurrences and settings.
+Rerun the last command after an interruption. Each build and calculation
+must match its saved input. A failed terminal evaluation leaves a converged
+relaxation available for retry.
 
 Check `refine-relax/relaxation-energy-summary.csv` for complete results and
 `refine-relax/incomplete-candidates.csv` for missing stages and reasons.
@@ -61,10 +68,12 @@ Choose any applicable command. These tools run without GRACE.
 | `python plot_strain_components.py` | Nine searches from 01 | `isotropic-vs-deviatoric-strain.png` and a table of strain components |
 | `python audit_search_redundancy.py` | Saved searches with enumeration audits from 01 | Counts in `redundancy-audit/` using saved records only |
 | `python compare_deduplication_methods.py` | Searches from 01 and the checkout’s `benchmarks/` directory | **Reruns matching** to compare methods in `dedup-comparison/` |
-| `python plot_relaxation_progress.py --summary-only` | `candidates-all.csv` from 01 and results from a full 02 run | Summary figures and `partial-status.csv` in `refine-relax/partial-plots/` |
+| `python plot_relaxation_progress.py --summary-only` | Saved project with a plan or refinement checkpoints | Summary figures and `partial-status.csv` in `refine-relax/partial-plots/` |
 
 To monitor a running calculation, use a second terminal in this directory.
-The plotter reads committed snapshots. A selection preview alone contains
+The plotter reads geometry and both total energies from committed snapshots.
+It reports (terminal energy − registry energy) per atom in eV. The total
+workload is unknown for older studies without a saved plan. A selection preview alone contains
 no relaxation results. Stop watching with Ctrl-C.
 
 ```bash
@@ -78,10 +87,10 @@ the scripts. Keep `lif-li2o-low-index-grace.calm/` and `outputs-grace-eps020/`
 together. The table and figure paths above are relative to `outputs-grace-eps020/`.
 Changing the shell directory still uses the same study.
 
-Restore a missing project or candidate table from the same run, or start
-01 in a fresh checkout with GRACE. If verification fails, preserve the
+Restore a missing project from the same run, or start 01 in a fresh copy
+with GRACE. Rerunning 01 regenerates the tables from compatible saved
+searches and matches only missing pairs. If verification fails, preserve the
 project and check the reported error and the CALM version used to create it.
-Rerunning 01 repeats matching and cannot repair an incompatible database.
 
 Figures default to 300 dpi PNG. To also refresh PDFs, set `SAVE_PDF = True`
 in `_low_index_manuscript.py`. Existing PDFs stay in place when disabled.
@@ -100,7 +109,8 @@ It cannot establish interfacial excess energy or work of adhesion.
 
 The relaxation plots show `(E_relaxed − E_unrelaxed) / N` in eV/atom for
 converged fixed-cell relaxations. `E_unrelaxed` is the selected registry
-energy density times area. `E_relaxed` is a single-point calculation on the
+point's measured total energy, checked against its energy density times
+area. `E_relaxed` is a single-point calculation on the
 exact terminal structure with the same potential.
 
 ## Low-index redundancy audit

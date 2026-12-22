@@ -24,7 +24,12 @@ pair of orientations. See the :ref:`Cu/Ni example <orientation-comparison>`.
 
 .. calm-signature:: calm.search_orientations
 
-Pass bulk materials or ASE bulk structures. Each ``Miller`` value is a
+To use prepared surfaces, pass only ``surface_pairs=[(a, b), ...]`` and
+``settings``. CALM retains each slab's termination, shift and vacuum per
+side. Use one cut per orientation on each side. Results follow the supplied
+pair order, including empty searches.
+
+For new cuts, pass bulk materials or ASE bulk structures. Each ``Miller`` value is a
 signed integer triple in that material's standardized conventional basis.
 Use nonempty ordered sequences without duplicate triples. B varies fastest.
 Alternatively, pass ``pairs=[(a1, b1), (a2, b2)]`` for just those ordered

@@ -152,49 +152,50 @@ class Potential:
 
         return _construct_from_snapshot(CalculatorSpec.from_dict(self.to_spec()), self)
 
+    def identity(self) -> dict[str, Any]:
+        """Return calculator evidence for comparison with saved calculations."""
+        from calm.calculators.runtime import operation_calculator_identity
+
+        return operation_calculator_identity(potential=self)
+
+    def unsupported_elements(self, structure: Any) -> tuple[str, ...] | None:
+        """Return known unsupported symbols, or None when coverage is unknown."""
+        self.check()
+        if self.family != "ase" or self.model != "EMT":
+            return None
+        from ase.calculators.emt import parameters
+
+        atoms = (structure.to_ase() if hasattr(structure, "to_ase")
+                 else getattr(structure, "atoms", structure))
+        symbols = atoms.get_chemical_symbols() if hasattr(atoms, "get_chemical_symbols") else atoms
+        return tuple(sorted(set(symbols) - parameters.keys()))
+
     def check(
         self, structure: Any | None = None, *, elements: list[str] | None = None
-    ) -> bool:
-        if elements is None and structure is not None:
-            atoms = (
-                structure.to_ase()
-                if hasattr(structure, "to_ase")
-                else getattr(structure, "atoms", structure)
-            )
-            if hasattr(atoms, "get_chemical_symbols"):
-                elements = sorted(set(atoms.get_chemical_symbols()))
-        # Provider-specific elemental support is not yet centralized; for now
-        # check only that the calculator can be constructed.
-        from .runtime import resolve_calculator
+    ) -> bool | None:
+        """Check construction alone or return True, False or unknown for coverage."""
+        if elements is None and structure is None:
+            from .runtime import resolve_calculator
 
-        with resolve_calculator(potential=self):
-            return True
+            with resolve_calculator(potential=self):
+                return True
+        missing = self.unsupported_elements(elements if elements is not None else structure)
+        return None if missing is None else not missing
 
     def validate(
         self, structure: Any | None = None, *, elements: list[str] | None = None
     ) -> "Potential":
-        """Validate the potential by attempting to construct the underlying calculator.
-
-        This is a public, descriptive API for examples and user code. It raises
-        on failure and returns self on success to support fluent usage.
-        """
-        self.check(structure, elements=elements)
+        """Require construction and, if specified, confirmed element coverage."""
+        supported = self.check(structure, elements=elements)
+        if supported is None:
+            raise ValueError("Element coverage is unknown. Check the provider's model documentation.")
+        if not supported:
+            raise ValueError("Unsupported elements. Inspect potential.unsupported_elements(structure).")
         return self
 
-    def supports(self, structure: Any) -> bool:
-        """Return true after exact provider validation.
-
-        CALM does not yet own a provider-independent element-support registry.
-        Configuration, dependency, and construction failures therefore
-        propagate instead of being collapsed into a false support result.
-        """
-
-        self.check(structure)
-        return True
-
-    def unsupported_elements(self, structure: Any) -> tuple[str, ...]:
-        self.check(structure)
-        return ()
+    def supports(self, structure: Any) -> bool | None:
+        """Return True, False or None for unknown coverage. Provider errors propagate."""
+        return self.check(structure)
 
     def fingerprint(self) -> str:
         from calm.calculators.spec import CalculatorSpec

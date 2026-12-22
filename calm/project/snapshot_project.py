@@ -14,6 +14,7 @@ from calm.exceptions import ProjectPersistenceError
 from calm.operations.observation import observe_with, suspended
 from calm.operations.reporting import reported
 from calm.operations import retention as retention_policy
+from calm.project import refinement
 from calm.project.discovery import Inventory, InventoryEntry, LineageSummary
 from calm.project.recording import Origins, POLICIES, Recorder
 from calm.project.selection import Selection, create as _create_selection
@@ -48,8 +49,8 @@ class SnapshotProject:
 
     @reported
     @suspended()
-    def save(self, obj: ScientificObject | Inventory, *, name: str) -> None:
-        """Bind one exact name to a scientific snapshot or an inventory definition.
+    def save(self, obj: ScientificObject | Inventory | refinement.RefinementPlan, *, name: str) -> None:
+        """Bind one exact name to a scientific snapshot, inventory definition or refinement plan.
 
         Saving a query retains its scope, criteria and ordering in this project.
         Matches are evaluated on demand. Changed content requires a new name.
@@ -57,6 +58,9 @@ class SnapshotProject:
         self._store.ensure_writable()
         try:
             from calm.interface.results import InterfaceSearchResult
+            if isinstance(obj, refinement.RefinementPlan):
+                self._store.write_snapshot(obj._snapshot(self), name=name)
+                return
             if isinstance(obj, Inventory):
                 self._store.write_snapshot(obj._snapshot(self._store), name=name)
                 return
@@ -77,7 +81,7 @@ class SnapshotProject:
             raise ProjectPersistenceError(f"Could not save scientific snapshot {name!r}: {exc}") from exc
 
     @suspended()
-    def load(self, name: str | InventoryEntry) -> ScientificObject | Inventory | Selection:
+    def load(self, name: str | InventoryEntry) -> ScientificObject | Inventory | Selection | refinement.RefinementPlan:
         """Load one exact name or inventory entry without rerunning science.
 
         An ambiguous entry requires inventory.expand(entry) first. An exact
@@ -95,6 +99,8 @@ class SnapshotProject:
                     record = name._resolve(conn, load=True)
                 else:
                     binding, kind = self._store.name_binding(conn, name)
+                    if kind == refinement.PLAN_KIND:
+                        return refinement.read_plan(self, conn, binding["content_id"])
                     if kind == discovery.QUERY_KIND:
                         return Inventory(self._store, discovery.read_query(conn, binding["content_id"]))
                     if kind == discovery.SELECTION_KIND:
@@ -137,23 +143,39 @@ class SnapshotProject:
             raise KeyError(f"Missing {', '.join(missing)} in {self.path}. Check project.names() or save the inputs first.")
 
     def orientations(self, name: str, material_a=None, material_b=None, *, layers: int | None = None,
-                     thickness: float | None = None, settings=None):
+                     thickness: float | None = None, settings=None, search_names=None):
         """Open a live view over individually named orientation searches.
 
-        Supply both ordered bulks, bounds and layers or thickness (Å) for a new
-        study. Reopen by name alone to recover these from compatible searches.
+        Supply bounds and prepared surface pairs on extension, or supply ordered
+        bulks with layers or thickness (Å). For custom search_names, pass the
+        same mapping of pairs to names when reopening.
         An empty prefix uses bare pair names such as 100-110.
         """
         from calm.project.orientations import OrientationStudy
 
         self._ensure_open()
-        return OrientationStudy(self, name, material_a, material_b, layers, thickness, settings)
+        return OrientationStudy(self, name, material_a, material_b, layers, thickness, settings, search_names)
 
     def compare_searches(self, names):
         """Pool complete named searches in order, retaining repeated occurrences."""
         from calm.project.orientations import compare_searches
 
         return compare_searches(self, names)
+
+    def plan_refinement(self, picks, *, build, scan, registry, relaxation, labels=None) -> refinement.RefinementPlan:
+        """Preview ordered (search name, occurrence ID) picks without building or calculating.
+
+        Use optimized source materials with identified calculator evidence. Registry
+        controls may be shared or supplied per position. Save the reviewed plan
+        explicitly. Each unique label prefixes the five named checkpoints.
+        """
+        return refinement.preview(self, picks, build=build, scan=scan, registry=registry,
+                                  relaxation=relaxation, labels=labels)
+
+    def progress(self, plan=None) -> dict[str, Any]:
+        """Validate refinement checkpoints. Totals are unknown without a plan or name."""
+        self._ensure_open()
+        return refinement.progress(self, plan)
 
     def summary(self) -> dict[str, Any]:
         """Count identities, retained occurrences and recorded statuses in one committed view.
@@ -336,11 +358,12 @@ class SnapshotProject:
     def calculate(self, interface: Any, *, operation: str = "evaluate_energy",
                   settings: Any = None, reuse: bool = False,
                   retention: str | None = None, name: str | None = None) -> Any:
-        """Evaluate or relax an interface using this project's fixed potential.
+        """Run a calculation with the project's fixed potential.
 
-        Choose evaluate_energy with EnergySettings for total energy in eV
-        or relax_interface with RelaxSettings for a detached optimized state.
-        Retention follows the project unless overridden for relaxation.
+        Pass a Material for optimize_bulk or an Interface for evaluate_energy,
+        relax_interface, scan_strain_partition or search_registry. Supply
+        StrainPartitionSettings for the energy density scan. Only optimization
+        and relaxation support history and trajectory retention.
         With name, bind the successful result atomically with its attempt.
         Nonconverged results use name-attempt-N. A retry restarts from the
         supplied interface. Reuse is opt-in and requires a verified compatible success. History
@@ -356,6 +379,8 @@ class SnapshotProject:
         if isinstance(obj, Selection):
             obj._require_project(self._store)
             return obj.content_id
+        if isinstance(obj, refinement.RefinementPlan):
+            return _normalize(obj._snapshot(self))[2]
         if isinstance(obj, Inventory):
             return _normalize(obj._snapshot(self._store))[2]
         return self._closure(obj)[1]

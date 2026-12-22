@@ -298,3 +298,52 @@ def test_damaged_recipe_cannot_silently_filter_a_match(tmp_path, fresh):
     with calm.open_project(tmp_path, read_only=True) as p:
         with pytest.raises(calm.ProjectPersistenceError, match="query inputs"):
             p.candidates(search="source").where("n_atoms", "<=", 32).count()
+
+
+@pytest.mark.parametrize("pair,count", [(PAIRS[0], 2), (PAIRS[-1], 0)])
+def test_interruption_commits_even_empty_before_next_pair(tmp_path, pair, count):
+    requested = [pair, PAIRS[1]]
+    with calm.open_project(tmp_path) as p:
+        study = p.orientations("resume", *bulks(), layers=4, settings=BOUNDS)
+        calls = []
+
+        def interrupt_second(a, b, **kwargs):
+            calls.append(a)
+            if len(calls) == 2:
+                raise KeyboardInterrupt
+            return calm.search_interfaces(a, b, **kwargs)
+
+        with patch("calm.interface.orientations.search_interfaces", side_effect=interrupt_second):
+            with pytest.raises(KeyboardInterrupt):
+                study.extend(requested)
+    with calm.open_project(tmp_path, create=False) as p:
+        assert p.names() == (study.search_name(pair),)
+        assert len(p.load(study.search_name(pair))) == count
+        with patch("calm.interface.orientations.search_interfaces", wraps=calm.search_interfaces) as matcher:
+            result = p.orientations("resume").extend(requested)
+        assert result.reused_pairs == (pair,) and matcher.call_count == 1
+
+
+def test_padded_ionic_study(tmp_path):
+    a, b = [calm.tutorial_structure(key) for key in ("lif", "li2o")]
+    left = [calm.generate_surfaces(a, miller=h, layers=3, vacuum=10).one(termination_top=t)
+            for h, t in zip((X, Y, Z), ("LiF", "LiF", "Li"), strict=True)]
+    right = [calm.generate_surfaces(b, miller=h, layers=3, vacuum=10).one(termination_bottom=t)
+             for h, t in zip((X, Y, Z), ("O", "Li₂O", "O"), strict=True)]
+    pairs = list(product(left, right))
+    bounds = calm.SearchSettings(max_supercell_index=2, max_candidates=250, max_principal_strain=0.20)
+    standalone = calm.search_orientations(surface_pairs=pairs, settings=bounds)
+    assert [r["n_retained"] for r in standalone.to_rows()] == [1, 0, 1, 0, 1, 0, 0, 1, 2]
+    with calm.open_project(tmp_path) as p:
+        result = p.orientations("ionic", settings=bounds).extend(surface_pairs=pairs)
+        for (one,two), single, saved in zip(pairs, standalone.searches.values(), result.searches.values(), strict=True):
+            direct = calm.search_interfaces(one,two,settings=bounds)
+            assert ids(direct) == ids(single) == ids(saved)
+            assert single.scientific_id == saved.scientific_id == direct.scientific_id
+    with calm.open_project(tmp_path, create=False) as p:
+        with patch("calm.interface.orientations.search_interfaces", side_effect=AssertionError("matched")):
+            study = p.orientations("ionic")
+            assert len(study.extend(surface_pairs=pairs).reused_pairs) == 9
+            different = calm.generate_surfaces(a, miller=X, layers=3, vacuum=9).one()
+            with pytest.raises(ValueError, match="Incompatible"):
+                study.extend(surface_pairs=[(different,right[0])])

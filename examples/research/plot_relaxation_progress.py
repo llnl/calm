@@ -3,7 +3,7 @@
 
 Optional during or after a full run of ``02_refine_and_relax.py``.
 The selection preview alone supplies no relaxation results. This script
-joins the candidate table to exact named refinement, relaxation and raw
+joins exact saved occurrences to named refinement, relaxation and raw
 energy snapshots. It never launches a calculator
 or a workflow and writes its outputs to a separate ``partial-plots`` directory.
 
@@ -42,12 +42,12 @@ from calm import EnergyResult, RegistrySearchResult, RelaxationResult, StrainPar
 
 if __package__:
     from ._low_index_manuscript import (
-        MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
+        PLAN_NAME, WORKFLOW_PREFIX, candidate_rows, MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
         save_figure, stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
-        MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
+        PLAN_NAME, WORKFLOW_PREFIX, candidate_rows, MissingInput, MissingStudy, energy_summary, load_search, open_study, registry_tables, relaxation_table,
         save_figure, stage_name, strain_table, study_command,
     )
 
@@ -125,8 +125,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--candidate-table",
         type=Path,
-        default=CANDIDATE_TABLE,
-        help="Aggregate enumerated-candidate CSV (default: %(default)s)",
+        default=None,
+        help="Optionally check the occurrence IDs in a candidate CSV against the saved searches.",
     )
     parser.add_argument(
         "--output-dir",
@@ -303,39 +303,48 @@ def candidate_index(path: Path) -> dict[str, dict[str, str]]:
     return result
 
 
-def collect_snapshots(project, candidates):
-    """Read committed evidence only; CSV data is never an energy authority."""
+def collect_snapshots(project, *, progress=None):
+    """Resolve geometry and energies from the saved study, independent of CSV files."""
     names = set(project.names())
-    suffix = "-registry"
-    # Construct exact expected names from candidate occurrences. Older projects
-    # and output directories cannot contribute records to periodic-v2 plots.
+    if progress is None:
+        progress = project.progress(PLAN_NAME if PLAN_NAME in names else None)
     keys = {}
-    for occurrence, row in candidates.items():
-        a, b = orientation_from_search(row["search_name"])
-        key = f"lif{compact_hkl(a)}-li2o{compact_hkl(b)}-{row['candidate_id']}"
-        registry_name = stage_name(key, "registry")
-        if registry_name in names:
-            if registry_name in keys:
-                raise RuntimeError(f"Duplicate candidate output key: {key}")
-            keys[registry_name] = (key, occurrence, row)
+    planned = progress["planned"] is not None
+    by_search = {}
+    for item in progress["rows"]:
+        by_search.setdefault(item["search_name"], []).append(item)
+    if not planned:
+        by_search = {name: [] for name in sorted(names)
+                     if name.startswith("lif-li2o-low-index-eps020-v1-") and SEARCH_PATTERN.search(name)}
+    for name, positions in by_search.items():
+        search = load_search(project, name, names=names)
+        a, b = orientation_from_search(name)
+        for surface, miller in zip((search.surface_a, search.surface_b), (a, b), strict=True):
+            if tuple(surface.generation.get("requested_miller", surface.miller)) != miller:
+                raise ValueError(f"Saved cut does not match the declared orientation in {name}.")
+        members = {c.occurrence_id: c for c in search}
+        rows = {r["occurrence_id"]: r for r in candidate_rows(project, name, search, detailed=False)}
+        if not planned:
+            positions = [dict(occurrence_id=oid, label=stage_name(
+                f"lif{compact_hkl(a)}-li2o{compact_hkl(b)}-{row['candidate_id']}", "")[:-1])
+                         for oid, row in rows.items()]
+        for position in positions:
+            key = position["label"].removeprefix(WORKFLOW_PREFIX + "-")
+            occurrence = position["occurrence_id"]
+            if stage_name(key, "registry") in names:
+                if key in keys:
+                    raise RuntimeError(f"Duplicate candidate output key: {key}")
+                keys[key] = (members[occurrence], rows[occurrence])
 
     strain_points, registry_trace, selected_candidates, summary, warnings = [], [], [], [], []
-    search_memberships = {}
-    for registry_name, (key, occurrence, row) in sorted(keys.items()):
-        strain_name = registry_name.removesuffix(suffix) + "-strain"
-        relax_name = stage_name(key, "relaxation")
-        energy_name = stage_name(key, "terminal-energy")
+    for key, (candidate, row) in keys.items():
+        built_name, strain_name, registry_name, relax_name, energy_name = (
+            stage_name(key, stage) for stage in ("built", "strain", "registry", "relaxation", "terminal-energy")
+        )
         try:
-            search_name = row["search_name"]
-            if search_name not in search_memberships:
-                search = load_search(project, search_name, names=names)
-                search_memberships[search_name] = (
-                    project.lineage(search_name).root_content_id,
-                    {item.occurrence_id: item.scientific_id for item in search.candidates},
-                )
-            search_uid, members = search_memberships[search_name]
-            if row["search_uid"] != search_uid or row["scientific_id"] != members.get(occurrence):
-                raise ValueError("Candidate CSV does not identify the saved search occurrence.")
+            built = project.load(built_name)
+            if project.lineage(built.candidate).root_content_id != project.lineage(candidate).root_content_id:
+                raise ValueError("Build does not match the exact saved occurrence.")
             registry = project.load(registry_name)
             if strain_name not in names:
                 raise ValueError("No named strain checkpoint for the registry result.")
@@ -343,10 +352,15 @@ def collect_snapshots(project, candidates):
             if (not isinstance(registry, RegistrySearchResult) or not isinstance(strain, StrainPartitionScan)
                     or strain.best_interface is None or registry.best_interface is None
                     or registry.status != "completed" or strain.status != "completed"
-                    or strain.source_interface.candidate.occurrence_id != occurrence
+                    or strain.calculator != registry.calculator
+                    or project.lineage(strain.source_interface).root_content_id
+                    != project.lineage(built_name).root_content_id
                     or project.lineage(registry.source_interface).root_content_id
                     != project.lineage(strain.best_interface).root_content_id):
                 raise ValueError("Strain and registry checkpoints do not join to this occurrence.")
+            uid = registry.calculator["calculator_uid"]
+            strain.require_source(built, calculator_uid=uid)
+            registry.require_source(strain.require_best_interface(), calculator_uid=uid)
             metadata = candidate_metadata(row, candidate_key=key)
             strain_points.extend({**metadata, **point} for point in strain_table(project, strain_name, strain))
             registry_row, trace = registry_tables(project, registry_name, registry)
@@ -361,7 +375,10 @@ def collect_snapshots(project, candidates):
                     != project.lineage(selected).root_content_id
                     or relaxation.calculator_evidence != registry.calculator):
                 raise ValueError("Relaxation checkpoint does not join to this registry result.")
-            if not relaxation.converged or energy_name not in names:
+            relaxation.require_source(selected, calculator_uid=uid)
+            if not relaxation.converged:
+                raise ValueError("Relaxation has not converged.")
+            if energy_name not in names:
                 continue
             energy = project.load(energy_name)
             if (not isinstance(energy, EnergyResult)
@@ -369,7 +386,8 @@ def collect_snapshots(project, candidates):
                     != project.lineage(relaxation.interface).root_content_id
                     or energy.calculator_evidence != relaxation.calculator_evidence):
                 raise ValueError("Terminal energy does not join to this relaxation result.")
-            target = {**metadata, "n_atoms": selected.n_atoms, "selected_alpha": strain.best_point.alpha,
+            energy.require_source(relaxation.require_converged(), calculator_uid=uid)
+            target = {**metadata, "unrelaxed_energy_eV": registry.best_point.total_energy_eV, "n_atoms": selected.n_atoms, "selected_alpha": strain.best_point.alpha,
                       "registry_shift_frac_a": registry.best_translation,
                       "registry_interface_uid": selected.scientific_id,
                       "strain_snapshot_name": strain_name,
@@ -761,8 +779,13 @@ def make_figures(
 
 
 def scan_once(project: Any, args: argparse.Namespace) -> None:
-    candidates = candidate_index(args.candidate_table)
-    strain_points, registry_trace, selected_candidates, summary, warnings = collect_snapshots(project, candidates)
+    progress = project.progress(PLAN_NAME if PLAN_NAME in project.names() else None)
+    if getattr(args, "candidate_table", None) is not None:
+        listed = candidate_index(args.candidate_table)
+        required = {row["occurrence_id"] for row in progress["rows"]}
+        if not required.issubset(listed):
+            raise ValueError("Candidate table lacks approved occurrence IDs.")
+    strain_points, registry_trace, selected_candidates, summary, warnings = collect_snapshots(project, progress=progress)
 
 
     make_figures(
@@ -807,7 +830,8 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
         ),
         "refinements_read": len(selected_candidates),
         "complete_relaxation_pairs": len(summary),
-        "pending_or_incomplete": max(0, len(selected_candidates) - len(summary)),
+        "planned": progress["planned"] if progress["planned"] is not None else "unknown",
+        "pending_or_incomplete": progress["outstanding"] if progress["planned"] is not None else "unknown",
         "warnings": len(warnings),
     }
     atomic_write_csv(
@@ -833,7 +857,7 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
 
 def main() -> None:
     args = parse_args()
-    if not args.results_dir.is_dir():
+    if not args.results_dir.is_dir() and not (args.project_dir / "calm.sqlite").is_file():
         raise MissingInput(
             f"Refine-relax output directory not found: {args.results_dir}\n"
             "Check --results-dir or run python 02_refine_and_relax.py --selection-only "

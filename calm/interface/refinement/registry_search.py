@@ -201,6 +201,16 @@ class RegistrySearchResult(Plottable):
             }
             for record in self.proposal_trace
         )
+        initial = self.samples[0].objective_value
+        for row, point, scores in zip(rows, self.samples, ((0, initial, initial), *self.score_trace), strict=True):
+            step, current, best = scores
+            if row["step"] != step:
+                raise ValueError("Registry scores and proposals are out of order.")
+            row.update(objective=self.objective, objective_units=self.objective_units,
+                       effective_seed=self.effective_seed, is_selected=point is self.best_point,
+                       total_energy_eV=point.total_energy_eV, area_A2=point.area_A2,
+                       current_score=current if current is not None and isfinite(current) else None,
+                       best_score=best if best is not None and isfinite(best) else None)
         return rows
 
     def write_table(self, path: str | Path, *, overwrite: bool = False) -> Path:
@@ -222,6 +232,7 @@ class RegistrySearchResult(Plottable):
             "current_translation",
             "raw_current_translation",
             "failure",
+            "objective", "objective_units", "effective_seed", "is_selected", "current_score", "best_score",
         ]
         if overwrite:
             mode = "w"
@@ -323,6 +334,22 @@ def _registry_seed_base(
         domain=CanonicalIdentityDomain.SCIENTIFIC_IDENTITY,
     )
     return f"science:operation:v1:{digest}:registry"
+
+
+def _planned_seeds(candidate, build, scan, settings, calculator_uid):
+    """Resolve every possible scan choice with the same declaration as sampling."""
+    from types import SimpleNamespace
+
+    seeds = []
+    for alpha in scan.resolve_alphas():
+        inputs = SimpleNamespace(
+            candidate=candidate, alpha=alpha, gap=float(build.gap),
+            periodic_gap=float(build.periodic_gap),
+            translation=build.translation,
+        )
+        base = _registry_seed_base(inputs, settings, calculator_uid)
+        seeds.append({"alpha": alpha, "seed": stable_registry_seed(base, settings.seed)})
+    return seeds
 
 
 def _operation_id(seed_base: str, requested_seed: int | None, source_id: str | None) -> str:

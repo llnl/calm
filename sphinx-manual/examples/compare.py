@@ -32,10 +32,10 @@ with calm.open_project(project_dir, read_only=True) as project:
     matches = project.candidates(search=name).where("strain", "<=", strain_limit)
     print(f"{matches.count()} saved matches meet the strain limit.", flush=True)
     front = matches.where("is_pareto", "==", True)
-    shortlist = front.order_by("rank").limit(5).page()
+    shortlist = front.order_by("rank").limit(5).to_rows()
     if not shortlist:
         raise RuntimeError(f"No Pareto match meets the strain limit of {strain_limit}.")
-    selected = project.load(shortlist[0])
+    selected = search.by_occurrence_id(shortlist[0]["occurrence_id"])
 
 interface = selected.build(alpha=0.5, gap=1.5)
 

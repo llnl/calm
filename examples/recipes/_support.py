@@ -63,17 +63,14 @@ def write_interface_report(project: Path, search: str, count: int, saved) -> dic
     )
 
 
-def write_comparison_report(project: Path, search: str, count: int, shortlist) -> dict[str, object]:
-    # Copy the complete Pareto table fields in query order, including tied matches.
-    output = project.parent
-    with (output / "candidates-pareto.csv").open(newline="", encoding="utf-8") as stream:
-        table = csv.DictReader(stream)
-        rows = {row["occurrence_id"]: row for row in table}
-    ids = [entry.details["occurrence_id"] for entry in shortlist]
-    write_csv(output / "candidates-shortlist.csv", table.fieldnames, *(rows[key].values() for key in ids))
+def write_comparison_report(project: Path, search: str, count: int, pareto_count: int, shortlist) -> dict[str, object]:
+    fields = tuple(shortlist[0])
+    write_csv(project.parent / "candidates-shortlist.csv", fields, *(
+        [row[key] for key in fields] for row in shortlist
+    ))
     return write_run_summary(
-        project, search, ["lif", "li2o"], candidate_count=count, pareto_count=len(rows),
-        shortlist_count=len(ids), selected_candidate=ids[0],
+        project, search, ["lif", "li2o"], candidate_count=count, pareto_count=pareto_count,
+        shortlist_count=len(shortlist), selected_candidate=shortlist[0]["occurrence_id"],
     )
 
 

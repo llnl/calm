@@ -1,15 +1,14 @@
 """Candidate tables and population selection shared by the manuscript scripts."""
 
 import csv
-from math import sqrt
+from math import isclose, sqrt
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from calm import InterfaceSearchResult
-from calm.analysis.pareto import strain_size_pareto
-from calm import open_project
+from calm import CandidateCollection, InterfaceSearchResult, open_project
 
 WORKFLOW_PREFIX = "lif-li2o-refine-relax-eps020-all-periodic-v2"
+PLAN_NAME = f"{WORKFLOW_PREFIX}-plan"
 REGISTRY_ENERGY_OBJECTIVE = "unrelaxed_total_energy_density_eV_per_A2"
 REGISTRY_ENERGY_UNITS = "eV_per_A2"
 
@@ -137,32 +136,44 @@ def candidate_rows(project, name, search, candidates=None, *, detailed=True):
     return rows
 
 
-def global_pareto(rows):
-    result = strain_size_pareto(
-        rows, atom_count="n_atoms_estimate", d_cell="d_cell", ids="occurrence_id",
-        policy="current_collection_strain_size_pareto",
-        population_scope="current_collection_population",
-    )
-    return [
-        {**rows[index], "is_pareto": True, "pareto_rank": rank,
-         "pareto_policy": result.policy, "pareto_policy_version": result.version,
-         "pareto_population_scope": result.population_scope,
-         "pareto_population_size": result.population_size,
-         "pareto_d_cell_key": result.d_cell_keys[index]}
-        for rank, index in enumerate(result.front_idx)
-    ]
+def global_pareto(rows, searches):
+    """Select on atom count and lattice distance before projecting onto other axes."""
+    metadata = {row["occurrence_id"]: row for row in rows}
+    members = [candidate for search in searches.values() for candidate in search]
+    if len(members) != len(metadata) or {c.occurrence_id for c in members} != metadata.keys():
+        raise ValueError("Expected one row for every retained occurrence.")
+    front = CandidateCollection(members).pareto(scope="collection")
+    evidence = {r["occurrence_id"]: r for r in front.to_rows()}
+    ordered = sorted(front, key=lambda c: (c.n_atoms, c.pareto_d_cell_key, c.occurrence_id))
+    result = []
+    for rank, candidate in enumerate(ordered):
+        row = evidence[candidate.occurrence_id]
+        result.append({**metadata[candidate.occurrence_id], "is_pareto": True, "pareto_rank": rank,
+                       "pareto_policy": row["selection_policy"],
+                       "pareto_policy_version": row["selection_policy_version"],
+                       "pareto_population_scope": "current_collection_population",
+                       "pareto_population_size": row["selection_population_size"],
+                       "pareto_d_cell_key": candidate.pareto_d_cell_key})
+    return result
+
+
+def scatter_panel(rows, styles, *, x, y, figsize, alpha, size):
+    """Draw manuscript groups without recomputing membership on the displayed axes."""
+    from matplotlib import pyplot as plt
+
+    fig, ax = plt.subplots(figsize=figsize)
+    for name, style in styles.items():
+        group = [r for r in rows if r["search_name"] == name]
+        if group:
+            ax.scatter([r[x] for r in group], [r[y] for r in group], alpha=alpha, s=size, **style)
+    return fig, ax
 
 
 def strain_table(project, name, scan):
-    return [
-        {"alpha": point.alpha, "is_selected": point is scan.best_point,
-         "status": point.status, "failure": point.failure,
-         "total_energy_eV": point.total_energy_eV, "area_A2": point.area_A2,
-         "potential_energy_density_eV_per_A2": point.objective_value,
-         "interface_uid": None if point.interface is None else point.interface.scientific_id,
-         "strain_snapshot_name": name, "strain_snapshot_uid": project.lineage(name).root_content_id}
-        for point in scan.points
-    ]
+    uid = project.lineage(name).root_content_id
+    return [dict(row, strain_snapshot_name=name, strain_snapshot_uid=uid,
+                 potential_energy_density_eV_per_A2=row["objective_value"])
+            for row in scan.to_rows()]
 
 
 def registry_tables(project, name, registry):
@@ -202,7 +213,9 @@ def relaxation_table(project, name, result, energy_name=None, energy=None):
 
 def energy_summary(target, relaxed):
     density = target["unrelaxed_energy_density_eV_per_A2"]
-    initial = density * target["interface_area_A2"]
+    initial = target["unrelaxed_energy_eV"]
+    if not isclose(initial, density * target["interface_area_A2"], rel_tol=1e-10, abs_tol=1e-10):
+        raise ValueError("Registry total energy differs from density times interface area.")
     final = relaxed["final_energy_eV"]
     return {
         **target,
@@ -210,7 +223,7 @@ def energy_summary(target, relaxed):
         "relaxation_snapshot_name": relaxed["relaxation_snapshot_name"],
         "terminal_energy_snapshot_uid": relaxed["terminal_energy_snapshot_uid"],
         "terminal_energy_snapshot_name": relaxed["terminal_energy_snapshot_name"],
-        "unrelaxed_energy_source": "registry_selected_objective_times_area",
+        "unrelaxed_energy_source": "registry_selected_total_energy",
         "unrelaxed_energy_eV": initial,
         "relaxed_energy_eV": final,
         "relaxation_energy_eV": final - initial,

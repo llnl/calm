@@ -1348,6 +1348,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     per_search_summaries: list[dict[str, Any]] = []
     method_runs: list[dict[str, Any]] = []
     with open_project(project_dir, read_only=True) as project:
+        roots = [project.lineage(name).root_content_id for name in names]
+        if len(set(roots)) != len(roots):
+            raise ValueError("Duplicate search content. Choose one name per saved search.")
         for name in names:
             print(f"Capturing admitted descriptions: {name}")
             ledger = capture_search_ledger(project, name)

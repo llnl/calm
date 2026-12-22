@@ -117,16 +117,16 @@ Save once. Use the reopening example below in a later :ref:`project session <sec
        matches = project.candidates(search=name).where("strain", "<=", strain_limit)
        print(f"{matches.count()} saved matches meet the strain limit.", flush=True)
        front = matches.where("is_pareto", "==", True)
-       shortlist = front.order_by("rank").limit(5).page()
+       shortlist = front.order_by("rank").limit(5).to_rows()
        if not shortlist:
            raise RuntimeError(f"No Pareto match meets the strain limit of {strain_limit}.")
-       selected = project.load(shortlist[0])
+       selected = search.by_occurrence_id(shortlist[0]["occurrence_id"])
 
    interface = selected.build(alpha=0.5, gap=1.5)
 
 #. ``.where("strain", "<=", strain_limit)`` limits the largest absolute principal Hencky strain to 0.08. Of 429 matches, 52 pass.
 #. ``is_pareto`` tests membership in the **original** front. Three of its four members pass the limit.
-#. ``.order_by("rank").limit(5).page()`` retrieves up to five entries in saved rank order. ``project.load(shortlist[0])`` turns the first entry into the exact candidate to build. An empty shortlist stops the example. The project remains available to query.
+#. ``.order_by("rank").limit(5).to_rows()`` retrieves up to five rows in saved rank order. Each row keeps the original front's population ID, size, scope, policy and version. Use the full occurrence ID to recover the exact candidate. An empty shortlist stops the example.
 
 .. _sec-compare-reopen-a-saved-comparison:
 

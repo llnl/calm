@@ -127,7 +127,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`apply_cleanup`](#project-apply-cleanup) | Confirm a cleanup preview, retire its names and compact the database. |
 | [`export_manifest`](#project-export-manifest) | Write reproducibility evidence for a selected result or a full project. |
 | [`record`](#project-record) | Record attempts and software evidence during explicit standalone calls. |
-| [`calculate`](#project-calculate) | Run an energy evaluation or relaxation with optional verified reuse. |
+| [`calculate`](#project-calculate) | Run a bulk or interface calculation with optional verified reuse. |
 | [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
 | [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
 | [`close`](#project-close) | Close project storage. |
@@ -139,6 +139,8 @@ Workflow guidance: [Projects](../../use/projects.md).
 | Operation | Purpose |
 | --- | --- |
 | [`compare_searches`](#project-compare-searches) | Compare complete saved searches in a declared order. |
+| [`plan_refinement`](#project-plan-refinement) | Preview ordered occurrences, settings and registry seeds without calculations. |
+| [`progress`](#project-progress) | Check refinement checkpoints against a fixed plan and count outstanding positions. |
 | [`summary`](#project-summary) | Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes. |
 | [`materials`](#project-materials) | Browse source and optimized materials by formula and state. |
 | [`surfaces`](#project-surfaces) | Find surfaces by material, Miller indices and termination labels. |
@@ -160,7 +162,11 @@ scientific interpretation.
 Bind an immutable name to a scientific snapshot or a query definition.
 
 ```text
-project.save(obj: ScientificObject | Inventory, *, name: str) -> None
+project.save(
+    obj: ScientificObject | Inventory | refinement.RefinementPlan,
+    *,
+    name: str,
+) -> None
 ```
 
 #### `load` { #project-load }
@@ -168,7 +174,9 @@ project.save(obj: ScientificObject | Inventory, *, name: str) -> None
 Reopen a query or selection by name, or load a scientific snapshot by name or exact entry.
 
 ```text
-project.load(name: str | InventoryEntry) -> ScientificObject | Inventory | Selection
+project.load(
+    name: str | InventoryEntry,
+) -> ScientificObject | Inventory | Selection | refinement.RefinementPlan
 ```
 
 #### `names` { #project-names }
@@ -200,6 +208,7 @@ project.orientations(
     layers: int | None = None,
     thickness: float | None = None,
     settings = None,
+    search_names = None,
 )
 ```
 
@@ -249,7 +258,7 @@ project.record()
 
 #### `calculate` { #project-calculate }
 
-Run an energy evaluation or relaxation with optional verified reuse.
+Run a bulk or interface calculation with optional verified reuse.
 
 ```text
 project.calculate(
@@ -298,6 +307,30 @@ Compare complete saved searches in a declared order.
 
 ```text
 project.compare_searches(names)
+```
+
+#### `plan_refinement` { #project-plan-refinement }
+
+Preview ordered occurrences, settings and registry seeds without calculations.
+
+```text
+project.plan_refinement(
+    picks,
+    *,
+    build,
+    scan,
+    registry,
+    relaxation,
+    labels = None,
+) -> refinement.RefinementPlan
+```
+
+#### `progress` { #project-progress }
+
+Check refinement checkpoints against a fixed plan and count outstanding positions.
+
+```text
+project.progress(plan = None) -> dict[str, Any]
 ```
 
 #### `summary` { #project-summary }

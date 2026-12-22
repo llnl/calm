@@ -320,7 +320,7 @@ def collect_search(
         }
         for candidate in search.candidates
     ]
-    final_count = identity["unique_final_pair_classes"]
+    final_count = search.enumeration_summary()["unique_final_pair_classes"]
     if len(candidate_rows) != final_count:
         raise RuntimeError(
             f"Search {search_name!r} persisted {len(candidate_rows)} of "
@@ -674,6 +674,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     per_search_rows: list[dict[str, object]] = []
     multiplicity_rows: list[dict[str, object]] = []
     with open_project(project_dir, read_only=True) as project:
+        roots = [project.lineage(name).root_content_id for name in names]
+        if len(set(roots)) != len(roots):
+            raise ValueError("Duplicate search content. Choose one name per saved search.")
         for name in names:
             row, class_rows = collect_search(project, name)
             per_search_rows.append(row)

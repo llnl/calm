@@ -66,6 +66,24 @@ class StrainPartitionScan(Plottable):
         object.__setattr__(self, "points", tuple(self.points))
         object.__setattr__(self, "calculator", _freeze(self.calculator))
 
+    def require_source(self, interface: Interface, *, settings: StrainPartitionSettings | None = None,
+                       calculator_uid: str | None = None) -> StrainPartitionScan:
+        """Require matching input geometry, occurrence and any specified controls."""
+        self.source_interface._require_source(
+            interface, settings=settings, calculator_uid=calculator_uid,
+            actual_settings=self.settings, calculator=self.calculator,
+        )
+        return self
+
+    def to_rows(self) -> list[dict[str, Any]]:
+        """Return all sampled partitions, including failures and the selected point."""
+        return [dict(alpha=point.alpha, status=point.status, failure=point.failure,
+                     objective=self.objective, objective_value=point.objective_value,
+                     objective_units=point.objective_units, total_energy_eV=point.total_energy_eV,
+                     area_A2=point.area_A2, is_selected=point is self.best_point,
+                     interface_uid=None if point.interface is None else point.interface.scientific_id)
+                for point in self.points]
+
     def require_best_interface(self) -> Interface:
         """Return the selected interface only after all requested evaluations succeeded."""
         if self.status != "completed" or self.best_interface is None:

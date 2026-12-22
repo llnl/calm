@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
+from math import hypot, sqrt
 import json
 from types import MappingProxyType
 from typing import Any
@@ -207,6 +208,35 @@ def _check_page(offset: int, limit: int) -> None:
         raise ValueError("limit must be an integer between 1 and 200.")
 
 
+def _project_rows(conn, pages, *, columns=None):
+    """Read only the selected recipes, keeping the exact saved order and repetitions."""
+    if isinstance(columns, str):
+        raise TypeError("Supply an ordered sequence of column names.")
+    fields = tuple(columns) if columns is not None else None
+    rows = []
+    for page in pages:
+        for entry in page:
+            row = entry.to_dict()
+            if entry.kind in discovery.KINDS["candidates"]:
+                if entry._search_id is None:
+                    raise ValueError("Choose an exact saved search for candidate table evidence.")
+                data = entry._resolve(conn, load=True)["payload"]
+                recipe, origin = data["recipe"], data["origin"]
+                e1, e2 = recipe["principal_strains"]["values"]
+                row.update(recipe["metrics"])
+                row.update(
+                    search_uid=entry._search_id, selection_scope="search",
+                    selection_policy=recipe["pareto_policy"], selection_policy_version=recipe["pareto_policy_version"],
+                    selection_population_id=origin["search_id"], selection_population_size=origin["population_size"],
+                    supercell_a=recipe["supercell_a"]["N_tot"], supercell_b=recipe["supercell_b"]["N_tot"],
+                    n_atoms_estimate=recipe["n_atoms_estimate"], principal_strains=[e1, e2],
+                    max_principal_strain=max(abs(e1), abs(e2)), strain_norm=hypot(e1, e2),
+                    isotropic_strain_norm=abs(e1 + e2) / sqrt(2), deviatoric_strain_norm=abs(e1 - e2) / sqrt(2),
+                )
+            rows.append(row if fields is None else {key: row[key] for key in fields})
+    return rows
+
+
 class Inventory(Plottable):
     """A live query. The first count or page establishes its committed population."""
 
@@ -353,6 +383,15 @@ class Inventory(Plottable):
                 self._store._ensure_open()
                 metadata = discovery.project_page(conn, self._query.family, rows[:limit])
                 yield self._render(rows, metadata, root, index * limit, limit)
+
+    def to_rows(self, *, columns: Sequence[str] | None = None) -> list[dict]:
+        """Project the ordered query across pages. Candidate rows require an exact search origin."""
+        with self._store._reader() as conn:
+            self._check(conn)
+            pages = (self._render(rows, discovery.project_page(conn, self._query.family, rows[:200]),
+                                  root, i * 200, 200)
+                     for i, (rows, root) in enumerate(self._query.iter_pages(conn, 200)))
+            return _project_rows(conn, pages, columns=columns)
 
     def one(self) -> InventoryEntry:
         """Require one exact entry for loading or freezing in a selection."""

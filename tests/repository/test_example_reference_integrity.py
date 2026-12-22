@@ -87,6 +87,7 @@ def test_research_guide_separates_the_two_steps_from_optional_tools():
     assert re.findall(r"^python .*", steps, re.MULTILINE) == [
         f"python {numbered[0]}",
         f"python {numbered[1]} --selection-only",
+        f"python {numbered[1]} --save-plan",
         f"python {numbered[1]}",
     ]
     for script in folder.glob("[a-z]*.py"):

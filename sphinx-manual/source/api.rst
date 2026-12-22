@@ -125,6 +125,9 @@ Symbol index
 * :ref:`Project.calculate <sec-methods-project-calculate>`
 * :ref:`Project.candidates <sec-methods-project-candidates>`
 * :ref:`Project.close <sec-methods-project-close>`
+* :ref:`ProviderUnavailableError <sec-exceptions-providerunavailableerror>`
+* :ref:`Project.plan_refinement <sec-methods-project-plan-refinement>`
+* :ref:`Project.progress <sec-methods-project-progress>`
 * :ref:`Project.compare_searches <sec-methods-project-compare-searches>`
 * :ref:`Project.create_selection <sec-methods-project-create-selection>`
 * :ref:`Project.export_manifest <sec-methods-project-export-manifest>`
@@ -178,4 +181,6 @@ Symbol index
 * :ref:`UnsupportedReferenceWorkflowError <sec-exceptions-unsupportedreferenceworkflowerror>`
 * :ref:`WorkflowError <sec-exceptions-workflowerror>`
 * :ref:`verbosity <sec-exceptions-verbosity>`
+* :ref:`read_export_metadata <sec-exceptions-read-export-metadata>`
+* :ref:`verify_export <sec-exceptions-verify-export>`
 * :ref:`verify_manifest <sec-exceptions-verify-manifest>`

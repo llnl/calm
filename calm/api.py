@@ -123,6 +123,7 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     "WorkflowError": ("calm.exceptions", "WorkflowError"),
     "AmbiguousSelectionError": ("calm.slab.surface", "AmbiguousSelectionError"),
     "IncompleteSearchError": ("calm.interface.search", "IncompleteSearchError"),
+    "ProviderUnavailableError": ("calm.calculators.exceptions", "OptionalDependencyError"),
     "CalculationError": ("calm.calculators.exceptions", "CalculatorExecutionError"),
     "IncompatibleReferenceError": ("calm.exceptions", "IncompatibleReferenceError"),
     "UnsupportedOperationError": ("calm.exceptions", "UnsupportedOperationError"),
@@ -136,6 +137,8 @@ _EXPORT_MAP: dict[str, tuple[str, str]] = {
     ),
     # Packaged tutorial data.
     "tutorial_structure": ("calm.structure.tutorials", "tutorial_structure"),
+    "read_export_metadata": ("calm.operations.export", "read_export_metadata"),
+    "verify_export": ("calm.operations.export", "verify_export"),
     "export": ("calm.operations.export", "export"),
     "verify_manifest": ("calm.project.manifest", "verify_manifest"),
     "set_verbosity": ("calm.operations.reporting", "set_verbosity"),

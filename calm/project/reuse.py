@@ -7,8 +7,10 @@ from types import CodeType
 from pathlib import Path
 
 from calm.exceptions import ProjectPersistenceError
-from calm.interface.refinement import relaxation
-from calm.interface.settings import EnergySettings, RelaxSettings
+from calm.bulk import optimization
+from calm.bulk.material import Material
+from calm.interface.refinement import registry_search, relaxation, scan
+from calm.interface.settings import EnergySettings, RegistrySettings, RelaxSettings, StrainPartitionSettings
 from calm.operations import retention
 from calm.operations.implementation import runtime
 from calm.operations.observation import observe_with
@@ -105,14 +107,14 @@ def _adequate(output, level):
     )
 
 
-def _find(project, interface, operation, settings, level, decision, bound):
+def _find(project, interface, operation, settings, level, decision, bound, result_type, source):
     key = project._closure(interface)[1]
     store = project._store
     with store._reader() as conn:
         rows = conn.exec_driver_sql(
             """
           SELECT a.* FROM snapshot_edges e JOIN snapshots a ON a.content_id=e.owner_id
-          WHERE e.dependency_id=? AND e.role='input:interface'
+          WHERE e.dependency_id=? AND e.role IN ('input:interface','input:material')
           AND a.kind='operation_attempt' ORDER BY a.rowid DESC""",
             (key,),
         )
@@ -134,25 +136,14 @@ def _find(project, interface, operation, settings, level, decision, bound):
             if result_id is None or (bound is not None and result_id != bound):
                 continue
             record = store._read_graph(conn, result_id)
-            if record["graph"][result_id]["dependencies"][0][2] != key:
-                raise ProjectPersistenceError(
-                    "Stored result belongs to a different interface."
-                )
             value = codecs.decode_stored_record(record)
-            if not isinstance(
-                value,
-                relaxation.EnergyResult
-                if operation == "evaluate_energy"
-                else relaxation.RelaxationResult,
-            ):
-                raise ProjectPersistenceError(
-                    "Stored result type differs from the operation."
-                )
-            store.scope.check_evidence(value.calculator_evidence)
-            if (
-                _adequate(value, level)
-                and value.settings.to_dict() == settings.to_dict()
-            ):
+            if not isinstance(value, result_type) or project._inspection_id(getattr(value, source)) != key:
+                raise ProjectPersistenceError("Stored result type or input differs from the operation.")
+            evidence = value.calculator if hasattr(value, "calculator") else value.calculator_evidence
+            store.scope.check_evidence(evidence)
+            adequate = (_adequate(value, level) if hasattr(value, "retained")
+                        else value.status == "completed" and value.best_interface is not None)
+            if adequate and canonical_json(value.settings.to_dict()) == canonical_json(settings.to_dict()):
                 decision.update(
                     source=row.content_id,
                     attempt_id=data["attempt_id"],
@@ -174,25 +165,34 @@ def calculate(project, interface, operation, settings, reuse, level, name=None):
     if name is not None:
         with store._reader() as conn:
             bound = store.destination(conn, name)
-    if not isinstance(interface, Interface) or type(reuse) is not bool:
-        raise TypeError("Provide an Interface and a Boolean reuse flag.")
-    if operation == "evaluate_energy":
-        function = relaxation.evaluate_energy
-        cls = EnergySettings
+    operations = {
+        "evaluate_energy": (relaxation.evaluate_energy, EnergySettings, relaxation.EnergyResult, "interface"),
+        "relax_interface": (relaxation.relax_interface, RelaxSettings, relaxation.RelaxationResult, "input_interface"),
+        "scan_strain_partition": (scan.scan_strain_partition, StrainPartitionSettings, scan.StrainPartitionScan,
+                                  "source_interface"),
+        "search_registry": (registry_search.search_registry, RegistrySettings, registry_search.RegistrySearchResult,
+                            "source_interface"),
+        "optimize_bulk": (optimization.optimize_bulk, optimization.BulkOptimizationSettings,
+                          optimization.BulkOptimizationResult, "input_material"),
+    }
+    if operation not in operations:
+        raise ValueError("Choose one of " + ", ".join(operations))
+    function, cls, result_type, source = operations[operation]
+    expected = Material if operation == "optimize_bulk" else Interface
+    if not isinstance(interface, expected) or type(reuse) is not bool:
+        raise TypeError(f"Provide a {expected.__name__} and a Boolean reuse flag.")
+    if operation not in ("optimize_bulk", "relax_interface"):
         if level not in (None, "final"):
-            raise ValueError(
-                "Only relaxation supports history and trajectory retention."
-            )
+            raise ValueError("Only relaxation and bulk optimization support history and trajectory retention.")
         level = "final"
-    elif operation == "relax_interface":
-        function = relaxation.relax_interface
-        cls = RelaxSettings
-    else:
-        raise ValueError("Choose evaluate_energy or relax_interface.")
-    settings = cls() if settings is None else settings
+    if settings is None and cls is not StrainPartitionSettings:
+        settings = cls()
     if not isinstance(settings, cls):
         raise TypeError(f"Expected {cls.__name__}.")
-    settings.validate()
+    if operation != "optimize_bulk":
+        settings.validate()
+    if operation == "scan_strain_partition" and settings.resolve_metric() != "potential_energy_density_eV_per_A2":
+        raise ValueError("Use standalone scan_strain_partition with an explicit convention for gamma.")
     if project.potential is None:
         raise ProjectPersistenceError(
             "A geometry-only project cannot run calculator work."
@@ -215,6 +215,8 @@ def calculate(project, interface, operation, settings, reuse, level, name=None):
                     retention.requested_level(),
                     decision,
                     bound,
+                    result_type,
+                    source,
                 )
         if bound is not None:
             if value is None or project._closure(value)[1] != bound:

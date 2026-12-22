@@ -56,6 +56,15 @@ Import: ``calm.Potential``. Typed calculator or machine-learned interatomic-pote
 * :calm-signature:`Potential.supports`
 * :calm-signature:`Potential.unsupported_elements`
 * :calm-signature:`Potential.fingerprint`
+* :calm-signature:`Potential.identity`
+
+Use ``potential.identity()`` to compare calculator evidence. A successful
+``potential.check()`` confirms construction. For a structure, ``supports()``
+returns ``True`` or ``False`` for known coverage and ``None`` for unknown
+coverage. CALM checks the ASE EMT parameter table. For other models, check
+the provider documentation. ``unsupported_elements()`` returns a tuple of
+missing symbols or ``None`` for unknown coverage. Passing a structure to
+``validate()`` requires confirmed support.
 
 ``quiet=True`` requests quieter construction for GRACE, MACE and CHGNet when the installed loader or constructor accepts a ``quiet`` or ``verbose`` keyword with a Boolean default. Explicit options for that call take precedence. Imports, native libraries and providers without a local control can still emit output. CALM leaves application streams, logging settings and environment variables alone.
 

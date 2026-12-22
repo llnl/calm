@@ -242,7 +242,10 @@ class Recorder:
                 output_ids = [self._publish(publish, *event) for event in events]
                 if self.name is not None and output_ids[-1] is not None:
                     name = self.name
-                    if not getattr(events[-1][2], "converged", True):
+                    result = events[-1][2]
+                    if not getattr(result, "converged", True) or getattr(result, "status", None) in (
+                        "partial", "failed", "incomplete"
+                    ):
                         attempt = 1
                         while conn.exec_driver_sql(
                             "SELECT 1 FROM names WHERE name=?", (f"{name}-attempt-{attempt}",)

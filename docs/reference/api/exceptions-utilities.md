@@ -5,6 +5,7 @@
 | `calm.WorkflowError` | Catch documented CALM workflow failures at an application boundary. | [Public API overview](../public-api.md) | `Exception` |
 | `calm.AmbiguousSelectionError` | Raised when more than one result matches an exact selection. | [Geometry troubleshooting](../troubleshooting-geometry.md) | `WorkflowError`, `LookupError` |
 | `calm.IncompleteSearchError` | A finite matching domain could not be fully enumerated under the limits. | [Search outcomes](../../use/searches.md#diagnose-an-empty-or-incomplete-search) | `WorkflowError`, `RuntimeError` |
+| `calm.ProviderUnavailableError` | Raised when an optional calculator provider is unavailable. | [Calculation troubleshooting](../troubleshooting-calculations.md) | `CalculatorError`, `OptionalDependencyError` |
 | `calm.CalculationError` | Raised when a constructed calculator fails during scientific execution. | [Calculation troubleshooting](../troubleshooting-calculations.md) | `CalculatorError`, `WorkflowError`, `RuntimeError` |
 | `calm.IncompatibleReferenceError` | Reference evidence does not match the target or convention. | [Energy and reference conventions](../../understand/energetics.md) | `CALMError`, `WorkflowError`, `ValueError` |
 | `calm.UnsupportedOperationError` | The operation does not support the requested scientific state or capability. | [Build and refine interfaces](../../use/build-refine.md) | `CALMError`, `WorkflowError`, `ValueError` |
@@ -29,6 +30,10 @@ Import: `calm.IncompleteSearchError`. A finite matching domain could not be full
 
 Read `settings` and `diagnostic` on the exception.
 No partial candidate set is returned.
+
+## `ProviderUnavailableError` { #providerunavailableerror }
+
+Import: `calm.ProviderUnavailableError`. Raised when an optional calculator provider is unavailable.
 
 ## `CalculationError` { #calculationerror }
 
@@ -59,6 +64,26 @@ calm.tutorial_structure(name: str) -> Atoms
 ```
 
 **Related workflow:** [Build your first interface](../../learn/first-interface.md)
+
+## `read_export_metadata` { #read-export-metadata }
+
+Import: `calm.read_export_metadata`. Read a CALM JSON or YAML export companion.
+
+```text
+calm.read_export_metadata(path: str | Path) -> dict[str, Any]
+```
+
+**Related workflow:** [Export files](../../use/projects.md#export-files)
+
+## `verify_export` { #verify-export }
+
+Import: `calm.verify_export`. Verify a POSCAR and its companion against the exact source.
+
+```text
+calm.verify_export(path: str | Path, *, source: Any) -> bool
+```
+
+**Related workflow:** [Export files](../../use/projects.md#export-files)
 
 ## `export` { #export }
 
@@ -106,10 +131,9 @@ calm.set_verbosity(mode: str) -> None
 
 **Related workflow:** [Follow a calculation](../../use/searches.md#follow-a-calculation)
 
-Choose `"quiet"` (initial default), `"summary"` (one outcome per outer
-operation) or `"progress"` (also show starts and sparse updates). Feedback
-goes to standard error. Returns `None`. Invalid modes raise `ValueError`.
-Python logging, warnings and project settings are independent.
+Choose `"quiet"` (default), `"summary"` (outer outcomes) or
+`"progress"` (starts and updates). Feedback uses stderr. Invalid modes raise
+`ValueError`. Python logging and warnings remain independent.
 
 ## `verbosity` { #verbosity }
 
@@ -121,7 +145,5 @@ calm.verbosity(mode: str) -> AbstractContextManager[None]
 
 **Related workflow:** [Follow a calculation](../../use/searches.md#follow-a-calculation)
 
-Use `with calm.verbosity("progress"):` to override the current setting
-within one block. Accepts the same three modes as `set_verbosity`. Invalid
-modes raise `ValueError`. Nested scopes restore the previous mode on exit,
-including exceptional exit. The override stays in the calling thread and task.
+`with calm.verbosity("progress"):` overrides the mode locally.
+Nested blocks restore it on exit, including exceptions. See `set_verbosity` for valid modes.

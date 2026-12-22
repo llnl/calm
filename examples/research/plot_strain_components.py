@@ -23,17 +23,16 @@ from itertools import product
 from pathlib import Path
 import sys
 
-from calm.viz.pareto import plot_pareto_2d
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
     from ._low_index_manuscript import (
-        candidate_rows, global_pareto, load_search, open_study, save_figure, study_command, write_csv,
+        candidate_rows, global_pareto, scatter_panel, load_search, open_study, save_figure, study_command, write_csv,
     )
 else:
     from _low_index_manuscript import (
-        candidate_rows, global_pareto, load_search, open_study, save_figure, study_command, write_csv,
+        candidate_rows, global_pareto, scatter_panel, load_search, open_study, save_figure, study_command, write_csv,
     )
 
 
@@ -232,27 +231,14 @@ def main() -> None:
 def run(project) -> None:
     names = [search_name(a, b) for a, b in product(MILLERS, repeat=2)]
     saved = set(project.names())
-    rows = [row for name in names
-            for row in candidate_rows(project, name, load_search(project, name, names=saved), detailed=False)]
+    searches = {name: load_search(project, name, names=saved).require_complete() for name in names}
+    for name, result in searches.items():
+        print(f"{name}   complete   {result.n_retained} retained")
+    rows = [row for name, result in searches.items()
+            for row in candidate_rows(project, name, result, detailed=False)]
+    print(f"{len(searches)} complete pairs, {len(rows)} observations")
     if not rows:
-        raise RuntimeError(
-            "No candidates were found for the nine low-index searches. Run "
-            "python 01_search_lif_li2o.py first."
-        )
-
-    present_names = {
-        str(row["search_name"])
-        for row in rows
-        if row.get("search_name") is not None
-    }
-    missing_names = [name for name in names if name not in present_names]
-    if missing_names:
-        missing = "\n  - ".join(missing_names)
-        raise RuntimeError(
-            "The shared project does not contain candidates from every "
-            f"required search:\n  - {missing}\nRun "
-            "python 01_search_lif_li2o.py to complete the search set."
-        )
+        return
 
     required_metrics = (
         "n_atoms_estimate",
@@ -273,7 +259,7 @@ def run(project) -> None:
         )
 
     write_csv(OUTPUT_DIR / "candidates-strain-components.csv", rows)
-    global_pareto_rows = global_pareto(rows)
+    global_pareto_rows = global_pareto(rows, searches)
     print_global_pareto_table(global_pareto_rows)
 
     group_styles = {}
@@ -284,22 +270,8 @@ def run(project) -> None:
             "marker": LI2O_MARKERS[miller_b],
         }
 
-    fig, ax = plot_pareto_2d(
-        rows,
-        ids="occurrence_id",
-        show=False,
-        x="isotropic_strain_norm",
-        y="deviatoric_strain_norm",
-        show_front=False,
-        group_by="search_name",
-        group_order=names,
-        group_styles=group_styles,
-        legend=False,
-        figsize=figure_size(),
-        candidate_alpha=CANDIDATE_ALPHA,
-        candidate_size=CANDIDATE_SIZE,
-        show_title=False,
-    )
+    fig, ax = scatter_panel(rows, group_styles, x="isotropic_strain_norm", y="deviatoric_strain_norm",
+                            figsize=figure_size(), alpha=CANDIDATE_ALPHA, size=CANDIDATE_SIZE)
 
     # Preserve the cross-panel identity of candidates on the global
     # atom-count-versus-total-strain Pareto front. These black outlines do not

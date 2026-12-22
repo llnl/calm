@@ -60,11 +60,12 @@ calm.Potential(
 - `info(name: str) -> dict[str, Any]`
 - `to_spec() -> dict[str, Any]`
 - `calculator()`
-- `check(structure: Any | None = None, *, elements: list[str] | None = None) -> bool`
+- `check(structure: Any | None = None, *, elements: list[str] | None = None) -> bool | None`
 - `validate(structure: Any | None = None, *, elements: list[str] | None = None) -> Potential`
-- `supports(structure: Any) -> bool`
-- `unsupported_elements(structure: Any) -> tuple[str, ...]`
+- `supports(structure: Any) -> bool | None`
+- `unsupported_elements(structure: Any) -> tuple[str, ...] | None`
 - `fingerprint() -> str`
+- `identity() -> dict[str, Any]`
 
 `quiet=True` requests quieter construction for GRACE, MACE and CHGNet when
 the installed loader or constructor accepts a `quiet` or `verbose` keyword
@@ -193,12 +194,13 @@ Import: `calm.search_orientations`. Search an ordered list of Miller pairs or th
 
 ```text
 calm.search_orientations(
-    material_a: Material | Atoms,
-    material_b: Material | Atoms,
+    material_a: Material | Atoms | None = None,
+    material_b: Material | Atoms | None = None,
     *,
     millers_a: Sequence[Miller] | None = None,
     millers_b: Sequence[Miller] | None = None,
     pairs: Sequence[Pair] | None = None,
+    surface_pairs: Sequence[tuple[Surface, Surface]] | None = None,
     settings: SearchSettings,
     layers: int | None = None,
     thickness: float | None = None,

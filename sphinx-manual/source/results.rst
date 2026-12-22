@@ -139,6 +139,7 @@ Import: ``calm.InterfaceSearchResult``. Immutable result of one completed standa
 * :calm-signature:`InterfaceSearchResult.where`
 * :calm-signature:`InterfaceSearchResult.to_rows`
 * :calm-signature:`InterfaceSearchResult.write_table`
+* :calm-signature:`InterfaceSearchResult.enumeration_summary` checks the saved counts from admitted descriptions through exact pairs, saturated pairs, common bases and final pair classes.
 * :calm-signature:`InterfaceSearchResult.require_complete`
 * :calm-signature:`InterfaceSearchResult.require_best`
 * :calm-signature:`InterfaceSearchResult.plot`
@@ -228,6 +229,8 @@ Import: ``calm.StrainPartitionScan``. Store ordered standalone strain-partition 
 
 **Public operations**
 
+* :calm-signature:`StrainPartitionScan.to_rows` includes failed samples, objective units and selection.
+* :calm-signature:`StrainPartitionScan.require_source`
 * :calm-signature:`StrainPartitionScan.require_best_interface`
 * :calm-signature:`StrainPartitionScan.plot`
 
@@ -274,6 +277,7 @@ Import: ``calm.EnergyResult``. Associate a raw total potential energy with one e
 
 **Public operations**
 
+* :calm-signature:`EnergyResult.require_source`
 * :calm-signature:`EnergyResult.plot`
 
 .. _sec-results-strainedbulkreference:

@@ -231,6 +231,12 @@ def test_standalone_registry_seeded_trace_geometry_and_objective(candidate):
     assert first.status == "completed"
     assert first.requested_seed == 41
     assert first.effective_seed == second.effective_seed
+    rows = first.to_rows()
+    assert sum(row["is_selected"] for row in rows) == 1
+    assert all(row["effective_seed"] == first.effective_seed and row["objective_units"] == "eV/angstrom^2"
+               for row in rows)
+    for row, (step, current, best) in zip(rows[1:], first.score_trace, strict=True):
+        assert (row["step"], row["current_score"], row["best_score"]) == (step, current, best)
     assert [
         (item.evaluated_translation, item.evaluated_score, item.evaluation_status)
         for item in first.trace
@@ -472,6 +478,9 @@ def test_registry_retains_failed_proposals_and_initial_failure(candidate):
     )
     rows = partial.to_rows()
     assert rows[0]["step"] == 0
+    assert any(row["status"] == "failed" and not row["accepted"] and row["objective_value"] is None
+               for row in rows[1:])
+    json.dumps(rows, allow_nan=False)
 
     class _InitialFailure(_RegistryTestCalculator):
         def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
@@ -489,6 +498,8 @@ def test_registry_retains_failed_proposals_and_initial_failure(candidate):
         failed.require_best_interface()
     assert failed.best_point is None
     assert failed.samples[0].failure is not None
+    initial, = failed.to_rows()
+    assert initial["failure"] and not initial["is_selected"] and initial["best_score"] is None
     assert failed.samples[0].interface is not None
 
 

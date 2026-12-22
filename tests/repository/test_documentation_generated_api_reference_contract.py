@@ -316,6 +316,8 @@ PRINCIPAL_WORKFLOW_METHODS = {
     "require",
     "orientations",
     "compare_searches",
+    "plan_refinement",
+    "progress",
     "record",
     "save",
     "load",

@@ -37,6 +37,13 @@ Use :doc:`Projects <projects>` to organize saved results and selections.
 Exploring a saved project
 -------------------------
 
+Use ``query.to_rows()`` or ``selection.to_rows()`` to collect all pages in
+order, including repeated positions. Pass ``columns=["occurrence_id", "rank"]``
+to request particular fields. Candidate rows require an exact search origin.
+They include both signed supercell maps, dimensionless principal strains
+and the original search population, policy and version. Filtering leaves
+the source front unchanged.
+
 Start with ``project.summary()``. The domain inventories return a live ``Inventory``. Use ``count()`` for its size or ``page(offset=0, limit=20)`` for a detached page of 1 to 200 requested rows. A page supports indexing, ``has_more``, ``to_rows()`` and optional ``to_dataframe()``. Each ``InventoryEntry`` has a descriptive label, names, a variant count and scientific details. Use ``project.load(entry)`` on an exact row. For several variants, first use ``inventory.expand(entry).page()`` to choose one.
 
 Use ``inventory.iter_pages(limit=200)`` to visit the ordered rows in one read transaction.
@@ -127,6 +134,10 @@ Workflow guidance: :doc:`Projects <projects>`.
      - Add missing ordered Miller pairs to a study.
    * - :ref:`compare_searches <sec-methods-project-compare-searches>`
      - Pool a declared set of complete searches.
+   * - :ref:`plan_refinement <sec-methods-project-plan-refinement>`
+     - Preview ordered occurrences, settings and registry seeds.
+   * - :ref:`progress <sec-methods-project-progress>`
+     - Check saved stages against the approved positions.
    * - :ref:`record <sec-methods-project-record>`
      - Record standalone operations and their software evidence.
    * - :ref:`preview_cleanup <sec-methods-project-preview-cleanup>`

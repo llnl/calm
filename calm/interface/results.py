@@ -966,6 +966,22 @@ class InterfaceSearchResult(Plottable):
                 return False
         return True
 
+    def enumeration_summary(self) -> dict[str, int]:
+        """Validate the saved coupled reduction counts without rerunning matching."""
+        self.require_complete()
+        stages = ("admitted_descriptions", "unique_admitted_source_pairs", "unique_admitted_primitive_pairs",
+                  "unique_admitted_common_right_classes", "unique_final_pair_classes")
+        audit = self._audit_payload
+        counts = {name: audit.get("identity_reduction", {}).get(name) for name in stages}
+        values = list(counts.values())
+        if (any(type(n) is not int or n < 0 for n in values)
+                or values != sorted(values, reverse=True)
+                or values[-1] != self.n_admitted
+                or values[-1] != audit["totals"]["pairs"]["primitive_classes_created"]
+                or values[0] != sum(c.source_provenance["source_count"] for c in self)):
+            raise UnsupportedOperationError("Missing or inconsistent enumeration evidence for the retained search.")
+        return counts
+
     def require_complete(self) -> InterfaceSearchResult:
         """Return this search if every admitted match was retained, including zero."""
         if not self.complete:

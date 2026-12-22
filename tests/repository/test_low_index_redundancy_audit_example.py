@@ -116,6 +116,7 @@ def _search(module, *, schema: str | None = None, include_global: bool = True):
         settings=SimpleNamespace(to_dict=lambda: {"max_supercell_index": 5}),
         complete=True,
         audit=vars(audit),
+        enumeration_summary=lambda: identity_reduction,
         candidates=tuple(
             SimpleNamespace(scientific_id=row.pop("candidate_id"), **row)
             for row in _candidate_rows()

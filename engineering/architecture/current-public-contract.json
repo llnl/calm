@@ -80,7 +80,8 @@
         "validate",
         "supports",
         "unsupported_elements",
-        "fingerprint"
+        "fingerprint",
+        "identity"
       ]
     },
     {
@@ -245,7 +246,8 @@
         "write_table",
         "require_complete",
         "require_best",
-        "plot"
+        "plot",
+        "enumeration_summary"
       ]
     },
     {
@@ -359,7 +361,9 @@
         "objective",
         "samples",
         "require_best_interface",
-        "plot"
+        "plot",
+        "to_rows",
+        "require_source"
       ]
     },
     {
@@ -499,7 +503,8 @@
         "calculator_evidence",
         "status",
         "retained",
-        "plot"
+        "plot",
+        "require_source"
       ]
     },
     {
@@ -739,6 +744,15 @@
       "members": []
     },
     {
+      "name": "ProviderUnavailableError",
+      "import_path": "calm.ProviderUnavailableError",
+      "kind": "class",
+      "implementation": "calm.calculators.exceptions.OptionalDependencyError",
+      "group": "errors",
+      "purpose": "Raised when an optional calculator provider is unavailable.",
+      "members": []
+    },
+    {
       "name": "CalculationError",
       "import_path": "calm.CalculationError",
       "kind": "class",
@@ -790,6 +804,24 @@
       "implementation": "calm.structure.tutorials.tutorial_structure",
       "group": "utilities",
       "purpose": "Load one package-owned structure used by the public tutorials.",
+      "members": []
+    },
+    {
+      "name": "read_export_metadata",
+      "import_path": "calm.read_export_metadata",
+      "kind": "function",
+      "implementation": "calm.operations.export.read_export_metadata",
+      "group": "utilities",
+      "purpose": "Read a CALM JSON or YAML export companion.",
+      "members": []
+    },
+    {
+      "name": "verify_export",
+      "import_path": "calm.verify_export",
+      "kind": "function",
+      "implementation": "calm.operations.export.verify_export",
+      "group": "utilities",
+      "purpose": "Verify a POSCAR and its companion against the exact source.",
       "members": []
     },
     {
@@ -870,6 +902,16 @@
       "purpose": "Compare complete saved searches in a declared order."
     },
     {
+      "name": "plan_refinement",
+      "group": "queries_and_provenance",
+      "purpose": "Preview ordered occurrences, settings and registry seeds without calculations."
+    },
+    {
+      "name": "progress",
+      "group": "queries_and_provenance",
+      "purpose": "Check refinement checkpoints against a fixed plan and count outstanding positions."
+    },
+    {
       "name": "summary",
       "group": "queries_and_provenance",
       "purpose": "Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes."
@@ -932,7 +974,7 @@
     {
       "name": "calculate",
       "group": "project",
-      "purpose": "Run an energy evaluation or relaxation with optional verified reuse."
+      "purpose": "Run a bulk or interface calculation with optional verified reuse."
     },
     {
       "name": "lineage",
@@ -1038,7 +1080,8 @@
         "write_table",
         "require_complete",
         "require_best",
-        "plot"
+        "plot",
+        "enumeration_summary"
       ]
     },
     {
@@ -1101,7 +1144,9 @@
         "objective",
         "samples",
         "require_best_interface",
-        "plot"
+        "plot",
+        "to_rows",
+        "require_source"
       ]
     },
     {
@@ -1172,7 +1217,8 @@
         "calculator_evidence",
         "status",
         "retained",
-        "plot"
+        "plot",
+        "require_source"
       ]
     },
     {

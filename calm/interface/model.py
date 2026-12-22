@@ -2738,7 +2738,10 @@ class Interface(Plottable, ObservableInput):
                 or not np.array_equal(actual_atoms.positions, expected_atoms.positions)
                 or not np.array_equal(actual_atoms.cell, expected_atoms.cell)):
             raise UnsupportedOperationError("Saved geometry or occurrence differs from the expected input.")
-        if settings is not None and settings != actual_settings:
+        from calm.serialization.json import canonical_json
+
+        if settings is not None and (type(settings) is not type(actual_settings) or
+                                     canonical_json(settings.to_dict()) != canonical_json(actual_settings.to_dict())):
             raise UnsupportedOperationError("Saved calculation settings differ from the requested settings.")
         if calculator_uid is not None and calculator.get("calculator_uid") != calculator_uid:
             raise UnsupportedOperationError("Saved calculator identity differs from the requested calculator.")

@@ -16,8 +16,9 @@ partitioning, registry refinement, energy evaluation, and relaxation. Merely
 configuring a calculator after a geometry-only search cannot supply that
 provenance retroactively.
 
-Generated work stays under ``examples/work/``. The program reuses exact bulk
-optimizations and reruns matching to regenerate the enumeration audits. Existing snapshot names are immutable.
+Generated work stays under ``examples/work/``. A retry reuses compatible bulk
+optimizations and complete searches, including empty ones. It runs matching
+only for missing pairs. Existing snapshot names are immutable.
 
 Required installation extras::
 
@@ -39,20 +40,17 @@ from calm import (
     SearchSettings,
     generate_surfaces,
     open_project,
-    optimize_bulk,
-    search_interfaces,
+    BulkOptimizationSettings,
     tutorial_structure,
 )
-from calm.calculators.exceptions import OptionalDependencyError
-from calm.calculators.runtime import operation_calculator_identity
-from calm.viz.pareto import plot_pareto_2d
+from calm import ProviderUnavailableError
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
-    from ._low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure, write_csv
+    from ._low_index_manuscript import candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
 else:
-    from _low_index_manuscript import candidate_rows, global_pareto, require_full_population, save_figure, write_csv
+    from _low_index_manuscript import candidate_rows, global_pareto, scatter_panel, require_full_population, save_figure, write_csv
 
 # -----------------------------------------------------------------------------
 # Configuration
@@ -216,14 +214,14 @@ def ensure_optimized_material(
     if result_name in project.names():
         result = project.load(result_name)
         if (result.input_material.scientific_id != source.scientific_id
-                or result.calculator != operation_calculator_identity(potential=potential)
+                or result.calculator != potential.identity()
                 or any(getattr(result.settings, k) != v for k, v in controls.items())):
             raise RuntimeError(f"Bulk snapshot {result_name!r} differs from the requested calculation.")
     else:
-        result = optimize_bulk(source, potential=potential, **controls)
+        result = project.calculate(source, operation="optimize_bulk", settings=BulkOptimizationSettings(**controls),
+                                   reuse=True, name=result_name)
     if not result.converged:
         raise RuntimeError(f"Bulk optimization {optimized_name!r} did not converge.")
-    project.save(result, name=result_name)
     project.save(result.material, name=optimized_name)
     return result.material
 
@@ -284,7 +282,8 @@ def run(project, potential) -> None:
                     "termination_bottom": item.termination_bottom,
                     "termination_shift": item.termination_shift,
                     "layers": item.layers,
-                    "vacuum": item.vacuum,
+                    "vacuum_per_side_A": item.generation["requested_vacuum_per_side_A"],
+                    "vacuum_total_A": item.vacuum,
                     "n_atoms": len(item.to_ase()),
                     "area_A2": item.area,
                 }
@@ -295,6 +294,13 @@ def run(project, potential) -> None:
     write_csv(OUTPUT_DIR / "surface-catalog.csv", catalog)
     write_csv(OUTPUT_DIR / "selected-surfaces.csv", selected_surface_rows)
 
+    pairs = list(product(MILLERS, repeat=2))
+    study = project.orientations(SEARCH_PREFIX, settings=SEARCH_SETTINGS,
+                                 search_names={pair: search_name(*pair) for pair in pairs})
+    sweep = study.extend(surface_pairs=[(selected_surfaces[MATERIAL_A, a], selected_surfaces[MATERIAL_B, b])
+                                        for a, b in pairs])
+    write_csv(OUTPUT_DIR / "coverage.csv", sweep.to_rows())
+    sweep.require_complete()
     names: list[str] = []
     summary_rows: list[dict[str, object]] = []
     all_candidates = []
@@ -304,11 +310,10 @@ def run(project, potential) -> None:
         surface_a = selected_surfaces[(MATERIAL_A, miller_a)]
         surface_b = selected_surfaces[(MATERIAL_B, miller_b)]
 
-        print(f"\nRunning {name}")
-        search = search_interfaces(surface_a, surface_b, settings=SEARCH_SETTINGS)
+        print(f"\n{name}")
+        search = sweep.searches[miller_a, miller_b]
         print(search.summary())
         require_full_population(search, name)
-        project.save(search, name=name)
         audit = search.audit
         audit_dir = OUTPUT_DIR / "enumeration-audits" / name
         audit_dir.mkdir(parents=True, exist_ok=True)
@@ -347,10 +352,11 @@ def run(project, potential) -> None:
     write_csv(OUTPUT_DIR / "search-summary.csv", summary_rows)
 
     if len(all_candidates) == 0:
-        raise RuntimeError("The nine searches produced no interface candidates.")
+        print(f"{len(names)} complete pairs, 0 observations")
+        return
 
     write_csv(OUTPUT_DIR / "candidates-all.csv", all_candidates)
-    aggregate_pareto_rows = global_pareto(all_candidates)
+    aggregate_pareto_rows = global_pareto(all_candidates, sweep.searches)
     write_csv(OUTPUT_DIR / "candidates-aggregate-pareto.csv", aggregate_pareto_rows)
 
     group_styles = {}
@@ -361,28 +367,10 @@ def run(project, potential) -> None:
             "marker": LI2O_MARKERS[miller_b],
         }
 
-    fig, ax = plot_pareto_2d(
-        all_candidates,
-        pareto=aggregate_pareto_rows,
-        ids="occurrence_id",
-        x="n_atoms_estimate",
-        y="strain_norm",
-        show=False,
-        group_by="search_name",
-        group_order=names,
-        group_styles=group_styles,
-        front_scope="global",
-        front_style="step",
-        front_plot_style=None,
-        global_front_color="black",
-        legend=False,
-        figsize=figure_size(),
-        candidate_alpha=0.25,
-        candidate_size=50,
-        pareto_size=0,
-        front_linewidth=1.5,
-        show_title=False,
-    )
+    fig, ax = scatter_panel(all_candidates, group_styles, x="n_atoms_estimate", y="strain_norm",
+                            figsize=figure_size(), alpha=0.25, size=50)
+    ax.step([row["n_atoms_estimate"] for row in aggregate_pareto_rows],
+            [row["strain_norm"] for row in aggregate_pareto_rows], where="post", color="black", linewidth=1.5)
 
     # Emphasize the global Pareto set while retaining the surface-pair
     # encoding. A black outline distinguishes globally nondominated candidates
@@ -514,7 +502,7 @@ if __name__ == "__main__":
         raise SystemExit("This script takes no arguments. Edit the configuration in the script.")
     try:
         main()
-    except OptionalDependencyError as exc:
+    except ProviderUnavailableError as exc:
         raise SystemExit(
             f'{exc}\nRun python -m pip install "../..[grace]" and arrange access to GRACE-1L-OMAT.'
         ) from None

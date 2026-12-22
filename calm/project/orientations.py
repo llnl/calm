@@ -17,7 +17,8 @@ from calm.interface.orientations import (
     OrientationSweep,
     Pair,
     _ordered_pairs,
-    search_orientations,
+    _orientation_results,
+    _prepared_pairs,
 )
 from calm.interface.results import InterfaceSearchResult
 from calm.operations.export import export
@@ -180,6 +181,7 @@ class OrientationStudy:
     layers: int | None
     thickness: float | None
     settings: SearchSettings | None
+    search_names: Mapping[Pair, str] | None = None
 
     def __post_init__(self):
         if (
@@ -188,6 +190,15 @@ class OrientationStudy:
             or "\x00" in self.name
         ):
             raise ValueError("Use a study name without surrounding whitespace or NUL.")
+        if self.search_names is not None:
+            from types import MappingProxyType
+            from calm.project.storage.store import _validate_name
+
+            names = {_ordered_pairs([key], None, None)[0]: _validate_name(value)
+                     for key, value in self.search_names.items()}
+            if len(set(names.values())) != len(names) or len(names) != len(self.search_names):
+                raise ValueError("Use a distinct saved name for each pair.")
+            object.__setattr__(self, "search_names", MappingProxyType(names))
         if self.layers is not None and self.thickness is not None:
             raise ValueError("Choose layers or thickness, not both.")
         if self.layers is not None and exact_integer("layers", self.layers) <= 0:
@@ -206,6 +217,8 @@ class OrientationStudy:
     def search_name(self, pair: Pair) -> str:
         """Return the stable search name for a signed ordered Miller pair."""
         a, b = pair
+        if self.search_names is not None:
+            return self.search_names[_surface_miller(a), _surface_miller(b)]
         return (
             self._prefix + _label(_surface_miller(a)) + "-" + _label(_surface_miller(b))
         )
@@ -220,7 +233,10 @@ class OrientationStudy:
             for value in (self.material_a, self.material_b)
         )
         for name in self.project.names() if names is None else names:
-            if not name.startswith(self._prefix) or not _PAIR.fullmatch(
+            if self.search_names is not None:
+                if name not in self.search_names.values():
+                    continue
+            elif not name.startswith(self._prefix) or not _PAIR.fullmatch(
                 name[len(self._prefix) :]
             ):
                 continue
@@ -229,7 +245,8 @@ class OrientationStudy:
             if _size(search.surface_a) != _size(search.surface_b):
                 raise ValueError(f"Incompatible surface preparation for {name}.")
             pair = (_cut(search.surface_a), _cut(search.surface_b))
-            if self.search_name(pair) != name:
+            if ((self.search_names is not None and pair not in self.search_names)
+                    or self.search_name(pair) != name):
                 raise ValueError(
                     f"Incompatible surface for {name}. Check the ordered Miller pair."
                 )
@@ -248,15 +265,14 @@ class OrientationStudy:
                     raise ValueError(f"Incompatible material for {name}.")
                 layers, thickness, vacuum = _size(surface)
                 if (
-                    vacuum
-                    or (self.layers is not None and layers != self.layers)
+                    (self.layers is not None and layers != self.layers)
                     or (self.thickness is not None and thickness != self.thickness)
                 ):
                     raise ValueError(f"Incompatible surface preparation for {name}.")
                 hkl = _cut(surface)
                 if hkl not in side:
                     side[hkl] = generate_surfaces(
-                        surface.material, miller=hkl, layers=layers, thickness=thickness
+                        surface.material, miller=hkl, layers=layers, thickness=thickness, vacuum=vacuum
                     ).one(termination_shift=surface.termination_shift)
                 if (
                     self.project._closure(side[hkl])[1]
@@ -280,19 +296,45 @@ class OrientationStudy:
         saved, _ = self._saved(names)
         return SearchComparison(names, [saved[pair] for pair in requested])
 
+    def _check_prepared(self, prepared, orientations):
+        """Validate every supplied slab against its side and saved evidence before matching."""
+        content = self.project._inspection_id
+        for pair, surfaces in prepared.items():
+            if _size(surfaces[0]) != _size(surfaces[1]):
+                raise ValueError("Incompatible surface preparation on the two sides.")
+            for cut, slab, side, bulk in zip(pair, surfaces, orientations,
+                                           (self.material_a, self.material_b), strict=True):
+                layers, thickness, _ = _size(slab)
+                if ((self.layers is not None and self.layers != layers)
+                        or (self.thickness is not None and self.thickness != thickness)):
+                    raise ValueError("Incompatible surface preparation.")
+                expected = next(iter(side.values()), slab)
+                if (_size(expected) != _size(slab) or content(expected.material) != content(slab.material)
+                        or (bulk is not None and content(_surface_material(bulk)[0]) != content(slab.material))
+                        or content(side.setdefault(cut, slab)) != content(slab)):
+                    raise ValueError(f"Incompatible prepared surface or provenance for {cut}.")
+
     def extend(
         self,
         pairs: Sequence[Pair] | None = None,
         *,
         millers_a: Sequence[Miller] | None = None,
         millers_b: Sequence[Miller] | None = None,
+        surface_pairs: Sequence[tuple[Surface, Surface]] | None = None,
         shifts_a: Mapping[Miller, int] | None = None,
         shifts_b: Mapping[Miller, int] | None = None,
     ) -> OrientationSweep:
         """Search only missing pairs. Persist complete empty and nonempty results independently."""
         self.project._store.ensure_writable()
-        requested = _ordered_pairs(pairs, millers_a, millers_b)
+        prepared = None
+        if surface_pairs is not None:
+            if any(x is not None for x in (pairs, millers_a, millers_b, shifts_a, shifts_b)):
+                raise ValueError("Prepared slabs already specify their cuts and shifts.")
+            prepared = _prepared_pairs(surface_pairs)
+        requested = tuple(prepared) if prepared else _ordered_pairs(pairs, millers_a, millers_b)
         saved, orientations = self._saved()
+        if prepared:
+            self._check_prepared(prepared, orientations)
         missing = [pair for pair in requested if pair not in saved]
         store = self.project._store
         with store._reader() as conn:
@@ -325,44 +367,30 @@ class OrientationStudy:
             )
         outcomes = dict(saved)
         if missing:
-            if saved:
-                seed = next(iter(saved.values()))
-                a, b = seed.surface_a, seed.surface_b
-                layers, thickness, _ = _size(a)
-                material_a, material_b, settings = (
-                    a.material,
-                    b.material,
-                    seed.requested_settings,
-                )
+            seed = next(iter(saved.values()), None)
+            settings = seed.requested_settings if seed is not None else self.settings
+            if settings is None:
+                raise ValueError("New study requires explicit search settings.")
+            if prepared:
+                results = _orientation_results(None, None, settings=settings,
+                    prepared={pair: prepared[pair] for pair in missing})
             else:
-                material_a, material_b, settings = (
-                    self.material_a,
-                    self.material_b,
-                    self.settings,
-                )
+                a, b = self.material_a, self.material_b
                 layers, thickness = self.layers, self.thickness
-                if material_a is None or material_b is None or settings is None:
-                    raise ValueError(
-                        "New study requires both materials, settings and layers or thickness."
-                    )
-            sweep = search_orientations(
-                material_a,
-                material_b,
-                pairs=missing,
-                layers=layers,
-                thickness=thickness,
-                settings=settings,
-                shifts_a=shifts[0],
-                shifts_b=shifts[1],
-            )
-            outcomes.update(sweep._outcomes)
-            for pair, search in sweep.searches.items():
-                if (
-                    search.complete
-                    and not search.truncated
-                    and search.n_retained == search.n_admitted
-                ):
-                    self.project.save(search, name=self.search_name(pair))
+                if seed is not None:
+                    a, b = seed.surface_a.material, seed.surface_b.material
+                    layers, thickness, vacuum = _size(seed.surface_a)
+                    if vacuum:
+                        raise ValueError("Use surface_pairs to extend a study of padded cuts.")
+                if a is None or b is None:
+                    raise ValueError("New study requires both materials, settings and layers or thickness.")
+                results = _orientation_results(a, b, pairs=missing, layers=layers, thickness=thickness,
+                                               settings=settings, shifts_a=shifts[0], shifts_b=shifts[1])
+            for pair, result in results:
+                outcomes[pair] = result
+                if (isinstance(result, InterfaceSearchResult) and result.complete
+                        and not result.truncated and result.n_retained == result.n_admitted):
+                    self.project.save(result, name=self.search_name(pair))
         return OrientationSweep._from_outcomes(
             {pair: outcomes[pair] for pair in requested}, reused=reused
         )

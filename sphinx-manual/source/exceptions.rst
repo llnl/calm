@@ -90,6 +90,14 @@ Import: ``calm.IncompleteSearchError``. A finite matching domain could not be fu
 
 Read ``settings`` and ``diagnostic`` on the exception. No partial candidate set is returned.
 
+.. _sec-exceptions-providerunavailableerror:
+
+ProviderUnavailableError
+------------------------
+
+Catch ``calm.ProviderUnavailableError`` when the requested calculator provider
+is missing. You can still inspect saved geometry without constructing a calculator.
+
 .. _sec-exceptions-calculationerror:
 
 CalculationError
@@ -155,6 +163,28 @@ Import: ``calm.export``. Write structures, figures and CSV tables with optional 
 **Related workflow:** :ref:`Export files <sec-exports-export-files>`
 
 Returns absolute paths in output order, followed by companions. Existing destinations raise ``FileExistsError``. Use ``metadata="json"`` to :ref:`verify file checksums and atom order <sec-exports-check-a-poscar-against-its-saved-build>`.
+
+.. _sec-exceptions-read-export-metadata:
+
+read_export_metadata
+--------------------
+
+.. calm-signature:: calm.read_export_metadata
+
+Read the JSON or YAML companion written by CALM. The returned dictionary
+contains the schema and ordered members. Reading alone does not verify the files.
+
+.. _sec-exceptions-verify-export:
+
+verify_export
+-------------
+
+.. calm-signature:: calm.verify_export
+
+Supply one POSCAR and the original material, surface or interface.
+The result is ``True`` on agreement. A missing companion raises
+``FileNotFoundError``. Inconsistent evidence raises ``ValueError``.
+See :ref:`POSCAR verification <sec-exports-check-a-poscar-against-its-saved-build>`.
 
 .. _sec-exceptions-verify-manifest:
 

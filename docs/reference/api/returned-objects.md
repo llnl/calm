@@ -77,6 +77,7 @@ Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalo
 - `require_complete() -> InterfaceSearchResult`
 - `require_best() -> InterfaceCandidate`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
+- `enumeration_summary() -> dict[str, int]`
 
 `n_admitted` counts distinct matches within the bounds. `n_retained`
 counts the ranked matches returned. A retention cap can set `truncated`
@@ -149,6 +150,8 @@ Import: `calm.StrainPartitionScan`. Store ordered standalone strain-partition sa
 
 - `require_best_interface() -> Interface`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
+- `to_rows() -> list[dict[str, Any]]`
+- `require_source(interface: Interface, *, settings: StrainPartitionSettings | None = None, calculator_uid: str | None = None) -> StrainPartitionScan`
 
 ## `RegistrySearchResult` { #registrysearchresult }
 
@@ -185,6 +188,7 @@ Import: `calm.EnergyResult`. Associate a raw total potential energy with one exa
 **Public operations**
 
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
+- `require_source(interface: Interface, *, settings: EnergySettings | None = None, calculator_uid: str | None = None) -> EnergyResult`
 
 ## `StrainedBulkReference` { #strainedbulkreference }
 

@@ -40,6 +40,7 @@ EXCEPTION_GUIDES = {
     "UnsupportedOperationError": (("Build and refine interfaces", "../../use/build-refine.md"),),
     "AmbiguousSelectionError": (("Geometry troubleshooting", "../troubleshooting-geometry.md"),),
     "IncompleteSearchError": (("Search outcomes", "../../use/searches.md#diagnose-an-empty-or-incomplete-search"),),
+    "ProviderUnavailableError": (("Calculation troubleshooting", "../troubleshooting-calculations.md"),),
     "CalculationError": (("Calculation troubleshooting", "../troubleshooting-calculations.md"),),
     "CalmPublicAPIError": (("Public API overview", "../public-api.md"),),
     "CalmDependencyError": (
@@ -67,6 +68,8 @@ UTILITY_GUIDES = {
     "load_structure": (("Materials", "../../use/materials.md"),),
     "write_structure": (("Materials", "../../use/materials.md"),),
     "write_json": (("Projects", "../../use/projects.md"),),
+    "read_export_metadata": (("Export files", "../../use/projects.md#export-files"),),
+    "verify_export": (("Export files", "../../use/projects.md#export-files"),),
     "export": (("Export files", "../../use/projects.md#export-files"),),
     "verify_manifest": (("Check reproducibility", "../../use/projects.md#check-reproducibility"),),
 }
@@ -690,14 +693,11 @@ evaluation can raise `calm.CalculationError`.""",
     "derive_interfacial_energy": """Use compatible energies and references for the same target.
 Inspect `value_eV_per_A2` and `value_J_per_m2`. Inconsistent reference
 evidence can raise `calm.IncompatibleReferenceError`.""",
-    "set_verbosity": """Choose `"quiet"` (initial default), `"summary"` (one outcome per outer
-operation) or `"progress"` (also show starts and sparse updates). Feedback
-goes to standard error. Returns `None`. Invalid modes raise `ValueError`.
-Python logging, warnings and project settings are independent.""",
-    "verbosity": """Use `with calm.verbosity("progress"):` to override the current setting
-within one block. Accepts the same three modes as `set_verbosity`. Invalid
-modes raise `ValueError`. Nested scopes restore the previous mode on exit,
-including exceptional exit. The override stays in the calling thread and task.""",
+    "set_verbosity": """Choose `"quiet"` (default), `"summary"` (outer outcomes) or
+`"progress"` (starts and updates). Feedback uses stderr. Invalid modes raise
+`ValueError`. Python logging and warnings remain independent.""",
+    "verbosity": """`with calm.verbosity("progress"):` overrides the mode locally.
+Nested blocks restore it on exit, including exceptions. See `set_verbosity` for valid modes.""",
     "preview_thickness": """Return one detached dictionary per registered cut, in generation order.
 Use a positive minimum atom span in Å and signed Miller indices in the
 standardized conventional frame. Each row identifies the shift, faces and

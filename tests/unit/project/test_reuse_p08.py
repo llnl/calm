@@ -199,3 +199,39 @@ def test_named_failure_retains_attempt_and_leaves_success_name_available(tmp_pat
         success = project.calculate(item, name="total", reuse=True)
         assert project.load("total").total_energy_eV == success.total_energy_eV
         assert [r["status"] for r in project.history()] == ["failed", "completed"]
+
+
+def test_managed_bulk_scan_and_registry_reuse(tmp_path, monkeypatch):
+    material = calm.Material.from_ase(calm.tutorial_structure("cu"))
+    bulk = calm.BulkOptimizationSettings(relax_cell=False)
+    scan = calm.StrainPartitionSettings(target_metric="potential_energy_density_eV_per_A2", alphas=(0., .5, 1.))
+    registry = calm.RegistrySettings(steps=4, seed=15)
+    surfaces = []
+    for key in ("cu", "ni"):
+        source = calm.Material.from_ase(calm.tutorial_structure(key))
+        optimized = calm.optimize_bulk(source, settings=bulk, potential=potential).require_converged()
+        surfaces.append(calm.generate_surfaces(optimized, miller=(1, 0, 0), layers=2).one())
+    cu_ni_interface = calm.search_interfaces(*surfaces, max_supercell_index=2).require_best().build(gap=2.4)
+    sources = [(material, "optimize_bulk", bulk), (cu_ni_interface, "scan_strain_partition", scan),
+               (cu_ni_interface, "search_registry", registry)]
+    with calm.open_project(tmp_path, potential=potential) as p:
+        for source, operation, controls in sources:
+            p.calculate(source, operation=operation, settings=controls, name=operation, reuse=True)
+    with calm.open_project(tmp_path, create=False) as p:
+        for source, operation, controls in sources:
+            result = p.calculate(source, operation=operation, settings=controls, name=operation, reuse=True)
+            assert p.history()[-1]["reuse"]["source"]
+            if operation == "search_registry":
+                assert result.effective_seed == p.load(operation).effective_seed
+                assert sum(r["is_selected"] for r in result.to_rows()) == 1
+            if operation == "scan_strain_partition":
+                assert sum(r["is_selected"] for r in result.to_rows()) == 1
+        from dataclasses import replace
+
+        with pytest.raises(ProjectPersistenceError, match="already bound"):
+            p.calculate(cu_ni_interface, operation="search_registry", name="search_registry",
+                        settings=replace(registry, seed=16), reuse=True)
+        monkeypatch.setattr(EMT, "calculate", lambda *args: pytest.fail("unexpected evaluation"))
+        for source, operation, controls in sources:
+            with pytest.raises(ProjectPersistenceError, match="already bound"):
+                p.calculate(source, operation=operation, settings=controls, name=operation, reuse=True)

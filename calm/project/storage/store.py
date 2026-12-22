@@ -26,6 +26,7 @@ from calm.serialization.json import canonical_json, json_native
 SCHEMA_ID = "calm.snapshot_project.v3"
 QUERY_KIND = "query_definition"
 SELECTION_KIND = "selection_snapshot"
+PLAN_KIND = "refinement_plan"
 RETIRED_KIND = "retired_name"
 SNAPSHOT_SCHEMA = "calm.stored_snapshot"
 SNAPSHOT_VERSION = 1
@@ -66,7 +67,8 @@ class StoredSnapshot:
 
 def _scope_binding(kind: str, name: str, cid: str) -> bytes:
     """Keep the existing query domain and distinguish named membership snapshots."""
-    domain = "calm.query.binding" if kind == QUERY_KIND else "calm.selection.binding"
+    domain = {QUERY_KIND: "calm.query.binding", SELECTION_KIND: "calm.selection.binding",
+              PLAN_KIND: "calm.refinement_plan.binding"}[kind]
     return sha256(canonical_json([domain, 1, name, cid]).encode()).digest()
 
 
@@ -635,13 +637,13 @@ class SnapshotStore:
                 raise SnapshotNameConflictError(f"Name {name!r} was retired by cleanup. Choose a new name.")
             if previous.content_id != cid:
                 raise SnapshotNameConflictError(f"Name {name!r} is already bound to different snapshot content. Choose a new name.")
-            if kind in (compact.SEARCH, QUERY_KIND, SELECTION_KIND):
+            if kind in (compact.SEARCH, QUERY_KIND, SELECTION_KIND, PLAN_KIND):
                 SnapshotStore.resolve_name(conn, name)
             return
         conn.exec_driver_sql("INSERT INTO names(name,content_id) VALUES (?,?)", (name, cid))
         if kind == compact.SEARCH:
             compact.bind(conn, name, cid)
-        elif kind in (QUERY_KIND, SELECTION_KIND):
+        elif kind in (QUERY_KIND, SELECTION_KIND, PLAN_KIND):
             conn.exec_driver_sql("INSERT INTO search_bindings(name,digest) VALUES (?,?)",
                                  (name, _scope_binding(kind, name, cid)))
 
@@ -755,9 +757,9 @@ class SnapshotStore:
         ).first()
         if row is None or row.kind == RETIRED_KIND:
             raise KeyError(name)
-        if verify and row.kind in (QUERY_KIND, SELECTION_KIND):
+        if verify and row.kind in (QUERY_KIND, SELECTION_KIND, PLAN_KIND):
             if row.digest != _scope_binding(row.kind, name, row.content_id):
-                label = "query" if row.kind == QUERY_KIND else "selection"
+                label = {QUERY_KIND: "query", SELECTION_KIND: "selection", PLAN_KIND: "refinement plan"}[row.kind]
                 raise SnapshotSchemaError(f"Named {label} binding failed its integrity check.")
         elif verify and (row.kind == compact.SEARCH or row.digest is not None):
             try:

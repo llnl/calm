@@ -3,13 +3,14 @@
 
 Step 02 reopens the nine searches saved by ``01_search_lif_li2o.py``.
 Use ``--selection-only`` to preview the selection without a calculator.
+Use ``--save-plan`` after review, then run without either flag to calculate.
 A full run selects every admitted candidate by default and performs the
 following operations for each selected candidate:
 
 1. build the coherent interface at an initial strain partition and registry;
 2. scan the strain-partition parameter ``alpha``;
 3. run a translation-only Monte Carlo registry search;
-4. recover the unrelaxed total energy from the selected registry objective;
+4. read the measured total energy of the selected registry point;
 5. relax atomic positions at fixed cell; and
 6. calculate ``(E_relaxed - E_unrelaxed) / N``.
 
@@ -71,25 +72,21 @@ from calm import (
     RegistrySettings,
     RelaxSettings,
     StrainPartitionSettings,
-    evaluate_energy,
     open_project,
-    relax_interface,
     scan_strain_partition,
     search_registry,
 )
 
-from calm.calculators.exceptions import OptionalDependencyError
-from calm.calculators.runtime import operation_calculator_identity
-from calm.serialization.json import canonical_json
+from calm import ProviderUnavailableError
 
 if __package__:
     from ._low_index_manuscript import (
-        candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        PLAN_NAME, RESTORE_STUDY, MissingInput, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
         relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
-        candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
+        PLAN_NAME, RESTORE_STUDY, MissingInput, candidate_rows, energy_summary, global_pareto, load_search, open_study, registry_tables,
         relaxation_table, save_figure, stage_name, strain_table, study_command,
     )
 
@@ -501,7 +498,7 @@ def select_candidate_rows(project: Any, searches) -> list[dict[str, Any]]:
                 **dict(row),
                 "analysis_cohort": "global_pareto",
             }
-            for row in global_pareto(population)
+            for row in global_pareto(population, searches)
         ]
         rows.sort(key=candidate_sort_key)
     elif CANDIDATE_SCOPE == "pair_pareto":
@@ -562,21 +559,9 @@ def select_candidate_rows(project: Any, searches) -> list[dict[str, Any]]:
     return rows
 
 
-def build_selected_interfaces(project, selected_rows, searches):
-    """Build precisely the chosen search occurrence; never reselect a front."""
-    requested = {candidate_uid(row) for row in selected_rows}
-    exact = {(name, candidate.occurrence_id): candidate for name, search in searches.items()
-             for candidate in search.candidates if candidate.occurrence_id in requested}
-    built = {}
-    for row in selected_rows:
-        key = candidate_key(row)
-        candidate = exact[row["search_name"], candidate_uid(row)]
-        interface = candidate.build(settings=BUILD_SETTINGS)
-        project.save(interface, name=stage_name(key, "built"))
-        if key in built:
-            raise RuntimeError(f"Duplicate candidate output key {key!r}.")
-        built[key] = interface
-    return built
+def registry_controls(row, index):
+    return RegistrySettings(steps=REGISTRY_STEPS, translation_step=REGISTRY_TRANSLATION_STEP,
+                            seed=registry_seed(row, index))
 
 
 def completed_stage(project, name, kind, source, settings, evidence, calculate, *, names):
@@ -592,13 +577,15 @@ def completed_stage(project, name, kind, source, settings, evidence, calculate, 
         else:
             parent = result.source_interface
         actual = result.calculator if hasattr(result, "calculator") else result.calculator_evidence
-        if (project.lineage(parent).root_content_id != project.lineage(source).root_content_id
-                or (settings is not None and canonical_json(result.settings.to_dict()) != canonical_json(settings.to_dict()))
-                or actual != evidence):
+        result.require_source(source, settings=settings, calculator_uid=evidence["calculator_uid"])
+        if project.lineage(parent).root_content_id != project.lineage(source).root_content_id or actual != evidence:
             raise RuntimeError(f"Snapshot {name!r} differs from the requested stage. Use a fresh project or name.")
         return result
-    result = calculate()
-    if isinstance(result, RelaxationResult) or result.status == "completed":
+    if kind in (EnergyResult, RelaxationResult):
+        return calculate()
+    with project.record():
+        result = calculate()
+    if result.status == "completed":
         project.save(result, name=name)
         names.add(name)
     return result
@@ -621,7 +608,8 @@ def _relax_and_evaluate(project, selected, potential, relax_name, energy_name, e
     try:
         relaxation = completed_stage(
             project, relax_name, RelaxationResult, selected, RELAX_SETTINGS, evidence,
-            lambda: relax_interface(selected, settings=RELAX_SETTINGS, potential=potential),
+            lambda: project.calculate(selected, operation="relax_interface", settings=RELAX_SETTINGS,
+                                      name=relax_name, reuse=True),
             names=names,
         )
     except CalculationError as exc:
@@ -631,6 +619,8 @@ def _relax_and_evaluate(project, selected, potential, relax_name, energy_name, e
         }
 
     if not relaxation.converged:
+        if relax_name not in names:
+            relax_name = next(n for n in set(project.names()) - names if n.startswith(relax_name + "-attempt-"))
         return {
             **relaxation_table(project, relax_name, relaxation),
             "terminal_energy_status": "not_attempted", "failure_stage": "relaxation",
@@ -639,7 +629,7 @@ def _relax_and_evaluate(project, selected, potential, relax_name, energy_name, e
     try:
         energy = completed_stage(
             project, energy_name, EnergyResult, relaxation.interface, None, evidence,
-            lambda: evaluate_energy(relaxation.interface, potential=potential), names=names,
+            lambda: project.calculate(relaxation.interface, name=energy_name, reuse=True), names=names,
         )
     except CalculationError as exc:
         return {
@@ -655,12 +645,12 @@ def _relax_and_evaluate(project, selected, potential, relax_name, energy_name, e
 def run_candidate_followups(
     project: Any,
     selected_rows: Sequence[Mapping[str, Any]],
-    built_by_candidate: Mapping[str, Any],
+    searches: Mapping[str, Any],
     potential: Potential,
 ) -> dict[str, list[dict[str, Any]]]:
     """Run refinement and relaxation for every selected candidate."""
 
-    evidence = operation_calculator_identity(potential=potential)
+    evidence = potential.identity()
     names = set(project.names())
     selected_output = [
         {**dict(candidate), **candidate_metadata(candidate)}
@@ -705,12 +695,14 @@ def run_candidate_followups(
         print(
             f"\n[{index + 1}/{len(selected_rows)}] Refining and relaxing {key}"
         )
-        registry_settings = RegistrySettings(
-            steps=REGISTRY_STEPS,
-            translation_step=REGISTRY_TRANSLATION_STEP,
-            seed=registry_seed(candidate, index),
-        )
-        built = built_by_candidate[key]
+        registry_settings = registry_controls(candidate, index)
+        built_name = stage_name(key, "built")
+        if built_name in names:
+            built = project.load(built_name)
+        else:
+            match = searches[candidate["search_name"]].by_occurrence_id(candidate_uid(candidate))
+            built = match.build(settings=BUILD_SETTINGS)
+            project.save(built, name=built_name)
         strain_name, registry_name, relax_name, energy_name = (
             stage_name(key, suffix) for suffix in ("strain", "registry", "relaxation", "terminal-energy")
         )
@@ -736,7 +728,7 @@ def run_candidate_followups(
 
         density = registry_row["score"]
         area = selected.area_A2
-        initial = density * area
+        initial = registry.best_point.total_energy_eV
         if not (area > 0 and isfinite(initial)):
             raise RuntimeError(f"Invalid registry energy or area for {key}.")
         target = {
@@ -746,6 +738,7 @@ def run_candidate_followups(
             "registry_interface_uid": selected.scientific_id,
             "registry_snapshot_name": registry_name, "registry_snapshot_uid": registry_row["registry_snapshot_uid"],
             "strain_snapshot_name": strain_name, "strain_snapshot_uid": strain_rows[0]["strain_snapshot_uid"],
+            "unrelaxed_energy_eV": initial,
             "unrelaxed_energy_density_eV_per_A2": density, "interface_area_A2": area,
         }
         unrelaxed_results.append({**target, "objective": registry.objective,
@@ -1365,7 +1358,10 @@ def checkpoint_results(
 def main() -> None:
     global INCLUDE_DETAIL_FIGURES
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    review = parser.add_mutually_exclusive_group()
+    review.add_argument("--save-plan", action="store_true",
+                        help="Save the reviewed selection and settings without starting calculations.")
+    review.add_argument(
         "--selection-only", action="store_true",
         help="Write selection-plan.csv and stop before calculator setup or building.",
     )
@@ -1375,37 +1371,66 @@ def main() -> None:
     )
     args = parser.parse_args()
     INCLUDE_DETAIL_FIGURES = INCLUDE_DETAIL_FIGURES or args.detail_figures
-    selection_only = SELECTION_ONLY or args.selection_only
+    selection_only = (SELECTION_ONLY or args.selection_only) and not args.save_plan
     opener = open_study if selection_only else open_project_for_refinement
     with opener(PROJECT_DIR) as project:
-        run(project, selection_only=selection_only)
+        if not (selection_only or args.save_plan or PLAN_NAME in project.names()):
+            raise SystemExit("Review the selection and save the plan before starting. Run\n"
+                             "python 02_refine_and_relax.py --selection-only\n"
+                             "python 02_refine_and_relax.py --save-plan")
+        run(project, selection_only=selection_only, save_plan=args.save_plan)
 
 
 def open_project_for_refinement(path):
-    # Validate that an initialized project exists before opening the writer.
-    with open_study(path):
-        pass
-    return open_project(path)
+    try:
+        return open_project(path, create=False)
+    except FileNotFoundError as exc:
+        raise MissingInput(f"{exc}\n{RESTORE_STUDY}") from exc
 
 
-def run(project, potential=None, *, selection_only=False):
+def run(project, potential=None, *, selection_only=False, save_plan=False):
     names = set(project.names())
     searches = {name: load_search(project, name, names=names) for name in SEARCH_ORIENTATIONS}
     selected_rows = select_candidate_rows(project, searches)
+    plan = project.plan_refinement(
+        [(row["search_name"], candidate_uid(row)) for row in selected_rows],
+        labels=[stage_name(candidate_key(row), "")[:-1] for row in selected_rows],
+        build=BUILD_SETTINGS, scan=STRAIN_PARTITION_SETTINGS, relaxation=RELAX_SETTINGS,
+        registry=[registry_controls(row, i) for i, row in enumerate(selected_rows)],
+    )
+    if PLAN_NAME in names and project.load(PLAN_NAME) != plan:
+        raise RuntimeError("The saved refinement plan differs. Restore the reviewed selection and settings.")
+    project.progress(plan)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    selection_plan = [{**row, **candidate_metadata(row)} for row in selected_rows]
-    write_csv(OUTPUT_DIR / "selection-plan.csv", selection_plan)
+    controls = plan.settings
+    selection_plan = [{**row, **candidate_metadata(row), **position, **controls}
+                      for row, position in zip(selected_rows, plan.to_rows(), strict=True)]
+    preview = OUTPUT_DIR / "selection-plan.csv"
+    if save_plan:
+        with TemporaryDirectory(dir=OUTPUT_DIR) as scratch:
+            requested = Path(scratch) / preview.name
+            write_csv(requested, selection_plan)
+            if not preview.is_file() or preview.read_bytes() != requested.read_bytes():
+                raise SystemExit("Review the current settings with python 02_refine_and_relax.py --selection-only")
+        project.save(plan, name=PLAN_NAME)
+        print(f"Saved {len(selected_rows)} positions. Run python 02_refine_and_relax.py to start.")
+        return None
     print(f"Selected {len(selected_rows)} candidates from {CANDIDATE_SCOPE!r}.")
     if selection_only:
+        write_csv(preview, selection_plan)
         print(f"Selection preview saved to {OUTPUT_DIR / 'selection-plan.csv'}")
-        print("No interfaces were built or calculations run. To start refinement with GRACE, run")
+        print("Review the positions and settings, then save the plan before starting GRACE.")
+        print("python 02_refine_and_relax.py --save-plan")
         print("python 02_refine_and_relax.py")
         return None
     if potential is None:
         potential = Potential.grace(POTENTIAL_MODEL, device=POTENTIAL_DEVICE, quiet=POTENTIAL_QUIET)
     potential.validate()
-    built = build_selected_interfaces(project, selected_rows, searches)
-    results = run_candidate_followups(project, selected_rows, built, potential)
+    if potential.identity() != project.potential.identity():
+        raise RuntimeError("The calculator differs from the study potential.")
+    if PLAN_NAME not in names:
+        project.save(plan, name=PLAN_NAME)
+    results = run_candidate_followups(project, selected_rows, searches, potential)
     write_aggregate_outputs(results, output_dir=OUTPUT_DIR)
     make_figures(results, output_dir=OUTPUT_DIR)
     checkpoint_results(results, completed=len(selected_rows), total=len(selected_rows), state="complete", force=True)
@@ -1416,7 +1441,7 @@ def run(project, potential=None, *, selection_only=False):
 if __name__ == "__main__":
     try:
         study_command(main)
-    except OptionalDependencyError as exc:
+    except ProviderUnavailableError as exc:
         raise SystemExit(
             f'{exc}\nInstall GRACE with python -m pip install "../..[grace]" or run '
             'python 02_refine_and_relax.py --selection-only'

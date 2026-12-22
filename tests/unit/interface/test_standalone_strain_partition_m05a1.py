@@ -438,6 +438,11 @@ def test_scan_retains_failed_samples_as_partial(candidate):
     assert tuple(point.status for point in result.points) == (
         "completed", "failed", "completed"
     )
+    rows = result.to_rows()
+    assert sum(row["is_selected"] for row in rows) == 1
+    assert rows[1]["status"] == "failed" and rows[1]["failure"] and not rows[1]["is_selected"]
+    assert rows[0]["objective_units"] == "eV/angstrom^2"
+    assert rows[1]["objective_value"] is None
     assert result.points[1].objective_value is None
     assert result.points[1].area_A2 == pytest.approx(
         result.points[1].interface.area_A2

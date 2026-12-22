@@ -220,3 +220,25 @@ def test_support_queries_preserve_provider_failures(
         potential.supports(object())
     with pytest.raises(CalculatorBuildError, match="provider construction failed"):
         potential.unsupported_elements(object())
+
+
+def test_coverage_is_distinct_from_construction(monkeypatch):
+    import calm
+    from ase import Atoms
+    from calm.calculators.providers import GRACEProvider
+
+    emt = calm.Potential("ase", "EMT")
+    assert emt.supports(Atoms("CuNi")) is True and emt.unsupported_elements(Atoms("CuNi")) == ()
+    assert emt.supports(Atoms("LiF")) is False
+    assert "Li" in emt.unsupported_elements(Atoms("LiF"))
+    with pytest.raises(ValueError, match="Unsupported"):
+        emt.validate(elements=["Li", "F"])
+    lj = calm.Potential("ase", "LJ")
+    assert lj.check() is True
+    assert lj.supports(Atoms("Cu")) is lj.unsupported_elements(Atoms("Cu")) is None
+    with pytest.raises(ValueError, match="unknown"):
+        lj.validate(Atoms("Cu"))
+    monkeypatch.setattr(GRACEProvider, "is_available", lambda self: False)
+    with pytest.raises(calm.ProviderUnavailableError):
+        calm.Potential.grace().supports(Atoms("Cu"))
+    assert calm.generate_surfaces(calm.tutorial_structure("cu"), miller=(1, 0, 0), layers=2).one().to_ase()

@@ -8,7 +8,8 @@ on a material, surface, surface collection or interface for structural descripto
 Choose [optimization retention](sphinx-manual/source/projects.rst#choose-how-much-optimization-detail-to-keep)
 before execution. Read available final properties and history from `result.retained`.
 Use [`calm.export()`](sphinx-manual/source/exports.rst#export-files) for a structure,
-an ordered batch, a figure or a CSV table.
+an ordered batch, a figure or a CSV table. Check a POSCAR against its source
+with `calm.verify_export(path, source=model)`.
 [Check reproducibility](sphinx-manual/source/exports.rst#check-reproducibility) with
 `project.export_manifest()` and `calm.verify_manifest()`.
 
@@ -24,6 +25,9 @@ Use `create=False` to reopen an existing project for writing. Check prerequisite
 with `project.require("pick", "built")`. Extend named orientation searches with
 `project.orientations("cu-ni").extend(pairs)` and compare an explicit population
 with `project.compare_searches(names)`. See the [Cu/Ni lessons](sphinx-manual/source/cu-ni.rst).
+Use `project.plan_refinement()` to review exact occurrences and effective
+registry seeds before building. Save the approved plan and call
+`project.progress("approved")` to check its named stages.
 Start with `project.summary()` and a paged inventory such as `project.searches()`.
 Use [scientific queries](sphinx-manual/source/queries.rst#query-a-study) to filter, group,
 sort and limit rows. Choose a search or an explicit aggregate for ranks.
@@ -95,12 +99,15 @@ provides signatures and result attributes.
 | calm.WorkflowError | class | errors | Catch documented CALM workflow failures at an application boundary. |
 | calm.AmbiguousSelectionError | class | errors | Raised when more than one result matches an exact selection. |
 | calm.IncompleteSearchError | class | errors | A finite matching domain could not be fully enumerated under the limits. |
+| calm.ProviderUnavailableError | class | errors | Raised when an optional calculator provider is unavailable. |
 | calm.CalculationError | class | errors | Raised when a constructed calculator fails during scientific execution. |
 | calm.IncompatibleReferenceError | class | errors | Reference evidence does not match the target or convention. |
 | calm.UnsupportedOperationError | class | errors | The operation does not support the requested scientific state or capability. |
 | calm.ProjectPersistenceError | class | errors | Report that a directory-backed project cannot be opened or persisted safely. |
 | calm.UnsupportedReferenceWorkflowError | class | errors | Report a thermodynamic reference workflow that CALM does not implement. |
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
+| calm.read_export_metadata | function | utilities | Read a CALM JSON or YAML export companion. |
+| calm.verify_export | function | utilities | Verify a POSCAR and its companion against the exact source. |
 | calm.export | function | utilities | Write structures, figures and CSV tables with optional metadata and project tracking. |
 | calm.verify_manifest | function | utilities | Check a manifest against local software, calculator settings and file checksums. |
 | calm.set_verbosity | function | utilities | Set the default console feedback for subsequent CALM operations. |
@@ -141,6 +148,8 @@ provides signatures and result attributes.
 | Project.require | project | Check that all prerequisite names are present. |
 | Project.orientations | project | Extend a study of ordered Miller pairs using individual search snapshots. |
 | Project.compare_searches | queries_and_provenance | Compare complete saved searches in a declared order. |
+| Project.plan_refinement | queries_and_provenance | Preview ordered occurrences, settings and registry seeds without calculations. |
+| Project.progress | queries_and_provenance | Check refinement checkpoints against a fixed plan and count outstanding positions. |
 | Project.summary | queries_and_provenance | Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes. |
 | Project.materials | queries_and_provenance | Browse source and optimized materials by formula and state. |
 | Project.surfaces | queries_and_provenance | Find surfaces by material, Miller indices and termination labels. |
@@ -153,7 +162,7 @@ provides signatures and result attributes.
 | Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
 | Project.export_manifest | project | Write reproducibility evidence for a selected result or a full project. |
 | Project.record | project | Record attempts and software evidence during explicit standalone calls. |
-| Project.calculate | project | Run an energy evaluation or relaxation with optional verified reuse. |
+| Project.calculate | project | Run a bulk or interface calculation with optional verified reuse. |
 | Project.lineage | project | Trace scientific dependencies and downstream consumers. |
 | Project.history | project | Inspect recorded attempts, settings and outcomes. |
 | Project.close | project | Close project storage without invalidating detached results. |

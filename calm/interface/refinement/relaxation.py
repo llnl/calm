@@ -115,6 +115,13 @@ class EnergyResult(Plottable, ObservableInput):
     _measurement: InitVar[Retained | None] = None
     retained: Retained | None = field(init=False, default=None)
 
+    def require_source(self, interface: Interface, *, settings: EnergySettings | None = None,
+                       calculator_uid: str | None = None) -> EnergyResult:
+        """Require the exact measured state, optionally checking settings and calculator."""
+        self.interface._require_source(interface, settings=settings, calculator_uid=calculator_uid,
+                                       actual_settings=self.settings, calculator=self.calculator_evidence)
+        return self
+
     def __post_init__(self, _measurement: Retained | None) -> None:
         object.__setattr__(self, "retained", _measurement)
         if not np.isfinite(float(self.total_energy_eV)):

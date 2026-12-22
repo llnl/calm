@@ -77,6 +77,12 @@ searches are saved, including empty ones. Inspect ``sweep.to_rows()`` and
 correct unresolved pairs before repeating the call. A changed preparation
 or retention limit requires a new study prefix.
 
+For existing cuts, pass ``study.extend(surface_pairs=[(a, b), ...])``.
+Use ``search_names={pair: name, ...}`` when opening a study with custom
+search names. Supply the same mapping on reopen. Each fully retained
+pair is saved before the next search begins. Retry the same request
+after an interruption to calculate only the missing pairs.
+
 Use ``study.compare(pairs)`` or supply both Miller lists to compare a declared
 subset. Include every intended pair so that missing searches are reported.
 
@@ -95,6 +101,53 @@ comparison exposes ``names``, ``candidates``, ``pareto()``, ``is_pareto(chosen)`
 Rows retain rank and local ``is_pareto`` alongside ``search`` and
 ``pooled_pareto``. An absent occurrence raises ``LookupError``.
 A complete empty comparison has no points to plot or rows to export.
+
+.. _sec-methods-project-plan-refinement:
+
+plan_refinement
+~~~~~~~~~~~~~~~
+
+.. calm-signature:: project.plan_refinement
+
+Preview a fixed sequence of ``(search_name, occurrence_id)`` pairs from
+fully retained searches on optimized bulks with the project's calculator.
+Supply build, energy density scan, registry and relaxation settings.
+Registry controls can be shared or specified per position. Repeated and
+dominated occurrences keep their positions. Each label must be distinct.
+
+.. code-block:: python
+
+   plan = project.plan_refinement(
+       [("cu-ni/100-110", chosen.occurrence_id)],
+       build=calm.BuildSettings(gap=2.4),
+       scan=calm.StrainPartitionSettings(
+           target_metric="potential_energy_density_eV_per_A2", alphas=(0, 0.5, 1)
+       ),
+       registry=calm.RegistrySettings(steps=20, seed=7),
+       relaxation=calm.RelaxSettings(relax_cell=False),
+   )
+   print(plan.settings, plan.to_rows())
+   project.save(plan, name="approved")
+
+Review the rows before saving. Preview reads saved evidence without
+constructing a calculator or building an interface. The scan determines
+the starting strain partition, so each row lists the effective registry
+seed for each possible alpha. Saving the plan starts no calculations.
+
+.. _sec-methods-project-progress:
+
+progress
+~~~~~~~~
+
+.. calm-signature:: project.progress
+
+Pass the plan or its saved name. The dictionary reports ``planned``,
+``completed``, ``outstanding`` and one row per position with ``next_stage``.
+Without a plan the counts are unknown (``None``). Save checkpoints using
+each label (default ``item-0``, ``item-1``, …) followed by ``-built``,
+``-strain``, ``-registry``, ``-relaxation`` and ``-terminal-energy``.
+CALM checks the inputs, settings, calculator and selected seed before
+counting a completed chain. A conflicting checkpoint raises an error.
 
 .. _sec-methods-project-preview-cleanup:
 
@@ -152,9 +205,15 @@ with ``project.save()``. Recording does not request calculation reuse.
 calculate
 ~~~~~~~~~
 
-Run an energy evaluation or relaxation with optional verified reuse.
+Run a bulk or interface calculation with optional verified reuse.
 
 .. calm-signature:: project.calculate
+
+For ``operation="optimize_bulk"``, pass a material and
+``BulkOptimizationSettings``. For an interface use ``evaluate_energy`` (default),
+``relax_interface``, ``scan_strain_partition`` with energy density settings,
+or ``search_registry``. Use the standalone scan with an explicit convention for gamma.
+Only bulk optimization and relaxation support history or trajectory retention.
 
 Supply ``name`` to save the successful result together with its attempt.
 An unconverged relaxation keeps the terminal geometry and stopping evidence

@@ -140,7 +140,9 @@ class OrientationSweep:
             else:
                 admitted, retained = result.n_admitted, result.n_retained
                 status = "complete" if admitted else "empty"
-                if result.truncated:
+                if not result.complete:
+                    status = "incomplete"
+                elif result.truncated or retained != admitted:
                     status = "truncated"
                 error = None
             rows.append(
@@ -178,7 +180,9 @@ class OrientationSweep:
             result = self._outcomes[pair]
             if isinstance(result, _Failure):
                 partial[pair] = result.status
-            elif result.truncated:
+            elif not result.complete:
+                partial[pair] = "incomplete"
+            elif result.truncated or result.n_retained != result.n_admitted:
                 partial[pair] = "truncated"
         return partial
 
@@ -204,7 +208,9 @@ class OrientationSweep:
         """Report the first affected pair in selector order and keep all details in to_rows()."""
         pair, status = next(iter(partial.items()))
         result = self._outcomes[pair]
-        if isinstance(result, InterfaceSearchResult):
+        if isinstance(result, InterfaceSearchResult) and status == "incomplete":
+            detail = "Enumeration did not finish. Inspect the search diagnostic."
+        elif isinstance(result, InterfaceSearchResult):
             required = max(
                 self._outcomes[key].n_admitted
                 for key, reason in partial.items() if reason == "truncated"
@@ -264,13 +270,35 @@ def _ordered_pairs(pairs, millers_a, millers_b) -> tuple[Pair, ...]:
     return result
 
 
+def _prepared_pairs(surface_pairs):
+    """Resolve ordered cuts without rebuilding slabs or losing the requested basis."""
+    if not isinstance(surface_pairs, Sequence) or not surface_pairs:
+        raise ValueError("Supply a nonempty sequence of prepared surface pairs.")
+    prepared = {}
+    sides = ({}, {})
+    for a, b in surface_pairs:
+        if not isinstance(a, Surface) or not isinstance(b, Surface):
+            raise TypeError("Each prepared pair must contain two Surface objects.")
+        pair = tuple(tuple(s.generation.get("requested_miller", s.miller)) for s in (a, b))
+        if pair in prepared:
+            raise ValueError("Duplicate prepared Miller pair.")
+        for side, cut, slab in zip(sides, pair, (a, b), strict=True):
+            if side and slab.material.scientific_id != next(iter(side.values())).material.scientific_id:
+                raise ValueError("Incompatible ordered materials in prepared surface pairs.")
+            if side.setdefault(cut, slab).scientific_id != slab.scientific_id:
+                raise ValueError("Incompatible surfaces for one cut. Choose a single termination and size.")
+        prepared[pair] = (a, b)
+    return prepared
+
+
 def search_orientations(
-    material_a: Material | Atoms,
-    material_b: Material | Atoms,
+    material_a: Material | Atoms | None = None,
+    material_b: Material | Atoms | None = None,
     *,
     millers_a: Sequence[Miller] | None = None,
     millers_b: Sequence[Miller] | None = None,
     pairs: Sequence[Pair] | None = None,
+    surface_pairs: Sequence[tuple[Surface, Surface]] | None = None,
     settings: SearchSettings,
     layers: int | None = None,
     thickness: float | None = None,
@@ -279,15 +307,37 @@ def search_orientations(
 ) -> OrientationSweep:
     """Search A-top against B-bottom for each signed conventional Miller pair.
 
-    Supply either two ordered lists or an explicit sequence of (A, B) pairs.
+    Pass surface_pairs alone with settings to retain exact prepared cuts,
+    including their termination shifts and vacuum. For bulk inputs,
+    supply either two ordered lists or an explicit sequence of (A, B) pairs.
     Use one shared count of stacking repeats or minimum atom span in Å.
     Optional shift maps select one termination per orientation. Unspecified
     orientations must have a unique termination. B varies fastest. Each
     search uses the same bounds independently. Inspect to_rows() for errors.
     """
+    if surface_pairs is not None:
+        if any(x is not None for x in (material_a, material_b, millers_a, millers_b, pairs,
+                                        layers, thickness, shifts_a, shifts_b)):
+            raise ValueError("Supply only surface_pairs and settings for prepared slabs.")
+        prepared = _prepared_pairs(surface_pairs)
+    else:
+        prepared = None
+    results = _orientation_results(material_a, material_b, settings=settings, prepared=prepared,
+                                   pairs=pairs, millers_a=millers_a, millers_b=millers_b,
+                                   layers=layers, thickness=thickness, shifts_a=shifts_a, shifts_b=shifts_b)
+    return OrientationSweep._from_outcomes(dict(results))
+
+
+def _orientation_results(material_a, material_b, *, settings, prepared=None, pairs=None,
+                         millers_a=None, millers_b=None, layers=None, thickness=None,
+                         shifts_a=None, shifts_b=None):
+    """Yield each outcome before the next matcher call so a project can commit it."""
     if not isinstance(settings, SearchSettings):
         raise TypeError("settings must be SearchSettings.")
     settings.validate()
+    if prepared is not None:
+        yield from _match_pairs(prepared.items(), settings)
+        return
     if (layers is None) == (thickness is None):
         raise ValueError("Supply exactly one of layers or thickness.")
     if layers is not None:
@@ -300,24 +350,25 @@ def search_orientations(
     b = tuple(dict.fromkeys(pair[1] for pair in requested))
     left = _prepare(material_a, a, shifts_a, layers, thickness)
     right = _prepare(material_b, b, shifts_b, layers, thickness)
-    outcomes = {}
-    for pair in requested:
-        top, bottom = left[pair[0]], right[pair[1]]
+    yield from _match_pairs(((pair, (left[pair[0]], right[pair[1]])) for pair in requested), settings)
+
+
+def _match_pairs(items, settings):
+    for pair, (top, bottom) in items:
         if isinstance(top, _Failure) or isinstance(bottom, _Failure):
             errors = [
                 (side, item)
                 for side, item in (("A", top), ("B", bottom))
                 if isinstance(item, _Failure)
             ]
-            outcomes[pair] = _Failure(
+            yield pair, _Failure(
                 errors[0][1].status,
                 " / ".join(f"{side}: {error.message}" for side, error in errors),
             )
             continue
         try:
-            outcomes[pair] = search_interfaces(top, bottom, settings=settings)
+            yield pair, search_interfaces(top, bottom, settings=settings)
         except IncompleteSearchError as exc:
-            outcomes[pair] = _Failure("incomplete", f"{exc} ({exc.diagnostic})")
+            yield pair, _Failure("incomplete", f"{exc} ({exc.diagnostic})")
         except UnsupportedOperationError as exc:
-            outcomes[pair] = _Failure("failed", f"{type(exc).__name__}: {exc}")
-    return OrientationSweep._from_outcomes(outcomes)
+            yield pair, _Failure("failed", f"{type(exc).__name__}: {exc}")

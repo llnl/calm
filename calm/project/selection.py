@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from calm.exceptions import ProjectPersistenceError
 from calm.operations.plotting import Plottable
-from calm.project.discovery import Inventory, InventoryEntry, InventoryPage, _check_page
+from calm.project.discovery import Inventory, InventoryEntry, InventoryPage, _check_page, _project_rows
 from calm.project.storage import discovery, selections
 from calm.project.storage.store import SnapshotStore, _validate_name
 
@@ -71,6 +71,13 @@ class Selection(Plottable):
         _check_page(offset, limit)
         with self._store._reader() as conn:
             return self._page(conn, offset, limit)
+
+    def to_rows(self, *, columns: Sequence[str] | None = None) -> list[dict]:
+        """Project frozen positions in order, including repeated occurrences and their source evidence."""
+        with self._store._reader() as conn:
+            self._verify(conn)
+            pages = (self._page(conn, offset, 200) for offset in range(0, self.count(), 200))
+            return _project_rows(conn, pages, columns=columns)
 
     def _plot_candidates(self):
         if self._membership.family != "candidates":

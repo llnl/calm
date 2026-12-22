@@ -107,7 +107,25 @@ def _check_poscar(path, built):
 def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):
     root = workflow / "compare-candidates"
     with calm.open_project(root / "compare-candidates.calm") as project:
-        search = project.load("lif-li2o-candidate-comparison")
+        name = "lif-li2o-candidate-comparison"
+        search = project.load(name)
+        query = project.candidates(search=name).order_by("rank")
+        rows = query.to_rows(columns=["occurrence_id", "supercell_a", "supercell_b", "principal_strains"])
+        assert len(rows) == 429
+        for row, match in zip(rows, search, strict=True):
+            assert row == dict(occurrence_id=match.occurrence_id, supercell_a=match.supercell_a.tolist(),
+                               supercell_b=match.supercell_b.tolist(), principal_strains=match.principal_strains.tolist())
+        affordable = query.where("strain", "<=", .08)
+        assert affordable.count() == 52
+        selected = affordable.where("is_pareto", "==", True).limit(5)
+        fields = ["occurrence_id", "selection_scope", "selection_population_id", "selection_population_size",
+                  "selection_policy", "selection_policy_version"]
+        reference = search.pareto.where(max_principal_strain=(None, .08)).top(5, by="rank").to_rows()
+        projected = selected.to_rows(columns=fields)
+        assert projected == [{k: row[k] for k in fields} for row in reference]
+        first, second, _ = selected.page()
+        frozen = project.create_selection("repeated", [second, first, second])
+        assert frozen.to_rows(columns=fields) == [projected[1], projected[0], projected[1]]
     assert search.complete and search.verify_identity()
     assert search.surface_b.termination_bottom == "O" and search.surface_b.termination_shift == 1
     front = search.candidates.pareto(scope="search")
@@ -117,7 +135,9 @@ def test_candidate_tables_preserve_search_pareto_membership_and_rank(workflow):
     assert [match.rank for match in shortlist] == [0, 1, 2]
     assert [match.n_atoms_estimate for match in shortlist] == [88, 224, 224]
     assert len({match.occurrence_id for match in shortlist}) == 3
-    _check_poscar(root / "selected.vasp", shortlist[0].build(alpha=0.5, gap=1.5))
+    built = shortlist[0].build(alpha=0.5, gap=1.5)
+    _check_poscar(root / "selected.vasp", built)
+    assert calm.verify_export(root / "selected.vasp", source=built)
     for name, selected in (("all", search.candidates), ("pareto", front), ("shortlist", shortlist)):
         rows = _rows(root / f"candidates-{name}.csv")
         assert [row["occurrence_id"] for row in rows] == [candidate.occurrence_id for candidate in selected]
@@ -221,5 +241,20 @@ def test_poscar_readback_checks_site_mapping_and_identity(workflow, tmp_path):
     companion.write_text(json.dumps(data))
     verify("Coordinates disagree")
     companion.write_bytes(original)
+    with calm.open_project(root / "first-interface.calm", read_only=True) as project:
+        source = project.load("first-interface_0000")
+    assert calm.verify_export(poscar, source=source)
+    from hashlib import sha256
+
+    lines = poscar.read_bytes().splitlines(keepends=True)
+    lines[-88], lines[-87] = lines[-87], lines[-88]
+    poscar.write_bytes(b"".join(lines))
+    data = calm.read_export_metadata(companion)
+    data["members"][0]["sha256"] = sha256(poscar.read_bytes()).hexdigest()
+    companion.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="positions"):
+        calm.verify_export(poscar, source=source)
     poscar.write_bytes(poscar.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="checksum"):
+        calm.verify_export(poscar, source=source)
     verify("checksum")

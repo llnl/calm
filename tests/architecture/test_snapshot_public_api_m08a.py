@@ -31,8 +31,8 @@ def test_reviewed_symbols_resolve_to_their_owners():
         calm.StrainPartitionScan, calm.RegistrySearchResult, calm.RelaxationResult, calm.EnergyResult,
         calm.ReferenceEnergySet, calm.InterfacialEnergyResult,
     }
-    assert calm.Project.save.__annotations__["obj"] == "ScientificObject | Inventory"
-    assert calm.Project.load.__annotations__["return"] == "ScientificObject | Inventory | Selection"
+    assert calm.Project.save.__annotations__["obj"] == "ScientificObject | Inventory | refinement.RefinementPlan"
+    assert calm.Project.load.__annotations__["return"] == "ScientificObject | Inventory | Selection | refinement.RefinementPlan"
     selection = get_type_hints(calm.Project.create_selection)["return"]
     assert selection.__name__ == "Selection"
     assert get_type_hints(selection.refresh) == {"name": str, "return": selection}

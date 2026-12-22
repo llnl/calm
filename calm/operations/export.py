@@ -52,6 +52,10 @@ def _poscar(value, output, *, describe):
                 getattr(value, "candidate", None), "occurrence_id", None
             ),
         )
+    return _poscar_metadata(value, atoms, sorted_atoms, order)
+
+
+def _poscar_metadata(value, atoms, sorted_atoms, order):
     item = dict(
         format="POSCAR",
         source_type=type(value).__name__,
@@ -78,6 +82,67 @@ def _poscar(value, output, *, describe):
     else:
         item["state"] = value.state
     return item
+
+
+def read_export_metadata(path: str | Path) -> dict[str, Any]:
+    """Read a CALM JSON or YAML companion. Reading alone does not verify the files."""
+    path = Path(path)
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".yaml":
+        lines = text.splitlines()
+        if (lines[:3] != ["---", 'schema: "calm.export.v1"', "members:"]
+                or any(not line.startswith("  - ") for line in lines[3:])):
+            raise ValueError("Expected a CALM YAML export companion.")
+        document = {"schema": "calm.export.v1", "members": [json.loads(line[4:]) for line in lines[3:]]}
+    else:
+        document = json.loads(text)
+    if (not isinstance(document, dict) or document.get("schema") != "calm.export.v1"
+            or not isinstance(document.get("members"), list)
+            or not all(isinstance(item, dict) for item in document["members"])):
+        raise ValueError("Invalid CALM export companion.")
+    return document
+
+
+def verify_export(path: str | Path, *, source: Any) -> bool:
+    """Verify one POSCAR and its adjacent companion against the exact source.
+
+    Check file bytes, identity, site order, cell and Cartesian coordinates
+    (absolute tolerance 1e-10 Å). Return True or raise on the first mismatch.
+    """
+    import numpy as np
+    from ase.io import read
+    from calm.structure.io import _ordered_poscar
+
+    path = Path(path)
+    companions = [p for p in (Path(f"{path}.json"), Path(f"{path}.yaml")) if p.is_file()]
+    if not companions:
+        raise FileNotFoundError(f"Export {path} with metadata='json' or metadata='yaml' for verification.")
+    if len(companions) != 1:
+        raise ValueError("Ambiguous POSCAR companions. Supply a single JSON or YAML companion.")
+    members = read_export_metadata(companions[0])["members"]
+    if len(members) != 1 or members[0].get("path") != path.name:
+        raise ValueError("Expected a single POSCAR record with the matching file name.")
+    item = members[0]
+    if item.get("sha256") != checksum(path) or item.get("bytes") != path.stat().st_size:
+        raise ValueError("POSCAR checksum or byte count differs from its companion.")
+    atoms = source.to_ase()
+    ordered, permutation = _ordered_poscar(atoms)
+    expected = json_native(_poscar_metadata(source, atoms, ordered, permutation))
+    for field, value in expected.items():
+        if field not in item or item[field] != value:
+            if field in ("scientific_id", "occurrence_id"):
+                raise ValueError("The companion identifies a different geometry or search occurrence.")
+            if field == "output_to_source":
+                raise ValueError("Coordinates disagree with the expected output_to_source permutation.")
+            raise ValueError(f"POSCAR companion differs from source at {field}.")
+    actual = read(path, format="vasp", parallel=False)
+    if len(actual) != len(atoms) or actual.get_chemical_symbols() != expected["species"]:
+        raise ValueError("POSCAR atom count or species order differs from source.")
+    for field, observed, target in (("cell", actual.cell, ordered.cell),
+                                    ("positions", actual.positions, ordered.positions)):
+        if not np.allclose(observed, target, rtol=0, atol=1e-10):
+            raise ValueError(f"POSCAR {field} differ from source.")
+    return True
 
 
 def _cell(value):
