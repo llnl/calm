@@ -125,6 +125,7 @@ Symbol index
 * :ref:`Project.calculate <sec-methods-project-calculate>`
 * :ref:`Project.candidates <sec-methods-project-candidates>`
 * :ref:`Project.close <sec-methods-project-close>`
+* :ref:`Project.compare_searches <sec-methods-project-compare-searches>`
 * :ref:`Project.create_selection <sec-methods-project-create-selection>`
 * :ref:`Project.export_manifest <sec-methods-project-export-manifest>`
 * :ref:`Project.history <sec-methods-project-history>`
@@ -132,7 +133,10 @@ Symbol index
 * :ref:`Project.load <sec-methods-project-load>`
 * :ref:`Project.materials <sec-methods-project-materials>`
 * :ref:`Project.names <sec-methods-project-names>`
+* :ref:`Project.orientations <sec-methods-project-orientations>`
 * :ref:`Project.preview_cleanup <sec-methods-project-preview-cleanup>`
+* :ref:`Project.record <sec-methods-project-record>`
+* :ref:`Project.require <sec-methods-project-require>`
 * :ref:`Project.results <sec-methods-project-results>`
 * :ref:`Project.save <sec-methods-project-save>`
 * :ref:`Project.searches <sec-methods-project-searches>`

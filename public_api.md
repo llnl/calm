@@ -20,6 +20,10 @@ potential at creation with `calm.open_project(path, potential=potential)`.
 Reopening by path preserves the original scope in `project.potential`.
 For [individual calculations](sphinx-manual/source/exports.rst#reuse-a-verified-calculation),
 `project.calculate()` uses that potential and supports opt-in reuse.
+Use `create=False` to reopen an existing project for writing. Check prerequisites
+with `project.require("pick", "built")`. Extend named orientation searches with
+`project.orientations("cu-ni").extend(pairs)` and compare an explicit population
+with `project.compare_searches(names)`. See the [Cu/Ni lessons](sphinx-manual/source/cu-ni.rst).
 Start with `project.summary()` and a paged inventory such as `project.searches()`.
 Use [scientific queries](sphinx-manual/source/queries.rst#query-a-study) to filter, group,
 sort and limit rows. Choose a search or an explicit aggregate for ranks.
@@ -58,7 +62,7 @@ provides signatures and result attributes.
 | calm.preview_thickness | function | science | Compare finite, exactly closing and shared slab sizes for each registered cut. |
 | calm.generate_surfaces | function | science | Generate every baseline decorated termination as standalone surfaces. |
 | calm.search_interfaces | function | science | Search two ordered Surface snapshots using CALM's coupled-v2 kernel. |
-| calm.search_orientations | function | science | Search the ordered product of two Miller lists within common bounds. |
+| calm.search_orientations | function | science | Search an ordered list of Miller pairs or the product of two Miller lists. |
 | calm.OrientationSweep | class | results | Inspect ordered pair outcomes and compare retained matches across orientations. |
 | calm.InterfaceSearchResult | class | results | Immutable result of one completed standalone interface search. |
 | calm.InterfaceCandidate | class | results | Immutable scientific view of one exact coupled correspondence. |
@@ -89,7 +93,7 @@ provides signatures and result attributes.
 | calm.EnergyConvention | class | inputs | Declare the formula and normalization for a derived interfacial quantity. |
 | calm.ReferenceEnergySettings | class | inputs | Supply explicit thermodynamic reference energies with named units. |
 | calm.WorkflowError | class | errors | Catch documented CALM workflow failures at an application boundary. |
-| calm.AmbiguousSelectionError | class | errors | Raised when the requested surface selectors match multiple slabs. |
+| calm.AmbiguousSelectionError | class | errors | Raised when more than one result matches an exact selection. |
 | calm.IncompleteSearchError | class | errors | A finite matching domain could not be fully enumerated under the limits. |
 | calm.CalculationError | class | errors | Raised when a constructed calculator fails during scientific execution. |
 | calm.IncompatibleReferenceError | class | errors | Reference evidence does not match the target or convention. |
@@ -134,6 +138,9 @@ provides signatures and result attributes.
 | Project.save | project | Bind an immutable name to a scientific snapshot or a query definition. |
 | Project.load | project | Reopen a query or selection by name, or load a scientific snapshot by name or exact entry. |
 | Project.names | project | List saved names in sorted order. |
+| Project.require | project | Check that all prerequisite names are present. |
+| Project.orientations | project | Extend a study of ordered Miller pairs using individual search snapshots. |
+| Project.compare_searches | queries_and_provenance | Compare complete saved searches in a declared order. |
 | Project.summary | queries_and_provenance | Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes. |
 | Project.materials | queries_and_provenance | Browse source and optimized materials by formula and state. |
 | Project.surfaces | queries_and_provenance | Find surfaces by material, Miller indices and termination labels. |
@@ -145,9 +152,10 @@ provides signatures and result attributes.
 | Project.preview_cleanup | project | Inspect storage, protected references and potential savings before cleanup. |
 | Project.apply_cleanup | project | Confirm a cleanup preview, retire its names and compact the database. |
 | Project.export_manifest | project | Write reproducibility evidence for a selected result or a full project. |
+| Project.record | project | Record attempts and software evidence during explicit standalone calls. |
 | Project.calculate | project | Run an energy evaluation or relaxation with optional verified reuse. |
-| Project.lineage | queries_and_provenance | Trace scientific dependencies and downstream consumers. |
-| Project.history | queries_and_provenance | Inspect recorded attempts, settings and outcomes. |
+| Project.lineage | project | Trace scientific dependencies and downstream consumers. |
+| Project.history | project | Inspect recorded attempts, settings and outcomes. |
 | Project.close | project | Close project storage without invalidating detached results. |
 <!-- project-method-table:end -->
 

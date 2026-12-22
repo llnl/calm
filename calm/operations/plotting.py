@@ -29,3 +29,10 @@ class Plottable:
         from calm.viz.plot import plot
 
         return plot(self, kind, x=x, y=y, ax=ax, style=style, full=full, scope=scope)
+
+
+def plot_sweep(candidates, front, labels, partial, count, *, ax, style, searches=None):
+    """Load the common orientation plot renderer only when a view requests it."""
+    from calm.viz.plot import plot_sweep as render
+
+    return render(candidates, front, labels, partial, count, ax=ax, style=style, searches=searches)

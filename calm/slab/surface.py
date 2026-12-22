@@ -46,7 +46,7 @@ _SURFACE_VERSION = 1
 
 
 class AmbiguousSelectionError(WorkflowError, LookupError):
-    """Raised when the requested surface selectors match multiple slabs."""
+    """Raised when a single requested selection has multiple matches."""
 
 
 class Surface(Plottable, ObservableInput):

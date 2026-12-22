@@ -10,6 +10,7 @@ calm.open_project(
     *,
     potential: Potential | None = None,
     read_only: bool = False,
+    create: bool = True,
     retention: str = 'final',
     trajectory_directory: str | Path | None = None,
 ) -> Project
@@ -120,9 +121,12 @@ Workflow guidance: [Projects](../../use/projects.md).
 | [`save`](#project-save) | Bind an immutable name to a scientific snapshot or a query definition. |
 | [`load`](#project-load) | Reopen a query or selection by name, or load a scientific snapshot by name or exact entry. |
 | [`names`](#project-names) | List saved names in sorted order. |
+| [`require`](#project-require) | Check that all prerequisite names are present. |
+| [`orientations`](#project-orientations) | Extend a study of ordered Miller pairs using individual search snapshots. |
 | [`preview_cleanup`](#project-preview-cleanup) | Inspect storage, protected references and potential savings before cleanup. |
 | [`apply_cleanup`](#project-apply-cleanup) | Confirm a cleanup preview, retire its names and compact the database. |
 | [`export_manifest`](#project-export-manifest) | Write reproducibility evidence for a selected result or a full project. |
+| [`record`](#project-record) | Record attempts and software evidence during explicit standalone calls. |
 | [`calculate`](#project-calculate) | Run an energy evaluation or relaxation with optional verified reuse. |
 | [`lineage`](#project-lineage) | Trace scientific dependencies and downstream consumers. |
 | [`history`](#project-history) | Inspect recorded attempts, settings and outcomes. |
@@ -134,6 +138,7 @@ Workflow guidance: [Projects](../../use/projects.md).
 
 | Operation | Purpose |
 | --- | --- |
+| [`compare_searches`](#project-compare-searches) | Compare complete saved searches in a declared order. |
 | [`summary`](#project-summary) | Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes. |
 | [`materials`](#project-materials) | Browse source and optimized materials by formula and state. |
 | [`surfaces`](#project-surfaces) | Find surfaces by material, Miller indices and termination labels. |
@@ -174,6 +179,30 @@ List saved names in sorted order.
 project.names() -> tuple[str, ...]
 ```
 
+#### `require` { #project-require }
+
+Check that all prerequisite names are present.
+
+```text
+project.require(*names: str) -> None
+```
+
+#### `orientations` { #project-orientations }
+
+Extend a study of ordered Miller pairs using individual search snapshots.
+
+```text
+project.orientations(
+    name: str,
+    material_a = None,
+    material_b = None,
+    *,
+    layers: int | None = None,
+    thickness: float | None = None,
+    settings = None,
+)
+```
+
 #### `preview_cleanup` { #project-preview-cleanup }
 
 Inspect storage, protected references and potential savings before cleanup.
@@ -210,6 +239,14 @@ project.export_manifest(path: str | Path, *, result: str | InventoryEntry | None
 
 **May raise:** `FileExistsError`, `ValueError`, `ProjectPersistenceError`
 
+#### `record` { #project-record }
+
+Record attempts and software evidence during explicit standalone calls.
+
+```text
+project.record()
+```
+
 #### `calculate` { #project-calculate }
 
 Run an energy evaluation or relaxation with optional verified reuse.
@@ -222,6 +259,7 @@ project.calculate(
     settings: Any = None,
     reuse: bool = False,
     retention: str | None = None,
+    name: str | None = None,
 ) -> Any
 ```
 
@@ -253,6 +291,14 @@ project.close() -> None
 
 See [Projects](../../use/projects.md) for normal workflow sequencing and
 scientific interpretation.
+
+#### `compare_searches` { #project-compare-searches }
+
+Compare complete saved searches in a declared order.
+
+```text
+project.compare_searches(names)
+```
 
 #### `summary` { #project-summary }
 

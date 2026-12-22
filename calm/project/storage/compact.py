@@ -57,10 +57,35 @@ def _key(kind: str, data: bytes) -> bytes:
 def _verify_block(row: Any, key: bytes, kind: str) -> bytes:
     if row is None or row.version != VERSION or row.kind != kind:
         raise ValueError(f"Missing or incompatible {kind} block.")
-    data = _unpack(row.data)
+    return _verified_data(row.data, key, kind)
+
+
+def _verified_data(compressed: bytes, key: bytes, kind: str) -> bytes:
+    data = _unpack(compressed)
     if _key(kind, data) != key:
         raise ValueError(f"Invalid {kind} block checksum.")
     return data
+
+
+def recipe_projection(digest: bytes, data: bytes) -> tuple[dict, bytes]:
+    """Verify a recipe for scalar queries without reconstructing the candidate."""
+    if data is None:
+        raise ValueError("Missing candidate recipe.")
+    binary = _verified_data(data, digest, "recipe")
+    recipe = json.loads(binary[_NUMBERS.size:])
+    return recipe, binary[:_NUMBERS.size]
+
+
+def recipe_value(projection, key):
+    """Project the same integer maps, fields and principal strains used on load."""
+    recipe, packed = projection
+    if key in ("supercell_a", "supercell_b"):
+        return json.dumps(recipe[key]["N_tot"], separators=(",", ":"))
+    if key == "strain_norm":
+        import numpy as np
+
+        return float(np.linalg.norm(_NUMBERS.unpack(packed)[-2:]))
+    return recipe[key] if key in recipe else recipe["metrics"][key]
 
 
 def _read_block(conn: Any, key: bytes, kind: str) -> bytes:

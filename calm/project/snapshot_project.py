@@ -99,7 +99,7 @@ class SnapshotProject:
                         return Inventory(self._store, discovery.read_query(conn, binding["content_id"]))
                     if kind == discovery.SELECTION_KIND:
                         cid = binding["content_id"]
-                        return Selection(name, cid, selections.read(conn, cid), self._store)
+                        return Selection(name, cid, selections.read(conn, cid), self._store, self.load)
                     record = self._store._read_graph(conn, binding["content_id"])
                     record["binding"] = binding
             value = codecs.decode_stored_record(record)
@@ -126,6 +126,34 @@ class SnapshotProject:
         """List exact saved names in sorted order."""
         self._ensure_open()
         return self._store.names()
+
+    def require(self, *names: str) -> None:
+        """Require saved names in the open study without loading scientific objects."""
+        from calm.project.storage.store import _validate_name
+
+        saved = set(self.names())
+        missing = [_validate_name(name) for name in names if name not in saved]
+        if missing:
+            raise KeyError(f"Missing {', '.join(missing)} in {self.path}. Check project.names() or save the inputs first.")
+
+    def orientations(self, name: str, material_a=None, material_b=None, *, layers: int | None = None,
+                     thickness: float | None = None, settings=None):
+        """Open a live view over individually named orientation searches.
+
+        Supply both ordered bulks, bounds and layers or thickness (Å) for a new
+        study. Reopen by name alone to recover these from compatible searches.
+        An empty prefix uses bare pair names such as 100-110.
+        """
+        from calm.project.orientations import OrientationStudy
+
+        self._ensure_open()
+        return OrientationStudy(self, name, material_a, material_b, layers, thickness, settings)
+
+    def compare_searches(self, names):
+        """Pool complete named searches in order, retaining repeated occurrences."""
+        from calm.project.orientations import compare_searches
+
+        return compare_searches(self, names)
 
     def summary(self) -> dict[str, Any]:
         """Count identities, retained occurrences and recorded statuses in one committed view.
@@ -229,7 +257,7 @@ class SnapshotProject:
             ProjectPersistenceError: The view is stale, the name conflicts with
                 an existing snapshot or the project cannot be written.
         """
-        return _create_selection(self._store, name, source, dynamic=dynamic)
+        return _create_selection(self._store, self.load, name, source, dynamic=dynamic)
 
     def preview_cleanup(self, *, names: Iterable[str] = ()) -> cleanup.CleanupPreview:
         """Inspect project space and the effect of retiring exact names without writing.
@@ -296,23 +324,33 @@ class SnapshotProject:
         with self._inspection(result) as (conn, root):
             return write_manifest(conn, Path(path), root, self._store.scope)
 
+    def record(self):
+        """Record standalone CALM operations and their software evidence in a writable project.
+
+        Use as a context manager. Each outer operation records a separate
+        attempt. Saving a result under a name remains explicit.
+        """
+        return self._record()
+
     @reported
     def calculate(self, interface: Any, *, operation: str = "evaluate_energy",
                   settings: Any = None, reuse: bool = False,
-                  retention: str | None = None) -> Any:
+                  retention: str | None = None, name: str | None = None) -> Any:
         """Evaluate or relax an interface using this project's fixed potential.
 
         Choose evaluate_energy with EnergySettings for total energy in eV
         or relax_interface with RelaxSettings for a detached optimized state.
         Retention follows the project unless overridden for relaxation.
-        Reuse is opt-in and requires a verified compatible success. History
+        With name, bind the successful result atomically with its attempt.
+        Nonconverged results use name-attempt-N. A retry restarts from the
+        supplied interface. Reuse is opt-in and requires a verified compatible success. History
         records the decision, reason and source attempt when available.
         Requires a writable potential project. Invalid controls raise ValueError
         or TypeError. Calculation errors propagate after recording.
         """
         from calm.project.reuse import calculate
 
-        return calculate(self, interface, operation, settings, reuse, retention)
+        return calculate(self, interface, operation, settings, reuse, retention, name)
 
     def _inspection_id(self, obj: Any) -> str:
         if isinstance(obj, Selection):
@@ -540,10 +578,11 @@ def _project_directory(path: str | Path) -> Path:
 
 def open_snapshot_project(
     path: str | Path, *, potential: Potential | None = None, read_only: bool = False,
-    retention: str = "final", trajectory_directory: str | Path | None = None,
+    create: bool = True, retention: str = "final", trajectory_directory: str | Path | None = None,
 ) -> SnapshotProject:
     """Open a local project directory, creating it when needed in write mode.
 
+    Set create=False to require an initialized project even in write mode.
     A new project without a potential stays geometry-only. Supply a CALM
     Potential at creation to fix its calculator scope. On reopen, omit the
     potential to use the stored declaration. Conflicts raise ProjectPersistenceError.
@@ -557,6 +596,8 @@ def open_snapshot_project(
     """
     if potential is not None and not isinstance(potential, Potential):
         raise TypeError("potential must be a CALM Potential or None.")
+    if type(create) is not bool:
+        raise TypeError("create must be a boolean.")
     if type(read_only) is not bool:
         raise TypeError("read_only must be a boolean.")
     retention_settings = retention_policy.defaults(retention, trajectory_directory)
@@ -568,6 +609,8 @@ def open_snapshot_project(
     if directory.exists() and not directory.is_dir():
         raise ProjectPersistenceError("Snapshot project path must be a directory.")
     database = directory / "calm.sqlite"
+    if not create and not database.is_file():
+        raise FileNotFoundError(f"CALM snapshot database not found: {database}")
     if not database.is_file():
         external_directory(directory.parent)
     directory.mkdir(parents=True, exist_ok=True)
@@ -580,7 +623,7 @@ def open_snapshot_project(
     if ".campaign.lock" in existing and not database.exists():
         raise ProjectPersistenceError("Campaign lock exists but snapshot database is missing; refusing to initialize this directory.")
     try:
-        return SnapshotProject(open_snapshot_store(database, potential=potential), directory,
+        return SnapshotProject(open_snapshot_store(database, potential=potential, create=create), directory,
                                retention_settings=retention_settings)
     except Exception as exc:
         if isinstance(exc, ProjectPersistenceError):

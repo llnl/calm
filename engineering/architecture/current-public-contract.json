@@ -200,7 +200,7 @@
       "kind": "function",
       "implementation": "calm.interface.orientations.search_orientations",
       "group": "science",
-      "purpose": "Search the ordered product of two Miller lists within common bounds.",
+      "purpose": "Search an ordered list of Miller pairs or the product of two Miller lists.",
       "members": []
     },
     {
@@ -212,6 +212,8 @@
       "purpose": "Inspect ordered pair outcomes and compare retained matches across orientations.",
       "members": [
         "searches",
+        "reused_pairs",
+        "summary",
         "to_rows",
         "pareto",
         "require_complete",
@@ -228,10 +230,13 @@
       "members": [
         "scientific_id",
         "candidates",
+        "requested_settings",
+        "settings",
         "complete",
         "truncated",
         "n_admitted",
         "n_retained",
+        "by_occurrence_id",
         "best",
         "pareto",
         "top",
@@ -270,6 +275,7 @@
       "purpose": "Small ordered finite candidate sequence for initial matching results.",
       "members": [
         "where",
+        "one",
         "top",
         "pareto",
         "to_rows",
@@ -428,6 +434,7 @@
         "objective",
         "objective_units",
         "protocol",
+        "require_source",
         "require_best_interface",
         "plot"
       ]
@@ -464,6 +471,7 @@
         "status",
         "optimizer_protocol",
         "retained",
+        "require_source",
         "require_converged",
         "plot"
       ]
@@ -718,7 +726,7 @@
       "kind": "class",
       "implementation": "calm.slab.surface.AmbiguousSelectionError",
       "group": "errors",
-      "purpose": "Raised when the requested surface selectors match multiple slabs.",
+      "purpose": "Raised when more than one result matches an exact selection.",
       "members": []
     },
     {
@@ -847,6 +855,21 @@
       "purpose": "List saved names in sorted order."
     },
     {
+      "name": "require",
+      "group": "project",
+      "purpose": "Check that all prerequisite names are present."
+    },
+    {
+      "name": "orientations",
+      "group": "project",
+      "purpose": "Extend a study of ordered Miller pairs using individual search snapshots."
+    },
+    {
+      "name": "compare_searches",
+      "group": "queries_and_provenance",
+      "purpose": "Compare complete saved searches in a declared order."
+    },
+    {
       "name": "summary",
       "group": "queries_and_provenance",
       "purpose": "Count scientific identities, occurrences, queries, selection snapshots and recorded outcomes."
@@ -900,6 +923,11 @@
       "name": "export_manifest",
       "group": "project",
       "purpose": "Write reproducibility evidence for a selected result or a full project."
+    },
+    {
+      "name": "record",
+      "group": "project",
+      "purpose": "Record attempts and software evidence during explicit standalone calls."
     },
     {
       "name": "calculate",
@@ -980,6 +1008,8 @@
       "role": "Inspect ordered pair outcomes and compare retained matches across orientations.",
       "members": [
         "searches",
+        "reused_pairs",
+        "summary",
         "to_rows",
         "pareto",
         "require_complete",
@@ -993,10 +1023,13 @@
       "members": [
         "scientific_id",
         "candidates",
+        "requested_settings",
+        "settings",
         "complete",
         "truncated",
         "n_admitted",
         "n_retained",
+        "by_occurrence_id",
         "best",
         "pareto",
         "top",
@@ -1029,6 +1062,7 @@
       "role": "Small ordered finite candidate sequence for initial matching results.",
       "members": [
         "where",
+        "one",
         "top",
         "pareto",
         "to_rows",
@@ -1097,6 +1131,7 @@
         "objective",
         "objective_units",
         "protocol",
+        "require_source",
         "require_best_interface",
         "plot"
       ]
@@ -1121,6 +1156,7 @@
         "status",
         "optimizer_protocol",
         "retained",
+        "require_source",
         "require_converged",
         "plot"
       ]

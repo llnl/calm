@@ -408,7 +408,7 @@ def plot(
     return _render(observations(source, kind, x, y, scope), ax, style, full)
 
 
-def plot_sweep(candidates, front, labels, partial, count, *, ax, style):
+def plot_sweep(candidates, front, labels, partial, count, *, ax, style, searches=None):
     """Attach requested pair labels and collection membership to matching observations."""
     from dataclasses import replace
 
@@ -426,6 +426,10 @@ def plot_sweep(candidates, front, labels, partial, count, *, ax, style):
             pareto_d_cell_key=canonical_d_cell_key(row["d_cell"]),
         )
     scope = f"{count} ordered pair" + ("s" if count != 1 else "")
+    if searches is not None:
+        for row, name in zip(data.rows, searches, strict=True):
+            row.update(group=name, search=name)
+        scope = f"{count} saved search" + ("es" if count != 1 else "")
     if partial:
         scope += " · partial (" + ", ".join(dict.fromkeys(partial)) + ")"
     return _render(

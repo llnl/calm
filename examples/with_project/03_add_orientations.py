@@ -1,31 +1,24 @@
 """Add only the missing Cu(110) searches, including a completed empty result."""
 
 import calm
-from _study import (
-    CU100, CU110, NI110, NI111, EXTEND, LAYERS, PAIRS, SELECT, START,
-    checked_searches, require, save_sweep, work_directory,
-)
+from _study import BOUNDS, CU110, NI110, NI111, EXTEND, LAYERS, SELECT, START, report, require, work_directory
 
 
 def main() -> None:
     root = work_directory("03  Add missing Cu(110) searches")
     require(root, START, SELECT)
-    path = root / "cu-ni.calm"
-    with calm.open_project(path, read_only=True) as project:
-        saved = set(project.names())
-        existing = checked_searches(project, [pair for pair, name in PAIRS.items() if name in saved])
-    missing = [hkl for hkl in (NI110, NI111) if (CU110, hkl) not in existing]
-    if missing:
-        # Reuse the prepared materials and the original bounds, without refitting.
-        seed = existing[CU100, NI110]
-        sweep = calm.search_orientations(
-            seed.surface_a.material, seed.surface_b.material,
-            millers_a=[CU110], millers_b=missing, layers=LAYERS, settings=seed.requested_settings,
-        )
-        save_sweep(path, sweep, EXTEND)
-    noun = "search" if len(missing) == 1 else "searches"
-    print(f"Added {len(missing)} {noun}")
-    print(f"Reused {len(existing)} saved searches")
+    with calm.open_project(root / "cu-ni.calm", create=False) as project:
+        study = project.orientations("", layers=LAYERS, settings=BOUNDS)
+        try:
+            sweep = study.extend(millers_a=[CU110], millers_b=[NI110, NI111],
+                                 shifts_a={CU110: 0}, shifts_b={NI110: 0, NI111: 0})
+        except (ValueError, calm.UnsupportedOperationError) as error:
+            raise SystemExit(f"{error} Check the original study settings.") from None
+        report(sweep, EXTEND)
+    added = len(sweep.searches) - len(sweep.reused_pairs)
+    noun = "search" if added == 1 else "searches"
+    print(f"Added {added} {noun}")
+    print(sweep.summary())
     print("Next   python 04_compare_saved_searches.py\n")
 
 

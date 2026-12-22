@@ -74,6 +74,15 @@ class RelaxationResult(Plottable, ObservableInput):
         object.__setattr__(self, "constraints", _freeze_evidence(self.constraints))
         object.__setattr__(self, "optimizer_protocol", _freeze_evidence(self.optimizer_protocol))
 
+    def require_source(self, interface: Interface, *, settings: RelaxSettings | None = None,
+                       calculator_uid: str | None = None) -> RelaxationResult:
+        """Require the same geometry and occurrence, optionally settings and calculator ID."""
+        self.input_interface._require_source(
+            interface, settings=settings, calculator_uid=calculator_uid,
+            actual_settings=self.settings, calculator=self.calculator_evidence,
+        )
+        return self
+
     def require_converged(self) -> Interface:
         """Return the converged Interface or raise UnsupportedOperationError with the stopping reason."""
         if not self.converged:

@@ -11,21 +11,23 @@ def main() -> None:
     vacuum = 8.0  # Å per side, applied only to the isolated references.
     fixed = calm.RelaxSettings(fmax=0.05, steps=200, relax_cell=False)
     require(root, START, SELECT, "05_refine_registry.py", "06_relax_interface.py")
-    with calm.open_project(root / "cu-ni.calm") as project:
+    with calm.open_project(root / "cu-ni.calm", create=False) as project:
         relaxation = project.load("relaxation")
         relaxed = relaxation.require_converged()
         check_registry(project, project.load("refined"), relaxation)
         raw = project.calculate(relaxed)
         convention = calm.EnergyConvention(formula="work_of_adhesion_relaxed_surfaces", n_interfaces=2)
-        refs = calm.evaluate_reference_energies(
-            relaxation, potential=project.potential, convention=convention, reference_vacuum=vacuum,
-            surface_relaxation=fixed,
-        )
+        with project.record():
+            refs = calm.evaluate_reference_energies(
+                relaxation, potential=project.potential, convention=convention, reference_vacuum=vacuum,
+                surface_relaxation=fixed,
+            )
         for ref in refs.references:
             evidence = ref.convergence_evidence
             if not evidence["converged"] or not evidence["cell_fixed"]:
                 raise SystemExit(f"Check the fixed-cell reference relaxation for side {ref.side}.")
-        adhesion = calm.derive_interfacial_energy(raw, refs, convention=convention)
+        with project.record():
+            adhesion = calm.derive_interfacial_energy(raw, refs, convention=convention)
 
         # The two contacts share the same in-plane area. Their energies can differ.
         area = relaxed.area_A2

@@ -77,10 +77,14 @@ OrientationSweep
 Import: ``calm.OrientationSweep``. Obtain this result from
 :ref:`search_orientations <sec-search-api-search-orientations>`.
 
+* :calm-signature:`OrientationSweep.summary`
 * :calm-signature:`OrientationSweep.to_rows`
 * :calm-signature:`OrientationSweep.pareto`
 * :calm-signature:`OrientationSweep.require_complete`
 * :calm-signature:`OrientationSweep.plot`
+
+After a project extension, ``reused_pairs`` lists the requested pairs recovered
+without matching. The summary includes them in the complete count.
 
 Each row gives the requested ``pair``, ``status``, ``n_admitted``,
 ``n_retained`` and any ``error``. A completed search is ``empty`` if it
@@ -130,6 +134,7 @@ Import: ``calm.InterfaceSearchResult``. Immutable result of one completed standa
 
 **Public operations**
 
+* :calm-signature:`InterfaceSearchResult.by_occurrence_id`
 * :calm-signature:`InterfaceSearchResult.top`
 * :calm-signature:`InterfaceSearchResult.where`
 * :calm-signature:`InterfaceSearchResult.to_rows`
@@ -137,6 +142,10 @@ Import: ``calm.InterfaceSearchResult``. Immutable result of one completed standa
 * :calm-signature:`InterfaceSearchResult.require_complete`
 * :calm-signature:`InterfaceSearchResult.require_best`
 * :calm-signature:`InterfaceSearchResult.plot`
+
+Compare ``requested_settings.max_candidates`` with ``settings.max_candidates``
+for the requested and effective limits. Passing ``None`` retains the default cap
+of 25. Use an explicit larger bound when the full population is needed.
 
 ``n_admitted`` counts distinct matches within the bounds. ``n_retained`` counts the ranked matches returned. A retention cap can set ``truncated`` while ``complete`` remains true. ``best`` is ``None`` if nothing was retained. ``pareto`` returns retained members of the full admitted front.
 
@@ -173,11 +182,21 @@ Import: ``calm.CandidateCollection``. Small ordered finite candidate sequence fo
 **Public operations**
 
 * :calm-signature:`CandidateCollection.where`
+* :calm-signature:`CandidateCollection.one`
 * :calm-signature:`CandidateCollection.top`
 * :calm-signature:`CandidateCollection.pareto`
 * :calm-signature:`CandidateCollection.to_rows`
 * :calm-signature:`CandidateCollection.write_table`
 * :calm-signature:`CandidateCollection.plot`
+
+Use ``one(supercell_a=..., supercell_b=...)`` for exact signed integer maps.
+A missing match raises ``LookupError``. Multiple occurrences raise
+``calm.AmbiguousSelectionError``. Recover a retained match by its occurrence ID
+with ``search.by_occurrence_id(occurrence_id)``.
+
+With ``include_ties=True``, ``top`` includes all occurrences at the cutoff.
+For ``d_cell`` CALM uses Pareto precision. Other metrics use equality,
+and ``score`` follows saved rank.
 
 ``pareto(scope="search")`` keeps members of the original admitted front and requires evidence from one search. ``scope="collection"`` recomputes dominance on just the supplied matches. A filter on ``max_principal_strain`` here applies only to the current collection. An invalid scope or missing search evidence for a nonempty search-scope selection raises ``ValueError``.
 
@@ -225,6 +244,7 @@ Import: ``calm.RegistrySearchResult``. Store standalone registry-search samples,
 
 * :calm-signature:`RegistrySearchResult.to_rows`
 * :calm-signature:`RegistrySearchResult.write_table`
+* :calm-signature:`RegistrySearchResult.require_source`
 * :calm-signature:`RegistrySearchResult.require_best_interface`
 * :calm-signature:`RegistrySearchResult.plot`
 
@@ -239,6 +259,7 @@ Import: ``calm.RelaxationResult``. Store terminal or converged interface geometr
 
 **Public operations**
 
+* :calm-signature:`RelaxationResult.require_source`
 * :calm-signature:`RelaxationResult.require_converged`
 * :calm-signature:`RelaxationResult.plot`
 

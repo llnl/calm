@@ -71,7 +71,8 @@ the 30-atom budget. Choose the lowest point on or left of that line.
 | `two.png` | Cu(100) with Ni(111) or Ni(110) | 36 | 4 | 21, 0.084128 |
 | `all.png` | (100), (110) and (111) on each side | 189 | 6 | 6, 0.071409 |
 
-Each front has three distinct points. In `front.csv`, filter by `scope`
+Each front has three distinct points. The script applies the atom limit
+before calling `top(1, by="d_cell", include_ties=True)`. In `front.csv`, filter by `scope`
 and `budget_choice`. The first choice is unique. Adding Ni(110) gives
 two tied 21-atom correspondences. Allowing all nine ordered pairs gives
 four tied six-atom occurrences. Use the Miller indices and occurrence IDs

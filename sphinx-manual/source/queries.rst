@@ -34,6 +34,14 @@ Reopen ``geometry.calm`` from :ref:`the copper example <sec-projects-choose-the-
 
 Each method returns a new inventory. The original ``choices`` still contains the entire saved search. Use ``where("strain", "<=", 5, unit="%")`` for the same cutoff. Strain defaults to a dimensionless fraction. A negative principal strain contributes its absolute magnitude.
 
+For candidate occurrences, ``max_principal_strain`` is another name for
+``strain``. Filter by the exact atom count with ``n_atoms`` or its alias
+``n_atoms_estimate``. The indices ``k_a`` and ``k_b`` are integers. Use
+``==`` or ``!=`` for signed two-by-two maps ``supercell_a`` and ``supercell_b``.
+The scalar fields also include ``d_cell``, ``d_area``, ``d_size``, ``d_shape``,
+``d_gamma_deg`` (degrees), ``rel_da``, ``rel_db`` and ``strain_norm``.
+Choose ``occurrences=True`` to keep exact occurrences across searches.
+
 .. _sec-queries-save-and-reopen-a-query:
 
 Save and reopen a query

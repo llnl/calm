@@ -313,6 +313,10 @@ def test_unannotated_project_returns_have_typed_docstring_entries() -> None:
 
 
 PRINCIPAL_WORKFLOW_METHODS = {
+    "require",
+    "orientations",
+    "compare_searches",
+    "record",
     "save",
     "load",
     "names",

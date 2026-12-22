@@ -8,15 +8,16 @@ def main() -> None:
     root = work_directory("05  Sample translations at fixed strain with EMT", "registry")
     steps, translation_step, seed = 16, 0.08, 20260801
     require(root, START, SELECT)
-    with calm.open_project(root / "cu-ni.calm") as project:
-        row, = project.load("pick").page()
+    with calm.open_project(root / "cu-ni.calm", create=False) as project:
+        chosen = project.load("pick").one()
         built = project.load("built")
-        if project.load(row).occurrence_id != built.candidate.occurrence_id:
+        if chosen.occurrence_id != built.candidate.occurrence_id:
             raise SystemExit("The saved selection and initial geometry disagree.")
 
         # Keep the cell and strain partition fixed. Fractional shifts wrap modulo one.
-        registry = calm.search_registry(built, potential=project.potential, steps=steps,
-                                        translation_step=translation_step, seed=seed)
+        with project.record():
+            registry = calm.search_registry(built, potential=project.potential, steps=steps,
+                                            translation_step=translation_step, seed=seed)
         refined = registry.require_best_interface()
         project.save(registry, name="registry")
         project.save(refined, name="refined")

@@ -93,18 +93,31 @@ def _prepare(
 class OrientationSweep:
     """Ordered pair outcomes from search_orientations. Inspect to_rows() before pooling."""
 
-    __slots__ = ("_outcomes",)
+    __slots__ = ("_outcomes", "_reused")
 
     def __init__(self) -> None:
         raise TypeError("Use search_orientations() to create an OrientationSweep.")
 
     @classmethod
     def _from_outcomes(
-        cls, outcomes: Mapping[Pair, InterfaceSearchResult | _Failure]
+        cls, outcomes: Mapping[Pair, InterfaceSearchResult | _Failure], *, reused=()
     ) -> OrientationSweep:
         result = object.__new__(cls)
+        result._reused = tuple(reused)
         result._outcomes = MappingProxyType(dict(outcomes))
         return result
+
+    @property
+    def reused_pairs(self) -> tuple[Pair, ...]:
+        """Requested pairs recovered from saved searches without enumeration."""
+        return self._reused
+
+    def summary(self) -> str:
+        """Count fully retained, unresolved and reused ordered pairs."""
+        rows = self.to_rows()
+        complete = sum(row["status"] in ("complete", "empty") for row in rows)
+        return (f"{complete}/{len(rows)} complete (including empty), "
+                f"{len(rows) - complete} unresolved, {len(self.reused_pairs)} reused")
 
     @property
     def searches(self) -> Mapping[Pair, InterfaceSearchResult]:
@@ -227,7 +240,7 @@ class OrientationSweep:
         Pass one ordered pair, a list of pairs in display order, or omit for all.
         Partial scopes are labelled. No retained observations raises ValueError.
         """
-        from calm.viz.plot import plot_sweep
+        from calm.operations.plotting import plot_sweep
 
         candidates, labels, partial, count = self._pool(pairs)
         if not candidates:
@@ -238,12 +251,26 @@ class OrientationSweep:
         return plot_sweep(candidates, front, labels, list(partial.values()), count, ax=ax, style=style)
 
 
+def _ordered_pairs(pairs, millers_a, millers_b) -> tuple[Pair, ...]:
+    if pairs is None:
+        return tuple(product(_indices(millers_a), _indices(millers_b)))
+    if millers_a is not None or millers_b is not None:
+        raise ValueError("Choose explicit pairs or two Miller lists.")
+    if not isinstance(pairs, Sequence) or not pairs:
+        raise ValueError("Supply a nonempty ordered sequence of pairs.")
+    result = tuple((_surface_miller(a), _surface_miller(b)) for a, b in pairs)
+    if len(set(result)) != len(result):
+        raise ValueError("Duplicate Miller pair.")
+    return result
+
+
 def search_orientations(
     material_a: Material | Atoms,
     material_b: Material | Atoms,
     *,
-    millers_a: Sequence[Miller],
-    millers_b: Sequence[Miller],
+    millers_a: Sequence[Miller] | None = None,
+    millers_b: Sequence[Miller] | None = None,
+    pairs: Sequence[Pair] | None = None,
     settings: SearchSettings,
     layers: int | None = None,
     thickness: float | None = None,
@@ -252,6 +279,7 @@ def search_orientations(
 ) -> OrientationSweep:
     """Search A-top against B-bottom for each signed conventional Miller pair.
 
+    Supply either two ordered lists or an explicit sequence of (A, B) pairs.
     Use one shared count of stacking repeats or minimum atom span in Å.
     Optional shift maps select one termination per orientation. Unspecified
     orientations must have a unique termination. B varies fastest. Each
@@ -267,11 +295,13 @@ def search_orientations(
             raise ValueError("layers must be positive.")
     else:
         _thickness_target(thickness)
-    a, b = _indices(millers_a), _indices(millers_b)
+    requested = _ordered_pairs(pairs, millers_a, millers_b)
+    a = tuple(dict.fromkeys(pair[0] for pair in requested))
+    b = tuple(dict.fromkeys(pair[1] for pair in requested))
     left = _prepare(material_a, a, shifts_a, layers, thickness)
     right = _prepare(material_b, b, shifts_b, layers, thickness)
     outcomes = {}
-    for pair in product(a, b):
+    for pair in requested:
         top, bottom = left[pair[0]], right[pair[1]]
         if isinstance(top, _Failure) or isinstance(bottom, _Failure):
             errors = [

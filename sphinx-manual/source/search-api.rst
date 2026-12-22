@@ -27,6 +27,8 @@ pair of orientations. See the :ref:`Cu/Ni example <orientation-comparison>`.
 Pass bulk materials or ASE bulk structures. Each ``Miller`` value is a
 signed integer triple in that material's standardized conventional basis.
 Use nonempty ordered sequences without duplicate triples. B varies fastest.
+Alternatively, pass ``pairs=[(a1, b1), (a2, b2)]`` for just those ordered
+pairs. Omit both Miller lists in this case. Duplicate pairs raise ``ValueError``.
 The requested triples remain the pair keys even if the slab normal reduces
 to a shorter triple. The contact is A top against B bottom.
 

@@ -3,8 +3,6 @@
 from os.path import relpath
 from pathlib import Path
 
-import numpy as np
-
 import calm
 
 
@@ -50,12 +48,9 @@ def main() -> None:
 
     # A scalar score cannot distinguish the two tied arrangements.
     shortlist = search.where(buildable=True, n_atoms=(None, atom_budget))
-    matches = [m for m in shortlist
-               if np.array_equal(m.supercell_a, cu_map)
-               and np.array_equal(m.supercell_b, ni_map)]
-    if len(matches) != 1:
-        raise SystemExit("Expected one signed diagonal match. Check the bounds and maps in matches.csv.")
-    chosen = matches[0]
+    chosen = shortlist.one(
+        supercell_a=cu_map, supercell_b=ni_map,
+    )
     print(f"\nSelected rank {chosen.rank} to keep both repeats aligned")
     print("with the surface basis directions.")
     print(f"All matches   {relpath(output / 'matches.csv')}\n")

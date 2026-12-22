@@ -39,12 +39,9 @@ def main() -> None:
     if not search.n_admitted:
         print("No matches. Review the strain and size limits.\n")
         return
-    matches = [m for m in search.where(buildable=True, n_atoms=(None, atom_budget))
-               if np.array_equal(m.supercell_a, cu_map)
-               and np.array_equal(m.supercell_b, ni_map)]
-    if len(matches) != 1:
-        raise SystemExit("Expected one signed diagonal match. Inspect the maps with python 02_choose_a_match.py")
-    chosen = matches[0]
+    chosen = search.where(buildable=True, n_atoms=(None, atom_budget)).one(
+        supercell_a=cu_map, supercell_b=ni_map,
+    )
 
     model = chosen.build(alpha=alpha, gap=gap, periodic_gap=periodic_gap, translation=translation)
     strain = model.strain_state

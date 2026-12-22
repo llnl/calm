@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 
 from calm import InterfaceSearchResult
 from calm.analysis.pareto import strain_size_pareto
-from calm.project.snapshot_project import open_existing_snapshot_project
+from calm import open_project
 
 WORKFLOW_PREFIX = "lif-li2o-refine-relax-eps020-all-periodic-v2"
 REGISTRY_ENERGY_OBJECTIVE = "unrelaxed_total_energy_density_eV_per_A2"
@@ -68,7 +68,7 @@ RESTORE_STUDY = (
 def open_study(path):
     """Only a missing database at open time calls for the producer."""
     try:
-        return open_existing_snapshot_project(path)
+        return open_project(path, read_only=True)
     except FileNotFoundError as exc:
         if (Path(path).expanduser() / "calm.sqlite").exists():
             raise

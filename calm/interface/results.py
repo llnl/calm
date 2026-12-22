@@ -1010,8 +1010,12 @@ class InterfaceSearchResult(Plottable):
     def __iter__(self): return iter(self._candidates)
     def __getitem__(self, index): return self._candidates[index]
 
-    def top(self, n: int = 1, *, by: str = "score") -> CandidateCollection:
-        return self._candidates.top(n, by=by)
+    def by_occurrence_id(self, occurrence_id: str) -> InterfaceCandidate:
+        """Recover the exact retained occurrence or raise LookupError."""
+        return self._candidates.one(occurrence_id=occurrence_id)
+
+    def top(self, n: int = 1, *, by: str = "score", include_ties: bool = False) -> CandidateCollection:
+        return self._candidates.top(n, by=by, include_ties=include_ties)
 
     def where(self, **filters: Any) -> CandidateCollection:
         return self._candidates.where(**filters)

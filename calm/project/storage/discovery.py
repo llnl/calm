@@ -425,17 +425,37 @@ class Query:
                     raise SnapshotSchemaError(
                         "Incomplete or redirected candidate page."
                     )
-            pages = {}
-            try:
-                for row in rows:
-                    index, pos = divmod(row.ordinal, compact.WIDTH)
-                    if index not in pages:
-                        pages[index] = compact.member_page(conn, root, headers, index)
-                    if pages[index][pos] != (row.content_id, row.scientific_id):
-                        raise ValueError("Selected search member changed.")
-            except (TypeError, ValueError, IndexError, KeyError, zlib.error) as exc:
-                raise SnapshotSchemaError(f"Invalid search membership: {exc}") from exc
+            self._verify_members(conn, root, headers, rows)
         return rows, root
+
+    def iter_pages(self, conn, limit: int):
+        """Sort once and verify the exact members of each streamed batch."""
+        result, root = self.select(conn, stream=True)
+        try:
+            headers = compact.membership(conn, self.search, root) if root is not None else None
+            rows = result.fetchmany(limit + 1)
+            while rows:
+                if root is not None:
+                    self._verify_members(conn, root, headers, rows[:limit])
+                yield rows, root
+                if len(rows) <= limit:
+                    break
+                rows = rows[limit:] + result.fetchmany(limit)
+        finally:
+            result.close()
+
+    @staticmethod
+    def _verify_members(conn, root, headers, rows):
+        pages = {}
+        try:
+            for row in rows:
+                index, pos = divmod(row.ordinal, compact.WIDTH)
+                if index not in pages:
+                    pages[index] = compact.member_page(conn, root, headers, index)
+                if pages[index][pos] != (row.content_id, row.scientific_id):
+                    raise ValueError("Selected search member changed.")
+        except (TypeError, ValueError, IndexError, KeyError, zlib.error) as exc:
+            raise SnapshotSchemaError(f"Invalid search membership: {exc}") from exc
 
     def _ordered(self, select, source, fields, grouped, root):
         """Order and count groups over the filtered population, before paging."""

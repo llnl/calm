@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from calm.exceptions import ProjectPersistenceError
@@ -21,6 +21,24 @@ class Selection(Plottable):
     content_id: str
     _membership: selections.Membership = field(repr=False)
     _store: SnapshotStore = field(repr=False, compare=False)
+    _load: Callable = field(repr=False, compare=False)
+
+    def one(self):
+        """Load the sole saved position from the open project without reselecting."""
+        from calm.slab.surface import AmbiguousSelectionError
+
+        if not self.count():
+            raise LookupError("Empty selection. Check the saved selection name.")
+        if self.count() != 1:
+            raise AmbiguousSelectionError(f"Selection has {self.count()} positions. Use load_all() or page().")
+        return self.load_all()[0]
+
+    def load_all(self) -> tuple:
+        """Load every saved position in order, preserving repetitions."""
+        with self._store._reader() as conn:
+            self._verify(conn)
+        return tuple(self._load(row) for offset in range(0, self.count(), 200)
+                     for row in self.page(offset=offset, limit=200))
 
     @property
     def dynamic(self) -> bool:
@@ -179,11 +197,12 @@ class Selection(Plottable):
             if membership.members == self._membership.members:
                 membership = self._membership
         cid = selections.write(self._store, name, membership, record, generation)
-        return Selection(name, cid, membership, self._store)
+        return Selection(name, cid, membership, self._store, self._load)
 
 
 def create(
     store: SnapshotStore,
+    load: Callable,
     name: str,
     source: Inventory | Iterable[InventoryEntry],
     *,
@@ -224,4 +243,4 @@ def create(
             generation = discovery.generation(conn)
             membership = selections.from_rows(conn, family, rows)
     cid = selections.write(store, name, membership, record, generation)
-    return Selection(name, cid, membership, store)
+    return Selection(name, cid, membership, store, load)

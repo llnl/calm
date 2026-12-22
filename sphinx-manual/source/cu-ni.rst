@@ -109,6 +109,22 @@ If a pair fails in 01 or 03, the project keeps each completed search
 with full retention. Correct the failed input and repeat that lesson
 with the same bounds. Lesson 04 waits for all four searches.
 
+To check the fourth lesson from the same directory, reopen the original
+selection and declare all four pairs. This reads the saved searches without
+running the matcher.
+
+.. code-block:: python
+
+   import calm
+
+   with calm.open_project("outputs/cu-ni.calm", read_only=True) as project:
+       project.require("pick", "built")
+       chosen = project.load("pick").one()
+       comparison = project.orientations("").compare(
+           millers_a=[(1, 0, 0), (1, 1, 0)], millers_b=[(1, 1, 0), (1, 1, 1)]
+       )
+   print(len(comparison.pareto()), comparison.is_pareto(chosen))
+
 Both versions of lesson 04 write PNGs by default. Set ``make_plots = False``
 in the script before running it to write only the same CSV tables.
 
@@ -138,6 +154,14 @@ it saves the terminal evidence as ``relaxation-attempt-1``, then uses a new
 number for each further unsuccessful attempt. Increase ``steps`` and rerun
 ``python 06_relax_interface.py`` from the saved registry. Continue to 07
 once the fixed-cell relaxation converges.
+
+The registry and reference calls run inside ``project.record()`` so their
+attempts carry software evidence. To verify the input, call
+``registry.require_source(built)`` or ``relaxation.require_source(refined)``.
+Both check geometry and occurrence. Pass ``settings`` and ``calculator_uid``
+to check those values too. A mismatch raises ``calm.UnsupportedOperationError``.
+For exact stored evidence compare ``project.lineage(obj).root_content_id``
+with the corresponding saved name's content ID.
 
 In ``adhesion.csv``, subtract the
 joined energy from the sum of the two relaxed slab energies and divide

@@ -46,10 +46,11 @@ Multiple matches raise `calm.AmbiguousSelectionError`. Check both faces and the 
 
 Import: `calm.OrientationSweep`. Inspect ordered pair outcomes and compare retained matches across orientations.
 
-**Key attributes:** `searches`
+**Key attributes:** `searches`, `reused_pairs`
 
 **Public operations**
 
+- `summary() -> str`
 - `to_rows() -> list[dict[str, Any]]`
 - `pareto(pairs: Selector = None) -> CandidateCollection`
 - `require_complete() -> OrientationSweep`
@@ -64,11 +65,12 @@ Save completed searches individually through `searches`.
 
 Import: `calm.InterfaceSearchResult`. Immutable result of one completed standalone interface search.
 
-**Key attributes:** `scientific_id`, `candidates`, `complete`, `truncated`, `n_admitted`, `n_retained`, `best`, `pareto`
+**Key attributes:** `scientific_id`, `candidates`, `requested_settings`, `settings`, `complete`, `truncated`, `n_admitted`, `n_retained`, `best`, `pareto`
 
 **Public operations**
 
-- `top(n: int = 1, *, by: str = 'score') -> CandidateCollection`
+- `by_occurrence_id(occurrence_id: str) -> InterfaceCandidate`
+- `top(n: int = 1, *, by: str = 'score', include_ties: bool = False) -> CandidateCollection`
 - `where(**filters: Any) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
@@ -107,7 +109,8 @@ Import: `calm.CandidateCollection`. Small ordered finite candidate sequence for 
 **Public operations**
 
 - `where(**filters: Any) -> CandidateCollection`
-- `top(n: int = 1, *, by: str = 'score') -> CandidateCollection`
+- `one(**filters: Any) -> InterfaceCandidate`
+- `top(n: int = 1, *, by: str = 'score', include_ties: bool = False) -> CandidateCollection`
 - `pareto(*, scope: Literal['search', 'collection']) -> CandidateCollection`
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str, *, overwrite: bool = False) -> None`
@@ -157,6 +160,7 @@ Import: `calm.RegistrySearchResult`. Store standalone registry-search samples, o
 
 - `to_rows() -> list[dict[str, Any]]`
 - `write_table(path: str | Path, *, overwrite: bool = False) -> Path`
+- `require_source(interface: Interface, *, settings: RegistrySettings | None = None, calculator_uid: str | None = None) -> RegistrySearchResult`
 - `require_best_interface() -> Interface`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 
@@ -168,6 +172,7 @@ Import: `calm.RelaxationResult`. Store terminal or converged interface geometry 
 
 **Public operations**
 
+- `require_source(interface: Interface, *, settings: RelaxSettings | None = None, calculator_uid: str | None = None) -> RelaxationResult`
 - `require_converged() -> Interface`
 - `plot(kind: str | None = None, *, x: str | None = None, y: str | None = None, ax: Any = None, style: Any = None, full: bool = False, scope: str | None = None)`
 

@@ -341,6 +341,31 @@ class Inventory(Plottable):
             metadata = discovery.project_page(conn, query.family, rows[:limit])
         return self._render(rows, metadata, search_id, offset, limit)
 
+    def iter_pages(self, *, limit: int = 200):
+        """Yield up to 200 entries per page in one read transaction.
+
+        Exhaust or close the iterator before writing to the project.
+        """
+        _check_page(0, limit)
+        with self._store._reader() as conn:
+            self._check(conn)
+            for index, (rows, root) in enumerate(self._query.iter_pages(conn, limit)):
+                self._store._ensure_open()
+                metadata = discovery.project_page(conn, self._query.family, rows[:limit])
+                yield self._render(rows, metadata, root, index * limit, limit)
+
+    def one(self) -> InventoryEntry:
+        """Require one exact entry for loading or freezing in a selection."""
+        from calm.slab.surface import AmbiguousSelectionError
+
+        rows = self.page(limit=2)
+        if not rows:
+            raise LookupError("No matching inventory entries. Check the scope and filters.")
+        if len(rows) > 1:
+            raise AmbiguousSelectionError("Multiple inventory entries. Refine the filters or save a shortlist.")
+        rows[0].exact_id()
+        return rows[0]
+
     def _plot_candidates(self):
         """Order once, verify membership and read recipes in bounded batches."""
         if self._query.family != "candidates":

@@ -31,7 +31,10 @@ Check both admitted and retained counts. The default effective cap of
 25 covers these small populations.
 
 Store Cu(100)/Ni(110) as `100-110` and Cu(100)/Ni(111) as `100-111`.
-The project stores individual searches. The sweep exists only in memory.
+`project.orientations("")` uses these bare pair names. A named study such as
+`project.orientations("cu-ni")` prefixes each name with `cu-ni/`. Only individual
+searches persist. Inspect `search.requested_settings.max_candidates` and
+`search.settings.max_candidates` for the requested and effective caps.
 
 ## 02 · Freeze the intended correspondence
 
@@ -40,7 +43,7 @@ Inspect the integer maps of the shortlist. Require at most 32 atoms,
 Cu `[[1, 0], [0, 4]]` and Ni `[[-1, 0], [0, -3]]`. This selects the
 diagonal correspondence even when an equally sized alternative ranks first.
 
-The fixed selection `pick` identifies the saved occurrence. The `built`
+`project.load("pick").one()` recovers the saved occurrence. The `built`
 model has 28 atoms, equal strain partition, fractional translation
 (0.2, 0.35) and initial separations 2.1 Å inside and 2.3 Å across the
 periodic boundary. Inspect `selected/POSCAR` and `selected/POSCAR.json`
@@ -49,7 +52,7 @@ occurrence, geometry, source periodicity and site permutation. VASP is not run.
 
 ## 03 · Add the second Cu orientation
 
-Run `python 03_add_orientations.py` again. It checks prior cuts and bounds,
+Run `python 03_add_orientations.py` again. The script calls `study.extend()`. It checks prior cuts and bounds,
 then searches only missing pairs. A fresh extension adds two, a partial
 extension adds one and a repeat adds zero. `110-110` has two matches.
 `110-111` is a completed empty search. Incomplete enumeration leaves
@@ -60,7 +63,7 @@ complete comparison.
 
 Open the three CSV and PNG pairs under `outputs/comparison/`. Compare
 `is_pareto` (original search), `pooled_pareto` (current population)
-and `chosen` (fixed selection). The scripts use the saved results directly.
+and `chosen` (fixed selection). `study.compare()` reads the saved results directly. Use `project.compare_searches(names)` for a list of search names.
 For the same CSVs without figures, set `make_plots = False` in lesson 04
 before running it.
 

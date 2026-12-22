@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import json
 from math import isfinite
 from typing import Any
@@ -31,14 +32,14 @@ class Field:
         if value is None:
             return None
         if self.dtype is tuple:
-            return tuple(json.loads(value))
+            return immutable(json.loads(value))
         return self.dtype(value)
 
     def parameter(self, name, value, unit):
         if (
             unit is not None
             and unit != self.unit
-            and not (name in ("strain", "strain_a_rms", "strain_b_rms") and unit == "%")
+            and not (name in ("strain", "max_principal_strain", "strain_norm", "strain_a_rms", "strain_b_rms") and unit == "%")
         ):
             raise ValueError(
                 f"Incompatible unit {unit!r} for {name}. Expected {self.unit or 'no unit'}."
@@ -48,6 +49,10 @@ class Field:
                 raise ValueError(f"{name} requires a finite number.")
             return float(value) / 100 if unit == "%" else float(value)
         if self.dtype is tuple:
+            if name in ("supercell_a", "supercell_b"):
+                from calm.interface._candidate_view import exact_map
+
+                return json.dumps(exact_map(value), separators=(",", ":"))
             if (
                 not isinstance(value, tuple)
                 or len(value) != 3
@@ -76,10 +81,24 @@ def _compact_value(payload, key):
     return compact._header(compact.CANDIDATE, payload)[0]["origin"][key]
 
 
+def _recipe_field(key, dtype, unit=None):
+    # A missing block must reach the verifier, not disappear through an inner join.
+    block = f"(SELECT data FROM snapshot_blocks WHERE digest=c.recipe AND kind='recipe' AND version={compact.VERSION})"
+    return Field(f"calm_recipe(c.recipe,{block},'{key}')", dtype, unit)
+
+
 def register_functions(conn):
     db = conn.connection.driver_connection
     db.create_function("calm_formula", 1, formula, deterministic=True)
     db.create_function("calm_header", 2, _compact_value, deterministic=True)
+
+    # Share verified scalar projections across predicates in one query only.
+    projection = lru_cache(maxsize=32)(compact.recipe_projection)
+
+    def recipe_value(digest, data, key):
+        return compact.recipe_value(projection(digest, data), key)
+
+    db.create_function("calm_recipe", 3, recipe_value, deterministic=True)
     characterization.register(db)
 
 
@@ -141,10 +160,21 @@ def fields_for(family: str) -> dict[str, Field]:
             score=Field("c.score", float),
             buildable=Field("c.buildable", bool),
             strain=Field("c.strain", float, "1"),
+            max_principal_strain=Field("c.strain", float, "1"),
+            n_atoms=_recipe_field("n_atoms_estimate", int),
+            n_atoms_estimate=_recipe_field("n_atoms_estimate", int),
+            k_a=_recipe_field("k_a", int),
+            k_b=_recipe_field("k_b", int),
+            supercell_a=_recipe_field("supercell_a", tuple),
+            supercell_b=_recipe_field("supercell_b", tuple),
+            strain_norm=_recipe_field("strain_norm", float, "1"),
+            d_gamma_deg=_recipe_field("d_gamma_deg", float, "deg"),
             occurrence_id=Field("c.occurrence_id"),
             is_pareto=Field("calm_header(s.payload,'is_pareto')", bool),
             pareto_rank=Field("calm_header(s.payload,'pareto_rank')", int),
         )
+        for key in ("d_cell", "d_area", "d_size", "d_shape", "rel_da", "rel_db"):
+            fields[key] = _recipe_field(key, float, "1")
     if family == "searches":
         fields.update(
             n_retained=Field("calm_header(s.payload,'member_count')", int),
@@ -172,6 +202,11 @@ def fields_for(family: str) -> dict[str, Field]:
 
 
 def immutable(value):
+    if (isinstance(value, tuple) and len(value) >= 3 and isinstance(value[0], str)
+            and value[0] in ("supercell_a", "supercell_b")):
+        from calm.interface._candidate_view import exact_map
+
+        value = (*value[:2], exact_map(value[2]), *value[3:])
     if isinstance(value, (list, tuple)):
         return tuple(immutable(v) for v in value)
     if value is not None and type(value) not in (str, int, float, bool):

@@ -11,6 +11,8 @@ _Candidate = TypeVar("_Candidate")
 
 _CANDIDATE_NUMERIC_FILTERS = {
     "score",
+    "k_a",
+    "k_b",
     "rank",
     "n_atoms",
     "n_atoms_estimate",
@@ -24,6 +26,7 @@ _CANDIDATE_NUMERIC_FILTERS = {
     "rel_db",
     "d_gamma_deg",
 }
+_MAPS = {"supercell_a", "supercell_b"}
 _MILLER_FILTERS = {"miller_a", "miller_b"}
 _BOOLEAN_FILTERS = {"buildable", "is_pareto"}
 _STRING_FILTERS = {
@@ -34,7 +37,7 @@ _STRING_FILTERS = {
     "termination_bottom_b",
 }
 _ALLOWED_FILTERS = (
-    _CANDIDATE_NUMERIC_FILTERS | _MILLER_FILTERS | _BOOLEAN_FILTERS | _STRING_FILTERS
+    _CANDIDATE_NUMERIC_FILTERS | _MILLER_FILTERS | _BOOLEAN_FILTERS | _STRING_FILTERS | _MAPS
 )
 
 
@@ -69,7 +72,20 @@ def _candidate_filter_value(candidate: Any, name: str) -> Any:
     return getattr(candidate, name)
 
 
+def exact_map(value: Any) -> tuple[tuple[int, ...], ...]:
+    """Check signed correspondence entries before array coercion can hide booleans."""
+    import numpy as np
+
+    raw = np.asarray(value, dtype=object)
+    if raw.shape != (2, 2) or any(not isinstance(v, Integral) or isinstance(v, bool) for v in raw.flat):
+        raise ValueError("Use a 2x2 supercell map of exact integers.")
+    return tuple(tuple(int(v) for v in row) for row in raw)
+
+
 def _candidate_filter_predicate(name: str, expected: Any):
+    if name in _MAPS:
+        matrix = exact_map(expected)
+        return lambda value: tuple(map(tuple, value)) == matrix
     if name in _CANDIDATE_NUMERIC_FILTERS:
         if isinstance(expected, tuple):
             if len(expected) != 2:

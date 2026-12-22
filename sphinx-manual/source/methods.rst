@@ -45,6 +45,57 @@ List saved names in sorted order.
 
 .. calm-signature:: project.names
 
+.. _sec-methods-project-require:
+
+require
+~~~~~~~
+
+.. calm-signature:: project.require
+
+Check names without loading their targets. A missing input raises ``KeyError``
+with the missing names and project path.
+
+.. _sec-methods-project-orientations:
+
+orientations
+~~~~~~~~~~~~
+
+.. calm-signature:: project.orientations
+
+Start a study with ordered bulk materials, shared settings and either
+``layers`` or ``thickness`` in Å. Reopen by name alone once a search has been
+saved. The view uses names such as ``cu-ni/100-110``. An empty prefix uses
+``100-110``, as in the :doc:`Cu/Ni lessons <cu-ni>`. Reserve these names for
+one study. Use ``study.search_name(pair)`` to obtain the exact name.
+
+Pass an ordered list to ``study.extend(pairs)`` or supply both ``millers_a``
+and ``millers_b``. Optional ``shifts_a`` and ``shifts_b`` follow
+:ref:`search_orientations <sec-search-api-search-orientations>`. CALM checks
+the saved materials, preparation, cuts, shifts and bounds before searching
+missing pairs. The returned sweep includes reused results. Only fully retained
+searches are saved, including empty ones. Inspect ``sweep.to_rows()`` and
+correct unresolved pairs before repeating the call. A changed preparation
+or retention limit requires a new study prefix.
+
+Use ``study.compare(pairs)`` or supply both Miller lists to compare a declared
+subset. Include every intended pair so that missing searches are reported.
+
+.. _sec-methods-project-compare-searches:
+
+compare_searches
+~~~~~~~~~~~~~~~~
+
+.. calm-signature:: project.compare_searches
+
+Supply an ordered sequence of names for searches with compatible materials,
+slab sizes and bounds. Missing, incomplete or truncated inputs prevent a
+complete comparison. Repeating a name repeats its rows. The detached
+comparison exposes ``names``, ``candidates``, ``pareto()``, ``is_pareto(chosen)``,
+``to_rows()``, ``write_table(path)`` and ``plot(ax=None, style=None)``.
+Rows retain rank and local ``is_pareto`` alongside ``search`` and
+``pooled_pareto``. An absent occurrence raises ``LookupError``.
+A complete empty comparison has no points to plot or rows to export.
+
 .. _sec-methods-project-preview-cleanup:
 
 preview_cleanup
@@ -84,6 +135,18 @@ Write reproducibility evidence for a selected result or a full project.
 
 **May raise:** ``FileExistsError``, ``ValueError``, ``ProjectPersistenceError``
 
+.. _sec-methods-project-record:
+
+record
+~~~~~~
+
+.. calm-signature:: project.record
+
+Use ``with project.record():`` around a standalone CALM operation such as
+``search_registry`` or ``evaluate_reference_energies``. The writable project
+records attempts, inputs, results and software evidence. Bind names separately
+with ``project.save()``. Recording does not request calculation reuse.
+
 .. _sec-methods-project-calculate:
 
 calculate
@@ -92,6 +155,13 @@ calculate
 Run an energy evaluation or relaxation with optional verified reuse.
 
 .. calm-signature:: project.calculate
+
+Supply ``name`` to save the successful result together with its attempt.
+An unconverged relaxation keeps the terminal geometry and stopping evidence
+under ``name-attempt-1``, then the next unused number. A retry starts from
+the supplied geometry with a new optimizer. For a name already bound, only
+a verified reuse of that exact result succeeds. See :doc:`exports` for the
+retention and calculator checks.
 
 .. _sec-methods-project-lineage:
 

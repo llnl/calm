@@ -61,9 +61,8 @@ def main() -> None:
             continue
 
         # Keep every occurrence at a coincident point, including distinct integer maps.
-        affordable = [m for m in front if m.n_atoms <= budget]
-        lowest = min((m.pareto_d_cell_key for m in affordable), default=None)
-        choices = [m for m in affordable if m.pareto_d_cell_key == lowest]
+        choices = front.where(n_atoms=(None, budget)).top(1, by="d_cell", include_ties=True)
+        chosen_ids = {match.occurrence_id for match in choices}
         if choices:
             point = choices[0]
             print(f"{label:24} {point.n_atoms:5}   {point.d_cell:8.6f}   {len(choices):4}")
@@ -72,7 +71,7 @@ def main() -> None:
         for m in front:
             records.append({
                 "scope": name, "cu": m.miller_a, "ni": m.miller_b, "n_atoms": m.n_atoms,
-                "d_cell": m.d_cell, "budget_choice": m.n_atoms <= budget and m.pareto_d_cell_key == lowest,
+                "d_cell": m.d_cell, "budget_choice": m.occurrence_id in chosen_ids,
                 "rank": m.rank, "occurrence_id": m.occurrence_id,
             })
 

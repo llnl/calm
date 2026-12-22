@@ -105,7 +105,7 @@ def _adequate(output, level):
     )
 
 
-def _find(project, interface, operation, settings, level, decision):
+def _find(project, interface, operation, settings, level, decision, bound):
     key = project._closure(interface)[1]
     store = project._store
     with store._reader() as conn:
@@ -131,7 +131,7 @@ def _find(project, interface, operation, settings, level, decision):
             result_id = next(
                 (cid for role, _, cid in edges if role == "output:result"), None
             )
-            if result_id is None:
+            if result_id is None or (bound is not None and result_id != bound):
                 continue
             record = store._read_graph(conn, result_id)
             if record["graph"][result_id]["dependencies"][0][2] != key:
@@ -163,11 +163,17 @@ def _find(project, interface, operation, settings, level, decision):
     return None
 
 
-def calculate(project, interface, operation, settings, reuse, level):
+def calculate(project, interface, operation, settings, reuse, level, name=None):
     from calm.interface.model import Interface
+
+    from calm.project.storage.store import SnapshotNameConflictError
 
     store = project._store
     store.ensure_writable()
+    bound = None
+    if name is not None:
+        with store._reader() as conn:
+            bound = store.destination(conn, name)
     if not isinstance(interface, Interface) or type(reuse) is not bool:
         raise TypeError("Provide an Interface and a Boolean reuse flag.")
     if operation == "evaluate_energy":
@@ -208,6 +214,12 @@ def calculate(project, interface, operation, settings, reuse, level):
                     settings,
                     retention.requested_level(),
                     decision,
+                    bound,
+                )
+        if bound is not None:
+            if value is None or project._closure(value)[1] != bound:
+                raise SnapshotNameConflictError(
+                    f"{name!r} is already bound. Use reuse=True for verified identical work or choose a new name."
                 )
         report = current("calculate")
         if report is not None:
@@ -220,6 +232,6 @@ def calculate(project, interface, operation, settings, reuse, level):
                 report.start()
             report.diagnostic("reuse", requested=reuse, matched=value is not None, reason=decision["reason"])
         with observe_with(
-            Recorder(project, "default", decision=decision, previous=value)
+            Recorder(project, "default", decision=decision, previous=value, name=name)
         ):
             return function(interface, settings=settings, potential=project.potential)

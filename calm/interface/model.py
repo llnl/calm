@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     # Forward type imports for typing-only names to avoid runtime import cost
 
 import numpy as np
-from calm.analysis.pareto import strain_size_pareto
+from calm.analysis.pareto import canonical_d_cell_key, strain_size_pareto
 
 from calm.interface import _candidate_view
 from calm.interface.matching.zur_mcgill import zur_mcgill_diagnostic_metadata
@@ -1500,14 +1500,31 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
             _search_evidence=self._search_evidence,
         )
 
-    def top(self, n: int = 1, *, by: str = "score") -> "CandidateCollection":
+    def one(self, **filters: Any) -> InterfaceCandidate:
+        """Require exactly one matching occurrence, including signed supercell maps."""
+        from calm.slab.surface import AmbiguousSelectionError
+
+        matches = self.where(**filters) if filters else self
+        if not matches:
+            raise LookupError("No matching occurrence. Check the filters and search retention.")
+        if len(matches) != 1:
+            raise AmbiguousSelectionError(
+                f"Matched {len(matches)} occurrences. Specify both supercell maps or an occurrence_id."
+            )
+        return matches[0]
+
+    def top(self, n: int = 1, *, by: str = "score", include_ties: bool = False) -> "CandidateCollection":
         """Select by the recorded search order for score, or by another metric.
 
+        With include_ties=True, d_cell uses the Pareto comparison precision.
+        Other scalar metrics use exact equality. Score uses saved rank.
         Score bands belong to the full population. Filtering or reordering a
         collection must not recompute them or break ties using raw roundoff.
         """
         if isinstance(n, bool) or not isinstance(n, Integral) or int(n) < 0:
             raise ValueError("n must be an exact nonnegative integer.")
+        if type(include_ties) is not bool:
+            raise TypeError("include_ties must be a boolean.")
         allowed = {"score", "n_atoms", "n_atoms_estimate", "max_principal_strain", "strain_norm", "d_cell", "d_area", "d_shape", "rank"}
         if by not in allowed:
             raise ValueError(f"Unsupported ranking metric {by!r}.")
@@ -1520,10 +1537,17 @@ class CandidateCollection(Plottable, Sequence[InterfaceCandidate]):
             value = getattr(candidate, by)
             if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(float(value)):
                 raise ValueError(f"Candidate has invalid ranking metric {by!r}.")
+            if include_ties and by == "d_cell":
+                value = canonical_d_cell_key(value)
             values.append(candidate.rank if by == "score" else value)
         indexes = sorted(range(len(self._candidates)), key=lambda index: (values[index], index))
+        stop = int(n)
+        if include_ties and 0 < stop < len(indexes):
+            boundary = values[indexes[stop - 1]]
+            while stop < len(indexes) and values[indexes[stop]] == boundary:
+                stop += 1
         return CandidateCollection(
-            (self._candidates[index] for index in indexes[: int(n)]),
+            (self._candidates[index] for index in indexes[:stop]),
             _selection_evidence=self._selection_evidence,
             _search_evidence=self._search_evidence,
         )
@@ -2700,6 +2724,25 @@ class Interface(Plottable, ObservableInput):
     def prototype(self): return self._prototype if self._candidate is None else self.candidate.group_prototype
     @property
     def build_config(self): return self._legacy_build_config
+    def _require_source(self, expected: Interface, *, settings, calculator_uid, actual_settings, calculator):
+        """Compare scientific input and occurrence separately from project content identity."""
+        from calm.exceptions import UnsupportedOperationError
+
+        if not isinstance(expected, Interface):
+            raise TypeError("Supply the input Interface for this calculation.")
+        actual_atoms, expected_atoms = self.to_ase(), expected.to_ase()
+        if (self.scientific_id != expected.scientific_id or self.candidate is None
+                or expected.candidate is None or self.candidate.occurrence_id != expected.candidate.occurrence_id
+                or not np.array_equal(actual_atoms.numbers, expected_atoms.numbers)
+                or not np.array_equal(actual_atoms.pbc, expected_atoms.pbc)
+                or not np.array_equal(actual_atoms.positions, expected_atoms.positions)
+                or not np.array_equal(actual_atoms.cell, expected_atoms.cell)):
+            raise UnsupportedOperationError("Saved geometry or occurrence differs from the expected input.")
+        if settings is not None and settings != actual_settings:
+            raise UnsupportedOperationError("Saved calculation settings differ from the requested settings.")
+        if calculator_uid is not None and calculator.get("calculator_uid") != calculator_uid:
+            raise UnsupportedOperationError("Saved calculator identity differs from the requested calculator.")
+
     def to_ase(self):
         source = self._legacy_atoms if self._prototype is not None else self._atoms
         atoms = source.copy()

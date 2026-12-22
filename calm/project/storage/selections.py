@@ -218,7 +218,7 @@ def _verify_filter_inputs(conn, query: discovery.Query, root: str | None) -> Non
     fields.update(key for term in query.predicates for key in predicate_fields(term))
     if query.aggregate:
         fields.add(query.aggregate[0])
-    strain = "strain" in fields
+    strain = bool(fields.intersection(("strain", "max_principal_strain")))
     context = bool(fields.intersection(("rank", "score", "occurrence_id", "buildable")))
     if strain or context:
         try:

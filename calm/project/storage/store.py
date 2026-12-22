@@ -268,7 +268,7 @@ _UNSUPPORTED_PROJECT = (
 class SnapshotStore:
     """Transactional snapshot store with a versioned physical search codec."""
 
-    def __init__(self, path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False, potential: Potential | CalculatorSpec | None = None):
+    def __init__(self, path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False, potential: Potential | CalculatorSpec | None = None, create: bool = True):
         try:
             from sqlalchemy import create_engine, event
             from sqlalchemy.engine import URL
@@ -290,10 +290,10 @@ class SnapshotStore:
             raise TypeError("read_only must be a boolean.")
         self.read_only = read_only
         self.busy_timeout_ms = busy_timeout_ms
-        if not read_only:
+        if not read_only and create:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         initialized = self._validate_existing_readonly(self.path.exists())
-        if read_only and not initialized:
+        if (read_only or not create) and not initialized:
             raise SnapshotSchemaError(f"No initialized snapshot database at {self.path}.")
         if not initialized:
             self.scope = ProjectScope.create(potential)
@@ -303,7 +303,7 @@ class SnapshotStore:
         # decodes the file URI exactly once in either mode.
         url = URL.create(
             "sqlite", database=self.path.as_uri(),
-            query={"mode": "ro" if read_only else "rwc", "uri": "true"},
+            query={"mode": "ro" if read_only else ("rwc" if create else "rw"), "uri": "true"},
         )
         self._engine = create_engine(url, connect_args={"timeout": busy_timeout_ms / 1000.0})
         event.listen(self._engine, "connect", self._enable_foreign_keys)
@@ -712,12 +712,34 @@ class SnapshotStore:
 
     @contextmanager
     def _reader(self):
+        from sqlalchemy.exc import OperationalError
+
         self._ensure_open()
         with self._engine.connect() as conn:
             # SQLite's legacy transaction mode does not begin on SELECT.
             conn.exec_driver_sql("BEGIN")
             self._check_supported_records(conn)
-            yield conn
+            try:
+                yield conn
+            except OperationalError as exc:
+                if "user-defined function raised exception" not in str(exc.orig):
+                    raise
+                raise SnapshotSchemaError(
+                    "Cannot verify stored query inputs. Check the project evidence."
+                ) from exc
+
+    @staticmethod
+    def destination(conn: Any, name: str) -> str | None:
+        """Preflight a write destination, including names retired by cleanup."""
+        _validate_name(name)
+        if conn.exec_driver_sql("SELECT 1 FROM names WHERE name=?", (name,)).first() is None:
+            return None
+        try:
+            return SnapshotStore.resolve_name(conn, name)["content_id"]
+        except KeyError as exc:
+            raise SnapshotNameConflictError(
+                f"Name {name!r} was retired by cleanup. Choose a new name."
+            ) from exc
 
     @staticmethod
     def resolve_name(conn: Any, name: str, *, verify: bool = True) -> dict:
@@ -947,6 +969,6 @@ _REQUIRED_COLUMNS = {
 }
 
 
-def open_snapshot_store(path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False, potential: Potential | CalculatorSpec | None = None) -> SnapshotStore:
+def open_snapshot_store(path: str | Path, *, busy_timeout_ms: int = 5000, read_only: bool = False, potential: Potential | CalculatorSpec | None = None, create: bool = True) -> SnapshotStore:
     """Open or initialize a snapshot store without touching incompatible files."""
-    return SnapshotStore(path, busy_timeout_ms=busy_timeout_ms, read_only=read_only, potential=potential)
+    return SnapshotStore(path, busy_timeout_ms=busy_timeout_ms, read_only=read_only, potential=potential, create=create)

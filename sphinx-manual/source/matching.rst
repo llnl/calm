@@ -105,6 +105,14 @@ retain 189 matches. Of the 24 occurrences on individual fronts, six
 remain nondominated across all nine pairs. Several occupy the same point.
 These measures describe geometry. They do not determine interface stability.
 
+To keep every correspondence at the lowest lattice distance within 30 atoms,
+apply the budget to the pooled front. Four occurrences share the six-atom point.
+
+.. code-block:: python
+
+   affordable = sweep.pareto().where(n_atoms=(None, 30))
+   choices = affordable.top(1, by="d_cell", include_ties=True)
+
 To compare Cu(100)/Ni(110) with Cu(110)/Ni(100), keep the material order
 fixed and change the Miller indices. Each call recomputes membership
 within the selected population.

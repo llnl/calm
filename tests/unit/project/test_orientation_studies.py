@@ -1,0 +1,300 @@
+"""Reopen and extend individual search snapshots through the public project API."""
+
+import csv
+from dataclasses import replace
+from itertools import product
+from unittest.mock import patch
+
+import pytest
+
+import calm
+from tests.unit.interface.test_orientation_sweep import _oracle
+
+pytest.importorskip("sqlalchemy")
+
+X, Y, Z = (1, 0, 0), (1, 1, 0), (1, 1, 1)
+PAIRS = list(product((X, Y), (Y, Z)))
+BOUNDS = calm.SearchSettings(
+    max_supercell_index=6, max_atoms=48, max_principal_strain=0.05, max_candidates=None
+)
+A, B = [[1, 0], [0, 4]], [[-1, 0], [0, -3]]
+
+
+def bulks():
+    return calm.tutorial_structure("cu"), calm.tutorial_structure("ni")
+
+
+def ids(items):
+    return [m.occurrence_id for m in items]
+
+
+@pytest.fixture(scope="module")
+def fresh():
+    return calm.search_orientations(*bulks(), layers=4, settings=BOUNDS, pairs=PAIRS)
+
+
+def test_extend_reopen_compare_without_matching(tmp_path, fresh):
+    with calm.open_project(tmp_path / "project") as p:
+        study = p.orientations("cu-ni", *bulks(), layers=4, settings=BOUNDS)
+        with patch(
+            "calm.interface.orientations.search_interfaces",
+            wraps=calm.search_interfaces,
+        ) as run:
+            first = study.extend(millers_a=[X], millers_b=[Y, Z])
+            assert run.call_count == 2 and not first.reused_pairs
+        name = study.search_name(PAIRS[0])
+        source = p.load(name)
+        assert (
+            source.requested_settings.max_candidates is None
+            and source.settings.max_candidates == 25
+        )
+        chosen = source.candidates.one(supercell_a=A, supercell_b=B)
+        assert (
+            chosen.rank == 1
+            and source.by_occurrence_id(chosen.occurrence_id) is source[1]
+        )
+        assert len(source.top(1, by="d_cell", include_ties=True)) == 2
+        assert not source.where(n_atoms=(None, 1)).top(
+            1, by="d_cell", include_ties=True
+        )
+        with pytest.raises(calm.AmbiguousSelectionError):
+            source.candidates.one(n_atoms=28)
+        with pytest.raises(LookupError):
+            source.by_occurrence_id("absent")
+        rows = p.candidates(search=name, occurrences=True)
+        q = rows.where("supercell_a", "==", chosen.supercell_a).where(
+            "supercell_b", "==", B
+        )
+        p.save(q, name="diagonal")
+        pick = p.load("diagonal").one()
+        p.create_selection("pick", [pick])
+    with calm.open_project(tmp_path / "project", create=False) as p:
+        study = p.orientations("cu-ni")
+        with patch(
+            "calm.interface.orientations.search_interfaces",
+            wraps=calm.search_interfaces,
+        ) as run:
+            extension = study.extend(PAIRS[2:])
+            assert run.call_count == 2 and [
+                r["status"] for r in extension.to_rows()
+            ] == ["complete", "empty"]
+        with patch(
+            "calm.interface.search.find_prototypes",
+            side_effect=AssertionError("reran matcher"),
+        ):
+            repeated = study.extend(PAIRS[::-1])
+            assert repeated.reused_pairs == tuple(reversed(PAIRS))
+            assert "4 reused" in repeated.summary()
+            picked = p.load("pick").one()
+            assert picked.occurrence_id == chosen.occurrence_id
+            assert picked.build().scientific_id == chosen.build().scientific_id
+            for n, total, size, member in [
+                (1, 2, 2, True),
+                (2, 3, 3, True),
+                (4, 5, 2, False),
+            ]:
+                pool = [m for pair in PAIRS[:n] for m in fresh.searches[pair]]
+                expected = [
+                    m for m, flag in zip(pool, _oracle(pool), strict=True) if flag
+                ]
+                comparison = study.compare(PAIRS[:n])
+                assert ids(comparison.candidates) == ids(pool) and len(pool) == total
+                assert (
+                    ids(comparison.pareto()) == ids(expected) and len(expected) == size
+                )
+                assert comparison.is_pareto(picked) is member
+                assert ids(p.compare_searches(comparison.names).pareto()) == ids(
+                    expected
+                )
+            assert not study.compare([PAIRS[-1]]).pareto()
+            with pytest.raises(LookupError):
+                study.compare([PAIRS[-1]]).is_pareto(picked)
+            duplicate = p.compare_searches([name, name])
+            assert ids(duplicate.pareto()) == ids(source) * 2
+            with pytest.raises(KeyError, match="missing"):
+                p.compare_searches([name, "missing"])
+    duplicate.write_table(tmp_path / "comparison.csv")
+    with (tmp_path / "comparison.csv").open() as table:
+        rows = list(csv.DictReader(table))
+    assert [r["rank"] for r in rows] == ["0", "1"] * 2
+    assert all(r["search"] == name and r["pooled_pareto"] == "True" for r in rows)
+
+
+def test_sparse_order_and_requested_cut_plot(tmp_path):
+    plt = pytest.importorskip("matplotlib.pyplot")
+    pairs = [((-2, 0, 0), Y), ((-1, 0, 0), Y)]
+    with calm.open_project(tmp_path) as p:
+        study = p.orientations("signed", *bulks(), layers=4, settings=BOUNDS)
+        with pytest.raises(ValueError, match="Duplicate"):
+            study.extend(pairs * 2)
+        with pytest.raises(ValueError, match="explicit pairs"):
+            study.extend(pairs, millers_a=[X], millers_b=[Y])
+        sweep = study.extend(pairs)
+        assert list(sweep.searches) == pairs
+    with calm.open_project(tmp_path, read_only=True) as p:
+        comparison = p.orientations("signed").compare(pairs)
+    plot = comparison.plot()
+    try:
+        assert [r["pair"] for r in plot.rows] == [
+            pair for pair in pairs for _ in sweep.searches[pair]
+        ]
+        assert [r["search"] for r in plot.rows] == [
+            study.search_name(r["pair"]) for r in plot.rows
+        ]
+        assert [r["occurrence_id"] for r in plot.rows] == ids(comparison.candidates)
+    finally:
+        plt.close(plot.figure)
+
+
+def test_no_creation_and_incompatible_preparation(tmp_path, fresh):
+    path = tmp_path / "new" / "study"
+    with pytest.raises(FileNotFoundError):
+        calm.open_project(path, create=False)
+    assert not list(tmp_path.iterdir())
+    with calm.open_project(path) as p:
+        with pytest.raises(KeyError, match="pick, built"):
+            p.require("pick", "built")
+        p.save(fresh.searches[PAIRS[0]], name="100-110")
+        cu, ni = bulks()
+        cu.info["source"] = "another calculation"
+        other = calm.Material.from_ase(cu, property_policy="original_only")
+        assert (
+            other.scientific_id
+            == fresh.searches[PAIRS[0]].surface_a.material.scientific_id
+        )
+        with patch(
+            "calm.interface.orientations.search_interfaces",
+            side_effect=AssertionError("ran matcher"),
+        ):
+            for kwargs in (
+                dict(layers=3),
+                dict(thickness=3.0),
+                dict(material_a=ni),
+                dict(material_a=other),
+                dict(settings=replace(BOUNDS, max_atoms=49)),
+            ):
+                with pytest.raises(ValueError, match="Incompatible"):
+                    p.orientations("", **kwargs).extend(PAIRS)
+            with pytest.raises(ValueError, match="shift"):
+                p.orientations("").extend(PAIRS, shifts_a={X: 1})
+            assert p.names() == ("100-110",)
+            p.apply_cleanup(p.preview_cleanup(names=["100-110"]))
+            with pytest.raises(calm.ProjectPersistenceError, match="retired"):
+                p.orientations("", *bulks(), layers=4, settings=BOUNDS).extend(PAIRS)
+
+
+def test_partial_and_truncated_scopes(tmp_path):
+    with calm.open_project(tmp_path) as p:
+        study = p.orientations(
+            "", *bulks(), layers=4, settings=replace(BOUNDS, max_candidates=1)
+        )
+        partial = study.extend(PAIRS[:2])
+        assert [r["status"] for r in partial.to_rows()] == ["truncated", "complete"]
+        assert p.names() == ("100-111",)
+        with pytest.raises(KeyError):
+            study.compare(PAIRS[:2])
+        with patch(
+            "calm.interface.orientations.search_interfaces",
+            wraps=calm.search_interfaces,
+        ) as run:
+            assert study.extend(PAIRS[:2]).reused_pairs == (PAIRS[1],)
+            assert run.call_count == 1
+        p.save(partial.searches[PAIRS[0]], name="100-110")
+        assert len(study.compare([PAIRS[1]]).pareto()) == 1
+        with pytest.raises(calm.UnsupportedOperationError, match="truncated"):
+            study.compare(PAIRS[:2])
+        with pytest.raises(calm.UnsupportedOperationError, match="truncated"):
+            p.compare_searches(["100-111", "100-110"])
+
+
+def test_metric_parity_streaming_and_nonfront_shortlist(tmp_path, monkeypatch):
+    from calm.project.storage import codecs
+
+    search = calm.search_orientations(
+        *bulks(),
+        pairs=[(X, Y)],
+        layers=3,
+        settings=calm.SearchSettings(
+            max_supercell_index=8, max_candidates=250, max_principal_strain=0.15
+        ),
+    ).searches[X, Y]
+    with calm.open_project(tmp_path) as p:
+        p.save(search, name="source")
+        q = p.candidates(search="source", occurrences=True)
+        with monkeypatch.context() as m:
+            m.setattr(
+                codecs,
+                "decode_stored_record",
+                lambda *a, **k: pytest.fail("loaded full candidate"),
+            )
+            for field in (
+                "n_atoms",
+                "n_atoms_estimate",
+                "k_a",
+                "k_b",
+                "d_area",
+                "d_size",
+                "d_cell",
+                "d_gamma_deg",
+                "d_shape",
+                "rel_da",
+                "rel_db",
+                "strain_norm",
+                "max_principal_strain",
+                "supercell_a",
+                "supercell_b",
+            ):
+                value = getattr(search[2], field)
+                assert q.where(field, "==", value).count() == len(
+                    search.where(**{field: value})
+                )
+            for bad in ([[1, 0], [0, False]], [[1.0, 0], [0, 1]], [1, 2]):
+                with pytest.raises(ValueError):
+                    q.where("supercell_a", "==", bad).count()
+                with pytest.raises(ValueError):
+                    search.where(supercell_a=bad)
+            with pytest.raises(calm.AmbiguousSelectionError):
+                q.one()
+            with pytest.raises(LookupError):
+                q.where("n_atoms", "<=", 1).one()
+            filtered = (
+                q.where("n_atoms", "<=", 45)
+                .where("buildable", "==", True)
+                .order_by("d_cell")
+            )
+            percent = filtered.where("max_principal_strain", "<=", 14, unit="%")
+            decimal = filtered.where("strain", "<=", 0.14)
+            pages = list(percent.iter_pages(limit=3))
+            assert len(pages) > 1 and not pages[-1].has_more
+            rows = [r for page in pages for r in page]
+            expected = search.where(
+                n_atoms=(None, 45), max_principal_strain=(None, 0.14), buildable=True
+            ).top(len(search), by="d_cell")
+            assert [r.details["occurrence_id"] for r in rows] == ids(expected)
+            assert [r.content_id for r in rows] == [
+                r.content_id for r in decimal.page(limit=200)
+            ]
+        index = next(i for i, item in enumerate(expected) if not item.is_pareto)
+        member = rows[index]
+        chosen = p.load(member)
+        assert chosen.rank == expected[index].rank and not chosen.is_pareto
+        p.create_selection("list", [member, rows[0], member])
+    with calm.open_project(tmp_path, read_only=True) as p:
+        selection = p.load("list")
+        with pytest.raises(calm.AmbiguousSelectionError, match="load_all"):
+            selection.one()
+        assert ids(selection.load_all()) == ids([chosen, expected[0], chosen])
+
+
+def test_damaged_recipe_cannot_silently_filter_a_match(tmp_path, fresh):
+    import sqlite3
+    from contextlib import closing
+
+    with calm.open_project(tmp_path) as p:
+        p.save(fresh.searches[PAIRS[0]], name="source")
+    with closing(sqlite3.connect(tmp_path / "calm.sqlite")) as db:
+        db.execute("UPDATE snapshot_blocks SET data=x'00' WHERE kind='recipe'")
+        db.commit()
+    with calm.open_project(tmp_path, read_only=True) as p:
+        with pytest.raises(calm.ProjectPersistenceError, match="query inputs"):
+            p.candidates(search="source").where("n_atoms", "<=", 32).count()

@@ -117,7 +117,8 @@ def _arguments(
 class Recorder:
     """Observe one execution context. Never hold a writer while running science."""
 
-    def __init__(self, project: Any, policy: str, *, decision=None, previous=None):
+    def __init__(self, project: Any, policy: str, *, decision=None, previous=None, name=None):
+        self.name = name
         self.decision = decision
         self.previous = previous
         self.project = project
@@ -239,6 +240,16 @@ class Recorder:
                         if binding["content_id"] != origin["content_id"]:
                             raise ProjectPersistenceError("Recorded input binding changed.")
                 output_ids = [self._publish(publish, *event) for event in events]
+                if self.name is not None and output_ids[-1] is not None:
+                    name = self.name
+                    if not getattr(events[-1][2], "converged", True):
+                        attempt = 1
+                        while conn.exec_driver_sql(
+                            "SELECT 1 FROM names WHERE name=?", (f"{name}-attempt-{attempt}",)
+                        ).first():
+                            attempt += 1
+                        name = f"{name}-attempt-{attempt}"
+                    store._bind_name(conn, output_ids[-1], name)
         except ProjectPersistenceError:
             raise
         except Exception as exc:

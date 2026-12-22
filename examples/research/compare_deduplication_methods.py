@@ -1319,7 +1319,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         write_csv_atomic,
         write_jsonl_atomic,
     )
-    from calm.project.snapshot_project import open_existing_snapshot_project
+    from calm import open_project
 
     args = _parse_args(argv)
     project_dir = args.project_dir.expanduser().resolve()
@@ -1347,7 +1347,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     selectors: list[dict[str, Any]] = []
     per_search_summaries: list[dict[str, Any]] = []
     method_runs: list[dict[str, Any]] = []
-    with open_existing_snapshot_project(project_dir) as project:
+    with open_project(project_dir, read_only=True) as project:
         for name in names:
             print(f"Capturing admitted descriptions: {name}")
             ledger = capture_search_ledger(project, name)

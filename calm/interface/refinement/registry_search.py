@@ -123,6 +123,15 @@ class RegistrySearchResult(Plottable):
     proposal_trace: tuple[RegistryTraceRecord, ...]
     protocol: str = "fractional_translation_torus_metropolis_v1"
 
+    def require_source(self, interface: Interface, *, settings: RegistrySettings | None = None,
+                       calculator_uid: str | None = None) -> RegistrySearchResult:
+        """Require the same geometry and occurrence, optionally settings and calculator ID."""
+        self.source_interface._require_source(
+            interface, settings=settings, calculator_uid=calculator_uid,
+            actual_settings=self.settings, calculator=self.calculator,
+        )
+        return self
+
     def require_best_interface(self) -> Interface:
         """Return the selected interface only after all requested evaluations succeeded."""
         if self.status != "completed" or self.best_interface is None:

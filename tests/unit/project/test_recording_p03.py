@@ -36,13 +36,15 @@ def test_standalone_explicit_and_automatic_agree(tmp_path, cu_ni_interface):
         manual = calm.evaluate_energy(cu_ni_interface, calculator=EMT())
         project.save(manual, name="manual")
         assert project.history() == ()
-        with project._record():
+        with project.record():
             automatic = calm.evaluate_energy(cu_ni_interface, calculator=EMT())
             project.save(automatic, name="named")
             project.save(automatic, name="named")
             project.load("named")
             assert project.names() == ("manual", "named")
-        assert not hasattr(project, "record")
+        # Exiting the explicit scope restores passive operation.
+        calm.evaluate_energy(cu_ni_interface, calculator=EMT())
+        assert len(project.history()) == 1
     with calm.open_project(tmp_path, read_only=True) as reader:
         [attempt] = reader.history("named", direction="upstream")
         assert attempt["operation"] == "evaluate_energy"

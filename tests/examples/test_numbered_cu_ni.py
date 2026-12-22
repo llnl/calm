@@ -370,7 +370,7 @@ def test_retry_relaxation_retains_terminal_evidence(tmp_path):
 def test_mixed_sweeps_reuse_complete_pairs_and_refuse_partial_front(tmp_path):
     root = tmp_path / "outputs"
     # An unavailable shift fails only Ni(110). The second search must survive.
-    bad_shift = ("millers_b=missing,", "millers_b=missing, shifts_b={NI110: 999},")
+    bad_shift = ("shifts_b={NI110: 0,", "shifts_b={NI110: 999,")
     lesson(root, 1, edit=bad_shift, calls=1, fail="python 01_start_study.py")
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
         assert project.names() == ("100-111",)
@@ -379,7 +379,16 @@ def test_mixed_sweeps_reuse_complete_pairs_and_refuse_partial_front(tmp_path):
     assert "Reusing 100-111" in lesson(root, 1, calls=1)
     assert initial_state(root)[1][0] == saved
     lesson(root, 2)
-    lesson(root, 3, edit=bad_shift, calls=1, fail="python 03_add_orientations.py")
+    # Ni(110) is already prepared. Simulate a failed enumeration without changing its shift.
+    fail_one = ("import calm", """import calm
+import calm.interface.orientations as orientations
+real_search = orientations.search_interfaces
+def fail_first(a, b, **kwargs):
+    if tuple(b.miller) == (1, 1, 0):
+        raise calm.UnsupportedOperationError("Enumeration unavailable")
+    return real_search(a, b, **kwargs)
+orientations.search_interfaces = fail_first""")
+    lesson(root, 3, edit=fail_one, calls=1, fail="python 03_add_orientations.py")
     lesson(root, 4, fail="python 03_add_orientations.py")
     assert not (root / "comparison").exists()
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
@@ -413,3 +422,10 @@ def test_comparisons_without_plots_keep_identical_tables(completed, tmp_path):
         assert ".png" not in report
         expected = {p.name: p.read_bytes() for p in baseline.glob("*.csv")}
         assert expected and {p.name: p.read_bytes() for p in output.iterdir()} == expected
+
+
+def test_recorded_calculations_have_verifiable_software_evidence(completed, tmp_path):
+    with calm.open_project(completed / "cu-ni.calm", read_only=True) as project:
+        for result in ("registry", "refs", "adhesion", None):
+            manifest = project.export_manifest(tmp_path / f"{result}.jsonl", result=result)
+            assert calm.verify_manifest(manifest, potential=project.potential)["status"] == "match"

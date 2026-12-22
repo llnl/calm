@@ -66,14 +66,18 @@ def require(root: Path, *scripts: str) -> None:
 
 
 def partial_start(path: Path, potential: calm.Potential):
-    """Resume only a compatible first lesson with exactly one saved pair."""
+    """Recover the prepared tutorial bulks or restart a study with no completed pair."""
     try:
         with calm.open_project(path, potential=potential, read_only=True) as project:
             saved = set(project.names())
+            if not saved and not project.history():
+                return None
             pairs = [pair for pair in PAIRS if pair[0] == CU100 and PAIRS[pair] in saved]
             if len(saved) != 1 or len(pairs) != 1:
                 raise SystemExit(f"Preserving {path}. {FRESH}")
-            seed = checked_searches(project, pairs)[pairs[0]]
+            seed = project.load(PAIRS[pairs[0]])
+            if not isinstance(seed, calm.InterfaceSearchResult):
+                raise SystemExit(f"Preserving {path}. {FRESH}")
     except (FileNotFoundError, calm.ProjectPersistenceError) as error:
         raise SystemExit(f"Preserving {path}. {error}\n{FRESH}") from None
     for side, surface in (("cu", seed.surface_a), ("ni", seed.surface_b)):
@@ -85,15 +89,8 @@ def partial_start(path: Path, potential: calm.Potential):
     return pairs[0], seed
 
 
-def save_sweep(path: Path, sweep: calm.OrientationSweep, retry: str, *, potential=None) -> None:
-    """Save each fully retained pair, including empty pairs, before reporting gaps."""
-    complete = {pair: search for pair, search in sweep.searches.items()
-                if search.complete and not search.truncated and search.n_retained == search.n_admitted}
-    if complete:
-        with calm.open_project(path, potential=potential) as project:
-            for pair, search in complete.items():
-                project.save(search, name=PAIRS[pair])
-
+def report(sweep: calm.OrientationSweep, retry: str) -> None:
+    """Show which searches were saved and how to recover a partial study."""
     print("Pair       Status      Admitted   Kept")
     rows = sweep.to_rows()
     for row in rows:
@@ -105,52 +102,29 @@ def save_sweep(path: Path, sweep: calm.OrientationSweep, retry: str, *, potentia
     try:
         sweep.require_complete()
     except calm.UnsupportedOperationError as error:
+        added = sum(row["status"] in ("complete", "empty") for row in rows) - len(sweep.reused_pairs)
         if any(row["status"] == "truncated" for row in rows):
             recovery = f"Choose a sufficient retention cap for the whole study. {FRESH}"
         else:
             recovery = f"Correct the unresolved inputs and retry with unchanged bounds.\npython {retry}"
-        raise SystemExit(f"{error}\nComplete searches saved in this run: {len(complete)}.\n{recovery}") from None
-
-
-def checked_searches(project, pairs):
-    """Check saved cuts, bulk identity and bounds before extending or pooling."""
-    searches = {}
-    # Either initial pair may be the only one saved after an interruption.
-    seed_name = PAIRS[next(iter(pairs))]
-    seed = project.load(seed_name)
-    if not isinstance(seed, calm.InterfaceSearchResult):
-        raise SystemExit(f"Expected a Cu/Ni search under {seed_name}.")
-    cu, ni = seed.surface_a.material, seed.surface_b.material
-    if (cu.formula, ni.formula) != ("Cu", "Ni"):
-        raise SystemExit("Expected Cu on side A and Ni on side B.")
-    for pair in pairs:
-        name = PAIRS[pair]
-        search = seed if name == seed_name else project.load(name)
-        if not isinstance(search, calm.InterfaceSearchResult):
-            raise SystemExit(f"{name} is not an interface search.")
-        try:
-            search.require_complete()
-        except calm.UnsupportedOperationError as error:
-            raise SystemExit(f"Saved search {name} is incomplete or truncated. {error}") from None
-        if search.requested_settings != BOUNDS or search.settings != seed.settings:
-            raise SystemExit(f"Incompatible search bounds for {name}. Restore the saved settings or start a new study.\n{FRESH}")
-        for bulk, hkl, surface in zip((cu, ni), pair, (search.surface_a, search.surface_b)):
-            expected = calm.generate_surfaces(bulk, miller=hkl, layers=LAYERS).one(termination_shift=0)
-            if surface.scientific_id != expected.scientific_id:
-                raise SystemExit(f"Incompatible surface for {name}. Check the ordered Miller pair and shift.")
-        searches[pair] = search
-    return searches
+        raise SystemExit(f"{error}\nComplete searches saved in this run: {added}.\n{recovery}") from None
 
 
 def check_registry(project, refined, relaxation=None) -> None:
     """A registry shift changes the geometry while preserving the candidate occurrence."""
-    row, = project.load("pick").page()
-    occurrence = project.load(row).occurrence_id
+    built = project.load("built")
+    occurrence = project.load("pick").one().occurrence_id
     registry = project.load("registry")
-    stages = [(registry.source_interface, project.load("built")), (registry.best_interface, refined)]
+    try:
+        registry.require_source(built)
+        if relaxation is not None:
+            relaxation.require_source(refined)
+    except calm.UnsupportedOperationError as error:
+        raise SystemExit(str(error)) from None
+    stages = [(registry.require_best_interface(), "refined")]
     if relaxation is not None:
-        stages.extend([(refined, relaxation.input_interface), (relaxation.interface, project.load("relaxed"))])
-    for expected, saved in stages:
-        if (expected is None or expected.scientific_id != saved.scientific_id
-                or expected.candidate.occurrence_id != occurrence or saved.candidate.occurrence_id != occurrence):
+        stages.append((relaxation.require_converged(), "relaxed"))
+    for expected, name in stages:
+        if (expected.candidate.occurrence_id != occurrence or
+                project.lineage(expected).root_content_id != project.lineage(name).root_content_id):
             raise SystemExit("Saved geometry or occurrence differs from the selected registry path. Check the study.")

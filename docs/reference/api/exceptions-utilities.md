@@ -3,7 +3,7 @@
 | Exception | Meaning | Recovery guidance | Direct bases |
 | --- | --- | --- | --- |
 | `calm.WorkflowError` | Catch documented CALM workflow failures at an application boundary. | [Public API overview](../public-api.md) | `Exception` |
-| `calm.AmbiguousSelectionError` | Raised when the requested surface selectors match multiple slabs. | [Geometry troubleshooting](../troubleshooting-geometry.md) | `WorkflowError`, `LookupError` |
+| `calm.AmbiguousSelectionError` | Raised when more than one result matches an exact selection. | [Geometry troubleshooting](../troubleshooting-geometry.md) | `WorkflowError`, `LookupError` |
 | `calm.IncompleteSearchError` | A finite matching domain could not be fully enumerated under the limits. | [Search outcomes](../../use/searches.md#diagnose-an-empty-or-incomplete-search) | `WorkflowError`, `RuntimeError` |
 | `calm.CalculationError` | Raised when a constructed calculator fails during scientific execution. | [Calculation troubleshooting](../troubleshooting-calculations.md) | `CalculatorError`, `WorkflowError`, `RuntimeError` |
 | `calm.IncompatibleReferenceError` | Reference evidence does not match the target or convention. | [Energy and reference conventions](../../understand/energetics.md) | `CALMError`, `WorkflowError`, `ValueError` |
@@ -21,7 +21,7 @@ Import: `calm.WorkflowError`. Catch documented CALM workflow failures at an appl
 
 ## `AmbiguousSelectionError` { #ambiguousselectionerror }
 
-Import: `calm.AmbiguousSelectionError`. Raised when the requested surface selectors match multiple slabs.
+Import: `calm.AmbiguousSelectionError`. Raised when more than one result matches an exact selection.
 
 ## `IncompleteSearchError` { #incompletesearcherror }
 

@@ -15,7 +15,8 @@ Import: ``calm.open_project``. Create a local study or reopen its saved calculat
 
 ``calm.open_project(path)`` returns a ``calm.Project`` for optional snapshot persistence. A new project is permanently geometry-only unless created with ``calm.open_project(path, potential=potential)``. Reopening by path preserves the original ``project.potential``. Save changed content under a new name. Use ``calm.open_project(path, read_only=True)`` to inspect an existing project without creating files or allowing writes. Opening a project is passive. Standalone scientific operations do not require a project. CALM rejects incompatible project files without migrating or modifying them.
 
-A missing read-only project raises ``FileNotFoundError``. A conflicting potential or a write through a read-only project raises ``calm.ProjectPersistenceError``. For :ref:`an exact round trip <sec-projects-recover-the-match-used-in-a-build>`, compare the loaded build’s candidate with its saved search by ``occurrence_id``.
+Use ``create=False`` for writable access to an existing project without initializing a new database.
+A missing project with ``create=False`` or ``read_only=True`` raises ``FileNotFoundError``. A conflicting potential or a write through a read-only project raises ``calm.ProjectPersistenceError``. For :ref:`an exact round trip <sec-projects-recover-the-match-used-in-a-build>`, compare the loaded build’s candidate with its saved search by ``occurrence_id``.
 
 Searches share identical recipes and surface evidence. Each returned candidate retains its original search, position, rank and buildability. The name and all required data are saved together. This example uses the :ref:`two selected slabs <sec-first-interface-choose-which-planes-touch>` from the first lesson.
 
@@ -37,6 +38,11 @@ Exploring a saved project
 -------------------------
 
 Start with ``project.summary()``. The domain inventories return a live ``Inventory``. Use ``count()`` for its size or ``page(offset=0, limit=20)`` for a detached page of 1 to 200 requested rows. A page supports indexing, ``has_more``, ``to_rows()`` and optional ``to_dataframe()``. Each ``InventoryEntry`` has a descriptive label, names, a variant count and scientific details. Use ``project.load(entry)`` on an exact row. For several variants, first use ``inventory.expand(entry).page()`` to choose one.
+
+Use ``inventory.iter_pages(limit=200)`` to visit the ordered rows in one read transaction.
+Exhaust or close the iterator before writing. Use ``inventory.one()`` to require
+one exact entry. Load it with ``project.load(entry)`` or pass it in a list to
+``create_selection()``.
 
 Visibility is ``all``, ``named`` or ``unnamed``. Use the open project to request pages. A stale inventory raises ``ProjectPersistenceError``. Request a fresh inventory after a write.
 
@@ -77,6 +83,11 @@ Use ``project.create_selection(name, source)`` to save a fixed selection. Pass a
 
 For a dynamic selection, ``selection.refresh(name=...)`` evaluates the query in the open, writable project and returns a saved selection. Changed membership requires a new name. Unchanged membership reuses the same snapshot. A fixed selection raises ``ValueError`` on refresh.
 
+While the project is open, ``selection.one()`` loads its single saved object.
+An empty selection raises ``LookupError`` and multiple positions raise
+``calm.AmbiguousSelectionError``. Use ``selection.load_all()`` for an ordered tuple
+including repeated positions. For a large selection, inspect pages first.
+
 Loading a named selection returns the saved positions, including repeats. Use ``selection.count()`` and ``selection.page(offset=0, limit=20)`` to inspect them. Load an exact row with ``project.load(row)``. The zero-based ``selection_position`` in its details is independent of the search ordinal. Use ``selection.history()`` for the snapshots leading to this membership. ``selection.diff(earlier)`` reports added positions in the new snapshot, removed positions in the earlier one and moves as pairs of old and new positions. Repeated entries are matched in their original order.
 
 .. _sec-project-api-project-cleanup:
@@ -110,6 +121,14 @@ Workflow guidance: :doc:`Projects <projects>`.
      - Reopen a query or selection by name, or load a scientific snapshot by name or exact entry.
    * - :ref:`names <sec-methods-project-names>`
      - List saved names in sorted order.
+   * - :ref:`require <sec-methods-project-require>`
+     - Check that prerequisite names exist.
+   * - :ref:`orientations <sec-methods-project-orientations>`
+     - Add missing ordered Miller pairs to a study.
+   * - :ref:`compare_searches <sec-methods-project-compare-searches>`
+     - Pool a declared set of complete searches.
+   * - :ref:`record <sec-methods-project-record>`
+     - Record standalone operations and their software evidence.
    * - :ref:`preview_cleanup <sec-methods-project-preview-cleanup>`
      - Inspect storage, protected references and potential savings before cleanup.
    * - :ref:`apply_cleanup <sec-methods-project-apply-cleanup>`

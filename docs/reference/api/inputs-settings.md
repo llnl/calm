@@ -189,15 +189,16 @@ A computational bound that prevents completion raises `calm.IncompleteSearchErro
 
 ## `search_orientations` { #search-orientations }
 
-Import: `calm.search_orientations`. Search the ordered product of two Miller lists within common bounds.
+Import: `calm.search_orientations`. Search an ordered list of Miller pairs or the product of two Miller lists.
 
 ```text
 calm.search_orientations(
     material_a: Material | Atoms,
     material_b: Material | Atoms,
     *,
-    millers_a: Sequence[Miller],
-    millers_b: Sequence[Miller],
+    millers_a: Sequence[Miller] | None = None,
+    millers_b: Sequence[Miller] | None = None,
+    pairs: Sequence[Pair] | None = None,
     settings: SearchSettings,
     layers: int | None = None,
     thickness: float | None = None,
