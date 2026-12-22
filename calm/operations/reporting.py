@@ -8,8 +8,9 @@ from functools import wraps
 from itertools import count
 import logging
 import os
+import re
 import sys
-from textwrap import fill
+from textwrap import wrap
 from time import monotonic
 from typing import Callable, Iterable, Iterator, TypeVar
 from weakref import proxy
@@ -167,6 +168,39 @@ def _presentation(method):
     return safe
 
 
+def _terminal_width(stream) -> int:
+    """Keep redirected output and notebook streams on one logical line."""
+    try:
+        return os.get_terminal_size(stream.fileno()).columns if stream.isatty() else 0
+    except (OSError, AttributeError, ValueError):
+        return 0
+
+
+def _terminal_line(prefix: str, message: str, width: int) -> str:
+    """Pack complete measurements, wrapping only fields wider than the column."""
+    if width <= len(prefix) or len(prefix) + len(message) <= width:
+        return prefix + message
+    separator = " · " if " · " in message else " | "
+    available = width - len(prefix)
+    lines = []
+    for field in message.split(separator):
+        if lines and len(lines[-1]) + len(separator) + len(field) <= available:
+            lines[-1] += separator + field
+            continue
+        # Keep optional timing only when it fits beside a result.
+        if lines and re.fullmatch(r"\d+\.\d{2} s", field):
+            continue
+        # Treat the value and unit as one word while wrapping, then restore
+        # ordinary spaces even on terminals with an ASCII encoding.
+        field = re.sub(
+            r"(?<=\d) (?=(?:s|Å²?|eV(?:/Å)?|J/m²|atoms|layers|steps|failed|accepted|rejected)\b)",
+            "\u00a0", field,
+        )
+        marker = separator.lstrip() if lines and available > 4 else ""
+        lines.extend(wrap(field, width=available, initial_indent=marker, break_on_hyphens=False))
+    return prefix + ("\n" + " " * len(prefix)).join(lines).replace("\u00a0", " ")
+
+
 class _Report:
     """A single outer operation owns timing, failures and both output budgets."""
 
@@ -215,17 +249,7 @@ class _Report:
                     message.encode(encoding)
                 except UnicodeEncodeError:
                     message = text.ascii_line(message)
-            # Only a real terminal has a display width. Preserve one record
-            # per line for redirection, notebooks and custom stderr streams.
-            try:
-                width = os.get_terminal_size(stream.fileno()).columns if stream.isatty() else 0
-            except (OSError, AttributeError, ValueError):
-                width = 0
-            line = prefix + message
-            if width >= 32 and len(line) > width:
-                line = fill(message, width=width, initial_indent=prefix,
-                            subsequent_indent=" " * len(prefix),
-                            break_long_words=False, break_on_hyphens=False)
+            line = _terminal_line(prefix, message, _terminal_width(stream))
             stream.write(line + "\n")
             stream.flush()
         except Exception:
@@ -294,7 +318,7 @@ class _Report:
                             recorded=self.published, issues=sum(v[0] for v in self.problems.values()) + self.omitted)
         if not self.console:
             return
-        parts = [self.subject + text.outcome(self, result)]
+        parts = [self.subject + text.outcome(self, result, compact=bool(_terminal_width(sys.stderr)))]
         for (stage, error), (total, first) in self.problems.items():
             noun = "failure" if total == 1 else "failures"
             label = "reference" if stage == "references" else stage
@@ -313,12 +337,20 @@ class _Report:
         if self.debug:
             self.diagnostic("stopped", exception=exc)
         if self.console:
+            terminal = _terminal_width(sys.stderr)
             if self.returned and not self.published:
                 message = "Operation finished. Recording unconfirmed. Check project history before retrying"
             elif type(exc).__name__ == "IncompleteSearchError":
                 message = text.incomplete_search(exc.settings, exc.diagnostic)
             elif self.operation in ("export", "export_manifest"):
                 message = "Export stopped. Check requested files before retrying"
+            # The search supplies its pair only after validating both cuts
+            # and the settings. A kernel or provider can also raise ValueError.
+            elif (terminal and self.operation == "search_interfaces" and not self.pair
+                  and isinstance(exc, (TypeError, ValueError))):
+                message = "Invalid input · Check the surfaces and search bounds"
+            elif terminal and isinstance(exc, Exception):
+                message = "Failed · Inspect the exception before retrying"
             else:
                 message = "Stopped"
             self.line(f"{self.subject}{message} ({type(exc).__name__})")

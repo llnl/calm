@@ -385,6 +385,75 @@ def test_partial_reduction_failure_requires_a_possible_partner(surfaces, monkeyp
     assert excluded.audit["surface_B"][0]["condition_rejected"] == 1
 
 
+@pytest.mark.parametrize("width", [32, 42, 100])
+def test_terminal_outcomes_and_diagnostic_records(surfaces, monkeypatch, caplog, capsys, width):
+    import io
+    import os
+    from contextlib import redirect_stderr
+
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+        def fileno(self):
+            return 2
+
+    monkeypatch.setattr(reporting.os, "get_terminal_size", lambda fd: os.terminal_size((width, 30)))
+    stream = Terminal()
+    caplog.set_level(logging.DEBUG, logger="calm.diagnostics")
+
+    def read():
+        output = stream.getvalue()
+        stream.seek(0)
+        stream.truncate()
+        assert "\x1b" not in output and "\r" not in output and "\n\n" not in output
+        lines = output.splitlines()
+        assert all(0 < len(line) <= width for line in lines)
+        assert all(line.strip() not in {"s", "Å", "Å²", "·"} for line in lines)
+        return " ".join(line.strip() for line in lines)
+
+    with redirect_stderr(stream):
+        _search(surfaces, cap=1)
+        assert not read()
+        with calm.verbosity("summary"):
+            retained = _search(surfaces, cap=1)
+            message = read()
+            assert "1/60 retained" in message and "max_candidates=1" in message
+            assert "1 retained on front" in message and "Incomplete" not in message
+            retained.best.build(alpha=0.5, gap=1.5, periodic_gap=2.0)
+            build = read()
+            assert "A/B gap 1.5 Å" in build and "B/A gap 2.0 Å" in build
+            with calm.verbosity("progress"):
+                calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=0.08)
+                empty = read()
+                assert "index ≤ 1" in empty and "No matches" in empty and "Review" in empty
+            with pytest.raises(calm.IncompleteSearchError):
+                calm.search_interfaces(*surfaces, max_supercell_index=1, max_principal_strain=1000.0)
+            incomplete = read()
+            assert "Incomplete search" in incomplete and "No matches" not in incomplete
+            with pytest.raises(TypeError):
+                calm.search_interfaces(None, None)
+            assert "Invalid input" in read()
+
+            with pytest.raises(ValueError):
+                _search(surfaces, cap=-1)
+            assert "Invalid input" in read()
+
+            def broken(*args, **kwargs):
+                raise ValueError("private\nmessage")
+
+            monkeypatch.setattr("calm.interface.search.find_prototypes", broken)
+            with pytest.raises(ValueError, match="private"):
+                _search(surfaces)
+            failed = read()
+            assert "Failed" in failed and "ValueError" in failed and "private" not in failed
+            assert "Invalid input" not in failed
+    assert capsys.readouterr() == ("", "")
+    records = [rec.getMessage() for rec in caplog.records if rec.name == "calm.diagnostics"]
+    assert sum("stage=stopped" in line for line in records) == 4
+    assert all("\n" not in line and "\x1b" not in line for line in records)
+
+
 def test_build_defect_is_never_a_partial_scan(potential_candidate, monkeypatch):
     candidate, potential = potential_candidate
     interface = candidate.build()

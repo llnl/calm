@@ -98,7 +98,7 @@ def incomplete_search(settings, diagnostic) -> str:
             f"{details}. Review the index and strain bounds before retrying")
 
 
-def _search(report, result) -> str:
+def _search(report, result, compact: bool) -> str:
     pair_label = "" if report.progress else f"{report.pair} · "
     if not result.n_admitted:
         detail = ("Area bounds excluded every index pair. Review the index and strain bounds."
@@ -108,6 +108,12 @@ def _search(report, result) -> str:
         return (f"{pair_label}Complete · {result.n_admitted} admitted, 0 retained "
                 "(max_candidates=0). Increase max_candidates to retain matches.")
     front = sum(1 for item in result if item.is_pareto)
+    if compact:
+        pair = "" if report.progress else f" · {report.pair}"
+        if result.truncated:
+            return (f"Complete · {result.n_retained}/{result.n_admitted} retained · "
+                    f"max_candidates={result.n_retained} · {front} retained on front{pair}")
+        return f"Complete · {result.n_retained} matches · {front} on front{pair}"
     cap = f" · retention capped by max_candidates={result.n_retained}" if result.truncated else ""
     return (f"{pair_label}Complete · {result.n_retained} of {result.n_admitted} matches retained"
             f"{cap} · {front} retained on front")
@@ -144,7 +150,7 @@ def _registry(result) -> str:
             f"best sampled fractional shift ({shift[0]}, {shift[1]}){hint}")
 
 
-def outcome(report, result) -> str:
+def outcome(report, result, *, compact: bool = False) -> str:
     op = report.operation
     if op == "generate_surfaces":
         if not result:
@@ -152,10 +158,11 @@ def outcome(report, result) -> str:
         noun = "termination" if len(result) == 1 else "terminations"
         return f"{_surface(result[0])} · {len(result)} {noun} · {result[0].layers} layers"
     if op == "search_interfaces":
-        return _search(report, result)
+        return _search(report, result, compact)
     if op == "build":
+        initial = "" if compact else "initial "
         return (f"Rank {result.candidate.rank} · {result.n_atoms} atoms · {result.area_A2:.2f} Å² · "
-                f"initial A/B gap {result.gap} Å · periodic B/A gap {result.periodic_gap} Å")
+                f"{initial}A/B gap {result.gap} Å · periodic B/A gap {result.periodic_gap} Å")
     if op == "scan_strain_partition":
         valid = sum(1 for point in result.points if point.status == "completed")
         best = "no best point" if result.best_point is None else f"best sampled alpha={result.best_point.alpha}"
@@ -168,7 +175,10 @@ def outcome(report, result) -> str:
     if op == "evaluate_energy":
         return f"Total {result.total_energy_eV:.8g} eV"
     if op in ("manual_reference_energies", "evaluate_reference_energies"):
-        return f"{len(result.references)} references · {result.convention.formula}"
+        formula = result.convention.formula
+        if compact:
+            formula = formula.replace("_", " ")
+        return f"{len(result.references)} references · {formula}"
     if op == "derive_interfacial_energy":
         unit = "contact" if result.n_interfaces == 1 else "contacts"
         return f"{result.quantity.replace('_', ' ')} · {result.value_J_per_m2:.6g} J/m² · {result.n_interfaces} {unit}"
