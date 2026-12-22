@@ -230,43 +230,57 @@ platform.
 
 ### What ran
 
-Three `mlip_doctor` runs on Linux x86-64, CPU, float32, each comparing the
-registered worker against an independent calculator built in the same prefix,
-with the independent stress check and the adhesion workflow check enabled. All
-three exited 0.
+Five `mlip_doctor` runs against adapter `de78b5fd...`, each comparing the
+registered worker with an independent calculator built in the same prefix, with
+the independent stress check and the adhesion workflow check enabled. All five
+exited 0.
 
-| Family | Checkpoint digest | Max stress error (eV/A^3) | Energy (eV) | Max force (eV/A) | Warm median (s) | Adhesion (eV/A^2) |
-| --- | --- | --- | --- | --- | --- | --- |
-| `mattersim` | `28b0b0b0...` | 3.80e-05 | -17.9652 | 0.4474 | 3.40 | 0.19568 |
-| `orb` | `0a41ef11...` | 3.93e-06 | -16.6261 | 0.4392 | 8.43 | 0.20920 |
-| `matgl` | `e4c88a0f...` | 3.54e-05 | -44.1258 | 0.3948 | 4.45 | 0.24427 |
+CPU, Linux x86-64, float32 (PyTorch 2.13.0, ASE 3.29.0, NumPy 2.4.6, SciPy
+1.18.0, Python 3.12.13, glibc 2.28):
 
-Checkpoints were MatterSim v1.0.0 1M, Orb `orb-v3-conservative-inf-omat-20250404`
-and MatGL `TensorNet-PES-MatPES-r2SCAN-2025.2`. The MatterSim and Orb digests
-are of the downloaded file; the MatGL digest is of the materialised model
-directory. Worker runtime: Python 3.12.13, PyTorch 2.13.0, ASE 3.29.0, NumPy
-2.4.6, SciPy 1.18.0, glibc 2.28, adapter `25ee9d70...`.
+| Family | Checkpoint digest | Max stress error (eV/A^3) | Energy (eV) | Max force (eV/A) | Adhesion (eV/A^2) |
+| --- | --- | --- | --- | --- | --- |
+| `mattersim` | `28b0b0b0...` | 3.7958e-05 | -17.9652 | 0.4474 | 0.1956784764215166 |
+| `orb` | `0a41ef11...` | 3.9339e-06 | -16.6261 | 0.4392 | 0.20920025764980232 |
+| `matgl` | `e4c88a0f...` | 3.5456e-05 | -44.1258 | 0.3948 | 0.24426481760409757 |
 
-Warm medians are single-run timings on a shared login node and do not
-reproduce; a repeat of the MatterSim run returned every energy, force, stress
-and adhesion value bit-identically and a warm median of 3.40 s against 3.80 s.
-Treat them as an order of magnitude, not a benchmark.
+AMD Instinct MI300A, float32, through the `cuda` device string on a ROCm build
+(PyTorch 2.7.0+rocm6.3, HIP 6.3.42131):
+
+| Family | Max stress error (eV/A^3) | Energy (eV) | Adhesion (eV/A^2) | CPU - GPU adhesion |
+| --- | --- | --- | --- | --- |
+| `mattersim` | 3.7964e-05 | -17.9652 | 0.19567825127176297 | 2.3e-07 |
+| `matgl` | 3.5441e-05 | -44.1258 | 0.24426451740442606 | 3.0e-07 |
+
+Checkpoints were MatterSim v1.0.0 1M, Orb
+`orb-v3-conservative-inf-omat-20250404` and MatGL
+`TensorNet-PES-MatPES-r2SCAN-2025.2`. The MatterSim and Orb digests are of the
+downloaded file; the MatGL digest is of the materialised model directory.
+
+ROCm presents the AMD device through the `torch.cuda` namespace, so these rows
+are what the `cuda` device string actually drives on this host. **Orb has no
+GPU row**: the ROCm prefix available here carries orb-models 0.5.5, whose
+inference module predates the import path this family uses, and MatterSim there
+is 1.2.3 rather than the 1.2.5 the recipe pins. Treat the GPU rows as evidence
+for two families at those versions, not for the family set.
+
+MatGL's GPU row exists only because of a defect this run found: `load_model`
+returns a CPU model and `PESCalculator` takes no device argument, so the
+requested device was ignored. On CPU the post-construction guard passed because
+the requested device matched by accident; the first accelerator run raised
+`Unexpected device or dtype: cpu, torch.float32`. No CPU run could have found
+it.
 
 The energies are not comparable across rows: each model has its own reference.
 The adhesion figures are a workflow check on one fixture, not a converged
-physical result, exactly as for the families above.
+physical result. Warm medians are single runs and are not quoted here: the
+fixture is two atoms, so the CPU-to-GPU ratio measures launch overhead rather
+than throughput. MatterSim reproduced bit-identically between CPU runs; Orb and
+MatGL varied at the 1e-07 level, so trailing digits are not significant.
 
 MatGL passing the independent stress check is the evidence for `stress_unit`:
 `PESCalculator` defaults to GPa and CALM works in eV/angstrom^3, so a wrong
-unit would show as an error near the GPa conversion factor rather than 3.5e-05.
-
-**The `cuda` path is registered and unexercised.** Every run above is CPU. The
-prefix used carries `torch 2.13.0+cu130`, an NVIDIA build, on an AMD MI300A
-host, so `torch.cuda.is_available()` is False there and a GPU compute node
-would not change that. A bare `torch==2.13.0` pin resolves to the NVIDIA wheel
-on PyPI: an AMD target needs a ROCm wheel from a different index, which a
-requirements pin cannot express. Record a doctor run on the accelerator before
-treating `device="cuda"` as supported.
+unit would show as an error near the conversion factor rather than 3.5e-05.
 
 Register them with `device="cpu"` or `device="cuda"` only. Apple MPS is not
 offered, because no MPS evidence exists for these three. ROCm builds of PyTorch

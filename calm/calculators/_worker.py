@@ -174,7 +174,9 @@ def torch_calculator(spec: dict, path: str):
         import matgl
         from matgl.ext.ase import PESCalculator
 
-        model = matgl.load_model(path)
+        # load_model returns a CPU model and PESCalculator takes no device
+        # argument, so the move has to happen here or the device is ignored.
+        model = matgl.load_model(path).to(device)
         # CALM reports stress in eV/angstrom^3; matgl's calculator defaults to GPa.
         calc = PESCalculator(model, stress_unit="eV/A3")
     elif spec["family"] == "chgnet":
