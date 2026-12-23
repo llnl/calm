@@ -19,11 +19,17 @@ In the cubic :ref:`LiF/Li₂O example <sec-derivation-cut-the-two-crystals>`, th
 Distinct terminations
 ---------------------
 
-CALM groups sites by height, retaining species and lateral positions. It considers cuts midway between successive layers, including the last layer and the first in the next image. It compares the decorated sequences seen from each face under the allowed symmetry operations, preserving the order of top and bottom. The returned ``termination_shift`` is a discrete index. Two planes with the same outermost species can have different subsurface arrangements.
+CALM groups occupied planes into contiguous layers with an inclusive maximum span of 0.3 Å, plus Cartesian roundoff slack. It minimizes the number of groups around the periodic repeat and prefers wider gaps when several partitions have the same count. If a tie remains, CALM requires a proper symmetry that preserves the decorated groups and both ordered faces. An unresolved tie raises a classification error.
+
+CALM places cuts between groups, including between the last group and the first in the next image. A cut lies in the open gap between occupied sites. CALM compares the decorated sequences from each face under the allowed symmetry operations and preserves the order of top and bottom. The returned ``termination_shift`` is a discrete index. Two planes with the same outermost species can have different subsurface arrangements.
+
+CALM uses the full stacking vector to bring sites into a common layer image. For a stacking advance with a lateral component modulo the surface lattice, version 3 identities apply to explicit gap cuts and automatic cuts with layers that span distinct heights. Saved surfaces retain their recorded identities and geometry.
 
 The symmetry classification tracks the lateral shift accumulated over stacking steps. If CALM cannot establish a repeat within its bound, see :doc:`stacking search limits <thickness>`. For molecules, also check :doc:`which bonds survive the cut <molecular>`.
 
 ``calm.generate_surfaces()`` returns a collection. Use ``.one(...)`` with enough information to select a single slab. At the interior contact, side A contributes its **top** face and side B contributes its **bottom** face. The other faces meet across the periodic boundary. CALM does not infer the physically correct termination.
+
+An explicit :doc:`cut phase <surfaces>` selects an empty gap between occupied planes and bypasses the thicker automatic layer grouping. Its face labels describe the outermost occupied planes at numerical resolution. Its surface identity records the exact geometry and canonical selected gap.
 
 .. _sec-planes-translations-in-the-miller-plane:
 

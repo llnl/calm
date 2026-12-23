@@ -157,6 +157,7 @@ calm.generate_surfaces(
     layers: int | None = None,
     thickness: float | None = None,
     vacuum: float = 0.0,
+    cut_phase: float | None = None,
 ) -> SurfaceCollection
 ```
 

@@ -28,7 +28,6 @@ from calm.slab.surface import (
     _surface_material,
     _surface_miller,
     _thickness_target,
-    generate_surfaces,
 )
 from calm.structure.standardization import exact_integer
 
@@ -305,12 +304,10 @@ class OrientationStudy:
                 ):
                     raise ValueError(f"Incompatible surface preparation for {name}.")
                 hkl = _cut(surface)
-                if hkl not in side:
-                    side[hkl] = generate_surfaces(
-                        surface.material, miller=hkl, layers=layers, thickness=thickness, vacuum=vacuum
-                    ).one(termination_shift=surface.termination_shift)
+                # The decoded snapshot owns the selected cut. A newer
+                # termination policy can interpret the same bulk differently.
                 if (
-                    self.project._closure(side[hkl])[1]
+                    self.project._closure(side.setdefault(hkl, surface))[1]
                     != self.project._closure(surface)[1]
                 ):
                     raise ValueError(f"Incompatible surface or shift for {name}.")
@@ -394,6 +391,8 @@ class OrientationStudy:
                     raise ValueError(
                         "Termination shift supplied for an unrequested orientation."
                     )
+                if hkl in orientations[i] and "cut_phase" in orientations[i][hkl].generation:
+                    raise ValueError(f"An automatic termination shift cannot override the explicit cut for {hkl}.")
                 if hkl in choices and choices[hkl] != shift:
                     raise ValueError(f"Incompatible termination shift for {hkl}.")
                 choices[hkl] = shift
@@ -420,7 +419,8 @@ class OrientationStudy:
                 if a is None or b is None:
                     raise ValueError("New study requires both materials, settings and layers or thickness.")
                 results = _orientation_results(a, b, pairs=missing, layers=layers, thickness=thickness,
-                                               settings=settings, shifts_a=shifts[0], shifts_b=shifts[1])
+                                               settings=settings, shifts_a=shifts[0], shifts_b=shifts[1],
+                                               existing_a=orientations[0], existing_b=orientations[1])
             for pair, result in results:
                 outcomes[pair] = result
                 if (isinstance(result, InterfaceSearchResult) and result.complete

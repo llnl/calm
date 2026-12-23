@@ -26,15 +26,21 @@ from calm.slab.oriented._finite_cut import (
     _measure_cut,
     _repeated_block,
 )
+from calm.slab.oriented._layer_partition import (
+    LayerPartitionError,
+    certify_equivalent_partitions,
+    layer_roundoff_A,
+    periodic_layer_partitions,
+)
 from calm.slab.oriented._primitive import PrimitiveNormalRepeat, primitive_normal_repeat
-from calm.slab.oriented._thickness import _CutSize, _SlabSizing, _minimum_steps, _span_roundoff
+from calm.slab.oriented._thickness import (
+    _CutSize, _SlabSizing, _minimum_steps, _span_roundoff, interplanar_spacing_A,
+)
 from calm.slab.oriented.termination_identity import (
     DecoratedLayerAtom,
     DecoratedPeriodicLayer,
     DecoratedTerminationClass,
     StackingOrderExhausted,
-    TERMINATION_IDENTITY_SCHEME,
-    TERMINATION_IDENTITY_VERSION,
     enumerate_decorated_termination_classes,
     stacking_translation_order,
 )
@@ -190,49 +196,32 @@ def _surface_frame(cell: np.ndarray) -> tuple[np.ndarray, float, np.ndarray]:
     return normal, normal_period, np.asarray(translation, dtype=float)
 
 
-def _periodic_phase_groups(
-    phases: np.ndarray,
-    *,
-    tolerance_fractional: float,
-) -> list[list[int]]:
-    if phases.size == 0:
-        return []
-    order = np.argsort(phases, kind="mergesort")
-    groups: list[list[int]] = []
-    current = [int(order[0])]
-    start = float(phases[order[0]])
-    for index in order[1:]:
-        idx = int(index)
-        if float(phases[idx]) - start <= tolerance_fractional:
-            current.append(idx)
-        else:
-            groups.append(current)
-            current = [idx]
-            start = float(phases[idx])
-    groups.append(current)
-    if len(groups) > 1:
-        first = groups[0]
-        last = groups[-1]
-        wrap_span = float(phases[first[-1]]) + 1.0 - float(phases[last[0]])
-        if wrap_span <= tolerance_fractional:
-            groups[0] = last + first
-            groups.pop()
-    return groups
-
-
-def _periodic_layer_phase(phases: np.ndarray, indices: list[int]) -> float:
-    values = np.asarray([phases[index] for index in indices], dtype=float)
-    reference = float(values[0])
-    unwrapped = values.copy()
-    unwrapped[unwrapped - reference > 0.5] -= 1.0
-    unwrapped[reference - unwrapped > 0.5] += 1.0
-    return float(np.mean(unwrapped) % 1.0)
+def _periodic_layer_images(
+    normal_coordinates: np.ndarray,
+) -> tuple[float, np.ndarray, tuple[float, float]]:
+    """Choose site images in the layer whose mean phase is in [0, 1)."""
+    periods = np.floor(normal_coordinates)
+    values = normal_coordinates % 1.0
+    # Group sites arrive in cyclic order along their selected arc. Follow
+    # that arc even when it spans more than half a short stacking period.
+    offsets = (values < values[0]).astype(int)
+    unwrapped = values + offsets
+    mean = float(np.mean(unwrapped))
+    phase = mean % 1.0
+    layer_period = np.floor(mean)
+    if phase == 1.0:
+        phase = 0.0
+        layer_period += 1
+    bounds = (float(unwrapped[0] - mean), float(unwrapped[-1] - mean))
+    return phase, offsets - layer_period - periods, bounds
 
 
 def _extract_decorated_periodic_layers(
     block: Atoms,
     *,
     layer_tolerance_A: float,
+    stacking_tolerance_frac: float = 1e-8,
+    symmetry_operations: Iterable[np.ndarray] | None = None,
 ) -> tuple[tuple[DecoratedPeriodicLayer, ...], float, np.ndarray]:
     """Extract decorated layers from one exact periodic stacking repeat."""
 
@@ -247,18 +236,36 @@ def _extract_decorated_periodic_layers(
     if len(symbols) != positions.shape[0] or not symbols:
         raise ValueError("periodic block must contain labelled atoms")
     normal, normal_period, stacking_translation = _surface_frame(cell)
-    phases = np.mod((positions @ normal) / normal_period, 1.0)
-    groups = _periodic_phase_groups(
+    normal_coordinates = (positions @ normal) / normal_period
+    phases = np.mod(normal_coordinates, 1.0)
+    partitions = periodic_layer_partitions(
         phases,
-        tolerance_fractional=tolerance / normal_period,
+        period_A=normal_period,
+        tolerance_A=tolerance,
     )
+    if len(partitions) > 1 and not certify_equivalent_partitions(
+        partitions, cell=cell, positions=positions, symbols=symbols,
+        normal=normal,
+        operations=(np.eye(2, dtype=int),) if symmetry_operations is None else symmetry_operations,
+    ):
+        raise LayerPartitionError(
+            f"Ambiguous termination layers at Cartesian tolerance {tolerance:g} Å. "
+            f"{len(partitions)} optimal cyclic partitions have no certified equivalence "
+            "of the ordered decorated faces."
+        )
+    groups = partitions[0]
     surface_columns = np.column_stack([cell[0], cell[1]])
+    lateral_image_step = stacking_translation - np.rint(stacking_translation)
+    # The declared stacking tolerance treats an order-one step as a surface
+    # lattice translation. Its lateral contribution is zero modulo that lattice.
+    if np.max(np.abs(lateral_image_step)) <= stacking_tolerance_frac:
+        lateral_image_step = np.zeros(2)
     decorated: list[DecoratedPeriodicLayer] = []
     for group in groups:
-        phase = _periodic_layer_phase(phases, group)
+        phase, image_offsets, bounds = _periodic_layer_images(normal_coordinates[list(group)])
         counts = Counter(symbols[index] for index in group)
         atoms: list[DecoratedLayerAtom] = []
-        for index in group:
+        for index, image_offset in zip(group, image_offsets, strict=True):
             position = positions[index]
             parallel = position - float(np.dot(position, normal)) * normal
             uv, _residuals, rank, _singular = np.linalg.lstsq(
@@ -268,6 +275,9 @@ def _extract_decorated_periodic_layers(
             )
             if rank != 2:
                 raise ValueError("surface basis is rank deficient")
+            # Apply the projection of the same full stacking vector used to
+            # unwrap the height. Its integer in-plane part vanishes modulo one.
+            uv += image_offset * lateral_image_step
             atoms.append(
                 DecoratedLayerAtom(
                     symbol=str(symbols[index]),
@@ -281,6 +291,7 @@ def _extract_decorated_periodic_layers(
                 atom_indices=tuple(sorted(int(index) for index in group)),
                 composition=_format_layer_composition(counts),
                 stoichiometry=tuple(sorted(counts.items())),
+                normal_bounds_frac=bounds,
                 atoms=tuple(
                     sorted(
                         atoms,
@@ -342,8 +353,8 @@ def _identity_metadata(
         "bottom_composition": bottom_layer.composition,
         "top_stoichiometry": top_layer.stoichiometry,
         "bottom_stoichiometry": bottom_layer.stoichiometry,
-        "termination_identity_version": TERMINATION_IDENTITY_VERSION,
-        "termination_identity_scheme": TERMINATION_IDENTITY_SCHEME,
+        "termination_identity_version": termination_class.top_identity["version"],
+        "termination_identity_scheme": termination_class.top_identity["scheme"],
         "termination_identity": termination_class.top_identity,
         "termination_top_identity": termination_class.top_identity,
         "termination_bottom_identity": termination_class.bottom_identity,
@@ -407,6 +418,35 @@ def identify_unique_terminations(
     return candidates
 
 
+def _explicit_gap(
+    bulk: Bulk,
+    result: OrientedSlabResult,
+    hkl: tuple[int, int, int],
+    cut_phase: float,
+) -> tuple[float, float, float]:
+    """Resolve a conventional phase to the representative of one empty gap."""
+    cell = result.block.get_cell().array
+    normal, period, _ = _surface_frame(cell)
+    spacing = interplanar_spacing_A(bulk.conv_cell, hkl)
+    offset = result.normal_origin_A
+    requested = ((cut_phase * spacing - offset) / period) % 1.0
+    occupied = ((result.block.positions @ normal) / period) % 1.0
+    distance = (occupied - requested) % 1.0
+    after = int(np.argmin(distance))
+    before = int(np.argmax(distance))
+    tolerance = max(1e-8, layer_roundoff_A(period))
+    if min(distance[after], 1.0 - distance[before]) * period <= tolerance:
+        raise ValueError(
+            f"cut_phase is within {tolerance:g} Å of an occupied plane. "
+            "Choose a phase inside an empty gap."
+        )
+    start = float(occupied[before])
+    width = (float(occupied[after]) - start) % 1.0 or 1.0
+    mid = (start + 0.5 * width) % 1.0
+    conventional_mid = (((offset + mid * period) % period) / spacing) % 1.0
+    return mid, conventional_mid, tolerance
+
+
 def _analyze_terminations(
     bulk: Bulk,
     hkl: tuple[int, int, int],
@@ -419,15 +459,10 @@ def _analyze_terminations(
     surface_symprec: float | None = None,
     surface_angle_tolerance: float = 1e-8,
     surface_metric_tolerance: float = 1e-5,
+    cut_phase: float | None = None,
 ) -> tuple[OrientedSlabResult, list[dict[str, Any]]]:
     """One periodic step and all registered cuts, independent of size."""
     result = _repeated_block(bulk, hkl, None, 1, reduce_inplane=True)
-    periodic_layers, normal_period, stacking_translation = (
-        _extract_decorated_periodic_layers(
-            result.block,
-            layer_tolerance_A=tolerance,
-        )
-    )
     resolved_symprec = (
         getattr(bulk, "symprec", 1e-5) if surface_symprec is None else surface_symprec
     )
@@ -439,6 +474,20 @@ def _analyze_terminations(
         metric_tolerance=surface_metric_tolerance,
     )
     symmetry_operations = symmetry_resolution.operations
+    explicit = None if cut_phase is None else _explicit_gap(bulk, result, hkl, cut_phase)
+    if explicit is not None:
+        # An explicit gap needs only to distinguish occupied planes at
+        # numerical precision. It does not depend on a thicker layer grouping.
+        tolerance = explicit[2]
+    try:
+        periodic_layers, normal_period, stacking_translation = _extract_decorated_periodic_layers(
+            result.block,
+            layer_tolerance_A=tolerance,
+            stacking_tolerance_frac=stacking_tolerance_frac,
+            symmetry_operations=symmetry_operations,
+        )
+    except LayerPartitionError as exc:
+        raise LayerPartitionError(f"Miller indices {tuple(hkl)}. {exc}") from exc
     try:
         stacking_order = stacking_translation_order(
             stacking_translation,
@@ -453,6 +502,12 @@ def _analyze_terminations(
     normal_repeat = primitive_normal_repeat(
         bulk.prim_cell.T, result.transforms.miller_primitive,
     )
+    root_layer_index = None
+    if explicit is not None:
+        root_layer_index = max(
+            range(len(periodic_layers)),
+            key=lambda i: (periodic_layers[i].phase - explicit[0]) % 1.0,
+        )
     classes = enumerate_decorated_termination_classes(
         periodic_layers,
         stacking_translation_frac=stacking_translation,
@@ -465,8 +520,9 @@ def _analyze_terminations(
         position_tolerance_frac=position_tolerance_frac,
         stacking_tolerance_frac=stacking_tolerance_frac,
         max_stacking_order=max_stacking_order,
+        root_layer_index=root_layer_index,
     )
-    return result, [
+    candidates = [
         _identity_metadata(
             item,
             layers=periodic_layers,
@@ -481,6 +537,10 @@ def _analyze_terminations(
         )
         for item in classes
     ]
+    if explicit is not None:
+        (candidate,) = candidates
+        candidate.update(shift=0, cut_fractional=explicit[0], cut_phase=explicit[1])
+    return result, candidates
 
 
 def _candidate_for_shift(
@@ -639,13 +699,16 @@ def _build_terminations(
     sizing: _SlabSizing,
     *,
     termination_shift: int | None = None,
+    cut_phase: float | None = None,
     vacuum: float = 10.0,
     reduce_inplane: bool = True,
     center_slab: bool = True,
     **classification: Any,
 ) -> list[EnumeratedTermination]:
     """Build one periodic block per distinct count and retain canonical order."""
-    one, candidates = _analyze_terminations(bulk, hkl, **classification)
+    if cut_phase is not None and termination_shift is not None:
+        raise ValueError("Choose an explicit cut_phase or an automatic termination_shift.")
+    one, candidates = _analyze_terminations(bulk, hkl, cut_phase=cut_phase, **classification)
     if termination_shift is not None:
         candidates = [_candidate_for_shift(candidates, termination_shift)]
     step = candidates[0]["normal_period_A"]
@@ -674,7 +737,9 @@ def _build_terminations(
             shift = item["shift"]
             cut = item["cut_fractional"]
             size = sizes[shift]
-            shifted, measured = _measure_cut(one, result, cut, repeat_count=count)
+            shifted, measured = _measure_cut(
+                one, result, cut, repeat_count=count, require_empty_gap=cut_phase is not None,
+            )
             if not sizing.accepts(size, measured, shift=shift):
                 if not sizing.exact_closure:
                     missed = group

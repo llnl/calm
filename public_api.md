@@ -80,7 +80,7 @@ to inspect space and dependencies before permanently retiring names.
 | calm.Surface | class | results | A realized, detached finite slab derived from one bulk ``Material``. |
 | calm.SurfaceCollection | class | results | Small immutable ordered result sequence from surface generation. |
 | calm.preview_thickness | function | science | Compare finite, exactly closing and shared slab sizes for each registered cut. |
-| calm.generate_surfaces | function | science | Generate every baseline decorated termination as standalone surfaces. |
+| calm.generate_surfaces | function | science | Generate distinct terminations or select an empty gap by `cut_phase` in the standardized conventional cell. |
 | calm.search_interfaces | function | science | Search two ordered Surface snapshots using CALM's coupled-v2 kernel. |
 | calm.search_orientations | function | science | Search an ordered list of Miller pairs or the product of two Miller lists. |
 | calm.OrientationSweep | class | results | Inspect ordered pair outcomes and compare retained matches across orientations. |
