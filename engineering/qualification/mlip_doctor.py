@@ -98,15 +98,32 @@ def direct(args):
         factory = getattr(pretrained, args.head or "", None)
         if factory is None:
             raise ValueError(f"Unknown Orb architecture {args.head!r}")
+        import torch
+
         model, adapter = factory(
-            weights_path=str(args.checkpoint), device=args.device, compile=False
+            weights_path=str(args.checkpoint),
+            device=args.device,
+            compile=False,
+            # Match the worker: the default reduced-precision matmul mode is
+            # inert on CPU but moves accelerator energies by ~3e-03 eV.
+            precision="float32-highest",
         )
-        return ORBCalculator(model, adapter, device=args.device)
+        edges = {}
+        if args.device.startswith("cuda") and torch.version.hip is not None:
+            # Orb's default graph builder indexes warp's CUDA device list, which
+            # is empty under ROCm even though torch reports device type "cuda".
+            edges["edge_method"] = "knn_brute_force"
+        return ORBCalculator(model, adapter, device=args.device, **edges)
     if args.family == "matgl":
         import matgl
         from matgl.ext.ase import PESCalculator
 
-        return PESCalculator(matgl.load_model(args.checkpoint), stress_unit="eV/A3")
+        # load_model returns a CPU model and PESCalculator takes no device
+        # argument, so without this move the oracle silently stays on CPU and
+        # a GPU run compares an accelerator worker against a CPU reference.
+        return PESCalculator(
+            matgl.load_model(args.checkpoint).to(args.device), stress_unit="eV/A3"
+        )
     raise ValueError(args.family)
 
 
@@ -149,6 +166,14 @@ def main():
     parser.add_argument("--dtype", default="float64")
     parser.add_argument("--head")
     parser.add_argument("--stress", action="store_true")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=120.0,
+        help="Seconds allowed for each worker exchange. Raise it when the "
+        "worker prefix imports slowly, for example from a shared parallel "
+        "filesystem: a slow import is not a failed one.",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--adhesion", action="store_true")
     mode.add_argument(
@@ -176,6 +201,7 @@ def main():
         device=args.device,
         dtype=args.dtype,
         head=args.head,
+        timeout=args.timeout,
     )
     print(json.dumps(potential.to_spec(), sort_keys=True), flush=True)
     calc = potential.calculator()
@@ -214,7 +240,10 @@ def main():
             "--direct",
         ],
         check=True,
-        timeout=120,
+        # The oracle re-runs this script inside the worker prefix, so it pays
+        # the same import cost the worker channel just paid. One flag has to
+        # cover both deadlines or raising the channel timeout changes nothing.
+        timeout=args.timeout,
         text=True,
         stdout=subprocess.PIPE,
         env=env,
