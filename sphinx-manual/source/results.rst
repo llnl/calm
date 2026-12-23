@@ -2,6 +2,7 @@ Structures and calculation results
 ==================================
 
 * :doc:`Lattice matching <matching>` for selecting a candidate.
+* :doc:`Read an interface result <read-results>` for interpreting bounds, contacts and exact occurrences.
 * :doc:`Interface construction and refinement <building>` for building and inspecting the result.
 * :doc:`Work of adhesion <adhesion>` for a converged energy workflow.
 

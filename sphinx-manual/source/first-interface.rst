@@ -4,6 +4,7 @@ Save and recover an exact lattice match
 Recover the exact LiF(100)/Li₂O(100) match from :doc:`getting-started`.
 In this unrelaxed 88-atom cell, LiF faces oxygen inside the cell and lithium
 across the periodic boundary. Both gaps start at 1.5 Å.
+See :doc:`read-results` to interpret the frames, contacts and saved selection.
 
 .. figure:: _static/figures/tutorials/first-interface-cell.svg
    :alt: A wireframe encloses a 40-atom LiF slab below a 48-atom Li₂O slab. Oxygen faces LiF at the interior contact. Lithium terminates the top of the oxide.

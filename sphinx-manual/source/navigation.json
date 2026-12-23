@@ -53,6 +53,10 @@
       "Candidate selection and search limits"
     ],
     [
+      "read-results",
+      "Read an interface result"
+    ],
+    [
       "plotting",
       "Plotting and linked selection"
     ],

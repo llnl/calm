@@ -31,9 +31,9 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 - [x] **RC-03 · Match identity and search status** (search reviewer). See the [exact pairing and search status audit](#rc-02a-and-rc-03-audit-evidence).
 - [x] **RC-04a · Two-contact geometry and energetics** (interface reviewer). See the [ordered geometry and reference-energy oracle](#rc-04a-and-rc-04b-audit-evidence).
 - [x] **RC-04b · Exact candidate and protective failures** (persistence reviewer). See the [fresh-process replay and protective checks](#rc-04a-and-rc-04b-audit-evidence).
-- [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). Add one short result-reading page, anchored to the asymmetric example, and link to it from the relevant tutorial and API entries. Explain frames, both contacts, strain versus mismatch, what was searched or deduplicated, and what geometry cannot say about stability. Distinguish geometry invariants, numerical tolerances, and provenance-bearing IDs. Ask a willing computational materials scientist unfamiliar with CALM to shortlist a non-LiF/Li₂O case, explain the decision, and export that candidate. Record the confusion they encounter; repair blocking instructions, not the entire manual. If a representative reader is unavailable, report that evidence gap and get a maintainer disposition; don't count an author-run tutorial as reader validation.
+- [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). The [result-reading guide](../sphinx-manual/source/read-results.rst) is ready. A computational materials scientist unfamiliar with CALM still needs to use the guide to select, explain and export the Mg/ZnO hollow-site match. Record elapsed time, confusion, extra code and any blockers. The author replay and independent technical review establish the exercise's expected result. The reader gate remains open until reader evidence or a maintainer disposition is recorded.
 
-- [ ] **RC-05a · Runnable examples**. From each script directory in a disposable copy, use the installed candidate wheel without checkout imports. Verify the Cu/Ni shortlist, both contacts, exact export and fresh-process recovery, ordered orientation scopes, remaining scripts and missing or partial input guidance. Record absent research prerequisites separately. Require a first-time scientist’s walkthrough as in RC-05.
+- [ ] **RC-05a · Runnable examples**. The [installed script replay](#rc-05a-and-rc-05b-audit-evidence) is complete. The first-time scientist’s walkthrough remains open under RC-05.
 - [x] **RC-05b · Console readability**. See the [installed lesson and console evidence](#rc-05a-and-rc-05b-audit-evidence).
 
 ### P2: qualify and decide
@@ -276,6 +276,20 @@ SPGLIB_OLD_ERROR_HANDLING=False OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg python -m 
 ```
 
 ### RC-05a and RC-05b audit evidence
+
+The [interpretation guide](../sphinx-manual/source/read-results.rst)
+links the asymmetric LiF/Li₂O contacts to the Mg/ZnO strain and
+occurrence checks. The installed reader-task replay used an 80-atom
+budget, index bound eight and a 2% mismatch cutoff for the 1% per-side
+limit at the midpoint. It recovered two tied 12-atom occurrences,
+selected the Mg hollow from the projected neighbors and verified
+the exact POSCAR. The corresponding 1% mismatch search completed
+empty. The task card and answer key are held separately for the
+independent walkthrough. The technical review checked the frame,
+the shared-partition strain limit and the energy normalization.
+The focused documentation and geometry suite passed 38 checks
+per macOS interpreter on Python 3.11 and 3.12. Strict Sphinx passed
+and verified 6,362 local references.
 
 The technical installed replay for RC-05a passed all 26 standard scripts
 (13 numbered lessons and 13 recipes) in copied script directories.
