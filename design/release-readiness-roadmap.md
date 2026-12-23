@@ -18,7 +18,7 @@ The approved **2.0.0** version reflects breaking public workflow and project-for
 
 Inspect existing coverage first; add missing cases only. Use analytic, Cartesian, or independent expectations rather than CALM goldens alone. Record the tested SHA and get one independent reviewer for consequential changes.
 
-- [ ] **RC-02a · Frame and cut** (crystallography reviewer). One skew or centered crystal with an independently known Cartesian plane normal. Under a valid basis change, transform signed Miller indices consistently and compare physical invariants: normal direction, right-handed frame, retained species/sites and periodic motif. Include normal reversal and a seam case. Distinguish an arbitrary drawing orientation from physical rotation or a reversed cut. Reuse the existing finite-cut oracle and its public refusal controls; do not expand classifiable cuts.
+- [x] **RC-02a · Frame and cut** (crystallography reviewer). See the [signed-frame audit](#rc-02a-and-rc-03-audit-evidence) and the [finite-cut oracle](#rc-02c-audit-evidence).
 - [x] **RC-02b · Mismatch and partition** (lattice-math reviewer). See the [skew-cell oracle and strain-objective results](#rc-02b-audit-evidence).
 - [x] **RC-02c · Independent cut and correspondence oracles** (crystallography and lattice-math review). See the [tested domains, oracles and results](#rc-02c-audit-evidence).
   1. Reproduce layer grouping through the public API on a synthetic P1 `Atoms("CuNiAg", scaled_positions=[[.10,.12,.10],[.32,.29,.14],[.61,.67,.50]], cell=[4,5,6], pbc=True)`. With `miller=(0,0,1), layers=1, vacuum=4`, check the reported two cuts against three distinct height planes. The Cu/Ni separation is 0.24 Å. Use independent Cartesian cuts at the 0.3 Å threshold and across the periodic seam. Decide whether cuts refer to individual planes or physical layer groups and expose or report the applicable tolerance.
@@ -28,7 +28,7 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
   5. Check finite-slab versus bounded-stacking classification and the exclusions in molecular-cut diagnostics. General oblique coverage and molecule-aware cleavage remain future work under [F02](future-release-roadmap.md#f02) and [R01](future-release-roadmap.md#r01).
 
   The audit resolved two supported termination defects. The approved `cut_phase` selector preserves access to specific physical cuts alongside automatic grouping. The bounded gauge policy remains in use. Release qualification proceeds under RC-06a and RC-06b.
-- [ ] **RC-03 · Match identity and search status** (search reviewer). Hand-classify one small fixture: equivalent basis, common repetition, and a distinct correspondence with equal area or metric. Check which records collapse and which remain selectable, plus the distinction between admitted and retained. Verify completed/no match, retention cap including zero, and incomplete with diagnostic. Keep the bounded Bravais oracle; it does not certify deduplication or unrestricted completeness.
+- [x] **RC-03 · Match identity and search status** (search reviewer). See the [exact pairing and search status audit](#rc-02a-and-rc-03-audit-evidence).
 - [ ] **RC-04a · Two-contact geometry and energetics** (interface reviewer). Build an ordered asymmetric bicrystal with unequal gaps and fractional registry shift. Independently check both contacts, including across the boundary, species and periodic distances, area, and shift convention. Use known energies for a check of sign, reference state and eV/Å²-to-J/m² conversion. A `2A` normalization yields a mean, not an individual contact energy. Include a control that fails if A and B are silently swapped.
 - [ ] **RC-04b · Exact candidate and protective failures** (persistence reviewer). Save, fresh-process reopen, and export the chosen occurrence; check lineage, cell, positions, species/order, and replay under the declared contract. Reuse corruption and incompatible-project checks. Retain the public refusal for unsupported oblique classification and the diagnostic-only handling of declared severed molecular bonds; do not add topology inference or automatic repair.
 - [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). Add one short result-reading page, anchored to the asymmetric example, and link to it from the relevant tutorial and API entries. Explain frames, both contacts, strain versus mismatch, what was searched or deduplicated, and what geometry cannot say about stability. Distinguish geometry invariants, numerical tolerances, and provenance-bearing IDs. Ask a willing computational materials scientist unfamiliar with CALM to shortlist a non-LiF/Li₂O case, explain the decision, and export that candidate. Record the confusion they encounter; repair blocking instructions, not the entire manual. If a representative reader is unavailable, report that evidence gap and get a maintainer disposition; don't count an author-run tutorial as reader validation.
@@ -73,6 +73,80 @@ The independent reader exercise in RC-05 is open.
 ### Candidate checkout when this plan was added
 
 The integration branch was at `2a4ebf0` when this plan was added. The RC-01c fix is independently reviewed in an isolated, **uncommitted** patch on that base; the primary branch is unchanged. On Mac the new regression changed from 2 failures and 1 pass to 3 passes; 20 API/caller tests, 140 matching/codec/figure checks and 11 historical fixed-input vectors passed. The historical SVG, match-score and live-ID failures did not reproduce on that Mac candidate. Linux on the exact patched candidate remains unverified. Integrate deliberately and qualify before checking off the gate.
+
+### RC-02a and RC-03 audit evidence
+
+The [signed-frame test](../tests/public/test_signed_frame_rc02a.py)
+uses a decorated skew P1 cell with ASE rows (4, 0, 0), (0.65, 5, 0)
+and (1.2, 0, 6) Å. For row-basis change M, the signed Miller column
+transforms as M h. The input and rotated Cartesian normals agree with
+the slab frame computed from the public cut. The rotation is proper,
+both lateral rows lie in the signed plane, and the two-layer motif
+matches direct integer image lifts at an absolute tolerance of
+2 × 10⁻⁸ in the compared units. The test reverses the normal, compares
+both sides of the source phase seam, and cuts on either side of one
+occupied plane to move its species through the full tilted stacking
+image. It checks the ordered faces and all six sites. Qualification
+also reran the existing finite-cut,
+centered-cell and unsupported-stacking controls.
+
+For the [match identity test](../tests/public/test_match_identity_rc03.py),
+both primitive nets are 4 Å squares. Distinct labels anchor a
+three-site motif on each side. No nonidentity square point operation
+preserves its relative site vectors modulo integer translations. With
+integer maps A and B, the exact zero-strain relation Q = B A⁻¹ is a
+proper square rotation. Its first column (x/q, y/q) satisfies
+x² + y² = q² with q dividing det(A). Entries of QᵀQ − I are multiples
+of 1/det(A)². The smallest nonzero entry magnitude at these indices
+is at least 1/25, above the metric deviation allowed by the
+10⁻¹⁰ principal-strain tolerance. At index at most five, the four
+quarter-turns and eight signed permutations of (3/5, 4/5) exhaust the
+distinct rational rotation relations. The former appear at index one
+with six atoms and the latter require the index-five congruence
+sublattice and 30 atoms. A common unimodular basis change preserves Q
+and the gcd of the six two-row minors. A common determinant-two repeat
+preserves Q and doubles that gcd. The solver retained four classes at
+indices one and two, then twelve at index five, with the expected
+repeat provenance and four tied Pareto members. The undecorated
+control collapses the same relations into two symmetry classes.
+Each retained build preserves the signed placement of its repeated
+species and the separate 2.1 and 2.3 Å contact gaps.
+
+Public and project searches agreed on 12 admitted and 12 retained,
+caps of one and zero with 12 admitted, and a completed 0/0 pair whose
+area ratio 11/10 cannot be compensated within the tested bounds. An
+excessive strain request gave an incomplete enumeration diagnostic
+with unknown counts and wrote no completed binding. A corrected
+request saved successfully under the same study name. Reopening
+reused completed and empty pairs, preserved exact signed maps and
+ordered selection entries with a repeated occurrence, and recomputed
+the front for a filtered complete population. This audit covers the
+tested finite correspondence and supported cut domains. No production
+correction was indicated at base `48acd21`.
+
+On macOS arm64 the affected suite passed 280 checks on each of
+Python 3.11.18 and 3.12.16, with zero skips. Following independent
+review, the revised and expanded oracle cases passed 13 checks on
+each version, including the occupied-plane straddle, signed
+index-five placement and right-handed slab area vector. Architecture,
+public API documentation and repository contracts passed 100 checks.
+Strict Sphinx passed and verified 6,218 local references.
+From the checkout, run the affected suite and repeat the first two
+selectors after changing the oracles.
+
+```sh
+SPGLIB_OLD_ERROR_HANDLING=False OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg python -m pytest -q -ra \
+  tests/public/test_match_identity_rc03.py tests/public/test_signed_frame_rc02a.py \
+  tests/public/test_cross_bravais_oracle.py tests/public/test_oblique_cut_oracle.py \
+  tests/public/test_surface_matching_synthetic_guardrails.py \
+  tests/interface/test_matching_pair_identity.py tests/interface/test_equal_square_coupled_oracle.py \
+  tests/interface/test_coupled_matching_audit.py \
+  tests/unit/interface/test_standalone_interface_search_m02b.py \
+  tests/unit/interface/test_candidate_retention_m02c2.py tests/unit/interface/test_orientation_sweep.py \
+  tests/unit/project/test_orientation_studies.py tests/unit/project/test_selections_p04.py \
+  tests/unit/project/test_snapshot_content_vectors.py tests/unit/slab/test_explicit_cut.py \
+  tests/unit/interface/test_scientific_reporting.py
+```
 
 ### RC-02b audit evidence
 
