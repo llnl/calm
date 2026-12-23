@@ -10,8 +10,8 @@ The approved **2.0.0** version reflects breaking public workflow and project-for
 
 ### P0: freeze the supported scope
 
-- [ ] **RC-01a · Compatibility ledger** (lead; API/docs reviewer). Compare v1.0.0 with the candidate. List breaks in calls, defaults, CLI and saved projects. Contrast the tagged tutorial with [the new example](../examples/recipes/ionic_interface.py): porting guide, not a parity test (vacuum-bearing versus periodic two-contact geometry). Verify an authentic disposable legacy project is rejected unchanged. Preserve originals; export using the old environment if needed and rebuild in a fresh project.
-- [ ] **RC-01b · Environment decision** (maintainer). Confirm the supported platforms, dependency floors, backends and exclusions from the candidate's [package metadata](../pyproject.toml) and the qualification results. The candidate requires Python 3.11–3.12 and pins `spglib==2.8.0` for science workflows. Qualification targets macOS arm64 and Linux x86-64. [PR #11](https://github.com/llnl/calm/pull/11) closed unmerged. Its proposed floors and evidence are historical.
+- [x] **RC-01a · Compatibility ledger**. The [migration guide](../sphinx-manual/source/migration.rst) compares the tagged tutorial and ports it to the two-contact workflow. See the [authentic legacy refusal and replay](#rc-01a-and-rc-01b-audit-evidence).
+- [x] **RC-01b · Environment decision**. The [installation guide](../sphinx-manual/source/install.rst) records the approved Python, platform and package scope. Exact release artifact and environment checks remain under RC-06a.
 - [x] **RC-01c · Restore the public exception contract**. Commit `8eae839` consolidates the shared exception base in [calm/exceptions.py](../calm/exceptions.py). The [public catch regression](../tests/unit/test_exceptions.py) covers representative subclasses.
 
 ### P1: prove the scientific and user contracts
@@ -59,6 +59,55 @@ pooled memberships. Include partial scopes, coincident selections and exact
 build/export checks. Source checks alone do not qualify the artifacts.
 
 ## Historical evidence
+
+### RC-01a and RC-01b audit evidence
+
+The port compares `v1.0.0` (`682e09641b7085423a8186930d61368992214501`)
+with the RC-01 changes on `d8c63ff606658b341bfd82e4356d2fff30754a28`.
+In scratch space, extract the tagged `calm` and `examples` with
+`git archive v1.0.0 calm examples`. Put that tree on `PYTHONPATH` and
+run `python examples/tutorials/first_interface.py --work-dir LEGACY`.
+The tagged API reopened `LEGACY/first-interface.calm` and recovered the
+built model with a 1.5 Å contact and 15 Å boundary vacuum. Its database
+reported the legacy `v2.0.0` schema marker.
+
+From an isolated candidate wheel installation, default writable,
+existing-only, read-only and CLI summary opens refused copies of the legacy
+project. The directory listing and SHA-256 of all five study files were
+unchanged. The CLI returned JSON and exit status 2. The refusal now directs
+users to the original CALM version and a separate directory for a new
+study. Only the refusal messages changed. The existing
+[storage regression](../tests/unit/project/test_snapshot_storage_m06a.py)
+covers databases with and without retained artifacts. The port ran from the
+installed wheel on macOS arm64 with Python 3.11.18 and 3.12.16. Both runs
+reopened the chosen occurrence from 60 matches and verified an 88-atom
+POSCAR with two 1.5 Å contacts. This checks the port's new geometry and exact
+replay. The 1.0 vacuum-bearing build has a different boundary condition.
+
+The [wheel metadata source](../pyproject.toml),
+[Conda package recipe](../conda-recipe/meta.yaml) and
+[source environment](../environments/calm.yml) agree on CPython 3.11–3.12
+and the seven runtime dependencies. ASE starts at 3.25 and spglib is
+exactly 2.8.0. [PR #11](https://github.com/llnl/calm/pull/11) closed
+unmerged. Its proposed floors are historical. Earlier wheel and sdist
+checks on macOS arm64 and Linux x86-64 exercised current and minimum
+dependencies. The local serial LAMMPS LJ, EAM, Cu neural single-point
+and Cu/Ni EAM adhesion evidence used ASE 3.30 and specific fixtures.
+See the [provider matrix](../engineering/qualification/provider-matrix.json)
+for backend limits. RC-06a still requires the exact release revision
+and rebuilt artifacts, including fresh Linux Conda runtime lanes on
+both Python versions. Recipe and payload verification alone leave those
+runtime checks open.
+
+The focused pytest run passed 108 cases on each macOS interpreter,
+including storage, CLI, environment and Conda contracts, documentation
+contracts and the protected root README. The source environment and
+Conda recipe checkers passed on both interpreters. The strict Sphinx
+build on 3.12 passed, including 6,363 local links, anchors and assets.
+Independent review checked the tagged API mapping, the refusal evidence
+and the support scope.
+
+### Earlier development evidence
 
 The pushed baseline for this teaching pass is `2ba2923f541c4f79842e919c7cc4e43483a2308e`.
 It includes the anchored representative policy (`dfe05f2`), portable scientific
