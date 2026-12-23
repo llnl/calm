@@ -157,12 +157,27 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         path = Path(checkpoint).expanduser().resolve(strict=True)
         model, serialization, task = _worker.digest(path), "fairchem-inference", "omat"
     elif family == "nequip":
-        if device != "cpu" or dtype not in ("float32", "float64") or head is not None:
+        # cpu and cuda. ROCm presents AMD GPUs through torch.cuda. Unlike the
+        # other families the artifact here is compiled, and nequip bakes the
+        # target device into it: a file built for one device is a different
+        # artifact from one built for another. Its embedded metadata records
+        # model_dtype, r_max, num_types and type_names but NOT the device, so
+        # this check cannot confirm the pairing from the file. The two builds
+        # hash differently, so they are distinct identities, and the worker
+        # verifies the loaded calculator's device after construction; supply
+        # the artifact compiled for the device being requested.
+        if (
+            device not in ("cpu", "cuda")
+            or dtype not in ("float32", "float64")
+            or head is not None
+        ):
             raise CalculatorSpecError(
-                "NequIP requires cpu, a compiled model dtype and no head."
+                "NequIP requires cpu or cuda, a compiled model dtype and no head."
             )
         if not checkpoint or not str(checkpoint).endswith(".nequip.pth"):
-            raise CalculatorSpecError("Supply a CPU TorchScript .nequip.pth file.")
+            raise CalculatorSpecError(
+                "Supply a TorchScript .nequip.pth file compiled for this device."
+            )
         path = Path(checkpoint).expanduser().resolve(strict=True)
         from ase.data import atomic_numbers
 
