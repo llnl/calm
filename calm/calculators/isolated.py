@@ -189,9 +189,17 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 )
         model, serialization, task = _worker.digest(path), "nequip-torchscript", "ase"
     elif family in ("mace", "chgnet", "sevennet"):
-        if device not in ("cpu", "mps") or dtype not in ("float32", "float64"):
+        # cpu, mps and cuda. ROCm presents AMD GPUs through torch.cuda, so one
+        # device string covers both vendors. The worker already constructs these
+        # three with the device it is handed and then checks that the loaded
+        # parameters landed on it, so admitting the name is the whole change;
+        # _worker.py is untouched and adapter_sha256 is unaffected.
+        if device not in ("cpu", "mps", "cuda") or dtype not in (
+            "float32",
+            "float64",
+        ):
             raise CalculatorSpecError(
-                f"{family} requires cpu or mps with float32 or float64."
+                f"{family} requires cpu, mps or cuda with float32 or float64."
             )
         if device == "mps" and dtype != "float32":
             raise CalculatorSpecError("MPS requires float32")
