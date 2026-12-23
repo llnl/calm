@@ -1,0 +1,18 @@
+# CALM rejects cuda for this family (calculators/isolated.py accepts only
+# cpu or mps), so this pins the CPU build explicitly. A bare torch==X pin
+# resolves to the default index's CUDA wheel on linux-x86_64, which would
+# add gigabytes of unusable device code to a worker that can never use it.
+name: calm-worker-sevennet
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - ase==3.26.0
+      - torch==2.8.0+cpu
+      - sevenn==0.13.0
