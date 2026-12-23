@@ -1,0 +1,25 @@
+# ROCm build for compiled NequIP/Allegro artifacts. ROCm presents AMD GPUs
+# through torch.cuda.
+#
+# These pins are deliberately older than nequip-osx-arm64.yml. A compiled
+# artifact is tied to the versions that produced it - upstream says to keep the
+# original package and compiler versions with the compiled file - so this recipe
+# names the environment the cuda artifact in use was compiled against
+# (torch 2.7.0+rocm6.3, nequip 0.19.0), not the newest pins. Recompile before
+# raising them.
+name: calm-worker-nequip-rocm
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - --index-url https://download.pytorch.org/whl/rocm6.3
+      - --extra-index-url https://pypi.org/simple
+      - numpy==2.4.6
+      - scipy==1.18.0
+      - ase==3.29.0
+      - torch==2.7.0+rocm6.3
+      - nequip==0.19.0
+      - nequip-allegro==0.8.3

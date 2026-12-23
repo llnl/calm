@@ -27,6 +27,7 @@ REQUIRED_FILES = (
     "environments/workers/mace-osx-arm64.yml",
     "environments/workers/matgl-linux-x86_64.yml",
     "environments/workers/mattersim-linux-x86_64.yml",
+    "environments/workers/nequip-linux-x86_64-rocm.yml",
     "environments/workers/nequip-osx-arm64.yml",
     "environments/workers/orb-linux-x86_64.yml",
     "environments/workers/sevennet-linux-x86_64-rocm.yml",
