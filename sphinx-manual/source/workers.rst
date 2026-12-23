@@ -466,6 +466,55 @@ recursive digest of the model directory, which refuses symlinks.
 
 .. _sec-workers-other-frameworks-to-evaluate:
 
+CPU-only worker families on Linux x86-64
+----------------------------------------
+
+CHGNet, MACE and SevenNet are registered worker families whose recipes shipped only for ``osx-arm64``. They now have ``linux-x86_64`` recipes, built and measured on this platform. They carry no GPU row because CALM does not offer them one: ``calculators/isolated.py`` accepts only ``cpu`` or ``mps`` for these three and rejects ``cuda`` before any backend is reached. For these families the gap is in the validation layer rather than the environment, so no accelerator evidence can be taken without widening that contract first.
+
+For the same reason the recipes pin ``torch==2.8.0+cpu`` from the PyTorch CPU index rather than the bare ``torch==2.8.0`` of the macOS recipes. On ``linux-x86_64`` a bare pin resolves to the default index's CUDA wheel, which would add gigabytes of device code to a worker that can never execute it and would again name a vendor the recipe never chose.
+
+Four ``mlip_doctor`` runs against adapter ``d7871788...``, all exited 0, with the same fixture and checks as above (Python 3.11.18, PyTorch 2.8.0+cpu, ASE 3.26.0, NumPy 2.2.6, SciPy 1.15.3, glibc 2.28).
+
+.. list-table::
+   :header-rows: 1
+
+   * - Family
+     - dtype
+     - Max stress error (eV/Å³)
+     - Energy (eV)
+     - Max force (eV/Å)
+     - Adhesion (eV/Å²)
+   * - ``chgnet``
+     - float32
+     - 2.5672e-05
+     - -17.8817
+     - 0.3091
+     - 0.1909328449646011
+   * - ``sevennet``
+     - float32
+     - 1.6470e-05
+     - -17.8715
+     - 0.4100
+     - 0.20696215652392808
+   * - ``mace``
+     - float32
+     - 4.5311e-05
+     - -17.9803
+     - 0.4227
+     - 0.2055268268445912
+   * - ``mace``
+     - float64
+     - 3.7337e-11
+     - -17.9803
+     - 0.4227
+     - 0.20552651840808256
+
+Checkpoints are the CHGNet 0.3.0 file packaged with ``chgnet``, the SevenNet-0 ``11Jul2024`` file packaged with ``sevenn``, and ``mace-mp-0`` medium (``75428afe...``). ``register()`` pins CHGNet and SevenNet identity to an exact digest, and both packaged files match it.
+
+The two MACE rows are one model at two precisions. The published ``mace-mp-0`` file stores float64; evaluated at float32 the worker and the independent calculator differ by 4.5e-05 eV/Å³, and at the checkpoint's own precision by 3.7e-11, six orders of magnitude smaller. That gap is the precision cast, not a disagreement between the two routes, so read a float32 stress error for this family as a floor set by the dtype rather than as a defect.
+
+``register()`` defaults the MACE head to ``Default``, but this checkpoint names its only head ``default`` in lower case and the worker compares the two exactly. Pass ``--head default`` for ``mace-mp-0``: the head name is a property of the file, and the default is not portable across MACE releases.
+
 Other frameworks to evaluate
 ----------------------------
 
