@@ -338,9 +338,9 @@ MatterSim, Orb and MatGL are registered worker families with recipes under
 ``environments/workers/``. They are named for Linux x86-64 because that is the
 platform their loaders were built against; no recipe claims another platform.
 
-Five ``mlip_doctor`` runs against adapter ``de78b5fd...``, each comparing the
+Six ``mlip_doctor`` runs against adapter ``d7871788...``, each comparing the
 registered worker with an independent calculator built in the same prefix, with
-the independent stress check and the adhesion workflow check enabled. All five
+the independent stress check and the adhesion workflow check enabled. All six
 exited 0.
 
 .. list-table:: CPU, Linux x86-64, float32
@@ -356,41 +356,76 @@ exited 0.
      - -17.9652
      - 0.1956784764215166
    * - ``orb``
-     - 3.9339e-06
+     - 3.9236e-06
      - -16.6261
-     - 0.20920025764980232
+     - 0.20920031393724073
    * - ``matgl``
-     - 3.5456e-05
+     - 3.5449e-05
      - -44.1258
-     - 0.24426481760409757
+     - 0.24426466750426182
 
 .. list-table:: AMD Instinct MI300A, float32, ROCm 6.3 through the cuda device
    :header-rows: 1
    :class: calm-table
 
    * - Family
+     - PyTorch
      - Max stress error (eV/A^3)
      - Adhesion (eV/A^2)
      - CPU - GPU adhesion
    * - ``mattersim``
-     - 3.7964e-05
-     - 0.19567825127176297
-     - 2.3e-07
+     - 2.7.0+rocm6.3
+     - 4.0003e-05
+     - 0.19567813869688616
+     - 3.4e-07
    * - ``matgl``
-     - 3.5441e-05
+     - 2.7.0+rocm6.3
+     - 2.4956e-05
      - 0.24426451740442606
-     - 3.0e-07
+     - 1.5e-07
+   * - ``orb``
+     - 2.9.1+rocm6.3
+     - 1.7451e-05
+     - 0.20920067980559034
+     - -3.7e-07
 
 ROCm presents the AMD device through the ``torch.cuda`` namespace, so these
-rows are what the ``cuda`` device string drives on this host. **Orb has no GPU
-row**: the ROCm prefix here carries orb-models 0.5.5, whose inference module
-predates the import path this family uses, and MatterSim there is 1.2.3 rather
-than the 1.2.5 the recipe pins.
+rows are what the ``cuda`` device string drives on this host. The GPU rows come
+from two prefixes: MatterSim and MatGL from one carrying PyTorch 2.7.0+rocm6.3
+with mattersim 1.2.3, and Orb from one built for this check with PyTorch
+2.9.1+rocm6.3, because orb-models 0.7.0 requires PyTorch 2.8 or newer. All six
+runs were taken on a shared login node rather than inside a scheduler
+allocation; the host is recorded with each run.
 
 MatGL's GPU row exists only because of a defect this run found: ``load_model``
 returns a CPU model and ``PESCalculator`` takes no device argument, so the
 requested device was ignored. On CPU the guard passed because the requested
 device matched by accident. No CPU run could have found it.
+
+Orb needs two settings before it runs on an AMD GPU, and CALM sets both. Its
+default graph builder routes through nvalchemiops, whose warp backend resolves a
+torch device by indexing its own CUDA device list; ROCm reports device type
+``cuda`` with that list empty, so the default raises ``IndexError: list index
+out of range`` inside a neighbour-list helper, naming no device and no vendor.
+CALM selects ``knn_brute_force`` when ``torch.version.hip`` is set, which is
+pure torch and, measured on CPU, reproduces the default builder's energy to
+every printed digit. Orb also defaults to ``precision="float32-high"``, which is
+inert on CPU but selects reduced-precision matmul on an accelerator: on one
+MI300A it moved the energy of a 32-atom fcc cell by 2.9e-03 eV, inflated the
+stress trace by 3.8%, and raised the maximum force on a perfect crystal from
+1.5e-06 to 1.3e-04 eV/angstrom where symmetry requires zero. CALM pins
+``float32-highest``. Neither setting is observable from a CPU run.
+
+The oracle each run compares against had the same device defect as the worker:
+it built the MatGL model without moving it to the requested device, so an
+accelerator worker was compared with a CPU reference. Both sides now honour the
+requested device.
+
+Put ``HOME`` and the cache variables on node-local storage rather than a
+parallel filesystem. With both on Lustre one ``import mattersim`` cost 412.8 s
+and every default deadline expired; with both node-local it cost 15.5 s. Each
+worker pays that cost again, so ``mlip_doctor`` takes ``--timeout`` for the
+worker exchanges and for the oracle subprocess it spawns.
 
 The energies are not comparable across rows, and the adhesion figures are a
 workflow check on one fixture. Warm medians are not quoted: the fixture is two

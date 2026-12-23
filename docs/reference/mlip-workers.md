@@ -230,9 +230,9 @@ platform.
 
 ### What ran
 
-Five `mlip_doctor` runs against adapter `de78b5fd...`, each comparing the
+Six `mlip_doctor` runs against adapter `d7871788...`, each comparing the
 registered worker with an independent calculator built in the same prefix, with
-the independent stress check and the adhesion workflow check enabled. All five
+the independent stress check and the adhesion workflow check enabled. All six
 exited 0.
 
 CPU, Linux x86-64, float32 (PyTorch 2.13.0, ASE 3.29.0, NumPy 2.4.6, SciPy
@@ -241,16 +241,16 @@ CPU, Linux x86-64, float32 (PyTorch 2.13.0, ASE 3.29.0, NumPy 2.4.6, SciPy
 | Family | Checkpoint digest | Max stress error (eV/A^3) | Energy (eV) | Max force (eV/A) | Adhesion (eV/A^2) |
 | --- | --- | --- | --- | --- | --- |
 | `mattersim` | `28b0b0b0...` | 3.7958e-05 | -17.9652 | 0.4474 | 0.1956784764215166 |
-| `orb` | `0a41ef11...` | 3.9339e-06 | -16.6261 | 0.4392 | 0.20920025764980232 |
-| `matgl` | `e4c88a0f...` | 3.5456e-05 | -44.1258 | 0.3948 | 0.24426481760409757 |
+| `orb` | `0a41ef11...` | 3.9236e-06 | -16.6261 | 0.4392 | 0.20920031393724073 |
+| `matgl` | `e4c88a0f...` | 3.5449e-05 | -44.1258 | 0.3948 | 0.24426466750426182 |
 
-AMD Instinct MI300A, float32, through the `cuda` device string on a ROCm build
-(PyTorch 2.7.0+rocm6.3, HIP 6.3.42131):
+AMD Instinct MI300A, float32, through the `cuda` device string on a ROCm build:
 
-| Family | Max stress error (eV/A^3) | Energy (eV) | Adhesion (eV/A^2) | CPU - GPU adhesion |
-| --- | --- | --- | --- | --- |
-| `mattersim` | 3.7964e-05 | -17.9652 | 0.19567825127176297 | 2.3e-07 |
-| `matgl` | 3.5441e-05 | -44.1258 | 0.24426451740442606 | 3.0e-07 |
+| Family | PyTorch | Max stress error (eV/A^3) | Energy (eV) | Adhesion (eV/A^2) | CPU - GPU adhesion |
+| --- | --- | --- | --- | --- | --- |
+| `mattersim` | 2.7.0+rocm6.3 | 4.0003e-05 | -17.9652 | 0.19567813869688616 | 3.4e-07 |
+| `matgl` | 2.7.0+rocm6.3 | 2.4956e-05 | -44.1258 | 0.24426451740442606 | 1.5e-07 |
+| `orb` | 2.9.1+rocm6.3 | 1.7451e-05 | -16.6261 | 0.20920067980559034 | -3.7e-07 |
 
 Checkpoints were MatterSim v1.0.0 1M, Orb
 `orb-v3-conservative-inf-omat-20250404` and MatGL
@@ -258,11 +258,13 @@ Checkpoints were MatterSim v1.0.0 1M, Orb
 downloaded file; the MatGL digest is of the materialised model directory.
 
 ROCm presents the AMD device through the `torch.cuda` namespace, so these rows
-are what the `cuda` device string actually drives on this host. **Orb has no
-GPU row**: the ROCm prefix available here carries orb-models 0.5.5, whose
-inference module predates the import path this family uses, and MatterSim there
-is 1.2.3 rather than the 1.2.5 the recipe pins. Treat the GPU rows as evidence
-for two families at those versions, not for the family set.
+are what the `cuda` device string actually drives on this host. The three GPU
+rows come from two prefixes: MatterSim and MatGL from one carrying PyTorch
+2.7.0+rocm6.3 with mattersim 1.2.3, and Orb from one built for this check with
+PyTorch 2.9.1+rocm6.3, because orb-models 0.7.0 requires PyTorch 2.8 or newer.
+Read each row against the versions recorded in its own receipt. The CPU rows and
+the GPU rows were taken on a shared login node, not inside a scheduler
+allocation; the host is recorded with each run.
 
 MatGL's GPU row exists only because of a defect this run found: `load_model`
 returns a CPU model and `PESCalculator` takes no device argument, so the
@@ -270,6 +272,26 @@ requested device was ignored. On CPU the post-construction guard passed because
 the requested device matched by accident; the first accelerator run raised
 `Unexpected device or dtype: cpu, torch.float32`. No CPU run could have found
 it.
+
+Orb needs two settings before it runs on an AMD GPU, and CALM sets both. Its
+default graph builder routes through nvalchemiops, whose warp backend resolves a
+torch device by indexing its own CUDA device list; ROCm reports device type
+`cuda` with that list empty, so the default raises `IndexError: list index out
+of range` inside a neighbour-list helper, naming no device and no vendor. CALM
+selects `knn_brute_force` when `torch.version.hip` is set, which is pure torch
+and, measured on CPU, reproduces the default builder's energy to every printed
+digit: it changes which device builds the graph, not the graph. Orb also
+defaults to `precision="float32-high"`, which is inert on CPU but selects
+reduced-precision matmul on an accelerator. On one MI300A that default moved the
+energy of a 32-atom fcc cell by 2.9e-03 eV, inflated the stress trace by 3.8%,
+and raised the maximum force on a perfect crystal from 1.5e-06 to 1.3e-04
+eV/angstrom where symmetry requires zero; `float32-highest` brought the cell to
+3.8e-05 eV of the CPU result. Neither setting is observable from a CPU run.
+
+The oracle each run is compared against had the same device defect as the
+worker: it built the MatGL model without moving it to the requested device, so
+an accelerator worker was being compared with a CPU reference. Both sides now
+honour the requested device.
 
 The energies are not comparable across rows: each model has its own reference.
 The adhesion figures are a workflow check on one fixture, not a converged
@@ -309,7 +331,14 @@ Point `HOME` at writable storage before running these workers. MatGL derives
 its cache from `Path.home()` and creates it when the module is imported, and
 MatterSim uses `~/.local/mattersim/pretrained_models`; neither honours any
 cache variable, so on a host with an exhausted home quota `import matgl` fails
-before any model is read.
+before any model is read. Point it at node-local storage rather than a
+parallel filesystem, and the cache variables with it: with `HOME` and
+`XDG_CACHE_HOME` on Lustre one `import mattersim` cost 412.8 s, and 15.5 s with
+both on node-local storage. Each worker pays that cost again, so on a parallel
+filesystem the default deadlines expire and the run reports a broken worker.
+`mlip_doctor` takes `--timeout` for the worker exchanges and for the oracle
+subprocess it spawns; raise it when a prefix imports slowly, because a slow
+import is not a failed one.
 
 MatGL resolves a pretrained name through the Hugging Face Hub into a snapshot
 of symlinks pointing at content-addressed blobs. CALM's directory digest
