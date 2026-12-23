@@ -20,14 +20,14 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 
 - [ ] **RC-02a · Frame and cut** (crystallography reviewer). One skew or centered crystal with an independently known Cartesian plane normal. Under a valid basis change, transform signed Miller indices consistently and compare physical invariants: normal direction, right-handed frame, retained species/sites and periodic motif. Include normal reversal and a seam case. Distinguish an arbitrary drawing orientation from physical rotation or a reversed cut. Reuse the existing finite-cut oracle and its public refusal controls; do not expand classifiable cuts.
 - [ ] **RC-02b · Mismatch and partition** (lattice-math reviewer). One non-square pair with independent principal stretches. Verify the unstrained mismatch, each applied principal log strain, area, the two maps to one common cell, and the documented unstrained side at each alpha endpoint. Use stated physical tolerances and distinguish raw basis coordinates from invariant observables.
-- [ ] **RC-02c · Independent cut and correspondence oracles** (crystallography and lattice-math review). Record the tested domain, tolerance, oracle and disposition for each case.
+- [x] **RC-02c · Independent cut and correspondence oracles** (crystallography and lattice-math review). See the [tested domains, oracles and results](#rc-02c-audit-evidence).
   1. Reproduce layer grouping through the public API on a synthetic P1 `Atoms("CuNiAg", scaled_positions=[[.10,.12,.10],[.32,.29,.14],[.61,.67,.50]], cell=[4,5,6], pbc=True)`. With `miller=(0,0,1), layers=1, vacuum=4`, check the reported two cuts against three distinct height planes. The Cu/Ni separation is 0.24 Å. Use independent Cartesian cuts at the 0.3 Å threshold and across the periodic seam. Decide whether cuts refer to individual planes or physical layer groups and expose or report the applicable tolerance.
   2. Compare bounded stacking and c-tilt choices with an independent closest-vector oracle. Include the existing skew cases where an interior minimum in a narrow search square misses the global minimum. Any claim of global optimality requires a proof or exact oracle. Otherwise declare the bound and test the diagnostic or refusal when it is inadequate.
   3. Test decorated near-degenerate Gauss gauges under seeded random unimodular basis changes with consistently transformed signed Miller indices. Compare ordered species and site correspondences modulo lattice translations and proper rotations. Gram agreement alone cannot identify the decorated structure.
   4. Enumerate small HNF pairs and relative SL(2,Z) maps independently within explicit bounds. Compare the resulting physical equivalence classes, including threshold ties, skew nets and symmetry-broken or chiral motifs. Require a diagnostic for unresolved enumeration.
   5. Check finite-slab versus bounded-stacking classification and the exclusions in molecular-cut diagnostics. General oblique coverage and molecule-aware cleavage remain future work under [F02](future-release-roadmap.md#f02) and [R01](future-release-roadmap.md#r01).
 
-  A confirmed correctness defect within the supported domain blocks freeze until corrected or the claim is explicitly narrowed and tested. Record algorithm improvements outside the 2.0 scope separately. This task adds no public API or gauge change.
+  The audit resolved two supported termination defects. The approved `cut_phase` selector preserves access to specific physical cuts alongside automatic grouping. The bounded gauge policy remains in use. Release qualification proceeds under RC-06a and RC-06b.
 - [ ] **RC-03 · Match identity and search status** (search reviewer). Hand-classify one small fixture: equivalent basis, common repetition, and a distinct correspondence with equal area or metric. Check which records collapse and which remain selectable, plus the distinction between admitted and retained. Verify completed/no match, retention cap including zero, and incomplete with diagnostic. Keep the bounded Bravais oracle; it does not certify deduplication or unrestricted completeness.
 - [ ] **RC-04a · Two-contact geometry and energetics** (interface reviewer). Build an ordered asymmetric bicrystal with unequal gaps and fractional registry shift. Independently check both contacts, including across the boundary, species and periodic distances, area, and shift convention. Use known energies for a check of sign, reference state and eV/Å²-to-J/m² conversion. A `2A` normalization yields a mean, not an individual contact energy. Include a control that fails if A and B are silently swapped.
 - [ ] **RC-04b · Exact candidate and protective failures** (persistence reviewer). Save, fresh-process reopen, and export the chosen occurrence; check lineage, cell, positions, species/order, and replay under the declared contract. Reuse corruption and incompatible-project checks. Retain the public refusal for unsupported oblique classification and the diagnostic-only handling of declared severed molecular bonds; do not add topology inference or automatic repair.
@@ -73,6 +73,39 @@ The independent reader exercise in RC-05 is open.
 ### Candidate checkout when this plan was added
 
 The integration branch was at `2a4ebf0` when this plan was added. The RC-01c fix is independently reviewed in an isolated, **uncommitted** patch on that base; the primary branch is unchanged. On Mac the new regression changed from 2 failures and 1 pass to 3 passes; 20 API/caller tests, 140 matching/codec/figure checks and 11 historical fixed-input vectors passed. The historical SVG, match-score and live-ID failures did not reproduce on that Mac candidate. Linux on the exact patched candidate remains unverified. Integrate deliberately and qualify before checking off the gate.
+
+### RC-02c audit evidence
+
+The audit started at `3d5b3c13c3dee10cde87c14db7a906cc8401373b`. Commit `894467c` corrected the lateral projection of sites unwrapped across a tilted stacking seam. The tested candidate `2ab772cb590c848c38eb418b02dbe3dcfd59a57a` added cyclic grouping and the explicit signed conventional-cell `cut_phase` selector.
+
+| Domain | Independent oracle and outcome |
+| --- | --- |
+| Layer grouping and site images | Sort P1 Cartesian heights in a 6 Å period and compute cyclic gaps directly. The five-site heights 0.10, 0.30, 0.50, 0.70 and 3.20 Å produce the same three cuts after a −0.20 Å translation. The original implementation returned four after the shift. The inclusive 0.3 Å span passes 0.299999, 0.300000 and 0.300001 Å threshold controls. Use the full stacking vector to compare oblique images. The translated Cu–Ni distance stays 1.184272 Å, while a true displacement gives 0.960469 Å and a distinct identity. [Partition](../tests/unit/slab/test_periodic_layer_partition.py), [stacking images](../tests/unit/slab/test_stacking_image_termination.py) |
+| Bounded stacking and c-tilt | For in-plane rows (1, 0) and (2.9, 0.1) Å, use displacements (−0.39, −0.01) and (−1.36, −0.04) Å. Enumerate integer coefficients by bounding each projected component by the norm at the origin. Both default windows choose interior minima with shorter images outside. Boundary refusal and documented finite windows passed. [Gauge controls](../tests/unit/slab/test_gauge_oracles.py) |
+| Decorated Gauss gauges | 390 cuts across five near-square, half-shear and hexagonal nets, both signs, and identity plus 12 unimodular row changes from seed 231104. Transform the input covector by the row change and then into the standardized cell. Independently compare Cartesian normals, proper rotations, ordered species and positions modulo valid images at absolute tolerance 1e-9 Å. [Signed oblique controls](../tests/public/test_oblique_cut_oracle.py) |
+| HNF and relative SL(2,Z) | 18 searches through index two on square, decorated square, mirror-paired, rectangular and skew nets. Bound each integer column of the relative map by the corresponding column length of the A cell times the inverse B cell norm and exponential strain limit. Compare the exact rational graph of the paired maps modulo verified decorated symmetry and common repetition. Compare principal strains within 1e-10. The index-one rectangle yields 2, 4 and 4 classes below, at and above its strain threshold. An unrepresentable range returns an incomplete diagnostic. [Bravais oracle](../tests/public/test_cross_bravais_oracle.py) |
+| Finite stacking and molecular diagnostics | A lateral advance of one (a/q) per repeat gives valid six-site finite blocks at orders 96 and 97. Classified cuts succeed at 96 and explicitly refuse 97. Declared-bond image counting rejects missing and winding evidence. Naphthalene at submitted phase 0.5 maps to standardized phase 0.0 and recovers three breaks per face through explicit selection. The automatic cut at submitted phase 0.95835 retains four breaks per face. [Stacking limit](../tests/slab/test_stacking_limit.py), [molecular cut](../tests/slab/test_naphthalene_molecular_cut.py) |
+
+The independent review added controls for distinct ordered faces in a one-group tie, centroid cuts too close to an occupied plane, a registered origin shift when repeating a block, and the work needed to expand tied partitions with coheight sites. The [explicit cut regression](../tests/unit/slab/test_explicit_cut.py) also verifies signed phase mapping, gap identity, project recovery, POSCAR metadata and both contact gaps. Historical v2 oblique surfaces, naphthalene cuts and named studies reopened with their exact IDs and POSCAR bytes. Project extensions reused stored cuts without reclassifying them.
+
+On macOS arm64, Python 3.11.18 and 3.12.16 each passed 957 tests with zero skips. The [architecture](../tests/architecture) and [repository](../tests/repository) suites passed 444 checks, and strict Sphinx passed with 6,220 local references. From the repository root, use the following affected selectors in Bash on both interpreters:
+
+```sh
+SPGLIB_OLD_ERROR_HANDLING=False CALM_RUN_CALCULATOR_TUTORIAL=1 MPLBACKEND=Agg \
+OPENBLAS_NUM_THREADS=1 python -m pytest -q -ra \
+  tests/unit/slab tests/slab \
+  tests/public/test_{cross_bravais_oracle,acquired_bravais_pairs,oblique_cut_oracle}.py \
+  tests/unit/project/test_snapshot_{content_vectors,codecs_m06b1,codecs_m06b2,codecs_m06b3a,codecs_m06b3b,codecs_m06b3c}.py \
+  tests/unit/project/test_orientation_studies.py tests/unit/test_exports_p07.py \
+  tests/unit/interface/test_{m02d_reduced_b05,orientation_sweep,sheared_energy}.py \
+  tests/examples/test_numbered_cu_ni.py
+python -m pytest -q tests/architecture tests/repository
+python -m sphinx -n -W --keep-going -b html sphinx-manual/source "$SITE"
+python engineering/documentation/add_sphinx_redirects.py "$SITE"
+python engineering/documentation/check_sphinx_links.py "$SITE"
+```
+
+Set `SITE` to a fresh output directory. The results cover the stated test domains and current finite bounds. Global shortest-vector certification, general oblique classification, molecule-aware cleavage, and exact-candidate Linux release qualification remain outside this evidence.
 
 ### Earlier Linux qualification
 
