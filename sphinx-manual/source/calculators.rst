@@ -151,8 +151,10 @@ outside the verified binding path.
 Local macOS arm64 checks with serial LAMMPS and ASE 3.30 covered LJ, EAM
 and one Cu neural ML-IAP single point, plus a fixed-cell Cu/Ni EAM adhesion
 study with both surfaces and fresh-process reopening. These checks establish
-interoperability for those fixtures. Construction checks alone cannot
-establish native execution, model accuracy or library-mode support.
+interoperability for those fixtures. Linux x86-64 checks covered ASE
+adapter behavior. Native LAMMPS execution on Linux is unverified for 2.0
+and deferred to a future release. Model accuracy and native library-mode
+support require separate evidence.
 
 A live ASE calculator can be passed directly to one standalone operation. A ``Potential`` preserves its reconstructible provider specification. Neither necessarily captures external model files or the host environment.
 
