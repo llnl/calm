@@ -1,0 +1,20 @@
+# ROCm build of the same pins as <family>-linux-x86_64.yml. ROCm presents
+# AMD GPUs through torch.cuda, so this prefix serves the cuda device string
+# on an AMD host. Same torch version as the CPU recipe; only the build
+# vendor differs, so a difference between the two rows is not a version
+# difference.
+name: calm-worker-sevennet-rocm
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - --index-url https://download.pytorch.org/whl/rocm6.3
+      - --extra-index-url https://pypi.org/simple
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - ase==3.26.0
+      - torch==2.8.0+rocm6.3
+      - sevenn==0.13.0
