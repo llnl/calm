@@ -466,54 +466,126 @@ recursive digest of the model directory, which refuses symlinks.
 
 .. _sec-workers-other-frameworks-to-evaluate:
 
-CPU-only worker families on Linux x86-64
-----------------------------------------
+CHGNet, MACE and SevenNet on Linux x86-64
+-----------------------------------------
 
-CHGNet, MACE and SevenNet are registered worker families whose recipes shipped only for ``osx-arm64``. They now have ``linux-x86_64`` recipes, built and measured on this platform. They carry no GPU row because CALM does not offer them one: ``calculators/isolated.py`` accepts only ``cpu`` or ``mps`` for these three and rejects ``cuda`` before any backend is reached. For these families the gap is in the validation layer rather than the environment, so no accelerator evidence can be taken without widening that contract first.
+These three were registered worker families whose recipes shipped only for ``osx-arm64``. They now have ``linux-x86_64`` recipes for CPU and for ROCm, and measurements on both.
 
-For the same reason the recipes pin ``torch==2.8.0+cpu`` from the PyTorch CPU index rather than the bare ``torch==2.8.0`` of the macOS recipes. On ``linux-x86_64`` a bare pin resolves to the default index's CUDA wheel, which would add gigabytes of device code to a worker that can never execute it and would again name a vendor the recipe never chose.
+Until this change ``register()`` accepted only ``cpu`` or ``mps`` for them and rejected ``cuda`` before any backend was reached. That restriction recorded where upstream qualified, not what the code could do: the worker already constructs all three with the device it is handed and then checks that the loaded parameters landed on it. Admitting ``cuda`` was therefore the whole change. ``_worker.py`` is untouched, so ``adapter_sha256`` is unchanged and the earlier receipts remain valid.
 
-Four ``mlip_doctor`` runs against adapter ``d7871788...``, all exited 0, with the same fixture and checks as above (Python 3.11.18, PyTorch 2.8.0+cpu, ASE 3.26.0, NumPy 2.2.6, SciPy 1.15.3, glibc 2.28).
+The CPU recipes pin ``torch==2.8.0+cpu`` and the ROCm recipes ``torch==2.8.0+rocm6.3``: the same torch version, differing only in build vendor, so a difference between a CPU and a GPU row is not a version difference. A bare ``torch==2.8.0`` is not used on ``linux-x86_64`` because it resolves to the default index's CUDA wheel, letting the index rather than the recipe name a vendor.
+
+Eight ``mlip_doctor`` runs against adapter ``d7871788...``, all exited 0, with the same fixture and checks as the other families (Python 3.11.18, ASE 3.26.0, NumPy 2.2.6, SciPy 1.15.3, glibc 2.28).
+
+.. list-table:: CPU, torch 2.8.0+cpu
+   :header-rows: 1
+
+   * - Family
+     - dtype
+     - Max stress err. (eV/Å³)
+     - Energy (eV)
+     - Adhesion (eV/Å²)
+     - Warm median (s)
+   * - ``chgnet``
+     - float32
+     - 2.5672e-05
+     - -17.8817
+     - 0.1909328449646011
+     - 7.139
+   * - ``sevennet``
+     - float32
+     - 1.6470e-05
+     - -17.8715
+     - 0.20696215652392808
+     - 7.133
+   * - ``mace``
+     - float32
+     - 4.5311e-05
+     - -17.9803
+     - 0.2055268268445912
+     - 5.324
+   * - ``mace``
+     - float64
+     - 3.7337e-11
+     - -17.9803
+     - 0.20552651840808256
+     - 4.591
+
+.. list-table:: AMD Instinct MI300A through ``cuda``, torch 2.8.0+rocm6.3
+   :header-rows: 1
+
+   * - Family
+     - dtype
+     - Max stress err. (eV/Å³)
+     - Energy (eV)
+     - Adhesion (eV/Å²)
+     - GPU - CPU adhesion
+     - Warm median (s)
+   * - ``chgnet``
+     - float32
+     - 1.5095e-05
+     - -17.8817
+     - 0.19093307011435473
+     - 2.3e-07
+     - 0.0327
+   * - ``sevennet``
+     - float32
+     - 2.8283e-05
+     - -17.8715
+     - 0.2069620814740102
+     - -7.5e-08
+     - 0.0512
+   * - ``mace``
+     - float64
+     - 4.1081e-11
+     - -17.9803
+     - 0.205526518408082
+     - -5.6e-16
+     - 0.0365
+   * - ``mace``
+     - float32
+     - 1.9512e-05
+     - -17.9803
+     - 0.2055269018945091
+     - 7.5e-08
+     - 0.0317
+
+CPU and MI300A adhesion agree to 2.3e-07 eV/Å² or better at float32. At float64 MACE agrees to 5.6e-16, so the float32 spread is the precision, not the device. Warm evaluation is 126 to 218 times faster on the accelerator; the cold figure is dominated by import and model loading and is not a device measurement.
+
+Checkpoints are the CHGNet 0.3.0 file packaged with ``chgnet``, the SevenNet-0 ``11Jul2024`` file packaged with ``sevenn``, and ``mace-mp-0`` medium (``75428afe...``). ``register()`` pins CHGNet and SevenNet identity to an exact digest and both packaged files match it.
+
+The two MACE dtypes are one model. The published file stores float64; at float32 the two routes differ by 4.5e-05 eV/Å³ and at the checkpoint's own precision by 3.7e-11. Read a float32 stress error for this family as a floor set by the dtype rather than as a defect.
+
+``register()`` defaults the MACE head to ``Default``, but this checkpoint names its only head ``default`` in lower case and the worker compares the two exactly. Pass ``--head default`` for ``mace-mp-0``: the head name is a property of the file, and the default is not portable across MACE releases.
+
+GRACE on Linux x86-64
+----------------------
+
+GRACE now has a ``linux-x86_64`` recipe alongside the macOS one, with the same pins. It stays CPU-only and has no accelerator recipe: CALM accepts ``cpu`` with ``float64`` for this family, and the worker disables GPU visibility. On an AMD host TensorFlow still probes for a CUDA device during import and logs ``cuInit: CUDA_ERROR_NO_DEVICE``; the run is unaffected and exits 0.
+
+**Check eligibility before installing or downloading.** The Academic Software Licence governs TensorPotential and the GRACE weights, and the model repository treats download or use as agreement. CALM bundles neither.
+
+One ``mlip_doctor`` run against adapter ``d7871788...``, exit 0, ``GRACE-1L-OMAT`` at the pinned revision (archive ``cc72ebdf...``, verified before extraction).
 
 .. list-table::
    :header-rows: 1
 
    * - Family
      - dtype
-     - Max stress error (eV/Å³)
+     - Max stress err. (eV/Å³)
      - Energy (eV)
      - Max force (eV/Å)
      - Adhesion (eV/Å²)
-   * - ``chgnet``
-     - float32
-     - 2.5672e-05
-     - -17.8817
-     - 0.3091
-     - 0.1909328449646011
-   * - ``sevennet``
-     - float32
-     - 1.6470e-05
-     - -17.8715
-     - 0.4100
-     - 0.20696215652392808
-   * - ``mace``
-     - float32
-     - 4.5311e-05
-     - -17.9803
-     - 0.4227
-     - 0.2055268268445912
-   * - ``mace``
+     - Warm median (s)
+   * - ``grace``
      - float64
-     - 3.7337e-11
-     - -17.9803
-     - 0.4227
-     - 0.20552651840808256
+     - 1.3218e-10
+     - -16.6426
+     - 0.4360
+     - 0.20123960026337362
+     - 0.0202
 
-Checkpoints are the CHGNet 0.3.0 file packaged with ``chgnet``, the SevenNet-0 ``11Jul2024`` file packaged with ``sevenn``, and ``mace-mp-0`` medium (``75428afe...``). ``register()`` pins CHGNet and SevenNet identity to an exact digest, and both packaged files match it.
-
-The two MACE rows are one model at two precisions. The published ``mace-mp-0`` file stores float64; evaluated at float32 the worker and the independent calculator differ by 4.5e-05 eV/Å³, and at the checkpoint's own precision by 3.7e-11, six orders of magnitude smaller. That gap is the precision cast, not a disagreement between the two routes, so read a float32 stress error for this family as a floor set by the dtype rather than as a defect.
-
-``register()`` defaults the MACE head to ``Default``, but this checkpoint names its only head ``default`` in lower case and the worker compares the two exactly. Pass ``--head default`` for ``mace-mp-0``: the head name is a property of the file, and the default is not portable across MACE releases.
+The model digest CALM records is the recursive digest of the extracted directory, so it differs from the archive checksum above.
 
 Other frameworks to evaluate
 ----------------------------
