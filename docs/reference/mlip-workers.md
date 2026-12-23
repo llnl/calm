@@ -437,6 +437,40 @@ the pinned revision (archive `cc72ebdf...`, verified before extraction):
 The model digest CALM records is the recursive digest of the extracted
 directory, so it differs from the archive checksum above.
 
+### NequIP and Allegro on MI300A
+
+`register()` previously accepted only `cpu` for this family. It now accepts
+`cuda` as well, and ROCm presents AMD GPUs through that name.
+
+This family differs from the others in one way that matters. Its checkpoint is a
+*compiled* artifact, and the compile target is baked in: a file built for one
+device is a different artifact from one built for another, and upstream says to
+keep the original package and compiler versions with the compiled file. The
+embedded metadata records `model_dtype`, `r_max`, `num_types` and `type_names`
+but **not the device**, so registration cannot confirm the pairing from the
+file. The two builds hash differently, so they are distinct identities, and the
+worker checks the constructed calculator's device; supply the artifact compiled
+for the device you are requesting.
+
+For the same reason `nequip-linux-x86_64-rocm.yml` pins older versions than the
+macOS recipe: it names the environment the artifact in hand was compiled
+against, not the newest available. Recompile before raising them.
+
+One `mlip_doctor` run against adapter `d7871788...`, exit 0, with
+`Allegro-OAM-L 0.1` compiled for `cuda` against `torch 2.7.0+rocm6.3`:
+
+| Family | Model | dtype | Max stress error (eV/A^3) | Energy (eV) | Adhesion (eV/A^2) | Warm median (s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nequip` | Allegro-OAM-L 0.1 | float32 | 3.0532e-05 | -17.9829 | 0.20186233101578363 | 0.0200 |
+
+The same artifact run in a separate prefix carrying the identical pins gave
+0.20186247920752260 eV/A^2, so the figure reproduces across prefixes to 1.5e-07.
+
+No CPU row is reported here. The CPU artifacts available were in the
+`torch.export` `.pt2` form, which registration does not accept; it requires a
+TorchScript `.nequip.pth`. Compiling one for CPU is the remaining step for a
+cross-device comparison on this family.
+
 ## Other frameworks to evaluate
 
 These are upstream entry points with **no tested CALM worker profile**. CPU, MPS, stress and eligibility for each checkpoint remain unverified. Check model terms independently of package licensing.
