@@ -36,5 +36,6 @@ All recovered the exact selected occurrence and verified the POSCAR
 and companion. The return replay preserved the database and reproduced
 both exported files byte for byte without matching or calculations.
 
-The independent first-time scientist walkthrough remains open.
+The independent first-time scientist walkthrough is deferred until after
+2.0. Installed example replays and technical review are complete.
 Release approval, tagging and publication are separate decisions.
