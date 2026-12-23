@@ -1,6 +1,6 @@
 # CALM next-release checklist
 
-The release is on hold. The maintainer approved 2.0.0 as the release version, and native Linux qualification remains required. Development integrates on `main`. [Development PR #12](https://github.com/llnl/calm/pull/12) merged at `3d5b3c1`. [Promotion PR #7](https://github.com/llnl/calm/pull/7), the [implementation roadmap](implementation-roadmap.md), and the [completed documentation revision](documentation-revision-roadmap.md) record earlier work. The [qualification matrix](../engineering/qualification/qualification-matrix.json) applies to the exact release candidate.
+The release is on hold. The maintainer approved 2.0.0 as the release version, and the qualification scope is recorded below. Development integrates on `main`. [Development PR #12](https://github.com/llnl/calm/pull/12) merged at `3d5b3c1`. [Promotion PR #7](https://github.com/llnl/calm/pull/7), the [implementation roadmap](implementation-roadmap.md), and the [completed documentation revision](documentation-revision-roadmap.md) record earlier work. The [qualification matrix](../engineering/qualification/qualification-matrix.json) applies to the exact release candidate.
 
 ## Release promise and boundary
 
@@ -43,20 +43,40 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 
 ## Current qualification
 
-The 2.0 scope now includes a serial, in-memory search of ordered Miller
-pairs and pooled size–distance plots for one pair, subsets or all pairs.
-Only individual completed searches use the existing snapshot format.
-No campaign, scheduler, matcher or ranking change is included.
+The maintainer deferred two configurations from the 2.0 gate.
+Both remain unverified and are scheduled under [F10d and F10e](future-release-roadmap.md#f10).
 
-Evidence and built artifacts for `64c29de652557aa7bad8124a25d412773bbb8c43`
-predate this addition and are historical. Before RC-06b, record the new
-candidate SHA and repeat RC-06a on that exact revision, including both
-supported platforms, the public sweep tests, strict manual, rebuilt wheel
-and sdist, and clean installed checks. Run the Cu/Ni example from the
-installed package and compare all nine ordered searches and their occurrence
-identities. Expect 189 retained matches, 24 individual memberships and six
-pooled memberships. Include partial scopes, coincident selections and exact
-build/export checks. Source checks alone do not qualify the artifacts.
+| Configuration | 2.0 disposition |
+| --- | --- |
+| Linux x86-64 fresh Conda, Python 3.11 and 3.12 | Deferred. Channel metadata resolution timed out. The recipe and source environment instructions remain available. |
+| Linux x86-64 native LAMMPS runtime | Deferred. The qualification worker had no native executable. ASE adapter checks ran. |
+
+The qualification baseline is `945481027b568b8942995dd6474fa5f06f44caca`.
+Candidate `744d404b1fe55cd12efcd4d4946429b3bdcb4a1a` corrected only the
+installation page wording. Its fresh artifact and installation checks ran
+against that revision. The subsequent qualification-scope change affects
+only documentation and release planning.
+
+- **macOS arm64, Python 3.11.18 and 3.12.16.** Baseline and corrected replays
+  cover 3,663 passing regression cases per interpreter, including 127
+  persistence checks and 26 numbered lesson runs each. Strict Sphinx and
+  6,363 local references passed. Fresh current and minimum pip wheel and
+  sdist installs and fresh Conda package installs passed. ASE EMT passed.
+  Selected serial native LAMMPS LJ, EAM and Cu ML-IAP fixtures agreed with
+  direct runs. The fixed-cell Cu/Ni EAM adhesion study reopened in a fresh process.
+- **Linux x86-64, Python 3.11 and 3.12.** The executable-identical baseline
+  passed 3,662 cases per interpreter with one installation wording failure.
+  Eight documentation entry-contract checks per interpreter passed after
+  correction. Both versions passed 127 persistence checks, 26 numbered
+  lesson runs, ASE EMT, strict Sphinx and 6,363 local references. Fresh
+  current and minimum pip wheel and sdist installs passed.
+- **Portability.** Both Linux interpreters reopened the Mac-created Cu/Ni
+  study with the exact occurrence, ordered sites and maps, both contacts
+  and verified POSCAR. Linux created a return fixture, but the Mac session
+  could not retrieve it from Library. The reverse replay remains open.
+
+The independent scientist walkthrough and RC-06b decision remain open.
+See the [draft release notes](release-notes-2.0.md) for the user-facing scope.
 
 ## Historical evidence
 
@@ -94,10 +114,8 @@ checks on macOS arm64 and Linux x86-64 exercised current and minimum
 dependencies. The local serial LAMMPS LJ, EAM, Cu neural single-point
 and Cu/Ni EAM adhesion evidence used ASE 3.30 and specific fixtures.
 See the [provider matrix](../engineering/qualification/provider-matrix.json)
-for backend limits. RC-06a still requires the exact release revision
-and rebuilt artifacts, including fresh Linux Conda runtime lanes on
-both Python versions. Recipe and payload verification alone leave those
-runtime checks open.
+for backend limits. See [Current qualification](#current-qualification)
+for the tested artifact revision and disposition of the Linux Conda lanes.
 
 The focused pytest run passed 108 cases on each macOS interpreter,
 including storage, CLI, environment and Conda contracts, documentation

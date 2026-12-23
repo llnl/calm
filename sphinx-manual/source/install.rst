@@ -8,9 +8,10 @@ and plots. Additional calculator providers have separate
 
 The declared dependency floors are NumPy 1.26, SciPy 1.11.2, ASE 3.25,
 SQLAlchemy 2.0, pandas 2.1.4 and Matplotlib 3.8, with spglib pinned to 2.8.0.
-Final qualification on both platforms tests current and minimum dependencies
-with wheel and source distributions. Fresh Conda package installs are a
-separate check. These checks remain pending on the final release commit.
+Qualification covered clean pip installs from wheels and source distributions
+with current and minimum dependencies on both platforms and Python versions.
+Fresh Conda package installs were verified on macOS arm64. Fresh Linux
+Conda installs are unverified for 2.0 and deferred to a future release.
 Windows and Intel macOS are outside the target matrix.
 
 CALM requires ``spglib==2.8.0``. A different spglib version changes scientific
