@@ -29,8 +29,8 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 
   The audit resolved two supported termination defects. The approved `cut_phase` selector preserves access to specific physical cuts alongside automatic grouping. The bounded gauge policy remains in use. Release qualification proceeds under RC-06a and RC-06b.
 - [x] **RC-03 · Match identity and search status** (search reviewer). See the [exact pairing and search status audit](#rc-02a-and-rc-03-audit-evidence).
-- [ ] **RC-04a · Two-contact geometry and energetics** (interface reviewer). Build an ordered asymmetric bicrystal with unequal gaps and fractional registry shift. Independently check both contacts, including across the boundary, species and periodic distances, area, and shift convention. Use known energies for a check of sign, reference state and eV/Å²-to-J/m² conversion. A `2A` normalization yields a mean, not an individual contact energy. Include a control that fails if A and B are silently swapped.
-- [ ] **RC-04b · Exact candidate and protective failures** (persistence reviewer). Save, fresh-process reopen, and export the chosen occurrence; check lineage, cell, positions, species/order, and replay under the declared contract. Reuse corruption and incompatible-project checks. Retain the public refusal for unsupported oblique classification and the diagnostic-only handling of declared severed molecular bonds; do not add topology inference or automatic repair.
+- [x] **RC-04a · Two-contact geometry and energetics** (interface reviewer). See the [ordered geometry and reference-energy oracle](#rc-04a-and-rc-04b-audit-evidence).
+- [x] **RC-04b · Exact candidate and protective failures** (persistence reviewer). See the [fresh-process replay and protective checks](#rc-04a-and-rc-04b-audit-evidence).
 - [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). Add one short result-reading page, anchored to the asymmetric example, and link to it from the relevant tutorial and API entries. Explain frames, both contacts, strain versus mismatch, what was searched or deduplicated, and what geometry cannot say about stability. Distinguish geometry invariants, numerical tolerances, and provenance-bearing IDs. Ask a willing computational materials scientist unfamiliar with CALM to shortlist a non-LiF/Li₂O case, explain the decision, and export that candidate. Record the confusion they encounter; repair blocking instructions, not the entire manual. If a representative reader is unavailable, report that evidence gap and get a maintainer disposition; don't count an author-run tutorial as reader validation.
 
 - [ ] **RC-05a · Runnable examples**. From each script directory in a disposable copy, use the installed candidate wheel without checkout imports. Verify the Cu/Ni shortlist, both contacts, exact export and fresh-process recovery, ordered orientation scopes, remaining scripts and missing or partial input guidance. Record absent research prerequisites separately. Require a first-time scientist’s walkthrough as in RC-05.
@@ -217,6 +217,63 @@ python engineering/documentation/check_sphinx_links.py "$SITE"
 ```
 
 Set `SITE` to a fresh output directory. The results cover the stated test domains and current finite bounds. Global shortest-vector certification, general oblique classification, molecule-aware cleavage, and exact-candidate Linux release qualification remain outside this evidence.
+
+### RC-04a and RC-04b audit evidence
+
+The [asymmetric bicrystal test](../tests/public/test_ordered_bicrystal_rc04.py)
+uses Cu/Ni/Ag and Pd/Pt labelled sites in primitive square nets of
+edge 4 and 5 Å. Explicit source coordinates predict the proper 90°
+placement of B, the relative fractional shift (0.23, 0.37), and the
+geodesic edge at α = 0, 0.5 and 1. At the midpoint the common area is
+20 Å² and the normal repeat is 9.29 Å. Ordered site coordinates give
+1.9 Å at A-top/B-bottom and 2.4 Å at B-top/A-bottom across the seam.
+Integer image enumeration gives a shortest distance of 1.96326259 Å
+and checks all ten pair distances. The signed comparison rejects an
+A/B exchange. The geometric checks use absolute tolerance 10⁻¹⁰
+in the respective units.
+
+An independent shifted Lennard-Jones pair sum uses ε = 0.03 eV,
+σ = 1.8 Å and cutoff 4.2 Å. It gives −0.083820603891 eV for the
+joined cell, −0.056643421238 eV for the sum of strained bulk
+references, and −0.056383936592 eV for the isolated surface sum.
+The direct and seam contributions differ in this pairwise oracle.
+CALM agrees on the mean strained-bulk excess of −0.010885661756 J/m²
+and the positive work of separation of 0.010989596815 J/m², using
+2A = 40 Å² and the SI conversion. Fixed-cell relaxation at the
+declared 0.5 eV/Å threshold takes zero steps for this control, so
+the relaxed adhesion value equals the unrelaxed separation value.
+Reference provenance binds the formula, target, ordered sites and
+calculator. A separate Ag/Au regression exercises BFGS relaxation.
+
+A second interpreter reopens the exact tied occurrence and verifies
+candidate and search lineage and repeated selection positions.
+After closing the project, it rebuilds the signed maps and exports
+the detached model. An independent POSCAR parser checks the atom
+permutation, coordinates and cell. Export verification rejects
+the same geometry from a different search occurrence. A corrupted
+recipe and an incompatible project potential are refused, with
+project bytes checked before and after refusal.
+Existing unsupported oblique and declared molecular-bond diagnostic
+cases remain part of the focused suite. This audit found no
+supported-domain production defect at base `83d16a7`.
+
+The focused suite passed 400 checks on each of macOS arm64 Python
+3.11.18 and 3.12.16, with zero skips. This includes architecture,
+public API documentation and the root README contract. The strict Sphinx build at `83d16a7`
+covers the identical published sources, examples and runtime code.
+Its generated HTML passed a new check of all 6,218 local references.
+Use a writable temporary `MPLCONFIGDIR` when rerunning the suite on
+both supported interpreters.
+
+```bash
+SPGLIB_OLD_ERROR_HANDLING=False OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg python -m pytest -q -ra \
+  tests/public/test_{ordered_bicrystal_rc04,signed_frame_rc02a,match_identity_rc03,oblique_cut_oracle}.py \
+  tests/slab/test_naphthalene_molecular_cut.py tests/unit/slab/test_explicit_cut.py \
+  tests/unit/interface/test_{interface_construction_m03a,interface_excess_energy_contract,standalone_relaxation_energy_m05b,standalone_manual_references_m05c,fixed_cell_adhesion,resource_evidence,sheared_energy}.py \
+  tests/unit/project/test_{scope_p03,selections_p04,snapshot_content_vectors,snapshot_codecs_m06b3a,snapshot_codecs_m06b3b,snapshot_codecs_m06b3c}.py \
+  tests/unit/test_exports_p07.py tests/architecture \
+  tests/repository/test_{root_readme,documentation_generated_api_reference_contract,documentation_greenfield_use_contract}.py
+```
 
 ### Earlier Linux qualification
 
