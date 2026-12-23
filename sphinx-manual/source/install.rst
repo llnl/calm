@@ -6,6 +6,13 @@ The standard installation supports in-memory geometry, saved projects, tables
 and plots. Additional calculator providers have separate
 :doc:`runtime requirements and qualification <calculators>`.
 
+.. warning::
+
+   The `calm distribution on PyPI <https://pypi.org/project/calm/>`_ is an
+   unrelated project. ``pip install calm`` installs that distribution.
+   Install LLNL CALM from the `official GitHub checkout <https://github.com/llnl/calm>`_
+   or from official release artifacts when published.
+
 The declared dependency floors are NumPy 1.26, SciPy 1.11.2, ASE 3.25,
 SQLAlchemy 2.0, pandas 2.1.4 and Matplotlib 3.8, with spglib pinned to 2.8.0.
 Qualification covered clean pip installs from wheels and source distributions
@@ -67,7 +74,6 @@ From the source checkout, with your Python environment active, run:
 
 The editable install reflects changes in your checkout. For development,
 tests and documentation tooling, use ``python -m pip install -e ".[dev]"``.
-Do not use ``pip install calm`` to install this unreleased candidate by name.
 
 .. _sec-install-check-the-installation:
 

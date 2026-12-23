@@ -31,9 +31,9 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 - [x] **RC-03 · Match identity and search status** (search reviewer). See the [exact pairing and search status audit](#rc-02a-and-rc-03-audit-evidence).
 - [x] **RC-04a · Two-contact geometry and energetics** (interface reviewer). See the [ordered geometry and reference-energy oracle](#rc-04a-and-rc-04b-audit-evidence).
 - [x] **RC-04b · Exact candidate and protective failures** (persistence reviewer). See the [fresh-process replay and protective checks](#rc-04a-and-rc-04b-audit-evidence).
-- [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). The [result-reading guide](../sphinx-manual/source/read-results.rst) is ready. A computational materials scientist unfamiliar with CALM still needs to use the guide to select, explain and export the Mg/ZnO hollow-site match. Record elapsed time, confusion, extra code and any blockers. The author replay and independent technical review establish the exercise's expected result. The reader gate remains open until reader evidence or a maintainer disposition is recorded.
+- [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). The [result-reading guide](../sphinx-manual/source/read-results.rst) and reader exercise are ready. On December 23 the maintainer deferred the independent first-time scientist walkthrough until after 2.0. The author replay and independent technical review establish the exercise's expected result. The walkthrough is unverified and tracked under [F10f](future-release-roadmap.md#f10).
 
-- [ ] **RC-05a · Runnable examples**. The [installed script replay](#rc-05a-and-rc-05b-audit-evidence) is complete. The first-time scientist’s walkthrough remains open under RC-05.
+- [ ] **RC-05a · Runnable examples**. The [installed script replay](#rc-05a-and-rc-05b-audit-evidence) passed. The independent reader component is deferred under RC-05.
 - [x] **RC-05b · Console readability**. See the [installed lesson and console evidence](#rc-05a-and-rc-05b-audit-evidence).
 
 ### P2: qualify and decide
@@ -70,12 +70,23 @@ only documentation and release planning.
   correction. Both versions passed 127 persistence checks, 26 numbered
   lesson runs, ASE EMT, strict Sphinx and 6,363 local references. Fresh
   current and minimum pip wheel and sdist installs passed.
-- **Portability.** Both Linux interpreters reopened the Mac-created Cu/Ni
-  study with the exact occurrence, ordered sites and maps, both contacts
-  and verified POSCAR. Linux created a return fixture, but the Mac session
-  could not retrieve it from Library. The reverse replay remains open.
+- **Bidirectional portability.** Both Linux interpreters reopened the
+  Mac-created Cu/Ni study and verified the exact occurrence, ordered sites,
+  maps, both contacts and POSCAR. The Linux-created return fixture
+  (producer `744d404b1fe55cd12efcd4d4946429b3bdcb4a1a`, archive SHA-256
+  `2e2f34a2a9d6e9d2cd671c8a80c97bfdfa32c738e8d1e0c09883246591e4b5eb`)
+  reopened in all four qualified macOS arm64 installations (wheel and
+  Conda on Python 3.11.18 and 3.12.16). Each read-only replay recovered
+  search `100-110`, ordinal `1`, with the exact occurrence and lineage,
+  28 ordered sites, signed maps `[[1,0],[0,4]]` and `[[-1,0],[0,-3]]`,
+  and the ordered 2.1 Å and 2.3 Å contacts. No search, relaxation or
+  energy calculation ran. Database and companion bytes were unchanged,
+  and scratch re-exports reproduced the Linux POSCAR and JSON companion
+  byte for byte. Python 3.12 matched the producer manifest. Python 3.11
+  differed only in the recorded Python and NumPy versions.
 
-The independent scientist walkthrough and RC-06b decision remain open.
+The independent scientist walkthrough is deferred until after 2.0.
+The RC-06b release decision remains open.
 See the [draft release notes](release-notes-2.0.md) for the user-facing scope.
 
 ## Historical evidence
@@ -369,7 +380,7 @@ was verified against SHA-256
 before applying. Linux reporting tests gave 52 passes at baseline and
 61 with the transferred patch. The GRACE and saved nine-pair study
 prerequisites for the research workflows were unavailable there.
-The first-time scientist walkthrough remains open under RC-05 and RC-05a.
+The maintainer deferred the first-time scientist walkthrough under RC-05 and RC-05a until after 2.0.
 
 The macOS revision makes the Mg/ZnO tables identify the **maximum log
 mismatch** before partition. With an 80-atom budget, the two 12-atom

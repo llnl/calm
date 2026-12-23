@@ -27,3 +27,15 @@ is deferred and unverified for 2.0. These fixture results establish
 interoperability within the tested configurations. See the
 [installation guide](../sphinx-manual/source/install.rst) and
 [calculator support](../sphinx-manual/source/calculators.rst).
+
+
+The Cu/Ni study reopened in both directions between macOS and Linux.
+Both Linux interpreters reopened the Mac-created study. The Linux-created
+study reopened in the four qualified macOS wheel and Conda installations.
+All recovered the exact selected occurrence and verified the POSCAR
+and companion. The return replay preserved the database and reproduced
+both exported files byte for byte without matching or calculations.
+
+The independent first-time scientist walkthrough is deferred until after
+2.0. Installed example replays and technical review are complete.
+Release approval, tagging and publication are separate decisions.
