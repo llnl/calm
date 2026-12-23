@@ -389,7 +389,7 @@ class SnapshotProject:
 
         Pass a Material for optimize_bulk or an Interface for evaluate_energy,
         relax_interface, scan_strain_partition or search_registry. Supply
-        StrainPartitionSettings for the energy density scan. Only optimization
+        StrainPartitionSettings to choose the scan objective explicitly. Only optimization
         and relaxation support history and trajectory retention.
         With name, bind the successful result atomically with its attempt.
         Nonconverged results use name-attempt-N. A retry restarts from the

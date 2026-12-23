@@ -156,11 +156,11 @@ After 02, skip 03–05 for the fixed route or sample five partitions with
 
    python 05_scan_strain_partition.py
 
-The :doc:`partition scan <partition>` fixes correspondence, shift and gaps.
-In ``outputs/partition/samples.csv`` the lowest unrelaxed density is
-0.20193843 eV/Å² at α = 0 (Cu unstretched). At α = 1 Ni is unstretched.
-The area varies, so a constant energy offset can change the ranking.
-One unrelaxed shift including bulk energy cannot determine equilibrium.
+The :doc:`partition scan <partition>` fixes correspondence, composition,
+fractional shift and gaps. In ``outputs/partition/samples.csv`` the lowest
+unrelaxed total is 5.26336 eV at α = 0 (Cu unstretched). At α = 1 Ni is
+unstretched. Use a fresh ``OUTPUT`` for this lesson if an older study
+already contains the raw-density scan.
 
 Refine the registry and relax
 -----------------------------

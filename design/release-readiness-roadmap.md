@@ -19,7 +19,7 @@ The approved **2.0.0** version reflects breaking public workflow and project-for
 Inspect existing coverage first; add missing cases only. Use analytic, Cartesian, or independent expectations rather than CALM goldens alone. Record the tested SHA and get one independent reviewer for consequential changes.
 
 - [ ] **RC-02a · Frame and cut** (crystallography reviewer). One skew or centered crystal with an independently known Cartesian plane normal. Under a valid basis change, transform signed Miller indices consistently and compare physical invariants: normal direction, right-handed frame, retained species/sites and periodic motif. Include normal reversal and a seam case. Distinguish an arbitrary drawing orientation from physical rotation or a reversed cut. Reuse the existing finite-cut oracle and its public refusal controls; do not expand classifiable cuts.
-- [ ] **RC-02b · Mismatch and partition** (lattice-math reviewer). One non-square pair with independent principal stretches. Verify the unstrained mismatch, each applied principal log strain, area, the two maps to one common cell, and the documented unstrained side at each alpha endpoint. Use stated physical tolerances and distinguish raw basis coordinates from invariant observables.
+- [x] **RC-02b · Mismatch and partition** (lattice-math reviewer). See the [skew-cell oracle and strain-objective results](#rc-02b-audit-evidence).
 - [x] **RC-02c · Independent cut and correspondence oracles** (crystallography and lattice-math review). See the [tested domains, oracles and results](#rc-02c-audit-evidence).
   1. Reproduce layer grouping through the public API on a synthetic P1 `Atoms("CuNiAg", scaled_positions=[[.10,.12,.10],[.32,.29,.14],[.61,.67,.50]], cell=[4,5,6], pbc=True)`. With `miller=(0,0,1), layers=1, vacuum=4`, check the reported two cuts against three distinct height planes. The Cu/Ni separation is 0.24 Å. Use independent Cartesian cuts at the 0.3 Å threshold and across the periodic seam. Decide whether cuts refer to individual planes or physical layer groups and expose or report the applicable tolerance.
   2. Compare bounded stacking and c-tilt choices with an independent closest-vector oracle. Include the existing skew cases where an interior minimum in a narrow search square misses the global minimum. Any claim of global optimality requires a proof or exact oracle. Otherwise declare the bound and test the diagnostic or refusal when it is inadequate.
@@ -73,6 +73,43 @@ The independent reader exercise in RC-05 is open.
 ### Candidate checkout when this plan was added
 
 The integration branch was at `2a4ebf0` when this plan was added. The RC-01c fix is independently reviewed in an isolated, **uncommitted** patch on that base; the primary branch is unchanged. On Mac the new regression changed from 2 failures and 1 pass to 3 passes; 20 API/caller tests, 140 matching/codec/figure checks and 11 historical fixed-input vectors passed. The historical SVG, match-score and live-ID failures did not reproduce on that Mac candidate. Linux on the exact patched candidate remains unverified. Integrate deliberately and qualify before checking off the gate.
+
+### RC-02b audit evidence
+
+The audit at `046dc70` used P1 ASE row cells with lateral vectors
+`(8,0), (0.8,5)` and `(8.8,0), (-0.4,5)` Å, a 12 Å normal and four
+distinct species per side. The [offset test fixture](../tests/unit/interface/test_strain_objectives.py)
+records the fractional sites. For column bases A and B, write the
+independent SVD as BA⁻¹ = UΣVᵀ. The common basis is Y = VΣᵅVᵀA
+up to proper rotation. Both signed integer input maps were
+`[[0, 1], [-1, 0]]`. Independent principal mismatch was
+`(-0.08299683, 0.17830701)`. The applied logs were
+`alpha * log(stretch)` on A and `(alpha - 1) * log(stretch)` on B.
+Areas at α = 0, 0.37, 0.5 and 1 were 40, 41.43575770, 41.95235393
+and 44 Å². The realized Gram matrices, both affine maps and ordered
+sites modulo lateral images passed with absolute tolerance 2 × 10⁻¹⁰
+in their respective units. The controls included signed normal reversal,
+unimodular rebase with a proper rotation, a reflected input motif,
+near-degenerate stretches, a strain cutoff tie and unequal 2.1/2.3 Å gaps.
+These checks cover the selected coherent path and bounded correspondence.
+
+The public ASE test obtained joined totals −100 and −105 eV in the
+40 and 44 Å² cells. Adding 100 eV to both flipped the raw-density
+selection from α = 0 to α = 1 while total energy selected α = 1 in
+both cases. New plans and lessons explicitly use `total_energy_eV` under
+fixed composition. The finite unrelaxed path holds the gap controls and
+fractional registry fixed. Strained-bulk excess and fixed-area registry
+retain their existing objectives. Historical scans retain their original
+objective, selection and snapshot identity. The review added guards
+against metric relabeling, inconsistent strain evidence and report unit
+mismatches. See the [snapshot round trips](../tests/unit/project/test_snapshot_codecs_m06b3c.py)
+and [exact managed handoff](../tests/unit/project/test_reuse_p08.py).
+
+The macOS arm64 repair passed 266 affected science, persistence and
+research checks and 40 lesson checks on each of Python 3.11.18 and
+3.12.16, with no skips. The documentation and architecture contracts
+passed 186 and 86 checks respectively, and strict Sphinx checked 6,218
+local references. Exact Linux release qualification remains under RC-06.
 
 ### RC-02c audit evidence
 

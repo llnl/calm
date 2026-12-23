@@ -35,7 +35,7 @@ def run(work_dir: Path, *, show_stages: bool = False) -> dict[str, object]:
     # Choose how to share strain, then vary the in-plane shift at that partition.
     strain = calm.scan_strain_partition(
         interface, potential=potential, alphas=(0.0, 0.5, 1.0),
-        target_metric="potential_energy_density_eV_per_A2",
+        target_metric="total_energy_eV",
     )
     registry = calm.search_registry(
         strain.require_best_interface(), potential=potential, steps=16, translation_step=0.08, seed=20260801,

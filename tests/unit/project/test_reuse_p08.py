@@ -237,6 +237,72 @@ def test_managed_bulk_scan_and_registry_reuse(tmp_path, monkeypatch):
                 p.calculate(source, operation=operation, settings=controls, name=operation, reuse=True)
 
 
+def test_refinement_plans_and_reuse_keep_strain_objectives_distinct(tmp_path, potential_candidate):
+    match, potential = potential_candidate
+    search = calm.search_interfaces(
+        match.surface_a, match.surface_b, max_supercell_index=2, max_principal_strain=.05,
+        max_atoms=100, max_candidates=None, surface_symmetry_mode="identity_only",
+    ).require_complete()
+    match = search.require_best()
+    build = calm.BuildSettings(alpha=.5, gap=2.4, periodic_gap=2.6, translation=(.5, .5))
+    registry = calm.RegistrySettings(steps=2, seed=14)
+    relaxation = calm.RelaxSettings(fmax=5., steps=1, relax_cell=False)
+    settings = {
+        "legacy": calm.StrainPartitionSettings("potential_energy_density_eV_per_A2", (0., 1.)),
+        "total": calm.StrainPartitionSettings("total_energy_eV", (0., 1.)),
+    }
+    path = tmp_path / "objectives.calm"
+    scan_rows = {}
+    with calm.open_project(path, potential=potential) as p:
+        p.save(search, name="search")
+        for label, controls in settings.items():
+            plan = p.plan_refinement(
+                [("search", match.occurrence_id)], build=build, scan=controls,
+                registry=registry, relaxation=relaxation, labels=[label],
+            )
+            p.save(plan, name=f"{label}-plan")
+            source = match.build(settings=build)
+            p.save(source, name=f"{label}-built")
+            scan = p.calculate(source, operation="scan_strain_partition", settings=controls,
+                               name=f"{label}-strain", reuse=True)
+            assert not p.history()[-1]["reuse"].get("source")
+            scan_rows[label] = scan.to_rows()
+            point = scan.require_best_interface()
+            state, = p.progress(f"{label}-plan")["rows"]
+            assert state["next_stage"] == "registry"
+            refined = p.calculate(point, operation="search_registry", settings=registry,
+                                  name=f"{label}-registry", reuse=True)
+            assert state["effective_seed"] == refined.effective_seed
+            relaxed = p.calculate(refined.require_best_interface(), operation="relax_interface",
+                                  settings=relaxation, name=f"{label}-relaxation", reuse=True)
+            p.calculate(relaxed.require_converged(), name=f"{label}-terminal-energy", reuse=True)
+        names = p.names()
+        ids = {name: p.lineage(name).root_content_id for name in names}
+        assert ids["total-strain"] != ids["legacy-strain"]
+        assert ids["total-plan"] != ids["legacy-plan"]
+    with calm.open_project(path, create=False) as p:
+        for label, other in (("legacy", "total"), ("total", "legacy")):
+            source = p.load(f"{label}-built")
+            scan = p.load(f"{label}-strain")
+            assert scan.to_rows() == scan_rows[label]
+            assert scan.require_best_interface().candidate.occurrence_id == match.occurrence_id
+            result, = p.progress(f"{label}-plan", include_results=True)["rows"]
+            assert result["status"] == "completed"
+            registry_result = result["stages"]["registry"]["result"]
+            relaxation_result = result["stages"]["relaxation"]["result"]
+            assert registry_result.require_source(scan.require_best_interface()) is registry_result
+            assert relaxation_result.require_source(registry_result.require_best_interface()) is relaxation_result
+            kwargs = dict(operation="scan_strain_partition", name=f"{label}-strain")
+            assert p.check_reuse(source, settings=settings[label], **kwargs)["decision"] == "verified"
+            before = p.history()
+            assert p.check_reuse(source, settings=settings[other], **kwargs)["decision"] == "incompatible"
+            with pytest.raises(ProjectPersistenceError, match="different settings"):
+                p.calculate(source, settings=settings[other], reuse=True, **kwargs)
+            assert p.history() == before
+        assert names == p.names()
+        assert {name: p.lineage(name).root_content_id for name in names} == ids
+
+
 def test_named_decision_and_override_preserve_execution_evidence(tmp_path, candidate, monkeypatch):
     source = candidate.build(gap=1.7)
     controls = dict(name="accepted", operation="relax_interface", settings=calm.RelaxSettings(fmax=2, steps=1))

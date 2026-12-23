@@ -17,7 +17,7 @@ JOINED_FMAX = 0.05  # eV/Å
 # Run 05 to inspect the grid. Set USE_SCAN to True to use its minimum in 06–09.
 USE_SCAN = False
 SCAN = calm.StrainPartitionSettings(
-    target_metric="potential_energy_density_eV_per_A2", alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
+    target_metric="total_energy_eV", alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
 )
 REGISTRY = calm.RegistrySettings(steps=16, translation_step=0.08, seed=20260801)
 BOUNDS = calm.SearchSettings(max_supercell_index=6, max_principal_strain=0.05,
@@ -186,6 +186,8 @@ def checked_scan(project, built):
     scan = project.load("strain-scan")
     if not isinstance(scan, calm.StrainPartitionScan):
         raise SystemExit("Expected a strain scan under strain-scan. Check the study.")
+    if scan.objective != SCAN.target_metric:
+        raise SystemExit(f"Preserving the saved {scan.objective} scan. {FRESH}")
     try:
         scan.require_source(
             built, settings=SCAN, calculator_uid=project.potential.identity()["calculator_uid"],

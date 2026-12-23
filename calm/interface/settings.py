@@ -742,9 +742,10 @@ class StrainPartitionSettings:
     minimizes the explicitly named scientific objective.
 
     Attributes:
-        target_metric: Required exact metric name, including units. Accepted
-            values are ``"gamma_eV_per_A2"`` and
-            ``"potential_energy_density_eV_per_A2"``.
+        target_metric: Required exact metric name. Use ``"total_energy_eV"`` to
+            compare fixed-composition samples. ``"gamma_eV_per_A2"`` uses
+            strained-bulk references. ``"potential_energy_density_eV_per_A2"``
+            retains the diagnostic raw energy per current area.
         alphas: Optional finite, non-empty alpha grid in ``[0, 1]``. Values are
             de-duplicated and sorted. ``None`` selects the canonical operational
             grid. Default: ``None``.

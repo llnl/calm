@@ -88,7 +88,12 @@ def test_matching_plot_uses_retained_occurrences(plt, search, kind, tmp_path):
     assert path.stat().st_size > 500
 
 
-def test_refinement_evidence_and_missing_samples(plt, potential_candidate):
+@pytest.mark.parametrize(("metric", "axis_label"), [
+    ("total_energy_eV", "Total energy (eV)"),
+    ("potential_energy_density_eV_per_A2", "Raw energy / area (eV/Å²)"),
+    ("gamma_eV_per_A2", "Strained-bulk excess (eV/Å² interface excess per interface)"),
+])
+def test_refinement_evidence_and_missing_samples(plt, potential_candidate, metric, axis_label):
     c, p = potential_candidate
     item = c.build()
     reg = calm.search_registry(item, potential=p, steps=5, seed=23)
@@ -107,14 +112,16 @@ def test_refinement_evidence_and_missing_samples(plt, potential_candidate):
     scan = calm.scan_strain_partition(
         item,
         potential=p,
-        target_metric="potential_energy_density_eV_per_A2",
+        target_metric=metric,
+        convention=(calm.EnergyConvention("interface_excess_strained_bulk", n_interfaces=2)
+                    if metric == "gamma_eV_per_A2" else None),
         alphas=(0.0, 0.5, 1.0),
     )
     graph = scan.plot()
     np.testing.assert_allclose(
         graph.points, [(s.alpha, s.objective_value) for s in scan.points]
     )
-    assert "eV/Å²" in graph.axes.get_ylabel()
+    assert graph.axes.get_ylabel() == axis_label
     incomplete = replace(
         scan,
         points=(

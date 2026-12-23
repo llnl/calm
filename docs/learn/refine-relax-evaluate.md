@@ -88,7 +88,8 @@ Setting `gap=2.4` and leaving `periodic_gap` at its default gives **2.4 Å at bo
 
 ## Refine strain partition and registry
 
-The example selects the lowest sampled total energy per current area. If area varies, a constant offset in total energy can change which partition wins. This score alone cannot establish an equilibrium partition or an interfacial excess.
+The example selects the lowest unrelaxed total energy at fixed composition.
+The minimum depends on the sampled partitions, original registry and gaps.
 
 ```python
 --8<-- "examples/recipes/scan_partition.py:refine-strain-registry"
@@ -105,7 +106,7 @@ sharing the strain at the same fractional shift.
 
 Read the two `best_interface` results in order.
 
-1. `strain.best_interface` has the [lowest sampled potential energy per area](../understand/strain-registry.md#strain-scans).
+1. `strain.best_interface` has the [lowest sampled total energy](../understand/strain-registry.md#strain-scans).
    For these inputs the scan chooses `alpha=1`, leaving Ni unstretched.
 2. `registry.best_interface` holds that partition fixed and uses the
    [lowest-energy shift found in the walk](../understand/strain-registry.md#following-one-walk). The 16 proposals use a fractional

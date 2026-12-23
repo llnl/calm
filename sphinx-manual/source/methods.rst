@@ -115,7 +115,7 @@ plan_refinement
 
 Preview a fixed sequence of ``(search_name, occurrence_id)`` pairs from
 fully retained searches on optimized bulks with the project's calculator.
-Supply build, energy density scan, registry and relaxation settings.
+Supply build, strain scan, registry and relaxation settings.
 Registry controls can be shared or specified per position. Repeated and
 dominated occurrences keep their positions. Each label must be distinct.
 
@@ -125,7 +125,7 @@ dominated occurrences keep their positions. Each label must be distinct.
        [("cu-ni/100-110", chosen.occurrence_id)],
        build=calm.BuildSettings(gap=2.4),
        scan=calm.StrainPartitionSettings(
-           target_metric="potential_energy_density_eV_per_A2", alphas=(0, 0.5, 1)
+           target_metric="total_energy_eV", alphas=(0, 0.5, 1)
        ),
        registry=calm.RegistrySettings(steps=20, seed=7),
        relaxation=calm.RelaxSettings(relax_cell=False),
@@ -274,7 +274,7 @@ Run a bulk or interface calculation with optional verified reuse.
 
 For ``operation="optimize_bulk"``, pass a material and
 ``BulkOptimizationSettings``. For an interface use ``evaluate_energy`` (default),
-``relax_interface``, ``scan_strain_partition`` with energy density settings,
+``relax_interface``, ``scan_strain_partition`` with an explicit raw energy objective,
 or ``search_registry``. Use the standalone scan with an explicit convention for gamma.
 Only bulk optimization and relaxation support history or trajectory retention.
 

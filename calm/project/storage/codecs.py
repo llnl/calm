@@ -1903,6 +1903,75 @@ def decode_search_result(
     return result
 
 
+def _validate_raw_strain_objective(scan: Any) -> None:
+    """Check that stored scores and units agree with the declared raw objective."""
+    from calm.interface.refinement.contract import strain_objective_units
+
+    metric = scan.objective
+    if scan.convention is not None:
+        raise ValueError("Raw strain scan cannot carry an EnergyConvention.")
+    for index, point in enumerate(scan.points):
+        label = f"Raw strain sample {index}"
+        if point.references is not None or point.interfacial_energy is not None:
+            raise ValueError(f"{label} cannot carry reference energies.")
+        if point.status == "completed":
+            energy = _finite_number(point.total_energy_eV, f"{label} raw energy")
+            objective = _finite_number(point.objective_value, f"{label} objective")
+            if metric == "total_energy_eV":
+                if point.objective_units != strain_objective_units(metric) or objective != energy:
+                    raise ValueError(f"{label} objective must equal its raw total energy in eV.")
+            else:
+                area = _finite_number(point.area_A2, f"{label} area")
+                if (area <= 0.0 or point.objective_units != strain_objective_units(metric)
+                    or objective != energy / area):
+                    raise ValueError(f"{label} objective must equal its raw energy per area in eV/angstrom^2.")
+
+
+def _validate_total_energy_scan(scan: Any) -> None:
+    """Bind new total-energy records to their exact samples and build controls."""
+    source = scan.source_interface
+    if not isinstance(source, Interface) or source.candidate is None or source.stage != "built":
+        raise ValueError("Total-energy strain scan requires a candidate-built source Interface.")
+    if tuple(point.alpha for point in scan.points) != scan.settings.resolve_alphas():
+        raise ValueError("Total-energy strain scan samples do not match the resolved alpha grid.")
+    source_numbers = source.to_ase().numbers
+    valid = []
+    for index, point in enumerate(scan.points):
+        label = f"Total-energy strain sample {index}"
+        sample = point.interface
+        if (
+            not isinstance(sample, Interface) or sample.stage != "built"
+            or sample.candidate is None
+            or sample.candidate.occurrence_id != source.candidate.occurrence_id
+            or sample.candidate.scientific_id != source.candidate.scientific_id
+            or sample.settings.strain_partition != "both" or sample.alpha != point.alpha
+            or sample.translation != source.translation
+            or sample.settings.gap != source.settings.gap
+            or sample.settings.periodic_gap != source.settings.periodic_gap
+            or not np.array_equal(sample.to_ase().numbers, source_numbers)
+        ):
+            raise ValueError(f"{label} must retain its sampled strain, occurrence, composition and build controls.")
+        area = _finite_number(point.area_A2, f"{label} area")
+        if area <= 0.0 or not np.isclose(area, sample.area_A2, rtol=1e-13, atol=1e-14):
+            raise ValueError(f"{label} area differs from the sampled Interface.")
+        if _identity_encode(point.scientific_state) != _identity_encode(sample.strain_state):
+            raise ValueError(f"{label} strain evidence differs from the sampled Interface.")
+        if point.status == "completed":
+            if point.failure is not None:
+                raise ValueError(f"{label} is completed but has a failure diagnostic.")
+            valid.append(point)
+        elif (point.status != "failed" or not point.failure
+              or not isinstance(point.failure, str) or point.objective_value is not None
+              or point.objective_units is not None or point.total_energy_eV is not None):
+            raise ValueError(f"{label} has inconsistent failure evidence.")
+    expected_status = "completed" if len(valid) == len(scan.points) else "partial"
+    if scan.status != expected_status:
+        raise ValueError("Total-energy strain scan status conflicts with sample outcomes.")
+    expected_best = min(valid, key=lambda point: (point.objective_value, point.alpha), default=None)
+    if scan.best_point is not expected_best:
+        raise ValueError("Total-energy strain scan best sample does not minimize the raw total energy.")
+
+
 def encode_strain_partition_scan(
     scan: Any, *, dependency_content_ids: tuple[str | None, ...]
 ) -> StoredSnapshot:
@@ -1916,6 +1985,10 @@ def encode_strain_partition_scan(
 
     if not isinstance(scan, StrainPartitionScan):
         raise TypeError("encode_strain_partition_scan requires StrainPartitionScan.")
+    if scan.objective != "gamma_eV_per_A2":
+        _validate_raw_strain_objective(scan)
+    if scan.objective == "total_energy_eV":
+        _validate_total_energy_scan(scan)
     if len(dependency_content_ids) < 1 + len(scan.points):
         raise ValueError("Strain scan dependency IDs omit source or sampled Interfaces.")
     ids = iter(dependency_content_ids)
@@ -2006,11 +2079,17 @@ def decode_strain_partition_scan(snapshot: StoredSnapshot, dependencies: tuple[A
         raise ValueError("Strain scan samples do not match the resolved alpha grid.")
     if not isinstance(payload["calculator"], Mapping) or payload["calculator"].get("status") != "identified":
         raise ValueError("Strain scan calculator evidence is not identified.")
-    if settings.resolve_metric() == "gamma_eV_per_A2":
+    metric = settings.resolve_metric()
+    raw_edges = {
+        ("source_interface", 0), *(("sample_interface", i) for i in range(len(rows)))
+    }
+    if metric != "gamma_eV_per_A2" and not set(by_edge) <= raw_edges:
+        raise ValueError("Raw strain scan must carry only its source and sampled Interfaces.")
+    if metric == "gamma_eV_per_A2":
         if convention is None or convention.formula != "interface_excess_strained_bulk":
             raise ValueError("Gamma strain scan requires its explicit strained-bulk convention.")
     elif convention is not None:
-        raise ValueError("Raw energy-density scan cannot carry an EnergyConvention.")
+        raise ValueError("Raw strain scan cannot carry an EnergyConvention.")
     points = []
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping) or set(row) != {
@@ -2035,7 +2114,7 @@ def decode_strain_partition_scan(snapshot: StoredSnapshot, dependencies: tuple[A
             raise ValueError("Strain sample evidence is not bound to its exact sampled Interface.")
         if derived is not None and (derived.energy.interface.scientific_id != interface.scientific_id or derived.references.target_interface_id != interface.scientific_id):
             raise ValueError("Derived strain energy is not bound to its exact sampled Interface.")
-        if settings.resolve_metric() == "gamma_eV_per_A2" and row["status"] == "completed" and derived is None:
+        if metric == "gamma_eV_per_A2" and row["status"] == "completed" and derived is None:
             raise ValueError("Completed gamma sample lacks its derived thermodynamic result.")
         if row["status"] == "failed" and not isinstance(row["failure"], str):
             raise ValueError("Failed strain sample must retain a failure diagnostic.")
@@ -2061,11 +2140,16 @@ def decode_strain_partition_scan(snapshot: StoredSnapshot, dependencies: tuple[A
     expected_best = min(valid, key=lambda point: point.objective_value, default=None)
     if selected is not expected_best:
         raise ValueError("Strain scan best-sample selection is inconsistent with objectives.")
-    return StrainPartitionScan(
+    scan = StrainPartitionScan(
         source_interface=source, settings=settings,
         points=tuple(points), best_point=selected,
         calculator=_identity_decode(payload["calculator"]), status=payload["status"], convention=convention,
     )
+    if metric != "gamma_eV_per_A2":
+        _validate_raw_strain_objective(scan)
+    if metric == "total_energy_eV":
+        _validate_total_energy_scan(scan)
+    return scan
 
 
 def _registry_float(value: Any) -> Any:

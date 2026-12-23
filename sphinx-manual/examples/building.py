@@ -31,7 +31,7 @@ scan = calm.scan_strain_partition(
     interface,
     potential=potential,
     settings=calm.StrainPartitionSettings(
-        target_metric="potential_energy_density_eV_per_A2",
+        target_metric="total_energy_eV",
         alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
     ),
 )

@@ -237,9 +237,20 @@ def scatter_panel(rows, styles, *, x, y, figsize, alpha, size):
 
 
 def strain_table(uid, name, scan):
-    return [dict(row, strain_snapshot_name=name, strain_snapshot_uid=uid,
-                 potential_energy_density_eV_per_A2=row["objective_value"])
-            for row in scan.to_rows()]
+    rows = [dict(row, strain_snapshot_name=name, strain_snapshot_uid=uid) for row in scan.to_rows()]
+    if scan.objective == "potential_energy_density_eV_per_A2":
+        for row in rows:
+            row[scan.objective] = row["objective_value"]
+    return rows
+
+
+def strain_plot_label(rows):
+    objectives = {(row["objective"], row["objective_units"]) for row in rows}
+    if objectives == {("total_energy_eV", "eV")}:
+        return "Total energy above minimum (meV)"
+    if objectives == {("potential_energy_density_eV_per_A2", "eV/angstrom^2")}:
+        return "Raw energy density above minimum (meV/Å²)"
+    raise ValueError("Plot completed strain scans with one common objective and its recorded units.")
 
 
 def registry_tables(uid, name, registry):

@@ -387,20 +387,24 @@ show why the two energies can still repeat together.
 ## Strain scans
 
 `calm.scan_strain_partition()` evaluates a sorted grid of distinct
-`alphas` with a calculator. The two objectives answer different questions.
+`alphas` with a calculator.
 
-- `potential_energy_density_eV_per_A2` divides the raw total energy by
-  the area at that sample. Both numerator and denominator can change.
+- `total_energy_eV` ranks the unrelaxed fixed-composition samples by
+  total energy. An additive offset common to all samples leaves the
+  ranking unchanged. Exact ties select the lowest α.
 - `gamma_eV_per_A2` subtracts compatible strained-bulk references at
   **each** sample. Specify `interface_excess_strained_bulk`, the realized
-  area and `n_interfaces=2` in the energy convention.
+  area and `n_interfaces=2` in the energy convention. The subtraction
+  removes elastic contributions present in the total energy.
+- `potential_energy_density_eV_per_A2` retains raw energy divided by
+  each sample's area for diagnostics and historical scans.
 
 For the square, \(A(\alpha)=A_A e^{2\alpha\varepsilon}\). Adding
 a constant \(C\) to every raw total would change each raw density by
 \(C/A(\alpha)\), which varies with \(\alpha\). A consistent per-element
 energy offset cancels in a composition-balanced
 [strained-bulk subtraction](energetics.md#strained-bulk-interface-excess-energy).
-This is one reason the two objectives can select different samples.
+Saved scans retain their recorded objective and selection.
 
 Inspect the sample statuses and the selected interface. An endpoint
 minimum may call for finer sampling near that endpoint.

@@ -76,7 +76,7 @@ scan = calm.scan_strain_partition(
     interface,
     potential=potential,
     settings=calm.StrainPartitionSettings(
-        target_metric="potential_energy_density_eV_per_A2",
+        target_metric="total_energy_eV",
         alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
     ),
 )
@@ -84,10 +84,9 @@ if scan.status != "completed" or scan.best_interface is None:
     raise RuntimeError(f"Strain scan did not complete: {scan.status}")
 ```
 
-An energy-density objective is raw calculator total energy divided by the
-interface area. To select by strained-bulk interface excess instead, provide
-an explicit [energy convention](../understand/energetics.md#choose-a-reference-state); that reference calculation is a different
-quantity and requires compatible calculator and structure evidence.
+The minimum is over unrelaxed samples of the same composition at the
+original fractional registry. See the [strain scan objectives](../understand/strain-registry.md#strain-scans)
+for the separate strained-bulk excess.
 
 ## Refine in-plane registry
 

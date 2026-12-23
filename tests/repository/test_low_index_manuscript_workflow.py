@@ -546,6 +546,53 @@ def test_optional_manuscript_pdf_and_failed_refresh(tmp_path, monkeypatch):
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
+@pytest.mark.parametrize(("metric", "label"), [
+    ("total_energy_eV", "Total energy above minimum (meV)"),
+    ("potential_energy_density_eV_per_A2", "Raw energy density above minimum (meV/Å²)"),
+])
+def test_research_strain_plots_use_saved_objective(manuscript_project, monkeypatch, metric, label):
+    from matplotlib import pyplot as plt
+    from examples.research._low_index_manuscript import strain_table
+
+    path, output, _, name = manuscript_project
+    settings = calm.StrainPartitionSettings(metric, (0., 1.))
+    with calm.open_project(path, create=False) as project:
+        candidate = project.load(name).require_best()
+        project.calculate(candidate.build(), operation="scan_strain_partition", name="strain", settings=settings)
+    with calm.open_project(path, read_only=True) as project:
+        scan = project.load("strain")
+        table = strain_table(project.lineage("strain").root_content_id, "strain", scan)
+        best_alpha = scan.best_point.alpha
+    assert all(row["objective"] == metric for row in table)
+    if metric == "potential_energy_density_eV_per_A2":
+        assert all(row[metric] == row["objective_value"] for row in table)
+    else:
+        assert all("potential_energy_density_eV_per_A2" not in row for row in table)
+    metadata = {"point": dict(search_name=name, candidate_label="match", lif_surface="(100)",
+                              li2o_surface="(100)", n_atoms_estimate=candidate.n_atoms)}
+    for row in table:
+        row["candidate_key"] = "point"
+    energies = np.array([row["objective_value"] for row in table])
+    figures = []
+
+    def verify(fig, out, plot_name):
+        assert plot_name == "strain-partition-energy-vs-alpha"
+        assert fig._supylabel.get_text() == label
+        ax = fig.axes[0]
+        np.testing.assert_allclose(ax.lines[0].get_ydata(), 1000 * (energies - min(energies)))
+        assert ax.collections[0].get_offsets()[0, 0] == best_alpha
+        figures.append(fig)
+        plt.close(fig)
+
+    for module in (refine, partial):
+        monkeypatch.setattr(module, "save_figure", verify)
+        module.plot_strain_partition_grid(table, metadata, ["point"], output_dir=output)
+        with pytest.raises(ValueError, match="one common objective"):
+            mixed = [dict(table[0], objective_units="wrong unit"), table[1]]
+            module.plot_strain_partition_grid(mixed, metadata, ["point"], output_dir=output)
+    assert len(figures) == 2
+
+
 def test_fixed_plan_before_registry_and_duplicate_positions(manuscript_project, monkeypatch):
     path, output, potential, name = manuscript_project
     with calm.open_project(path, create=False) as project:
