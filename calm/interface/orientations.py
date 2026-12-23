@@ -59,6 +59,7 @@ def _prepare(
     shifts: Mapping[Miller, int] | None,
     layers: int | None,
     thickness: float | None,
+    existing: Mapping[Miller, Surface] | None = None,
 ) -> dict[Miller, Surface | _Failure]:
     if shifts is not None and not isinstance(shifts, Mapping):
         raise TypeError("Supply a mapping from Miller triples to integer shifts.")
@@ -75,6 +76,9 @@ def _prepare(
         raise ValueError("Termination shift supplied for an unrequested orientation.")
     prepared = {}
     for hkl in indices:
+        if existing is not None and hkl in existing:
+            prepared[hkl] = existing[hkl]
+            continue
         try:
             surfaces = generate_surfaces(
                 bulk, miller=hkl, layers=layers, thickness=thickness
@@ -361,7 +365,7 @@ def search_orientations(
 
 def _orientation_results(material_a, material_b, *, settings, prepared=None, pairs=None,
                          millers_a=None, millers_b=None, layers=None, thickness=None,
-                         shifts_a=None, shifts_b=None):
+                         shifts_a=None, shifts_b=None, existing_a=None, existing_b=None):
     """Yield each outcome before the next matcher call so a project can commit it."""
     if not isinstance(settings, SearchSettings):
         raise TypeError("settings must be SearchSettings.")
@@ -379,8 +383,8 @@ def _orientation_results(material_a, material_b, *, settings, prepared=None, pai
     requested = _ordered_pairs(pairs, millers_a, millers_b)
     a = tuple(dict.fromkeys(pair[0] for pair in requested))
     b = tuple(dict.fromkeys(pair[1] for pair in requested))
-    left = _prepare(material_a, a, shifts_a, layers, thickness)
-    right = _prepare(material_b, b, shifts_b, layers, thickness)
+    left = _prepare(material_a, a, shifts_a, layers, thickness, existing_a)
+    right = _prepare(material_b, b, shifts_b, layers, thickness, existing_b)
     yield from _match_pairs(((pair, (left[pair[0]], right[pair[1]])) for pair in requested), settings)
 
 

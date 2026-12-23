@@ -10,6 +10,7 @@ from typing import Iterable, Sequence
 
 import numpy as np
 
+from calm.slab.oriented._layer_partition import layer_roundoff_A
 from calm.symmetry.surface_group import validate_surface_symmetry_group_2d
 
 TERMINATION_IDENTITY_VERSION = 2
@@ -39,7 +40,7 @@ class DecoratedPeriodicLayer:
     composition: str
     stoichiometry: tuple[tuple[str, int], ...]
     atoms: tuple[DecoratedLayerAtom, ...]
-    normal_span_frac: float = 0.0
+    normal_bounds_frac: tuple[float, float] = (0.0, 0.0)
 
 
 @dataclass(frozen=True)
@@ -335,11 +336,21 @@ def _pair_identity(
 def _cut_above_layer(
     layers: Sequence[DecoratedPeriodicLayer],
     root_index: int,
+    period_A: float,
 ) -> float:
-    current = _wrap_unit(layers[root_index].phase)
-    following = _wrap_unit(layers[(root_index + 1) % len(layers)].phase)
-    gap = (following - current) % 1.0
-    return _wrap_unit(current + 0.5 * (gap if gap > 0.0 else 1.0))
+    layer = layers[root_index]
+    following = layers[(root_index + 1) % len(layers)]
+    current = _wrap_unit(layer.phase)
+    gap = (_wrap_unit(following.phase) - current) % 1.0 or 1.0
+    cut = 0.5 * gap
+    lower = layer.normal_bounds_frac[1]
+    upper = gap + following.normal_bounds_frac[0]
+    # A midpoint between the mean heights can fall inside a thick group.
+    # Preserve it when it lies in the open gap between the actual sites.
+    margin = layer_roundoff_A(period_A) / period_A
+    if not lower + margin < cut < upper - margin:
+        cut = 0.5 * (lower + upper)
+    return _wrap_unit(current + cut)
 
 
 def enumerate_decorated_termination_classes(
@@ -353,6 +364,7 @@ def enumerate_decorated_termination_classes(
     position_tolerance_frac: float = 1e-6,
     stacking_tolerance_frac: float = 1e-8,
     max_stacking_order: int = 96,
+    root_layer_index: int | None = None,
 ) -> tuple[DecoratedTerminationClass, ...]:
     """Enumerate unique ideal bulk-truncation classes."""
 
@@ -387,11 +399,15 @@ def enumerate_decorated_termination_classes(
     )
     # A tilted stacking step changes the decoration of a layer that spans
     # distinct heights unless all sites are projected in a common layer image.
-    # Keep the existing namespace for planar layers and normal repeats.
+    # Explicit oblique cuts always use the corrected image convention.
+    # Keep the existing namespace for ordinary planar cuts and normal repeats.
     version = (
         STACKING_IMAGE_IDENTITY_VERSION
-        if order > 1 and any(
-            layer.normal_span_frac > PLANAR_LAYER_TOLERANCE_FRAC for layer in ordered_layers
+        if order > 1 and (
+            root_layer_index is not None or any(
+                layer.normal_bounds_frac[1] - layer.normal_bounds_frac[0] > PLANAR_LAYER_TOLERANCE_FRAC
+                for layer in ordered_layers
+            )
         )
         else TERMINATION_IDENTITY_VERSION
     )
@@ -403,7 +419,8 @@ def enumerate_decorated_termination_classes(
         normal_period_A=period_A,
     )
     grouped: dict[tuple, list[int]] = {}
-    for root_index in range(len(ordered_layers)):
+    roots = range(len(ordered_layers)) if root_layer_index is None else (root_layer_index,)
+    for root_index in roots:
         signature = canonical_halfspace_signature(
             expanded,
             root_index=root_index,
@@ -459,6 +476,7 @@ def enumerate_decorated_termination_classes(
                 cut_fractional=_cut_above_layer(
                     ordered_layers,
                     representative,
+                    period_A,
                 ),
                 top_identity=top_identity,
                 bottom_identity=bottom_identity,

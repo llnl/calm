@@ -1,6 +1,6 @@
 # CALM next-release checklist
 
-Status: release on hold. The maintainer approved 2.0.0 as the release version. Native Linux qualification is required and in progress. Integration branch: `develop/v1.1`. See [promotion PR #7](https://github.com/llnl/calm/pull/7), [implementation roadmap](implementation-roadmap.md), [completed documentation revision](documentation-revision-roadmap.md), and [qualification matrix](../engineering/qualification/qualification-matrix.json). This plan neither reopens completed work nor authorizes implementation or publication.
+The release is on hold. The maintainer approved 2.0.0 as the release version, and native Linux qualification remains required. Development integrates on `main`. [Development PR #12](https://github.com/llnl/calm/pull/12) merged at `3d5b3c1`. [Promotion PR #7](https://github.com/llnl/calm/pull/7), the [implementation roadmap](implementation-roadmap.md), and the [completed documentation revision](documentation-revision-roadmap.md) record earlier work. The [qualification matrix](../engineering/qualification/qualification-matrix.json) applies to the exact release candidate.
 
 ## Release promise and boundary
 

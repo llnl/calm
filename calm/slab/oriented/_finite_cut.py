@@ -61,11 +61,28 @@ def _measure_cut(
     cut: float,
     *,
     repeat_count: int,
+    require_empty_gap: bool = False,
 ) -> tuple[Atoms, float]:
     """Verify the finite images and measure their span before adding padding."""
-    shifted = _shift_periodic_cut(repeated.block, cut, repeat_count=repeat_count)
-    _verify_cut_images(one, repeated, shifted, cut, repeat_count=repeat_count)
+    period_A = repeated.block.cell[2, 2] / repeat_count
+    # Wrapping uses the block's fractional coordinates. On repetition an
+    # atom near the seam can become the lowest registered site. Express the
+    # original cut in the repeated block's frame before selecting images.
+    repeated_cut = cut + _normal_origin_delta(one, repeated, period_A) / period_A
+    if require_empty_gap:
+        depths = repeated.block.get_scaled_positions(wrap=False)[:, 2] - repeated_cut / repeat_count
+        if np.any(_near_integer(depths)):
+            raise ValueError("The explicit gap does not clear an occupied plane at the repeated slab's precision.")
+    shifted = _shift_periodic_cut(repeated.block, repeated_cut, repeat_count=repeat_count)
+    _verify_cut_images(one, repeated, shifted, repeated_cut, repeat_count=repeat_count)
     return shifted, float(np.ptp(shifted.positions[:, 2]))
+
+
+def _normal_origin_delta(
+    one: OrientedSlabResult, repeated: OrientedSlabResult, period_A: float,
+) -> float:
+    displacement = one.normal_origin_A - repeated.normal_origin_A
+    return 0.0 if abs(displacement) <= _CUT_SEAM_FRAC * period_A else displacement
 
 
 def _shift_periodic_cut(
@@ -172,6 +189,7 @@ def _verify_cut_images(
     motif = one.block.positions @ frame.T
     step = frame @ one.block.cell[2]
     cell = shifted.cell.array
+    motif[:, 2] += _normal_origin_delta(one, repeated, cell[2, 2] / n)
     # Use the same stored fractional depth to adjudicate seam ownership.
     # Reconstructing it from Cartesian z can differ by an ulp at the cutoff,
     # which is enough for modulo to move the expected atom by a whole period.

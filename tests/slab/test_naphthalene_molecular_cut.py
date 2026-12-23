@@ -12,6 +12,7 @@ from io import BytesIO
 
 from ase.io import read
 import numpy as np
+import pytest
 
 import calm
 
@@ -92,16 +93,28 @@ def _groups(source):
 def test_fused_rings_on_010():
     source = read(BytesIO(NAPHTHALENE), format="cif", fractional_occupancies=True)
     groups = _groups(source)
-    cuts = calm.generate_surfaces(source, miller=(0, 1, 0), layers=1, vacuum=5)
+    material = calm.Material.from_ase(source)
+    cuts = calm.generate_surfaces(material, miller=(0, 1, 0), layers=1, vacuum=5)
     # Clip the original b fractions. At .5 only molecule b straddles
     # the cut. At .95835 molecule a loses a C-H bond as well.
-    for shift, phase, name, indices in [
-        (12, .5, "b", [(17, 19), (1, 29), (31, 3)]),
-        (5, .95835, "a", [(16, 18), (0, 28), (2, 10), (2, 6)]),
+    for phase, name, indices in [
+        (.5, "b", [(17, 19), (1, 29), (31, 3)]),
+        (.95835, "a", [(16, 18), (0, 28), (2, 10), (2, 6)]),
     ]:
-        surface = cuts.one(termination_shift=shift)
-        slab = surface.to_ase()
         z = ((source.get_scaled_positions()[:, 1]-phase) % 1)*5.721
+        expected_z = z - z.min() + 5
+        automatic = [s for s in cuts if np.allclose(
+            s.to_ase().positions[:, 2], expected_z, atol=2e-8, rtol=0
+        )]
+        if phase == .5:
+            assert not automatic
+            normal, offset = _in_conventional_frame(material, phase, sign=1)
+            surface = calm.generate_surfaces(
+                material, miller=normal, layers=1, vacuum=5, cut_phase=offset
+            ).one()
+        else:
+            surface, = automatic
+        slab = surface.to_ase()
         np.testing.assert_array_equal(slab.numbers, source.numbers)
         np.testing.assert_allclose(slab.positions[:, 2], z - z.min() + 5, atol=2e-8, rtol=0)
         np.testing.assert_allclose([slab.cell[2, 2] - slab.positions[:, 2].max(), surface.thickness],
@@ -114,3 +127,39 @@ def test_fused_rings_on_010():
         shared, = [r for r in rows if len(r["declarations"]) == 2]
         assert (shared["bottom_index"], shared["top_index"]) == indices[0]
         assert {d["bond_index"] for d in shared["declarations"]} == {5, 11}
+
+
+def _in_conventional_frame(material, submitted_phase, *, sign):
+    record = material.standardization
+    transform = np.asarray(record["transformation_matrix_input_from_standardized"])
+    normal = np.linalg.solve(transform.T, [0, sign, 0])
+    np.testing.assert_allclose(normal, np.rint(normal), rtol=0, atol=1e-12)
+    normal = tuple(map(int, np.rint(normal)))
+    offset = float((sign * submitted_phase + normal @ np.asarray(record["origin_shift_standardized_frac"])) % 1)
+    return normal, offset
+
+
+@pytest.mark.parametrize("phase", [.5, .95835])
+def test_explicit_molecular_cut_survives_standardization_and_normal_reversal(phase):
+    initial = read(BytesIO(NAPHTHALENE), format="cif", fractional_occupancies=True)
+    initial_z = initial.get_scaled_positions()[:, 1]
+    cuts = {}
+    for sign in (1, -1):
+        for translation in (0., -.2, .27):
+            source = initial.copy()
+            source.translate(translation * source.cell[1])
+            material = calm.Material.from_ase(source)
+            miller, cut_phase = _in_conventional_frame(material, phase + translation, sign=sign)
+            surface = calm.generate_surfaces(
+                material, miller=miller, layers=1, vacuum=5, cut_phase=cut_phase
+            ).one()
+            z = (sign * (initial_z - phase) % 1) * 5.721
+            np.testing.assert_array_equal(surface.to_ase().numbers, initial.numbers)
+            np.testing.assert_allclose(surface.to_ase().positions[:, 2], z-z.min()+5, atol=2e-8, rtol=0)
+            expected = cuts.setdefault(sign, surface)
+            assert surface.termination_pair_identity == expected.termination_pair_identity
+        report = cuts[sign].diagnose_molecular_cut(source=initial, groups=_groups(initial))
+        count = 3 if phase == .5 else 4
+        assert report["counts"] == {"top": count, "bottom": count}
+    assert cuts[1].termination_top == cuts[-1].termination_bottom
+    assert cuts[1].termination_bottom == cuts[-1].termination_top
