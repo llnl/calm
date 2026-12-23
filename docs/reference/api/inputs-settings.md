@@ -271,7 +271,7 @@ calm.StrainPartitionSettings(
 
 | Field | Meaning |
 | --- | --- |
-| `target_metric` | Required exact metric name, including units. Accepted values are ``"gamma_eV_per_A2"`` and ``"potential_energy_density_eV_per_A2"``. |
+| `target_metric` | Required exact metric name. Use ``"total_energy_eV"`` to compare fixed-composition samples. ``"gamma_eV_per_A2"`` uses strained-bulk references. ``"potential_energy_density_eV_per_A2"`` retains the diagnostic raw energy per current area. |
 | `alphas` | Optional finite, non-empty alpha grid in ``[0, 1]``. Values are de-duplicated and sorted. ``None`` selects the default grid. Default: ``None``. |
 
 **Key attributes:** `target_metric`, `alphas`
@@ -285,7 +285,7 @@ calm.StrainPartitionSettings(
 
 ## `scan_strain_partition` { #scan-strain-partition }
 
-Import: `calm.scan_strain_partition`. Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.
+Import: `calm.scan_strain_partition`. Evaluate total energy, raw density or two-contact strained-bulk excess across geodesic strain partitions of one interface.
 
 ```text
 calm.scan_strain_partition(

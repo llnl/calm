@@ -69,7 +69,7 @@ def test_each_workflow_has_one_primary_task_owner() -> None:
         ),
         "build-refine": (
             "strain_partition=\"both\"",
-            "potential_energy_density_eV_per_A2",
+            "total_energy_eV",
             "registry",
             "global minimum",
         ),

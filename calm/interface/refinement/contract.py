@@ -17,10 +17,11 @@ from typing import Any
 REGISTRY_SEED_DERIVATION = "sha256_utf8_prefix64_mod_2pow31"
 REGISTRY_SEED_DERIVATION_VERSION = 1
 
-_STRAIN_METRICS = (
-    "gamma_eV_per_A2",
-    "potential_energy_density_eV_per_A2",
-)
+_STRAIN_OBJECTIVE_UNITS = {
+    "total_energy_eV": "eV",
+    "gamma_eV_per_A2": "eV/angstrom^2 interface excess per interface",
+    "potential_energy_density_eV_per_A2": "eV/angstrom^2",
+}
 
 
 def canonical_strain_metric(value: str) -> str:
@@ -31,13 +32,18 @@ def canonical_strain_metric(value: str) -> str:
         raise ValueError(
             "Strain-partition target_metric must not contain surrounding whitespace."
         )
-    if value not in _STRAIN_METRICS:
-        supported = ", ".join(_STRAIN_METRICS)
+    if value not in _STRAIN_OBJECTIVE_UNITS:
+        supported = ", ".join(_STRAIN_OBJECTIVE_UNITS)
         raise ValueError(
             f"Unsupported strain-partition target_metric {value!r}. "
             f"Supported values are: {supported}."
         )
     return value
+
+
+def strain_objective_units(metric: str) -> str:
+    """Return units even when an objective has no successful samples."""
+    return _STRAIN_OBJECTIVE_UNITS[metric]
 
 
 def canonical_alpha_grid(values: Iterable[float] | None) -> tuple[float, ...]:

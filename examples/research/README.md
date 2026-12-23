@@ -158,6 +158,10 @@ result is ready to plot.
 
 Step 02 builds the selected occurrence with two 1.5 Å contact separations
 and no external vacuum. The 10 Å per-side vacuum applies to the input surfaces.
+New plans select the lowest unrelaxed total energy at fixed composition.
+Historical plans retain their recorded raw-density objective and selection.
+Read the objective and units in `strain-partition-points.csv` when comparing
+results. Raw-density rankings can depend on the energy zero as area varies.
 The registry objective is raw total potential energy divided by in-plane area.
 It cannot establish interfacial excess energy or work of adhesion.
 

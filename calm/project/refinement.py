@@ -127,10 +127,8 @@ def preview(project, picks, *, build, scan, registry, relaxation, labels=None):
         if not isinstance(control, kind):
             raise TypeError(f"Expected {kind.__name__}.")
         control.validate()
-    if scan.resolve_metric() != "potential_energy_density_eV_per_A2":
-        raise ValueError(
-            "The refinement plan requires a potential energy density scan."
-        )
+    if scan.resolve_metric() == "gamma_eV_per_A2":
+        raise ValueError("Use standalone scan_strain_partition with an explicit convention for gamma.")
     rows = []
     searches = {}
     source_uids = {}

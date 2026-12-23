@@ -373,7 +373,7 @@
       "kind": "function",
       "implementation": "calm.interface.refinement.scan.scan_strain_partition",
       "group": "science",
-      "purpose": "Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.",
+      "purpose": "Evaluate total energy, raw density or two-contact strained-bulk excess across geodesic strain partitions of one interface.",
       "members": []
     },
     {

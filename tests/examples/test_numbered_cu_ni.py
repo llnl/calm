@@ -264,7 +264,7 @@ def scanned(completed, tmp_path_factory):
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
         attempt = project.history()[-1]["attempt_id"]
         original = project.lineage("strain-scan").root_content_id
-    assert "Lowest sampled density at α = 0." in lesson(root, 5)
+    assert "Lowest sampled total energy at α = 0." in lesson(root, 5)
     lesson(root, 5, fail="Preserving")
     for step in (6, 7, 8, 9):
         assert "outputs/scanned" in lesson(root, step, scanned=True)
@@ -282,7 +282,7 @@ def scanned(completed, tmp_path_factory):
     return root
 
 
-def test_scan_keeps_correspondence_and_reproduces_density(scanned):
+def test_scan_keeps_correspondence_and_reproduces_total_energy(scanned):
     from ase.calculators.emt import EMT
 
     with calm.open_project(scanned / "cu-ni.calm", read_only=True) as project:
@@ -310,7 +310,8 @@ def test_scan_keeps_correspondence_and_reproduces_density(scanned):
         # The two unstrained fcc surface supercells have 4 and 3 primitive repeats.
         cu_area, ni_area = 2 * 3.61**2, 3 * 3.52**2 / np.sqrt(2)
         assert area == pytest.approx(cu_area**(1 - alpha) * ni_area**alpha, abs=1e-10)
-        values.append(energy / area)
+        values.append(energy)
+        assert row["objective"] == "total_energy_eV" and row["objective_units"] == "eV"
         assert float(row["area_A2"]) == pytest.approx(area, abs=1e-10)
         assert float(row["total_energy_eV"]) == pytest.approx(energy, abs=1e-10)
         assert float(row["objective_value"]) == pytest.approx(values[-1], abs=1e-10)
@@ -318,7 +319,7 @@ def test_scan_keeps_correspondence_and_reproduces_density(scanned):
     check_poscar(scanned / "partition", scan.require_best_interface())
 
 
-@pytest.mark.parametrize("problem", ["partial", "shift", "fixed registry"])
+@pytest.mark.parametrize("problem", ["partial", "shift", "fixed registry", "legacy density"])
 def test_scanned_route_refuses_incompatible_predecessor(completed, tmp_path, monkeypatch, problem):
     from dataclasses import replace
 
@@ -339,17 +340,26 @@ def test_scanned_route_refuses_incompatible_predecessor(completed, tmp_path, mon
             monkeypatch.setattr(EMT, "get_potential_energy", fail_midpoint)
         elif problem == "shift":
             source = source.candidate.build(settings=replace(source.settings, translation=(.1, .25)))
-        else:
+        elif problem == "fixed registry":
             for name in ("registry", "refined"):
                 project.save(project.load(name), name="scanned-" + name)
         settings = calm.StrainPartitionSettings(
-            target_metric="potential_energy_density_eV_per_A2", alphas=(0., .25, .5, .75, 1.),
+            target_metric=("potential_energy_density_eV_per_A2" if problem == "legacy density" else "total_energy_eV"),
+            alphas=(0., .25, .5, .75, 1.),
         )
         scan = calm.scan_strain_partition(source, potential=project.potential, settings=settings)
         project.save(scan, name="strain-scan")
         before = project.history()
-    message = "4 of 5 samples usable" if problem == "partial" else "Saved geometry or occurrence differs"
+    message = {
+        "partial": "4 of 5 samples usable",
+        "shift": "Saved geometry or occurrence differs",
+        "fixed registry": "Saved geometry or occurrence differs",
+        "legacy density": "Preserving the saved potential_energy_density_eV_per_A2 scan",
+    }[problem]
     lesson(root, 7 if problem == "fixed registry" else 6, scanned=True, fail=message)
+    if problem == "legacy density":
+        lesson(root, 5, fail=message)
+        assert not (root / "partition").exists()
     assert not (root / "scanned").exists()
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
         assert project.history() == before

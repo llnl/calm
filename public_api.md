@@ -91,7 +91,7 @@ to inspect space and dependencies before permanently retiring names.
 | calm.SearchSettings | class | inputs | Control deterministic interface-superlattice search and admissibility. |
 | calm.StrainPartitionSettings | class | inputs | Control authoritative strain-partition scanning and objective selection. |
 | calm.StrainPartitionScan | class | results | Store ordered standalone strain-partition samples, including sampled states, failures, effective settings, and deterministic best-state selection. |
-| calm.scan_strain_partition | function | science | Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface. |
+| calm.scan_strain_partition | function | science | Evaluate total energy, raw density or two-contact strained-bulk excess across geodesic strain partitions of one interface. |
 | calm.BuildSettings | class | inputs | Control periodic bicrystal construction with two normal contact gaps. |
 | calm.RegistrySettings | class | inputs | Control deterministic in-plane registry refinement. |
 | calm.RegistrySearchResult | class | results | Store standalone registry-search samples, objective evidence, effective seed, and selected interface. |

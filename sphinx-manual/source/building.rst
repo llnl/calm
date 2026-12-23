@@ -75,14 +75,14 @@ If necessary, regenerate the slabs, matches and build from those bulks.
        interface,
        potential=potential,
        settings=calm.StrainPartitionSettings(
-           target_metric="potential_energy_density_eV_per_A2",
+           target_metric="total_energy_eV",
            alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
        ),
    )
 
-The objective is raw energy per area. Strained-bulk excess requires an
-explicit :ref:`reference convention <sec-energies-choose-a-reference-state>`
-and compatible evidence.
+The minimum is over unrelaxed samples of the same composition and at
+the original fractional registry. See the :ref:`strain scan objectives
+<sec-sampling-strain-scans>` for the separate strained-bulk excess.
 
 .. _sec-building-refine-in-plane-registry:
 

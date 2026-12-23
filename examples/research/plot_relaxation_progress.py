@@ -42,13 +42,13 @@ if __package__:
     from ._low_index_manuscript import (
         PLAN_NAME, WORKFLOW_PREFIX, candidate_metadata, compact_hkl, position_data, MissingInput, MissingStudy,
         energy_summary, open_study, registry_tables, relaxation_table,
-        save_figure, strain_table, study_command,
+        save_figure, strain_plot_label, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
         PLAN_NAME, WORKFLOW_PREFIX, candidate_metadata, compact_hkl, position_data, MissingInput, MissingStudy,
         energy_summary, open_study, registry_tables, relaxation_table,
-        save_figure, strain_table, study_command,
+        save_figure, strain_plot_label, strain_table, study_command,
     )
 
 
@@ -445,6 +445,7 @@ def plot_strain_partition_grid(
     if not keys:
         return
 
+    ylabel = strain_plot_label(row for key in keys for row in grouped[key])
     fig, axes = detail_figure(len(keys))
     for index, key in enumerate(keys):
         ax = axes[index]
@@ -453,10 +454,7 @@ def plot_strain_partition_grid(
             str(metadata["search_name"])
         )
         points = sorted(grouped[key], key=lambda row: float(row["alpha"]))
-        energies = [
-            float(row["potential_energy_density_eV_per_A2"])
-            for row in points
-        ]
+        energies = [float(row["objective_value"]) for row in points]
         reference = min(energies)
         relative = [1000.0 * (value - reference) for value in energies]
         alphas = [float(row["alpha"]) for row in points]
@@ -499,7 +497,7 @@ def plot_strain_partition_grid(
         y=0.015,
     )
     fig.supylabel(
-        r"Energy above minimum (meV $\mathrm{\AA}^{-2}$)",
+        ylabel,
         fontsize=AXIS_LABEL_FONT_SIZE,
         x=0.018,
     )

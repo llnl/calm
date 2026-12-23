@@ -114,7 +114,7 @@ Import: ``calm.StrainPartitionSettings``. Control strain-partition scanning and 
    * - Field
      - Meaning
    * - ``target_metric``
-     - Required exact metric name, including units. Accepted values are ``"gamma_eV_per_A2"`` and ``"potential_energy_density_eV_per_A2"``.
+     - Required exact metric name. Use ``"total_energy_eV"`` for fixed-composition selection, ``"gamma_eV_per_A2"`` for strained-bulk excess, or ``"potential_energy_density_eV_per_A2"`` for raw density diagnostics.
    * - ``alphas``
      - Optional finite, non-empty alpha grid in ``[0, 1]``. Values are de-duplicated and sorted. ``None`` selects the default grid. Default: ``None``.
 
@@ -132,7 +132,7 @@ Import: ``calm.StrainPartitionSettings``. Control strain-partition scanning and 
 scan_strain_partition
 ---------------------
 
-Import: ``calm.scan_strain_partition``. Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.
+Import: ``calm.scan_strain_partition``. Evaluate total energy, raw density or two-contact strained-bulk excess across geodesic strain partitions of one interface.
 
 Use an unrelaxed interface built from a candidate. Both source bulks must have been optimized with the same identified calculator used for the scan. See :ref:`calculator prerequisites <sec-building-compare-strain-partitions>`.
 

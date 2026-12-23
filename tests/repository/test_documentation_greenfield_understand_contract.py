@@ -121,6 +121,7 @@ def test_strain_registry_chapter_defines_alpha_endpoints_and_periodicity() -> No
     for phrase in (
         "periodic_gap",
         "Metropolis",
+        "total_energy_eV",
         "gamma_eV_per_A2",
         "potential_energy_density_eV_per_A2",
         "alpha=0",

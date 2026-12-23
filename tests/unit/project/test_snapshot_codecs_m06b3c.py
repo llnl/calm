@@ -26,6 +26,7 @@ from calm.exceptions import ProjectPersistenceError, UnsupportedOperationError
 from calm.interface.refinement.registry_search import search_registry
 from calm.project.storage.codecs import (
     _normalize,
+    decode_strain_partition_scan,
     decode_stored_record,
     encode_energy_result,
     encode_interfacial_energy_result,
@@ -257,6 +258,62 @@ def test_raw_strain_scan_roundtrip_and_known_answer(tmp_path, archived_vector_so
     output = subprocess.run([sys.executable, "-c", script, str(tmp_path / "strain.sqlite")],
                             capture_output=True, text=True, check=True)
     assert json.loads(output.stdout) == [point.interface.scientific_id for point in scan.points]
+
+
+def test_total_strain_codec_checks_metrics_and_preserves_order(tmp_path, cu_ni_interface):
+    source = cu_ni_interface
+    scan = scan_strain_partition(source, calculator=EMT(), target_metric="total_energy_eV", alphas=(1.0, 0.0))
+    path = tmp_path / "total.calm"
+    with open_snapshot_project(path, potential=Potential("ase", "EMT")) as project:
+        project.save(scan, name="total")
+        interfaces = (source, *(point.interface for point in scan.points))
+        ids = tuple(project.lineage(sample).root_content_id for sample in interfaces)
+        record = encode_strain_partition_scan(scan, dependency_content_ids=ids)
+        content_id = project.lineage("total").root_content_id
+        assert content_id == _normalize(record)[2]
+    script = (
+        "import calm,json,sys; "
+        "p=calm.open_project(sys.argv[1],read_only=True); r=p.load('total'); "
+        "print(json.dumps([p.lineage('total').root_content_id,r.to_rows(),r.best_point.alpha])); p.close()"
+    )
+    output = subprocess.run([sys.executable, "-c", script, str(path)],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(output.stdout) == [content_id, scan.to_rows(), scan.best_point.alpha]
+    # Dependency order is canonical edge order, not the construction order.
+    inputs = dict(zip(ids, interfaces, strict=True))
+    dependencies = tuple(inputs[cid] for _, _, cid in record.dependencies)
+    for field, value, message in (
+        ("objective_units", "eV/angstrom^2", "must equal its raw total energy in eV"),
+        ("objective_value", scan.points[0].objective_value + 1.0, "must equal its raw total energy in eV"),
+        ("total_energy_eV", None, "raw energy"),
+        ("area_A2", scan.points[0].area_A2 + 0.01, "area differs from the sampled Interface"),
+    ):
+        payload = deepcopy(record.payload)
+        payload["samples"][0][field] = value
+        with pytest.raises((ValueError, TypeError), match=message):
+            decode_strain_partition_scan(replace(record, payload=payload), dependencies)
+    for original_metric, replacement_metric in (
+        ("total_energy_eV", "potential_energy_density_eV_per_A2"),
+        ("potential_energy_density_eV_per_A2", "total_energy_eV"),
+    ):
+        original = scan_strain_partition(source, calculator=EMT(), target_metric=original_metric, alphas=(0.0, 1.0))
+        original_record = encode_strain_partition_scan(original, dependency_content_ids=ids)
+        payload = deepcopy(original_record.payload)
+        payload["settings"]["target_metric"] = replacement_metric
+        with pytest.raises(ValueError, match="objective must equal its raw"):
+            decode_strain_partition_scan(replace(original_record, payload=payload), dependencies)
+        relabeled = replace(original, settings=replace(original.settings, target_metric=replacement_metric))
+        with pytest.raises(ValueError, match="objective must equal its raw"):
+            encode_strain_partition_scan(relabeled, dependency_content_ids=ids)
+    payload = deepcopy(record.payload)
+    payload["samples"][0]["scientific_state"]["alpha"] = 0.75
+    with pytest.raises(ValueError, match="strain evidence differs"):
+        decode_strain_partition_scan(replace(record, payload=payload), dependencies)
+    wrong_sample = source.candidate.build(alpha=0., gap=source.settings.gap, translation=(.22, .1))
+    with pytest.raises(ValueError, match="retain its sampled strain, occurrence, composition and build controls"):
+        substituted = tuple(wrong_sample if role == "sample_interface" and index == 0 else inputs[cid]
+                            for role, index, cid in record.dependencies)
+        decode_strain_partition_scan(record, substituted)
 
 
 def test_public_snapshot_project_roundtrip_scan_interface_material(tmp_path, request):

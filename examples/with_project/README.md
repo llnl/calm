@@ -109,14 +109,11 @@ cell. At α = 0 Cu is unstretched in plane and Ni takes the mismatch.
 At α = 1 Ni is unstretched. At α = 0.5 the two sides share the log strain
 equally in magnitude.
 
-In `_study.py`, `SCAN` samples 0, 0.25, 0.5, 0.75 and 1. Compare the
-unrelaxed joined energy divided by the area at **each** α in
-`outputs/partition/samples.csv`. The minimum on this grid is
-0.20193843 eV/Å² at α = 0. The area and elastic energy both change.
-Even a constant offset to each total energy can change the ordering after
-division by area.
-This metric includes the bulk contributions and samples only five states
-at one shift, before relaxation. It cannot establish equilibrium.
+In `_study.py`, `SCAN` ranks five unrelaxed partitions by `total_energy_eV`
+at fixed composition. The minimum in `outputs/partition/samples.csv`
+is 5.26336 eV at α = 0. The search covers one fractional shift and the
+specified gaps. To follow this lesson with a study that already contains
+a raw-density scan, set `OUTPUT` to a fresh directory and rerun 01 and 02.
 
 ## 06 · Choose the registry input
 

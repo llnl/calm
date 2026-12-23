@@ -1,7 +1,7 @@
 """Optionally compare five coherent strain partitions of the frozen Cu/Ni match."""
 
 import calm
-from _study import SCAN, SELECT, START, require, selected_build, work_directory
+from _study import SCAN, SELECT, START, checked_scan, require, selected_build, work_directory
 
 
 def main() -> None:
@@ -11,8 +11,9 @@ def main() -> None:
         built = selected_build(project)
         # Keep the occurrence, translation and both gaps. At α=0 Cu is
         # unstretched in plane and at α=1 Ni is unstretched in plane.
-        # SCAN in _study.py sets the five α values and minimizes joined energy
-        # per area. Both slabs share a common cell whose area changes with α.
+        # SCAN in _study.py ranks five fixed-composition samples by total energy.
+        if "strain-scan" in project.names():
+            checked_scan(project, built)
         scan = project.calculate(built, operation="scan_strain_partition", settings=SCAN,
                                  name="strain-scan", reuse=True)
         scan.require_source(built, settings=SCAN)
@@ -29,12 +30,10 @@ def main() -> None:
         calm.export(rows, root / "partition/samples.csv")
         calm.export(best, root / "partition/POSCAR", metadata="json", track_in=project)
 
-    print("α      Area (Å²)   Total (eV)   Total / area (eV/Å²)")
+    print("α      Area (Å²)   Total energy (eV)")
     for point in scan.points:
-        print(f"{point.alpha:.2f}   {point.area_A2:9.5f}   "
-              f"{point.total_energy_eV:10.6f}   {point.objective_value:.8f}")
-    print(f"Lowest sampled density at α = {best.alpha:g}. The original build stays at α = {built.alpha:g}.")
-    print("The area varies, so an energy offset can change the ranking.")
+        print(f"{point.alpha:.2f}   {point.area_A2:9.5f}   {point.total_energy_eV:17.6f}")
+    print(f"Lowest sampled total energy at α = {best.alpha:g}. The original build stays at α = {built.alpha:g}.")
     print("This finite grid compares unrelaxed models. It does not predict equilibrium.")
     print("Set USE_SCAN = True in _study.py to use this minimum in 06–09.")
     print("Results   partition/samples.csv and partition/POSCAR\n")
