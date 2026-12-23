@@ -70,10 +70,20 @@ only documentation and release planning.
   correction. Both versions passed 127 persistence checks, 26 numbered
   lesson runs, ASE EMT, strict Sphinx and 6,363 local references. Fresh
   current and minimum pip wheel and sdist installs passed.
-- **Portability.** Both Linux interpreters reopened the Mac-created Cu/Ni
-  study with the exact occurrence, ordered sites and maps, both contacts
-  and verified POSCAR. Linux created a return fixture, but the Mac session
-  could not retrieve it from Library. The reverse replay remains open.
+- **Bidirectional portability.** Both Linux interpreters reopened the
+  Mac-created Cu/Ni study and verified the exact occurrence, ordered sites,
+  maps, both contacts and POSCAR. The Linux-created return fixture
+  (producer `744d404b1fe55cd12efcd4d4946429b3bdcb4a1a`, archive SHA-256
+  `2e2f34a2a9d6e9d2cd671c8a80c97bfdfa32c738e8d1e0c09883246591e4b5eb`)
+  reopened in all four qualified macOS arm64 installations (wheel and
+  Conda on Python 3.11.18 and 3.12.16). Each read-only replay recovered
+  search `100-110`, ordinal `1`, with the exact occurrence and lineage,
+  28 ordered sites, signed maps `[[1,0],[0,4]]` and `[[-1,0],[0,-3]]`,
+  and the ordered 2.1 Å and 2.3 Å contacts. No search, relaxation or
+  energy calculation ran. Database and companion bytes were unchanged,
+  and scratch re-exports reproduced the Linux POSCAR and JSON companion
+  byte for byte. Python 3.12 matched the producer manifest. Python 3.11
+  differed only in the recorded Python and NumPy versions.
 
 The independent scientist walkthrough and RC-06b decision remain open.
 See the [draft release notes](release-notes-2.0.md) for the user-facing scope.
