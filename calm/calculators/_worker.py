@@ -168,8 +168,29 @@ def torch_calculator(spec: dict, path: str):
         factory = getattr(pretrained, settings["head"], None)
         if factory is None:
             raise ValueError(f"Unknown Orb architecture {settings['head']!r}")
-        model, adapter = factory(weights_path=path, device=device, compile=False)
-        calc = ORBCalculator(model, adapter, device=device)
+        # Orb defaults to precision="float32-high", which is inert on CPU but
+        # selects reduced-precision matmul on an accelerator. Measured on one
+        # MI300A against this prefix's own CPU run, the default moved the energy
+        # of a 32-atom fcc cell by 2.9e-03 eV, inflated the stress trace by 3.8%,
+        # and raised the maximum force on a perfect crystal from 1.5e-06 to
+        # 1.3e-04 eV/angstrom where symmetry requires zero. Pin the highest mode
+        # so one spec means one number on every device.
+        model, adapter = factory(
+            weights_path=path,
+            device=device,
+            compile=False,
+            precision="float32-highest",
+        )
+        # Orb's default graph builder routes through nvalchemiops, whose warp
+        # backend resolves a torch device by indexing its own CUDA device list.
+        # ROCm reports device type "cuda" with that list empty, so the default
+        # raises IndexError on AMD. knn_brute_force is pure torch; measured on
+        # CPU it reproduces the default builder's energy to every printed digit,
+        # so it changes the device the graph is built on, not the graph.
+        edges = {}
+        if device.startswith("cuda") and torch.version.hip is not None:
+            edges["edge_method"] = "knn_brute_force"
+        calc = ORBCalculator(model, adapter, device=device, **edges)
     elif spec["family"] == "matgl":
         import matgl
         from matgl.ext.ase import PESCalculator
