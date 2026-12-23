@@ -34,7 +34,7 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 - [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). Add one short result-reading page, anchored to the asymmetric example, and link to it from the relevant tutorial and API entries. Explain frames, both contacts, strain versus mismatch, what was searched or deduplicated, and what geometry cannot say about stability. Distinguish geometry invariants, numerical tolerances, and provenance-bearing IDs. Ask a willing computational materials scientist unfamiliar with CALM to shortlist a non-LiF/Li₂O case, explain the decision, and export that candidate. Record the confusion they encounter; repair blocking instructions, not the entire manual. If a representative reader is unavailable, report that evidence gap and get a maintainer disposition; don't count an author-run tutorial as reader validation.
 
 - [ ] **RC-05a · Runnable examples**. From each script directory in a disposable copy, use the installed candidate wheel without checkout imports. Verify the Cu/Ni shortlist, both contacts, exact export and fresh-process recovery, ordered orientation scopes, remaining scripts and missing or partial input guidance. Record absent research prerequisites separately. Require a first-time scientist’s walkthrough as in RC-05.
-- [ ] **RC-05b · Console readability**. Capture real example stdout and stderr separately before and after at normal and narrow terminal widths, redirected and in notebook-style streams. Review section spacing, continuation alignment, bounded detail and the distinctions among empty, incomplete, invalid and failed operations. Check quiet, summary, progress, nested calls, diagnostics and machine-readable output.
+- [x] **RC-05b · Console readability**. See the [installed lesson and console evidence](#rc-05a-and-rc-05b-audit-evidence).
 
 ### P2: qualify and decide
 
@@ -273,6 +273,59 @@ SPGLIB_OLD_ERROR_HANDLING=False OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg python -m 
   tests/unit/project/test_{scope_p03,selections_p04,snapshot_content_vectors,snapshot_codecs_m06b3a,snapshot_codecs_m06b3b,snapshot_codecs_m06b3c}.py \
   tests/unit/test_exports_p07.py tests/architecture \
   tests/repository/test_{root_readme,documentation_generated_api_reference_contract,documentation_greenfield_use_contract}.py
+```
+
+### RC-05a and RC-05b audit evidence
+
+The technical installed replay for RC-05a passed all 26 standard scripts
+(13 numbered lessons and 13 recipes) in copied script directories.
+The Linux x86-64 Python 3.12.16 wheel at `48acd21` confirmed
+189 Cu/Ni matches, exact selections and exports, both contacts,
+partial recovery and byte-identical reruns. The examples, manual and
+runtime sources were identical through merge `311af12`. The cloud patch
+was verified against SHA-256
+`5c74fce97c5b59cc156bf655a8d5a39d3de45f6e9f5e71196793eb07e0fddbc6`
+before applying. Linux reporting tests gave 52 passes at baseline and
+61 with the transferred patch. The GRACE and saved nine-pair study
+prerequisites for the research workflows were unavailable there.
+The first-time scientist walkthrough remains open under RC-05 and RC-05a.
+
+The macOS revision makes the Mg/ZnO tables identify the **maximum log
+mismatch** before partition. With an 80-atom budget, the two 12-atom
+matches have log mismatch 1.269563%. At α = 0.5 each slab takes
+0.634782% in magnitude. A 1% search cutoff rejects both matches.
+At zero fractional translation, both have two 2 Å gaps and the atop
+and hollow lateral offsets are 0 and 1.865 Å. Each POSCAR was verified
+against the rebuilt occurrence matched to its CSV row.
+
+The reviewed macOS wheel passed all 26 scripts on Python 3.11.18 and
+3.12.16. Captures from the baseline and reviewed installations cover
+100- and 42-column pseudo-terminals, redirected streams and a
+notebook-style stream. Empty, incomplete, invalid and failed searches
+are distinct. Quiet, summary, progress, nested reporting and diagnostics
+were checked. The installed CLI emits one JSON line on the expected
+channel for success and error. Lesson 07 announces verified reuse after
+recovery succeeds. Both the POSCAR and companion bytes survive a rerun,
+and interruption tests verify recovery without new EMT evaluations.
+The introductory Mg/ZnO output path can wrap at 42 columns. The data
+table and reporting continuations fit that width.
+
+The final focused suites passed 68 tests per interpreter with zero
+skips. Strict Sphinx passed, including the changed lesson download,
+and 6,218 local references verified.
+
+For the source replay, set `MPLBACKEND=Agg`, a writable `MPLCONFIGDIR`,
+`SPGLIB_OLD_ERROR_HANDLING=False` and `OPENBLAS_NUM_THREADS=1`.
+
+```bash
+python -m pytest -q -ra tests/unit/test_reporting.py tests/unit/project/test_project_reporting.py \
+  tests/unit/interface/test_scientific_reporting.py tests/architecture/test_reporting_sidecar_retirement.py \
+  tests/examples/test_workflow_recipes.py \
+  tests/examples/test_numbered_cu_ni.py::test_restart_between_named_saves \
+  tests/examples/test_numbered_cu_ni.py::test_reject_wrong_result_source_even_with_matching_alias \
+  tests/examples/test_numbered_cu_ni.py::test_excess_without_adhesion_and_restart \
+  tests/unit/project/test_orientation_studies.py::test_strain_norm_round_trip_across_nine_pairs \
+  tests/repository/test_root_readme.py
 ```
 
 ### Earlier Linux qualification

@@ -746,6 +746,9 @@ def test_reject_wrong_result_source_even_with_matching_alias(tmp_path, stage):
             project.save(result.require_converged(), name="relaxed")
         before = project.history()
     lesson(root, 7 if stage == "registry" else 8, fail="Saved geometry or occurrence differs")
+    if stage == "relaxation":
+        refused = lesson(root, 7, fail="Cannot reuse relaxation")
+        assert "Reused the verified saved relaxation." not in refused
     with calm.open_project(root / "cu-ni.calm", read_only=True) as project:
         assert project.history() == before
 
@@ -814,7 +817,7 @@ def test_excess_without_adhesion_and_restart(tmp_path):
     lesson(root, 2)
     lesson(root, 6)
     lesson(root, 9, fail="python 07_relax_interface.py")
-    lesson(root, 7)
+    assert "Reused the verified saved relaxation." not in lesson(root, 7)
     lesson(root, 9, edit=('project.save(refs, name=stage("strained-bulks"))',
                           'project.save(refs, name=stage("strained-bulks"))\n            raise SystemExit("paused")'),
            fail="paused")
@@ -896,11 +899,11 @@ def pause(*args, **kwargs):
     raise SystemExit("after alias")
 calm.export = pause"""
     lesson(root, 7, scanned=scanned, edit=("import calm", pause), fail="after alias")
-    lesson(root, 7, scanned=scanned, edit=NO_EMT)
+    assert "Reused the verified saved relaxation." in lesson(root, 7, scanned=scanned, edit=NO_EMT)
     target = folder / "relaxed/POSCAR"
     original = target.read_bytes()
     target.with_suffix(".json").rename(folder / "first.json")
-    lesson(root, 7, scanned=scanned, edit=NO_EMT)
+    assert "Reused the verified saved relaxation." in lesson(root, 7, scanned=scanned, edit=NO_EMT)
     assert target.read_bytes() == original
     lesson(root, 8, scanned=scanned, edit=('project.save(refs, name=stage("refs"))',
            'project.save(refs, name=stage("refs"))\n            raise SystemExit("paused")'), fail="paused")

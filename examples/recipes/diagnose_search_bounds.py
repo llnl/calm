@@ -25,20 +25,21 @@ def run(work_dir: Path) -> None:
         termination_bottom="O", termination_shift=0,
     )
     cases = (
-        ("Tight strain", 0.01, 5),
+        ("Tight mismatch", 0.01, 5),
         ("No retention", 0.035, 0),
         ("One retained", 0.035, 1),
         ("All retained", 0.035, 5),
     )
     terminal = sys.stdout.isatty()
+    print("Log mismatch precedes strain partition.")
     if terminal:
-        print("Case           Strain  Cap  Admit  Keep")
+        print(f"{'Case':<15} {'Log max':>7} {'Ret cap':>7} {'Admit':>5} {'Keep':>4}")
     else:
-        print(f"{'Case':<16}  {'Strain':>6}  {'Cap':>3}  "
+        print(f"{'Case':<16}  {'Log max':>7}  {'Ret cap':>7}  "
               f"{'Admitted':>8}  {'Retained':>8}  {'Complete':>8}")
-    for name, strain, cap in cases:
+    for name, mismatch, cap in cases:
         settings = calm.SearchSettings(
-            max_supercell_index=1, max_principal_strain=strain, max_candidates=cap,
+            max_supercell_index=1, max_principal_strain=mismatch, max_candidates=cap,
         )
         try:
             search = calm.search_interfaces(surface_a, surface_b, settings=settings)
@@ -46,18 +47,18 @@ def run(work_dir: Path) -> None:
             print(f"{name:<16}  incomplete: {exc}")
             raise
         if terminal:
-            print(f"{name:<14} {strain:6.3f}  {cap:3}  {search.n_admitted:5}  {search.n_retained:4}")
+            print(f"{name:<15} {mismatch:7.3f} {cap:7} {search.n_admitted:5} {search.n_retained:4}")
         else:
-            print(f"{name:<16}  {strain:>6.3f}  {cap:>3}  "
+            print(f"{name:<16}  {mismatch:>7.3f}  {cap:>7}  "
                   f"{search.n_admitted:>8}  {search.n_retained:>8}  {str(search.complete):>8}")
 
     # Rank and Pareto membership come from the last completed search,
     # not a new calculation on a subset of rows.
     rows = search.top(5).to_rows()
-    print(f"\n{'Rank':>4}  {'Atoms':>5}  {'Max strain':>10}  {'Pareto':>6}")
+    print(f"\n{'Rank':>4}  {'Atoms':>5}  {'Max log mismatch':>16}  {'Pareto':>6}")
     for row in rows:
         print(f"{row['rank']:>4}  {row['n_atoms_estimate']:>5}  "
-              f"{row['max_principal_strain']:>10.5f}  {str(row['is_pareto']):>6}")
+              f"{row['max_principal_strain']:>16.5f}  {str(row['is_pareto']):>6}")
     for label, slab in (("Mg", surface_a), ("ZnO", surface_b)):
         a, b, _, _, _, angle = slab.to_ase().cell.cellpar()
         print(f"{label}  {a:.3f} × {b:.3f} Å  {angle:.1f}°  {slab.n_atoms} atoms")
@@ -73,14 +74,14 @@ def run(work_dir: Path) -> None:
         )
         print(f"Index 8, at most {budget} atoms, {wider.n_admitted} admitted")
         if terminal:
-            print("  A × B   Atoms   Max strain   Pareto")
+            print(f"{'A × B':>6}  {'Atoms':>5}  {'Max log mismatch':>16}  {'Pareto':>6}")
         for match in wider:
             if terminal:
-                print(f"  {match.k_a} × {match.k_b}   {match.n_atoms:5}   {match.max_principal_strain:10.5f}   "
+                print(f" {match.k_a} × {match.k_b}  {match.n_atoms:5}  {match.max_principal_strain:16.5f}  "
                       f"{str(match.is_pareto):>6}")
             else:
                 print(f"  {match.k_a} × {match.k_b} indices, {match.n_atoms_estimate} atoms, "
-                      f"mismatch {match.max_principal_strain:.5f}, Pareto {match.is_pareto}")
+                      f"max log mismatch {match.max_principal_strain:.5f}, Pareto {match.is_pareto}")
 
     destination = output / "retained-matches.csv"
     search.write_table(destination)

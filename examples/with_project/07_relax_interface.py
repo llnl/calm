@@ -14,7 +14,8 @@ def main() -> None:
         refined = registry_optimum(project)
         saved = project.names()
         target = output / "relaxed/POSCAR"
-        if stage("relaxation") in saved:
+        reused = stage("relaxation") in saved
+        if reused:
             check = project.check_reuse(refined, operation="relax_interface", settings=fixed,
                                         name=stage("relaxation"))
             if check["decision"] != "verified":
@@ -56,6 +57,8 @@ def main() -> None:
         if not target.exists():
             calm.export(relaxed, target, metadata="json", track_in=project)
             calm.verify_export(target, source=relaxed)
+    if reused:
+        print("Reused the verified saved relaxation.")
     print(f"Converged after {relaxation.n_steps} steps")
     print(f"Maximum force   {relaxation.max_force_eV_per_A:.6f} eV/Å")
     print(f"Target          {fixed.fmax:.6f} eV/Å")

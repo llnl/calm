@@ -346,10 +346,10 @@ class _Report:
                 message = "Export stopped. Check requested files before retrying"
             # The search supplies its pair only after validating both cuts
             # and the settings. A kernel or provider can also raise ValueError.
-            elif (terminal and self.operation == "search_interfaces" and not self.pair
+            elif (self.operation == "search_interfaces" and not self.pair
                   and isinstance(exc, (TypeError, ValueError))):
                 message = "Invalid input · Check the surfaces and search bounds"
-            elif terminal and isinstance(exc, Exception):
+            elif (terminal or self.operation == "search_interfaces") and isinstance(exc, Exception):
                 message = "Failed · Inspect the exception before retrying"
             else:
                 message = "Stopped"
