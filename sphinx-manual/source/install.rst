@@ -1,7 +1,7 @@
 Installation
 ============
 
-The 2.0 candidate targets CPython 3.11 and 3.12 on macOS arm64 and Linux x86-64.
+The 2.0 candidate targets CPython 3.11–3.12 on macOS arm64 and Linux x86-64.
 The standard installation supports in-memory geometry, saved projects, tables
 and plots. Additional calculator providers have separate
 :doc:`runtime requirements and qualification <calculators>`.
