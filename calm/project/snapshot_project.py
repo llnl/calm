@@ -673,7 +673,11 @@ def open_snapshot_project(
     if "calm.sqlite" in existing:
         allowed.add("calm.sqlite-journal")
     if existing - allowed:
-        raise ProjectPersistenceError("Snapshot project directory must be empty or contain only calm.sqlite.")
+        raise ProjectPersistenceError(
+            "Snapshot project directory must be empty or contain only calm.sqlite. "
+            "For a legacy CALM project, reopen it with the original CALM version "
+            "and build the new study in a separate directory."
+        )
     if ".campaign.lock" in existing and not database.exists():
         raise ProjectPersistenceError("Campaign lock exists but snapshot database is missing; refusing to initialize this directory.")
     try:

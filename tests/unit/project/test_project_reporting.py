@@ -163,5 +163,7 @@ def test_cli_keeps_json_and_status_with_host_debug(tmp_path, material, caplog, c
             assert main(list(map(str, args))) == expected
             out, err = capsys.readouterr()
             assert not (out if expected == 2 else err)
-            assert isinstance(json.loads(err if expected == 2 else out), dict)
+            payload = err if expected == 2 else out
+            assert len(payload.splitlines()) == 1
+            assert isinstance(json.loads(payload), dict)
         assert not [r for r in caplog.records if r.name == "calm.diagnostics"]

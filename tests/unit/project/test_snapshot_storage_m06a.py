@@ -200,7 +200,9 @@ def test_importing_standalone_api_does_not_import_sqlalchemy():
     subprocess.run([sys.executable, "-c", script], check=True)
 
 
-def test_legacy_project_public_open_rejection_preserves_files(tmp_path):
+@pytest.mark.parametrize("options", [{}, {"create": False}, {"read_only": True}])
+@pytest.mark.parametrize("has_artifacts", [False, True])
+def test_legacy_project_public_open_rejection_preserves_files(tmp_path, options, has_artifacts):
     from calm import open_project
 
     root = tmp_path / "old.calm"
@@ -213,11 +215,17 @@ def test_legacy_project_public_open_rejection_preserves_files(tmp_path):
         connection.commit()
     finally:
         connection.close()
-    before = {path.name: path.read_bytes() for path in root.iterdir()}
-    with pytest.raises(ProjectPersistenceError, match="Legacy CALM"):
-        open_project(root)
-    assert {path.name: path.read_bytes() for path in root.iterdir()} == before
-    assert not (root / "out").exists()
+    if has_artifacts:
+        artifact = root / "out" / "runs" / "model.json"
+        artifact.parent.mkdir(parents=True)
+        artifact.write_bytes(b'{"legacy": true}')
+
+    before = {path.relative_to(root): path.read_bytes() if path.is_file() else None
+              for path in root.rglob("*")}
+    with pytest.raises(ProjectPersistenceError, match="(?i)legacy CALM.*original CALM version"):
+        open_project(root, **options)
+    assert {path.relative_to(root): path.read_bytes() if path.is_file() else None
+            for path in root.rglob("*")} == before
 
 
 def test_snapshot_payload_rejects_unsupported_objects_without_conversion(tmp_path):

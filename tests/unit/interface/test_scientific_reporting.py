@@ -385,7 +385,7 @@ def test_partial_reduction_failure_requires_a_possible_partner(surfaces, monkeyp
     assert excluded.audit["surface_B"][0]["condition_rejected"] == 1
 
 
-@pytest.mark.parametrize("width", [32, 42, 100])
+@pytest.mark.parametrize("width", [0, 32, 42, 100])
 def test_terminal_outcomes_and_diagnostic_records(surfaces, monkeypatch, caplog, capsys, width):
     import io
     import os
@@ -393,7 +393,7 @@ def test_terminal_outcomes_and_diagnostic_records(surfaces, monkeypatch, caplog,
 
     class Terminal(io.StringIO):
         def isatty(self):
-            return True
+            return bool(width)
 
         def fileno(self):
             return 2
@@ -408,7 +408,7 @@ def test_terminal_outcomes_and_diagnostic_records(surfaces, monkeypatch, caplog,
         stream.truncate()
         assert "\x1b" not in output and "\r" not in output and "\n\n" not in output
         lines = output.splitlines()
-        assert all(0 < len(line) <= width for line in lines)
+        assert all(line and (not width or len(line) <= width) for line in lines)
         assert all(line.strip() not in {"s", "Å", "Å²", "·"} for line in lines)
         return " ".join(line.strip() for line in lines)
 
@@ -418,7 +418,8 @@ def test_terminal_outcomes_and_diagnostic_records(surfaces, monkeypatch, caplog,
         with calm.verbosity("summary"):
             retained = _search(surfaces, cap=1)
             message = read()
-            assert "1/60 retained" in message and "max_candidates=1" in message
+            assert ("1/60 retained" if width else "1 of 60 matches retained") in message
+            assert "max_candidates=1" in message
             assert "1 retained on front" in message and "Incomplete" not in message
             retained.best.build(alpha=0.5, gap=1.5, periodic_gap=2.0)
             build = read()

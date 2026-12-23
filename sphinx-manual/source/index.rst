@@ -80,6 +80,7 @@ See :doc:`install` for Conda, local wheels and calculator providers.
    thickness
    matching
    selection
+   read-results
    plotting
    building
    relaxation

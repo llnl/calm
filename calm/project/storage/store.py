@@ -361,7 +361,8 @@ class SnapshotStore:
                 # reinterpreted as snapshot content or modified by this store.
                 if "schema_version" in tables:
                     raise SnapshotSchemaError(
-                        "Legacy CALM project database is not a snapshot store; refusing to modify it."
+                        "Legacy CALM project database is not a snapshot store. "
+                        "Reopen it with the original CALM version and build the new study in a separate directory."
                     )
                 if tables != set(_TABLE_NAMES):
                     raise SnapshotSchemaError(

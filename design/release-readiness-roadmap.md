@@ -10,8 +10,8 @@ The approved **2.0.0** version reflects breaking public workflow and project-for
 
 ### P0: freeze the supported scope
 
-- [ ] **RC-01a · Compatibility ledger** (lead; API/docs reviewer). Compare v1.0.0 with the candidate. List breaks in calls, defaults, CLI and saved projects. Contrast the tagged tutorial with [the new example](../examples/recipes/ionic_interface.py): porting guide, not a parity test (vacuum-bearing versus periodic two-contact geometry). Verify an authentic disposable legacy project is rejected unchanged. Preserve originals; export using the old environment if needed and rebuild in a fresh project.
-- [ ] **RC-01b · Environment decision** (maintainer). Confirm the supported platforms, dependency floors, backends and exclusions from the candidate's [package metadata](../pyproject.toml) and the qualification results. The candidate requires Python 3.11–3.12 and pins `spglib==2.8.0` for science workflows. Qualification targets macOS arm64 and Linux x86-64. [PR #11](https://github.com/llnl/calm/pull/11) closed unmerged. Its proposed floors and evidence are historical.
+- [x] **RC-01a · Compatibility ledger**. The [migration guide](../sphinx-manual/source/migration.rst) compares the tagged tutorial and ports it to the two-contact workflow. See the [authentic legacy refusal and replay](#rc-01a-and-rc-01b-audit-evidence).
+- [x] **RC-01b · Environment decision**. The [installation guide](../sphinx-manual/source/install.rst) records the approved Python, platform and package scope. Exact release artifact and environment checks remain under RC-06a.
 - [x] **RC-01c · Restore the public exception contract**. Commit `8eae839` consolidates the shared exception base in [calm/exceptions.py](../calm/exceptions.py). The [public catch regression](../tests/unit/test_exceptions.py) covers representative subclasses.
 
 ### P1: prove the scientific and user contracts
@@ -31,10 +31,10 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 - [x] **RC-03 · Match identity and search status** (search reviewer). See the [exact pairing and search status audit](#rc-02a-and-rc-03-audit-evidence).
 - [x] **RC-04a · Two-contact geometry and energetics** (interface reviewer). See the [ordered geometry and reference-energy oracle](#rc-04a-and-rc-04b-audit-evidence).
 - [x] **RC-04b · Exact candidate and protective failures** (persistence reviewer). See the [fresh-process replay and protective checks](#rc-04a-and-rc-04b-audit-evidence).
-- [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). Add one short result-reading page, anchored to the asymmetric example, and link to it from the relevant tutorial and API entries. Explain frames, both contacts, strain versus mismatch, what was searched or deduplicated, and what geometry cannot say about stability. Distinguish geometry invariants, numerical tolerances, and provenance-bearing IDs. Ask a willing computational materials scientist unfamiliar with CALM to shortlist a non-LiF/Li₂O case, explain the decision, and export that candidate. Record the confusion they encounter; repair blocking instructions, not the entire manual. If a representative reader is unavailable, report that evidence gap and get a maintainer disposition; don't count an author-run tutorial as reader validation.
+- [ ] **RC-05 · Interpretation guide** (docs owner; independent reader). The [result-reading guide](../sphinx-manual/source/read-results.rst) is ready. A computational materials scientist unfamiliar with CALM still needs to use the guide to select, explain and export the Mg/ZnO hollow-site match. Record elapsed time, confusion, extra code and any blockers. The author replay and independent technical review establish the exercise's expected result. The reader gate remains open until reader evidence or a maintainer disposition is recorded.
 
-- [ ] **RC-05a · Runnable examples**. From each script directory in a disposable copy, use the installed candidate wheel without checkout imports. Verify the Cu/Ni shortlist, both contacts, exact export and fresh-process recovery, ordered orientation scopes, remaining scripts and missing or partial input guidance. Record absent research prerequisites separately. Require a first-time scientist’s walkthrough as in RC-05.
-- [ ] **RC-05b · Console readability**. Capture real example stdout and stderr separately before and after at normal and narrow terminal widths, redirected and in notebook-style streams. Review section spacing, continuation alignment, bounded detail and the distinctions among empty, incomplete, invalid and failed operations. Check quiet, summary, progress, nested calls, diagnostics and machine-readable output.
+- [ ] **RC-05a · Runnable examples**. The [installed script replay](#rc-05a-and-rc-05b-audit-evidence) is complete. The first-time scientist’s walkthrough remains open under RC-05.
+- [x] **RC-05b · Console readability**. See the [installed lesson and console evidence](#rc-05a-and-rc-05b-audit-evidence).
 
 ### P2: qualify and decide
 
@@ -59,6 +59,55 @@ pooled memberships. Include partial scopes, coincident selections and exact
 build/export checks. Source checks alone do not qualify the artifacts.
 
 ## Historical evidence
+
+### RC-01a and RC-01b audit evidence
+
+The port compares `v1.0.0` (`682e09641b7085423a8186930d61368992214501`)
+with the RC-01 changes on `d8c63ff606658b341bfd82e4356d2fff30754a28`.
+In scratch space, extract the tagged `calm` and `examples` with
+`git archive v1.0.0 calm examples`. Put that tree on `PYTHONPATH` and
+run `python examples/tutorials/first_interface.py --work-dir LEGACY`.
+The tagged API reopened `LEGACY/first-interface.calm` and recovered the
+built model with a 1.5 Å contact and 15 Å boundary vacuum. Its database
+reported the legacy `v2.0.0` schema marker.
+
+From an isolated candidate wheel installation, default writable,
+existing-only, read-only and CLI summary opens refused copies of the legacy
+project. The directory listing and SHA-256 of all five study files were
+unchanged. The CLI returned JSON and exit status 2. The refusal now directs
+users to the original CALM version and a separate directory for a new
+study. Only the refusal messages changed. The existing
+[storage regression](../tests/unit/project/test_snapshot_storage_m06a.py)
+covers databases with and without retained artifacts. The port ran from the
+installed wheel on macOS arm64 with Python 3.11.18 and 3.12.16. Both runs
+reopened the chosen occurrence from 60 matches and verified an 88-atom
+POSCAR with two 1.5 Å contacts. This checks the port's new geometry and exact
+replay. The 1.0 vacuum-bearing build has a different boundary condition.
+
+The [wheel metadata source](../pyproject.toml),
+[Conda package recipe](../conda-recipe/meta.yaml) and
+[source environment](../environments/calm.yml) agree on CPython 3.11–3.12
+and the seven runtime dependencies. ASE starts at 3.25 and spglib is
+exactly 2.8.0. [PR #11](https://github.com/llnl/calm/pull/11) closed
+unmerged. Its proposed floors are historical. Earlier wheel and sdist
+checks on macOS arm64 and Linux x86-64 exercised current and minimum
+dependencies. The local serial LAMMPS LJ, EAM, Cu neural single-point
+and Cu/Ni EAM adhesion evidence used ASE 3.30 and specific fixtures.
+See the [provider matrix](../engineering/qualification/provider-matrix.json)
+for backend limits. RC-06a still requires the exact release revision
+and rebuilt artifacts, including fresh Linux Conda runtime lanes on
+both Python versions. Recipe and payload verification alone leave those
+runtime checks open.
+
+The focused pytest run passed 108 cases on each macOS interpreter,
+including storage, CLI, environment and Conda contracts, documentation
+contracts and the protected root README. The source environment and
+Conda recipe checkers passed on both interpreters. The strict Sphinx
+build on 3.12 passed, including 6,363 local links, anchors and assets.
+Independent review checked the tagged API mapping, the refusal evidence
+and the support scope.
+
+### Earlier development evidence
 
 The pushed baseline for this teaching pass is `2ba2923f541c4f79842e919c7cc4e43483a2308e`.
 It includes the anchored representative policy (`dfe05f2`), portable scientific
@@ -273,6 +322,73 @@ SPGLIB_OLD_ERROR_HANDLING=False OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg python -m 
   tests/unit/project/test_{scope_p03,selections_p04,snapshot_content_vectors,snapshot_codecs_m06b3a,snapshot_codecs_m06b3b,snapshot_codecs_m06b3c}.py \
   tests/unit/test_exports_p07.py tests/architecture \
   tests/repository/test_{root_readme,documentation_generated_api_reference_contract,documentation_greenfield_use_contract}.py
+```
+
+### RC-05a and RC-05b audit evidence
+
+The [interpretation guide](../sphinx-manual/source/read-results.rst)
+links the asymmetric LiF/Li₂O contacts to the Mg/ZnO strain and
+occurrence checks. The installed reader-task replay used an 80-atom
+budget, index bound eight and a 2% mismatch cutoff for the 1% per-side
+limit at the midpoint. It recovered two tied 12-atom occurrences,
+selected the Mg hollow from the projected neighbors and verified
+the exact POSCAR. The corresponding 1% mismatch search completed
+empty. The task card and answer key are held separately for the
+independent walkthrough. The technical review checked the frame,
+the shared-partition strain limit and the energy normalization.
+The focused documentation and geometry suite passed 38 checks
+per macOS interpreter on Python 3.11 and 3.12. Strict Sphinx passed
+and verified 6,362 local references.
+
+The technical installed replay for RC-05a passed all 26 standard scripts
+(13 numbered lessons and 13 recipes) in copied script directories.
+The Linux x86-64 Python 3.12.16 wheel at `48acd21` confirmed
+189 Cu/Ni matches, exact selections and exports, both contacts,
+partial recovery and byte-identical reruns. The examples, manual and
+runtime sources were identical through merge `311af12`. The cloud patch
+was verified against SHA-256
+`5c74fce97c5b59cc156bf655a8d5a39d3de45f6e9f5e71196793eb07e0fddbc6`
+before applying. Linux reporting tests gave 52 passes at baseline and
+61 with the transferred patch. The GRACE and saved nine-pair study
+prerequisites for the research workflows were unavailable there.
+The first-time scientist walkthrough remains open under RC-05 and RC-05a.
+
+The macOS revision makes the Mg/ZnO tables identify the **maximum log
+mismatch** before partition. With an 80-atom budget, the two 12-atom
+matches have log mismatch 1.269563%. At α = 0.5 each slab takes
+0.634782% in magnitude. A 1% search cutoff rejects both matches.
+At zero fractional translation, both have two 2 Å gaps and the atop
+and hollow lateral offsets are 0 and 1.865 Å. Each POSCAR was verified
+against the rebuilt occurrence matched to its CSV row.
+
+The reviewed macOS wheel passed all 26 scripts on Python 3.11.18 and
+3.12.16. Captures from the baseline and reviewed installations cover
+100- and 42-column pseudo-terminals, redirected streams and a
+notebook-style stream. Empty, incomplete, invalid and failed searches
+are distinct. Quiet, summary, progress, nested reporting and diagnostics
+were checked. The installed CLI emits one JSON line on the expected
+channel for success and error. Lesson 07 announces verified reuse after
+recovery succeeds. Both the POSCAR and companion bytes survive a rerun,
+and interruption tests verify recovery without new EMT evaluations.
+The introductory Mg/ZnO output path can wrap at 42 columns. The data
+table and reporting continuations fit that width.
+
+The final focused suites passed 68 tests per interpreter with zero
+skips. Strict Sphinx passed, including the changed lesson download,
+and 6,218 local references verified.
+
+For the source replay, set `MPLBACKEND=Agg`, a writable `MPLCONFIGDIR`,
+`SPGLIB_OLD_ERROR_HANDLING=False` and `OPENBLAS_NUM_THREADS=1`.
+
+```bash
+python -m pytest -q -ra tests/unit/test_reporting.py tests/unit/project/test_project_reporting.py \
+  tests/unit/interface/test_scientific_reporting.py tests/architecture/test_reporting_sidecar_retirement.py \
+  tests/examples/test_workflow_recipes.py \
+  tests/examples/test_numbered_cu_ni.py::test_restart_between_named_saves \
+  tests/examples/test_numbered_cu_ni.py::test_reject_wrong_result_source_even_with_matching_alias \
+  tests/examples/test_numbered_cu_ni.py::test_excess_without_adhesion_and_restart \
+  tests/unit/project/test_orientation_studies.py::test_strain_norm_round_trip_across_nine_pairs \
+  tests/repository/test_root_readme.py
 ```
 
 ### Earlier Linux qualification

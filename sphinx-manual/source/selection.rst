@@ -83,6 +83,8 @@ Compare search limits on Mg and ZnO
 Two orientations of unrelaxed hcp Mg on polar wurtzite ZnO tie geometrically.
 Run the checkout recipe from the repository root with a fresh output directory.
 The lattice constants are illustrative.
+See :doc:`read-results` for the relation between these search limits and
+the strain in each slab after partition.
 
 .. code-block:: bash
 

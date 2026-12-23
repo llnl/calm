@@ -1,12 +1,17 @@
 Installation
 ============
 
-The 2.0 candidate targets Python 3.11–3.12 on macOS arm64 and Linux x86-64.
-Final qualification of this platform and package matrix is pending. A standard installation
-includes NumPy, SciPy, ASE, spglib, SQLAlchemy, pandas and Matplotlib. It supports
-geometry, saved projects, tables and plots. You can run a calculation in memory
-without creating a project. Install a separate calculator provider only if
-your calculation uses one.
+The 2.0 candidate targets CPython 3.11 and 3.12 on macOS arm64 and Linux x86-64.
+The standard installation supports in-memory geometry, saved projects, tables
+and plots. Additional calculator providers have separate
+:doc:`runtime requirements and qualification <calculators>`.
+
+The declared dependency floors are NumPy 1.26, SciPy 1.11.2, ASE 3.25,
+SQLAlchemy 2.0, pandas 2.1.4 and Matplotlib 3.8, with spglib pinned to 2.8.0.
+Final qualification on both platforms tests current and minimum dependencies
+with wheel and source distributions. Fresh Conda package installs are a
+separate check. These checks remain pending on the final release commit.
+Windows and Intel macOS are outside the target matrix.
 
 CALM requires ``spglib==2.8.0``. A different spglib version changes scientific
 provenance and can prevent an existing project from reopening. See
