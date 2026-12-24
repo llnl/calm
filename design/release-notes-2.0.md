@@ -1,4 +1,4 @@
-# CALM 2.0 release notes (draft)
+# CALM 2.0 release notes
 
 CALM 2.0 builds coherent periodic solid–solid interfaces from two ordered
 crystal surfaces. New workflows can generate surfaces, search for matches,
@@ -6,6 +6,26 @@ and build exact selections in memory or persist them in a snapshot project.
 The periodic bicrystal has two contacts with independently specified gaps.
 Project selections retain the exact match occurrence, including ties.
 POSCAR companions support verification of cell, structure and atom order.
+
+## Highlights
+
+- Prepare signed crystallographic cuts and select an explicit cut phase when
+  automatic termination grouping does not expose the intended cut.
+- Search individual and multiple orientation pairs, compare exact atom counts
+  and mismatch, and filter candidates or visualize their Pareto front.
+- Build the selected ordered bicrystal, partition strain, refine periodic
+  registry and relax the model using a compatible calculator.
+- Evaluate interfacial excess energy and work of separation with explicit
+  compatible reference states and the two-contact area convention.
+- Store named searches, exact occurrences, calculations and structure exports
+  in a snapshot project, then reopen and extend the study without losing
+  the recorded source identities.
+- Follow the self-contained numbered lessons, workflow recipes and Sphinx
+  manual. Geometric modeling, projects, tables and plots are included in
+  the standard installation; optional energy providers have separate
+  runtime requirements.
+
+## Compatibility
 
 The project API and workflow have changed since 1.0. Legacy databases
 remain in their original format. Use the original CALM version to reopen
@@ -27,7 +47,6 @@ is deferred and unverified for 2.0. These fixture results establish
 interoperability within the tested configurations. See the
 [installation guide](../sphinx-manual/source/install.rst) and
 [calculator support](../sphinx-manual/source/calculators.rst).
-
 
 The Cu/Ni study reopened in both directions between macOS and Linux.
 Both Linux interpreters reopened the Mac-created study. The Linux-created

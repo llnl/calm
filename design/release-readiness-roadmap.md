@@ -1,6 +1,6 @@
 # CALM next-release checklist
 
-The release is on hold. The maintainer approved 2.0.0 as the release version, and the qualification scope is recorded below. Development integrates on `main`. [Development PR #12](https://github.com/llnl/calm/pull/12) merged at `3d5b3c1`. [Promotion PR #7](https://github.com/llnl/calm/pull/7), the [implementation roadmap](implementation-roadmap.md), and the [completed documentation revision](documentation-revision-roadmap.md) record earlier work. The [qualification matrix](../engineering/qualification/qualification-matrix.json) applies to the exact release candidate.
+The maintainer authorized the CALM v2.0.0 GitHub release on December 23, subject to required final PR checks and exact merge-tree and artifact verification. The maintainer approved 2.0.0 as the release version, and the qualification scope is recorded below. Development integrates on `main`. [Development PR #12](https://github.com/llnl/calm/pull/12) merged at `3d5b3c1`. [Promotion PR #7](https://github.com/llnl/calm/pull/7), the [implementation roadmap](implementation-roadmap.md), and the [completed documentation revision](documentation-revision-roadmap.md) record earlier work. The [qualification matrix](../engineering/qualification/qualification-matrix.json) applies to the exact release candidate.
 
 ## Release promise and boundary
 
@@ -38,8 +38,8 @@ Inspect existing coverage first; add missing cases only. Use analytic, Cartesian
 
 ### P2: qualify and decide
 
-- [ ] **RC-06a · Candidate evidence** (release lead). Pin actual base and candidate SHAs, not the older SHA in PR #7's title. Run the declared contracts, science, persistence, examples, documentation, and packaging profiles on supported environments, with clean-install wheel/sdist checks. Confirm platform-specific claims, or narrow those claims explicitly. Separate fixed-input codec checks, scientific invariants, and dependency-sensitive results. Record command, environment, exact revision, checks, permitted skips with reasons, and artifacts. No unexplained failures or regenerating expected results merely to pass. Any changed candidate reruns affected evidence before approval.
-- [ ] **RC-06b · Go/no-go** (maintainer and independent scientific reviewer). Confirm the compatibility ledger, scope, evidence, known limitations, release notes, and approved package version. Promotion, package publication/tagging, and public docs deployment are three separate decisions. Keep the public site unchanged until its URL and deployment are authorized. An open draft PR or green docs build does not imply release readiness.
+- [x] **RC-06a · Candidate evidence** (release lead). Pin actual base and candidate SHAs, not the older SHA in PR #7's title. Run the declared contracts, science, persistence, examples, documentation, and packaging profiles on supported environments, with clean-install wheel/sdist checks. Confirm platform-specific claims, or narrow those claims explicitly. Separate fixed-input codec checks, scientific invariants, and dependency-sensitive results. Record command, environment, exact revision, checks, permitted skips with reasons, and artifacts. No unexplained failures or regenerating expected results merely to pass. Any changed candidate reruns affected evidence before approval.
+- [x] **RC-06b · Go/no-go** (maintainer and independent scientific reviewer). Confirm the compatibility ledger, scope, evidence, known limitations, release notes, and approved package version. Promotion, package publication/tagging, and public docs deployment are three separate decisions. Keep the public site unchanged until its URL and deployment are authorized. An open draft PR or green docs build does not imply release readiness.
 
 ## Current qualification
 
@@ -86,8 +86,51 @@ only documentation and release planning.
   differed only in the recorded Python and NumPy versions.
 
 The independent scientist walkthrough is deferred until after 2.0.
-The RC-06b release decision remains open.
-See the [draft release notes](release-notes-2.0.md) for the user-facing scope.
+The independent reviewer recommended GO within the approved scope. The maintainer authorized release after the final PR checks and exact-tree verification; publication remains contingent on those checks.
+See the [release notes](release-notes-2.0.md) for the user-facing scope.
+
+### Final candidate reconciliation (December 23)
+
+PR #18 merged at `c1a4c8196008aa832c5a8b250533eca7291ebde1`.
+The qualified executable source, tests, packaging inputs other than README
+text, and qualification matrix are unchanged from `744d404`. The matrix
+SHA-256 is
+`92ac33db6f7fc12cbee0a8a4220c7ca5f7396dfa68f8c33fbeada3dcabdea89a`.
+
+The archived Linux qualification evidence was re-read independently. Its
+two raw JUnit suites each report 3,663 tests, one failure of the same
+installation-page wording assertion, and zero errors or skips. The corrected
+revision passed the eight affected entry-contract checks per interpreter;
+all eight current/minimum wheel/sdist installation reports and both
+two-pass lesson reports returned zero. The 127 persistence checks per
+interpreter and 6,363 prior Sphinx local links passed. This is reconciled
+evidence across baseline and corrected revisions, not a new full-cell run.
+The archived Linux Conda and LAMMPS limitations remain explicitly deferred.
+
+The macOS qualification and bidirectional recovery are recorded in
+[PR #17](https://github.com/llnl/calm/pull/17) and
+[PR #18](https://github.com/llnl/calm/pull/18). A fresh isolated macOS
+arm64/Python 3.12.16 artifact replay of the proposed final release-status
+wording passed both wheel and sdist distribution contracts, clean offline
+installs, installed public API/CLI/project/export smoke tests and metadata
+checks. The 186 wheel members and 193 sdist members match the previous
+candidate's sets. All 179 runtime files are byte-identical; only README
+and derived packaging metadata changed. The protected README identity
+and terms are intact. This focused replay supplements the existing Mac
+qualification; it does not repeat all prior Mac lanes.
+The staged wording also passed 24 focused repository/documentation tests
+on each Linux interpreter and strict Sphinx with 6,363 local references.
+Both prepared distribution files passed strict Twine metadata checks.
+
+An independent scientific and qualification-scope review found no new
+scientific or production-code blocker within the narrowed 2.0 scope.
+The independent reader walkthrough, native Linux LAMMPS runtime and
+fresh Linux Conda installs remain deferred and unverified. RC-06a evidence was reconciled for this final documentation revision.
+RC-06b records the maintainer's December 23 conditional GO. Before creating
+the tag, verify that the eventual merge commit has this reviewed tree,
+required checks pass, and the publication artifacts match the verified
+source. Neither a PR merge nor documentation deployment is a software
+release tag.
 
 ## Historical evidence
 

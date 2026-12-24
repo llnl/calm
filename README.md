@@ -53,8 +53,9 @@ reference states for the same calculator and interface.
 
 ## Release status and compatibility
 
-This checkout contains **unreleased CALM 2.0 development**. For the stable
-release, use the [v1.0.0 tag](https://github.com/llnl/calm/tree/v1.0.0).
+This checkout contains CALM 2.0. For published versions and release
+artifacts, see the [GitHub releases](https://github.com/llnl/calm/releases)
+and [version tags](https://github.com/llnl/calm/tags).
 CALM 2.0 pins `spglib==2.8.0`. Keep 1.0 studies in their original environment
 and follow the [migration notes](sphinx-manual/source/migration.rst) to
 rebuild from retained inputs in a new project. Legacy databases are preserved
