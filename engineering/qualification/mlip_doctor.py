@@ -124,6 +124,12 @@ def direct(args):
         return PESCalculator(
             matgl.load_model(args.checkpoint).to(args.device), stress_unit="eV/A3"
         )
+    if args.family == "pet":
+        from upet.ase import UPETCalculator
+
+        return UPETCalculator(
+            checkpoint_path=str(args.checkpoint), device=args.device, dtype=args.dtype
+        )
     raise ValueError(args.family)
 
 
@@ -143,8 +149,11 @@ def stress_derivative(calc, atoms, dtype):
     for i, j in [(0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1)]:
         energies = []
         for h in (-delta, delta):
+            # Symmetric strain: a one-sided shear also rotates the crystal, and a
+            # model that is only approximately rotation invariant responds to that.
             strain = np.eye(3)
-            strain[i, j] += h
+            strain[i, j] += h / 2
+            strain[j, i] += h / 2
             trial = atoms.copy()
             trial.set_cell(atoms.cell @ strain, scale_atoms=True)
             trial.calc = calc
@@ -228,7 +237,7 @@ def main():
         env["TF_USE_LEGACY_KERAS"] = "1"
     elif args.family == "uma":
         env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
-    elif args.family in ("mattersim", "orb", "matgl"):
+    elif args.family in ("mattersim", "orb", "matgl", "pet"):
         env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
     oracle = subprocess.run(
         [

@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 from zipfile import ZipFile
 import socket
 import subprocess
@@ -43,7 +44,7 @@ class _Channel:
             env["TF_USE_LEGACY_KERAS"] = "1"
         elif family == "uma":
             env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
-        elif family in ("mattersim", "orb", "matgl"):
+        elif family in ("mattersim", "orb", "matgl", "pet"):
             # Loading is path-only, so no download should occur. Enforce that.
             # MatGL and MatterSim resolve their caches from HOME alone and
             # honour no cache variable, and MatGL creates its cache directory
@@ -250,6 +251,24 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 head = "Default"
             if not isinstance(head, str) or not head.strip():
                 raise CalculatorSpecError("Provide a nonempty head name.")
+    elif family == "pet":
+        # cpu only until an accelerator run passes: on "cuda" the neighbour list
+        # goes through warp, which does not see AMD GPUs.
+        if device != "cpu" or dtype not in ("float32", "float64"):
+            raise CalculatorSpecError("PET requires cpu with float32 or float64.")
+        if head is not None:
+            raise CalculatorSpecError("PET takes no head.")
+        if checkpoint is None or not Path(checkpoint).expanduser().is_file():
+            raise CalculatorSpecError("Supply a trusted local PET .ckpt file.")
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        # upet reads the model, size and version from the published file name.
+        if not re.fullmatch(r"pet-[a-z]+-[a-z]+-v\d+\.\d+\.\d+\.ckpt", path.name):
+            raise CalculatorSpecError(
+                "Keep the published PET file name, for example "
+                "'pet-mad-s-v2.0.0.ckpt'."
+            )
+        model = _worker.digest(path)
+        serialization, task = "metatrain-checkpoint", "energy"
     elif family in ("mattersim", "orb", "matgl"):
         # cpu and cuda only. ROCm presents AMD GPUs through torch.cuda, so one
         # device string covers both vendors. MPS is unqualified for these three.
@@ -313,6 +332,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         "mattersim": "mattersim",
         "orb": "orb-models",
         "matgl": "matgl",
+        "pet": "upet",
     }[family]
     if package not in runtime["packages"]:
         raise CalculatorBuildError(f"Missing {package} in worker prefix")

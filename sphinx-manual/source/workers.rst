@@ -558,6 +558,51 @@ The two MACE dtypes are one model. The published file stores float64; at float32
 
 ``register()`` defaults the MACE head to ``Default``, but this checkpoint names its only head ``default`` in lower case and the worker compares the two exactly. Pass ``--head default`` for ``mace-mpa-0``: the head name is a property of the file, and the default is not portable across MACE releases.
 
+PET on Linux x86-64
+-------------------
+
+PET is registered as the ``pet`` family and read through ``upet`` 0.4.0. It takes a published checkpoint file under its published name, because ``upet`` reads the model, size and version from the name; float32 or float64; and no head. It is CPU only.
+
+Three ``mlip_doctor`` runs on a Linux x86-64 login node (PyTorch 2.9.1+rocm6.3, ASE 3.29.0, NumPy 2.4.6, SciPy 1.18.0, Python 3.12), each against an independent calculator in the same prefix, exited 0:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Model
+     - dtype
+     - Max stress error (eV/Å³)
+     - Energy (eV)
+     - Max force (eV/Å)
+     - Adhesion (eV/Å²)
+   * - PET-MAD S 2.0.0
+     - float32
+     - 1.2049e-05
+     - -16.1405
+     - 0.4096
+     - 0.2711224814
+   * - PET-MAD S 2.0.0
+     - float64
+     - 4.2642e-08
+     - -16.1405
+     - 0.4096
+     - 0.2711225137
+   * - PET-OAM L 0.1.1
+     - float32
+     - 1.2905e-05
+     - -17.9621
+     - 0.4204
+     - 0.2067000447
+
+Digests are ``60d9eaba...`` for PET-MAD S 2.0.0 (r2SCAN) and ``d0323ca9...`` for PET-OAM L 0.1.1 (PBE). Both files are BSD-3-Clause. The adhesion figures are a workflow check on one fixture, not a physical result, and the two models are trained to different functionals.
+
+Forces and stress are energy derivatives. The direct-prediction heads are not used, because they do not conserve energy.
+
+**PET is only approximately rotation invariant.** Turning the two-atom fixture through 20 random orientations moved the energy by 0.18 meV/atom (standard deviation) for PET-MAD S and 0.06 for PET-OAM L. Do not read energy differences of that size between interfaces at different twist angles. The stress check now applies a symmetric strain: its earlier one-sided shear also rotated the crystal, and at float64 PET-MAD S failed the 1e-6 limit by exactly the derivative under that rotation (2.6e-05). With pure strain the error is 4.3e-08. MACE and MatterSim give the same errors as before.
+
+No accelerator result exists. On ``cuda`` the neighbour list goes through ``nvalchemiops`` and warp, which has no AMD support, so a ROCm run is expected to need the list built on the CPU. That has not been tested.
+
+On a node whose GPU driver is slow to answer, importing the neighbour-list library can outlast the worker timeout even for a CPU run. Set ``HIP_VISIBLE_DEVICES=-1`` to skip the query.
+
 GRACE on Linux x86-64
 ----------------------
 

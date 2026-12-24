@@ -30,6 +30,7 @@ REQUIRED_FILES = (
     "environments/workers/nequip-linux-x86_64-rocm.yml",
     "environments/workers/nequip-osx-arm64.yml",
     "environments/workers/orb-linux-x86_64.yml",
+    "environments/workers/pet-linux-x86_64-rocm.yml",
     "environments/workers/sevennet-linux-x86_64-rocm.yml",
     "environments/workers/sevennet-linux-x86_64.yml",
     "environments/workers/sevennet-osx-arm64.yml",

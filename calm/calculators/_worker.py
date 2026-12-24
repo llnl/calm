@@ -48,6 +48,15 @@ def runtime() -> dict:
             "orb-models",
             "orb_models",
             "matgl",
+            "upet",
+            "metatrain",
+            "metatomic-torch",
+            "metatomic_torch",
+            "metatomic-ase",
+            "metatomic_ase",
+            "metatensor-torch",
+            "metatensor_torch",
+            "vesin",
         }
     }
     if not {"numpy", "ase"} <= packages.keys():
@@ -200,6 +209,16 @@ def torch_calculator(spec: dict, path: str):
         model = matgl.load_model(path).to(device)
         # CALM reports stress in eV/angstrom^3; matgl's calculator defaults to GPa.
         calc = PESCalculator(model, stress_unit="eV/A3")
+    elif spec["family"] == "pet":
+        from upet.ase import UPETCalculator
+
+        # checkpoint_path never resolves a model name, so nothing is downloaded.
+        # Forces and stress stay derivatives of the energy: the direct-prediction
+        # heads are faster but do not conserve energy, which relaxation needs.
+        calc = UPETCalculator(
+            checkpoint_path=path, device=device, dtype=dtype, non_conservative=False
+        )
+        model = calc.calculator._model
     elif spec["family"] == "chgnet":
         from chgnet.model import CHGNet
         from chgnet.model.dynamics import CHGNetCalculator

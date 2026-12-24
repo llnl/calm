@@ -47,6 +47,7 @@ def test_source_environment_contract_is_exact_and_current() -> None:
             "workers/nequip-linux-x86_64-rocm.yml",
             "workers/nequip-osx-arm64.yml",
             "workers/orb-linux-x86_64.yml",
+            "workers/pet-linux-x86_64-rocm.yml",
             "workers/sevennet-linux-x86_64-rocm.yml",
             "workers/sevennet-linux-x86_64.yml",
             "workers/sevennet-osx-arm64.yml",

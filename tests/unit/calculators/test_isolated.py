@@ -631,3 +631,45 @@ def test_linux_worker_families_fail_closed(tmp_path, monkeypatch):
     assert register(
         "orb", checkpoint, dtype="float32", head=head
     ).fingerprint() != orb.fingerprint()
+
+
+def test_pet_worker_fails_closed(tmp_path, monkeypatch):
+    """PET registers a published checkpoint file by content, and nothing else."""
+    checkpoint = tmp_path / "pet-mad-s-v2.0.0.ckpt"
+    checkpoint.write_bytes(b"fixture only")
+    renamed = tmp_path / "model.ckpt"
+    renamed.write_bytes(b"fixture only")
+
+    monkeypatch.setattr(isolated, "_bindings", {})
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        response = probe(channel, **request)
+        if not request:
+            response["packages"]["upet"] = "test"
+        return response
+
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+
+    def register(source, **kwargs):
+        return calm.Potential.isolated(
+            "pet", prefix=sys.prefix, checkpoint=source, **kwargs
+        )
+
+    for device in ("cuda", "mps"):
+        with pytest.raises(ValueError, match="requires cpu"):
+            register(checkpoint, device=device, dtype="float32")
+    with pytest.raises(ValueError, match="float32 or float64"):
+        register(checkpoint, dtype="float16")
+    with pytest.raises(ValueError, match="no head"):
+        register(checkpoint, dtype="float32", head="Default")
+    with pytest.raises(ValueError, match="local PET"):
+        register(tmp_path / "pet-mad-s-v9.9.9.ckpt", dtype="float32")
+    # upet parses the file name, so a renamed file is refused before it is loaded.
+    with pytest.raises(ValueError, match="published PET file name"):
+        register(renamed, dtype="float32")
+
+    pet = register(checkpoint, dtype="float32")
+    assert register(checkpoint, dtype="float64").fingerprint() != pet.fingerprint()
+    checkpoint.write_bytes(b"changed")
+    assert register(checkpoint, dtype="float32").fingerprint() != pet.fingerprint()
