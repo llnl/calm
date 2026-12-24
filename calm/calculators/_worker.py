@@ -57,6 +57,13 @@ def runtime() -> dict:
             "metatensor-torch",
             "metatensor_torch",
             "vesin",
+            "nequix",
+            "jax",
+            "jaxlib",
+            "e3nn-jax",
+            "e3nn_jax",
+            "equinox",
+            "jraph",
         }
     }
     if not {"numpy", "ase"} <= packages.keys():
@@ -154,7 +161,15 @@ def torch_calculator(spec: dict, path: str):
     elif spec["family"] == "sevennet":
         from sevenn.calculator import SevenNetCalculator
 
-        calc = SevenNetCalculator(model=path, file_type="checkpoint", device=device)
+        # The head names the training set a multi-task checkpoint answers for.
+        # SevenNet only warns when a single-task file is given one, so
+        # registration decides which files take a head.
+        calc = SevenNetCalculator(
+            model=path,
+            file_type="checkpoint",
+            device=device,
+            modal=settings["head"],
+        )
         model = calc.model
     elif spec["family"] == "mattersim":
         from mattersim.forcefield import MatterSimCalculator
@@ -267,6 +282,28 @@ def grace_calculator(path: str):
     return calc
 
 
+def nequix_calculator(path: str):
+    import jax
+
+    # Before any array exists: the published package pulls in a CUDA plugin.
+    jax.config.update("jax_platforms", "cpu")
+    if jax.default_backend() != "cpu":
+        raise RuntimeError("Nequix worker requires CPU execution")
+    from nequix.calculator import NequixCalculator
+
+    # The JAX route reads the published .nqx file as it is. The PyTorch route
+    # converts it, writes a copy beside it and chooses its own device.
+    calc = NequixCalculator(model_path=path, backend="jax", use_kernel=False)
+    types = {
+        str(leaf.dtype)
+        for leaf in jax.tree_util.tree_leaves(calc.model)
+        if hasattr(leaf, "dtype") and leaf.dtype.kind == "f"
+    }
+    if types != {"float32"}:
+        raise ValueError(f"Expected float32 Nequix weights, got {types}")
+    return calc
+
+
 def build(spec: dict, path: str | None):
     if spec["family"] == "ase" and spec["model"] == "EMT":
         from ase.calculators.emt import EMT
@@ -277,6 +314,8 @@ def build(spec: dict, path: str | None):
     calculator = (
         grace_calculator(path)
         if spec["family"] == "grace"
+        else nequix_calculator(path)
+        if spec["family"] == "nequix"
         else torch_calculator(spec, path)
     )
     if digest(Path(path)) != spec["model"]:

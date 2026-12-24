@@ -1,0 +1,16 @@
+# Nequix through its JAX route on the CPU. The published package requires
+# jax[cuda12] on Linux, so NVIDIA plugins are installed that this worker never
+# uses: it selects the CPU platform itself.
+name: calm-worker-nequix
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - numpy==2.4.6
+      - scipy==1.18.0
+      - ase==3.29.0
+      - jax==0.12.2
+      - nequix==0.4.5

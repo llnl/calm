@@ -59,7 +59,9 @@ def direct(args):
     if args.family == "sevennet":
         from sevenn.calculator import SevenNetCalculator
 
-        return SevenNetCalculator(model="7net-0_11Jul2024", device=args.device)
+        return SevenNetCalculator(
+            model=str(args.checkpoint), device=args.device, modal=args.head
+        )
     if args.family == "chgnet":
         from chgnet.model import CHGNet
         from chgnet.model.dynamics import CHGNetCalculator
@@ -123,6 +125,15 @@ def direct(args):
         # a GPU run compares an accelerator worker against a CPU reference.
         return PESCalculator(
             matgl.load_model(args.checkpoint).to(args.device), stress_unit="eV/A3"
+        )
+    if args.family == "nequix":
+        import jax
+
+        jax.config.update("jax_platforms", "cpu")
+        from nequix.calculator import NequixCalculator
+
+        return NequixCalculator(
+            model_path=str(args.checkpoint), backend="jax", use_kernel=False
         )
     if args.family == "pet":
         from upet.ase import UPETCalculator

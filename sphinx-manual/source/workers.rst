@@ -603,6 +603,65 @@ No accelerator result exists. On ``cuda`` the neighbour list goes through ``nval
 
 On a node whose GPU driver is slow to answer, importing the neighbour-list library can outlast the worker timeout even for a CPU run. Set ``HIP_VISIBLE_DEVICES=-1`` to skip the query.
 
+Nequix, newer SevenNet files and MACE-MP-0
+------------------------------------------
+
+``mlip_doctor`` on a Linux x86-64 login node, CPU, float32, each against an independent calculator in the same prefix. All exited 0:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Model
+     - Head
+     - Max stress error (eV/Å³)
+     - Energy (eV)
+     - Max force (eV/Å)
+     - Adhesion (eV/Å²)
+   * - Nequix OAM-1 PFT
+     - -
+     - 3.5050e-05
+     - -17.9805
+     - 0.4171
+     - 0.2024346577
+   * - SevenNet-l3i5
+     - -
+     - 2.8899e-05
+     - -17.9353
+     - 0.4819
+     - 0.2050413289
+   * - SevenNet-Omni
+     - mpa
+     - 3.0476e-05
+     - -17.9670
+     - 0.4313
+     - 0.2021365969
+   * - SevenNet-Omni
+     - matpes_r2scan
+     - 3.9925e-05
+     - -44.2618
+     - 0.4017
+     - 0.2435459895
+   * - SevenNet-Omni-i12
+     - mpa
+     - 1.6130e-05
+     - -17.9631
+     - 0.4269
+     - 0.2067515665
+   * - MACE-MP-0 medium
+     - Default
+     - 2.7923e-05
+     - -17.8583
+     - 0.3349
+     - 0.1943995508
+
+MACE-MP-0 medium at float64 gave 1.0e-10. SevenNet-0 through the changed code still passes (1.5e-05). The energies are not comparable across rows and the adhesion figures are a workflow check on one fixture.
+
+Nequix is the ``nequix`` family: a published ``.nqx`` file (``4ce693d6...`` for OAM-1 PFT), CPU, float32, no head. It runs through JAX, which reads that file as it is; the PyTorch route converts it, writes a copy beside it and picks its own device.
+
+``sevennet`` accepts four files by content: SevenNet-0 11Jul2024, l3i5 (``a7ff190d...``), Omni (``ca81bd3a...``) and Omni-i12 (``77154338...``). The two Omni files answer for one of thirteen training sets, and the head must name it, for example ``mpa`` (PBE+U) or ``matpes_r2scan``. The new files have no accelerator row yet.
+
+MACE-MP-0 medium (``01bfe221...``) names its head ``Default``; MACE-MPA-0 medium names it ``default``. The worker compares them exactly.
+
 GRACE on Linux x86-64
 ----------------------
 

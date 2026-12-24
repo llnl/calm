@@ -123,6 +123,42 @@ class _Channel:
             raise
 
 
+_OMNI_TASKS = (
+    "mpa",
+    "omat24",
+    "matpes_pbe",
+    "matpes_r2scan",
+    "mp_r2scan",
+    "oc20",
+    "oc22",
+    "odac23",
+    "omol25_low",
+    "omol25_high",
+    "spice",
+    "qcml",
+    "pet_mad",
+)
+# Published SevenNet files by content: the model, and the heads it takes.
+_SEVENNET = {
+    "7052cb42b7b3be42b40b97fa0d21077a48c54b5548948fc4dcf346629f813c36": (
+        "7net-0_11Jul2024",
+        (),
+    ),
+    "a7ff190d41efe5b8317a03d20a468e4036a1a3e64e0b14fdbab64ac3f4bfc09d": (
+        "7net-l3i5",
+        (),
+    ),
+    "ca81bd3aac9fc2696c93dd386615f5a0fe41b92ab9ed7f69fa9526baaa9bab64": (
+        "7net-omni",
+        _OMNI_TASKS,
+    ),
+    "771543388f360d2762e09f62de685bfb85e9f637a06575f2545f03974d6f0522": (
+        "7net-omni-i12",
+        _OMNI_TASKS,
+    ),
+}
+
+
 def register(prefix, family, checkpoint, device, dtype, head, timeout):
     """Probe one prefix without importing its providers into CALM."""
     from .potential import Potential
@@ -226,14 +262,21 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         path = Path(checkpoint).expanduser().resolve(strict=True)
         model = _worker.digest(path)
         if family == "sevennet":
-            if (
-                model
-                != "7052cb42b7b3be42b40b97fa0d21077a48c54b5548948fc4dcf346629f813c36"
-            ):
-                raise CalculatorSpecError("Expected SevenNet-0 dated 11Jul2024")
-            if dtype != "float32" or head is not None:
-                raise CalculatorSpecError("SevenNet-0 requires float32 and no head.")
-            serialization, task = "sevenn-checkpoint", "7net-0_11Jul2024"
+            if model not in _SEVENNET:
+                raise CalculatorSpecError(
+                    "Expected SevenNet-0 dated 11Jul2024, SevenNet-l3i5, "
+                    "SevenNet-Omni or SevenNet-Omni-i12"
+                )
+            task, tasks = _SEVENNET[model]
+            if dtype != "float32":
+                raise CalculatorSpecError("SevenNet requires float32.")
+            if not tasks and head is not None:
+                raise CalculatorSpecError(f"{task} requires float32 and no head.")
+            if tasks and head not in tasks:
+                raise CalculatorSpecError(
+                    f"{task} needs a head naming its training set: {', '.join(tasks)}"
+                )
+            serialization = "sevenn-checkpoint"
         elif family == "chgnet":
             if (
                 model
@@ -251,6 +294,17 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 head = "Default"
             if not isinstance(head, str) or not head.strip():
                 raise CalculatorSpecError("Provide a nonempty head name.")
+    elif family == "nequix":
+        if (device, dtype, head) != ("cpu", "float32", None):
+            raise CalculatorSpecError("Nequix requires cpu, float32 and no head.")
+        if (
+            checkpoint is None
+            or not str(checkpoint).endswith(".nqx")
+            or not Path(checkpoint).expanduser().is_file()
+        ):
+            raise CalculatorSpecError("Supply a trusted local Nequix .nqx file.")
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        model, serialization, task = _worker.digest(path), "nequix-equinox", "energy"
     elif family == "pet":
         # cpu only until an accelerator run passes: on "cuda" the neighbour list
         # goes through warp, which does not see AMD GPUs.
@@ -333,6 +387,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         "orb": "orb-models",
         "matgl": "matgl",
         "pet": "upet",
+        "nequix": "nequix",
     }[family]
     if package not in runtime["packages"]:
         raise CalculatorBuildError(f"Missing {package} in worker prefix")

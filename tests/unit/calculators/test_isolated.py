@@ -673,3 +673,48 @@ def test_pet_worker_fails_closed(tmp_path, monkeypatch):
     assert register(checkpoint, dtype="float64").fingerprint() != pet.fingerprint()
     checkpoint.write_bytes(b"changed")
     assert register(checkpoint, dtype="float32").fingerprint() != pet.fingerprint()
+
+
+def test_nequix_and_sevennet_files_fail_closed(tmp_path, monkeypatch):
+    """Nequix is cpu float32; SevenNet files are known, and Omni names its task."""
+    nqx = tmp_path / "nequix-oam-1-pft.nqx"
+    nqx.write_bytes(b"fixture only")
+    seven = tmp_path / "seven.pth"
+    seven.write_bytes(b"fixture only")
+
+    monkeypatch.setattr(isolated, "_bindings", {})
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        response = probe(channel, **request)
+        if not request:
+            response["packages"].update({"nequix": "test", "sevenn": "test"})
+        return response
+
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+
+    def register(family, source, dtype="float32", **kwargs):
+        return calm.Potential.isolated(
+            family, prefix=sys.prefix, checkpoint=source, dtype=dtype, **kwargs
+        )
+
+    for bad in ({"device": "cuda"}, {"dtype": "float64"}, {"head": "mpa"}):
+        with pytest.raises(ValueError, match="cpu, float32 and no head"):
+            register("nequix", nqx, **bad)
+    with pytest.raises(ValueError, match="nqx"):
+        register("nequix", seven)
+    assert register("nequix", nqx)
+
+    # An unknown SevenNet file is refused whatever its name.
+    with pytest.raises(ValueError, match="SevenNet-Omni"):
+        register("sevennet", seven)
+    digest = isolated._worker.digest(seven)
+    monkeypatch.setitem(isolated._SEVENNET, digest, ("omni", ("mpa", "spice")))
+    for head in (None, "pbe"):
+        with pytest.raises(ValueError, match="training set: mpa, spice"):
+            register("sevennet", seven, head=head)
+    mpa = register("sevennet", seven, head="mpa")
+    assert register("sevennet", seven, head="spice").fingerprint() != mpa.fingerprint()
+    monkeypatch.setitem(isolated._SEVENNET, digest, ("single", ()))
+    with pytest.raises(ValueError, match="no head"):
+        register("sevennet", seven, head="mpa")
