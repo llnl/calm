@@ -401,7 +401,7 @@ figure is dominated by import and model loading and is not a device
 measurement.
 
 Checkpoints are the CHGNet 0.3.0 file packaged with `chgnet`, the SevenNet-0
-`11Jul2024` file packaged with `sevenn`, and `mace-mp-0` medium
+`11Jul2024` file packaged with `sevenn`, and `mace-mpa-0` medium
 (`75428afe...`). `register()` pins CHGNet and SevenNet identity to an exact
 digest and both packaged files match it.
 
@@ -412,7 +412,7 @@ set by the dtype rather than as a defect.
 
 `register()` defaults the MACE head to `Default`, but this checkpoint names its
 only head `default` in lower case and the worker compares the two exactly. Pass
-`--head default` for `mace-mp-0`: the head name is a property of the file, and
+`--head default` for `mace-mpa-0`: the head name is a property of the file, and
 the default is not portable across MACE releases.
 
 ### GRACE on Linux x86-64

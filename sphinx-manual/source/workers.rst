@@ -552,11 +552,11 @@ Eight ``mlip_doctor`` runs against adapter ``d7871788...``, all exited 0, with t
 
 CPU and MI300A adhesion agree to 2.3e-07 eV/Å² or better at float32. At float64 MACE agrees to 5.6e-16, so the float32 spread is the precision, not the device. Warm evaluation is 126 to 218 times faster on the accelerator; the cold figure is dominated by import and model loading and is not a device measurement.
 
-Checkpoints are the CHGNet 0.3.0 file packaged with ``chgnet``, the SevenNet-0 ``11Jul2024`` file packaged with ``sevenn``, and ``mace-mp-0`` medium (``75428afe...``). ``register()`` pins CHGNet and SevenNet identity to an exact digest and both packaged files match it.
+Checkpoints are the CHGNet 0.3.0 file packaged with ``chgnet``, the SevenNet-0 ``11Jul2024`` file packaged with ``sevenn``, and ``mace-mpa-0`` medium (``75428afe...``). ``register()`` pins CHGNet and SevenNet identity to an exact digest and both packaged files match it.
 
 The two MACE dtypes are one model. The published file stores float64; at float32 the two routes differ by 4.5e-05 eV/Å³ and at the checkpoint's own precision by 3.7e-11. Read a float32 stress error for this family as a floor set by the dtype rather than as a defect.
 
-``register()`` defaults the MACE head to ``Default``, but this checkpoint names its only head ``default`` in lower case and the worker compares the two exactly. Pass ``--head default`` for ``mace-mp-0``: the head name is a property of the file, and the default is not portable across MACE releases.
+``register()`` defaults the MACE head to ``Default``, but this checkpoint names its only head ``default`` in lower case and the worker compares the two exactly. Pass ``--head default`` for ``mace-mpa-0``: the head name is a property of the file, and the default is not portable across MACE releases.
 
 GRACE on Linux x86-64
 ----------------------
