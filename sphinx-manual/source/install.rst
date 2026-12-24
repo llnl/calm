@@ -1,7 +1,7 @@
 Installation
 ============
 
-The 2.0 candidate targets CPython 3.11–3.12 on macOS arm64 and Linux x86-64.
+CALM 2.0 targets CPython 3.11–3.12 on macOS arm64 and Linux x86-64.
 The standard installation supports in-memory geometry, saved projects, tables
 and plots. Additional calculator providers have separate
 :doc:`runtime requirements and qualification <calculators>`.
@@ -11,7 +11,7 @@ and plots. Additional calculator providers have separate
    The `calm distribution on PyPI <https://pypi.org/project/calm/>`_ is an
    unrelated project. ``pip install calm`` installs that distribution.
    Install LLNL CALM from the `official GitHub checkout <https://github.com/llnl/calm>`_
-   or from official release artifacts when published.
+   or from the official release artifacts listed on `GitHub releases <https://github.com/llnl/calm/releases>`_.
 
 The declared dependency floors are NumPy 1.26, SciPy 1.11.2, ASE 3.25,
 SQLAlchemy 2.0, pandas 2.1.4 and Matplotlib 3.8, with spglib pinned to 2.8.0.

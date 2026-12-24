@@ -1,8 +1,8 @@
 Moving from 1.0 to 2.0
 ======================
 
-These notes compare the 1.0.0 release with the 2.0 candidate. The candidate
-is unreleased and requires Python 3.11–3.12. Current builds carry version 2.0.0.
+These notes compare CALM 1.0.0 with CALM 2.0. CALM 2.0 requires
+Python 3.11–3.12. Use a version tag or record the source revision.
 When reporting results, record the source revision and the artifact checksum
 alongside the version, calculator and input structures. Keep the tagged 1.0
 installation separate. See :doc:`install` for the target platforms and current
@@ -23,7 +23,7 @@ Recover the input structures, surface choices, search bounds, integer maps,
 build settings and reference calculations there. Export structures for
 comparison as needed. A structure file cannot recover its search.
 
-The 2.0 candidate rejects 1.0 projects without modifying them. The
+CALM 2.0 rejects 1.0 projects without modifying them. The
 ``v2.0.0`` marker in a 1.0 database identifies the old schema, independently
 of the software version. Start a new :doc:`snapshot project <projects>` in a
 separate directory and rerun from the retained inputs. Earlier snapshot
@@ -40,7 +40,7 @@ when you open a project.
    :header-rows: 1
 
    * - 1.0 workflow
-     - Candidate workflow
+     - 2.0 workflow
    * - Register inputs with ``project.add_material``.
      - Pass ASE structures directly or create a ``calm.Material`` with ``from_ase``.
    * - Generate and retrieve surfaces through the project.
