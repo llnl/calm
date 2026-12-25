@@ -67,7 +67,9 @@ library, model file, accelerator driver, or scientific parameterization.
 
 ## Accelerator-specific provider stacks
 
-CALM does not maintain a generic GPU recipe. CUDA, ROCm, Apple MPS, TensorFlow,
+CALM does not maintain a generic GPU recipe for host providers; the ROCm
+worker recipes under `workers/` are separate and are described in the next
+section. CUDA, ROCm, Apple MPS, TensorFlow,
 and PyTorch accelerator installation must follow the selected provider's
 upstream instructions. Supply the standard CALM dependencies in a dedicated
 environment, then install the provider stack there. Once both sets of
@@ -86,12 +88,20 @@ maintain source environment recipes for them as host environments: none has a
 `calm-<framework>.yml` recipe and none is installable through a packaging
 extra.
 
-Some are supported as isolated workers instead. A worker recipe under
-`workers/` pins one framework's native stack in its own prefix, reached through
-`Potential.isolated`, and grants no host provider: an independently managed
-framework environment does not create a CALM provider or broaden CALM's
-qualification claims. Worker recipes are named for the platform they were
-exercised on, and a recipe for one platform makes no claim about another.
+MatGL, SevenNet, NequIP/Allegro, MatterSim and Orb run as isolated workers
+instead, as do CHGNet, MACE, GRACE, UMA, PET and Nequix. M3GNet has no worker
+recipe. A worker recipe under `workers/` pins one framework's native stack in
+its own prefix, reached through `Potential.isolated`, and grants no host
+provider: an independently managed framework environment does not create a CALM
+provider or broaden CALM's qualification claims.
+
+The end of a worker recipe's file name gives its platform: `-osx-arm64` for
+macOS arm64, `-linux-x86_64` for a CPU build on Linux x86-64, and
+`-linux-x86_64-rocm` for a ROCm build of PyTorch, which serves an AMD GPU
+through the `cuda` device. A recipe for one platform makes no claim about
+another. [ML potential workers](../sphinx-manual/source/workers.rst) lists the
+recipe for each family and platform, the commands to create and check a worker,
+and the recorded runs.
 
 ## Reference numerical environment for macOS qualification
 

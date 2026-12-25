@@ -244,8 +244,7 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         # cpu, mps and cuda. ROCm presents AMD GPUs through torch.cuda, so one
         # device string covers both vendors. The worker already constructs these
         # three with the device it is handed and then checks that the loaded
-        # parameters landed on it, so admitting the name is the whole change;
-        # _worker.py is untouched and adapter_sha256 is unaffected.
+        # parameters landed on it, so the name only has to be admitted here.
         if device not in ("cpu", "mps", "cuda") or dtype not in (
             "float32",
             "float64",

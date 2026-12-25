@@ -60,9 +60,11 @@ respective calculator providers. ASE provides EMT in the standard install.
 LAMMPS also requires an external runtime and parameter files. The `dev`
 extra adds development, test, and documentation tooling.
 
-Other machine-learned potentials run in separate worker environments, one
-Conda prefix per model family, so their dependencies stay out of the CALM
-environment. [ML potential workers](sphinx-manual/source/workers.rst) names
+Other machine-learned potentials (MACE, CHGNet, SevenNet, NequIP and Allegro,
+GRACE, UMA, MatterSim, Orb, MatGL, PET and Nequix) run as workers: separate
+Python processes, each in the Conda environment of its own model family, so
+their dependencies stay out of the CALM environment. `calm.Potential.isolated`
+starts one. [ML potential workers](sphinx-manual/source/workers.rst) names
 the families and the checkpoints that passed the worker checks, on macOS
 arm64 and on Linux x86-64 with CPU and AMD GPUs. The recipes are in
 [`environments/workers`](environments/workers).

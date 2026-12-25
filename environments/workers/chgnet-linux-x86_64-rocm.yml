@@ -1,4 +1,4 @@
-# ROCm build of the same pins as <family>-linux-x86_64.yml. ROCm presents
+# ROCm build of the same pins as chgnet-linux-x86_64.yml. ROCm presents
 # AMD GPUs through torch.cuda, so this prefix serves the cuda device string
 # on an AMD host. Same torch version as the CPU recipe; only the build
 # vendor differs, so a difference between the two rows is not a version
