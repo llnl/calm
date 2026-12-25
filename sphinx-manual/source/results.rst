@@ -2,6 +2,7 @@ Structures and calculation results
 ==================================
 
 * :doc:`Lattice matching <matching>` for selecting a candidate.
+* :doc:`Read an interface result <read-results>` for interpreting bounds, contacts and exact occurrences.
 * :doc:`Interface construction and refinement <building>` for building and inspecting the result.
 * :doc:`Work of adhesion <adhesion>` for a converged energy workflow.
 
@@ -79,6 +80,7 @@ Import: ``calm.OrientationSweep``. Obtain this result from
 
 * :calm-signature:`OrientationSweep.summary`
 * :calm-signature:`OrientationSweep.to_rows`
+* :calm-signature:`OrientationSweep.candidates`
 * :calm-signature:`OrientationSweep.pareto`
 * :calm-signature:`OrientationSweep.require_complete`
 * :calm-signature:`OrientationSweep.plot`
@@ -91,25 +93,15 @@ Each row gives the requested ``pair``, ``status``, ``n_admitted``,
 admitted zero matches, ``truncated`` if the retention cap discarded any,
 and ``complete`` otherwise. An unresolved cut is ``ambiguous``, an unfinished
 enumeration is ``incomplete`` and other reported errors are ``failed``.
-Counts are unknown (``None``) for these three cases.
+Counts are unknown (``None``) for these three cases. If stacking classification
+exhausts its search bound, only pairs using that cut fail. Direct surface
+generation still raises the classification error.
 
-For either front operation, the selector is one ``(miller_a, miller_b)``
-tuple, a nonempty list of such pairs in the desired order, or ``None``
-for the full sweep. Absent pairs raise ``KeyError``. Duplicate pairs
-raise ``ValueError``. Within pairs, search order is preserved.
+Pass one ``(miller_a, miller_b)`` tuple, a nonempty ordered list of pairs, or ``None`` for the full sweep to ``candidates()``, ``pareto()`` or ``plot()``. Use ``[pair]`` or ``list(pairs)`` for a subset shared with ``study.compare()``. Each pair retains its search order. Missing and duplicate pairs raise ``KeyError`` and ``ValueError`` respectively.
 
-The plot shows every retained occurrence. Its rows preserve the original
-search flag ``is_pareto``. The line and ``pooled_pareto`` use
-``CandidateCollection.pareto(scope="collection")`` on the selected
-occurrences, minimizing atom count and dimensionless ``d_cell``
-with CALM's 12-decimal comparison. Equal objective pairs retain all
-nondominated occurrences. If any selected pair is truncated or unresolved,
-the plot is labelled partial and ``pareto()`` raises
-``calm.UnsupportedOperationError``, a subclass of ``ValueError``.
-The message identifies the first affected pair in the requested order.
-For truncation it gives the retention limit needed across the selected searches.
-Use ``sweep.to_rows()`` for the full list of affected pairs and their
-diagnostics. You can still compare a subset of completed pairs.
+Use ``candidates()`` to :ref:`filter the population before ranking <orientation-comparison>`. The plot preserves each retained occurrence and its search-local ``is_pareto`` flag. The line and ``pooled_pareto`` show the collection front for atom count and dimensionless ``d_cell``. All nondominated ties survive the 12-decimal comparison.
+
+For truncated or unresolved pairs, the plot indicates partial coverage. Both ``candidates()`` and ``pareto()`` raise ``calm.UnsupportedOperationError`` (a ``ValueError``), identifying the first affected pair and, for truncation, the required cap across the selection. Inspect ``sweep.to_rows()`` for all diagnostics or select only complete pairs.
 
 A fully searched empty scope returns an empty front. Plotting requires
 at least one retained occurrence. An empty plot request raises
@@ -163,8 +155,8 @@ Use ``candidate.n_atoms`` for the :ref:`exact count <sec-supercells-counting-ato
 For a search or candidate collection, ``where(n_atoms=(None, 224))``
 includes 224 atoms and ``top(2, by="n_atoms")`` selects the two smallest.
 The alias ``n_atoms_estimate`` remains the key in dictionaries, default
-tables, CSV files and plot rows. Use one spelling per filter. Project
-inventory filters do not support these count fields.
+tables, CSV files and plot rows. Use one spelling per filter. For a project inventory,
+use ``project.candidates(occurrences=True).where("n_atoms", "<=", 224)``.
 
 **Public operations**
 
@@ -308,6 +300,14 @@ ReferenceEnergySet
 Import: ``calm.ReferenceEnergySet``. Bind calculated bulk or isolated-surface references to one exact interface and convention.
 
 **Key attributes:** ``interface``, ``target_interface_id``, ``convention``, ``references``, ``calculator_evidence``, ``compatibility``, ``origin``, ``status``, ``reference_a``, ``reference_b``
+
+* :calm-signature:`ReferenceEnergySet.require_source`
+
+For calculated references, ``require_source`` returns the set if the joined
+relaxation, occurrence, convention, calculator and requested controls agree.
+A mismatch raises ``ValueError``. For :doc:`adhesion`, specify the surface
+relaxation settings and vacuum per side (default 10 Å). Omit both for
+strained bulk. This check neither runs nor verifies the provider.
 
 .. _sec-results-interfacialenergyresult:
 

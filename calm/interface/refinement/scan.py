@@ -15,8 +15,8 @@ from calm.operations.reporting import current
 from calm.exceptions import UnsupportedOperationError
 
 from calm.interface.refinement.contract import (
-    canonical_strain_metric,
     select_strain_point,
+    strain_objective_units,
 )
 from calm.interface.settings import BuildSettings, StrainPartitionSettings
 
@@ -164,22 +164,21 @@ def scan_strain_partition(
     settings: StrainPartitionSettings | None = None,
     **controls: Any,
 ) -> StrainPartitionScan:
-    """Evaluate raw density or strained-bulk excess over exact alpha states.
+    """Evaluate total energy, raw density or strained-bulk excess over exact alpha states.
 
     Each sample rebuilds the selected immutable candidate recipe, retaining the
-    input gap, periodic gap, and fractional registry. The gamma objective is the
-    strained-bulk excess from compatible per-alpha references under an explicit
-    two-contact convention; it is not inferred from raw energy. Unlike the
-    legacy managed gamma scan, this standalone path samples periodic bicrystal
-    geometry with both input gaps retained and divides the formula excess by
-    ``2 * actual_interface_area``; the legacy vacuum target and baseline gamma
-    normalization are not reproduced.
+    input gap, periodic gap, composition, and fractional registry. Compare
+    ``total_energy_eV`` across the unrelaxed samples. The diagnostic raw density
+    divides by each sample's area, so its ranking can depend on the energy zero.
+    The gamma objective divides the excess over compatible per-alpha strained
+    bulk references by twice that area under an explicit two-contact convention.
     Both source bulks must carry converged, identified optimization evidence from
     the same calculator used by the scan. Failed alpha points are retained with
     available terminal state and diagnostics; they are excluded from selection.
     """
     from calm.calculators._output import calculator_execution, scalar_energy_eV
     from calm.calculators.exceptions import CalculatorExecutionError
+    from calm.calculators.identity import require_consistent_resources
     from calm.calculators.runtime import attach_calculator, resolve_calculator
     from calm.interface.model import Interface
 
@@ -204,11 +203,8 @@ def scan_strain_partition(
     elif not isinstance(settings, StrainPartitionSettings):
         raise TypeError("settings must be a StrainPartitionSettings instance.")
     settings.validate()
-    metric = canonical_strain_metric(settings.resolve_metric())
-    if metric == "potential_energy_density_eV_per_A2":
-        if convention is not None:
-            raise ValueError("A raw potential-energy-density scan rejects convention=.")
-    else:
+    metric = settings.resolve_metric()
+    if metric == "gamma_eV_per_A2":
         if convention is None:
             raise ValueError("gamma_eV_per_A2 requires an explicit EnergyConvention.")
         from calm.interface.settings import EnergyConvention
@@ -225,12 +221,14 @@ def scan_strain_partition(
             raise ValueError("Standalone gamma scans require authoritative interface area.")
         if convention.n_interfaces != 2:
             raise ValueError("The corrected two-contact periodic bicrystal requires n_interfaces=2.")
+    elif convention is not None:
+        raise ValueError(f"A {metric} scan rejects convention=.")
     if (calculator is None) == (potential is None):
         raise ValueError("Provide exactly one of calculator= or potential=.")
 
     original_settings = interface.settings
     input_materials = (interface.surface_a.material, interface.surface_b.material)
-    source_calculator_ids: set[str] = set()
+    sources = {}
     for side, material in zip(("A", "B"), input_materials, strict=True):
         optimization = material.optimization
         if material.state != "optimized_bulk" or optimization is None:
@@ -245,18 +243,19 @@ def scan_strain_partition(
             raise ValueError(
                 f"Source bulk {side} lacks identified calculator optimization evidence."
             )
-        source_calculator_ids.add(calculator_uid)
+        sources[f"Source bulk {side}"] = evidence
     samples: list[StrainPartitionSample] = []
     with resolve_calculator(calculator=calculator, potential=potential) as resolved:
         scan_calculator_uid = resolved.evidence.get("calculator_uid")
         if (
             resolved.evidence.get("status") != "identified"
-            or source_calculator_ids != {scan_calculator_uid}
+            or any(source["calculator_uid"] != scan_calculator_uid for source in sources.values())
         ):
             raise ValueError(
                 "Strain-partition scan calculator must match the identified "
                 "calculator used to optimize both source bulks."
             )
+        require_consistent_resources(resolved.evidence, sources)
         report = current("scan_strain_partition")
         alphas = settings.resolve_alphas()
         for alpha in alphas:
@@ -285,7 +284,9 @@ def scan_strain_partition(
                         atoms.get_potential_energy(),
                         nonfinite_message="Calculator returned non-finite interface energy.",
                     )
-                if metric == "potential_energy_density_eV_per_A2":
+                if metric == "total_energy_eV":
+                    objective = energy
+                elif metric == "potential_energy_density_eV_per_A2":
                     objective = energy / area
                 else:
                     from calm.interface.refinement.relaxation import EnergyResult
@@ -345,11 +346,7 @@ def scan_strain_partition(
                     total_energy_eV=energy,
                     area_A2=area,
                     objective_value=objective,
-                    objective_units=(
-                        "eV/angstrom^2"
-                        if metric == "potential_energy_density_eV_per_A2"
-                        else "eV/angstrom^2 interface excess per interface"
-                    ),
+                    objective_units=strain_objective_units(metric),
                     _scientific_state=sample.strain_state,
                     references=references,
                     interfacial_energy=interfacial_energy,

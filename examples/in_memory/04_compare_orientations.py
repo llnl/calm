@@ -33,8 +33,14 @@ def main() -> None:
     sweep = calm.search_orientations(cu, ni, millers_a=hkl, millers_b=hkl, layers=layers, settings=bounds)
 
     # CALM checks all requested pairs before returning a pooled front.
-    pooled = sweep.pareto()
     rows = sweep.to_rows()
+    for row in rows:
+        if row["status"] not in ("complete", "empty"):
+            print(row)
+    pooled = sweep.pareto()
+    # A repeat-index limit can exclude a dominating match. Filter before ranking.
+    eligible = sweep.candidates().where(k_b=(None, 5))
+    print(f"    Ni index ≤ 5: {len(eligible)} matches, {len(eligible.pareto(scope='collection'))} on front")
     output.mkdir(parents=True)
     calm.export(rows, output / "pairs.csv")
     retained = sum(row["n_retained"] for row in rows)

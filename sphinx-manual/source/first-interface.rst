@@ -1,13 +1,10 @@
 Save and recover an exact lattice match
 =======================================
 
-Build a periodic LiF(100)/Li₂O(100) bicrystal, export it as a VASP POSCAR and inspect its two chemically distinct contacts.
-
-The :download:`standalone script <../examples/first-interface.py>` runs with the standard CALM installation. Run ``python first-interface.py`` in an empty directory. It writes to ``my-first-interface/``, with the project under ``first-interface.calm/`` and the POSCAR and its JSON companion under ``outputs/``. The tables shown below come from the checkout recipe. For the geometry-only route, see :doc:`getting-started`.
-
-Each slab has two faces. Inside the cell, the top of LiF meets the bottom of Li₂O. Across the periodic boundary, the top of Li₂O meets the bottom of the next LiF slab. Choosing a cut fixes which atoms each face exposes, so the choice affects both contacts.
-
-In this **unrelaxed 88-atom model**, LiF faces oxygen inside the cell and lithium across the boundary. Both gaps start at 1.5 Å.
+Recover the exact LiF(100)/Li₂O(100) match from :doc:`getting-started`.
+In this unrelaxed 88-atom cell, LiF faces oxygen inside the cell and lithium
+across the periodic boundary. Both gaps start at 1.5 Å.
+See :doc:`read-results` to interpret the frames, contacts and saved selection.
 
 .. figure:: _static/figures/tutorials/first-interface-cell.svg
    :alt: A wireframe encloses a 40-atom LiF slab below a 48-atom Li₂O slab. Oxygen faces LiF at the interior contact. Lithium terminates the top of the oxide.
@@ -21,21 +18,25 @@ In this **unrelaxed 88-atom model**, LiF faces oxygen inside the cell and lithiu
 Run the example
 ---------------
 
-The script builds and exports the structure without a calculator, then saves the search and the model for later inspection. Follow the :doc:`installation guide <install>` to set up CALM. Check the imports in your active environment.
+Download :download:`first-interface.py <../examples/first-interface.py>`
+and run ``python first-interface.py`` in an empty directory. It saves
+``my-first-interface/first-interface.calm`` and writes the POSCAR and JSON
+to ``my-first-interface/outputs/``. To check the :doc:`installation <install>`, run
 
 .. code-block:: bash
 
    python -c "import calm, ase, spglib, sqlalchemy"
 
-CALM includes the input structures. The following command runs the longer checkout recipe from the repository root. If you ran the download, skip this command.
-
-To repeat the checkout recipe, set ``OUTPUT`` in ``examples/recipes/_support.py`` to a fresh directory.
+The checkout recipe is an alternative that also generates the tables below.
+Run it from the repository root. For repeat runs, set ``OUTPUT`` in
+``examples/recipes/_support.py`` to a fresh directory.
 
 .. code-block:: bash
 
    python examples/recipes/ionic_interface.py
 
-CALM starts quiet. At the bottom of the script, ``calm.set_verbosity("summary")`` turns on feedback for the run. Follow the steps from surface generation to the two project saves on standard error. Check both gaps on the ``Build`` line. Elapsed times vary.
+The recipe enables :ref:`summary output <sec-selection-follow-a-calculation>`.
+Check both gaps in the build report.
 
 .. code-block:: text
 
@@ -46,7 +47,7 @@ CALM starts quiet. At the bottom of the script, ``calm.set_verbosity("summary")`
 Load the tutorial structures
 ----------------------------
 
-Read ``run()`` in ``examples/recipes/ionic_interface.py`` from top to bottom. The script uses ``import calm``. To try the excerpts in a notebook, start with an empty directory for your own files.
+For a notebook, start in an empty directory.
 
 .. code-block:: python
 
@@ -56,8 +57,6 @@ Read ``run()`` in ``examples/recipes/ionic_interface.py`` from top to bottom. Th
    root = Path("my-first-interface")
    (root / "outputs").mkdir(parents=True)
 
-For the same feedback in a notebook, call ``calm.set_verbosity("summary")`` after importing CALM. Switch back with ``calm.set_verbosity("quiet")`` or :ref:`enable progress for a single block <sec-selection-follow-a-calculation>`.
-
 .. code-block:: python
 
    lif = calm.tutorial_structure("lif")
@@ -66,20 +65,20 @@ For the same feedback in a notebook, call ``calm.set_verbosity("summary")`` afte
    for bulk in (lif, li2o):
        print(bulk.get_chemical_formula(), bulk.cell.lengths().round(4), "Å")
 
-Each call to ``calm.tutorial_structure()`` returns a fresh ASE ``Atoms`` object. Check the cubic cells before cutting. The script prints ``F4Li4`` with edge 4.0834 Å and ``Li8O4`` with edge 4.6537 Å. Each contains four formula units. These spacings set the mismatch for this example.
+Each call returns a fresh ASE ``Atoms`` object with four formula units.
+The cubic edges are 4.0834 Å for F₄Li₄ and 4.6537 Å for Li₈O₄.
 
 .. _sec-first-interface-choose-which-planes-touch:
 
 Choose which planes touch
 -------------------------
 
-The signed Miller indices refer to the standardized conventional cell. Here ``(1, 0, 0)`` points the surface normal along positive [100]. Reversing all signs reverses the normal. The top face is on the positive side.
+CALM aligns the signed [100] normal of the standardized conventional cell
+with +z and a :ref:`shortest translation <sec-planes-rotate-the-slab-without-straining-it>`
+with +x. Reversing the indices reverses the normal. Recheck the terminations.
 
-CALM turns [100] onto Cartesian +z and a :ref:`chosen shortest translation <sec-planes-rotate-the-slab-without-straining-it>` onto +x. After matching, another crystal direction can lie along +x. Check both faces when comparing :ref:`termination shifts <sec-planes-distinct-terminations>`.
-
-Set ``layers=4`` for four stacking steps in each crystal. That gives four atomic planes in LiF and eight in Li₂O.
-
-Choose the oxygen face of Li₂O for the contact inside the cell. For this slab thickness, that leaves a lithium plane on the opposite face.
+Four stacking steps give four LiF planes and eight Li₂O planes. Inspect
+:ref:`both faces <sec-planes-distinct-terminations>` before selecting the oxygen termination.
 
 .. code-block:: python
 
@@ -94,7 +93,8 @@ Choose the oxygen face of Li₂O for the contact inside the cell. For this slab 
    for slab in (surface_a, surface_b):
        print(slab.miller, "bottom", slab.termination_bottom, "top", slab.termination_top)
 
-``generate_surfaces()`` returns a ``SurfaceCollection``. Each call to ``.one(...)`` selects a whole slab, including both of its faces. The shifts are ``0`` for LiF (A) and ``1`` for Li₂O (B). These numbers label cuts in the stacking sequence. Check both faces in the output. The label Li₂ counts the two Li sites per primitive surface cell in the outermost plane.
+Use ``.one()`` to select shifts 0 (LiF) and 1 (Li₂O). Li₂ denotes two
+outermost Li sites per primitive surface cell.
 
 .. code-block:: text
 
@@ -119,16 +119,14 @@ Choose the oxygen face of Li₂O for the contact inside the cell. For this slab 
 
    The stacking normal points up. Each view shows the two nearest planes on each side of a gap, projected along the second in-plane vector. A symbol can represent several atoms in a column.
 
-CALM does not infer which termination is physically correct.
-
 .. _sec-first-interface-search-for-bounded-coherent-matches:
 
 Search for bounded coherent matches
 -----------------------------------
 
-At this point the cuts and terminations are fixed, but the two slabs still have different in-plane spacings. The search compares pairs of integer repeats of those slabs. It does not move the atoms or decide which termination is preferred.
-
-Set the mismatch limit on the **unstrained** cells. A principal Hencky strain is the natural logarithm of a principal stretch. CALM tests the largest absolute value in the plane, a dimensionless measure. In this example the limits are broad enough to keep a small, strongly mismatched pair for comparison with the larger model.
+The :doc:`search <matching>` compares unstrained surface cells at fixed
+terminations. The broad principal Hencky strain limit keeps a strongly
+mismatched pair for comparison.
 
 .. code-block:: python
 
@@ -137,8 +135,6 @@ Set the mismatch limit on the **unstrained** cells. A principal Hencky strain is
        max_atoms=1000, max_candidates=500, mismatch_weight=0.5,
    )
    print(search.n_admitted, "admitted,", search.n_retained, "retained")
-
-A limit on the number of returned candidates does not shorten the enumeration.
 
 .. list-table::
    :header-rows: 1
@@ -157,25 +153,25 @@ A limit on the number of returned candidates does not shorten the enumeration.
    * - ``mismatch_weight=0.5``
      - Gives equal weight to the scaled mismatch and size terms.
 
-Look for ``Complete`` and ``60 admitted, 60 retained``. All 60 matches within the bounds remain available. The call to ``require_best()`` stops before building if the search is empty or retention was capped. A search that stops before testing every requested pair raises ``calm.IncompleteSearchError``. :ref:`Diagnose an empty or incomplete search <sec-selection-diagnose-an-empty-or-incomplete-search>` before changing the strain limit.
+All 60 admitted matches were retained. Before building, ``require_best()``
+checks for an :ref:`empty or truncated search <sec-selection-diagnose-an-empty-or-incomplete-search>`.
 
 .. _sec-first-interface-check-the-chosen-candidate:
 
 Check the chosen candidate
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The search can reach the same match through different repeats. See :ref:`how 10∶8 reduces to 5∶4 <sec-derivation-how-the-search-works>` and :ref:`how CALM ranks the distinct matches <sec-ranking-ranking-and-retention>`.
-
-The first two lines of the build example inspect the first ranked match, ``search.best``. The line ``5 4 surface cells, mismatch 0.01916`` gives the indices (``k_a``, ``k_b``) and ``max_principal_strain``. Both unstrained cells are square. Their edge ratio is about 1.0193. The :ref:`side-by-side comparison of the two supercells <sec-derivation-why-five-cells-match-four>` shows why five LiF surface cells match four Li₂O cells.
-
-These bounds are deliberately permissive enough for a first run. They are not recommended settings for every material pair.
+The :ref:`highest-ranked match <sec-ranking-ranking-and-retention>`
+pairs :ref:`five LiF cells with four Li₂O cells <sec-derivation-why-five-cells-match-four>`.
+The unstrained edge ratio is 1.0193. A :ref:`10∶8 repeat <sec-derivation-how-the-search-works>`
+gives the same match.
 
 .. _sec-first-interface-build-and-export-one-candidate:
 
 Build and export one candidate
 ------------------------------
 
-The selected match tells us which repeats and vectors to pair, not how much each slab will deform. Here ``alpha=0.5`` shares the logarithmic mismatch equally for the two square repeats. Set the normal gap separately: ``gap=1.5`` places the two faces at that initial separation. Neither choice relaxes the atoms.
+Share the logarithmic mismatch equally and leave the fractional registry at (0, 0).
 
 .. code-block:: python
 
@@ -192,7 +188,7 @@ The selected match tells us which repeats and vectors to pair, not how much each
    structure = root / "outputs" / f"{name}.vasp"
    calm.export(interface, structure, metadata="json")
 
-Check the **built** cell against the script output. The first two vectors span the common square. The third includes both slabs and both normal gaps. The second gap, ``periodic_gap``, defaults to ``gap``. Neither contact includes vacuum from an isolated slab.
+The third vector spans both slabs and both gaps. By default, ``periodic_gap`` equals ``gap``.
 
 .. code-block:: text
 
@@ -200,18 +196,18 @@ Check the **built** cell against the script output. The first two vectors span t
    Angles [90. 90. 90.] degrees
    Gaps 1.5 1.5 Å
 
-The reported 0.01916 compares the unstrained squares. At equal partition the applied principal logarithmic strains are +0.00958 in LiF and −0.00958 in Li₂O. The first POSCAR vector points along +x. Before strain it follows LiF [0 1 3] and Li₂O [0 −1 −1] in their respective conventional crystals. :ref:`Recover both directions from this build <sec-derivation-recover-crystal-directions>`.
-
-The default fractional translation ``(0.0, 0.0)`` leaves the in-plane registry unshifted.
-
-``calm.export()`` writes the unrelaxed structure as a VASP POSCAR. The writer groups atoms by species. The companion JSON records the candidate and maps each exported atom back to its index in the interface.
+The unstrained mismatch of 0.01916 gives applied strains of +0.00958 in
+LiF and −0.00958 in Li₂O. The first POSCAR vector now follows +x.
+Its :ref:`original directions <sec-derivation-recover-crystal-directions>`
+were LiF [0 1 3] and Li₂O [0 −1 −1]. The JSON companion maps the
+species-grouped POSCAR atoms back to their interface indices.
 
 .. _sec-first-interface-save-the-match-and-the-structure:
 
 Save the match and the structure
 --------------------------------
 
-The search, build and export work without a database. Save both objects if you want to revisit the other matches or recover the exact structure.
+Save the search to revisit alternatives and the build to recover this geometry.
 
 .. code-block:: python
 
@@ -227,7 +223,8 @@ The search, build and export work without a database. Save both objects if you w
 Inspect the checkout run
 ------------------------
 
-Open ``first-interface_0000.vasp`` in an atom viewer. Repeat the structure twice along the third cell vector so you can see the contact at the boundary. Compare the outermost planes of the two slabs with the side view above. The script also writes ``interfaces.csv`` and ``run-summary.json``. The notebook excerpts produce just the project, POSCAR and companion JSON.
+Repeat ``first-interface_0000.vasp`` twice along the third vector to see the
+boundary contact. The checkout recipe also writes CSV and summary files.
 
 .. code-block:: text
 
@@ -238,18 +235,13 @@ Open ``first-interface_0000.vasp`` in an atom viewer. Repeat the structure twice
    ├── interfaces.csv
    └── run-summary.json
 
-After running ``python ionic_interface.py`` in ``examples/recipes/``, run
-``python validate_poscar.py`` there to check the file against the saved
-build with ASE. The recipe verifies the checksum and both identifiers,
-then uses ``output_to_source`` to compare the species and coordinates of
-all 88 atoms in file order. It also compares the cell vectors.
+In ``examples/recipes/``, run ``python validate_poscar.py`` after the recipe
+to :doc:`verify the POSCAR <exports>` against the saved build.
 
-Reopen the saved build in a new Python session. For the ionic interface recipe, start at the
-checkout root. For the download, start where you ran ``first-interface.py``
-and set ``root = Path("my-first-interface")`` and
-``companion = root / "outputs/first-interface_0000.vasp.json"`` below. Use the same directory
-for the project and the export. The two assertions check the saved
-structure and the particular match used to construct it.
+The block below checks both IDs for the checkout recipe from the repository
+root. **For the download or notebook**, stay in the original working directory
+and replace both path assignments with ``root = Path("my-first-interface")``
+and ``companion = root / "outputs/first-interface_0000.vasp.json"``.
 
 .. code-block:: python
 
@@ -266,22 +258,24 @@ structure and the particular match used to construct it.
    assert saved.candidate.occurrence_id == record["occurrence_id"]
    print(saved.stage, saved.n_atoms, round(saved.area_A2, 2))
 
-For notebook runs, keep the original ``root``. In the checkout recipe,
-compare the atom count and area with ``interfaces.csv``.
+Both routes should give the same stage, atom count and area.
 
 .. code-block:: text
 
    built 88 42.49
 
-The area is in Å². One LiF slab cell has 8 atoms and one Li₂O slab cell has 12. Check the total by counting the copies in the selected match, :math:`5 \times 8 + 4 \times 12 = 88`.
+The slab cells contain 8 and 12 atoms, giving :math:`5 \times 8 + 4 \times 12 = 88` atoms over a contact area of 42.49 Å².
 
 .. _sec-first-interface-what-the-match-tells-you:
 
 What the match tells you
 ------------------------
 
-Geometric feasibility tells you that both slabs fit in the cell under the chosen strain limit. To assess stability, compare terminations and registries with a suitable potential and consistent energy references. In particular, the two contacts here have different outermost planes, so a cell energy alone cannot resolve the contribution from each contact.
+Geometric agreement alone cannot establish stability or separate the two
+contact energies. Compare terminations and registries with consistent references.
 
-**Try one change.** Rebuild ``search.best`` with ``gap=2.0`` in your notebook. Check ``interface.gap`` and ``interface.periodic_gap`` on the new model. Each gap grows by 0.5 Å, so the cell height grows by 1 Å. The atom count and in-plane area stay the same. To investigate a thicker slab instead, :ref:`preview the available thicknesses <sec-thickness-preview-thickness-before-building>`.
+Rebuild with ``gap=2.0``. Both gaps grow by 0.5 Å, increasing the height by
+1 Å at fixed area and atom count. To change slab thickness instead,
+:ref:`preview the available thicknesses <sec-thickness-preview-thickness-before-building>`.
 
 :doc:`Compare candidates <compare>` to see how much mismatch a larger cell can avoid, or :ref:`verify the exported files <sec-exports-check-a-poscar-against-its-saved-build>` before using the structure in another calculation.

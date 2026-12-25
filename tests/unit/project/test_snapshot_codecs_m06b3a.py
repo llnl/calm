@@ -30,6 +30,7 @@ from calm.project.storage.store import StoredSnapshot, _normalize, open_snapshot
 from calm.interface.settings import BuildSettings, SearchSettings
 from calm.slab.surface import generate_surfaces
 from calm.structure.tutorials import tutorial_structure
+from tests.unit.project.test_snapshot_content_vectors import replay_archived_interface_images
 
 
 class ZeroForce(Calculator):
@@ -283,7 +284,9 @@ def test_bulk_result_content_fingerprint_golden_vector(cu_bulk_results):
 
 
 def test_relaxation_result_content_fingerprint_golden_vector(cu_ni_interface):
-    result = relax_interface(cu_ni_interface, calculator=EMT(), fmax=0.5, steps=2)
+    with replay_archived_interface_images():
+        archived = cu_ni_interface.candidate.build(settings=cu_ni_interface.settings)
+    result = relax_interface(archived, calculator=EMT(), fmax=0.5, steps=2)
     record = encode_relaxation_result(
         result, input_interface_content_id="snapshot:v1:" + "a" * 64,
         terminal_interface_content_id="snapshot:v1:" + "b" * 64,

@@ -7,7 +7,7 @@ isotropic-logarithmic-strain-norm versus deviatoric-logarithmic-strain-norm
 space. Color identifies the LiF orientation and marker shape identifies the
 Li2O orientation.
 
-By default, candidates on the existing global atom-count-versus-total-strain
+By default, candidates on the existing global atom-count-versus-lattice-distance
 Pareto front receive black outlines. No new Pareto relation is computed in the
 displayed component space. Set ``HIGHLIGHT_GLOBAL_PARETO = False`` to omit that
 cross-panel reference.
@@ -28,11 +28,13 @@ from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
     from ._low_index_manuscript import (
-        candidate_rows, global_pareto, scatter_panel, load_search, open_study, save_figure, study_command, write_csv,
+        candidate_rows, compact_hkl, comparison_front, global_pareto, scatter_panel, load_search, open_study,
+        save_figure, study_command, write_csv,
     )
 else:
     from _low_index_manuscript import (
-        candidate_rows, global_pareto, scatter_panel, load_search, open_study, save_figure, study_command, write_csv,
+        candidate_rows, compact_hkl, comparison_front, global_pareto, scatter_panel, load_search, open_study,
+        save_figure, study_command, write_csv,
     )
 
 
@@ -104,12 +106,6 @@ LI2O_MARKERS = {
 }
 
 
-def compact_hkl(miller: tuple[int, int, int]) -> str:
-    """Return a compact Miller label such as ``100`` or ``111``."""
-
-    return "".join(str(value) for value in miller)
-
-
 def search_name(
     miller_a: tuple[int, int, int],
     miller_b: tuple[int, int, int],
@@ -157,7 +153,7 @@ def configure_panel_layout(fig, ax) -> None:
 def print_global_pareto_table(
     pareto_rows: list[dict[str, object]],
 ) -> None:
-    """Print the global size-strain Pareto candidates as a compact table."""
+    """Print the global size-distance Pareto candidates as a compact table."""
 
     if not pareto_rows:
         print("\nGlobal Pareto front: no candidates")
@@ -231,11 +227,10 @@ def main() -> None:
 def run(project) -> None:
     names = [search_name(a, b) for a, b in product(MILLERS, repeat=2)]
     saved = set(project.names())
-    searches = {name: load_search(project, name, names=saved).require_complete() for name in names}
+    searches = {name: load_search(project, name, names=saved) for name in names}
     for name, result in searches.items():
         print(f"{name}   complete   {result.n_retained} retained")
-    rows = [row for name, result in searches.items()
-            for row in candidate_rows(project, name, result, detailed=False)]
+    rows = [row for name in names for row in candidate_rows(project, name)]
     print(f"{len(searches)} complete pairs, {len(rows)} observations")
     if not rows:
         return
@@ -247,7 +242,7 @@ def run(project) -> None:
         "deviatoric_strain_norm",
     )
     incomplete_rows = [
-        row.get("candidate_id") or row.get("candidate_uid") or "unknown"
+        row.get("candidate_label") or row.get("candidate_uid") or "unknown"
         for row in rows
         if any(row.get(metric) is None for metric in required_metrics)
     ]
@@ -259,7 +254,7 @@ def run(project) -> None:
         )
 
     write_csv(OUTPUT_DIR / "candidates-strain-components.csv", rows)
-    global_pareto_rows = global_pareto(rows, searches)
+    global_pareto_rows = global_pareto(rows, comparison_front(project, names))
     print_global_pareto_table(global_pareto_rows)
 
     group_styles = {}
@@ -274,7 +269,7 @@ def run(project) -> None:
                             figsize=figure_size(), alpha=CANDIDATE_ALPHA, size=CANDIDATE_SIZE)
 
     # Preserve the cross-panel identity of candidates on the global
-    # atom-count-versus-total-strain Pareto front. These black outlines do not
+    # atom-count-versus-lattice-distance Pareto front. These black outlines do not
     # denote a newly computed Pareto front in the displayed component space.
     if HIGHLIGHT_GLOBAL_PARETO:
         for miller_a, miller_b in product(MILLERS, repeat=2):

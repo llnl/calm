@@ -1,7 +1,7 @@
 Definitions and conventions
 ===========================
 
-Use the definitions below for cell vectors, strain and registry. The :doc:`units reference <units>` gives the complete field and unit list. See :ref:`signed surface axes and Miller indices <sec-units-surface-and-interface-axes>` before cutting slabs and :ref:`energy units, area and contact count <sec-units-raw-and-derived-energy-quantities>` before comparing energies. See :doc:`Interfacial energy and adhesion <energies>` for subtraction signs and reference states.
+The :doc:`units reference <units>` specifies :ref:`signed axes and Miller indices <sec-units-surface-and-interface-axes>` and :ref:`energy units, area and contact count <sec-units-raw-and-derived-energy-quantities>`. See :doc:`energies` for subtraction signs and reference states.
 
 Cell vectors
 ------------
@@ -105,6 +105,10 @@ A fractional translation :math:`q` moves B by :math:`Xq` in Å, where
 
 Both spacings are in Å. Equal spacings can give chemically distinct
 contacts, as in the :doc:`LiF/Li₂O example <getting-started>`.
+
+New interface builds wrap periodic in-plane fractions into ``[0, 1)``.
+Fractions within 10⁻¹² of an integer use zero. Placement along the
+normal retains the order of the two slabs.
 
 See also
 --------

@@ -164,7 +164,7 @@ def _check_calm_installation(
     project_smoke: bool,
 ) -> None:
     try:
-        installed_version = metadata.version("calm")
+        installed_version = metadata.version("calm-interface")
     except metadata.PackageNotFoundError:
         _check(
             checks,

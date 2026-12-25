@@ -27,7 +27,7 @@ import re
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
-from math import ceil, isfinite
+from math import ceil
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -40,13 +40,15 @@ from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 if __package__:
     from ._low_index_manuscript import (
-        PLAN_NAME, WORKFLOW_PREFIX, candidate_data, MissingInput, MissingStudy, energy_summary, open_study, registry_tables, relaxation_table,
-        save_figure, strain_table, study_command,
+        PLAN_NAME, WORKFLOW_PREFIX, candidate_metadata, compact_hkl, position_data, MissingInput, MissingStudy,
+        energy_summary, open_study, registry_tables, relaxation_table,
+        save_figure, strain_plot_label, strain_table, study_command,
     )
 else:
     from _low_index_manuscript import (
-        PLAN_NAME, WORKFLOW_PREFIX, candidate_data, MissingInput, MissingStudy, energy_summary, open_study, registry_tables, relaxation_table,
-        save_figure, strain_table, study_command,
+        PLAN_NAME, WORKFLOW_PREFIX, candidate_metadata, compact_hkl, position_data, MissingInput, MissingStudy,
+        energy_summary, open_study, registry_tables, relaxation_table,
+        save_figure, strain_plot_label, strain_table, study_command,
     )
 
 
@@ -208,24 +210,6 @@ def atomic_write_text(path: Path, text: str) -> None:
     temporary.replace(path)
 
 
-def as_float(value: Any, *, name: str) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} is missing or non-numeric") from exc
-    if not isfinite(result):
-        raise ValueError(f"{name} is non-finite")
-    return result
-
-
-def as_int(value: Any, *, name: str) -> int:
-    try:
-        result = int(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} is missing or non-integral") from exc
-    return result
-
-
 def is_true(value: Any) -> bool:
     if isinstance(value, bool):
         return value
@@ -242,47 +226,6 @@ def orientation_from_search(
         tuple(int(value) for value in match.group(1)),
         tuple(int(value) for value in match.group(2)),
     )
-
-
-def compact_hkl(miller: tuple[int, int, int]) -> str:
-    return "".join(str(value) for value in miller)
-
-
-def candidate_metadata(
-    candidate: Mapping[str, Any],
-    *,
-    candidate_key: str,
-) -> dict[str, Any]:
-    search_name = str(candidate["search_name"])
-    miller_a, miller_b = orientation_from_search(search_name)
-    return {
-        "candidate_key": candidate_key,
-        "candidate_id": str(candidate["candidate_id"]),
-        "candidate_uid": str(candidate["occurrence_id"]),
-        "scientific_id": str(candidate["scientific_id"]),
-        "search_uid": str(candidate["search_uid"]),
-        "search_name": search_name,
-        "lif_surface": f"({compact_hkl(miller_a)})",
-        "li2o_surface": f"({compact_hkl(miller_b)})",
-        "lif_miller": compact_hkl(miller_a),
-        "li2o_miller": compact_hkl(miller_b),
-        "n_atoms_estimate": as_int(
-            candidate["n_atoms_estimate"],
-            name="n_atoms_estimate",
-        ),
-        "strain_norm": as_float(
-            candidate["strain_norm"],
-            name="strain_norm",
-        ),
-        "isotropic_strain_norm": as_float(
-            candidate["isotropic_strain_norm"],
-            name="isotropic_strain_norm",
-        ),
-        "deviatoric_strain_norm": as_float(
-            candidate["deviatoric_strain_norm"],
-            name="deviatoric_strain_norm",
-        ),
-    }
 
 
 def candidate_index(path: Path) -> dict[str, dict[str, str]]:
@@ -322,16 +265,20 @@ def collect_snapshots(project, *, progress=None):
         stages = position["stages"]
         if progress["planned"] is None and not position["label"].startswith(WORKFLOW_PREFIX + "-"):
             continue
+        key = position["label"].removeprefix(WORKFLOW_PREFIX + "-")
+        pending = position["next_stage"]
+        if pending:
+            ref = stages[pending]
+            attempt = ref["last_attempt"]
+            if attempt or ref["status"] != "not_started":
+                reason = attempt and attempt["termination_reason"]
+                warnings.append(f"{key}: {pending} {ref['status']}" + (f" ({reason})" if reason else ""))
         if stages["registry"]["status"] != "completed" or not stages["registry"]["content_id"]:
             continue
-        key = position["label"].removeprefix(WORKFLOW_PREFIX + "-")
-        candidate = position["candidate"]
-        name = position["search_name"]
-        for surface, miller in zip((candidate.surface_a, candidate.surface_b), orientation_from_search(name), strict=True):
-            if tuple(surface.generation.get("requested_miller", surface.miller)) != miller:
-                raise ValueError(f"Saved cut does not match the declared orientation in {name}.")
-        row, = candidate_data(name, position["search_uid"], [candidate], detailed=False)
-        metadata = dict(candidate_metadata(row, candidate_key=key), position=position["position"])
+        orientations = orientation_from_search(position["search_name"])
+        row = position_data(position, orientations)
+        row["candidate_key"] = key
+        metadata = dict(candidate_metadata(row, orientations), position=position["position"])
         scan_ref, reg_ref = stages["strain"], stages["registry"]
         strain, registry = scan_ref["result"], reg_ref["result"]
         points = strain_table(scan_ref["content_id"], scan_ref["name"], strain)
@@ -339,10 +286,7 @@ def collect_snapshots(project, *, progress=None):
         _, trace = registry_tables(reg_ref["content_id"], reg_ref["name"], registry)
         registry_trace.extend({**metadata, **point} for point in trace)
         selected_candidates.append(metadata)
-        if position["next_stage"] is not None:
-            attempt = stages[position["next_stage"]]["last_attempt"]
-            if attempt:
-                warnings.append(f"{key}: {attempt['status']} ({attempt['termination_reason']})")
+        if pending:
             continue
         selected = registry.require_best_interface()
         target = {**metadata, "unrelaxed_energy_eV": position["registry_eV"], "n_atoms": position["n_atoms"],
@@ -458,7 +402,7 @@ def panel_label(index: int) -> str:
 
 def detail_title(metadata: Mapping[str, Any], index: int) -> str:
     return (
-        f"{panel_label(index)}) {metadata['candidate_id']}  "
+        f"{panel_label(index)}) {metadata['candidate_label']}  "
         f"LiF{metadata['lif_surface']}/Li$_2$O{metadata['li2o_surface']}  "
         f"$N={metadata['n_atoms_estimate']}$"
     )
@@ -501,6 +445,7 @@ def plot_strain_partition_grid(
     if not keys:
         return
 
+    ylabel = strain_plot_label(row for key in keys for row in grouped[key])
     fig, axes = detail_figure(len(keys))
     for index, key in enumerate(keys):
         ax = axes[index]
@@ -509,10 +454,7 @@ def plot_strain_partition_grid(
             str(metadata["search_name"])
         )
         points = sorted(grouped[key], key=lambda row: float(row["alpha"]))
-        energies = [
-            float(row["potential_energy_density_eV_per_A2"])
-            for row in points
-        ]
+        energies = [float(row["objective_value"]) for row in points]
         reference = min(energies)
         relative = [1000.0 * (value - reference) for value in energies]
         alphas = [float(row["alpha"]) for row in points]
@@ -555,7 +497,7 @@ def plot_strain_partition_grid(
         y=0.015,
     )
     fig.supylabel(
-        r"Energy above minimum (meV $\mathrm{\AA}^{-2}$)",
+        ylabel,
         fontsize=AXIS_LABEL_FONT_SIZE,
         x=0.018,
     )
@@ -755,7 +697,7 @@ def scan_once(project: Any, args: argparse.Namespace) -> None:
     )
     preferred = (
         "candidate_key",
-        "candidate_id",
+        "candidate_label",
         "candidate_uid",
         "search_name",
         "lif_surface",

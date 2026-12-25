@@ -285,3 +285,69 @@ def test_lineage_selects_only_the_exact_search_occurrence(tmp_path, observed):
         uses = reader.lineage(selected, direction="downstream")
         names = {node["names"] for node in uses.nodes}
         assert ("second",) in names and ("first",) not in names
+
+
+def test_file_backed_calculator_wire_evidence_roundtrip(tmp_path, monkeypatch):
+    import numpy as np
+    from ase.calculators.calculator import Calculator, all_changes
+    from ase.calculators.lammpsrun import LAMMPS
+
+    def evaluate(self, atoms=None, properties=("energy",), system_changes=all_changes):
+        Calculator.calculate(self, atoms, properties, system_changes)
+        self.results = {"energy": -float(len(self.atoms)), "forces": np.zeros((len(self.atoms), 3))}
+
+    monkeypatch.setattr(LAMMPS, "calculate", evaluate)
+    resource = tmp_path / "model.eam"
+    resource.write_bytes(b"declared")
+    options = {"files": [str(resource)], "pair_coeff": ["* * model.eam Cu"], "specorder": ["Cu"]}
+    potential = calm.Potential("lammps", "eam/alloy", options=options)
+    other = calm.Potential("lammps", "eam/alloy", options={**options, "keep_alive": False})
+    interface = _search()[0].build()
+    convention = calm.EnergyConvention("work_of_separation_unrelaxed_surfaces", 2)
+
+    def calculate_objects(provider):
+        return (
+            calm.evaluate_energy(interface, potential=provider),
+            calm.evaluate_reference_energies(interface, convention=convention, potential=provider),
+        )
+
+    raw, refs = calculate_objects(potential)
+    wrong_spec = calculate_objects(other)
+    resource.write_bytes(b"changed")
+    wrong_resources = calculate_objects(potential)
+    resource.write_bytes(b"declared")
+    directory = tmp_path / "study"
+    with calm.open_project(directory, potential=potential) as project:
+        project.save(raw, name="detached-raw")
+        project.save(refs, name="refs")
+        measured = project.calculate(interface, name="raw")
+        assert measured.total_energy_eV == raw.total_energy_eV
+        names, history = project.names(), project.history()
+        for pair in (wrong_spec, wrong_resources):
+            for result in pair:
+                with pytest.raises(ProjectPersistenceError, match="fixed potential"):
+                    project.save(result, name="mismatch")
+        resource.write_bytes(b"changed")
+        with pytest.raises(ProjectPersistenceError, match="fixed potential"):
+            project.calculate(interface, name="preflight")
+        resource.write_bytes(b"declared")
+        assert project.names() == names and project.history() == history
+
+        def fail(*args, **kwargs):
+            raise RuntimeError("induced engine failure")
+
+        monkeypatch.setattr(LAMMPS, "calculate", fail)
+        with pytest.raises(calm.WorkflowError, match="induced engine failure"):
+            project.calculate(interface, name="engine-failure")
+        assert project.names() == names
+        assert project.history()[-1]["status"] == "failed"
+        assert project.history()[-1]["outputs"] == ()
+        ids = {name: project.lineage(name).root_content_id for name in names}
+
+    resource.unlink()
+    with calm.open_project(directory, read_only=True) as project:
+        for name, result in (("detached-raw", raw), ("raw", raw), ("refs", refs)):
+            recovered = project.load(name)
+            assert recovered.calculator_evidence == result.calculator_evidence
+            assert project.lineage(name).root_content_id == ids[name]
+        assert project.history()[-1]["outputs"] == ()

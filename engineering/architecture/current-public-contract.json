@@ -216,6 +216,7 @@
         "reused_pairs",
         "summary",
         "to_rows",
+        "candidates",
         "pareto",
         "require_complete",
         "plot"
@@ -372,7 +373,7 @@
       "kind": "function",
       "implementation": "calm.interface.refinement.scan.scan_strain_partition",
       "group": "science",
-      "purpose": "Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.",
+      "purpose": "Evaluate total energy, raw density or two-contact strained-bulk excess across geodesic strain partitions of one interface.",
       "members": []
     },
     {
@@ -573,7 +574,8 @@
         "origin",
         "status",
         "reference_a",
-        "reference_b"
+        "reference_b",
+        "require_source"
       ]
     },
     {
@@ -584,6 +586,7 @@
       "group": "inputs",
       "purpose": "Provide typed target, actual reference structures, calculator identity, deformation, composition, and applicable convergence evidence for declared manual energies.",
       "members": [
+        "from_ase",
         "target_interface_id",
         "target_structure_fingerprint",
         "normal_contact_convention",
@@ -821,7 +824,7 @@
       "kind": "function",
       "implementation": "calm.operations.export.verify_export",
       "group": "utilities",
-      "purpose": "Verify a POSCAR and its companion against the exact source.",
+      "purpose": "Verify a POSCAR or ordered batch and its metadata against the exact sources.",
       "members": []
     },
     {
@@ -1063,6 +1066,7 @@
         "reused_pairs",
         "summary",
         "to_rows",
+        "candidates",
         "pareto",
         "require_complete",
         "plot"
@@ -1279,7 +1283,8 @@
         "origin",
         "status",
         "reference_a",
-        "reference_b"
+        "reference_b",
+        "require_source"
       ]
     },
     {
@@ -1365,7 +1370,9 @@
       "kind": "class",
       "group": "supporting",
       "purpose": "Typed structure, state, and calculation evidence for manual values.",
-      "members": [],
+      "members": [
+        "from_ase"
+      ],
       "field_contract": {
         "target_interface_id, target_structure_fingerprint, normal_contact_convention, area_A2": "Exact target binding, periodic contact convention and actual area in Å².",
         "calculator_uid, calculator_status, reference_kind": "Identified calculator and strained-bulk, unrelaxed-isolated-surface or relaxed-isolated-surface evidence family.",
@@ -1585,7 +1592,7 @@
       "purpose": "Ordered bulk or surface reference evidence.",
       "members": [],
       "field_contract": {
-        "side, atoms, structure_fingerprint, calculator_evidence, total_energy_eV": "A/B side, detached ASE geometry in Å, exact fingerprint, calculator evidence, and energy in eV. For strained bulk the total is scaled to the target-side count.",
+        "side, atoms, structure_fingerprint, calculator_evidence, total_energy_eV": "A/B side, detached ASE geometry in Å, exact fingerprint, calculator evidence, and energy in eV. For strained bulk this is the reference-cell total. The target contribution is n_formula_units * energy_eV_per_formula_unit.",
         "energy_eV_per_formula_unit, n_formula_units, reference_formula_units, reduced_composition, deformation_gradient_conventional, deformation_evidence": "Bulk-only energy per formula unit in eV, target/reference counts, reduced formula and dimensionless deformation with provenance.",
         "vacuum_padding_A, cell_height_A, relaxation_settings, convergence_evidence": "Surface-only padding per side and cell height in Å; relaxation details are None for unrelaxed separation."
       },

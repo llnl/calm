@@ -112,8 +112,8 @@ later [project session](../use/projects.md#query-a-study).
 
 1. `.where("strain", "<=", strain_limit)` limits the largest absolute principal Hencky strain to 0.08. Of 429 matches, 52 pass.
 2. `is_pareto` tests membership in the **original** front. Three of its four members pass the limit.
-3. `.order_by("rank").limit(5).page()` retrieves up to five entries in saved rank order.
-   `project.load(shortlist[0])` turns the first entry into the exact candidate to build.
+3. `.order_by("rank").limit(5).to_rows()` retrieves up to five rows in saved rank order.
+   `search.by_occurrence_id(shortlist[0]["occurrence_id"])` recovers the exact candidate from the original search.
    An empty shortlist stops the example. The project remains available to query.
 
 ### Reopen a saved comparison

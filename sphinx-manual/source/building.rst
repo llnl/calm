@@ -1,25 +1,18 @@
 Interface construction and refinement
 =====================================
 
-**Build one candidate**
-   Check which faces meet and choose both gaps and a fractional translation. :ref:`BuildSettings <sec-search-api-buildsettings>`.
-
-**Share strain**
-   Set α from the lattice constraint. Use a scan to compare trial partitions with a calculator. :doc:`Strain partitioning <partition>`.
-
-**Change registry**
-   Translate B in the common cell at fixed gaps and strain. :ref:`Registry coordinates <registry>`.
-
-Build an exact interface candidate into a periodic bicrystal, then optionally compare strain partitions and in-plane registries with a suitable calculator.
-
-The :download:`standalone script <../examples/building.py>` runs the Cu/Ni scan, registry search, relaxation and adhesion calculation.
+Build a periodic bicrystal from a selected correspondence. For the
+calculator-based steps, :download:`building.py <../examples/building.py>`
+runs a Cu/Ni strain scan, registry search, relaxation and adhesion calculation.
 
 .. _sec-building-construct-one-candidate:
 
 Construct one candidate
 -----------------------
 
-For the :doc:`getting-started` example, set ``candidate = match``. Otherwise keep the :ref:`candidate you selected <sec-selection-inspect-exact-candidate-occurrences>`, even if it lies off the Pareto front. To return to a previous build, use ``candidate = interface.candidate``. Use ``search.best`` only if you want the first ranked match and the search retained at least one.
+Set ``candidate = match`` after :doc:`getting-started` or use
+``interface.candidate`` to rebuild an :ref:`exact occurrence <sec-selection-inspect-exact-candidate-occurrences>`.
+Use ``search.best`` only for the first retained match.
 
 .. code-block:: python
 
@@ -33,7 +26,7 @@ For the :doc:`getting-started` example, set ``candidate = match``. Otherwise kee
        translation=(0.0, 0.0),
    ))
 
-To open only the internal contact by 0.5 Å, hold the other gap fixed. Keep the partition and translation from the build above. Check that both structures use the same match in the original search.
+Increase only the interior gap by 0.5 Å and check the occurrence ID.
 
 .. code-block:: python
 
@@ -41,7 +34,9 @@ To open only the internal contact by 0.5 Å, hold the other gap fixed. Keep the 
    assert wider.candidate.occurrence_id == interface.candidate.occurrence_id
    print(wider.gap, wider.periodic_gap, wider.n_atoms)
 
-``gap`` separates side A's selected top face from side B's selected bottom face. ``periodic_gap`` specifies the second contact, between side B's top and side A's bottom across the stacking-cell boundary; it defaults to ``gap``. A built interface is fully periodic and contains no external vacuum. The vacuum on the input surfaces is only for their isolated-slab representation.
+``gap`` sets A-top/B-bottom spacing. Across the periodic boundary,
+``periodic_gap`` sets B-top/A-bottom spacing and defaults to ``gap``.
+The bicrystal excludes standalone slab vacuum.
 
 .. figure:: _static/figures/use/contact-spacings.svg
    :alt: The two LiF and Li₂O repeats have interior gaps of 1.5 and 2 Å and equal periodic gaps of 1.5 Å. An isolated LiF slab has 10 Å between images.
@@ -50,18 +45,28 @@ To open only the internal contact by 0.5 Å, hold the other gap fixed. Keep the 
 
    Read upward from the lowest LiF plane. The long brackets measure the repeat height c. Opening just the interior contact increases c by 0.5 Å. The unstrained LiF slab has 5 Å of vacuum per side. Its view follows a primitive surface vector. The bicrystal views follow a rotated supercell vector, so different sites overlap in projection.
 
-For :ref:`strain sharing <sec-partition-sharing-the-mismatch>` with ``strain_partition="both"``, ``alpha=0`` leaves side A unstrained and ``alpha=1`` leaves side B unstrained. The midpoint is a geometric partition, not automatically the energy minimum. :ref:`Translation <sec-registry-registry-coordinates>` is fractional in the common in-plane cell and periodic modulo integer shifts.
+With :ref:`strain_partition="both" <sec-partition-sharing-the-mismatch>`,
+``alpha=0`` leaves A unstretched and ``alpha=1`` leaves B unstretched.
+The midpoint need not minimize energy.
 
-For example, ``translation=(0.25, 0.0)`` moves B along one quarter of the first common vector. This changes the registry at both contacts without changing either gap or the in-plane strain. Supply the :ref:`build settings <sec-search-api-buildsettings>` together as above or use individual keywords as in the second build.
+:ref:`Registry <sec-registry-registry-coordinates>` is periodic in the common basis.
+``translation=(0.25, 0.0)`` moves B by a quarter of the first vector at
+fixed strain and gaps, changing both contacts. Use :ref:`BuildSettings <sec-search-api-buildsettings>`
+or individual keywords.
 
 .. _sec-building-compare-strain-partitions:
 
 Compare strain partitions
 -------------------------
 
-For a geometric comparison, rebuild the same candidate at each endpoint and inspect the two in-plane lengths and included angle. To compare energies, use the **Cu/Ni** setup in :ref:`the adhesion example <sec-adhesion-configure-the-calculator-and-prepare-bulk-structures>` through the initial build. ASE EMT in the following examples is unsuitable for the LiF/Li₂O calculation.
+For a geometric comparison, inspect the in-plane lengths and angle at
+both endpoints. For the energy scan below, :ref:`prepare Cu and Ni <sec-adhesion-configure-the-calculator-and-prepare-bulk-structures>`
+and :ref:`build the Cu/Ni bicrystal <sec-adhesion-build-a-dense-periodic-bicrystal>`
+first. Use the resulting ``search`` and ``interface``. EMT is unsuitable for LiF/Li₂O.
 
-Both the strain scan and the registry search rebuild the selected correspondence. Start from an **unrelaxed interface built from a candidate**. Before generating the slabs, :ref:`optimize both source bulks <sec-materials-optimize-explicitly-when-needed>` with the same calculator you will use for both scans. CALM checks the recorded calculator identity on each bulk. If you started with unoptimized crystals, repeat surface generation, matching and construction using the optimized materials.
+Both searches require an unrelaxed candidate build from bulks
+:ref:`optimized with the same calculator <sec-materials-optimize-explicitly-when-needed>`.
+If necessary, regenerate the slabs, matches and build from those bulks.
 
 .. code-block:: python
 
@@ -70,12 +75,14 @@ Both the strain scan and the registry search rebuild the selected correspondence
        interface,
        potential=potential,
        settings=calm.StrainPartitionSettings(
-           target_metric="potential_energy_density_eV_per_A2",
+           target_metric="total_energy_eV",
            alphas=(0.0, 0.25, 0.5, 0.75, 1.0),
        ),
    )
 
-An energy-density objective is raw calculator total energy divided by the interface area. To select by strained-bulk interface excess instead, provide an explicit :ref:`energy convention <sec-energies-choose-a-reference-state>`; that reference calculation is a different quantity and requires compatible calculator and structure evidence.
+The minimum is over unrelaxed samples of the same composition and at
+the original fractional registry. See the :ref:`strain scan objectives
+<sec-sampling-strain-scans>` for the separate strained-bulk excess.
 
 .. _sec-building-refine-in-plane-registry:
 
@@ -91,18 +98,20 @@ Refine in-plane registry
    )
    refined = registry.require_best_interface()
 
-Both calls to ``require_best_interface()`` check that all evaluations succeeded.
-For a partial result, inspect the failed samples before using the best
-available geometry. The search varies only periodic in-plane translation. It keeps the common cell, strain partition, terminations, and both contact gaps fixed. Its objective is raw total potential energy per area, not an interfacial excess energy.
+Both ``require_best_interface()`` calls require complete evaluations.
+Inspect failures before using a partial result. Registry search varies
+only the periodic shift. Neither the cell nor the gaps change.
 
-With the same physical build, calculator and search settings, the sampling seed is independent of the vacuum on the standalone slabs. Changing the vacuum used later for surface energies requires only new references and a new derived energy.
+Standalone vacuum does not affect the seed for the same physical build,
+calculator and settings. Changing reference vacuum requires new references
+and a new derived energy only.
 
 .. _sec-building-save-optional-snapshots:
 
 Save optional snapshots
 -----------------------
 
-Use a project when the results should be named and reopened:
+To reopen the results, save them together.
 
 .. code-block:: python
 
@@ -112,9 +121,9 @@ Use a project when the results should be named and reopened:
        project.save(scan, name="cu-ni-strain-scan")
        project.save(registry, name="cu-ni-registry")
 
-Names are immutable bindings: use a new name when the scientific declaration changes. Existing legacy project databases are unsupported; CALM rejects them without modifying them. Create a new snapshot project and rerun from retained scientific inputs instead of attempting an in-place conversion.
-
-Export the geometry and per-atom arrays with ASE. The example omits nested construction metadata that extended XYZ cannot represent. Keep the project snapshot for the exact build recipe.
+Use a fresh name for changed inputs. Keep the :doc:`project <projects>`
+for the build recipe. ASE can export geometry and per-atom arrays to
+extended XYZ after omitting unsupported nested metadata.
 
 .. code-block:: python
 
@@ -128,7 +137,7 @@ Export the geometry and per-atom arrays with ASE. The example omits nested const
 Interpretation
 --------------
 
-Construction is geometric and does not require a calculator. Strain scans and registry searches that use energy require an identified compatible calculator. A converged scan or finite registry search reports the selected member of the evaluated population; neither certifies a global minimum or physical stability.
+The best sampled geometry need not be a global minimum.
 
 Function reference
 ------------------

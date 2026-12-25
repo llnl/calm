@@ -11,30 +11,48 @@ from typing import Any
 from calm.keys.uid import calculator_uid
 
 from .exceptions import CalculatorFingerprintError
-from .spec import CalculatorSpec
+from .spec import CalculatorSpec, _MORSE_NEIGHBORS
+
+
+_ASE_MODELS = {
+    ("ase.calculators.emt", "EMT"): "EMT",
+    ("ase.calculators.lj", "LennardJones"): "LJ",
+    ("ase.calculators.morse", "MorsePotential"): "Morse",
+}
+
+
+def _builtin_ase_spec(calculator: Any) -> CalculatorSpec | None:
+    """Read the live configuration before considering user annotations."""
+    cls = type(calculator)
+    model = _ASE_MODELS.get((cls.__module__, cls.__qualname__))
+    if model is None:
+        return None
+    parameters = getattr(calculator, "parameters", None)
+    source = None
+    if model == "Morse":
+        from ase.neighborlist import neighbor_list
+
+        if getattr(calculator, "neighbor_list", None) is not neighbor_list:
+            raise CalculatorFingerprintError(
+                "Custom Morse neighbor_list cannot be verified. Use the standard ASE neighbor list."
+            )
+        source = _MORSE_NEIGHBORS
+    if not isinstance(parameters, Mapping):
+        raise CalculatorFingerprintError("Missing ASE calculator parameters.")
+    return CalculatorSpec(family="ase", model=model, source=source, options=dict(parameters))
 
 
 def get_calculator_spec(calculator: Any) -> CalculatorSpec:
     """Recover persistence provenance before starting a live calculation.
 
-    Built-in ASE calculators expose their complete parameters. Other live
+    CALM checks built-in ASE parameters and the Morse neighbor list. Other live
     calculators must declare a ``calm_spec`` CalculatorSpec (or its mapping),
     since a runtime class name or hash cannot reconstruct an MLIP model.
     """
 
-    # Built-in ASE configuration is authoritative even if an incidental
-    # ``calm_spec`` annotation is present. This keeps UID and configuration
-    # evidence aligned with the actual runtime parameters.
-    models = {
-        ("ase.calculators.emt", "EMT"): "EMT",
-        ("ase.calculators.lj", "LennardJones"): "LJ",
-        ("ase.calculators.morse", "MorsePotential"): "Morse",
-    }
-    cls = type(calculator)
-    model = models.get((cls.__module__, cls.__qualname__))
-    parameters = getattr(calculator, "parameters", None)
-    if model is not None and isinstance(parameters, Mapping):
-        return CalculatorSpec(family="ase", model=model, options=dict(parameters))
+    spec = _builtin_ase_spec(calculator)
+    if spec is not None:
+        return spec
 
     declared = getattr(calculator, "calm_spec", None)
     if isinstance(declared, CalculatorSpec):
@@ -69,18 +87,10 @@ def get_calculator_uid(calculator: Any) -> str:
             return calculator
         return calculator_uid({"value": calculator})
 
-    model_names = {
-        ("ase.calculators.emt", "EMT"): "EMT",
-        ("ase.calculators.lj", "LennardJones"): "LJ",
-        ("ase.calculators.morse", "MorsePotential"): "Morse",
-    }
-    model = model_names.get((type(calculator).__module__, type(calculator).__qualname__))
-    parameters = getattr(calculator, "parameters", None)
-    if model is not None and isinstance(parameters, Mapping):
+    builtin = _builtin_ase_spec(calculator)
+    if builtin is not None:
         try:
-            return calculator_uid(
-                CalculatorSpec(family="ase", model=model, options=dict(parameters)).to_dict()
-            )
+            return calculator_uid(builtin.to_dict())
         except Exception as exc:
             raise CalculatorFingerprintError(
                 "Recognized ASE calculator parameters are not canonically serializable: "
@@ -182,13 +192,16 @@ def calculator_identity_evidence(
         if require_reconstructible:
             raise
         explicit_uid = None
-        for attribute in ("calm_uid", "calculator_uid", "uid"):
-            value = getattr(calculator, attribute, None)
-            if isinstance(value, str) and value.strip():
-                explicit_uid = (
-                    value if value.startswith("calc:") else calculator_uid({"value": value})
-                )
-                break
+        cls = type(calculator)
+        # A rejected built-in cannot recover a verified UID from an annotation.
+        if (cls.__module__, cls.__qualname__) not in _ASE_MODELS:
+            for attribute in ("calm_uid", "calculator_uid", "uid"):
+                value = getattr(calculator, attribute, None)
+                if isinstance(value, str) and value.strip():
+                    explicit_uid = (
+                        value if value.startswith("calc:") else calculator_uid({"value": value})
+                    )
+                    break
         return {
             "status": "unknown",
             "calculator_uid": explicit_uid,
@@ -205,10 +218,47 @@ def calculator_identity_evidence(
 
         if is_worker(calculator):
             return resolved_spec_identity_evidence(spec)
+    if spec.family == "ase":
+        from .registry import ASEProvider, _validate_ase_spec
+
+        if spec.model in ASEProvider.VALID_MODELS:
+            _validate_ase_spec(spec.to_dict())
     return _spec_evidence(spec, {})
 
 
 _FILE_OPTIONS = ("files", "parameters_file", "model_path", "model_paths", "weights", "weights_path")
+
+
+def require_consistent_resources(current: Mapping, sources: Mapping[str, Mapping]) -> None:
+    """Reject conflicting file digests among calculations with a shared UID.
+
+    Refinement permits borrowed calculators without file attestations. Compare
+    the evidence that is known, including the two preparations against each
+    other. Energy derivation still requires complete matching_resources.
+    """
+    known = dict(current.get("resource_sha256", {}))
+    for label, evidence in sources.items():
+        for path, digest in evidence.get("resource_sha256", {}).items():
+            if known.setdefault(path, digest) != digest:
+                raise ValueError(
+                    f"{label} has conflicting calculator resource evidence for {path}. "
+                    "Restore the original file or prepare both bulks with consistent resources."
+                )
+
+
+def _model_is_file(family: str, model: str, options: Mapping) -> bool:
+    """Classify provider inputs without consulting the working directory."""
+    if "worker" in options:
+        return True  # Content address verified by the worker.
+    if family in {"ase", "chgnet", "grace", "lammps"}:
+        return False
+    if family == "mace":
+        from .providers import MACEProvider
+
+        return model not in MACEProvider.VALID_MODELS and (
+            "/" in model or model.endswith((".model", ".pt", ".pth"))
+        )
+    return True
 
 
 def matching_resources(first: Mapping, second: Mapping) -> bool:
@@ -244,22 +294,40 @@ def matching_resources(first: Mapping, second: Mapping) -> bool:
     family = spec.get("family")
     model = spec.get("model")
     if family == "ase":
-        from .registry import ASEProvider
+        from .registry import _validate_ase_spec
 
-        return model in ASEProvider.VALID_MODELS and not required and not digests
+        try:
+            _validate_ase_spec(spec)
+            if second.get("spec") is not None:
+                _validate_ase_spec(second["spec"])
+        except ValueError:
+            return False
+        return not required and not digests
     if not isinstance(model, str):
         return False
-    # For LAMMPS the model is a label and resources are declared in options.
-    # A bare filename is otherwise indistinguishable from a provider alias
-    # during offline replay. Auxiliary files cannot attest to that model.
-    if family != "lammps":
+    if _model_is_file(family, model, options):
         required.add(model)
+    elif family != "lammps":
+        # Auxiliary files cannot establish which weights an alias loaded.
+        return False
     return bool(required) and required == digests.keys()
+
+
+def resource_sha256(path: Path) -> str:
+    """Hash a local resource using the same path expansion as its loader."""
+    digest = sha256()
+    with path.expanduser().open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def resource_digests(spec: CalculatorSpec) -> dict[str, str]:
     """Identify explicitly supplied local weight and parameter files by content."""
     if spec.family == "ase":
+        from .registry import _validate_ase_spec
+
+        _validate_ase_spec(spec.to_dict())
         return {}
     if "worker" in spec.options:
         # A worker verifies these exact bytes at load time. There is no path
@@ -269,7 +337,7 @@ def resource_digests(spec: CalculatorSpec) -> dict[str, str]:
         return {spec.model: spec.model}
     options = spec.options_dict()
     paths = []
-    if spec.family != "lammps" and Path(spec.model).expanduser().is_file():
+    if _model_is_file(spec.family, spec.model, options) and Path(spec.model).expanduser().is_file():
         paths.append(spec.model)
     for key in _FILE_OPTIONS:
         values = options.get(key, [])
@@ -281,11 +349,7 @@ def resource_digests(spec: CalculatorSpec) -> dict[str, str]:
     for path in paths:
         if not isinstance(path, str) or path in digests:
             continue
-        digest = sha256()
-        with Path(path).expanduser().open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
-        digests[path] = digest.hexdigest()
+        digests[path] = resource_sha256(Path(path))
     return digests
 
 

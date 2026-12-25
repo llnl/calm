@@ -1,5 +1,5 @@
-{% set name = "calm" %}
-{% set version = "2.0.0" %}
+{% set name = "calm-interface" %}
+{% set version = "2.0.1" %}
 
 package:
   name: {{ name|lower }}
@@ -36,7 +36,7 @@ test:
     - calm
 
 about:
-  home: https://czgitlab.llnl.gov/weitzner/calm
+  home: https://github.com/llnl/calm
   license: MIT
   license_family: MIT
   license_file:
@@ -47,8 +47,8 @@ about:
     CALM constructs periodic coherent interfaces from explicit bulk structures.
     The default package supports modeling, saved projects, tables, and plots.
     Install calculator-provider environments separately.
-  doc_url: https://llnl.github.io/calm/
-  dev_url: https://czgitlab.llnl.gov/weitzner/calm
+  doc_url: https://software.llnl.gov/calm/
+  dev_url: https://github.com/llnl/calm
 
 extra:
   recipe-maintainers:

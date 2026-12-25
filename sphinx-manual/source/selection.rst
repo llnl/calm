@@ -1,18 +1,9 @@
 Candidate selection and search limits
 =====================================
 
-**Start with ordered slabs**
-   Use :doc:`Lattice matching <matching>` for a complete LiF/Li₂O search and build. :ref:`SearchSettings <sec-search-api-searchsettings>`.
-
-**Check what the search retained**
-   Distinguish a complete search with zero retained matches from an incomplete search. :ref:`InterfaceSearchResult <sec-results-interfacesearchresult>`.
-
-**Keep the exact occurrence**
-   Use the candidate from the original search or load its saved occurrence before building. :ref:`InterfaceCandidate <sec-results-interfacecandidate>`.
-
-For a fixed pair of terminations, the index, strain and atom limits determine which matches enter the comparison. The retention limit controls how many of them you can inspect.
-
-The :download:`saved-study script <../examples/selection.py>` runs the search, writes a shortlist CSV and saves the search in ``study.calm``.
+Use :doc:`matching` to set the search bounds. Run
+:download:`selection.py <../examples/selection.py>` to save the ordered
+search in ``study.calm`` and export a shortlist CSV.
 
 .. _sec-selection-search-an-ordered-surface-pair:
 
@@ -46,9 +37,15 @@ Search an ordered surface pair
    if search.best is None:
        print("No candidate is available to build.")
 
-``surface_a`` and ``surface_b`` are ordered: A supplies its top contact face, B its bottom face. The operation is calculator-free. ``max_principal_strain`` is the inclusive bound on the largest absolute principal Hencky mismatch between the **unstrained** paired cells. It is not the strain later assigned to one slab. For example, a limit of 0.10 admits principal length ratios between approximately 0.905 and 1.105 (the exponentials of −0.10 and +0.10). Pass a ``SearchSettings`` object **or** individual search keywords, not both.
+Slab A supplies its top face and B its bottom face. A principal Hencky limit
+of 0.10 admits unstrained length ratios from exp(−0.10) to exp(0.10),
+about 0.905–1.105. Changing ``alpha`` later cannot rescue an excluded pair.
 
-The supercell index, atom count and strain limit determine which matches are admitted. ``max_candidates`` limits only how many are retained for inspection, after the admitted population has been ranked. Increasing ``max_supercell_index`` allows larger multiples of **each** primitive surface area and more pairs to test. A fixed ``max_atoms`` can still exclude them, especially for thick slabs. Record ``max_atoms`` alongside ``mismatch_weight`` when comparing ranks. The cap also sets the :ref:`scale of the size penalty <sec-ranking-ranking-and-retention>`, so changing it can reorder the same matches. Changing ``alpha`` at construction cannot recover a pair outside the mismatch bound.
+The index limit applies to each side. Thick slabs can exceed ``max_atoms``
+even at low indices. Record this bound with ``mismatch_weight`` because
+it also :ref:`scales the size penalty <sec-ranking-ranking-and-retention>`.
+``max_candidates`` limits retention after ranking. Supply either
+:ref:`SearchSettings <sec-search-api-searchsettings>` or individual keywords.
 
 .. _sec-selection-diagnose-an-empty-or-incomplete-search:
 
@@ -72,7 +69,9 @@ Diagnose an empty or incomplete search
      - CALM stopped before covering the requested pairs. There is no result to rank.
      - Inspect the exception’s ``settings`` and ``diagnostic``. Compare ``required_entry_bound`` with ``entry_limit`` when reported. Check units, then try a smaller index or tighter mismatch limit and record the reduced scope.
 
-For the :doc:`first lesson <first-interface>`, limiting each surface to one primitive cell at ``max_principal_strain=0.08`` admits zero matches. With the lesson’s original bounds and ``max_candidates=0`` the counts are 60 admitted and zero retained. Both calls complete. Reducing the retention cap cannot make an incomplete enumeration finish.
+In :doc:`first-interface`, index one and strain limit 0.08 admit no matches.
+The original bounds with ``max_candidates=0`` admit 60 and retain none.
+Both searches finish. Lowering retention does not reduce enumeration.
 
 See :ref:`search settings <sec-search-api-searchsettings>` for defaults. :ref:`Build a selected match <sec-building-construct-one-candidate>` to choose the strain on each side. For problems with the cuts, :ref:`check the selected faces <sec-thickness-generate-and-select>`.
 
@@ -81,13 +80,19 @@ See :ref:`search settings <sec-search-api-searchsettings>` for defaults. :ref:`B
 Compare search limits on Mg and ZnO
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For Mg on polar ZnO, two different orientations of the atomic motifs can give the same geometric score. Keep both until you have a physical reason to choose. This calculator-free recipe uses unrelaxed hcp Mg and wurtzite ZnO with illustrative lattice constants. Run it from the checkout root with the science dependencies and an unused output directory.
+Two orientations of unrelaxed hcp Mg on polar wurtzite ZnO tie geometrically.
+Run the checkout recipe from the repository root with a fresh output directory.
+The lattice constants are illustrative.
+See :doc:`read-results` for the relation between these search limits and
+the strain in each slab after partition.
 
 .. code-block:: bash
 
    python examples/recipes/diagnose_search_bounds.py
 
-The signed basal cut is ``(0, 0, 1)`` in three-index notation. Two stacking steps give four Mg atoms on A and eight atoms on B, with O on the bottom of B and Zn on top. Each primitive surface cell is a rhombus with a 60° angle. The edges are 3.209 Å for Mg and 3.250 Å for ZnO. The shapes agree, so the principal log mismatches in both directions are :math:`\ln(3.250/3.209)\simeq0.01270`.
+Two (0, 0, 1) stacking steps give four atoms in Mg and eight in ZnO,
+with O below and Zn above. The 60° rhombi have edges 3.209 and 3.250 Å.
+Both principal mismatches equal :math:`\ln(3.250/3.209)\simeq0.01270`.
 
 .. list-table::
    :header-rows: 1
@@ -136,40 +141,39 @@ The signed basal cut is ``(0, 0, 1)`` in three-index notation. Two stacking step
      - 2
      - 2
 
-At index one, the tighter mismatch limit excludes the primitive pair. With the looser limit both 12-atom matches lie on the search Pareto front. The script prints both ZnO supercell bases as integer columns. The decorated surfaces distinguish the two correspondences even though the mismatch and atom count agree. A cap of one retains only one of these choices.
-
-Build both primitive pairs at the same fractional translation to see what the score leaves unresolved. In one orientation, O projects onto a surface Mg site. In the other, O projects into a hollow between three Mg atoms. The figure puts the atop site first, independent of search rank.
+At index one the tighter limit excludes both matches. The looser limit
+puts both 12-atom cells on the front. Retain both and compare the printed
+ZnO basis columns at fixed registry. Oxygen lies over Mg in one orientation
+and a threefold hollow in the other. The figure shows the atop site first.
 
 .. figure:: _static/figures/use/mg-zno-pairings.svg
    :alt: Plan views at zero translation. Oxygen rings surround Mg sites in the left panel and sit between them in the right panel.
    :target: _static/figures/use/mg-zno-pairings.svg
    :width: 580px
 
-   The outline encloses one common cell. Only the outermost Mg and O planes are shown. Both builds use the same Mg frame, a midpoint strain partition and two 2 Å gaps. Changing the translation can change which sites coincide.
+   The outline encloses one common cell. Only the outermost Mg and O planes are shown. Both builds use the same Mg frame, a midpoint strain partition and a gap of 2 Å at each contact. Changing the translation can change which sites coincide.
 
-Raising the index bound to eight admits two more pairs, each of index seven on both sides. They cost 84 atoms without reducing the mismatch. An 80-atom budget excludes them before ranking. For this comparison, keeping both small matches is more informative than raising the index.
+An index limit of eight adds two index-seven pairs with unchanged
+mismatch. Each needs 84 atoms, exceeding an 80-atom budget.
 
-The recipe builds both index-one occurrences with two 2 Å gaps, midpoint
-strain partition and zero fractional translation. Its lateral offsets use
-the nearest in-plane periodic image. Check Mg top to O bottom inside the
-cell, then Zn top to Mg bottom across the boundary. At these settings
-the offsets are near zero for both contacts in the atop pairing and about
-1.865 Å for both in the hollow pairing.
+At zero shift and equal partition, inspect Mg/O
+inside and Zn/Mg across the boundary. Nearest-image lateral offsets at
+both contacts are nearly zero (atop) or 1.865 Å (hollow). These offsets
+describe one registry and do not establish stability.
 
-If your geometric target is O over Mg inside the cell, inspect
-``examples/recipes/outputs/diagnose-search-bounds/selected-atop.vasp``. Keep ``examples/recipes/outputs/diagnose-search-bounds/alternative-hollow.vasp``
-for comparison. Match each JSON companion's ``occurrence_id`` to its row
-in ``examples/recipes/outputs/diagnose-search-bounds/retained-matches.csv`` and use ``output_to_source`` to map atom
-order. The table records both choices. To recover a build directly from
-its saved occurrence, use :doc:`projects`. These coordinates describe a
-geometric preference at one registry and cannot establish relative stability.
+In ``examples/recipes/outputs/diagnose-search-bounds/`` compare
+``selected-atop.vasp`` and ``alternative-hollow.vasp``. Match each
+companion’s ``occurrence_id`` to ``retained-matches.csv`` and recover
+atom order with ``output_to_source``.
 
 .. _sec-selection-follow-a-calculation:
 
 Follow a calculation
 --------------------
 
-CALM starts quietly. Use ``calm.set_verbosity("summary")`` once at the top of a script for one outcome per operation. Switch to ``"progress"`` for a long calculation. In a notebook, use a block to restore the previous setting when the cell finishes, even if an exception interrupts the call.
+CALM starts quiet. Use ``calm.set_verbosity("summary")`` for outcomes
+or ``"progress"`` for longer runs. A context manager restores the previous
+setting even after an exception.
 
 .. code-block:: python
 
@@ -188,30 +192,34 @@ With the two four-layer surfaces from :doc:`the first lesson <first-interface>`,
    Search       LiF (100) top LiF shift 0 / Li2O (100) bottom O shift 1 · index ≤ 12
    Search       Complete · 60 of 60 matches retained · 2 retained on front · 0.43 s
 
-For longer runs, CALM reports major stages and counts completed index pairs at most once every 30 seconds. The pairs vary in cost. The count measures work completed, not time remaining. A calculator call can stay silent until it returns. Read the outcome before changing a bound:
+Progress reports stages and completed index pairs at most every 30 seconds.
+Pair costs vary and a calculator call may stay silent until it returns.
+Use the :ref:`diagnostic table <sec-selection-diagnose-an-empty-or-incomplete-search>`
+to distinguish no admissions, limited retention and interruption.
 
-* A completed search with no matches found none within the stated index, strain, and atom bounds.
-* A completed search with capped retention found matches but returned only those permitted by ``max_candidates``. A cap of zero can return none even if matches were admitted.
-* An incomplete search stopped before covering its requested domain. This is not evidence of no matches. Inspect ``IncompleteSearchError.settings`` and ``IncompleteSearchError.diagnostic`` before deciding whether to narrow the bounds.
-
-In an unconverged optimization, compare the terminal optimizer residual with the target and check whether the step budget was exhausted. Inspect the terminal geometry before changing settings.
-
-Progress also covers surface generation, construction, refinement, relaxation, energy evaluation, saves and exports. Inspect a partial scan's ``points`` or a registry search's ``samples`` for individual failures. A saved relaxation and a successful energy evaluation are separate outcomes. For many short calls, use ``with calm.verbosity("quiet"):`` inside your loop and print your own totals. Warnings and exceptions remain active.
+Inspect failed scan ``points`` or registry ``samples`` individually.
+For an unconverged run, check the final geometry, residual and step
+budget. A saved relaxation alone does not establish energy evaluation.
+Quiet mode leaves warnings and exceptions active.
 
 .. _sec-selection-scripts-batch-jobs-and-diagnostics:
 
 Scripts, batch jobs and diagnostics
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Progress goes to the current standard error stream. On a terminal, long messages wrap under their label; redirected feedback retains one line per message. Redirect it separately from any results you print to standard output.
+Redirect progress separately from results. Standard error uses one line
+per message when redirected.
 
 .. code-block:: bash
 
    python -u search.py > matches.txt 2> progress.log
 
-Use a separate output directory per job and enable progress on just the reporting process. Temporary settings belong to the current thread and async task. New processes start quiet. The ``calm`` command keeps its JSON output in every mode.
+Use one output directory per job. Enable progress only on the reporting
+process. Temporary settings apply to the current thread and async task.
+New processes start quiet. The CLI preserves JSON output.
 
-Technical details use Python's ``calm.diagnostics`` logger at ``DEBUG`` in all modes. CALM installs no handlers. If your application already routes debug records, use that configuration. To capture a diagnostic file in a standalone script, add a handler for the duration of the calculation.
+In all modes ``calm.diagnostics`` logs at ``DEBUG`` without installing
+handlers. To capture diagnostics temporarily, attach a handler.
 
 .. code-block:: python
 
@@ -231,7 +239,8 @@ Technical details use Python's ``calm.diagnostics`` logger at ``DEBUG`` in all m
        log.setLevel(previous[0])
        log.propagate = previous[1]
 
-Diagnostic records can explain exclusions, reuse decisions and exception locations. The caller handles the original traceback. Keep scientific results and their provenance in :doc:`the project <projects>` or explicit exports.
+The caller handles the traceback. Preserve results and provenance in
+:doc:`projects` or explicit exports.
 
 .. _sec-selection-inspect-exact-candidate-occurrences:
 
@@ -245,11 +254,16 @@ Inspect exact candidate occurrences
    print(len(candidates), len(front))
    rows = candidates.to_rows()
 
-CALM determines the Pareto front across all admitted matches, but ``search.pareto`` contains only retained members of that front. A front recomputed on a filtered collection answers a different question: what is nondominated within that subset? The front is a size–mismatch tradeoff. ``score`` is a geometric ranking, not an energy.
+``search.pareto`` contains retained members of the front over all admitted
+matches. Neither rank nor score measures energy.
 
-Candidate CSV files preserve ``occurrence_id``, which identifies the candidate in this particular search. Use that field when recording an exact shortlist or joining selection output back to the saved search. ``scientific_id`` identifies the intrinsic candidate recipe and does not replace occurrence identity.
+Join candidate CSV rows by ``occurrence_id``. The ``scientific_id`` identifies
+the recipe across occurrences. For replay, :doc:`save the search and build <projects>`.
+A fresh search can change the :ref:`representative <sec-ranking-choosing-a-representative>`,
+order and IDs even when the integer maps agree.
 
-For exact replay, :doc:`save the search and built interface <projects>` and reopen those records. A saved search preserves its ordered occurrences and IDs. A saved interface preserves the cell, coordinates and side membership. A fresh search can select a different :ref:`representative <sec-ranking-choosing-a-representative>` or reorder close matches. Even when the integer maps agree, numerical differences can change the search evidence, occurrence IDs and built interface IDs. Use rank only within the recorded search.
+Here ``front.where(...)`` filters the **original front**. To find the front
+of all eligible matches instead, :ref:`filter the candidates first <orientation-comparison>`.
 
 .. code-block:: python
 

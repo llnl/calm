@@ -1,21 +1,17 @@
 Getting started
 ===============
 
-This example constructs a periodic LiF(100)/Li₂O(100) interface and writes
-the unrelaxed structure to a POSCAR. Install CALM as described
-in :doc:`install`, then run the :download:`complete script <../examples/interface.py>`
-from an empty directory with ``python interface.py``. It writes ``POSCAR``
-there using ASE. For occurrence metadata and a project you can reopen,
-follow :doc:`first-interface` in the same environment.
+After :doc:`install`, run the :download:`standalone script <../examples/interface.py>`
+with ``python interface.py`` in an empty directory. It builds an unrelaxed
+periodic LiF(100)/Li₂O(100) interface and writes ``POSCAR`` with ASE.
+For a reusable project with occurrence metadata, see :doc:`first-interface`.
 
 Surface slabs
 -------------
 
-The two cubic crystals supplied with CALM have lattice constants of
-4.0834 Å (LiF) and 4.6537 Å (Li₂O). Use four stacking repeats of each
-crystal along the [100] direction. This gives four atomic planes in LiF
-and eight in Li₂O. The :doc:`termination indices <surfaces>` select the
-planes that meet inside the cell.
+Four stacking repeats along [100] give four atomic planes in LiF
+(lattice constant 4.0834 Å) and eight in Li₂O (4.6537 Å).
+The :doc:`termination indices <surfaces>` select the facing planes.
 
 .. literalinclude:: ../examples/interface.py
    :lines: 1-10

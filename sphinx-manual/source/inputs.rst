@@ -129,4 +129,4 @@ Import: ``calm.generate_surfaces``. Return the distinct slab cuts for the signed
 
 .. calm-signature:: calm.generate_surfaces
 
-Supplying both or neither sizing option raises ``ValueError``. Supply either ``layers`` for an exact stacking count or ``thickness`` for a minimum atom span in Å. Omit ``vacuum`` for an interface. A positive value pads each side of an isolated slab in Å. Use ``build(gap=...)`` for the two initial contacts and ``reference_vacuum`` for isolated energy references. Inspect the selected cut in ``surface.generation["construction"]``.
+Supplying both or neither sizing option raises ``ValueError``. Supply either ``layers`` for an exact stacking count or ``thickness`` for a minimum atom span in Å. Omit ``vacuum`` for an interface. A positive value pads each side of an isolated slab in Å. Use ``build(gap=...)`` for the two initial contacts and ``reference_vacuum`` for isolated energy references. Inspect the selected cut in ``surface.generation["construction"]``. Pass ``cut_phase`` to select an empty gap by its :doc:`standardized conventional phase <surfaces>`.

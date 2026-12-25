@@ -159,6 +159,15 @@ def _read_manifest(path):
                 seen.add(cid)
                 dependencies.update(dep for _, _, dep in snapshot.dependencies)
                 payload = snapshot.payload
+                if snapshot.kind == "reference_energy_set" and payload.get("origin") == "manual_reference_settings":
+                    from calm.interface.settings import EnergyConvention, ReferenceEnergySettings
+                    from calm.project.storage._wire import _identity_decode
+
+                    declared = _identity_decode(payload["manual_evidence"]["declared_settings"])
+                    convention = payload["convention"]
+                    ReferenceEnergySettings(**declared).validate_for(EnergyConvention(
+                        convention["formula"], convention["n_interfaces"], area_source=convention["area_source"],
+                    ))
                 if (
                     snapshot.kind in _MEASUREMENTS
                     and payload.get("origin") != "manual_reference_settings"
@@ -269,7 +278,16 @@ def _compare_locations(expected, actual, resources, remap):
                 return old
         return new
 
-    actual["model"] = match(expected["model"], actual["model"])
+    from calm.calculators.identity import _model_is_file
+
+    # A file can move, but a provider alias or worker content address cannot
+    # become a local path merely because it names a file in the new directory.
+    if all(
+        "worker" not in spec["options"]
+        and _model_is_file(spec["family"], spec["model"], spec["options"])
+        for spec in (expected, actual)
+    ):
+        actual["model"] = match(expected["model"], actual["model"])
     for key in (
         "files",
         "parameters_file",
@@ -344,9 +362,29 @@ def verify_manifest(
         resources = scope["resources"]
         if actual is not None and remap:
             _compare_locations(expected, actual, resources, remap)
+        if expected["family"] == "ase":
+            from calm.calculators.registry import _validate_ase_spec
+
+            try:
+                declared = scope["potential"]
+                _validate_ase_spec(declared)
+                if potential is not None and potential.family == "ase":
+                    _validate_ase_spec(potential.to_spec())
+            except ValueError:
+                check("self-contained ASE settings", None, expected["model"])
+                actual = None
+        else:
+            from calm.calculators.identity import _model_is_file, matching_resources
+
+            recorded = {"spec": expected, "resource_sha256": resources}
+            if not matching_resources(recorded, recorded):
+                check("model resource identity", None, expected["model"])
+                # Older manifests may have hashed an incidental namesake in the CWD.
+                if expected["family"] != "lammps" and not _model_is_file(
+                    expected["family"], expected["model"], expected["options"]
+                ):
+                    resources = {k: v for k, v in resources.items() if k != expected["model"]}
         check("potential", expected, actual)
-        if expected["family"] != "ase" and not resources:
-            check("model resource identity", None, expected["model"])
         for resource, digest in sorted(resources.items()):
             if "worker" in expected["options"]:
                 # Worker resources are content addresses, never paths from a manifest.

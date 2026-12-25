@@ -74,22 +74,22 @@ The current registry contains five families.
      - Intended for demonstrations, tests, and simple baselines; model element coverage and physical validity are limited
    * - ``chgnet``
      - CHGNet pretrained models
-     - ``calm.yml`` plus the ``chgnet`` extra
+     - ``calm-interface[chgnet]`` in its own environment; see :doc:`install`
      - Requires a supported CHGNet model and its runtime stack
    * - ``grace``
      - GRACE foundation models through ``tensorpotential``
-     - ``calm.yml`` plus the ``grace`` extra
+     - ``calm-interface[grace]`` in its own environment; see :doc:`install`
      - Provider/model availability does not establish interface accuracy
    * - ``mace``
      - MACE foundation models through ``mace_mp``
-     - ``calm.yml`` plus the ``mace`` extra
+     - ``calm-interface[mace]`` in its own environment; see :doc:`install`
      - Device, model download, precision, and stress support must match the workflow
    * - ``lammps``
      - ASE ``lammpsrun`` or ``lammpslib`` adapter
      - Baseline science environment plus an external LAMMPS runtime and potential files
      - CALM cannot validate external executables, libraries, commands, licensed files, or parameterization
 
-The source-checkout environment guide at ``environments/README.md`` gives installation and validation commands for each family.
+See :doc:`install` for PyPI and Conda-managed environments, or the source-checkout environment guide at ``environments/README.md`` for development recipes.
 
 .. _sec-calculators-environment-validation:
 
@@ -128,7 +128,33 @@ A ``Potential`` specification should preserve all choices required to reconstruc
        options={"default_dtype": "float64"},
    )
 
-The exact accepted options belong to the provider and installed upstream version. CALM rejects unsupported or ambiguous option ownership rather than silently dropping requested settings.
+Built-in ASE potentials accept inline model settings. EMT takes the Boolean
+``asap_cutoff``. LJ accepts ``epsilon``, ``sigma``, ``rc``, ``ro`` and the Boolean
+``smooth``. Morse accepts ``epsilon``, ``rho0``, ``r0``, ``rcut1`` and ``rcut2``.
+Verified Morse calculations require ASE's standard neighbor list. A custom
+callback permits raw energy evaluation only. Older Morse records lack this
+evidence. Parameter files and restarts are unsupported for built-in ASE models.
+
+A provider alias does not identify model weights. For example, if a MACE
+checkpoint is named ``medium``, use ``./medium`` or its absolute path. Remapping
+a manifest checks the relocated file without changing the calculation.
+
+For LAMMPS, declare potential files in ``files`` with distinct basenames.
+Supply literal basenames or the declared paths in supported ``pair_coeff``
+and native ML-IAP ``pair_style`` file operands. CALM checks the private copies
+against the recorded digests and binds these operands to the copies. For the
+subprocess backend, keep the declared basenames free in ``tmp_dir``. For
+``pair_modify`` or ``special_bonds``, use explicit commands in ``lmpcmds``
+with ``backend="lib"``. Hybrid styles and opaque file-loading scripts fall
+outside the verified binding path.
+
+Local macOS arm64 checks with serial LAMMPS and ASE 3.30 covered LJ, EAM
+and one Cu neural ML-IAP single point, plus a fixed-cell Cu/Ni EAM adhesion
+study with both surfaces and fresh-process reopening. These checks establish
+interoperability for those fixtures. Linux x86-64 checks covered ASE
+adapter behavior. Native LAMMPS execution on Linux is unverified for 2.0
+and deferred to a future release. Model accuracy and native library-mode
+support require separate evidence.
 
 A live ASE calculator can be passed directly to one standalone operation. A ``Potential`` preserves its reconstructible provider specification. Neither necessarily captures external model files or the host environment.
 
@@ -167,6 +193,12 @@ Calculator-backed workflow requirements
      - Energy support
    * - Calculated references
      - The same reconstructible calculator identity required by the selected reference process
+
+Strain scans, registry searches and interface relaxations check recorded
+file digests against the optimized bulks before the first evaluation. A
+changed model or auxiliary file can invalidate a calculation even when the
+calculator UID is unchanged. For borrowed calculators without file digests,
+verify the files independently.
 
 .. _sec-calculators-scientific-compatibility-checklist:
 

@@ -195,7 +195,7 @@ build:dist:
   script:
     - $CALM_CI_PYTHON engineering/qualification/check_packaging_contract.py
     - engineering/ci/install_requirements.sh engineering/ci/requirements-build-py311.txt
-    - rm -rf build dist calm.egg-info
+    - rm -rf build dist calm_interface.egg-info
     - $CALM_CI_PYTHON -m build
     - $CALM_CI_PYTHON engineering/qualification/check_python_distribution_artifacts.py --dist-dir dist
     - $CALM_CI_PYTHON -m twine check dist/*
@@ -226,7 +226,7 @@ dist:release:
   script:
     - $CALM_CI_PYTHON engineering/qualification/check_packaging_contract.py
     - engineering/ci/install_requirements.sh engineering/ci/requirements-build-py311.txt
-    - rm -rf build dist calm.egg-info
+    - rm -rf build dist calm_interface.egg-info
     - $CALM_CI_PYTHON -m build
     - $CALM_CI_PYTHON engineering/qualification/check_python_distribution_artifacts.py --dist-dir dist
     - $CALM_CI_PYTHON -m twine check dist/*

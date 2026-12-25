@@ -93,14 +93,18 @@ compare_searches
 
 .. calm-signature:: project.compare_searches
 
-Supply an ordered sequence of names for searches with compatible materials,
-slab sizes and bounds. Missing, incomplete or truncated inputs prevent a
-complete comparison. Repeating a name repeats its rows. The detached
-comparison exposes ``names``, ``candidates``, ``pareto()``, ``is_pareto(chosen)``,
-``to_rows()``, ``write_table(path)`` and ``plot(ax=None, style=None)``.
-Rows retain rank and local ``is_pareto`` alongside ``search`` and
-``pooled_pareto``. An absent occurrence raises ``LookupError``.
-A complete empty comparison has no points to plot or rows to export.
+Supply search names in order. Repeated names repeat their rows. Each search must be complete and fully retained, with compatible materials, slab sizes and bounds.
+
+The detached comparison exposes ``names`` and ``candidates``. Use
+``comparison.where(k_b=(None, 5))`` to restrict the population before ranking.
+The returned comparison retains the original search names and ordinals and
+recomputes ``pareto()`` over eligible candidates. Filtering the original front
+can miss candidates previously dominated by an excluded match.
+
+``is_pareto(chosen)`` raises ``LookupError`` for an absent occurrence.
+Both ``to_rows()`` and ``write_table(path)`` preserve ``search``, rank, local
+``is_pareto`` and ``pooled_pareto``. Use ``plot(ax=None, style=None)`` to
+:doc:`select occurrences <plotting>`. An empty comparison has no points or rows to export.
 
 .. _sec-methods-project-plan-refinement:
 
@@ -111,7 +115,7 @@ plan_refinement
 
 Preview a fixed sequence of ``(search_name, occurrence_id)`` pairs from
 fully retained searches on optimized bulks with the project's calculator.
-Supply build, energy density scan, registry and relaxation settings.
+Supply build, strain scan, registry and relaxation settings.
 Registry controls can be shared or specified per position. Repeated and
 dominated occurrences keep their positions. Each label must be distinct.
 
@@ -121,7 +125,7 @@ dominated occurrences keep their positions. Each label must be distinct.
        [("cu-ni/100-110", chosen.occurrence_id)],
        build=calm.BuildSettings(gap=2.4),
        scan=calm.StrainPartitionSettings(
-           target_metric="potential_energy_density_eV_per_A2", alphas=(0, 0.5, 1)
+           target_metric="total_energy_eV", alphas=(0, 0.5, 1)
        ),
        registry=calm.RegistrySettings(steps=20, seed=7),
        relaxation=calm.RelaxSettings(relax_cell=False),
@@ -270,7 +274,7 @@ Run a bulk or interface calculation with optional verified reuse.
 
 For ``operation="optimize_bulk"``, pass a material and
 ``BulkOptimizationSettings``. For an interface use ``evaluate_energy`` (default),
-``relax_interface``, ``scan_strain_partition`` with energy density settings,
+``relax_interface``, ``scan_strain_partition`` with an explicit raw energy objective,
 or ``search_registry``. Use the standalone scan with an explicit convention for gamma.
 Only bulk optimization and relaxation support history or trajectory retention.
 

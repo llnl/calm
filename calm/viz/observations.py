@@ -21,6 +21,7 @@ class Observations:
     units: dict
     labels: dict
     note: str = ""
+    origins: tuple[Any, ...] = ()
 
 
 def _data(kind, rows, sources, x, y, title, *, note="", units=None, labels=None):
@@ -149,7 +150,7 @@ def matching_rows(items, rows, kind, x, y, scope=None):
         labels={
             "n_atoms_estimate": "Atom count",
             "strain": "Maximum absolute Hencky strain",
-            "d_cell": "Lattice distance d_cell",
+            "d_cell": "Lattice distance d_cell (dimensionless)",
             "miller_a": "Side A (hkl)",
             "miller_b": "Side B (hkl)",
             "face_a": "Side A · material and (hkl)",
@@ -396,13 +397,15 @@ def observations(source, kind, x, y, scope=None):
                 labels={"current": "Raw energy / area"},
             )
     if isinstance(source, StrainPartitionScan) and kind in (None, "partition"):
+        from calm.interface.refinement.contract import strain_objective_units
+
         rows = [
             dict(alpha=pt.alpha, objective=pt.objective_value, status=pt.status)
             for pt in source.points
         ]
         unit = next(
             (pt.objective_units for pt in source.points if pt.objective_units),
-            "eV/angstrom^2",
+            strain_objective_units(source.objective),
         )
         return _data(
             "partition",
@@ -414,9 +417,11 @@ def observations(source, kind, x, y, scope=None):
             units={"alpha": "1", "objective": unit.replace("angstrom^2", "Å²")},
             labels={
                 "alpha": "Partition α",
-                "objective": source.objective.replace("_eV_per_A2", "")
-                .replace("_", " ")
-                .capitalize(),
+                "objective": {
+                    "total_energy_eV": "Total energy",
+                    "potential_energy_density_eV_per_A2": "Raw energy / area",
+                    "gamma_eV_per_A2": "Strained-bulk excess",
+                }[source.objective],
             },
         )
     if isinstance(source, SurfaceCollection) and kind in (None, "terminations"):

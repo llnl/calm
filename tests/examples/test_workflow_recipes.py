@@ -76,14 +76,25 @@ def test_diagnose_search_bounds(run_recipe):
         assert a * d - b * c == 1
     large, small = text.split("Index 8, at most 80 atoms, 2 admitted")
     assert "Index 8, at most 1000 atoms, 4 admitted" in large
-    assert large.count("7 × 7 indices, 84 atoms, mismatch 0.01270, Pareto False") == 2
-    assert small.count("1 × 1 indices, 12 atoms, mismatch 0.01270, Pareto True") == 2
+    assert large.count("7 × 7 indices, 84 atoms, max log mismatch 0.01270, Pareto False") == 2
+    assert small.count("1 × 1 indices, 12 atoms, max log mismatch 0.01270, Pareto True") == 2
+    assert "Log mismatch precedes strain partition." in text
 
-
+    import calm
+    from ase.build import bulk
     from ase.geometry import find_mic
     from ase.io import read
 
     hollow_offset = np.sqrt(3.209 * 3.250 / 3)
+    by_occurrence = {row["occurrence_id"]: row for row in rows}
+    a = calm.generate_surfaces(bulk("Mg", "hcp", a=3.209, c=5.211), miller=(0, 0, 1), layers=2).one()
+    b = calm.generate_surfaces(bulk("ZnO", "wurtzite", a=3.250, c=5.207, u=.382),
+                               miller=(0, 0, 1), layers=2).one(termination_bottom="O", termination_shift=0)
+    admitted = calm.search_interfaces(a, b, max_supercell_index=1,
+                                      max_principal_strain=.035, max_candidates=5)
+    tight = calm.search_interfaces(a, b, max_supercell_index=1, max_atoms=80,
+                                   max_principal_strain=.01)
+    assert tight.complete and tight.n_admitted == 0
     exported_ids = set()
     for name, lateral in (("selected-atop", 0.0), ("alternative-hollow", hollow_offset)):
         base = root / f"{name}.vasp"
@@ -91,6 +102,18 @@ def test_diagnose_search_bounds(run_recipe):
         exported_ids.add(member["occurrence_id"])
         assert sorted(member["output_to_source"]) == list(range(12))
         atoms = read(base)
+        row = by_occurrence[member["occurrence_id"]]
+        assert member["candidate_id"] == row["scientific_id"]
+        assert np.asarray(member["supercell_b"]).T.tolist() == witnesses[int(row["rank"])]
+        chosen = admitted.by_occurrence_id(member["occurrence_id"])
+        assert calm.verify_export(base, source=chosen.build(alpha=.5, gap=2., periodic_gap=2.))
+        assert member["settings"]["alpha"] == .5
+        assert member["settings"]["translation"] == [0., 0.]
+        edge = np.linalg.norm(atoms.cell[0])
+        realized = np.log(edge / np.array([3.209, 3.250]))
+        assert np.max(np.abs(realized)) < .01 < np.log(3.250 / 3.209)
+        np.testing.assert_allclose(realized, [.5*np.log(3.250/3.209), -.5*np.log(3.250/3.209)],
+                                   atol=1e-10, rtol=0)
         positions = {s: [a.position for a in atoms if a.symbol == s] for s in ("Mg", "O", "Zn")}
         mg_top = max(positions["Mg"], key=lambda xyz: xyz[2])
         mg_bottom = min(positions["Mg"], key=lambda xyz: xyz[2])

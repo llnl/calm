@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,26 @@ from calm.project.storage.store import StoredSnapshot, _normalize
 # listed in the fixture. The live suites still compute and check those cases.
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures/project/snapshot-content-v1.json"
 VECTORS = json.loads(FIXTURE.read_text(encoding="utf-8"))["vectors"]
+
+
+@contextmanager
+def replay_archived_interface_images():
+    """Build fixture inputs with the exact in-plane images used before snapping."""
+    import numpy as np
+
+    from calm.structure import ase_adapter
+
+    def wrap_archived(atoms, *, clamp_z):
+        # These vectors use the fully periodic two-contact build. Reproduce
+        # its original modulo-only placement, including floating-point 1.0.
+        assert not clamp_z and np.all(atoms.pbc)
+        scaled = atoms.get_scaled_positions(wrap=False)
+        scaled[:, :2] = np.mod(scaled[:, :2], 1.0)
+        atoms.set_scaled_positions(scaled)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ase_adapter, "wrap_interface_coordinates", wrap_archived)
+        yield
 
 
 @pytest.mark.parametrize(

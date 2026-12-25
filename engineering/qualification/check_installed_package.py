@@ -169,7 +169,7 @@ def _default_smoke(
     import calm.api
     import pandas as pd
 
-    if calm.__version__ != expected_version or metadata.version("calm") != expected_version:
+    if calm.__version__ != expected_version or metadata.version("calm-interface") != expected_version:
         raise RuntimeError(
             f"installed CALM version {calm.__version__!r} does not match "
             f"artifact version {expected_version!r}"

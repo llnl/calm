@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 def test_packaging_contract_is_exact_and_current() -> None:
     result = validate()
     assert result["errors"] == []
-    assert result["version"] == "2.0.0"
+    assert result["version"] == "2.0.1"
     assert result["requires_python"] == ">=3.11,<3.13"
     assert result["base_dependencies"] == [
         "ase", "matplotlib", "numpy", "pandas", "scipy", "spglib", "sqlalchemy",
@@ -75,10 +75,10 @@ def test_artifact_source_identity_fails_closed_when_status_is_unavailable(
 
 
 def test_artifact_requirement_uses_plain_default_install(tmp_path: Path) -> None:
-    wheel = tmp_path / "calm-2.0.0-py3-none-any.whl"
+    wheel = tmp_path / "calm_interface-2.0.1-py3-none-any.whl"
     wheel.write_bytes(b"wheel")
-    assert _artifact_requirement(wheel) == f"calm @ {wheel.as_uri()}"
-    assert _artifact_version() == "2.0.0"
+    assert _artifact_requirement(wheel) == f"calm-interface @ {wheel.as_uri()}"
+    assert _artifact_version() == "2.0.1"
     assert _sha256(wheel) == hashlib.sha256(b"wheel").hexdigest()
 
 

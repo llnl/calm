@@ -718,3 +718,12 @@ def test_nequix_and_sevennet_files_fail_closed(tmp_path, monkeypatch):
     monkeypatch.setitem(isolated._SEVENNET, digest, ("single", ()))
     with pytest.raises(ValueError, match="no head"):
         register("sevennet", seven, head="mpa")
+
+
+
+def test_isolated_emt_manifest_keeps_registered_settings(tmp_path, potential):
+    manifest = tmp_path / "study.jsonl"
+    with calm.open_project(tmp_path / "study", potential=potential) as project:
+        project.save(calm.Material.from_ase(crystal()), name="sample")
+        project.export_manifest(manifest)
+    assert calm.verify_manifest(manifest, potential=potential)["status"] == "match"

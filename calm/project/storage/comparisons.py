@@ -42,12 +42,24 @@ def result_fields() -> dict[str, str]:
     JSON object, including element counts, ordered reference content IDs and
     relaxation controls. Missing graph dependencies yield no comparison group.
     """
+    # SQLite extracts JSON Booleans as 0/1. Keep historical names visible,
+    # but never project a numeric comparison for a flag in either wire format.
+    derived = f"""({_DERIVED} AND CASE
+        WHEN json_extract(cf.payload,'$.origin')='manual_reference_settings'
+        THEN NOT EXISTS (
+            SELECT 1 FROM json_each(cf.payload,'$.manual_evidence.declared_settings') d
+            WHERE d.key IN ('surface_a_total_energy_eV','surface_b_total_energy_eV',
+                            'bulk_a_eV_per_formula_unit','bulk_b_eV_per_formula_unit')
+              AND CASE WHEN d.type='object'
+                  THEN json_type(d.value,'$.__calm_identity_scalar_v1__.value') IN ('true','false')
+                  ELSE d.type IN ('true','false') END
+        ) ELSE 1 END)"""
     quantity = f"""CASE WHEN {_RAW} THEN 'total_energy'
-        WHEN {_DERIVED} THEN json_extract(s.payload,'$.quantity') END"""
-    unit = f"CASE WHEN {_RAW} THEN 'eV' WHEN {_DERIVED} THEN 'J/m²' END"
+        WHEN {derived} THEN json_extract(s.payload,'$.quantity') END"""
+    unit = f"CASE WHEN {_RAW} THEN 'eV' WHEN {derived} THEN 'J/m²' END"
     relaxation = '$.atoms_info."calm:relaxation_calculator_uid"'
     group = f"""CASE WHEN ci.content_id IS NOT NULL AND
-        ({_RAW} OR ({_DERIVED} AND ce_a.dependency_id IS NOT NULL
+        ({_RAW} OR ({derived} AND ce_a.dependency_id IS NOT NULL
                               AND ce_b.dependency_id IS NOT NULL))
         THEN json_object(
             'quantity', {quantity}, 'unit', {unit},
@@ -73,6 +85,6 @@ def result_fields() -> dict[str, str]:
         "quantity": quantity,
         "unit": unit,
         "total_energy_eV": f"CASE WHEN {_RAW} THEN json_extract(s.payload,'$.total_energy_eV') END",
-        "value_J_per_m2": f"CASE WHEN {_DERIVED} THEN json_extract(s.payload,'$.value_J_per_m2') END",
+        "value_J_per_m2": f"CASE WHEN {derived} THEN json_extract(s.payload,'$.value_J_per_m2') END",
         "comparison_group": group,
     }

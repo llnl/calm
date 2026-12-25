@@ -14,7 +14,7 @@ import sys
 from typing import Any, Mapping
 
 
-EXPECTED_NAME = "calm"
+EXPECTED_NAME = "calm-interface"
 EXPECTED_BUILD_NUMBER = 0
 EXPECTED_SUBDIR = "noarch"
 EXPECTED_DEPENDENCIES = {
@@ -27,7 +27,7 @@ _TUTORIAL_FILES = {
     "calm/data/tutorials/ni.json",
 }
 _DEPENDENCY_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)")
-_DIST_INFO_RE = re.compile(r"^calm-[^/]+\.dist-info/")
+_DIST_INFO_RE = re.compile(r"^calm_interface-[^/]+\.dist-info/")
 
 
 def _dependency_name(specification: str) -> str:

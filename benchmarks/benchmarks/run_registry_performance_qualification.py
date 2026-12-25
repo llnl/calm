@@ -8,11 +8,10 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
-import sys
 import time
 import tracemalloc
-from types import ModuleType
 from typing import Any, Mapping, Sequence
+from unittest.mock import patch
 
 import numpy as np
 
@@ -22,6 +21,7 @@ from calm.interface.building._kernel import (
     prepare_interface_atoms,
 )
 from calm.interface.refinement.registry import monte_carlo_registry_search
+from calm.structure import ase_adapter
 
 from ._performance_support import (
     environment_metadata,
@@ -231,32 +231,14 @@ def load_registry_performance_matrix(
 
 @contextmanager
 def _benchmark_ase_adapter():
-    name = "calm.structure.ase_adapter"
-    previous = sys.modules.get(name)
-    module = ModuleType(name)
-
     def make_supercell_col(atoms, matrix, *, wrap=True):
         del wrap
         if not np.array_equal(np.asarray(matrix, dtype=int), np.eye(3, dtype=int)):
             raise ValueError("registry benchmark supports identity supercells only")
         return atoms.copy()
 
-    def wrap_xy_clamp_z(atoms, *, eps=1.0e-8):
-        scaled = atoms.get_scaled_positions(wrap=False)
-        scaled[:, :2] = np.mod(scaled[:, :2], 1.0)
-        scaled[:, 2] = np.clip(scaled[:, 2], 0.0, 1.0 - eps)
-        atoms.set_scaled_positions(scaled)
-
-    module.make_supercell_col = make_supercell_col
-    module.wrap_xy_clamp_z = wrap_xy_clamp_z
-    sys.modules[name] = module
-    try:
+    with patch.object(ase_adapter, "make_supercell_col", make_supercell_col):
         yield
-    finally:
-        if previous is None:
-            sys.modules.pop(name, None)
-        else:
-            sys.modules[name] = previous
 
 
 def _fixture(workload: RegistryPerformanceWorkload):

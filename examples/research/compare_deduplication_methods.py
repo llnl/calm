@@ -1436,7 +1436,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "project_dir": str(project_dir),
         "output_dir": str(output_dir),
         "python": platform.python_version(),
-        "calm_version": _package_version("calm"),
+        "calm_version": _package_version("calm-interface"),
         "command": list(sys.argv),
         "repository": _git_state(),
         "environment": {

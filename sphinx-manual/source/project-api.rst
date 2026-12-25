@@ -13,10 +13,9 @@ Import: ``calm.open_project``. Create a local study or reopen its saved calculat
 
 .. calm-signature:: calm.open_project
 
-``calm.open_project(path)`` returns a ``calm.Project`` for optional snapshot persistence. A new project is permanently geometry-only unless created with ``calm.open_project(path, potential=potential)``. Reopening by path preserves the original ``project.potential``. Save changed content under a new name. Use ``calm.open_project(path, read_only=True)`` to inspect an existing project without creating files or allowing writes. Opening a project is passive. Standalone scientific operations do not require a project. CALM rejects incompatible project files without migrating or modifying them.
+``calm.open_project(path)`` opens a ``calm.Project``. To store calculation results, supply ``potential=potential`` at creation. Otherwise the project remains geometry-only. Reopening preserves ``project.potential`` and starts no recording. Names are immutable. CALM leaves incompatible project files untouched.
 
-Use ``create=False`` for writable access to an existing project without initializing a new database.
-A missing project with ``create=False`` or ``read_only=True`` raises ``FileNotFoundError``. A conflicting potential or a write through a read-only project raises ``calm.ProjectPersistenceError``. For :ref:`an exact round trip <sec-projects-recover-the-match-used-in-a-build>`, compare the loaded build’s candidate with its saved search by ``occurrence_id``.
+For an existing project, ``read_only=True`` prevents writes and ``create=False`` allows writes without creating a database. Both raise ``FileNotFoundError`` for a missing project. Conflicting potentials and read-only writes raise ``calm.ProjectPersistenceError``. Check :ref:`an exact round trip <sec-projects-recover-the-match-used-in-a-build>` by comparing the loaded candidate’s ``occurrence_id`` with the saved search.
 
 Searches share identical recipes and surface evidence. Each returned candidate retains its original search, position, rank and buildability. The name and all required data are saved together. This example uses the :ref:`two selected slabs <sec-first-interface-choose-which-planes-touch>` from the first lesson.
 

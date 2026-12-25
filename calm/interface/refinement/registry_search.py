@@ -218,8 +218,8 @@ class RegistrySearchResult(Plottable):
         destination = Path(path)
         if destination.suffix.lower() != ".csv":
             raise ValueError("Registry table path must have a .csv extension.")
-        if destination.exists() and not overwrite:
-            raise FileExistsError(destination)
+        from calm.operations.files import staged_table
+
         rows = self.to_rows()
         fields = [
             "step",
@@ -234,11 +234,9 @@ class RegistrySearchResult(Plottable):
             "failure",
             "objective", "objective_units", "effective_seed", "is_selected", "current_score", "best_score",
         ]
-        if overwrite:
-            mode = "w"
-        else:
-            mode = "x"
-        with destination.open(mode, newline="", encoding="utf-8") as stream:
+        with staged_table(destination, overwrite=overwrite) as staged, staged.open(
+            "w", newline="", encoding="utf-8"
+        ) as stream:
             writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="raise")
             writer.writeheader()
             writer.writerows(rows)
@@ -499,6 +497,7 @@ def search_registry(
     """
     from calm.calculators._output import calculator_execution, scalar_energy_eV
     from calm.calculators.exceptions import CalculatorExecutionError
+    from calm.calculators.identity import require_consistent_resources
     from calm.calculators.runtime import attach_calculator, clear_calculator_cache, resolve_calculator
     from calm.interface.pipeline import construct_candidate_interface
     from calm.interface.building._kernel import quantize_translation_frac
@@ -528,7 +527,7 @@ def search_registry(
         raise ValueError("Provide exactly one of calculator= or potential=.")
 
     candidate = interface.candidate
-    source_calculator_ids: set[str] = set()
+    sources = {}
     for side, surface in (("A", interface.surface_a), ("B", interface.surface_b)):
         material = surface.material
         optimization = material.optimization
@@ -538,15 +537,18 @@ def search_registry(
         uid = evidence.get("calculator_uid")
         if evidence.get("status") != "identified" or not isinstance(uid, str) or not uid:
             raise ValueError(f"Source bulk {side} lacks identified calculator evidence.")
-        source_calculator_ids.add(uid)
+        sources[f"Source bulk {side}"] = evidence
 
     with resolve_calculator(calculator=calculator, potential=potential) as resolved:
         calc_uid = resolved.evidence.get("calculator_uid")
-        if resolved.evidence.get("status") != "identified" or source_calculator_ids != {calc_uid}:
+        if resolved.evidence.get("status") != "identified" or any(
+            source["calculator_uid"] != calc_uid for source in sources.values()
+        ):
             raise ValueError(
                 "Registry calculator must match the identified calculator used to "
                 "optimize both source bulks."
             )
+        require_consistent_resources(resolved.evidence, sources)
         seed_base = _registry_seed_base(interface, settings, str(calc_uid))
         effective_seed = stable_registry_seed(seed_base, settings.seed)
         operation_id = _operation_id(seed_base, settings.seed, interface.scientific_id)

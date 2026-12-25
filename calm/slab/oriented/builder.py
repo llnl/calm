@@ -924,6 +924,9 @@ class OrientedSlabResult:
     slab: Atoms
 
     transforms: OrientedSlabTransforms
+    # Cartesian coordinate of the registered block origin along the signed
+    # normal, before translating the lowest site to z=0.
+    normal_origin_A: float = 0.0
 
     @property
     def hkl_reduced(self) -> tuple[int, int, int]:
@@ -1098,7 +1101,8 @@ def build_oriented_slab(
         ortho_tol=rotation_tolerance,
     )
     positions = np.asarray(oriented.get_positions(), dtype=float)
-    positions[:, 2] -= float(np.min(positions[:, 2]))
+    normal_origin_A = float(np.min(positions[:, 2]))
+    positions[:, 2] -= normal_origin_A
     oriented.set_positions(positions)
 
     inplane_transform = None
@@ -1188,4 +1192,6 @@ def build_oriented_slab(
         supercell_reference="primitive",
         miller_primitive=tuple(int(value) for value in miller_primitive_array.tolist()),
     )
-    return OrientedSlabResult(block=block, slab=slab, transforms=transforms)
+    return OrientedSlabResult(
+        block=block, slab=slab, transforms=transforms, normal_origin_A=normal_origin_A,
+    )

@@ -1,14 +1,25 @@
 Python API
 ==========
 
-Import public classes and functions from ``calm``. The supporting annotations listed under ``calm.types`` describe recorded evidence and result fields. A snapshot project is optional. For a first calculation, use the :doc:`getting-started`. See :ref:`functions by task <sec-api-find-the-operation-you-need>` for a list of operations and returned objects.
+Import public operations and classes from ``calm``. Annotations in
+``calm.types`` describe evidence and result fields.
+
+Choose an entry point in the :ref:`task table <sec-api-find-the-operation-you-need>`
+or look up its arguments and returns by topic.
+
+* :doc:`inputs`
+* :doc:`search-api`
+* :doc:`energy-api`
+* :doc:`evidence`
+* :doc:`methods`
+* :doc:`Optional project operations <project-api>`
+* :doc:`Returned scientific objects <results>`
+* :doc:`Exceptions and utilities <exceptions>`
 
 .. _sec-api-build-a-structure-without-a-project:
 
 Build a structure without a project
 -----------------------------------
-
-:ref:`Recover the crystal directions <sec-derivation-recover-crystal-directions>` using the :ref:`surface <sec-results-surface>` transforms and :ref:`candidate <sec-results-interfacecandidate>` rotations for the chosen :ref:`interface <sec-results-interface>`.
 
 .. code-block:: python
 
@@ -29,22 +40,19 @@ Build a structure without a project
    interface = candidate.build(alpha=0.5, gap=1.5)
    atoms = interface.to_ase()
 
-The result is an unrelaxed, periodic ASE structure. With these inputs and default search settings it has 88 atoms. ``search.best`` selects by geometric ranking, not by energy. If a computational limit stops the enumeration early, CALM raises ``calm.IncompleteSearchError``. A completed search can still return no retained candidate.
+The returned ``atoms`` object describes an unrelaxed periodic cell of 88 atoms.
+CALM ranks matches by geometry. An interrupted search raises ``calm.IncompleteSearchError``.
+A completed search may retain no matches.
 
-To :ref:`follow a long calculation <sec-selection-follow-a-calculation>`, use ``calm.set_verbosity("progress")`` in a script or ``with calm.verbosity("progress"):`` around a single operation.
+To :ref:`recover crystal directions <sec-derivation-recover-crystal-directions>`,
+use the :ref:`surface <sec-results-surface>` transforms and
+:ref:`candidate <sec-results-interfacecandidate>` rotations for the
+:ref:`interface <sec-results-interface>`. See :ref:`progress reporting <sec-selection-follow-a-calculation>`
+for long calculations.
 
-The reference lists :ref:`settings and their defaults <sec-search-api-searchsettings>`. For a call that accepts ``settings`` and ``**controls``, pass either a settings object or its fields as keywords. Mixing them raises ``TypeError``. For example, ``max_atoms=200`` and ``settings=calm.SearchSettings(max_atoms=200)`` set the same search limit.
-
-* :doc:`inputs`
-* :doc:`search-api`
-* :doc:`energy-api`
-* :doc:`evidence`
-* :doc:`methods`
-* :doc:`Optional project operations <project-api>`
-* :doc:`Returned scientific objects <results>`
-* :doc:`Exceptions and utilities <exceptions>`
-
-Use :doc:`workflow guidance <materials>` for executable sequences and :doc:`scientific interpretation <strain>` for model assumptions. Package implementation paths are not supported user import APIs.
+Pass a settings object or individual controls. For example, ``max_atoms=200``
+and ``settings=calm.SearchSettings(max_atoms=200)`` are equivalent.
+Mixing them raises ``TypeError``.
 
 .. _sec-api-find-the-operation-you-need:
 

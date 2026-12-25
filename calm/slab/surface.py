@@ -168,6 +168,10 @@ class Surface(Plottable, ObservableInput):
         }
         if tuple(requested_miller) != tuple(miller):
             generation["requested_miller"] = list(requested_miller)
+        if "cut_phase" in generation:
+            _cut_phase(generation["cut_phase"])
+            if generation["enumerate_all_terminations"] is not False or termination["termination_shift"] != 0:
+                raise ValueError("An explicit cut must have one local result and no automatic enumeration.")
         identity_payload = {
             "material_scientific_id": material.scientific_id,
             "miller": np.asarray(miller, dtype=np.int64),
@@ -334,7 +338,7 @@ class Surface(Plottable, ObservableInput):
         )
         phase = self.layers % repeat.order
         shear = self._transforms.get("shear_info")
-        return {
+        evidence = {
             "sizing_rule": self._generation.get("target_width_policy", "exact_layers"),
             "requested_layers": self._generation["requested_layers"],
             "target_thickness_A": self._generation["target_thickness_A"],
@@ -352,6 +356,9 @@ class Surface(Plottable, ObservableInput):
                 np.eye(3).tolist() if shear is None else deepcopy(shear["F_shear_cart"])
             ),
         }
+        if "cut_phase" in self._generation:
+            evidence["cut_phase"] = self._generation["cut_phase"]
+        return evidence
 
     @property
     def transforms(self) -> dict[str, Any]:
@@ -414,11 +421,16 @@ class Surface(Plottable, ObservableInput):
             f"material={self.material.formula!r}, miller={self.miller!r}, "
             f"termination_top={self.termination_top!r}, "
             f"termination_bottom={self.termination_bottom!r}, "
-            f"termination_shift={self.termination_shift}, layers={self.layers}, "
+            f"{self._cut_description(shift_label='termination_shift')}, layers={self.layers}, "
             f"atoms={self.n_atoms}, thickness_A={self.thickness:.6g}, "
             f"vacuum_A={self.vacuum:.6g} (per-side={self.vacuum_per_side:.6g}), "
             f"area_A2={self.area:.6g}, scientific_id={self.scientific_id!r})"
         )
+
+    def _cut_description(self, *, shift_label: str = "shift") -> str:
+        if "cut_phase" in self._generation:
+            return f"cut_phase={self._generation['cut_phase']:.6g}"
+        return f"{shift_label}={self.termination_shift}"
 
     __str__ = __repr__
 
@@ -562,7 +574,7 @@ class SurfaceCollection(Plottable, Sequence[Surface]):
         rows = "; ".join(
             f"{item.material.formula}{item.miller} "
             f"top={item.termination_top!r}/bottom={item.termination_bottom!r} "
-            f"shift={item.termination_shift}"
+            f"{item._cut_description()}"
             for item in self._surfaces
         )
         return f"SurfaceCollection(n={len(self)}, surfaces=[{rows}])"
@@ -574,7 +586,7 @@ def _surface_choice(surface: Surface) -> str:
     return (
         f"material={surface.material.formula}, miller={surface.miller}, "
         f"top={surface.termination_top!r}, bottom={surface.termination_bottom!r}, "
-        f"shift={surface.termination_shift}"
+        f"{surface._cut_description()}"
     )
 
 
@@ -692,6 +704,16 @@ def _thickness_target(thickness: float) -> float:
     return target
 
 
+def _cut_phase(phase: float) -> float:
+    try:
+        number = nonnegative_finite_float("cut_phase", phase)
+    except OverflowError as exc:
+        raise ValueError("cut_phase must lie in [0, 1).") from exc
+    if number >= 1.0:
+        raise ValueError("cut_phase must lie in [0, 1).")
+    return number
+
+
 def _size_record(
     minimum: _CutSize, count: int, step: float, order: int, sizing: _SlabSizing,
 ) -> dict[str, Any]:
@@ -781,8 +803,9 @@ def generate_surfaces(
     layers: int | None = None,
     thickness: float | None = None,
     vacuum: float = 0.0,
+    cut_phase: float | None = None,
 ) -> SurfaceCollection:
-    """Generate every baseline decorated termination as standalone surfaces.
+    """Generate the distinct terminations or one explicit physical cut.
 
     Supply exactly one of ``layers`` (fixed number of stacking repeats) or
     ``thickness`` (minimum atom-span target in angstrom). ``vacuum`` is the
@@ -791,9 +814,16 @@ def generate_surfaces(
     retains the block height, so the gap between outermost planes
     (``Surface.vacuum``) can still be positive. Set positive padding for an
     isolated export. Interface gaps and reference vacuum are independent.
-    No project is used.
+
+    With ``cut_phase``, select the gap containing the plane
+    ``h · f = cut_phase (mod 1)``, using the signed reduced Miller indices
+    ``h`` and standardized conventional fractional coordinates ``f``. Pass
+    a phase in [0, 1). Phases too close to a site raise ``ValueError``.
+    The gap midpoint is canonical and the returned collection contains
+    one surface. Its local shift is zero.
     """
 
+    phase = None if cut_phase is None else _cut_phase(cut_phase)
     source_material, standardization = _surface_material(material)
     hkl = _surface_miller(miller)
     if (layers is None) == (thickness is None):
@@ -820,6 +850,7 @@ def generate_surfaces(
 
     bulk = _surface_bulk(source_material, standardization)
     symmetry_settings, common = _generation_settings(bulk.symprec, target_thickness)
+    common["enumerate_all_terminations"] = phase is None
     if size_mode == "thickness":
         common["target_width_policy"] = "minimum_cartesian_atom_span"
         common["target_width_policy_version"] = 1
@@ -833,6 +864,7 @@ def generate_surfaces(
         vacuum=resolved_vacuum,
         reduce_inplane=True,
         center_slab=True,
+        cut_phase=phase,
         **_classification_settings(symmetry_settings, common),
     )
     report = current("generate_surfaces")
@@ -845,6 +877,9 @@ def generate_surfaces(
         transform = from_transforms_payload(transform_payload).payload
         metadata = dict(item.metadata)
         termination = _termination_record(atoms, metadata)
+        generation = common if phase is None else {
+            **common, "cut_phase": metadata["cut_phase"], "layer_tolerance_A": metadata["layer_tolerance_A"],
+        }
         surface = Surface._from_generated(
             material=source_material,
             atoms=atoms,
@@ -856,7 +891,7 @@ def generate_surfaces(
             target_thickness=target_thickness,
             requested_miller=hkl,
             termination=termination,
-            generation_common=common,
+            generation_common=generation,
         )
         surfaces.append(surface)
         if report is not None:

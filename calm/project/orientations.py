@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from copy import copy
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -27,7 +28,6 @@ from calm.slab.surface import (
     _surface_material,
     _surface_miller,
     _thickness_target,
-    generate_surfaces,
 )
 from calm.structure.standardization import exact_integer
 
@@ -79,19 +79,34 @@ def _compatible(project, search, seed, name):
 class SearchComparison:
     """Detached, ordered occurrences. Repeated search names retain repeated rows."""
 
-    def __init__(self, names: Sequence[str], searches: Sequence[InterfaceSearchResult]):
+    def __init__(self, project: SnapshotProject, names: Sequence[str], searches: Sequence[InterfaceSearchResult]):
         self._names = tuple(names)
+        entries = {name: project.candidates(search=name)._plot_candidates() for name in dict.fromkeys(names)}
+        for name, search in zip(names, searches, strict=True):
+            for ordinal, (entry, candidate) in enumerate(zip(entries[name], search, strict=True)):
+                if (entry.search != name or entry.ordinal != ordinal
+                        or entry.details["occurrence_id"] != candidate.occurrence_id):
+                    raise ValueError(f"Inconsistent comparison origin at {name}[{ordinal}].")
+        self._origins = tuple(entry for name in names for entry in entries[name])
+        self._empty = tuple(name for name in names if not entries[name])
         cuts = [(_cut(s.surface_a), _cut(s.surface_b)) for s in searches]
         self._pairs = tuple(
             pair for pair, search in zip(cuts, searches, strict=True) for _ in search
         )
-        self._candidates = CandidateCollection(m for search in searches for m in search)
-        self._labels = tuple(
-            name for name, search in zip(names, searches, strict=True) for _ in search
-        )
+        self._set_population(CandidateCollection(m for search in searches for m in search))
+
+    def _set_population(self, candidates: CandidateCollection) -> None:
+        self._candidates = candidates
+        self._labels = tuple(entry.search for entry in self._origins)
+        absent = set(self.names) - set(self._labels) - set(self._empty)
+        self._excluded = tuple(name for name in self.names if name in absent)
         self._front = self.candidates.pareto(scope="collection")
         self._ids = frozenset(m.occurrence_id for m in self._front)
         self._members = frozenset(m.occurrence_id for m in self.candidates)
+
+    def __repr__(self) -> str:
+        return (f"SearchComparison({len(self.names)} searches, {len(self._empty)} empty, "
+                f"{len(self.candidates)} matches, {len(self._front)} pooled front members)")
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -100,8 +115,25 @@ class SearchComparison:
 
     @property
     def candidates(self) -> CandidateCollection:
-        """All retained occurrences in search order."""
+        """Eligible occurrences in declared search order, including repeats."""
         return self._candidates
+
+    def where(self, **filters: Any) -> SearchComparison:
+        """Filter occurrences as in CandidateCollection.where and recompute the pooled front.
+
+        Keep the original names, search ordinals and repeated positions for saving
+        a selection. The detached comparison needs no open project.
+        """
+        selected = self.candidates.where(**filters)
+        # CandidateCollection.where keeps the original objects. Walk the source
+        # positions so aliases of the same object retain their separate origins.
+        keep = {id(candidate) for candidate in selected}
+        positions = [i for i, candidate in enumerate(self.candidates) if id(candidate) in keep]
+        result = copy(self)
+        result._origins = tuple(self._origins[i] for i in positions)
+        result._pairs = tuple(self._pairs[i] for i in positions)
+        result._set_population(selected)
+        return result
 
     def pareto(self) -> CandidateCollection:
         """Return the pooled front with exact occurrences and input order intact."""
@@ -131,6 +163,8 @@ class SearchComparison:
         from calm.operations.plotting import plot_sweep
 
         if not self.candidates:
+            if self._excluded:
+                raise ValueError("Empty comparison. No retained matches satisfy the filters.")
             raise ValueError(
                 "Empty comparison. All requested searches completed with no matches."
             )
@@ -142,7 +176,7 @@ class SearchComparison:
             len(self.names),
             ax=ax,
             style=style,
-            searches=self._labels,
+            searches=self._labels, origins=self._origins, empty=self._empty, excluded=self._excluded,
         )
 
 
@@ -157,7 +191,7 @@ def compare_searches(
         search = project.load(name)
         _compatible(project, search, next(iter(loaded.values()), search), name)
         loaded[name] = search
-    return SearchComparison(names, [loaded[name] for name in names])
+    return SearchComparison(project, names, [loaded[name] for name in names])
 
 
 def _label(hkl):
@@ -270,12 +304,10 @@ class OrientationStudy:
                 ):
                     raise ValueError(f"Incompatible surface preparation for {name}.")
                 hkl = _cut(surface)
-                if hkl not in side:
-                    side[hkl] = generate_surfaces(
-                        surface.material, miller=hkl, layers=layers, thickness=thickness, vacuum=vacuum
-                    ).one(termination_shift=surface.termination_shift)
+                # The decoded snapshot owns the selected cut. A newer
+                # termination policy can interpret the same bulk differently.
                 if (
-                    self.project._closure(side[hkl])[1]
+                    self.project._closure(side.setdefault(hkl, surface))[1]
                     != self.project._closure(surface)[1]
                 ):
                     raise ValueError(f"Incompatible surface or shift for {name}.")
@@ -294,7 +326,7 @@ class OrientationStudy:
         names = [self.search_name(pair) for pair in requested]
         self.project.require(*names)
         saved, _ = self._saved(names)
-        return SearchComparison(names, [saved[pair] for pair in requested])
+        return SearchComparison(self.project, names, [saved[pair] for pair in requested])
 
     def _check_prepared(self, prepared, orientations):
         """Validate every supplied slab against its side and saved evidence before matching."""
@@ -359,6 +391,8 @@ class OrientationStudy:
                     raise ValueError(
                         "Termination shift supplied for an unrequested orientation."
                     )
+                if hkl in orientations[i] and "cut_phase" in orientations[i][hkl].generation:
+                    raise ValueError(f"An automatic termination shift cannot override the explicit cut for {hkl}.")
                 if hkl in choices and choices[hkl] != shift:
                     raise ValueError(f"Incompatible termination shift for {hkl}.")
                 choices[hkl] = shift
@@ -385,7 +419,8 @@ class OrientationStudy:
                 if a is None or b is None:
                     raise ValueError("New study requires both materials, settings and layers or thickness.")
                 results = _orientation_results(a, b, pairs=missing, layers=layers, thickness=thickness,
-                                               settings=settings, shifts_a=shifts[0], shifts_b=shifts[1])
+                                               settings=settings, shifts_a=shifts[0], shifts_b=shifts[1],
+                                               existing_a=orientations[0], existing_b=orientations[1])
             for pair, result in results:
                 outcomes[pair] = result
                 if (isinstance(result, InterfaceSearchResult) and result.complete

@@ -52,6 +52,7 @@ Import: `calm.OrientationSweep`. Inspect ordered pair outcomes and compare retai
 
 - `summary() -> str`
 - `to_rows() -> list[dict[str, Any]]`
+- `candidates(pairs: Selector = None) -> CandidateCollection`
 - `pareto(pairs: Selector = None) -> CandidateCollection`
 - `require_complete() -> OrientationSweep`
 - `plot(pairs: Selector = None, *, ax: Any = None, style: Any = None) -> Plot`
@@ -216,6 +217,10 @@ Import: `calm.ReferenceEnergySet`. Bind calculated bulk or isolated-surface refe
 
 **Key attributes:** `interface`, `target_interface_id`, `convention`, `references`, `calculator_evidence`, `compatibility`, `origin`, `status`, `reference_a`, `reference_b`
 
+**Public operations**
+
+- `require_source(relaxation: RelaxationResult, *, convention: EnergyConvention, calculator_uid: str, reference_vacuum: float | None = None, surface_relaxation: RelaxSettings | None = None) -> ReferenceEnergySet`
+
 ## `InterfacialEnergyResult` { #interfacialenergyresult }
 
 Import: `calm.InterfacialEnergyResult`. Report convention-bound interface excess, normalization, and units.
@@ -229,6 +234,10 @@ Import: `calm.InterfacialEnergyResult`. Report convention-bound interface excess
 ## `ManualReferenceEvidence` { #types-manualreferenceevidence }
 
 Import: `calm.types.ManualReferenceEvidence`. Typed structure, state, and calculation evidence for manual values.
+
+**Public operations**
+
+- `from_ase(raw: Any, *, convention: EnergyConvention, reference_atoms: tuple[Any, Any], calculator_uid: str, vacuum_padding_A: tuple[float, float] | None = None, interface_formula_units: tuple[int, int] | None = None, reference_formula_units: tuple[int, int] | None = None, deformation_gradients: tuple[Any, Any] | None = None, source_formula_counts: tuple[Mapping[int, int], Mapping[int, int]] | None = None, interface_relaxation: Mapping[str, Any] | None = None, surface_relaxations: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None, initial_reference_atoms: tuple[Any, Any] | None = None, target_structure_fingerprint: str | None = None, reference_geometry_fingerprints: tuple[str, str] | None = None) -> ManualReferenceEvidence`
 
 | Fields or access paths | Meaning and availability |
 | --- | --- |
@@ -407,7 +416,7 @@ Import: `calm.types.ReferenceSideEvidence`. Ordered bulk or surface reference ev
 
 | Fields or access paths | Meaning and availability |
 | --- | --- |
-| `side, atoms, structure_fingerprint, calculator_evidence, total_energy_eV` | A/B side, detached ASE geometry in Å, exact fingerprint, calculator evidence, and energy in eV. For strained bulk the total is scaled to the target-side count. |
+| `side, atoms, structure_fingerprint, calculator_evidence, total_energy_eV` | A/B side, detached ASE geometry in Å, exact fingerprint, calculator evidence, and energy in eV. For strained bulk this is the reference-cell total. The target contribution is n_formula_units * energy_eV_per_formula_unit. |
 | `energy_eV_per_formula_unit, n_formula_units, reference_formula_units, reduced_composition, deformation_gradient_conventional, deformation_evidence` | Bulk-only energy per formula unit in eV, target/reference counts, reduced formula and dimensionless deformation with provenance. |
 | `vacuum_padding_A, cell_height_A, relaxation_settings, convergence_evidence` | Surface-only padding per side and cell height in Å; relaxation details are None for unrelaxed separation. |
 

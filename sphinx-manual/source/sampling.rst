@@ -1,7 +1,7 @@
 Strain scans and registry searches
 ==================================
 
-For a runnable example, see :doc:`calculator-backed scans <building>`. The API entry for :ref:`RegistrySearchResult <sec-results-registrysearchresult>` lists the corresponding inputs or result fields.
+The :doc:`scan examples <building>` show how to inspect the samples in a :ref:`RegistrySearchResult <sec-results-registrysearchresult>`.
 
 A :doc:`strain scan <building>` varies the common lattice. A registry search varies the in-plane translation at fixed lattice.
 
@@ -14,14 +14,13 @@ Strain scans
 
 ``calm.scan_strain_partition()`` evaluates a sorted grid of distinct ``alphas`` with a calculator. Select the objective according to the reference state.
 
-* ``potential_energy_density_eV_per_A2`` divides the raw total energy by the area at that sample. Both numerator and denominator can change.
-* ``gamma_eV_per_A2`` subtracts compatible strained-bulk references at **each** sample. Specify ``interface_excess_strained_bulk``, the realized area and ``n_interfaces=2`` in the energy convention.
+* ``total_energy_eV`` ranks unrelaxed samples of the same composition by the joined total energy in eV. An additive energy offset common to all samples leaves the ranking unchanged. Exact ties select the lowest α.
+* ``gamma_eV_per_A2`` measures the excess over compatible strained-bulk references at **each** sample. A composition-balanced subtraction cancels a common per-element energy offset. The strained-bulk subtraction removes elastic contributions present in the total energy, so the two objectives can select different samples. Use the standalone scan with ``interface_excess_strained_bulk``, the realized area and ``n_interfaces=2``.
+* ``potential_energy_density_eV_per_A2`` is a diagnostic and historical objective. Adding a constant :math:`C` to the raw totals shifts each density by :math:`C/A(\alpha)`, which changes with the area and can change the winner. Saved scans retain their original scores and selection. Use a new project result name when switching objectives.
 
-For the square, :math:`A(\alpha)=A_A e^{2\alpha\varepsilon}`. Adding a constant :math:`C` to every raw total would change each raw density by :math:`C/A(\alpha)`, which varies with :math:`\alpha`. A consistent per-element energy offset cancels in a composition-balanced :ref:`strained-bulk subtraction <sec-energies-strained-bulk-interface-excess-energy>`. This is one reason the two objectives can select different samples.
+For the square, :math:`A(\alpha)=A_A e^{2\alpha\varepsilon}`. At fixed composition, :math:`[E(\alpha)-E(\alpha_0)]/A_{\rm ref}` with a single positive reference area gives the same ranking as total energy.
 
-Inspect the sample statuses and the selected interface. An endpoint minimum may call for finer sampling near that endpoint.
-
-For fixed composition, comparing :math:`[E(\alpha)-E(\alpha_0)]/A_{\rm ref}` in postprocessing with one fixed positive reference area cancels a constant offset. It does not subtract strained-bulk energies.
+Inspect the sample statuses and the selected interface. The minimum is conditional on the sampled path at fixed fractional registry and gap controls. An endpoint minimum may call for finer sampling near that endpoint.
 
 .. _sec-sampling-metropolis-registry-search:
 

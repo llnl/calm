@@ -9,21 +9,19 @@ python 03_build_and_export.py
 python 04_compare_orientations.py
 ```
 
-Run 01–03 to choose and verify one correspondence. For the Pareto
-comparison, run 04 directly. Each file recreates its inputs and works
-alone. Each script sets its inputs at the start of `main()` and writes
-to `outputs/` beside the script. For another run, change `"outputs"` to
-`"outputs-2"` in the `output` path or copy the script to a fresh folder.
-Keep the edited script with the results to record the settings used.
+Run 01–03 to choose and verify a correspondence, or 04 alone to compare
+Pareto fronts. Each script recreates its inputs and writes to a local
+`outputs/` directory. For another run, change `output` in `main()` to
+`"outputs-2"` or copy the script to a fresh folder. Keep it with the results
+as a record of the settings.
 
 ## 01 · Which planes meet?
 
-Use the supplied conventional cells for the Miller indices. Put Cu(100) on
-side A and Ni(110) on side B. Inspect the top and bottom labels before
-choosing shift zero. Each slab has four stacking repeats. Open
-`cu-100/POSCAR` and `ni-110/POSCAR` and their JSON companions. Only these
-inspection copies have 8 Å of extra vacuum per side. The matching inputs
-are prepared separately without added padding.
+Index Cu(100) on side A and Ni(110) on side B in the supplied conventional
+cells. Inspect both faces before choosing shift zero and four stacking
+repeats. Only the inspection files (`cu-100/POSCAR`, `ni-110/POSCAR` and
+their JSON companions) include 8 Å of vacuum per side. Matching uses
+unpadded slabs.
 
 ## 02 · Which repeats follow the surface basis?
 
@@ -95,3 +93,46 @@ Leave the 30-atom decision budget in place.
 
 The [saved study](../with_project/README.md) follows the four-repeat
 28-atom model from lesson 03. See the [manual and downloads](../../sphinx-manual/source/cu-ni.rst).
+
+## Import a bulk and check its axes
+
+Use ASE to read your bulk. Compare the supplied cell with the standardized
+conventional and primitive cells before choosing Miller indices.
+
+```python
+from ase.io import read
+import calm
+
+material = calm.Material.from_ase(read("POSCAR"))
+print(material.to_ase().cell, material.conventional_atoms().cell, material.primitive_atoms().cell)
+cuts = calm.generate_surfaces(material, miller=(1, 0, 0), layers=4)
+for slab in cuts:
+    print(slab.termination_shift, slab.termination_bottom, slab.termination_top)
+```
+
+ASE stores cell vectors as rows. CALM mathematics uses columns and indexes
+the signed normal in the standardized conventional reciprocal basis. Inspect
+both terminations and both periodic contacts after changing the sign or
+thickness. Equal gaps can have different contact chemistry. Check site
+properties separately after generating surfaces. See the [material guide](../../sphinx-manual/source/materials.rst)
+and [ionic interface recipe](../recipes/ionic_interface.py).
+
+## Filter first and verify the handoff
+
+In 04, `sweep.candidates().where(k_b=(None, 5))` retains 65 of 189 matches.
+Calling `.pareto(scope="collection")` on those 65 yields six occurrences.
+Applying the same filter to the original front leaves five.
+
+For two built structures, keep the original order even if a model repeats.
+
+```python
+models = [first, second, first]
+calm.export(models, "batch", metadata="json")
+calm.verify_export("batch", source=models)
+```
+
+The zero-based `output_to_source` array maps species-grouped POSCAR rows
+to original sites. Changing the filename extension still writes POSCAR.
+For Quantum ESPRESSO use ASE's `espresso-in` writer with your own
+pseudopotentials, input settings and k-point grid. Check that writer's
+atom order independently.

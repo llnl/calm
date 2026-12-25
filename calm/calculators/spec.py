@@ -20,6 +20,7 @@ from calm.keys.uid import canonical_json
 from ._typing import JsonDict, JsonValue
 from .exceptions import CalculatorSpecError
 
+_MORSE_NEIGHBORS = "ase.neighborlist.neighbor_list"
 _SPEC_SCHEMA_VERSION = 1
 _DEFAULT_FLOAT_DECIMALS = 12
 _SPEC_FIELDS = frozenset(

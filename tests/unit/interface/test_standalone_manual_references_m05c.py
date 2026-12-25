@@ -591,3 +591,262 @@ def test_manual_relaxed_surface_rejects_wrong_cleavage_origin(interface):
                 reference_evidence=altered,
             ),
         )
+
+
+def test_manual_adhesion_requires_explicit_completion_on_every_member(interface):
+    from dataclasses import replace
+    from calm import manual_reference_energies
+
+    target = relax_interface(interface, calculator=EMT(), fmax=.5, steps=3, relax_cell=False)
+    raw = evaluate_energy(target.require_converged(), calculator=EMT())
+    convention = EnergyConvention("work_of_adhesion_relaxed_surfaces", 2)
+    evidence = _manual_evidence(raw.interface, raw, convention, target)
+    for index, original in enumerate((evidence.interface_relaxation, *evidence.surface_relaxations)):
+        for changes in (
+            {"converged": "False"}, {"converged": 1}, {"converged": "True"}, {"converged": False},
+            {"status": "nonconverged"}, {"cell_fixed": 1}, {"settings": {}},
+            {"settings": {**original["settings"], "relax_cell": 0}},
+            {"max_force_eV_per_A": 1.}, {"termination_reason": "failed"},
+            {"residual_satisfied": False}, {"n_steps": original["settings"]["steps"] + 1},
+            {"max_atomic_force_eV_per_A": 7.}, {"max_optimizer_residual": 7.},
+        ):
+            bad = {**original, **changes}
+            if index:
+                sides = list(evidence.surface_relaxations)
+                sides[index - 1] = bad
+                declaration = replace(evidence, surface_relaxations=tuple(sides))
+            else:
+                declaration = replace(evidence, interface_relaxation=bad)
+            with pytest.raises(ValueError):
+                manual_reference_energies(raw, convention=convention, settings=ReferenceEnergySettings(
+                    surface_a_total_energy_eV=1., surface_b_total_energy_eV=1.,
+                    reference_evidence=declaration,
+                ))
+
+
+@pytest.mark.parametrize("formula", [
+    "interface_excess_strained_bulk", "work_of_separation_unrelaxed_surfaces",
+    "work_of_adhesion_relaxed_surfaces",
+])
+def test_from_ase_builds_verified_manual_evidence_without_reference_calculation(
+    formula, monkeypatch, tmp_path,
+):
+    import calm
+    import numpy as np
+    from ase.build import bulk
+    from ase.optimize import BFGS
+
+    # Use matched cubic lattices so both conventional gradients are independently known.
+    surfaces = [calm.generate_surfaces(
+        bulk(symbol, "fcc", a=4.09, cubic=True), miller=(1, 0, 0), layers=4,
+    ).one() for symbol in ("Ag", "Au")]
+    model = calm.search_interfaces(*surfaces, max_supercell_index=1).require_best().build(
+        gap=2., periodic_gap=2.2, translation=(.3, .4),
+    )
+    pot = calm.Potential("ase", "EMT")
+    uid = pot.identity()["calculator_uid"]
+    conv = EnergyConvention(formula, 2)
+    fixed = RelaxSettings(fmax=.02, steps=180, relax_cell=False)
+    relaxed = formula.startswith("work_of_adhesion")
+    if relaxed:
+        joined = calm.relax_interface(model, potential=pot, settings=fixed)
+        model = joined.require_converged()
+    raw = calm.evaluate_energy(model, potential=pot)
+    cells = []
+    declaration = {}
+    counts = (len(model.side_a_indices), len(model.side_b_indices))
+    if formula.startswith("interface"):
+        cells = [surface.material.conventional_atoms() for surface in surfaces]
+        declaration.update(
+            interface_formula_units=counts, reference_formula_units=tuple(map(len, cells)),
+            source_formula_counts=({47: 1}, {79: 1}), deformation_gradients=(np.eye(3), np.eye(3)),
+        )
+        mu = [EMT().get_potential_energy(c) / len(c) for c in cells]
+        values = dict(bulk_a_eV_per_formula_unit=mu[0], bulk_b_eV_per_formula_unit=mu[1],
+                      n_formula_units_a=counts[0], n_formula_units_b=counts[1])
+        expected = raw.total_energy_eV - np.dot(counts, mu)
+    else:
+        declaration.update(vacuum_padding_A=(10., 10.))
+        for indices in (model.side_a_indices, model.side_b_indices):
+            side = model.to_ase()[indices]
+            z = side.positions[:, 2]
+            side.cell[2] = (0., 0., np.ptp(z) + 20.)
+            z += 10. - z.min()
+            cells.append(side)
+        if relaxed:
+            base = dict(reference_target_interface_id=model.scientific_id, calculator_uid=uid,
+                        settings=fixed.to_dict(), status="completed")
+            initial = tuple(c.copy() for c in cells)
+            records = []
+            for c in cells:
+                c.calc = EMT()
+                ok = BFGS(c, logfile=None).run(fmax=fixed.fmax, steps=fixed.steps)
+                records.append(dict(base, converged=bool(ok), cell_fixed=True))
+            declaration.update(initial_reference_atoms=initial, surface_relaxations=tuple(records),
+                               interface_relaxation=dict(base, converged=joined.converged))
+        totals = [EMT().get_potential_energy(c) for c in cells]
+        values = dict(surface_a_total_energy_eV=totals[0], surface_b_total_energy_eV=totals[1])
+        expected = sum(totals) - raw.total_energy_eV
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("manual ingestion ran a calculator")
+
+    monkeypatch.setattr(EMT, "calculate", forbidden)
+    monkeypatch.setattr(calm, "evaluate_reference_energies", forbidden)
+    options = dict(convention=conv, reference_atoms=tuple(cells), calculator_uid=uid, **declaration)
+    evidence = calm.ManualReferenceEvidence.from_ase(raw, **options)
+    settings = ReferenceEnergySettings(reference_evidence=evidence, **values)
+    refs = calm.manual_reference_energies(raw, convention=conv, settings=settings)
+    result = calm.derive_interfacial_energy(raw, refs, convention=conv)
+    assert result.value_eV_per_A2 == pytest.approx(expected / (2 * model.area_A2))
+    with calm.open_project(tmp_path / "study", potential=pot) as project:
+        project.save(result, name="manual")
+    with calm.open_project(tmp_path / "study", read_only=True) as project:
+        assert project.load("manual").value_J_per_m2 == result.value_J_per_m2
+    altered = cells[0].copy()
+    altered.cell[0, 0] += .01
+    for change in (
+        dict(calculator_uid="other"), dict(reference_atoms=tuple(reversed(cells))),
+        dict(target_structure_fingerprint="stale"), dict(reference_atoms=(altered, cells[1])),
+        dict(reference_geometry_fingerprints=("old", "old")),
+    ):
+        with pytest.raises(ValueError):
+            calm.ManualReferenceEvidence.from_ase(raw, **{**options, **change})
+
+
+@pytest.mark.parametrize("transfer", ["ulp", "center", "poscar", "cell", "order"])
+def test_frozen_reference_geometry_transfer(interface, transfer, tmp_path):
+    import calm
+    import numpy as np
+    from ase.io import read, write
+    from calm.interface.energy.standalone import _structure_fingerprint
+
+    conv = EnergyConvention("work_of_separation_unrelaxed_surfaces", 2)
+    raw = evaluate_energy(interface, calculator=EMT())
+    refs = calm.evaluate_reference_energies(interface, calculator=EMT(), convention=conv)
+    a, b = (ref.atoms for ref in refs.references)
+    if transfer == "ulp":
+        b.cell[2, 2] = np.nextafter(b.cell[2, 2], np.inf)
+    elif transfer == "center":
+        b.center(vacuum=10, axis=2)
+    elif transfer == "poscar":
+        write(tmp_path / "POSCAR", b, format="vasp", direct=True)
+        b = read(tmp_path / "POSCAR", format="vasp")
+    elif transfer == "cell":
+        b.cell[2, 2] += .01
+    else:
+        b = b[::-1]
+    inputs = dict(convention=conv, reference_atoms=(a, b), vacuum_padding_A=(10., 10.),
+                  calculator_uid=raw.calculator_evidence["calculator_uid"])
+
+    def assemble():
+        evidence = ManualReferenceEvidence.from_ase(raw, **inputs)
+        return calm.manual_reference_energies(raw, convention=conv, settings=ReferenceEnergySettings(
+            reference_evidence=evidence, surface_a_total_energy_eV=EMT().get_potential_energy(a),
+            surface_b_total_energy_eV=EMT().get_potential_energy(b),
+        ))
+
+    if transfer in {"cell", "order"}:
+        with pytest.raises(calm.IncompatibleReferenceError, match="intrablock"):
+            assemble()
+        return
+    manual = assemble()
+    assert manual.reference_b.structure_fingerprint == _structure_fingerprint(b)
+    expected = calm.derive_interfacial_energy(raw, refs, convention=conv)
+    result = calm.derive_interfacial_energy(raw, manual, convention=conv)
+    assert result.value_J_per_m2 == pytest.approx(expected.value_J_per_m2, abs=1e-11)
+    with pytest.raises(ValueError, match="fingerprint"):
+        ManualReferenceEvidence.from_ase(
+            raw, **inputs, reference_geometry_fingerprints=(_structure_fingerprint(a), "stale"),
+        )
+
+
+@pytest.mark.parametrize("formula", [
+    "interface_excess_strained_bulk", "work_of_separation_unrelaxed_surfaces",
+    "work_of_adhesion_relaxed_surfaces",
+])
+@pytest.mark.parametrize("side", ["a", "b"])
+def test_manual_energy_scalars_before_conversion_and_after_reopen(
+    interface, formula, side, tmp_path, monkeypatch,
+):
+    from dataclasses import replace
+    import calm
+    import numpy as np
+
+    convention = EnergyConvention(formula, 2)
+    relaxation = None
+    if formula.startswith("work_of_adhesion"):
+        relaxation = relax_interface(
+            interface, calculator=EMT(), fmax=.5, steps=3, relax_cell=False,
+        )
+        interface = relaxation.require_converged()
+    raw = evaluate_energy(interface, calculator=EMT())
+    evidence = _manual_evidence(interface, raw, convention, relaxation)
+    if formula.startswith("interface"):
+        field = f"bulk_{side}_eV_per_formula_unit"
+        counts = evidence.interface_formula_units
+        settings = ReferenceEnergySettings(
+            bulk_a_eV_per_formula_unit=0., bulk_b_eV_per_formula_unit=0.,
+            n_formula_units_a=counts[0], n_formula_units_b=counts[1], reference_evidence=evidence,
+        )
+    else:
+        field = f"surface_{side}_total_energy_eV"
+        settings = ReferenceEnergySettings(
+            surface_a_total_energy_eV=0., surface_b_total_energy_eV=0., reference_evidence=evidence,
+        )
+
+    def assemble(number):
+        return calm.manual_reference_energies(
+            raw, convention=convention, settings=replace(settings, **{field: number}),
+        )
+
+    for value in (False, True, np.bool_(False), np.bool_(True), "0", [1.], np.array([1.]),
+                  np.array(1.), 1j, np.inf, -np.inf, np.nan):
+        with pytest.raises(ValueError, match=field):
+            assemble(value)
+    for number in (0, 1., -2.5, np.int32(1), np.float32(-1.), np.float64(0.)):
+        refs = assemble(number)
+        calm.derive_interfacial_energy(raw, refs, convention=convention)
+    # Re-create an old retained declaration with an exact Boolean behind numeric zero.
+    path = tmp_path / "history"
+    potential = calm.Potential("ase", "EMT")
+    with monkeypatch.context() as legacy:
+        legacy.setattr(ReferenceEnergySettings, "_finite", staticmethod(lambda v, *, name: float(v)))
+        bad = assemble(np.bool_(False) if side == "a" else False)
+        result = calm.derive_interfacial_energy(raw, bad, convention=convention)
+        with calm.open_project(path, potential=potential) as project:
+            project.save(result, name="old")
+            manifest = project.export_manifest(tmp_path / "legacy.jsonl", result="old")
+    with pytest.raises(ValueError, match=field):
+        calm.derive_interfacial_energy(raw, bad, convention=convention)
+    with pytest.raises(ValueError, match=field):
+        calm.verify_manifest(manifest, potential=potential)
+    with calm.open_project(path, create=False) as project:
+        with pytest.raises(calm.ProjectPersistenceError, match=field):
+            project.load("old")
+        row, = project.results().where("name", "==", "old").page()
+        assert row.details["value_J_per_m2"] is None
+        assert row.details["comparison_group"] is None
+        with pytest.raises((ValueError, calm.ProjectPersistenceError), match=field):
+            project.save(bad, name="invalid")
+        assert "invalid" not in project.names()
+        project.save(refs, name="zero")
+    with calm.open_project(path, read_only=True) as project:
+        assert project.load("zero").reference_a.total_energy_eV == 0.
+
+
+def test_joined_energy_cannot_persist_a_boolean(interface, tmp_path):
+    from dataclasses import replace
+    import numpy as np
+    import calm
+
+    raw = evaluate_energy(interface, calculator=EMT())
+    with calm.open_project(tmp_path / "study", potential=calm.Potential("ase", "EMT")) as project:
+        for flag in (False, np.bool_(True)):
+            with pytest.raises(ValueError, match="real numeric"):
+                replace(raw, total_energy_eV=flag)
+            invalid = replace(raw)
+            object.__setattr__(invalid, "total_energy_eV", flag)
+            with pytest.raises((ValueError, calm.ProjectPersistenceError), match="real numeric"):
+                project.save(invalid, name="invalid")
+        assert "invalid" not in project.names()

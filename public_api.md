@@ -1,55 +1,68 @@
 # CALM public API
 
-Use `import calm` for standalone science and optional snapshot management.
-`calm.types` supplies stable supporting annotations and evidence types, not a
-second workflow API. Read and write external atomistic structures with ASE.
-Call [`characterize()`](sphinx-manual/source/materials.rst#characterize-a-material-or-slab)
-on a material, surface, surface collection or interface for structural descriptors.
-Choose [optimization retention](sphinx-manual/source/projects.rst#choose-how-much-optimization-detail-to-keep)
-before execution. Read available final properties and history from `result.retained`.
-Use [`calm.export()`](sphinx-manual/source/exports.rst#export-files) for a structure,
-an ordered batch, a figure or a CSV table. Check a POSCAR against its source
-with `calm.verify_export(path, source=model)`.
-[Check reproducibility](sphinx-manual/source/exports.rst#check-reproducibility) with
-`project.export_manifest()` and `calm.verify_manifest()`.
+Use `import calm` for standalone science and optional snapshot management. See the
+[API reference](sphinx-manual/source/api.rst) for signatures and result
+attributes. `calm.types` provides annotations and evidence types.
 
-[Plot scientific observations](sphinx-manual/source/plotting.rst#plot-scientific-observations)
-with `calm.plot()` or the object's `plot()` method.
+Read and write external structures with ASE. For structural descriptors,
+call [`characterize()`](sphinx-manual/source/materials.rst#characterize-a-material-or-slab)
+on a material, surface, surface collection or interface. Choose
+[optimization retention](sphinx-manual/source/projects.rst#choose-how-much-optimization-detail-to-keep)
+before calculating. Inspect final properties and history in `result.retained`.
 
-Create a geometry-only project with `calm.open_project(path)` or bind one
-potential at creation with `calm.open_project(path, potential=potential)`.
-Reopening by path preserves the original scope in `project.potential`.
-For [individual calculations](sphinx-manual/source/exports.rst#reuse-a-verified-calculation),
-`project.calculate()` uses that potential and supports opt-in reuse.
-Use `create=False` to reopen an existing project for writing. Check prerequisites
-with `project.require("pick", "built")`. Extend named orientation searches with
-`project.orientations("cu-ni").extend(pairs)` and compare an explicit population
-with `project.compare_searches(names)`. See the [Cu/Ni lessons](sphinx-manual/source/cu-ni.rst).
-Use `project.plan_refinement()` to review exact occurrences and effective
-registry seeds before building. Save the approved plan and call
-`project.progress("approved", include_results=True)` for the stage references,
-last attempts and measured energies from one committed view. Check reuse
-with `project.check_reuse()` before resuming. Use `project.revise_refinement()`
-to preview a new relaxation budget for selected positions.
-Start with `project.summary()` and a paged inventory such as `project.searches()`.
-Use [scientific queries](sphinx-manual/source/queries.rst#query-a-study) to filter, group,
-sort and limit rows. Choose a search or an explicit aggregate for ranks.
-Save an inventory with `project.save(query, name="low-strain")` and use
-`project.load("low-strain")` for a fresh view of the current project.
-Keep the exact matches with `project.create_selection("shortlist", query)`.
+Filter the eligible population before computing its Pareto front with
+`sweep.candidates().where(k_b=(None, 5)).pareto(scope="collection")`.
+[Plot](sphinx-manual/source/plotting.rst#plot-scientific-observations)
+a search with `calm.plot(search)` or a pooled population with
+`sweep.plot(pairs)` or `comparison.plot()`. For named searches,
+`view = comparison.where(k_b=(None, 5)).plot()` recomputes the front
+over eligible rows. Save selected occurrences with `view.save_selection(project, "ties")`.
+
+## Working with a project
+
+Create a geometry project with `calm.open_project(path)` or bind a potential
+at creation with `calm.open_project(path, potential=potential)`. Reopening
+preserves `project.potential`. Use `create=False` for an existing writable
+project or `read_only=True` for inspection. Opening a handle starts no
+recording. Incompatible legacy directories remain unchanged.
+
+Check inputs with `project.require("pick", "built")`. The [Cu/Ni lessons](sphinx-manual/source/cu-ni.rst)
+extend a study with `project.orientations("cu-ni").extend(pairs)` and
+compare saved searches with `project.compare_searches(names)`.
+
+Start with `project.summary()` and `project.searches()`.
+[Queries](sphinx-manual/source/queries.rst#query-a-study) filter, group,
+sort and limit rows. Rank requires a search or explicit aggregate.
+Save a query with `project.save(query, name="low-strain")`.
+`project.load("low-strain")` evaluates it against the current project.
+To freeze the matches, use `project.create_selection("shortlist", query)`.
 For [dynamic selections](sphinx-manual/source/queries.rst#save-a-fixed-or-dynamic-selection),
-pass `dynamic=True` and use `selection.refresh(name="shortlist-2")` to
-save a new evaluation while retaining the original membership.
-Inspect space and dependencies with [a cleanup preview](sphinx-manual/source/maintenance.rst#review-and-reclaim-project-space).
-Applying the preview permanently retires the requested names.
-A `calm.Project` supports immutable names, save/load, lineage, history,
-queries and selections. It rejects incompatible legacy project directories
-without migrating them.
-Use `calm.open_project(path, read_only=True)` to inspect an existing project
-without allowing writes. Opening a handle never starts recording.
-Calculators, project persistence, and table conversion are only needed for
-workflows that request them. The [API reference](sphinx-manual/source/api.rst)
-provides signatures and result attributes.
+pass `dynamic=True` and call `selection.refresh(name="shortlist-2")`
+to preserve both evaluations.
+
+[Individual calculations](sphinx-manual/source/exports.rst#reuse-a-verified-calculation)
+use `project.calculate()` with the bound potential and opt-in reuse.
+Review occurrences and registry seeds with `project.plan_refinement()`.
+Save the approved plan, then inspect stage references, attempts and energies
+in one committed view with `project.progress("approved", include_results=True)`.
+Check `project.check_reuse()` before resuming. Preview a revised relaxation
+budget for selected positions with `project.revise_refinement()`.
+
+Check strained-bulk references with
+`refs.require_source(relaxation, convention=conv, calculator_uid=uid)`.
+For relaxed surfaces, include the requested vacuum and surface relaxation
+settings. Verify the provider separately.
+
+## Export and verification
+
+[`calm.export()`](sphinx-manual/source/exports.rst#export-files) writes
+structures, ordered batches, figures and CSV tables. Check a POSCAR with
+`calm.verify_export(path, source=model)` or a batch with
+`calm.verify_export(directory, source=models)`.
+[Check reproducibility](sphinx-manual/source/exports.rst#check-reproducibility)
+with `project.export_manifest()` and `calm.verify_manifest()`.
+Use a [cleanup preview](sphinx-manual/source/maintenance.rst#review-and-reclaim-project-space)
+to inspect space and dependencies before permanently retiring names.
 
 ## Canonical imports
 
@@ -67,7 +80,7 @@ provides signatures and result attributes.
 | calm.Surface | class | results | A realized, detached finite slab derived from one bulk ``Material``. |
 | calm.SurfaceCollection | class | results | Small immutable ordered result sequence from surface generation. |
 | calm.preview_thickness | function | science | Compare finite, exactly closing and shared slab sizes for each registered cut. |
-| calm.generate_surfaces | function | science | Generate every baseline decorated termination as standalone surfaces. |
+| calm.generate_surfaces | function | science | Generate distinct terminations or select an empty gap by `cut_phase` in the standardized conventional cell. |
 | calm.search_interfaces | function | science | Search two ordered Surface snapshots using CALM's coupled-v2 kernel. |
 | calm.search_orientations | function | science | Search an ordered list of Miller pairs or the product of two Miller lists. |
 | calm.OrientationSweep | class | results | Inspect ordered pair outcomes and compare retained matches across orientations. |
@@ -78,7 +91,7 @@ provides signatures and result attributes.
 | calm.SearchSettings | class | inputs | Control deterministic interface-superlattice search and admissibility. |
 | calm.StrainPartitionSettings | class | inputs | Control authoritative strain-partition scanning and objective selection. |
 | calm.StrainPartitionScan | class | results | Store ordered standalone strain-partition samples, including sampled states, failures, effective settings, and deterministic best-state selection. |
-| calm.scan_strain_partition | function | science | Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface. |
+| calm.scan_strain_partition | function | science | Evaluate total energy, raw density or two-contact strained-bulk excess across geodesic strain partitions of one interface. |
 | calm.BuildSettings | class | inputs | Control periodic bicrystal construction with two normal contact gaps. |
 | calm.RegistrySettings | class | inputs | Control deterministic in-plane registry refinement. |
 | calm.RegistrySearchResult | class | results | Store standalone registry-search samples, objective evidence, effective seed, and selected interface. |
@@ -110,7 +123,7 @@ provides signatures and result attributes.
 | calm.UnsupportedReferenceWorkflowError | class | errors | Report a thermodynamic reference workflow that CALM does not implement. |
 | calm.tutorial_structure | function | utilities | Load one package-owned structure used by the public tutorials. |
 | calm.read_export_metadata | function | utilities | Read a CALM JSON or YAML export companion. |
-| calm.verify_export | function | utilities | Verify a POSCAR and its companion against the exact source. |
+| calm.verify_export | function | utilities | Verify a POSCAR or ordered batch and its metadata against the exact sources. |
 | calm.export | function | utilities | Write structures, figures and CSV tables with optional metadata and project tracking. |
 | calm.verify_manifest | function | utilities | Check a manifest against local software, calculator settings and file checksums. |
 | calm.set_verbosity | function | utilities | Set the default console feedback for subsequent CALM operations. |

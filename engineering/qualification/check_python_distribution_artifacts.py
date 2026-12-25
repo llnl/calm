@@ -360,16 +360,16 @@ def _metadata(
     ]
     if sorted(minors) != ["3.11", "3.12"]:
         errors.append(f"{label} must classify only Python 3.11 and 3.12")
-    science = message.get_all("Provides-Extra", []).count("science")
+    if any(extra.lower() == "science" for extra in message.get_all("Provides-Extra", [])):
+        errors.append(f"{label} must omit the retired science extra")
     spglib = [
         value for value in message.get_all("Requires-Dist", [])
         if re.match(r"spglib\b", value, re.IGNORECASE)
     ]
-    if science != 1 or len(spglib) != 1 or not re.fullmatch(
-        r"""spglib\s*==\s*2\.8\.0\s*;\s*extra\s*==\s*(['"])science\1""",
-        spglib[0], re.IGNORECASE,
+    if len(spglib) != 1 or not re.fullmatch(
+        r"spglib\s*==\s*2\.8\.0", spglib[0], re.IGNORECASE,
     ):
-        errors.append(f"{label} must require spglib==2.8.0 only for the science extra")
+        errors.append(f"{label} must require spglib==2.8.0 unconditionally")
     if message.get_all("License"):
         errors.append(f"{label} must omit the deprecated License header")
     expected_expression = license_policy.get("expression")
@@ -549,7 +549,9 @@ def _validate_sdist(
 ) -> dict[str, Any]:
     name = str(project.get("name", ""))
     version = str(project.get("version", ""))
-    expected_root = f"{name.replace('_', '-')}-{version}"
+    normalized_name = _normalized_distribution_name(name)
+    egg_info = f"{normalized_name}.egg-info"
+    expected_root = f"{normalized_name}-{version}"
     expected_filename = f"{expected_root}.tar.gz"
     if path.name != expected_filename:
         errors.append(
@@ -640,11 +642,11 @@ def _validate_sdist(
             observed_egg_info_files = {
                 relative.split("/", 1)[1]
                 for relative, member in relative_members.items()
-                if member.isfile() and relative.startswith("calm.egg-info/")
+                if member.isfile() and relative.startswith(f"{egg_info}/")
             }
             if observed_egg_info_files != egg_info_files:
                 errors.append(
-                    "sdist calm.egg-info files must be exactly "
+                    f"sdist {egg_info} files must be exactly "
                     f"{sorted(egg_info_files)}, observed "
                     f"{sorted(observed_egg_info_files)}"
                 )
@@ -658,7 +660,7 @@ def _validate_sdist(
                     errors.append(f"sdist source bytes differ from repository: {relative}")
 
             pkg_info = relative_members.get("PKG-INFO")
-            egg_pkg_info = relative_members.get("calm.egg-info/PKG-INFO")
+            egg_pkg_info = relative_members.get(f"{egg_info}/PKG-INFO")
             if pkg_info is not None and pkg_info.isfile():
                 root_metadata = _tar_file_bytes(archive, pkg_info)
                 _metadata(
@@ -671,22 +673,22 @@ def _validate_sdist(
                 if egg_pkg_info is not None and egg_pkg_info.isfile():
                     if _tar_file_bytes(archive, egg_pkg_info) != root_metadata:
                         errors.append(
-                            "sdist root and calm.egg-info PKG-INFO must match"
+                            f"sdist root and {egg_info} PKG-INFO must match"
                         )
 
-            top_level = relative_members.get("calm.egg-info/top_level.txt")
+            top_level = relative_members.get(f"{egg_info}/top_level.txt")
             if top_level is not None and top_level.isfile():
                 if _tar_file_bytes(archive, top_level) != b"calm\n":
                     errors.append(
-                        "sdist calm.egg-info/top_level.txt must contain exactly "
+                        f"sdist {egg_info}/top_level.txt must contain exactly "
                         "'calm\\n'"
                     )
 
-            entry = relative_members.get("calm.egg-info/entry_points.txt")
+            entry = relative_members.get(f"{egg_info}/entry_points.txt")
             if entry is None or not entry.isfile() or _tar_file_bytes(archive, entry) != _ENTRY_POINTS:
                 errors.append(f"sdist entry_points.txt must define only calm = {_CLI_TARGET}")
 
-            sources = relative_members.get("calm.egg-info/SOURCES.txt")
+            sources = relative_members.get(f"{egg_info}/SOURCES.txt")
             if sources is not None and sources.isfile():
                 try:
                     source_lines = _tar_file_bytes(archive, sources).decode("utf-8").splitlines()
@@ -697,7 +699,7 @@ def _validate_sdist(
                         source_root_files
                         | tracked_package_files
                         | {
-                            f"calm.egg-info/{filename}"
+                            f"{egg_info}/{filename}"
                             for filename in egg_info_files
                         }
                     )

@@ -1,7 +1,7 @@
 Interfacial energy and adhesion
 ===============================
 
-For a runnable example, see :doc:`the Cu/Ni adhesion calculation <adhesion>`. The API entry for :ref:`EnergyConvention <sec-energy-api-energyconvention>` lists the corresponding inputs or result fields.
+For runnable examples, compare :ref:`adhesion and interfacial energy for the same 28-atom cell <sec-cu-ni-interfacial-energy>` or follow :doc:`the Cu/Ni adhesion calculation <adhesion>`. The API entry for :ref:`EnergyConvention <sec-energy-api-energyconvention>` lists the corresponding inputs or result fields.
 
 The total energy belongs to the entire periodic bicrystal. An interfacial quantity measures the energy difference between that cell and a specified reference containing the same atoms.
 
@@ -189,7 +189,7 @@ CALM reports energy densities in eV/Å² and, where provided, J/m² using
 A calculated energy cycle
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For actual energies we use the :doc:`Cu/Ni tutorial <adhesion>` with ASE EMT. It evaluates adhesion. We also evaluated strained bulk and frozen cleavage on the same relaxed Cu/Ni target with that calculator. The following totals and areas apply only to Cu/Ni.
+For actual energies we use the :doc:`Cu/Ni tutorial <adhesion>` with ASE EMT. It evaluates adhesion. We also evaluated strained bulk and frozen cleavage on the same relaxed Cu/Ni target with that calculator. The following totals and areas apply to Cu(100)/Ni(100). The :ref:`numbered lessons <sec-cu-ni-interfacial-energy>` use Cu(100)/Ni(110) and a different area.
 
 .. figure:: _static/figures/understand/cu-ni-reference-states.svg
    :alt: The relaxed joined Cu/Ni cell is compared with strained bulk Cu and Ni, freshly cleaved slabs and independently relaxed slabs. Both slabs contract upon relaxation.

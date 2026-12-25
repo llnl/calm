@@ -1,11 +1,12 @@
 """Candidate tables and population selection shared by the manuscript scripts."""
 
 import csv
+import re
 from math import isclose, sqrt
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from calm import CandidateCollection, InterfaceSearchResult, open_project
+from calm import InterfaceSearchResult, UnsupportedOperationError, open_project
 
 WORKFLOW_PREFIX = "lif-li2o-refine-relax-eps020-all-periodic-v2"
 PLAN_NAME = f"{WORKFLOW_PREFIX}-plan"
@@ -111,66 +112,114 @@ def load_search(project, name, *, names=None):
 
 
 def require_full_population(search, name):
-    if not isinstance(search, InterfaceSearchResult) or not search.complete:
-        raise RuntimeError(f"Snapshot {name!r} is not a complete interface search.")
-    if len(search.candidates) != search.n_admitted:
-        raise RuntimeError(
-            f"Search {name!r} retained {len(search.candidates)} of {search.n_admitted} "
-            "admitted candidates. Increase max_candidates before analysis."
-        )
+    if not isinstance(search, InterfaceSearchResult):
+        raise RuntimeError(f"Snapshot {name!r} is not an interface search.")
+    try:
+        search.require_complete()
+    except UnsupportedOperationError as error:
+        raise RuntimeError(f"Search {name!r} retained {search.n_retained} of {search.n_admitted}. {error}") from error
 
 
-def candidate_rows(project, name, search, candidates=None, *, detailed=True):
-    return candidate_data(name, project.lineage(name).root_content_id,
-                          search.candidates if candidates is None else candidates, detailed=detailed)
-
-
-def candidate_data(name, search_id, candidates, *, detailed=True):
-    rows = []
-    for candidate in candidates:
-        e1, e2 = map(float, candidate.principal_strains)
-        row = candidate.to_dict() if detailed else {
-            **candidate.metrics,
-            "rank": candidate.rank,
-            "score": candidate.score,
-            "is_pareto": candidate.is_pareto,
-            "pareto_rank": candidate.pareto_rank,
-        }
-        rows.append({
-            **row,
-            "search_name": name,
-            "search_uid": search_id,
-            "scientific_id": candidate.scientific_id,
-            "occurrence_id": candidate.occurrence_id,
-            "candidate_uid": candidate.occurrence_id,
-            "candidate_id": candidate.occurrence_id[-16:],
-            "n_atoms_estimate": candidate.n_atoms_estimate,
-            "max_principal_strain": candidate.max_principal_strain,
-            "strain_norm": candidate.strain_norm,
-            "isotropic_strain_norm": abs(e1 + e2) / sqrt(2.0),
-            "deviatoric_strain_norm": abs(e1 - e2) / sqrt(2.0),
-            "d_cell": candidate.d_cell,
-        })
+def candidate_rows(project, name, *, details=None):
+    """Project one search in original rank order, keeping display labels separate."""
+    query = project.candidates(search=name, occurrences=True).order_by("rank")
+    rows = query.to_rows()
+    for row in rows:
+        occurrence = row["occurrence_id"]
+        row.update(search_name=name, candidate_uid=occurrence, candidate_label=occurrence[-16:],
+                   candidate_snapshot_uid=row["content_id"])
+    if details is not None:
+        for row, candidate in zip(rows, details, strict=True):
+            if row["occurrence_id"] != candidate.occurrence_id:
+                raise ValueError(f"Candidate order differs from {name}.")
+            row.update(candidate.to_dict())
     return rows
 
 
-def global_pareto(rows, searches):
-    """Select on atom count and lattice distance before projecting onto other axes."""
+def compact_hkl(miller: tuple[int, int, int]) -> str:
+    """Return a compact Miller label such as ``100`` or ``111``."""
+
+    return "".join(str(value) for value in miller)
+
+
+def candidate_metadata(row, orientations):
+    """Return plotting and provenance metadata for one selected candidate."""
+
+    name = str(row["search_name"])
+    miller_a, miller_b = orientations
+    return {
+        "candidate_key": row["candidate_key"],
+        "candidate_label": row["candidate_label"],
+        "candidate_uid": row["occurrence_id"],
+        "candidate_snapshot_uid": row["candidate_snapshot_uid"],
+        "scientific_id": row["scientific_id"],
+        "search_uid": row["search_uid"],
+        "search_name": name,
+        "lif_surface": f"({compact_hkl(miller_a)})",
+        "li2o_surface": f"({compact_hkl(miller_b)})",
+        "lif_miller": compact_hkl(miller_a),
+        "li2o_miller": compact_hkl(miller_b),
+        "analysis_cohort": row.get("analysis_cohort"),
+        **{k: row[k] for k in ("pooled_pareto", "pooled_rank", "pooled_population_size", "max_k_b") if k in row},
+        "n_atoms_estimate": int(row["n_atoms_estimate"]),
+        "strain_norm": float(row["strain_norm"]),
+        "isotropic_strain_norm": float(row["isotropic_strain_norm"]),
+        "deviatoric_strain_norm": float(row["deviatoric_strain_norm"]),
+        "max_abs_principal_log_strain": row["max_principal_strain"],
+    }
+
+
+def position_data(position, orientations):
+    """Format one committed position, checking the ordered cuts before labeling it."""
+    candidate = position["candidate"]
+    name = position["search_name"]
+    surfaces = candidate.surface_a, candidate.surface_b
+    cuts = tuple(tuple(s.generation.get("requested_miller", s.miller)) for s in surfaces)
+    if cuts != orientations:
+        raise ValueError(f"Saved cut does not match the declared orientation in {name}.")
+    e1, e2 = map(float, candidate.principal_strains)
+    # Display annotations belong to the approved position, never to the local search.
+    # Older or hand-written labels may contain no cohort information.
+    _, _, annotation = position["label"].partition("--cohort-")
+    cohort, _, pool = annotation.partition("--")
+    row = dict(candidate.to_dict(), analysis_cohort=cohort or None, search_name=name,
+               search_uid=position["search_uid"], candidate_uid=candidate.occurrence_id,
+               candidate_label=candidate.occurrence_id[-16:], candidate_snapshot_uid=position["candidate_id"],
+               isotropic_strain_norm=abs(e1 + e2) / sqrt(2.0),
+               deviatoric_strain_norm=abs(e1 - e2) / sqrt(2.0))
+    if cohort == "global_pareto":
+        match = re.fullmatch(r"kb-(all|[0-9]+)-rank-([0-9]+)-of-([0-9]+)", pool)
+        if match:
+            limit, rank, size = match.groups()
+            row.update(pooled_pareto=True, pooled_rank=int(rank), pooled_population_size=int(size),
+                       max_k_b=None if limit == "all" else int(limit))
+    return row
+
+
+def comparison_front(project, names, *, max_k_b=None):
+    """Apply any secondary bound to the entire declared population before pooling."""
+    comparison = project.compare_searches(list(names))
+    if max_k_b is None:
+        return comparison.pareto()
+    eligible = comparison.candidates.where(k_b=(None, max_k_b))
+    return eligible.pareto(scope="collection")
+
+
+def global_pareto(rows, front):
+    """Order an already computed size/distance front for the manuscript."""
     metadata = {row["occurrence_id"]: row for row in rows}
-    members = [candidate for search in searches.values() for candidate in search]
-    if len(members) != len(metadata) or {c.occurrence_id for c in members} != metadata.keys():
+    if len(metadata) != len(rows):
         raise ValueError("Expected one row for every retained occurrence.")
-    front = CandidateCollection(members).pareto(scope="collection")
     evidence = {r["occurrence_id"]: r for r in front.to_rows()}
     ordered = sorted(front, key=lambda c: (c.n_atoms, c.pareto_d_cell_key, c.occurrence_id))
     result = []
     for rank, candidate in enumerate(ordered):
         row = evidence[candidate.occurrence_id]
-        result.append({**metadata[candidate.occurrence_id], "is_pareto": True, "pareto_rank": rank,
-                       "pareto_policy": row["selection_policy"],
-                       "pareto_policy_version": row["selection_policy_version"],
-                       "pareto_population_scope": "current_collection_population",
-                       "pareto_population_size": row["selection_population_size"],
+        result.append({**metadata[candidate.occurrence_id], "pooled_pareto": True, "pooled_rank": rank,
+                       "pooled_policy": row["selection_policy"],
+                       "pooled_policy_version": row["selection_policy_version"],
+                       "pooled_population_scope": "current_collection_population",
+                       "pooled_population_size": row["selection_population_size"],
                        "pareto_d_cell_key": candidate.pareto_d_cell_key})
     return result
 
@@ -188,9 +237,20 @@ def scatter_panel(rows, styles, *, x, y, figsize, alpha, size):
 
 
 def strain_table(uid, name, scan):
-    return [dict(row, strain_snapshot_name=name, strain_snapshot_uid=uid,
-                 potential_energy_density_eV_per_A2=row["objective_value"])
-            for row in scan.to_rows()]
+    rows = [dict(row, strain_snapshot_name=name, strain_snapshot_uid=uid) for row in scan.to_rows()]
+    if scan.objective == "potential_energy_density_eV_per_A2":
+        for row in rows:
+            row[scan.objective] = row["objective_value"]
+    return rows
+
+
+def strain_plot_label(rows):
+    objectives = {(row["objective"], row["objective_units"]) for row in rows}
+    if objectives == {("total_energy_eV", "eV")}:
+        return "Total energy above minimum (meV)"
+    if objectives == {("potential_energy_density_eV_per_A2", "eV/angstrom^2")}:
+        return "Raw energy density above minimum (meV/Å²)"
+    raise ValueError("Plot completed strain scans with one common objective and its recorded units.")
 
 
 def registry_tables(uid, name, registry):

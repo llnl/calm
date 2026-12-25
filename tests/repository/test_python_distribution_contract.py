@@ -56,7 +56,7 @@ def test_distribution_contract_owns_profiles_and_mit_license_status() -> None:
         ["include", "README.md"],
         ["prune", "tests"],
     ]
-    assert payload["sdist"]["root_directories"] == ["calm", "calm.egg-info"]
+    assert payload["sdist"]["root_directories"] == ["calm", "calm_interface.egg-info"]
     assert payload["sdist"]["source_root_files"] == [
         "LICENSE",
         "MANIFEST.in",
@@ -105,7 +105,7 @@ def test_project_and_conda_metadata_publish_the_same_mit_license() -> None:
     assert "licensed under the mit license" in conda_readme.lower()
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "is licensed under the mit license" in readme.lower()
+    assert "CALM is distributed under the terms of the [MIT License](LICENSE)." in readme
     assert (ROOT / "LICENSE").is_file()
     assert (ROOT / "NOTICE").is_file()
 
@@ -159,7 +159,7 @@ def test_ci_cleans_build_outputs_and_checks_contents_before_twine() -> None:
 
     for job in ("build:dist", "dist:release"):
         body = _job_body(text, job)
-        assert "rm -rf build dist calm.egg-info" in body
+        assert "rm -rf build dist calm_interface.egg-info" in body
         for command in (static, build, artifact, twine):
             assert command in body
         assert body.index(static) < body.index(build)

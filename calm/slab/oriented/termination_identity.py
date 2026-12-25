@@ -10,10 +10,16 @@ from typing import Iterable, Sequence
 
 import numpy as np
 
+from calm.slab.oriented._layer_partition import layer_roundoff_A
 from calm.symmetry.surface_group import validate_surface_symmetry_group_2d
 
 TERMINATION_IDENTITY_VERSION = 2
-TERMINATION_IDENTITY_SCHEME = "decorated_periodic_halfspace_v2"
+STACKING_IMAGE_IDENTITY_VERSION = 3
+PLANAR_LAYER_TOLERANCE_FRAC = 1e-12
+SUPPORTED_TERMINATION_IDENTITY_VERSIONS = (
+    TERMINATION_IDENTITY_VERSION,
+    STACKING_IMAGE_IDENTITY_VERSION,
+)
 
 
 @dataclass(frozen=True)
@@ -34,6 +40,7 @@ class DecoratedPeriodicLayer:
     composition: str
     stoichiometry: tuple[tuple[str, int], ...]
     atoms: tuple[DecoratedLayerAtom, ...]
+    normal_bounds_frac: tuple[float, float] = (0.0, 0.0)
 
 
 @dataclass(frozen=True)
@@ -263,15 +270,17 @@ def canonical_halfspace_signature(
 def _identity_payload(
     signature: tuple,
     *,
+    version: int,
     orientation: str,
     layer_tolerance_A: float,
     position_tolerance_frac: float,
     stacking_tolerance_frac: float,
     translation_order: int,
 ) -> dict[str, object]:
+    scheme = f"decorated_periodic_halfspace_v{version}"
     canonical = {
-        "scheme": TERMINATION_IDENTITY_SCHEME,
-        "version": TERMINATION_IDENTITY_VERSION,
+        "scheme": scheme,
+        "version": version,
         "orientation": str(orientation),
         "layer_tolerance_A": format(float(layer_tolerance_A), ".17g"),
         "position_tolerance_frac": format(
@@ -292,20 +301,22 @@ def _identity_payload(
         sort_keys=True,
     ).encode("ascii")
     return {
-        "version": TERMINATION_IDENTITY_VERSION,
-        "scheme": TERMINATION_IDENTITY_SCHEME,
+        "version": version,
+        "scheme": scheme,
         "orientation": str(orientation),
         "digest": f"sha256:{sha256(encoded).hexdigest()}",
     }
 
 
 def _pair_identity(
+    version: int,
     top_identity: dict[str, object],
     bottom_identity: dict[str, object],
 ) -> dict[str, object]:
+    scheme = f"ordered_termination_pair_v{version}"
     payload = {
-        "version": TERMINATION_IDENTITY_VERSION,
-        "scheme": "ordered_termination_pair_v2",
+        "version": version,
+        "scheme": scheme,
         "top": top_identity,
         "bottom": bottom_identity,
     }
@@ -316,8 +327,8 @@ def _pair_identity(
         sort_keys=True,
     ).encode("ascii")
     return {
-        "version": TERMINATION_IDENTITY_VERSION,
-        "scheme": "ordered_termination_pair_v2",
+        "version": version,
+        "scheme": scheme,
         "digest": f"sha256:{sha256(encoded).hexdigest()}",
     }
 
@@ -325,11 +336,21 @@ def _pair_identity(
 def _cut_above_layer(
     layers: Sequence[DecoratedPeriodicLayer],
     root_index: int,
+    period_A: float,
 ) -> float:
-    current = _wrap_unit(layers[root_index].phase)
-    following = _wrap_unit(layers[(root_index + 1) % len(layers)].phase)
-    gap = (following - current) % 1.0
-    return _wrap_unit(current + 0.5 * (gap if gap > 0.0 else 1.0))
+    layer = layers[root_index]
+    following = layers[(root_index + 1) % len(layers)]
+    current = _wrap_unit(layer.phase)
+    gap = (_wrap_unit(following.phase) - current) % 1.0 or 1.0
+    cut = 0.5 * gap
+    lower = layer.normal_bounds_frac[1]
+    upper = gap + following.normal_bounds_frac[0]
+    # A midpoint between the mean heights can fall inside a thick group.
+    # Preserve it when it lies in the open gap between the actual sites.
+    margin = layer_roundoff_A(period_A) / period_A
+    if not lower + margin < cut < upper - margin:
+        cut = 0.5 * (lower + upper)
+    return _wrap_unit(current + cut)
 
 
 def enumerate_decorated_termination_classes(
@@ -343,6 +364,7 @@ def enumerate_decorated_termination_classes(
     position_tolerance_frac: float = 1e-6,
     stacking_tolerance_frac: float = 1e-8,
     max_stacking_order: int = 96,
+    root_layer_index: int | None = None,
 ) -> tuple[DecoratedTerminationClass, ...]:
     """Enumerate unique ideal bulk-truncation classes."""
 
@@ -375,6 +397,20 @@ def enumerate_decorated_termination_classes(
         tolerance=stacking_tol,
         max_order=max_stacking_order,
     )
+    # A tilted stacking step changes the decoration of a layer that spans
+    # distinct heights unless all sites are projected in a common layer image.
+    # Explicit oblique cuts always use the corrected image convention.
+    # Keep the existing namespace for ordinary planar cuts and normal repeats.
+    version = (
+        STACKING_IMAGE_IDENTITY_VERSION
+        if order > 1 and (
+            root_layer_index is not None or any(
+                layer.normal_bounds_frac[1] - layer.normal_bounds_frac[0] > PLANAR_LAYER_TOLERANCE_FRAC
+                for layer in ordered_layers
+            )
+        )
+        else TERMINATION_IDENTITY_VERSION
+    )
     operations = normalize_surface_operations(symmetry_operations)
     expanded = _expanded_period(
         ordered_layers,
@@ -383,7 +419,8 @@ def enumerate_decorated_termination_classes(
         normal_period_A=period_A,
     )
     grouped: dict[tuple, list[int]] = {}
-    for root_index in range(len(ordered_layers)):
+    roots = range(len(ordered_layers)) if root_layer_index is None else (root_layer_index,)
+    for root_index in roots:
         signature = canonical_halfspace_signature(
             expanded,
             root_index=root_index,
@@ -416,6 +453,7 @@ def enumerate_decorated_termination_classes(
         )
         top_identity = _identity_payload(
             top_signature,
+            version=version,
             orientation="plus_surface_normal",
             layer_tolerance_A=layer_tol,
             position_tolerance_frac=position_tol,
@@ -424,6 +462,7 @@ def enumerate_decorated_termination_classes(
         )
         bottom_identity = _identity_payload(
             bottom_signature,
+            version=version,
             orientation="minus_surface_normal",
             layer_tolerance_A=layer_tol,
             position_tolerance_frac=position_tol,
@@ -437,10 +476,11 @@ def enumerate_decorated_termination_classes(
                 cut_fractional=_cut_above_layer(
                     ordered_layers,
                     representative,
+                    period_A,
                 ),
                 top_identity=top_identity,
                 bottom_identity=bottom_identity,
-                pair_identity=_pair_identity(top_identity, bottom_identity),
+                pair_identity=_pair_identity(version, top_identity, bottom_identity),
                 top_signature=top_signature,
                 bottom_signature=bottom_signature,
             )

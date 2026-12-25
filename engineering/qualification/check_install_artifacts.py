@@ -158,7 +158,7 @@ def _work_root_policy_error(
 
 
 def _artifact_requirement(artifact: Path) -> str:
-    return f"calm @ {artifact.resolve().as_uri()}"
+    return f"calm-interface @ {artifact.resolve().as_uri()}"
 
 
 def _install_smoke(

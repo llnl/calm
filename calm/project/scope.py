@@ -97,6 +97,7 @@ class ProjectScope:
         spec = json.loads(self.declaration)["potential"]
         if spec is None:
             return None
+        self._require_potential()
         return Potential(
             spec["family"],
             spec["model"],
@@ -126,6 +127,16 @@ class ProjectScope:
             raise ProjectPersistenceError(
                 "This project is permanently geometry-only. Create a separate project with a potential."
             )
+        spec = data["potential"]
+        if spec["family"] == "ase":
+            from calm.calculators.registry import _validate_ase_spec
+
+            try:
+                _validate_ase_spec(spec)
+            except ValueError as exc:
+                raise ProjectPersistenceError(
+                    f"Unverifiable historical ASE settings. Inspect the saved result only. {exc}"
+                ) from exc
         return data
 
     def check_potential(self, potential: Potential | CalculatorSpec) -> dict:
@@ -217,9 +228,12 @@ class ProjectScope:
         ):
             self.check_uid(body["calculator_evidence"])
         elif kind in {
-            "relaxation_result",
             "energy_result",
             "strain_scan_raw_energy",
             "reference_energy_set",
         }:
+            from .storage._wire import _identity_decode
+
+            self.check_evidence(_identity_decode(body["calculator_evidence"]))
+        elif kind == "relaxation_result":
             self.check_evidence(body["calculator_evidence"])

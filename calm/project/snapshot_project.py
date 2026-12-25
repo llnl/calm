@@ -22,6 +22,7 @@ from calm.project.storage import cleanup, codecs, discovery, history, selections
 from calm.project.storage.store import SnapshotStore, StoredSnapshot, _normalize, open_snapshot_store
 
 if TYPE_CHECKING:
+    from calm.project.orientations import OrientationStudy, SearchComparison
     from calm.types import ScientificObject
 
 
@@ -143,7 +144,7 @@ class SnapshotProject:
             raise KeyError(f"Missing {', '.join(missing)} in {self.path}. Check project.names() or save the inputs first.")
 
     def orientations(self, name: str, material_a=None, material_b=None, *, layers: int | None = None,
-                     thickness: float | None = None, settings=None, search_names=None):
+                     thickness: float | None = None, settings=None, search_names=None) -> OrientationStudy:
         """Open a live view over individually named orientation searches.
 
         Supply bounds and prepared surface pairs on extension, or supply ordered
@@ -156,7 +157,7 @@ class SnapshotProject:
         self._ensure_open()
         return OrientationStudy(self, name, material_a, material_b, layers, thickness, settings, search_names)
 
-    def compare_searches(self, names):
+    def compare_searches(self, names) -> SearchComparison:
         """Pool complete named searches in order, retaining repeated occurrences."""
         from calm.project.orientations import compare_searches
 
@@ -388,7 +389,7 @@ class SnapshotProject:
 
         Pass a Material for optimize_bulk or an Interface for evaluate_energy,
         relax_interface, scan_strain_partition or search_registry. Supply
-        StrainPartitionSettings for the energy density scan. Only optimization
+        StrainPartitionSettings to choose the scan objective explicitly. Only optimization
         and relaxation support history and trajectory retention.
         With name, bind the successful result atomically with its attempt.
         Nonconverged results use name-attempt-N. A retry restarts from the
@@ -672,7 +673,11 @@ def open_snapshot_project(
     if "calm.sqlite" in existing:
         allowed.add("calm.sqlite-journal")
     if existing - allowed:
-        raise ProjectPersistenceError("Snapshot project directory must be empty or contain only calm.sqlite.")
+        raise ProjectPersistenceError(
+            "Snapshot project directory must be empty or contain only calm.sqlite. "
+            "For a legacy CALM project, reopen it with the original CALM version "
+            "and build the new study in a separate directory."
+        )
     if ".campaign.lock" in existing and not database.exists():
         raise ProjectPersistenceError("Campaign lock exists but snapshot database is missing; refusing to initialize this directory.")
     try:

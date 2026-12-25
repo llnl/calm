@@ -1,7 +1,7 @@
 Molecular groups at a cut
 =========================
 
-For a runnable example, see :doc:`the slab examples <thickness>`. The API entry for :ref:`Surface <sec-results-surface>` lists the corresponding inputs or result fields.
+The :doc:`slab examples <thickness>` illustrate how to inspect a :ref:`Surface <sec-results-surface>`.
 
 Cut diagnostics report which declared periodic bond images survive in a slab. Li₂O provides a simple example of the image bookkeeping; a separate carbonate example applies it to a molecular group.
 

@@ -136,7 +136,7 @@ def _request(project, interface, operation, settings, level):
         raise TypeError(f"Expected {cls.__name__}.")
     if operation != "optimize_bulk":
         settings.validate()
-    if operation == "scan_strain_partition" and settings.resolve_metric() != "potential_energy_density_eV_per_A2":
+    if operation == "scan_strain_partition" and settings.resolve_metric() == "gamma_eV_per_A2":
         raise ValueError("Use standalone scan_strain_partition with an explicit convention for gamma.")
     if project.potential is None:
         raise ProjectPersistenceError(

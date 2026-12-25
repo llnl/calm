@@ -19,6 +19,11 @@ if TYPE_CHECKING:  # pragma: no cover
     from ase import Atoms  # type: ignore
 
 
+# Fractional, with no relative tolerance. This removes image-selection noise
+# without rounding fractional coordinates away from a periodic boundary.
+_FRACTIONAL_BOUNDARY_TOL = 1.0e-12
+
+
 def supercell_matrix_ase_from_col(P_col: np.ndarray) -> np.ndarray:
     """Return the ASE row-basis transform corresponding to ``P_col``.
 
@@ -44,12 +49,12 @@ def make_supercell_col(
     return ase_make_supercell(atoms, matrix_row, wrap=wrap)
 
 
-def wrap_xy_clamp_z(atoms: "Atoms", *, eps: float = 1.0e-8) -> None:
-    """Wrap fractional x/y coordinates and clamp z without periodic wrapping.
+def wrap_interface_coordinates(atoms: "Atoms", *, clamp_z: bool, eps: float = 1.0e-8) -> None:
+    """Wrap periodic in-plane coordinates and snap the boundary to zero.
 
-    Small negative z drift must not wrap atoms to the opposite side of a
-    periodic two-interface model.  The operation therefore wraps only the
-    in-plane fractional coordinates and clamps z into ``[0, 1)``.
+    The fractional tolerance is 1e-12 on either side of an integer. The
+    slab normal keeps its original placement. The legacy padded build may
+    request the existing normal clamp for a periodic cell.
     """
 
     scaled = np.asarray(atoms.get_scaled_positions(wrap=False), dtype=float)
@@ -58,10 +63,14 @@ def wrap_xy_clamp_z(atoms: "Atoms", *, eps: float = 1.0e-8) -> None:
             f"Expected scaled positions with shape (N, 3); got {scaled.shape}"
         )
 
-    scaled[:, :2] = np.mod(scaled[:, :2], 1.0)
+    periodic_xy = np.flatnonzero(atoms.pbc[:2])
+    wrapped = np.mod(scaled[:, periodic_xy], 1.0)
+    wrapped[np.minimum(wrapped, 1.0 - wrapped) <= _FRACTIONAL_BOUNDARY_TOL] = 0.0
+    scaled[:, periodic_xy] = wrapped
 
-    upper = 1.0 - float(eps)
-    if not np.isfinite(upper) or upper <= 0.0:
-        upper = 1.0
-    scaled[:, 2] = np.clip(scaled[:, 2], 0.0, upper)
+    if clamp_z and atoms.pbc[2]:
+        upper = 1.0 - float(eps)
+        if not np.isfinite(upper) or upper <= 0.0:
+            upper = 1.0
+        scaled[:, 2] = np.clip(scaled[:, 2], 0.0, upper)
     atoms.set_scaled_positions(scaled)

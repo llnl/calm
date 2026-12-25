@@ -181,9 +181,10 @@ verify_export
 
 .. calm-signature:: calm.verify_export
 
-Supply one POSCAR and the original material, surface or interface.
-The result is ``True`` on agreement. A missing companion raises
-``FileNotFoundError``. Inconsistent evidence raises ``ValueError``.
+Supply one POSCAR and its original material, surface or interface, or a
+directory and the ordered sequence of exported structures. Agreement returns
+``True``. A missing single-file companion raises ``FileNotFoundError``.
+Inconsistent evidence or an incomplete batch raises ``ValueError``.
 See :ref:`POSCAR verification <sec-exports-check-a-poscar-against-its-saved-build>`.
 
 .. _sec-exceptions-verify-manifest:

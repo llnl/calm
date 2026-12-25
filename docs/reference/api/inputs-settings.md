@@ -157,6 +157,7 @@ calm.generate_surfaces(
     layers: int | None = None,
     thickness: float | None = None,
     vacuum: float = 0.0,
+    cut_phase: float | None = None,
 ) -> SurfaceCollection
 ```
 
@@ -270,7 +271,7 @@ calm.StrainPartitionSettings(
 
 | Field | Meaning |
 | --- | --- |
-| `target_metric` | Required exact metric name, including units. Accepted values are ``"gamma_eV_per_A2"`` and ``"potential_energy_density_eV_per_A2"``. |
+| `target_metric` | Required exact metric name. Use ``"total_energy_eV"`` to compare fixed-composition samples. ``"gamma_eV_per_A2"`` uses strained-bulk references. ``"potential_energy_density_eV_per_A2"`` retains the diagnostic raw energy per current area. |
 | `alphas` | Optional finite, non-empty alpha grid in ``[0, 1]``. Values are de-duplicated and sorted. ``None`` selects the default grid. Default: ``None``. |
 
 **Key attributes:** `target_metric`, `alphas`
@@ -284,7 +285,7 @@ calm.StrainPartitionSettings(
 
 ## `scan_strain_partition` { #scan-strain-partition }
 
-Import: `calm.scan_strain_partition`. Evaluate raw density or explicit two-contact strained-bulk excess across geodesic strain partitions of one interface.
+Import: `calm.scan_strain_partition`. Evaluate total energy, raw density or two-contact strained-bulk excess across geodesic strain partitions of one interface.
 
 ```text
 calm.scan_strain_partition(
@@ -436,6 +437,10 @@ calm.ManualReferenceEvidence(
 ```
 
 **Key attributes:** `target_interface_id`, `target_structure_fingerprint`, `normal_contact_convention`, `area_A2`, `calculator_uid`, `calculator_status`, `reference_kind`, `reference_atoms`, `vacuum_padding_A`, `interface_formula_units`, `reference_formula_units`, `deformation_gradients`, `source_formula_counts`, `interface_relaxation`, `surface_relaxations`
+
+**Public operations**
+
+- `from_ase(raw: Any, *, convention: EnergyConvention, reference_atoms: tuple[Any, Any], calculator_uid: str, vacuum_padding_A: tuple[float, float] | None = None, interface_formula_units: tuple[int, int] | None = None, reference_formula_units: tuple[int, int] | None = None, deformation_gradients: tuple[Any, Any] | None = None, source_formula_counts: tuple[Mapping[int, int], Mapping[int, int]] | None = None, interface_relaxation: Mapping[str, Any] | None = None, surface_relaxations: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None, initial_reference_atoms: tuple[Any, Any] | None = None, target_structure_fingerprint: str | None = None, reference_geometry_fingerprints: tuple[str, str] | None = None) -> ManualReferenceEvidence`
 
 ## `evaluate_reference_energies` { #evaluate-reference-energies }
 

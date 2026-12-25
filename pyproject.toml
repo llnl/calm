@@ -3,8 +3,8 @@ requires = ["setuptools>=84.1.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "calm"
-version = "2.0.0"
+name = "calm-interface"
+version = "2.0.1"
 description = "CALM (Canonicalized Affine-invariant Lattice Matching for Interface Models)"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
@@ -75,10 +75,10 @@ chgnet = ["chgnet"]
 calm = "calm.project.cli:main"
 
 [project.urls]
-Homepage = "https://czgitlab.llnl.gov/weitzner/calm"
-Repository = "https://czgitlab.llnl.gov/weitzner/calm"
-Issues = "https://czgitlab.llnl.gov/weitzner/calm/-/issues"
-Documentation = "https://llnl.github.io/calm/"
+Homepage = "https://github.com/llnl/calm"
+Repository = "https://github.com/llnl/calm"
+Issues = "https://github.com/llnl/calm/issues"
+Documentation = "https://software.llnl.gov/calm/"
 
 [tool.setuptools]
 include-package-data = false
