@@ -4,22 +4,25 @@ Installation
 CALM 2.0 targets CPython 3.11–3.12 on macOS arm64 and Linux x86-64.
 The standard installation supports in-memory geometry, saved projects, tables
 and plots. Additional calculator providers have separate
-:doc:`runtime requirements and qualification <calculators>`.
+:doc:`runtime and model requirements <calculators>`.
 
 .. warning::
 
    The `calm distribution on PyPI <https://pypi.org/project/calm/>`_ is an
    unrelated project. ``pip install calm`` installs that distribution.
    The CALM distribution is named ``calm-interface``; the import remains ``calm``.
-   For versions not yet published on PyPI, install from the `official GitHub checkout <https://github.com/llnl/calm>`_
-   or from the official release artifacts listed on `GitHub releases <https://github.com/llnl/calm/releases>`_.
+   CALM 2.0.1 is available on
+   `PyPI <https://pypi.org/project/calm-interface/>`_.
+   Older versions are available from
+   `GitHub releases <https://github.com/llnl/calm/releases>`_.
 
 The declared dependency floors are NumPy 1.26, SciPy 1.11.2, ASE 3.25,
 SQLAlchemy 2.0, pandas 2.1.4 and Matplotlib 3.8, with spglib pinned to 2.8.0.
-Qualification covered clean pip installs from wheels and source distributions
-with current and minimum dependencies on both platforms and Python versions.
-Fresh Conda package installs were verified on macOS arm64. Fresh Linux
-Conda installs are unverified for 2.0 and deferred to a future release.
+Wheels and source distributions were tested with current and minimum
+dependencies on both platforms and Python versions. Locally built 2.0.1
+Conda packages were also tested on macOS arm64 and Linux x86-64 with
+Python 3.11 and 3.12. A public conda-forge package is not yet available.
+For calculator-specific platform and runtime limitations, see :doc:`calculators`.
 Windows and Intel macOS are outside the target matrix.
 
 CALM requires ``spglib==2.8.0``. A different spglib version changes scientific
@@ -29,29 +32,49 @@ provenance and can prevent an existing project from reopening. See
 From a package index
 --------------------
 
-For versions published on PyPI, install the ``calm-interface`` distribution in
-a fresh Python 3.11 or 3.12 environment. The import name is ``calm``.
+CALM 2.0.1 and later published versions use the ``calm-interface``
+distribution on PyPI. The import name is ``calm``. The base installation
+includes ASE, NumPy, SciPy, spglib, SQLAlchemy, pandas and Matplotlib;
+MLIP frameworks are optional.
+
+pip
+^^^
+
+Create a fresh environment with a supported interpreter:
 
 .. code-block:: bash
 
+   python3.12 -m venv .venv
+   source .venv/bin/activate
    python -m pip install calm-interface
 
-With uv, add CALM to an existing Python project:
+To install a particular published version, use
+``python -m pip install calm-interface==2.0.1``.
+
+uv
+^^
+
+In an existing uv-managed project with Python 3.11 or 3.12:
 
 .. code-block:: bash
 
    uv add calm-interface
 
-For versions available on conda-forge, create a fresh environment:
+If starting a new project, initialize it with a supported Python version
+first (for example, ``uv init --python 3.12``); use ``uv run python``
+or ``uv run calm --help`` inside that project.
+
+Conda-managed Python environment
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A public conda-forge CALM package is not yet available. Conda can manage a
+supported Python environment while pip installs the published package:
 
 .. code-block:: bash
 
-   conda create -n calm-interface -c conda-forge python=3.12 calm-interface
-   conda activate calm-interface
-
-Check the available release on the relevant index before using these commands.
-If a version is not published there, use the wheel or source instructions
-below.
+   conda create -n calm -c conda-forge python=3.12 pip
+   conda activate calm
+   python -m pip install calm-interface
 
 .. note::
 
@@ -116,7 +139,7 @@ tests and documentation tooling, use ``python -m pip install -e ".[dev]"``.
 Check the installation
 ----------------------
 
-If you installed a wheel, run the downloaded :doc:`interface.py <getting-started>`
+If you installed from PyPI or a wheel, run the downloaded :doc:`interface.py <getting-started>`
 with ``python interface.py`` in a fresh directory. It writes ``POSCAR``.
 Run the separate :doc:`first interface download <first-interface>` if you
 also want to save and reopen a project.
@@ -142,8 +165,9 @@ If imports fail, check the active interpreter and the installed dependencies:
 
 .. code-block:: bash
 
-   python -c "import sys, calm; print(sys.executable, calm.__file__)"
+   python -c "import sys, calm; print(sys.executable, calm.__version__, calm.__file__)"
    python -m pip check
+   calm --help
 
 Reinstall from the checkout or the wheel in that environment if a required
 dependency is missing. The source checkout also provides
@@ -164,36 +188,67 @@ source checkout:
 
 To keep CALM in this environment and run a model in a separate local worker, see :doc:`ML potentials on Apple Silicon <workers>` for tested checkpoints, installation and CPU or MPS checks.
 
-To install a framework directly, use a separate environment for each provider. Reuse the same file and give the environment a distinct name.
+Install a provider in its own environment
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Use a fresh environment for each MLIP provider to avoid mixing conflicting
+versions of PyTorch, TensorFlow, and accelerator dependencies. For example,
+create a Conda environment and install GRACE together with CALM from PyPI:
 
 .. code-block:: bash
 
-   conda env create -n calm-grace -f environments/calm.yml
+   conda create -n calm-grace -c conda-forge python=3.12 pip
    conda activate calm-grace
-   python -m pip install -e ".[grace]"
-   python environments/validate_environment.py --provider grace
+   python -m pip install 'calm-interface[grace]'
+   python -c "import calm, tensorpotential; print(calm.__version__)"
+   python -m pip check
+
+For MACE or CHGNet, create a distinct environment and substitute the
+corresponding extra and provider module below. With uv, use a separate
+compatible project and substitute ``uv add 'calm-interface[grace]'`` for
+the pip installation command.
 
 .. list-table::
    :header-rows: 1
    :class: calm-table
 
    * - Calculator provider
-     - Install after creating the environment
-     - Check with ``python environments/validate_environment.py``
+     - Package installation
+     - Dependency import check
    * - ``ase``
      - Included in the standard installation
-     - ``--provider ase``
+     - ``import ase``
    * - ``chgnet``
-     - ``python -m pip install -e ".[chgnet]"``
-     - ``--provider chgnet``
+     - ``python -m pip install 'calm-interface[chgnet]'``
+     - ``import chgnet``
    * - ``grace``
-     - ``python -m pip install -e ".[grace]"``
-     - ``--provider grace``
+     - ``python -m pip install 'calm-interface[grace]'``
+     - ``import tensorpotential``
    * - ``mace``
-     - ``python -m pip install -e ".[mace]"``
-     - ``--provider mace``
+     - ``python -m pip install 'calm-interface[mace]'``
+     - ``import mace``
    * - ``lammps``
-     - External LAMMPS executable or library and potential files
-     - ``--provider lammps``
+     - Install a compatible external LAMMPS executable or library and potential files
+     - Verify the selected ASE LAMMPS adapter and run a small native calculation
+
+A provider extra installs its Python requirements. Model checkpoint
+selection, supported device/precision, external runtime configuration and
+scientific accuracy are separate requirements. The above commands are
+installation routes, not a claim that every provider/model/hardware
+combination is qualified.
+
+For source development, use the repository environment file and an editable
+extra instead:
+
+.. code-block:: bash
+
+   conda env create -n calm-grace -f environments/calm.yml
+   conda activate calm-grace
+   python -m pip install -e '.[grace]'
+   python environments/validate_environment.py --provider grace
+
+Substitute ``mace`` or ``chgnet`` for the extra and provider flag.
+The environment validator is a repository tool, so run it from a source
+checkout using the corresponding active environment.
 
 Validation checks imports and registration. It cannot test a particular potential, accelerator, external LAMMPS installation or model accuracy. See :doc:`calculator support <calculators>` for those checks.

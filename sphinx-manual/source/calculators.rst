@@ -74,22 +74,22 @@ The current registry contains five families.
      - Intended for demonstrations, tests, and simple baselines; model element coverage and physical validity are limited
    * - ``chgnet``
      - CHGNet pretrained models
-     - ``calm.yml`` plus the ``chgnet`` extra
+     - ``calm-interface[chgnet]`` in its own environment; see :doc:`install`
      - Requires a supported CHGNet model and its runtime stack
    * - ``grace``
      - GRACE foundation models through ``tensorpotential``
-     - ``calm.yml`` plus the ``grace`` extra
+     - ``calm-interface[grace]`` in its own environment; see :doc:`install`
      - Provider/model availability does not establish interface accuracy
    * - ``mace``
      - MACE foundation models through ``mace_mp``
-     - ``calm.yml`` plus the ``mace`` extra
+     - ``calm-interface[mace]`` in its own environment; see :doc:`install`
      - Device, model download, precision, and stress support must match the workflow
    * - ``lammps``
      - ASE ``lammpsrun`` or ``lammpslib`` adapter
      - Baseline science environment plus an external LAMMPS runtime and potential files
      - CALM cannot validate external executables, libraries, commands, licensed files, or parameterization
 
-The source-checkout environment guide at ``environments/README.md`` gives installation and validation commands for each family.
+See :doc:`install` for PyPI and Conda-managed environments, or the source-checkout environment guide at ``environments/README.md`` for development recipes.
 
 .. _sec-calculators-environment-validation:
 

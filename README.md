@@ -12,19 +12,79 @@ adhesion and interfacial excess energy with a compatible ASE calculator.
 [Theory](sphinx-manual/source/overview.rst) ·
 [Python API](sphinx-manual/source/api.rst) · [Examples](examples/README.md)
 
-## Install from source
+## Installation
 
-From this checkout, use Python 3.11 or 3.12 in an active environment.
+CALM is available on [PyPI as `calm-interface`](https://pypi.org/project/calm-interface/).
+Use Python 3.11 or 3.12 on macOS arm64 or Linux x86-64. The Python import
+and command-line entry point are both `calm`.
+
+**pip.** Create a fresh virtual environment, then install CALM:
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install calm-interface
+```
+
+**uv.** In an existing Python 3.11–3.12 project:
+
+```sh
+uv add calm-interface
+```
+
+**Conda.** Conda can manage the Python environment while pip installs CALM:
+
+```sh
+conda create -n calm -c conda-forge python=3.12 pip
+conda activate calm
+python -m pip install calm-interface
+```
+
+A public conda-forge CALM package is not yet available.
+Do not use `pip install calm`; that name belongs to an unrelated package.
+For an existing CALM 2.0.0 or earlier installation, create a new environment
+rather than replacing distributions with overlapping Python files.
+
+### Optional calculator providers
+
+The standard installation includes ASE and supports geometry, projects,
+tables and plots without installing an MLIP. Install only the provider you
+need; separate environments are recommended for MLIP frameworks.
+
+| Provider | pip installation in a compatible environment |
+| --- | --- |
+| ASE (EMT, LJ, Morse) | Included |
+| CHGNet | `python -m pip install 'calm-interface[chgnet]'` |
+| GRACE | `python -m pip install 'calm-interface[grace]'` |
+| MACE | `python -m pip install 'calm-interface[mace]'` |
+| LAMMPS | Install LAMMPS separately with the required potential files and ASE adapter. |
+
+The extras install provider Python dependencies, not a guarantee of model,
+device, runtime, or scientific compatibility. See the
+[installation guide](sphinx-manual/source/install.rst),
+[calculator support](sphinx-manual/source/calculators.rst), and
+[ML potentials on Apple Silicon](sphinx-manual/source/workers.rst)
+for environment setup, separate workers and validation.
+
+Check the package in your active environment:
+
+```sh
+python -c "import calm; print(calm.__version__)"
+python -m pip check
+calm --help
+```
+
+### Install from source
+
+From a GitHub checkout, with Python 3.11 or 3.12 in a fresh environment:
 
 ```sh
 python -m pip install .
 ```
 
-The distribution name for package registries is `calm-interface`; Python code
-continues to use `import calm`. See [installation](sphinx-manual/source/install.rst)
-for pip, uv, wheel and Conda setup.
-Geometry workflows require no calculator. For energies, use ASE calculators
-or configure an optional CHGNet, GRACE, LAMMPS, or MACE provider.
+Use `python -m pip install -e .` for editable development. See the
+[installation guide](sphinx-manual/source/install.rst) for a local wheel,
+Conda source recipes, and provider-specific examples.
 
 ## Try a Cu/Ni interface
 
@@ -82,10 +142,7 @@ MPLBACKEND=Agg python engineering/documentation/check_sphinx_examples.py
 python -m build
 ```
 
-The public API consistency checks and other qualification reports under
-`engineering/qualification/` are maintainer-controlled evidence. Documentation
-changes do not by themselves broaden the reviewed workflow scope. Report
-concrete defects through the project [issue tracker](https://github.com/llnl/calm/issues).
+Report concrete defects through the project [issue tracker](https://github.com/llnl/calm/issues).
 
 ## Contributing
 
