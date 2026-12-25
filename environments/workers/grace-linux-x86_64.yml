@@ -1,0 +1,17 @@
+# Academic Software Licence. Check package and model terms before installing.
+# TensorFlow build, CPU only: CALM accepts cpu and float64 for this family, and
+# the worker disables GPU visibility, so no accelerator recipe exists for it.
+name: calm-worker-grace
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - ase==3.26.0
+      - tensorflow==2.20.0
+      - tf-keras==2.20.1
+      - tensorpotential==0.6.2.2

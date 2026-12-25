@@ -1,0 +1,18 @@
+# PET checkpoints read through upet. This is the environment the CPU evidence was
+# taken in; its PyTorch is a ROCm build so that the accelerator can be qualified
+# from the same prefix, but registration accepts cpu only until that has run.
+name: calm-worker-pet-rocm
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - --index-url https://download.pytorch.org/whl/rocm6.3
+      - --extra-index-url https://pypi.org/simple
+      - numpy==2.4.6
+      - scipy==1.18.0
+      - ase==3.29.0
+      - torch==2.9.1+rocm6.3
+      - upet==0.4.0

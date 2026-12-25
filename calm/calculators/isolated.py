@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 from zipfile import ZipFile
 import socket
 import subprocess
@@ -42,6 +43,13 @@ class _Channel:
             # TensorPotential requires tf-keras before TensorFlow initializes.
             env["TF_USE_LEGACY_KERAS"] = "1"
         elif family == "uma":
+            env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
+        elif family in ("mattersim", "orb", "matgl", "pet"):
+            # Loading is path-only, so no download should occur. Enforce that.
+            # MatGL and MatterSim resolve their caches from HOME alone and
+            # honour no cache variable, and MatGL creates its cache directory
+            # on import, so HOME must point somewhere writable. The worker
+            # guide says so; CALM does not rewrite HOME for the caller.
             env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_IMPLICIT_TOKEN="1")
         self.socket, child = socket.socketpair()
         with child:
@@ -115,6 +123,42 @@ class _Channel:
             raise
 
 
+_OMNI_TASKS = (
+    "mpa",
+    "omat24",
+    "matpes_pbe",
+    "matpes_r2scan",
+    "mp_r2scan",
+    "oc20",
+    "oc22",
+    "odac23",
+    "omol25_low",
+    "omol25_high",
+    "spice",
+    "qcml",
+    "pet_mad",
+)
+# Published SevenNet files by content: the model, and the heads it takes.
+_SEVENNET = {
+    "7052cb42b7b3be42b40b97fa0d21077a48c54b5548948fc4dcf346629f813c36": (
+        "7net-0_11Jul2024",
+        (),
+    ),
+    "a7ff190d41efe5b8317a03d20a468e4036a1a3e64e0b14fdbab64ac3f4bfc09d": (
+        "7net-l3i5",
+        (),
+    ),
+    "ca81bd3aac9fc2696c93dd386615f5a0fe41b92ab9ed7f69fa9526baaa9bab64": (
+        "7net-omni",
+        _OMNI_TASKS,
+    ),
+    "771543388f360d2762e09f62de685bfb85e9f637a06575f2545f03974d6f0522": (
+        "7net-omni-i12",
+        _OMNI_TASKS,
+    ),
+}
+
+
 def register(prefix, family, checkpoint, device, dtype, head, timeout):
     """Probe one prefix without importing its providers into CALM."""
     from .potential import Potential
@@ -150,12 +194,27 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         path = Path(checkpoint).expanduser().resolve(strict=True)
         model, serialization, task = _worker.digest(path), "fairchem-inference", "omat"
     elif family == "nequip":
-        if device != "cpu" or dtype not in ("float32", "float64") or head is not None:
+        # cpu and cuda. ROCm presents AMD GPUs through torch.cuda. Unlike the
+        # other families the artifact here is compiled, and nequip bakes the
+        # target device into it: a file built for one device is a different
+        # artifact from one built for another. Its embedded metadata records
+        # model_dtype, r_max, num_types and type_names but NOT the device, so
+        # this check cannot confirm the pairing from the file. The two builds
+        # hash differently, so they are distinct identities, and the worker
+        # verifies the loaded calculator's device after construction; supply
+        # the artifact compiled for the device being requested.
+        if (
+            device not in ("cpu", "cuda")
+            or dtype not in ("float32", "float64")
+            or head is not None
+        ):
             raise CalculatorSpecError(
-                "NequIP requires cpu, a compiled model dtype and no head."
+                "NequIP requires cpu or cuda, a compiled model dtype and no head."
             )
         if not checkpoint or not str(checkpoint).endswith(".nequip.pth"):
-            raise CalculatorSpecError("Supply a CPU TorchScript .nequip.pth file.")
+            raise CalculatorSpecError(
+                "Supply a TorchScript .nequip.pth file compiled for this device."
+            )
         path = Path(checkpoint).expanduser().resolve(strict=True)
         from ase.data import atomic_numbers
 
@@ -182,9 +241,16 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 )
         model, serialization, task = _worker.digest(path), "nequip-torchscript", "ase"
     elif family in ("mace", "chgnet", "sevennet"):
-        if device not in ("cpu", "mps") or dtype not in ("float32", "float64"):
+        # cpu, mps and cuda. ROCm presents AMD GPUs through torch.cuda, so one
+        # device string covers both vendors. The worker already constructs these
+        # three with the device it is handed and then checks that the loaded
+        # parameters landed on it, so the name only has to be admitted here.
+        if device not in ("cpu", "mps", "cuda") or dtype not in (
+            "float32",
+            "float64",
+        ):
             raise CalculatorSpecError(
-                f"{family} requires cpu or mps with float32 or float64."
+                f"{family} requires cpu, mps or cuda with float32 or float64."
             )
         if device == "mps" and dtype != "float32":
             raise CalculatorSpecError("MPS requires float32")
@@ -195,14 +261,21 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         path = Path(checkpoint).expanduser().resolve(strict=True)
         model = _worker.digest(path)
         if family == "sevennet":
-            if (
-                model
-                != "7052cb42b7b3be42b40b97fa0d21077a48c54b5548948fc4dcf346629f813c36"
-            ):
-                raise CalculatorSpecError("Expected SevenNet-0 dated 11Jul2024")
-            if dtype != "float32" or head is not None:
-                raise CalculatorSpecError("SevenNet-0 requires float32 and no head.")
-            serialization, task = "sevenn-checkpoint", "7net-0_11Jul2024"
+            if model not in _SEVENNET:
+                raise CalculatorSpecError(
+                    "Expected SevenNet-0 dated 11Jul2024, SevenNet-l3i5, "
+                    "SevenNet-Omni or SevenNet-Omni-i12"
+                )
+            task, tasks = _SEVENNET[model]
+            if dtype != "float32":
+                raise CalculatorSpecError("SevenNet requires float32.")
+            if not tasks and head is not None:
+                raise CalculatorSpecError(f"{task} requires float32 and no head.")
+            if tasks and head not in tasks:
+                raise CalculatorSpecError(
+                    f"{task} needs a head naming its training set: {', '.join(tasks)}"
+                )
+            serialization = "sevenn-checkpoint"
         elif family == "chgnet":
             if (
                 model
@@ -220,6 +293,77 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
                 head = "Default"
             if not isinstance(head, str) or not head.strip():
                 raise CalculatorSpecError("Provide a nonempty head name.")
+    elif family == "nequix":
+        if (device, dtype, head) != ("cpu", "float32", None):
+            raise CalculatorSpecError("Nequix requires cpu, float32 and no head.")
+        if (
+            checkpoint is None
+            or not str(checkpoint).endswith(".nqx")
+            or not Path(checkpoint).expanduser().is_file()
+        ):
+            raise CalculatorSpecError("Supply a trusted local Nequix .nqx file.")
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        model, serialization, task = _worker.digest(path), "nequix-equinox", "energy"
+    elif family == "pet":
+        # cpu only until an accelerator run passes: on "cuda" the neighbour list
+        # goes through warp, which does not see AMD GPUs.
+        if device != "cpu" or dtype not in ("float32", "float64"):
+            raise CalculatorSpecError("PET requires cpu with float32 or float64.")
+        if head is not None:
+            raise CalculatorSpecError("PET takes no head.")
+        if checkpoint is None or not Path(checkpoint).expanduser().is_file():
+            raise CalculatorSpecError("Supply a trusted local PET .ckpt file.")
+        path = Path(checkpoint).expanduser().resolve(strict=True)
+        # upet reads the model, size and version from the published file name.
+        if not re.fullmatch(r"pet-[a-z]+-[a-z]+-v\d+\.\d+\.\d+\.ckpt", path.name):
+            raise CalculatorSpecError(
+                "Keep the published PET file name, for example "
+                "'pet-mad-s-v2.0.0.ckpt'."
+            )
+        model = _worker.digest(path)
+        serialization, task = "metatrain-checkpoint", "energy"
+    elif family in ("mattersim", "orb", "matgl"):
+        # cpu and cuda only. ROCm presents AMD GPUs through torch.cuda, so one
+        # device string covers both vendors. MPS is unqualified for these three.
+        if device not in ("cpu", "cuda"):
+            raise CalculatorSpecError(
+                f"{family} requires cpu or cuda. MPS is not qualified for this "
+                "family. ROCm builds use the cuda device type."
+            )
+        if checkpoint is None:
+            raise CalculatorSpecError("Supply a trusted local checkpoint.")
+        source = Path(checkpoint).expanduser()
+        if family == "matgl":
+            # matgl.load_model reads a model directory, not a single file.
+            if not source.is_dir():
+                raise CalculatorSpecError(
+                    "Supply a local MatGL model directory, not a file."
+                )
+        elif not source.is_file():
+            raise CalculatorSpecError(
+                "Supply an existing trusted local checkpoint file."
+            )
+        path = source.resolve(strict=True)
+        model = _worker.digest(path)
+        if family == "mattersim":
+            if dtype not in ("float32", "float64") or head is not None:
+                raise CalculatorSpecError(
+                    "MatterSim requires float32 or float64 and no head."
+                )
+            serialization, task = "mattersim-checkpoint", "m3gnet"
+        elif family == "orb":
+            if dtype != "float32":
+                raise CalculatorSpecError("Orb inference requires float32.")
+            if not isinstance(head, str) or not head.startswith("orb_"):
+                raise CalculatorSpecError(
+                    "Name the Orb architecture through head, for example "
+                    "'orb_v3_conservative_inf_omat'."
+                )
+            serialization, task = "orb-checkpoint", head
+        else:
+            if dtype != "float32" or head is not None:
+                raise CalculatorSpecError("MatGL requires float32 and no head.")
+            serialization, task = "matgl-model", "pes"
     else:
         raise CalculatorSpecError(f"Unsupported worker family {family!r}")
     binding = _Binding(
@@ -238,6 +382,11 @@ def register(prefix, family, checkpoint, device, dtype, head, timeout):
         "grace": "tensorpotential",
         "uma": "fairchem-core",
         "ase": "ase",
+        "mattersim": "mattersim",
+        "orb": "orb-models",
+        "matgl": "matgl",
+        "pet": "upet",
+        "nequix": "nequix",
     }[family]
     if package not in runtime["packages"]:
         raise CalculatorBuildError(f"Missing {package} in worker prefix")
@@ -322,6 +471,23 @@ def create(spec: CalculatorSpec, binding: _Binding | None = None):
             self.results = {}
             atoms = self.atoms
             self._validate_info(atoms)
+            if (atoms.numbers < 1).any():
+                raise CalculatorExecutionError("Atomic numbers must be 1 or more")
+            if not (
+                np.isfinite(atoms.positions).all()
+                and np.isfinite(atoms.cell.array).all()
+            ):
+                raise CalculatorExecutionError("Positions and cell must be finite")
+            if (
+                spec.family != "ase"
+                and "stress" in properties
+                and atoms.cell.rank != 3
+            ):
+                raise CalculatorExecutionError("stress requires a full-rank cell")
+            if spec.family == "nequix" and atoms.pbc.any() and not atoms.pbc.all():
+                raise CalculatorExecutionError(
+                    "Nequix requires full periodicity or none"
+                )
             if spec.family == "chgnet" and not atoms.pbc.all():
                 raise CalculatorExecutionError("CHGNet requires full periodicity")
             if spec.family == "uma" and (not atoms.pbc.all() or atoms.cell.volume <= 0):

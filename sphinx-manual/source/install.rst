@@ -186,7 +186,7 @@ source checkout:
    python environments/validate_environment.py --provider ase
    python examples/recipes/scan_partition.py
 
-To keep CALM in this environment and run a model in a separate local worker, see :doc:`ML potentials on Apple Silicon <workers>` for tested checkpoints, installation and CPU or MPS checks.
+To keep CALM in this environment and run a model in a separate local worker, see :doc:`ML potential workers <workers>` for tested checkpoints, installation and CPU or MPS checks.
 
 Install a provider in its own environment
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

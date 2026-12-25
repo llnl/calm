@@ -1,0 +1,18 @@
+# CPU build. CALM accepts cpu, mps or cuda for this family; for an AMD GPU
+# use chgnet-linux-x86_64-rocm.yml, which pins the same torch version.
+# A bare torch==X pin resolves to the default index's CUDA wheel on
+# linux-x86_64, so the CPU wheel is named explicitly here.
+name: calm-worker-chgnet
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - ase==3.26.0
+      - torch==2.8.0+cpu
+      - chgnet==0.4.2

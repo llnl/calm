@@ -44,6 +44,26 @@ def runtime() -> dict:
             "tf_keras",
             "keras",
             "tensorpotential",
+            "mattersim",
+            "orb-models",
+            "orb_models",
+            "matgl",
+            "upet",
+            "metatrain",
+            "metatomic-torch",
+            "metatomic_torch",
+            "metatomic-ase",
+            "metatomic_ase",
+            "metatensor-torch",
+            "metatensor_torch",
+            "vesin",
+            "nequix",
+            "jax",
+            "jaxlib",
+            "e3nn-jax",
+            "e3nn_jax",
+            "equinox",
+            "jraph",
         }
     }
     if not {"numpy", "ase"} <= packages.keys():
@@ -141,8 +161,79 @@ def torch_calculator(spec: dict, path: str):
     elif spec["family"] == "sevennet":
         from sevenn.calculator import SevenNetCalculator
 
-        calc = SevenNetCalculator(model=path, file_type="checkpoint", device=device)
+        # The head names the training set a multi-task checkpoint answers for.
+        # SevenNet only warns when a single-task file is given one, so
+        # registration decides which files take a head.
+        calc = SevenNetCalculator(
+            model=path,
+            file_type="checkpoint",
+            device=device,
+            modal=settings["head"],
+        )
         model = calc.model
+    elif spec["family"] == "mattersim":
+        from mattersim.forcefield import MatterSimCalculator
+        from mattersim.forcefield.potential import Potential as MatterSimPotential
+
+        # Inference only: the optimizer state in a training checkpoint is not
+        # loaded, so a resumed-training file cannot alter the evaluated model.
+        potential = MatterSimPotential.from_checkpoint(
+            load_path=path, device=device, load_training_state=False
+        )
+        calc = MatterSimCalculator(potential=potential, device=device, dtype=dtype)
+        model = potential.model
+    elif spec["family"] == "orb":
+        from orb_models.forcefield import pretrained
+        from orb_models.forcefield.inference.calculator import ORBCalculator
+
+        # Every orb_v3 factory defaults weights_path to a public S3 URL. Pass the
+        # verified local checkpoint explicitly so no factory can reach the network,
+        # and name the architecture through the registered head.
+        factory = getattr(pretrained, settings["head"], None)
+        if factory is None:
+            raise ValueError(f"Unknown Orb architecture {settings['head']!r}")
+        # Orb defaults to precision="float32-high", which is inert on CPU but
+        # selects reduced-precision matmul on an accelerator. Measured on one
+        # MI300A against this prefix's own CPU run, the default moved the energy
+        # of a 32-atom fcc cell by 2.9e-03 eV, inflated the stress trace by 3.8%,
+        # and raised the maximum force on a perfect crystal from 1.5e-06 to
+        # 1.3e-04 eV/angstrom where symmetry requires zero. Pin the highest mode
+        # so one spec means one number on every device.
+        model, adapter = factory(
+            weights_path=path,
+            device=device,
+            compile=False,
+            precision="float32-highest",
+        )
+        # Orb's default graph builder routes through nvalchemiops, whose warp
+        # backend resolves a torch device by indexing its own CUDA device list.
+        # ROCm reports device type "cuda" with that list empty, so the default
+        # raises IndexError on AMD. knn_brute_force is pure torch; measured on
+        # CPU it reproduces the default builder's energy to every printed digit,
+        # so it changes the device the graph is built on, not the graph.
+        edges = {}
+        if device.startswith("cuda") and torch.version.hip is not None:
+            edges["edge_method"] = "knn_brute_force"
+        calc = ORBCalculator(model, adapter, device=device, **edges)
+    elif spec["family"] == "matgl":
+        import matgl
+        from matgl.ext.ase import PESCalculator
+
+        # load_model returns a CPU model and PESCalculator takes no device
+        # argument, so the move has to happen here or the device is ignored.
+        model = matgl.load_model(path).to(device)
+        # CALM reports stress in eV/angstrom^3; matgl's calculator defaults to GPa.
+        calc = PESCalculator(model, stress_unit="eV/A3")
+    elif spec["family"] == "pet":
+        from upet.ase import UPETCalculator
+
+        # checkpoint_path never resolves a model name, so nothing is downloaded.
+        # Forces and stress stay derivatives of the energy: the direct-prediction
+        # heads are faster but do not conserve energy, which relaxation needs.
+        calc = UPETCalculator(
+            checkpoint_path=path, device=device, dtype=dtype, non_conservative=False
+        )
+        model = calc.calculator._model
     elif spec["family"] == "chgnet":
         from chgnet.model import CHGNet
         from chgnet.model.dynamics import CHGNetCalculator
@@ -191,6 +282,28 @@ def grace_calculator(path: str):
     return calc
 
 
+def nequix_calculator(path: str):
+    import jax
+
+    # Before any array exists: the published package pulls in a CUDA plugin.
+    jax.config.update("jax_platforms", "cpu")
+    if jax.default_backend() != "cpu":
+        raise RuntimeError("Nequix worker requires CPU execution")
+    from nequix.calculator import NequixCalculator
+
+    # The JAX route reads the published .nqx file as it is. The PyTorch route
+    # converts it, writes a copy beside it and chooses its own device.
+    calc = NequixCalculator(model_path=path, backend="jax", use_kernel=False)
+    types = {
+        str(leaf.dtype)
+        for leaf in jax.tree_util.tree_leaves(calc.model)
+        if hasattr(leaf, "dtype") and leaf.dtype.kind == "f"
+    }
+    if types != {"float32"}:
+        raise ValueError(f"Expected float32 Nequix weights, got {types}")
+    return calc
+
+
 def build(spec: dict, path: str | None):
     if spec["family"] == "ase" and spec["model"] == "EMT":
         from ase.calculators.emt import EMT
@@ -201,6 +314,8 @@ def build(spec: dict, path: str | None):
     calculator = (
         grace_calculator(path)
         if spec["family"] == "grace"
+        else nequix_calculator(path)
+        if spec["family"] == "nequix"
         else torch_calculator(spec, path)
     )
     if digest(Path(path)) != spec["model"]:

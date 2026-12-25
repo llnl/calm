@@ -565,6 +565,161 @@ with patch('subprocess.Popen', side_effect=AssertionError('unexpected launch')):
         timeout=20,
     )
 
+def test_linux_worker_families_fail_closed(tmp_path, monkeypatch):
+    """MatterSim, Orb and MatGL register from a verified local path only."""
+    checkpoint = tmp_path / "model.ckpt"
+    checkpoint.write_bytes(b"fixture only")
+    directory = tmp_path / "matgl-model"
+    directory.mkdir()
+    (directory / "model.pt").write_bytes(b"fixture only")
+
+    monkeypatch.setattr(isolated, "_bindings", {})
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        response = probe(channel, **request)
+        if not request:
+            response["packages"].update(
+                {"mattersim": "test", "orb-models": "test", "matgl": "test"}
+            )
+        return response
+
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+
+    def register(family, source, **kwargs):
+        return calm.Potential.isolated(
+            family, prefix=sys.prefix, checkpoint=source, **kwargs
+        )
+
+    # Apple MPS is not qualified for these three; cpu and cuda only.
+    for family, source in (
+        ("mattersim", checkpoint),
+        ("orb", checkpoint),
+        ("matgl", directory),
+    ):
+        with pytest.raises(ValueError, match="cpu or cuda"):
+            register(family, source, device="mps", dtype="float32")
+
+    # Orb inference is float32 and names its architecture through head.
+    with pytest.raises(ValueError, match="float32"):
+        register(
+            "orb", checkpoint, dtype="float64", head="orb_v3_conservative_inf_omat"
+        )
+    with pytest.raises(ValueError, match="architecture"):
+        register("orb", checkpoint, dtype="float32", head="not_an_orb_model")
+
+    # MatGL reads a model directory; MatterSim and Orb read a single file.
+    with pytest.raises(ValueError, match="directory"):
+        register("matgl", checkpoint, dtype="float32")
+    with pytest.raises(ValueError, match="file"):
+        register("mattersim", directory, dtype="float32")
+
+    # Identity is the content hash, not the path: a copy registers identically.
+    head = "orb_v3_conservative_inf_omat"
+    orb = register("orb", checkpoint, dtype="float32", head=head)
+    copy = tmp_path / "copy.ckpt"
+    copy.write_bytes(checkpoint.read_bytes())
+    assert register("orb", copy, dtype="float32", head=head).fingerprint() == (
+        orb.fingerprint()
+    )
+    # A different architecture over identical weights is a different potential.
+    assert register(
+        "orb", checkpoint, dtype="float32", head="orb_v3_direct_inf_omat"
+    ).fingerprint() != orb.fingerprint()
+    # Editing the bytes changes the identity.
+    checkpoint.write_bytes(b"changed")
+    assert register(
+        "orb", checkpoint, dtype="float32", head=head
+    ).fingerprint() != orb.fingerprint()
+
+
+def test_pet_worker_fails_closed(tmp_path, monkeypatch):
+    """PET registers a published checkpoint file by content, and nothing else."""
+    checkpoint = tmp_path / "pet-mad-s-v2.0.0.ckpt"
+    checkpoint.write_bytes(b"fixture only")
+    renamed = tmp_path / "model.ckpt"
+    renamed.write_bytes(b"fixture only")
+
+    monkeypatch.setattr(isolated, "_bindings", {})
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        response = probe(channel, **request)
+        if not request:
+            response["packages"]["upet"] = "test"
+        return response
+
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+
+    def register(source, **kwargs):
+        return calm.Potential.isolated(
+            "pet", prefix=sys.prefix, checkpoint=source, **kwargs
+        )
+
+    for device in ("cuda", "mps"):
+        with pytest.raises(ValueError, match="requires cpu"):
+            register(checkpoint, device=device, dtype="float32")
+    with pytest.raises(ValueError, match="float32 or float64"):
+        register(checkpoint, dtype="float16")
+    with pytest.raises(ValueError, match="no head"):
+        register(checkpoint, dtype="float32", head="Default")
+    with pytest.raises(ValueError, match="local PET"):
+        register(tmp_path / "pet-mad-s-v9.9.9.ckpt", dtype="float32")
+    # upet parses the file name, so a renamed file is refused before it is loaded.
+    with pytest.raises(ValueError, match="published PET file name"):
+        register(renamed, dtype="float32")
+
+    pet = register(checkpoint, dtype="float32")
+    assert register(checkpoint, dtype="float64").fingerprint() != pet.fingerprint()
+    checkpoint.write_bytes(b"changed")
+    assert register(checkpoint, dtype="float32").fingerprint() != pet.fingerprint()
+
+
+def test_nequix_and_sevennet_files_fail_closed(tmp_path, monkeypatch):
+    """Nequix is cpu float32; SevenNet files are known, and Omni names its task."""
+    nqx = tmp_path / "nequix-oam-1-pft.nqx"
+    nqx.write_bytes(b"fixture only")
+    seven = tmp_path / "seven.pth"
+    seven.write_bytes(b"fixture only")
+
+    monkeypatch.setattr(isolated, "_bindings", {})
+    probe = isolated._Channel.request
+
+    def fake_metadata(channel, **request):
+        response = probe(channel, **request)
+        if not request:
+            response["packages"].update({"nequix": "test", "sevenn": "test"})
+        return response
+
+    monkeypatch.setattr(isolated._Channel, "request", fake_metadata)
+
+    def register(family, source, dtype="float32", **kwargs):
+        return calm.Potential.isolated(
+            family, prefix=sys.prefix, checkpoint=source, dtype=dtype, **kwargs
+        )
+
+    for bad in ({"device": "cuda"}, {"dtype": "float64"}, {"head": "mpa"}):
+        with pytest.raises(ValueError, match="cpu, float32 and no head"):
+            register("nequix", nqx, **bad)
+    with pytest.raises(ValueError, match="nqx"):
+        register("nequix", seven)
+    assert register("nequix", nqx)
+
+    # An unknown SevenNet file is refused whatever its name.
+    with pytest.raises(ValueError, match="SevenNet-Omni"):
+        register("sevennet", seven)
+    digest = isolated._worker.digest(seven)
+    monkeypatch.setitem(isolated._SEVENNET, digest, ("omni", ("mpa", "spice")))
+    for head in (None, "pbe"):
+        with pytest.raises(ValueError, match="training set: mpa, spice"):
+            register("sevennet", seven, head=head)
+    mpa = register("sevennet", seven, head="mpa")
+    assert register("sevennet", seven, head="spice").fingerprint() != mpa.fingerprint()
+    monkeypatch.setitem(isolated._SEVENNET, digest, ("single", ()))
+    with pytest.raises(ValueError, match="no head"):
+        register("sevennet", seven, head="mpa")
+
+
 
 def test_isolated_emt_manifest_keeps_registered_settings(tmp_path, potential):
     manifest = tmp_path / "study.jsonl"

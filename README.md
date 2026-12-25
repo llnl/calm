@@ -63,8 +63,16 @@ The extras install provider Python dependencies, not a guarantee of model,
 device, runtime, or scientific compatibility. See the
 [installation guide](sphinx-manual/source/install.rst),
 [calculator support](sphinx-manual/source/calculators.rst), and
-[ML potentials on Apple Silicon](sphinx-manual/source/workers.rst)
+[ML potential workers](sphinx-manual/source/workers.rst)
 for environment setup, separate workers and validation.
+
+Other machine-learned potentials (MACE, CHGNet, SevenNet, NequIP and Allegro,
+GRACE, UMA, MatterSim, Orb, MatGL, PET and Nequix) can run as workers:
+separate Python processes, each in the Conda environment of its own model
+family, so their dependencies stay out of the CALM environment.
+`calm.Potential.isolated` starts one. The workers page lists the families,
+the platforms each runs on (macOS arm64, Linux x86-64, AMD GPUs) and the
+recipes in [`environments/workers`](environments/workers).
 
 Check the package in your active environment:
 

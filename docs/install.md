@@ -79,7 +79,7 @@ python examples/recipes/scan_partition.py
 ```
 
 To keep CALM in this environment and run a model in a separate local
-worker, see [ML potentials on Apple Silicon](reference/mlip-workers.md)
+worker, see [ML potential workers](reference/mlip-workers.md)
 for tested checkpoints, installation and CPU or MPS checks.
 
 To install a framework directly, use a separate environment for each provider. Reuse
