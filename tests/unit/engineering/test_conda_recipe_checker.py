@@ -63,7 +63,7 @@ def _run_test_module() -> ModuleType:
 
 def _record() -> dict[str, object]:
     return {
-        "name": "calm",
+        "name": "calm-interface",
         "version": "1.0.0",
         "build_number": 0,
         "subdir": "noarch",
@@ -80,7 +80,7 @@ def _record() -> dict[str, object]:
         "files": [
             "site-packages/calm/__init__.py",
             "site-packages/calm/__pycache__/__init__.cpython-312.pyc",
-            "site-packages/calm-1.0.0.dist-info/METADATA",
+            "site-packages/calm_interface-1.0.0.dist-info/METADATA",
             "site-packages/calm/data/tutorials/cu.json",
             "site-packages/calm/data/tutorials/lif.json",
             "site-packages/calm/data/tutorials/li2o.json",

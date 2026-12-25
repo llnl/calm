@@ -500,7 +500,7 @@
       "docs",
       "packaging"
     ],
-    "package_version": "2.0.0",
+    "package_version": "2.0.1",
     "requires_python": ">=3.11,<3.13",
     "base_install": "One install for in-memory modeling, saved projects, pandas tables, and Matplotlib plots",
     "install_qualified_extras": [],
@@ -521,7 +521,7 @@
     "require_clean_git": true
   },
   "evidence_distributions": [
-    "calm",
+    "calm-interface",
     "numpy",
     "scipy",
     "ase",

@@ -212,7 +212,7 @@ def default_qualification_cases() -> tuple[QualificationCase, ...]:
 
 def _calm_version() -> str:
     try:
-        return importlib_metadata.version("calm")
+        return importlib_metadata.version("calm-interface")
     except importlib_metadata.PackageNotFoundError:
         return "source-tree"
 

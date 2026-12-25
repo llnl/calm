@@ -41,7 +41,7 @@ def _environment() -> dict[str, Any]:
         "python_executable": sys.executable,
         "packages": {
             name: _package_version(name)
-            for name in ("calm", "ase", "numpy")
+            for name in ("calm-interface", "ase", "numpy")
         },
     }
 

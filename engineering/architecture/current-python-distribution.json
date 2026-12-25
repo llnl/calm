@@ -45,7 +45,7 @@
     "profile": "minimal_installation_source",
     "root_directories": [
       "calm",
-      "calm.egg-info"
+      "calm_interface.egg-info"
     ],
     "source_root_files": [
       "LICENSE",

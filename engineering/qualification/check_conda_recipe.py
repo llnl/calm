@@ -397,8 +397,8 @@ def validate(
 
     if contract.get("profile") != "local_source_base_package":
         errors.append("profile must be 'local_source_base_package'")
-    if contract.get("package_name") != "calm":
-        errors.append("package_name must be 'calm'")
+    if contract.get("package_name") != "calm-interface":
+        errors.append("package_name must be 'calm-interface'")
     if contract.get("license_policy_authority") != (
         "engineering/architecture/current-python-distribution.json#license_policy"
     ):

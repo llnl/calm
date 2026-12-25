@@ -22,7 +22,7 @@ CONTRACT = (
 )
 _METADATA = (
     "Metadata-Version: 2.4\n"
-    "Name: calm\n"
+    "Name: calm-interface\n"
     "Version: 0.1.0b1\n"
     "Summary: test artifact\n"
     "Requires-Python: <3.13,>=3.11\n"
@@ -66,7 +66,7 @@ def _repository(tmp_path: Path) -> tuple[Path, Path]:
         'requires = ["setuptools>=84.1.0", "wheel"]\n'
         'build-backend = "setuptools.build_meta"\n\n'
         "[project]\n"
-        'name = "calm"\n'
+        'name = "calm-interface"\n'
         'version = "0.1.0b1"\n'
         'requires-python = ">=3.11,<3.13"\n'
         'classifiers = ["Programming Language :: Python :: 3.11", '
@@ -123,8 +123,8 @@ def _wheel(
 ) -> Path:
     dist = root / "dist"
     dist.mkdir(exist_ok=True)
-    path = dist / "calm-0.1.0b1-py3-none-any.whl"
-    dist_info = "calm-0.1.0b1.dist-info"
+    path = dist / "calm_interface-0.1.0b1-py3-none-any.whl"
+    dist_info = "calm_interface-0.1.0b1.dist-info"
     members = {
         f"{dist_info}/METADATA": metadata,
         f"{dist_info}/WHEEL": _WHEEL,
@@ -153,8 +153,8 @@ def _sdist(
 ) -> Path:
     dist = root / "dist"
     dist.mkdir(exist_ok=True)
-    path = dist / "calm-0.1.0b1.tar.gz"
-    prefix = "calm-0.1.0b1"
+    path = dist / "calm_interface-0.1.0b1.tar.gz"
+    prefix = "calm_interface-0.1.0b1"
     package = (
         (root / "calm" / "__init__.py").read_bytes()
         if package_content is None
@@ -175,7 +175,7 @@ def _sdist(
         "README.md",
         "pyproject.toml",
         "calm/__init__.py",
-        *{f"calm.egg-info/{name}" for name in (*egg_info_files, "SOURCES.txt")},
+        *{f"calm_interface.egg-info/{name}" for name in (*egg_info_files, "SOURCES.txt")},
     }
     egg_info_files["SOURCES.txt"] = (
         "\n".join(sorted(source_lines)) + "\n"
@@ -190,7 +190,7 @@ def _sdist(
         "pyproject.toml": (root / "pyproject.toml").read_bytes(),
         "setup.cfg": b"[egg_info]\ntag_build =\ntag_date = 0\n",
         **{
-            f"calm.egg-info/{name}": content
+            f"calm_interface.egg-info/{name}": content
             for name, content in egg_info_files.items()
         },
     }
@@ -317,7 +317,7 @@ def test_wheel_rejects_license_bytes_not_from_the_repository(
     root, contract = _repository(tmp_path)
     wheel = _wheel(
         root,
-        extras={"calm-0.1.0b1.dist-info/licenses/LICENSE": b"tampered\n"},
+        extras={"calm_interface-0.1.0b1.dist-info/licenses/LICENSE": b"tampered\n"},
     )
 
     result = _validate(root, contract, wheel, _sdist(root))
@@ -358,8 +358,8 @@ def test_entry_points_must_be_exact_in_both_archives(tmp_path: Path) -> None:
         _ENTRY_POINTS * 2,
     ):
         # Recompute RECORD so a stale digest cannot mask a bad command.
-        wheel = _wheel(root, extras={"calm-0.1.0b1.dist-info/entry_points.txt": altered})
-        sdist = _sdist(root, extras={"calm.egg-info/entry_points.txt": altered})
+        wheel = _wheel(root, extras={"calm_interface-0.1.0b1.dist-info/entry_points.txt": altered})
+        sdist = _sdist(root, extras={"calm_interface.egg-info/entry_points.txt": altered})
         errors = _validate(root, contract, wheel, sdist)["errors"]
         assert len(errors) == 2
         for kind in ("wheel", "sdist"):
@@ -371,9 +371,9 @@ def test_wheel_bytes_and_sdist_source_inventory(tmp_path: Path) -> None:
     wheel = _wheel(root, extras={"calm/__init__.py": b"# stale\n"})
     sdist = _sdist(root)
     with tarfile.open(sdist) as archive:
-        sources = archive.extractfile("calm-0.1.0b1/calm.egg-info/SOURCES.txt").read()
-    for altered in (sources + b"README.md\n", sources.replace(b"calm.egg-info/entry_points.txt\n", b"")):
-        sdist = _sdist(root, extras={"calm.egg-info/SOURCES.txt": altered})
+        sources = archive.extractfile("calm_interface-0.1.0b1/calm_interface.egg-info/SOURCES.txt").read()
+    for altered in (sources + b"README.md\n", sources.replace(b"calm_interface.egg-info/entry_points.txt\n", b"")):
+        sdist = _sdist(root, extras={"calm_interface.egg-info/SOURCES.txt": altered})
         errors = _validate(root, contract, wheel, sdist)["errors"]
         assert any(e.startswith("wheel source bytes differ") for e in errors)
         assert any(e.startswith("sdist SOURCES.txt") for e in errors)
@@ -384,7 +384,7 @@ def test_reject_stale_record_digest_only(tmp_path: Path) -> None:
     wheel = _wheel(root)
     with zipfile.ZipFile(wheel) as archive:
         files = {name: archive.read(name) for name in archive.namelist()}
-    record = "calm-0.1.0b1.dist-info/RECORD"
+    record = "calm_interface-0.1.0b1.dist-info/RECORD"
     files[record] = files[record].replace(b"calm/__init__.py,sha256=", b"calm/__init__.py,sha256=X")
     with zipfile.ZipFile(wheel, "w") as archive:
         for name, data in files.items():

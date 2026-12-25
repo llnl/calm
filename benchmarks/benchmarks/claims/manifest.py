@@ -23,7 +23,7 @@ from .schemas import (
 
 
 DEFAULT_DISTRIBUTIONS = (
-    "calm",
+    "calm-interface",
     "numpy",
     "scipy",
     "ase",

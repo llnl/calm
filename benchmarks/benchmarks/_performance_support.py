@@ -385,7 +385,7 @@ def environment_metadata() -> dict[str, Any]:
     distributions = {
         name: _distribution_version(name)
         for name in (
-            "calm",
+            "calm-interface",
             "numpy",
             "scipy",
             "ase",
