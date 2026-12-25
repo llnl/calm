@@ -94,7 +94,7 @@
     "require_clean_git": true
   },
   "evidence_distributions": [
-    "calm",
+    "calm-interface",
     "numpy",
     "sqlalchemy",
     "ase"

@@ -10,7 +10,8 @@ and plots. Additional calculator providers have separate
 
    The `calm distribution on PyPI <https://pypi.org/project/calm/>`_ is an
    unrelated project. ``pip install calm`` installs that distribution.
-   Install LLNL CALM from the `official GitHub checkout <https://github.com/llnl/calm>`_
+   The CALM distribution is named ``calm-interface``; the import remains ``calm``.
+   For versions not yet published on PyPI, install from the `official GitHub checkout <https://github.com/llnl/calm>`_
    or from the official release artifacts listed on `GitHub releases <https://github.com/llnl/calm/releases>`_.
 
 The declared dependency floors are NumPy 1.26, SciPy 1.11.2, ASE 3.25,
@@ -25,6 +26,42 @@ CALM requires ``spglib==2.8.0``. A different spglib version changes scientific
 provenance and can prevent an existing project from reopening. See
 :doc:`migration` before changing environments for an existing calculation.
 
+From a package index
+--------------------
+
+For versions published on PyPI, install the ``calm-interface`` distribution in
+a fresh Python 3.11 or 3.12 environment. The import name is ``calm``.
+
+.. code-block:: bash
+
+   python -m pip install calm-interface
+
+With uv, add CALM to an existing Python project:
+
+.. code-block:: bash
+
+   uv add calm-interface
+
+For versions available on conda-forge, create a fresh environment:
+
+.. code-block:: bash
+
+   conda create -n calm-interface -c conda-forge python=3.12 calm-interface
+   conda activate calm-interface
+
+Check the available release on the relevant index before using these commands.
+If a version is not published there, use the wheel or source instructions
+below.
+
+.. note::
+
+   Moving from CALM 2.0.0 or earlier to ``calm-interface`` is not an in-place
+   package upgrade. The two distribution names install overlapping ``calm``
+   module files; uninstalling the old distribution after installing the new
+   one can remove files from the new installation. Keep the previous
+   environment intact and install ``calm-interface`` in a new environment.
+   Reopen a copy of an existing 2.0 project if you plan to modify it.
+
 From a local wheel
 ------------------
 
@@ -33,7 +70,7 @@ received.
 
 .. code-block:: bash
 
-   python -m pip install "/path/to/calm-VERSION-py3-none-any.whl"
+   python -m pip install "/path/to/calm_interface-VERSION-py3-none-any.whl"
 
 Run ``python -c "import calm; print(calm.__file__)"`` outside the source tree.
 Check that the path points into the new environment.
@@ -50,8 +87,7 @@ With Conda
 From the source checkout, create a Conda environment, then install CALM into
 it. The environment file specifies dependencies for developing and running
 the source; it does not install a published CALM package. The repository's
-Conda build recipe is separate. No public Conda artifact for this candidate
-is available yet. Conda already provides the runtime dependencies, so pip
+Conda build recipe is separate. For source development, a public Conda package is not required. Conda already provides the runtime dependencies, so pip
 need not install them again.
 
 .. code-block:: bash

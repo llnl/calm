@@ -15,7 +15,7 @@ from calm.calculators.registry import default_registry
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXTRA_REF_RE = re.compile(r"calm\[([^\]]+)\]")
+EXTRA_REF_RE = re.compile(r"calm(?:-interface)?\[([^\]]+)\]")
 TEXT_SUFFIXES = {".md", ".py", ".toml", ".yml", ".yaml", ".rst", ".txt"}
 PUBLIC_TEXT_ROOTS = (
     REPO_ROOT / "README.md",
@@ -33,7 +33,7 @@ SKIP_DIR_NAMES = {
     ".pytest_cache",
     ".ruff_cache",
     "site",
-    "calm.egg-info",
+    "calm_interface.egg-info",
 }
 DEFERRED_FRAMEWORKS = {"m3gnet", "matgl", "sevennet", "nequip", "mattersim", "orb"}
 

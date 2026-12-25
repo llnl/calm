@@ -379,7 +379,7 @@ def test_default_matrix_binds_release_evidence_to_clean_source() -> None:
         "require_git_commit": True,
         "require_clean_git": True,
     }
-    assert {"calm", "numpy", "ase", "ruff", "sphinx"} <= set(
+    assert {"calm-interface", "numpy", "ase", "ruff", "sphinx"} <= set(
         matrix["evidence_distributions"]
     )
 

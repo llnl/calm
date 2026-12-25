@@ -5,9 +5,9 @@
       "The default package supports modeling, saved projects, tables, and plots.",
       "Install calculator-provider environments separately."
     ],
-    "dev_url": "https://czgitlab.llnl.gov/weitzner/calm",
-    "doc_url": "https://llnl.github.io/calm/",
-    "home": "https://czgitlab.llnl.gov/weitzner/calm",
+    "dev_url": "https://github.com/llnl/calm",
+    "doc_url": "https://software.llnl.gov/calm/",
+    "home": "https://github.com/llnl/calm",
     "summary": "Canonicalized Affine-invariant Lattice Matching for Interface Models"
   },
   "build": {
@@ -34,7 +34,7 @@
     "meta.yaml",
     "run_test.py"
   ],
-  "package_name": "calm",
+  "package_name": "calm-interface",
   "profile": "local_source_base_package",
   "publication": {
     "release_recipe_required": true,

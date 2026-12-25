@@ -20,7 +20,9 @@ From this checkout, use Python 3.11 or 3.12 in an active environment.
 python -m pip install .
 ```
 
-See [installation](sphinx-manual/source/install.rst) for wheel and Conda setup.
+The distribution name for package registries is `calm-interface`; Python code
+continues to use `import calm`. See [installation](sphinx-manual/source/install.rst)
+for pip, uv, wheel and Conda setup.
 Geometry workflows require no calculator. For energies, use ASE calculators
 or configure an optional CHGNet, GRACE, LAMMPS, or MACE provider.
 

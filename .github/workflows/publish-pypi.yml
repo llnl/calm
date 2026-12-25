@@ -1,0 +1,148 @@
+name: Publish CALM distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Full source commit SHA (TestPyPI) or release tag vX.Y.Z
+        required: true
+        type: string
+      target:
+        description: Package index
+        required: true
+        type: choice
+        options:
+          - testpypi
+          - pypi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calm-distribution-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'llnl/calm' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+      commit_sha: ${{ steps.metadata.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Verify approved source revision
+        id: metadata
+        env:
+          SOURCE_REF: ${{ inputs.ref }}
+          TARGET: ${{ inputs.target }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(python -c 'import tomllib; d=tomllib.load(open("pyproject.toml","rb"))["project"]; assert d["name"] == "calm-interface"; print(d["version"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$TARGET" == pypi ]]; then
+            test "$SOURCE_REF" = "v$version"
+            test "$(git rev-parse "refs/tags/$SOURCE_REF^{commit}")" = "$(git rev-parse HEAD)"
+            gh release view "$SOURCE_REF" --repo llnl/calm --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/release.json"
+            python -c 'import json,os; d=json.load(open(os.environ["RUNNER_TEMP"]+"/release.json")); assert d["tagName"] == os.environ["SOURCE_REF"] and not d["isDraft"] and not d["isPrerelease"]'
+          else
+            [[ "$SOURCE_REF" =~ ^[0-9a-f]{40}$|^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            if [[ "$SOURCE_REF" == v* ]]; then
+              test "$SOURCE_REF" = "v$version"
+              test "$(git rev-parse "refs/tags/$SOURCE_REF^{commit}")" = "$(git rev-parse HEAD)"
+            else
+              test "$SOURCE_REF" = "$(git rev-parse HEAD)"
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Validate and build distributions
+        run: |
+          python -m pip install build twine
+          python engineering/qualification/check_packaging_contract.py
+          python -m build --outdir dist
+          python engineering/qualification/check_python_distribution_artifacts.py --dist-dir dist
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: calm-distributions
+          path: dist/*
+          if-no-files-found: error
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+        artifact: [wheel, sdist]
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      MPLBACKEND: Agg
+      SPGLIB_OLD_ERROR_HANDLING: 'False'
+      EXPECTED_VERSION: ${{ needs.build.outputs.version }}
+      ARTIFACT_KIND: ${{ matrix.artifact }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.build.outputs.commit_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: calm-distributions
+          path: ${{ runner.temp }}/dist
+      - name: Install exact artifact and exercise public entry points
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$ARTIFACT_KIND" == wheel ]]; then
+            artifact="$RUNNER_TEMP/dist/calm_interface-$EXPECTED_VERSION-py3-none-any.whl"
+          else
+            artifact="$RUNNER_TEMP/dist/calm_interface-$EXPECTED_VERSION.tar.gz"
+          fi
+          test -f "$artifact"
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip install "$artifact"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip check
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/smoke/bin/python" "$GITHUB_WORKSPACE/engineering/qualification/check_installed_package.py" --expected-version "$EXPECTED_VERSION" --forbidden-source-root "$GITHUB_WORKSPACE" --output smoke.json
+  publish-testpypi:
+    if: inputs.target == 'testpypi'
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: calm-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+  publish-pypi:
+    if: inputs.target == 'pypi'
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: calm-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

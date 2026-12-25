@@ -56,7 +56,7 @@ def test_distribution_contract_owns_profiles_and_mit_license_status() -> None:
         ["include", "README.md"],
         ["prune", "tests"],
     ]
-    assert payload["sdist"]["root_directories"] == ["calm", "calm.egg-info"]
+    assert payload["sdist"]["root_directories"] == ["calm", "calm_interface.egg-info"]
     assert payload["sdist"]["source_root_files"] == [
         "LICENSE",
         "MANIFEST.in",
@@ -159,7 +159,7 @@ def test_ci_cleans_build_outputs_and_checks_contents_before_twine() -> None:
 
     for job in ("build:dist", "dist:release"):
         body = _job_body(text, job)
-        assert "rm -rf build dist calm.egg-info" in body
+        assert "rm -rf build dist calm_interface.egg-info" in body
         for command in (static, build, artifact, twine):
             assert command in body
         assert body.index(static) < body.index(build)

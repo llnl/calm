@@ -16,7 +16,10 @@ from __future__ import annotations
 from importlib import metadata
 
 
-def get_version(package: str = "calm") -> str:
+DISTRIBUTION_NAME = "calm-interface"
+
+
+def get_version(package: str = DISTRIBUTION_NAME) -> str:
     """Return the installed version for *package*.
 
     If package metadata is unavailable (e.g. running from a source checkout that
