@@ -472,6 +472,23 @@ def create(spec: CalculatorSpec, binding: _Binding | None = None):
             self.results = {}
             atoms = self.atoms
             self._validate_info(atoms)
+            if (atoms.numbers < 1).any():
+                raise CalculatorExecutionError("Atomic numbers must be 1 or more")
+            if not (
+                np.isfinite(atoms.positions).all()
+                and np.isfinite(atoms.cell.array).all()
+            ):
+                raise CalculatorExecutionError("Positions and cell must be finite")
+            if (
+                spec.family != "ase"
+                and "stress" in properties
+                and atoms.cell.rank != 3
+            ):
+                raise CalculatorExecutionError("stress requires a full-rank cell")
+            if spec.family == "nequix" and atoms.pbc.any() and not atoms.pbc.all():
+                raise CalculatorExecutionError(
+                    "Nequix requires full periodicity or none"
+                )
             if spec.family == "chgnet" and not atoms.pbc.all():
                 raise CalculatorExecutionError("CHGNet requires full periodicity")
             if spec.family == "uma" and (not atoms.pbc.all() or atoms.cell.volume <= 0):
